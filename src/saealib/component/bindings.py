@@ -1,0 +1,408 @@
+"""The objects a run binds to its components.
+
+A `_BindingStore` belongs to one run and matches components by identity, so a
+component need not be hashable and two equal instances keep separate bindings.
+A component belongs to one run at a time: binding it while another run holds it
+is refused.  The store holds its components weakly, and a component that is
+collected drops its binding, so neither side keeps the other alive.
+
+A write that reaches a bound component from outside the component's own role
+execution becomes an `_ExternalWrite`.  The run decides whether to execute it at
+once or to hold it for a commit point.  Each write belongs to the binding
+generation it was recorded for, so it is refused once that binding ends.
+
+The store and the write are internal to the runtime.  `MISSING` marks a value an
+attribute does not have.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import itertools
+import weakref
+from collections.abc import Callable
+from contextvars import ContextVar
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
+
+from saealib.component.position import Position
+from saealib.exceptions import ConfigurationError
+
+if TYPE_CHECKING:
+    from saealib.component.base import Component
+
+__all__ = ["MISSING"]
+
+
+class _Missing:
+    """Marker of a value an attribute does not have."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "MISSING"
+
+
+MISSING: Final = _Missing()
+
+_ALREADY_BOUND: Final = "component_already_bound"
+_STALE_WRITE: Final = "stale_component_write"
+_GENERATIONS = itertools.count(1)
+_APPLYING: Final[ContextVar[_AppliedFrame | None]] = ContextVar(
+    "saealib_component_write", default=None
+)
+_BOUND_BY: dict[int, weakref.ref[_BindingStore]] = {}
+
+
+class _Observation(NamedTuple):
+    """The value one attribute showed at one moment.
+
+    Attributes
+    ----------
+    value : object
+        Value the attribute showed: the value of the class data descriptor when
+        the class has one, else the instance's entry, or `MISSING` when neither
+        supplied one.
+    stored : bool
+        Whether the instance's ``__dict__`` held the name.
+    """
+
+    value: Any
+    stored: bool
+
+
+@dataclass(frozen=True)
+class _Binding:
+    """The objects one run supplies to one component."""
+
+    rng: Any
+    problem: Any
+    on_external_write: Callable[[_ExternalWrite], None] | None
+    generation: int
+
+
+class _AppliedFrame:
+    """One operation being executed on one component."""
+
+    __slots__ = ("_open", "component")
+
+    def __init__(self, component: Component) -> None:
+        self.component: Component | None = component
+        self._open = True
+
+    def suppresses(self, component: Component) -> bool:
+        """Return whether a write to ``component`` belongs to this operation."""
+        return self._open and self.component is component
+
+    def end(self) -> None:
+        """End the operation, so the writes that follow are reported again."""
+        self._open = False
+        self.component = None
+
+
+def _data_descriptor(component: Component, name: str) -> Any:
+    """Return the class data descriptor the write to ``name`` calls, if any."""
+    for klass in type(component).__mro__:
+        descriptor = klass.__dict__.get(name, MISSING)
+        if descriptor is MISSING:
+            continue
+        if hasattr(type(descriptor), "__set__"):
+            return descriptor
+        return MISSING
+    return MISSING
+
+
+def _observe(component: Component, name: str) -> _Observation:
+    """Read one attribute without calling the component's ``__getattr__``."""
+    stored = name in component.__dict__
+    descriptor = _data_descriptor(component, name)
+    if descriptor is MISSING:
+        if stored:
+            return _Observation(value=component.__dict__[name], stored=True)
+        return _Observation(value=MISSING, stored=False)
+    frame = _AppliedFrame(component)
+    token = _APPLYING.set(frame)
+    try:
+        try:
+            value = descriptor.__get__(component, type(component))
+        except AttributeError:
+            value = MISSING
+    finally:
+        frame.end()
+        _APPLYING.reset(token)
+    return _Observation(value=value, stored=stored)
+
+
+class _ExternalWrite:
+    """One assignment or deletion that reaches a bound component from outside.
+
+    Attributes
+    ----------
+    component : Component
+        Component the write reaches.
+    name : str
+        Attribute the write names.
+    value : object
+        Assigned value, or `MISSING` when the write deletes the attribute.
+    generation : int
+        Binding generation the write was recorded for.
+    """
+
+    __slots__ = ("_observed", "component", "generation", "name", "value")
+
+    def __init__(
+        self, component: Component, name: str, value: Any, generation: int
+    ) -> None:
+        self.component = component
+        self.name = name
+        self.value = value
+        self.generation = generation
+        self._observed: _Observation | None = None
+
+    def __repr__(self) -> str:
+        subject = f"{type(self.component).__name__}.{self.name}"
+        if self.is_deletion:
+            return f"{type(self).__name__}(delete {subject})"
+        return f"{type(self).__name__}({subject} = {self.value!r})"
+
+    @property
+    def is_deletion(self) -> bool:
+        """Return whether the write deletes the attribute."""
+        return self.value is MISSING
+
+    def previous(self) -> _Observation:
+        """Return the value the attribute showed when the write was recorded.
+
+        The value is read once, when the run is told about the write, and the
+        same observation is returned afterwards.  Read `current` for the value
+        just before the write instead.
+        """
+        if self._observed is None:
+            self._observed = _observe(self.component, self.name)
+        return self._observed
+
+    def current(self) -> _Observation:
+        """Read the value the attribute shows now, just before the write."""
+        return _observe(self.component, self.name)
+
+    def apply(self) -> None:
+        """Execute the write now, without notifying the notifier again.
+
+        The write is refused when the binding it was recorded for has ended.
+        Writes that the executed write itself makes on the same component, such
+        as a property setter storing its value, are not reported; a write to
+        another component is.  A write that fails raises what the component
+        raised and keeps whatever the component changed before it raised, so
+        the attribute is left as it was only when the setter validates before
+        it changes anything.
+        """
+        _require_current(self)
+        self._write()
+
+    def _write(self) -> None:
+        frame = _AppliedFrame(self.component)
+        token = _APPLYING.set(frame)
+        try:
+            if self.value is MISSING:
+                object.__delattr__(self.component, self.name)
+            else:
+                object.__setattr__(self.component, self.name, self.value)
+        finally:
+            frame.end()
+            _APPLYING.reset(token)
+
+    def reapply(self) -> None:
+        """Execute a held write from a commit point, without recording it again."""
+        self.apply()
+
+    def restore(self) -> None:
+        """Put the value observed by `previous` back after a rejected write.
+
+        A name that the class describes with a data descriptor is assigned the
+        observed value through that descriptor.  A name the instance's
+        ``__dict__`` held is assigned the observed value.  Any other name is
+        removed, so a rejected write leaves no attribute the component did not
+        have; a name that cannot be removed, such as a property without a
+        deleter, keeps the written value.  The write is refused when the
+        binding it was recorded for has ended.  Call it only for a write that
+        was applied.
+        """
+        _require_current(self)
+        observed = self.previous()
+        frame = _AppliedFrame(self.component)
+        token = _APPLYING.set(frame)
+        try:
+            if observed.stored or (
+                observed.value is not MISSING
+                and _data_descriptor(self.component, self.name) is not MISSING
+            ):
+                object.__setattr__(self.component, self.name, observed.value)
+            else:
+                with contextlib.suppress(AttributeError):
+                    object.__delattr__(self.component, self.name)
+        finally:
+            frame.end()
+            _APPLYING.reset(token)
+
+
+class _BindingStore:
+    """The components one run binds, matched by identity.
+
+    A store outlives the components it binds only through weak references, and
+    it owns the watch it registers on each component, so a store that is
+    collected without `close` releases its watches as well.  `close` drops every
+    binding the store holds.
+    """
+
+    def __init__(self) -> None:
+        self._bindings: dict[int, _Binding] = {}
+        self._watches: dict[int, weakref.ref[Component]] = {}
+        self._ref: weakref.ref[_BindingStore] = weakref.ref(
+            self, _store_collected(self._watches)
+        )
+
+    def bind(
+        self,
+        component: Component,
+        *,
+        position: Position | None = None,
+        rng: Any,
+        problem: Any,
+        on_external_write: Callable[[_ExternalWrite], None] | None = None,
+    ) -> None:
+        """Bind ``component`` to the objects of a run.
+
+        Binding a component this store already holds replaces its binding and
+        ends the writes recorded for the earlier one.  Binding a component that
+        another store holds is refused instead of moved.
+
+        Parameters
+        ----------
+        component : Component
+            Component to bind.
+        position : Position or None
+            Position of the component in the run's tree, named in the refusal
+            when another run already holds the component.
+        rng : object
+            Random stream the run drew for the component's position.
+        problem : object
+            Problem the run evaluates.
+        on_external_write : callable, optional
+            Called as ``on_external_write(operation)`` with an
+            :class:`_ExternalWrite` before the write reaches the component.  The
+            callable either calls ``operation.apply()`` at once, having read
+            ``operation.previous()`` if it needs the old value, or keeps the
+            operation and applies it later with ``operation.reapply()``; in both
+            cases it records the change only after the write succeeded.  A held
+            operation is refused once this binding ends.  Without a callable,
+            every write is executed at once.
+        """
+        key = id(component)
+        owner = _BOUND_BY.get(key)
+        if owner is not None and owner is not self._ref and owner() is not None:
+            inside = type(component).__name__
+            where = inside if position is None else f"{position} ({inside})"
+            raise ConfigurationError(
+                f"{where} is already bound to another run; a component belongs "
+                "to one run, so build a fresh component for this run",
+                code=_ALREADY_BOUND,
+            )
+        self._discard(key)
+        self._bindings[key] = _Binding(
+            rng=rng,
+            problem=problem,
+            on_external_write=on_external_write,
+            generation=next(_GENERATIONS),
+        )
+        self._watches[key] = weakref.ref(
+            component, _component_collected(key, self._ref)
+        )
+        _BOUND_BY[key] = self._ref
+
+    def unbind(self, component: Component) -> None:
+        """Remove the binding of ``component``."""
+        key = id(component)
+        self._discard(key)
+        if _BOUND_BY.get(key) is self._ref:
+            del _BOUND_BY[key]
+
+    def close(self) -> None:
+        """Remove every binding this store holds."""
+        for key in list(self._watches):
+            self._discard(key)
+            if _BOUND_BY.get(key) is self._ref:
+                del _BOUND_BY[key]
+
+    def _discard(self, key: int) -> None:
+        self._bindings.pop(key, None)
+        self._watches.pop(key, None)
+
+
+def _component_collected(
+    key: int, store_ref: weakref.ref[_BindingStore]
+) -> Callable[[weakref.ref[Component]], None]:
+    """Build the watch callback of one bound component.
+
+    The dead watch stays in the store until the store is closed, the store binds
+    the identity again, or the store is collected: freeing the watch object
+    inside its own callback would remove it while the interpreter walks the
+    weak references of the collected component.
+    """
+
+    def collected(component_ref: weakref.ref[Component]) -> None:
+        if _BOUND_BY.get(key) is store_ref:
+            del _BOUND_BY[key]
+        store = store_ref()
+        if store is not None:
+            store._bindings.pop(key, None)
+
+    return collected
+
+
+def _store_collected(
+    watches: dict[int, weakref.ref[Component]],
+) -> Callable[[weakref.ref[_BindingStore]], None]:
+    """Build the callback that releases the watches of a collected store."""
+
+    def collected(store_ref: weakref.ref[_BindingStore]) -> None:
+        watches.clear()
+        for key in [key for key, ref in _BOUND_BY.items() if ref is store_ref]:
+            del _BOUND_BY[key]
+
+    return collected
+
+
+def _binding_of(component: Component) -> _Binding | None:
+    """Return the binding of ``component``, without running its attribute lookup."""
+    key = id(component)
+    store_ref = _BOUND_BY.get(key)
+    if store_ref is None:
+        return None
+    store = store_ref()
+    if store is None:
+        del _BOUND_BY[key]
+        return None
+    return store._bindings.get(key)
+
+
+def _deliver(binding: _Binding, operation: _ExternalWrite) -> None:
+    """Hand an external write to the notifier, or execute it when unobserved."""
+    notifier = binding.on_external_write
+    if notifier is None:
+        # The binding was looked up for this write, so its generation is current.
+        operation._write()
+        return
+    operation.previous()
+    notifier(operation)
+
+
+def _require_current(operation: _ExternalWrite) -> None:
+    """Refuse a write recorded for a binding that has ended."""
+    binding = _binding_of(operation.component)
+    if binding is not None and binding.generation == operation.generation:
+        return
+    raise ConfigurationError(
+        f"{type(operation.component).__name__} is no longer bound to the run "
+        f"that recorded the write to {operation.name!r}",
+        code=_STALE_WRITE,
+    )

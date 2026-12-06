@@ -1,0 +1,264 @@
+"""The plain component base class.
+
+A component is an ordinary Python object: a subclass writes an ordinary
+``__init__``, keeps configuration and state in plain attributes, and does not
+need to call ``super().__init__()``.  The base reserves three names.
+
+``rng``, ``problem``
+    Read-only facts that a run binds to the component through the store the run
+    owns.  Reading them on a component that no run has bound raises
+    :class:`~saealib.exceptions.ConfigurationError`.  Assigning or deleting them
+    is rejected, and so is declaring them in a component class.
+``seed``
+    The explicit seed an author may set; the class default is ``None``.
+
+A write that reaches a bound component from outside the component's own role
+execution becomes an external write the run is told about, and the run decides
+whether to execute it at once or to hold it for a commit point.  Writes that
+bypass ``__setattr__`` and ``__delattr__``, such as writing into ``__dict__``
+directly, are not reported.
+
+The binding store, the external write, and the role context are internal to the
+runtime.
+"""
+
+from __future__ import annotations
+
+import contextvars
+from abc import ABCMeta
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Final, NoReturn
+
+from saealib.component.bindings import (
+    _APPLYING,
+    MISSING,
+    _binding_of,
+    _deliver,
+    _ExternalWrite,
+)
+from saealib.exceptions import ConfigurationError
+
+__all__ = ["Component"]
+
+
+_MISSING: Final = object()
+_RESERVED_ATTRIBUTE: Final = "reserved_attribute"
+
+
+def _refuse_reserved(action: str, component: Component, name: str) -> NoReturn:
+    raise ConfigurationError(
+        f"{type(component).__name__} cannot {action} {name!r}: a run binds the "
+        "reserved attribute and it is read-only",
+        code=_RESERVED_ATTRIBUTE,
+    )
+
+
+def _reserved_value(component: Component, name: str) -> Any:
+    binding = _binding_of(component)
+    if binding is None:
+        raise ConfigurationError(
+            f"{type(component).__name__} is not bound to a run, so {name} is "
+            "unavailable; a standalone call binds rng and problem for the "
+            "duration of the call",
+            code="component_unbound",
+        )
+    return getattr(binding, name)
+
+
+def _reserved_property(name: str, doc: str) -> property:
+    """Build the read-only property of one reserved name."""
+
+    def get(component: Component) -> Any:
+        return _reserved_value(component, name)
+
+    def set_(component: Component, value: Any) -> NoReturn:
+        _refuse_reserved("assign", component, name)
+
+    def delete(component: Component) -> NoReturn:
+        _refuse_reserved("delete", component, name)
+
+    return property(get, set_, delete, doc=doc)
+
+
+_RESERVED_DESCRIPTORS: Final = {
+    "problem": _reserved_property("problem", "Problem the run evaluates."),
+    "rng": _reserved_property("rng", "Random stream the run bound to this component."),
+}
+_RESERVED_NAMES: Final = frozenset(_RESERVED_DESCRIPTORS)
+
+
+def _refuse_declaration(name: str, namespace: dict[str, Any], *, base: bool) -> None:
+    """Reject a reserved name in a class body, as a value or an annotation.
+
+    Only the base class that declares the reserved properties may name them.
+    """
+    annotations = namespace.get("__annotations__") or {}
+    for reserved, descriptor in _RESERVED_DESCRIPTORS.items():
+        declared = namespace.get(reserved, _MISSING)
+        if base and declared is descriptor:
+            continue
+        if reserved in annotations or declared is not _MISSING:
+            raise ConfigurationError(
+                f"{name} declares the reserved attribute {reserved!r}; a run "
+                "binds it, so a component cannot define it",
+                code=_RESERVED_ATTRIBUTE,
+            )
+
+
+def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
+    """Reject a reserved name that any class of the completed MRO declares.
+
+    A mixin, an ``__init_subclass__`` hook that runs after ``super()``, a
+    generated slot, or a class that names the base's own descriptor can put the
+    attribute into a class, where it shadows the property the base binds.
+    """
+    for declared_in in cls.__mro__:
+        for reserved, descriptor in _RESERVED_DESCRIPTORS.items():
+            declared = declared_in.__dict__.get(reserved, _MISSING)
+            if declared is _MISSING:
+                continue
+            if declared is descriptor and (declared_in is not cls or base):
+                continue
+            if declared_in is cls:
+                message = f"{cls.__name__} declares the reserved attribute {reserved!r}"
+            else:
+                message = (
+                    f"{cls.__name__} takes the reserved attribute {reserved!r} "
+                    f"from {declared_in.__name__}"
+                )
+            raise ConfigurationError(
+                message + "; a run binds it, so a component cannot define it",
+                code=_RESERVED_ATTRIBUTE,
+            )
+
+
+class ComponentMeta(ABCMeta):
+    """Metaclass of a component: no class may declare a reserved name."""
+
+    def __new__(
+        mcls,
+        name: str,
+        bases: tuple[type, ...],
+        namespace: dict[str, Any],
+        **kwargs: Any,
+    ) -> ComponentMeta:
+        base = not any(isinstance(parent, ComponentMeta) for parent in bases)
+        _refuse_declaration(name, namespace, base=base)
+        cls = super().__new__(mcls, name, bases, namespace, **kwargs)
+        _refuse_reserved_in_mro(cls, base=base)
+        return cls
+
+    def __setattr__(cls, name: str, value: Any) -> None:
+        if name in _RESERVED_NAMES:
+            raise ConfigurationError(
+                f"{cls.__name__} cannot assign the reserved attribute {name!r}; "
+                "a run binds it, so it is not a class attribute",
+                code=_RESERVED_ATTRIBUTE,
+            )
+        super().__setattr__(name, value)
+
+    def __delattr__(cls, name: str) -> None:
+        if name in _RESERVED_NAMES:
+            raise ConfigurationError(
+                f"{cls.__name__} cannot delete the reserved attribute {name!r}; "
+                "a run binds it, so it is not a class attribute",
+                code=_RESERVED_ATTRIBUTE,
+            )
+        super().__delattr__(name)
+
+
+class Component(metaclass=ComponentMeta):
+    """Base class of a component.
+
+    A subclass holds its children in plain attributes and may define any
+    attribute except ``rng`` and ``problem``, which a run binds.
+
+    Attributes
+    ----------
+    seed : int or None
+        Explicit seed of the component, ``None`` until the author sets one.
+    """
+
+    rng: Any = _RESERVED_DESCRIPTORS["rng"]
+    problem: Any = _RESERVED_DESCRIPTORS["problem"]
+
+    seed: Any = None
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in _RESERVED_NAMES:
+            _refuse_reserved("assign", self, name)
+        binding = _binding_of(self)
+        if binding is None or _write_is_internal(self):
+            object.__setattr__(self, name, value)
+            return
+        _deliver(binding, _ExternalWrite(self, name, value, binding.generation))
+
+    def __delattr__(self, name: str) -> None:
+        if name in _RESERVED_NAMES:
+            _refuse_reserved("delete", self, name)
+        binding = _binding_of(self)
+        if binding is None or _write_is_internal(self):
+            object.__delattr__(self, name)
+            return
+        _deliver(binding, _ExternalWrite(self, name, MISSING, binding.generation))
+
+
+class _RoleFrame:
+    """One execution of a role method of one component."""
+
+    __slots__ = ("_open", "owner")
+
+    def __init__(self, owner: Component) -> None:
+        self.owner: Component | None = owner
+        self._open = True
+
+    def owns(self, component: Component) -> bool:
+        """Return whether ``component`` owns this still running role."""
+        return self._open and self.owner is component
+
+    def end(self) -> None:
+        """End the role, so the writes that follow count as external."""
+        self._open = False
+        self.owner = None
+
+
+_ACTIVE_ROLE: Final[contextvars.ContextVar[_RoleFrame | None]] = contextvars.ContextVar(
+    "saealib_component_role", default=None
+)
+
+
+@contextmanager
+def _role_context(component: Component) -> Iterator[None]:
+    """Run a role method of ``component``: its own writes are internal."""
+    frame = _RoleFrame(component)
+    token = _ACTIVE_ROLE.set(frame)
+    try:
+        yield
+    finally:
+        frame.end()
+        _ACTIVE_ROLE.reset(token)
+
+
+@contextmanager
+def _suspended_role_context() -> Iterator[None]:
+    """Suspend the role context, so the writes inside it count as external."""
+    token = _ACTIVE_ROLE.set(None)
+    try:
+        yield
+    finally:
+        _ACTIVE_ROLE.reset(token)
+
+
+def _write_is_internal(component: Component) -> bool:
+    """Return whether the write must not reach the notifier.
+
+    A write is internal when it comes from the component's own running role, or
+    when it happens while an operation on the same component executes.  The
+    writes a component makes to another component are reported.
+    """
+    frame = _ACTIVE_ROLE.get()
+    if frame is not None and frame.owns(component):
+        return True
+    applied = _APPLYING.get()
+    return applied is not None and applied.suppresses(component)

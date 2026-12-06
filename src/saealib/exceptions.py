@@ -1,7 +1,10 @@
 """Public exception hierarchy for saealib."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from saealib.diagnostics import Diagnostic
 
 __all__ = [
     "CheckpointError",
@@ -37,14 +40,24 @@ class ConfigurationError(SaealibError, ValueError):
     ----------
     code : str or None
         Registered diagnostic code that names the failure, when one applies.
+    diagnostics : tuple of Diagnostic
+        Structured findings that name the failure in more detail, empty when
+        the failure has no finding besides its message.
     """
 
     code: str | None = None
+    diagnostics: "tuple[Diagnostic, ...]" = ()
 
-    def __init__(self, *args: object, code: str | None = None) -> None:
+    def __init__(
+        self,
+        *args: object,
+        code: str | None = None,
+        diagnostics: "tuple[Diagnostic, ...]" = (),
+    ) -> None:
         super().__init__(*args)
         if code is not None:
             self.code = code
+        self.diagnostics = tuple(diagnostics)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -101,18 +114,18 @@ class ReplacementRejectedError(ConfigurationError):
         version: int,
         source: str | None = None,
     ) -> None:
+        collected = tuple(diagnostics)
         self.changes = tuple(changes)
-        self.diagnostics = tuple(diagnostics)
         self.version = version
         self.source = source
         message = "Component replacement rejected at the commit point"
         if source is not None:
             message += f" (requested by {source})"
-        if self.diagnostics:
+        if collected:
             message += ":\n" + "\n".join(
-                f"  - {diagnostic}" for diagnostic in self.diagnostics
+                f"  - {diagnostic}" for diagnostic in collected
             )
-        super().__init__(message)
+        super().__init__(message, diagnostics=collected)
 
 
 class CheckpointError(ValidationError):

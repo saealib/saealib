@@ -27,6 +27,7 @@ NEW_CODES = [
     ("duplicate_component_placement", Severity.ERROR),
     ("component_cycle", Severity.ERROR),
     ("unsupported_container", Severity.ERROR),
+    ("unaddressable_attribute", Severity.ERROR),
     ("reserved_attribute", Severity.ERROR),
     ("component_unbound", Severity.ERROR),
     ("component_already_bound", Severity.ERROR),

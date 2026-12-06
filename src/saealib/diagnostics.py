@@ -536,10 +536,17 @@ for _name, _severity, _description, _resolution in (
     (
         "unsupported_container",
         Severity.ERROR,
-        "A component is held in an unsupported container, or a container mixes "
-        "components with values in a way the tree cannot represent.",
-        "Hold child components in a built-in list, tuple, or dict, and keep "
-        "components and plain values in separate containers.",
+        "A component is held in a container the tree cannot place, or in a "
+        "container that contains itself.",
+        "Hold child components in a built-in list, tuple, or dict; those "
+        "containers may also hold plain values.",
+    ),
+    (
+        "unaddressable_attribute",
+        Severity.ERROR,
+        "A component is held in an instance attribute whose name is not a Python "
+        "identifier, so no position can name it.",
+        "Hold the child in an attribute whose name is a Python identifier.",
     ),
     (
         "component_unbound",
@@ -571,8 +578,9 @@ for _name, _severity, _description, _resolution in (
         "uninferable_attribute",
         Severity.WARNING,
         "A component pattern hides its children from the tree inference: "
-        "__slots__, a custom __setattr__, a class attribute holding components, "
-        "or a property.",
+        "__slots__, a custom __dict__ descriptor or __getattribute__, a custom "
+        "__setattr__ or __delattr__, a class attribute holding a component, a "
+        "property, or a wrapper object holding a component directly.",
         "Hold child components in plain instance attributes when the tree must "
         "see them.",
     ),

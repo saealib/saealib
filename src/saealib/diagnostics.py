@@ -542,6 +542,25 @@ for _name, _severity, _description, _resolution in (
         "components and plain values in separate containers.",
     ),
     (
+        "component_unbound",
+        Severity.ERROR,
+        "A reserved attribute was read on a component that no run has bound.",
+        "Read rng and problem only while a run drives the component, or through a "
+        "standalone call that binds them for the duration of the call.",
+    ),
+    (
+        "component_already_bound",
+        Severity.ERROR,
+        "A component was bound to a run while another run still held it.",
+        "Bind each component in one run; build a fresh component for another run.",
+    ),
+    (
+        "stale_component_write",
+        Severity.ERROR,
+        "A held write was applied after the binding it was recorded for ended.",
+        "Apply or discard a held write before its component is unbound or bound again.",
+    ),
+    (
         "reserved_attribute",
         Severity.ERROR,
         "A component assigns or overrides a name the runtime reserves (rng, problem).",

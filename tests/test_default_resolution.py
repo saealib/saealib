@@ -11,7 +11,7 @@ import pytest
 import saealib
 from saealib.algorithms.pso import PSO
 from saealib.context import OptimizationState
-from saealib.core.compiler import Severity
+from saealib.core.compiler import ContractPath, Diagnostic, Severity
 from saealib.core.contracts.contract import ComponentContract
 from saealib.core.contracts.state import StateContract
 from saealib.defaults.keys import (
@@ -105,6 +105,11 @@ def _origins(optimizer: Optimizer):
     resolution = optimizer._component_resolution
     assert resolution is not None
     return resolution.origins
+
+
+def _contract_components(diagnostic: Diagnostic) -> tuple[str, ...]:
+    assert isinstance(diagnostic.path, ContractPath)
+    return diagnostic.path.components
 
 
 def test_setter_precedes_user_bundled_strategy_and_stage_defaults(monkeypatch) -> None:
@@ -290,8 +295,8 @@ def test_incompatible_user_feedback_keeps_selection_and_reports_source(
     diagnostics = [
         item
         for item in plan.diagnostics
-        if item.path.components == ("optimizer", "feedback_builder")
-        and item.code == "unresolved_input"
+        if item.code == "unresolved_input"
+        and _contract_components(item) == ("optimizer", "feedback_builder")
     ]
     assert len(diagnostics) == 1
     assert diagnostics[0].severity is Severity.ERROR
@@ -352,8 +357,8 @@ def test_feedback_wrapper_preserves_required_prediction_fact() -> None:
     diagnostics = [
         item
         for item in plan.diagnostics
-        if item.path.components == ("optimizer", "feedback_builder")
-        and item.code == "unresolved_input"
+        if item.code == "unresolved_input"
+        and _contract_components(item) == ("optimizer", "feedback_builder")
     ]
     assert len(diagnostics) == 1
     assert "objective predictions" in diagnostics[0].message
@@ -408,8 +413,8 @@ def test_feedback_error_is_not_hidden_by_downstream_unknown_state_writes() -> No
     diagnostics = [
         item
         for item in plan.diagnostics
-        if item.path.components == ("optimizer", "feedback_builder")
-        and item.code == "unresolved_input"
+        if item.code == "unresolved_input"
+        and _contract_components(item) == ("optimizer", "feedback_builder")
     ]
     assert len(diagnostics) == 1
     assert "user preset" in diagnostics[0].message

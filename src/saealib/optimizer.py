@@ -547,6 +547,7 @@ class Optimizer:
                 in {"missing_surrogate_manager", "missing_acquisition"}
                 or (
                     diagnostic.code == "missing_required_component"
+                    and isinstance(diagnostic.path, ContractPath)
                     and diagnostic.path.components
                     in {
                         ("optimizer", "algorithm"),

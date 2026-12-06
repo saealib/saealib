@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from saealib.comparators import ParetoComparator, SingleObjectiveComparator
-from saealib.core.compiler import ContractPath, Severity
+from saealib.core.compiler import ContractPath, Diagnostic, Severity
 from saealib.core.compiler.contract_diagnostics import (
     _optimizer_configuration_diagnostics,
 )
@@ -26,6 +26,11 @@ from saealib.policies.feedback import MixedFeedback
 from saealib.problem import Problem
 from saealib.strategies.base import OptimizationStrategy
 from saealib.termination import Termination, max_fe
+
+
+def _contract_components(diagnostic: Diagnostic) -> tuple[str, ...]:
+    assert isinstance(diagnostic.path, ContractPath)
+    return diagnostic.path.components
 
 
 def _problem(n_obj: int = 1, func=None) -> Problem:
@@ -211,7 +216,7 @@ def test_independent_planner_and_feedback_warnings_do_not_block_execution() -> N
         for diagnostic in optimizer.last_contract_diagnostics
         if diagnostic.code == "cannot_verify_component_requirement"
     ]
-    assert {diagnostic.path.components[-1] for diagnostic in warnings} == {
+    assert {_contract_components(diagnostic)[-1] for diagnostic in warnings} == {
         "evaluation_planner",
         "feedback_builder",
     }
@@ -262,12 +267,14 @@ def test_direction_length_defects_identify_comparator_and_selected_acquisition()
     assert len(findings) == 2
     assert {item.severity for item in findings} == {Severity.ERROR}
     comparator = next(
-        item for item in findings if item.path.components == ("optimizer", "comparator")
+        item
+        for item in findings
+        if _contract_components(item) == ("optimizer", "comparator")
     )
     acquisition = next(
         item
         for item in findings
-        if item.path.components == ("optimizer", "acquisition")
+        if _contract_components(item) == ("optimizer", "acquisition")
     )
     assert comparator.path == ContractPath(components=("optimizer", "comparator"))
     assert acquisition.path == ContractPath(
@@ -295,6 +302,7 @@ def test_unmeasurable_direction_length_is_a_warning() -> None:
 
     assert len(findings) == 1
     assert findings[0].severity is Severity.WARNING
+    assert isinstance(findings[0].path, ContractPath)
     assert findings[0].path.components == ("optimizer", "acquisition")
     assert "cannot be determined" in findings[0].message
 
@@ -388,7 +396,7 @@ def test_incomplete_resolution_reports_required_components_and_skips_initializer
 
     assert isinstance(errors, list)
     assert [
-        item.path.components[-1]
+        _contract_components(item)[-1]
         for item in findings
         if item.code == "missing_required_component"
     ] == ["algorithm", "strategy", "initializer", "termination"]
@@ -399,7 +407,7 @@ def test_incomplete_resolution_reports_required_components_and_skips_initializer
     assert not any("optimizer.initializer" in error for error in resume_errors)
     assert not any(
         item.code == "missing_required_component"
-        and item.path.components == ("optimizer", "initializer")
+        and _contract_components(item) == ("optimizer", "initializer")
         for item in optimizer.last_contract_diagnostics
     )
 
@@ -471,6 +479,6 @@ def test_resume_does_not_call_initializer(
     assert resumed.fe == state.fe
     assert not any(
         item.code == "missing_required_component"
-        and item.path.components == ("optimizer", "initializer")
+        and _contract_components(item) == ("optimizer", "initializer")
         for item in optimizer.last_contract_diagnostics
     )

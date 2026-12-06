@@ -29,6 +29,7 @@ from saealib.acquisition.base import _UNSET, AcquisitionFunction
 from saealib.callback import AcquisitionEndEvent, CallbackManager
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
+from saealib.core.compiler import ContractPath
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.pipeline import Stage
 from saealib.policies import EvaluationPlanner, FeedbackBuilder
@@ -616,6 +617,7 @@ class TestPipelineRebuildOnRuntimeReassignment:
         assert warnings[0].severity.name == "WARNING"
         assert warnings[0].code == "cannot_verify_stage_flow"
         assert warnings[0].path is not None
+        assert isinstance(warnings[0].path, ContractPath)
         assert warnings[0].path.components[-1].endswith("count_generation")
         assert not [
             diagnostic

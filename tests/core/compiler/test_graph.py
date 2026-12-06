@@ -8,6 +8,7 @@ from saealib.core.compiler import (
     ComponentBindings,
     ComponentGraph,
     ComponentNode,
+    ContractPath,
     ControlEdge,
     DataEdge,
     GraphTemplate,
@@ -76,7 +77,11 @@ def test_well_formedness_collects_structure_and_paths():
     codes = {diagnostic.code for diagnostic in diagnostics}
     assert codes == {"invalid_graph_edge"}
     assert "unreachable_node" not in codes
-    assert all(diagnostic.path.components for diagnostic in diagnostics)
+    paths = []
+    for diagnostic in diagnostics:
+        assert isinstance(diagnostic.path, ContractPath)
+        paths.append(diagnostic.path.components)
+    assert all(paths)
     assert all(diagnostic.resolutions for diagnostic in diagnostics)
 
 
@@ -107,6 +112,7 @@ def test_well_formedness_reports_state_bindings_to_missing_nodes():
     diagnostics = tuple(graph.well_formedness())
 
     assert [diagnostic.code for diagnostic in diagnostics] == ["invalid_state_binding"]
+    assert isinstance(diagnostics[0].path, ContractPath)
     assert diagnostics[0].path.components == ("missing",)
 
 

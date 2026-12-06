@@ -749,8 +749,9 @@ class AlignColumns(Transition):
             if base_columns is None:
                 if any(name not in incoming for name in outgoing):
                     logger.warning(
-                        "Column alignment cannot drop columns because the state "
-                        "has no record of the columns the initializer created."
+                        "[column_drop_deferred] Column alignment cannot drop "
+                        "columns because the state has no record of the columns "
+                        "the initializer created."
                     )
                 continue
             removals = [

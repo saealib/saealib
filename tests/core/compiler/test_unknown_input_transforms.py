@@ -9,6 +9,7 @@ from saealib.core.compiler import (
     Compiler,
     ComponentGraph,
     ComponentNode,
+    ContractPath,
     DataEdge,
     NodeRef,
     Severity,
@@ -99,6 +100,7 @@ def test_unknown_input_still_rejects_provable_transform_defects(
     assert len(findings) == 1
     assert findings[0].severity is Severity.ERROR
     assert findings[0].path is not None
+    assert isinstance(findings[0].path, ContractPath)
     assert findings[0].path.components == ("producer",)
     assert cause in findings[0].message
 
@@ -153,7 +155,9 @@ def test_unknown_input_checks_known_transform_output_against_target(
     assert len(port_errors) == int(has_port_error)
     if has_port_error:
         assert port_errors[0].path is not None
+        assert isinstance(port_errors[0].path, ContractPath)
         assert port_errors[0].path.components == ("producer",)
+        assert isinstance(port_errors[0].related[0], ContractPath)
         assert port_errors[0].related[0].components == ("consumer",)
         assert "data kinds are incompatible" in port_errors[0].message
     assert any(

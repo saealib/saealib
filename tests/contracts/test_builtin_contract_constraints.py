@@ -27,6 +27,7 @@ from saealib.core.compiler import (
     CompileContext,
     Compiler,
     ContractPath,
+    Diagnostic,
     DiagnosticBag,
     RuleContext,
     Severity,
@@ -51,6 +52,11 @@ _REAL_MUTATIONS = (
     MutationPolynomial(eta=20.0),
     MutationGaussian(sigma=1.0),
 )
+
+
+def _contract_components(diagnostic: Diagnostic) -> tuple[str, ...]:
+    assert isinstance(diagnostic.path, ContractPath)
+    return diagnostic.path.components
 
 
 @pytest.mark.parametrize("operator", _REAL_MUTATIONS, ids=lambda op: type(op).__name__)
@@ -145,7 +151,7 @@ def test_real_mutation_port_rejects_permutation_representation_pairing() -> None
         diagnostic
         for diagnostic in result.diagnostics
         if diagnostic.severity is Severity.ERROR
-        and diagnostic.path.components[-1] == "producer"
+        and _contract_components(diagnostic)[-1] == "producer"
     ]
     assert conflicts, "a real-fixed consumer must reject a permutation producer"
     assert all("representation" in diagnostic.message for diagnostic in conflicts)
@@ -165,7 +171,7 @@ def test_compiler_reports_the_representation_conflict_during_compilation() -> No
     assert findings, "the compiler must reject the incompatible pairing"
     assert all(
         "representation" in diagnostic.message
-        or diagnostic.path.components[-1] == "producer"
+        or _contract_components(diagnostic)[-1] == "producer"
         for diagnostic in findings
     )
 

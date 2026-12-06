@@ -3208,10 +3208,16 @@ class _OptimizerEnvironment:
         """
         state = self._last_state
         if state is None:
-            raise ConfigurationError("a transition evaluation requires a running state")
+            raise ConfigurationError(
+                "a transition evaluation requires a running state",
+                code="replacement_evaluation_unavailable",
+            )
         population = state.population
         if population is None:
-            raise ConfigurationError("a transition evaluation requires a population")
+            raise ConfigurationError(
+                "a transition evaluation requires a population",
+                code="replacement_evaluation_unavailable",
+            )
         ids = np.asarray(request.candidate_ids, dtype=np.int64)
         rows = rows_for(population, ids)
         rows = rows[_unevaluated_rows(population, rows)]
@@ -3227,7 +3233,10 @@ class _OptimizerEnvironment:
         }
         evaluator = getattr(self.optimizer, "evaluator", None)
         if evaluator is None:
-            raise ConfigurationError("a transition evaluation requires an evaluator")
+            raise ConfigurationError(
+                "a transition evaluation requires an evaluator",
+                code="replacement_evaluation_unavailable",
+            )
         scheduler = getattr(self.optimizer, "async_evaluation_scheduler", None)
         if scheduler is None:
             state = self._confirm_transition_request(
@@ -3851,6 +3860,8 @@ class _OptimizerEnvironment:
         rejected slots caused the rejection.
         """
         for diagnostic in diagnostics:
+            if not isinstance(diagnostic.path, ContractPath):
+                continue
             for component in diagnostic.path.components:
                 origin = self._command_origins.get(component)
                 if origin is not None:

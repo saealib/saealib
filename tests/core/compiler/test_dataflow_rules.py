@@ -7,6 +7,7 @@ from saealib.core.compiler import (
     Compiler,
     ComponentGraph,
     ComponentNode,
+    ContractPath,
     ControlEdge,
     DataEdge,
     LoopRegion,
@@ -408,7 +409,12 @@ def test_branch_path_with_multiple_compatible_producers_is_ambiguous() -> None:
         for diagnostic in plan.diagnostics
         if diagnostic.code == "ambiguous_input"
     )
-    assert {related.components[0] for related in ambiguous.related} == {
+    assert ambiguous.related
+    related_components = []
+    for path in ambiguous.related:
+        assert isinstance(path, ContractPath)
+        related_components.append(path.components[0])
+    assert set(related_components) == {
         "branch.a1",
         "branch.a2",
     }

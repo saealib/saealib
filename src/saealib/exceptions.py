@@ -31,7 +31,20 @@ class StalePlanError(ValidationError):
 
 
 class ConfigurationError(SaealibError, ValueError):
-    """Raised when an :class:`~saealib.Optimizer` is misconfigured at run time."""
+    """Raised when an :class:`~saealib.Optimizer` is misconfigured at run time.
+
+    Attributes
+    ----------
+    code : str or None
+        Registered diagnostic code that names the failure, when one applies.
+    """
+
+    code: str | None = None
+
+    def __init__(self, *args: object, code: str | None = None) -> None:
+        super().__init__(*args)
+        if code is not None:
+            self.code = code
 
 
 @dataclass(frozen=True, kw_only=True)

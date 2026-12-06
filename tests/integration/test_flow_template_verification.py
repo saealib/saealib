@@ -20,6 +20,7 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.core.compiler.adapters import AdapterInsertion
+from saealib.core.compiler.diagnostics import ContractPath
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
@@ -103,14 +104,13 @@ def _optimizer(strategy: Any, *, asynchronous: bool = False) -> Optimizer:
 def _findings(optimizer: Optimizer) -> list[tuple[str, str, tuple[str, ...]]]:
     plan = optimizer._compile_plan()
     assert plan is not None
-    return sorted(
-        (
-            diagnostic.severity.name,
-            diagnostic.code,
-            diagnostic.path.components if diagnostic.path else (),
+    rows = []
+    for diagnostic in plan.diagnostics:
+        assert isinstance(diagnostic.path, ContractPath)
+        rows.append(
+            (diagnostic.severity.name, diagnostic.code, diagnostic.path.components)
         )
-        for diagnostic in plan.diagnostics
-    )
+    return sorted(rows)
 
 
 @pytest.mark.parametrize(

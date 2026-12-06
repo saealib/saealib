@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from saealib.context import OptimizationState
+from saealib.core.compiler.diagnostics import ContractPath, Diagnostic
 from saealib.exceptions import CheckpointError, ValidationError
 from saealib.execution.bindings import _feature_encoder_signature
 from saealib.optimizer import Optimizer
@@ -31,6 +32,11 @@ from saealib.termination import Termination, max_gen
 
 def _sphere(x: np.ndarray) -> np.ndarray:
     return np.array([float(np.sum(np.asarray(x) ** 2))])
+
+
+def _contract_components(diagnostic: Diagnostic) -> tuple[str, ...]:
+    assert isinstance(diagnostic.path, ContractPath)
+    return diagnostic.path.components
 
 
 @register(name="CountingFeatureEncoder")
@@ -527,11 +533,13 @@ def test_incompatible_explicit_encoder_is_reported_without_replacement() -> None
     optimizer.validate()
 
     findings = optimizer.last_contract_diagnostics
-    assert any(
-        item.code == "component_protocol_mismatch"
-        and item.path.components == ("optimizer", "feature_encoder")
+    mismatches = [
+        item
         for item in findings
-    )
+        if item.code == "component_protocol_mismatch"
+        and _contract_components(item) == ("optimizer", "feature_encoder")
+    ]
+    assert mismatches
     assert not any(item.code == "feature_encoder_default_selected" for item in findings)
     assert _feature_encoder(optimizer) is encoder
 

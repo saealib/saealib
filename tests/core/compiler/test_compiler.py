@@ -914,6 +914,7 @@ def test_compiler_package_does_not_import_concrete_component_packages() -> None:
     )
     allowed = (
         "saealib.core",
+        "saealib.diagnostics",
         "saealib.exceptions",
     )
     unexpected = tuple(

@@ -19,6 +19,8 @@ from saealib.context import OptimizationState
 from saealib.core.compiler import (
     CompileContext,
     Compiler,
+    ContractPath,
+    Diagnostic,
     DiagnosticBag,
     RuleContext,
     lower_pipeline,
@@ -63,6 +65,11 @@ from saealib.stages import (
 from saealib.surrogate.manager import LocalSurrogateManager
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
+
+
+def _contract_components(diagnostic: Diagnostic) -> tuple[str, ...]:
+    assert isinstance(diagnostic.path, ContractPath)
+    return diagnostic.path.components
 
 
 class _Component:
@@ -579,7 +586,7 @@ def test_region_joins_keep_all_state_producers_and_discard_overwritten_values() 
     )
     assert any(
         item.code == "incompatible_port"
-        and item.path.components == (right_writer_flow,)
+        and _contract_components(item) == (right_writer_flow,)
         for item in mismatched.diagnostics
     )
 
@@ -1181,7 +1188,7 @@ def test_unknown_flow_keeps_held_contract_diagnostics_on_both_graph_paths() -> N
     )
     findings = [
         sorted(
-            (item.severity.value, item.code, item.path.components)
+            (item.severity.value, item.code, _contract_components(item))
             for item in plan.diagnostics
         )
         for plan in (structured, compatibility)
@@ -1198,7 +1205,7 @@ def test_unknown_flow_keeps_held_contract_diagnostics_on_both_graph_paths() -> N
         assert any(item.code == "opaque_state_effects" for item in plan.diagnostics)
         assert not any(
             item.code == "missing_runtime_capability"
-            and item.path.components[-1] == "required__unlisted"
+            and _contract_components(item)[-1] == "required__unlisted"
             for item in plan.diagnostics
         )
         assert not plan.graph.data_edges

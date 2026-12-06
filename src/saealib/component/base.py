@@ -2,7 +2,8 @@
 
 A component is an ordinary Python object: a subclass writes an ordinary
 ``__init__``, keeps configuration and state in plain attributes, and does not
-need to call ``super().__init__()``.  The base reserves three names.
+need to call ``super().__init__()``.  The base reserves the names below, and the
+name of the construction record described further down.
 
 ``rng``, ``problem``
     Read-only facts that a run binds to the component through the store the run
@@ -17,6 +18,17 @@ execution becomes an external write the run is told about, and the run decides
 whether to execute it at once or to hold it for a commit point.  Writes that
 bypass ``__setattr__`` and ``__delattr__``, such as writing into ``__dict__``
 directly, are not reported.
+
+The metaclass also records the arguments of a construction.  It snapshots the
+call against the signature of ``__init__`` before ``__init__`` runs, and keeps the
+snapshot in the instance dictionary as a record under the name
+``__saealib_construction__`` when the call returns an instance of the called
+class, so ``copy.copy``, ``copy.deepcopy``, and pickle carry the record with the
+component.  The entry is written without passing through ``__setattr__``, so a
+run never observes it as an external write.  The name is reserved like ``rng``
+and ``problem``: a class cannot declare or assign it, and an instance accepts an
+assignment of a record only, which a component's ``__setstate__`` may make.  Tree
+inference ignores the name.  A ``vars()`` call shows the entry.
 
 The binding store, the external write, and the role context are internal to the
 runtime.
@@ -37,6 +49,13 @@ from saealib.component.bindings import (
     _deliver,
     _ExternalWrite,
 )
+from saealib.component.config import (
+    _CONSTRUCTION_KEY,
+    _ConstructionRecord,
+    _instance_dictionary,
+    _record_construction,
+    _snapshot_arguments,
+)
 from saealib.exceptions import ConfigurationError
 
 __all__ = ["Component"]
@@ -50,6 +69,21 @@ def _refuse_reserved(action: str, component: Component, name: str) -> NoReturn:
     raise ConfigurationError(
         f"{type(component).__name__} cannot {action} {name!r}: a run binds the "
         "reserved attribute and it is read-only",
+        code=_RESERVED_ATTRIBUTE,
+    )
+
+
+def _refuse_construction(action: str, component: Component) -> NoReturn:
+    raise ConfigurationError(
+        f"{type(component).__name__} cannot {action} {_CONSTRUCTION_KEY!r}: the "
+        "name holds the arguments recorded for its construction",
+        code=_RESERVED_ATTRIBUTE,
+    )
+
+
+def _refuse_construction_declaration(message: str) -> NoReturn:
+    raise ConfigurationError(
+        message + "; the base records the arguments of a construction there",
         code=_RESERVED_ATTRIBUTE,
     )
 
@@ -104,6 +138,10 @@ def _refuse_declaration(name: str, namespace: dict[str, Any], *, base: bool) -> 
                 "binds it, so a component cannot define it",
                 code=_RESERVED_ATTRIBUTE,
             )
+    if _CONSTRUCTION_KEY in annotations or _CONSTRUCTION_KEY in namespace:
+        _refuse_construction_declaration(
+            f"{name} declares the reserved name {_CONSTRUCTION_KEY!r}"
+        )
 
 
 def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
@@ -131,10 +169,29 @@ def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
                 message + "; a run binds it, so a component cannot define it",
                 code=_RESERVED_ATTRIBUTE,
             )
+        if _CONSTRUCTION_KEY in declared_in.__dict__:
+            if declared_in is cls:
+                message = (
+                    f"{cls.__name__} declares the reserved name {_CONSTRUCTION_KEY!r}"
+                )
+            else:
+                message = (
+                    f"{cls.__name__} takes the reserved name {_CONSTRUCTION_KEY!r} "
+                    f"from {declared_in.__name__}"
+                )
+            _refuse_construction_declaration(message)
 
 
 class ComponentMeta(ABCMeta):
     """Metaclass of a component: no class may declare a reserved name."""
+
+    def __call__(*args: Any, **kwargs: Any) -> Any:
+        """Construct a component and record the arguments of its construction."""
+        cls = args[0]
+        arguments = _snapshot_arguments(cls, args[1:], kwargs, Component)
+        instance = ABCMeta.__call__(cls, *args[1:], **kwargs)
+        _record_construction(instance, cls, arguments)
+        return instance
 
     def __new__(
         mcls,
@@ -156,6 +213,10 @@ class ComponentMeta(ABCMeta):
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
+        if name == _CONSTRUCTION_KEY:
+            _refuse_construction_declaration(
+                f"{cls.__name__} cannot assign the reserved name {name!r}"
+            )
         super().__setattr__(name, value)
 
     def __delattr__(cls, name: str) -> None:
@@ -165,6 +226,10 @@ class ComponentMeta(ABCMeta):
                 "a run binds it, so it is not a class attribute",
                 code=_RESERVED_ATTRIBUTE,
             )
+        if name == _CONSTRUCTION_KEY:
+            _refuse_construction_declaration(
+                f"{cls.__name__} cannot delete the reserved name {name!r}"
+            )
         super().__delattr__(name)
 
 
@@ -172,7 +237,8 @@ class Component(metaclass=ComponentMeta):
     """Base class of a component.
 
     A subclass holds its children in plain attributes and may define any
-    attribute except ``rng`` and ``problem``, which a run binds.
+    attribute except ``rng`` and ``problem``, which a run binds, and
+    ``__saealib_construction__``, which holds the record of its construction.
 
     Attributes
     ----------
@@ -188,6 +254,14 @@ class Component(metaclass=ComponentMeta):
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("assign", self, name)
+        if name == _CONSTRUCTION_KEY:
+            if type(value) is not _ConstructionRecord:
+                _refuse_construction("assign", self)
+            instance_dictionary = _instance_dictionary(self)
+            if instance_dictionary is None:
+                _refuse_construction("assign", self)
+            instance_dictionary[name] = value
+            return
         binding = _binding_of(self)
         if binding is None or _write_is_internal(self):
             object.__setattr__(self, name, value)
@@ -197,6 +271,8 @@ class Component(metaclass=ComponentMeta):
     def __delattr__(self, name: str) -> None:
         if name in _RESERVED_NAMES:
             _refuse_reserved("delete", self, name)
+        if name == _CONSTRUCTION_KEY:
+            _refuse_construction("delete", self)
         binding = _binding_of(self)
         if binding is None or _write_is_internal(self):
             object.__delattr__(self, name)

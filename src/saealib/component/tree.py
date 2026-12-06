@@ -13,7 +13,9 @@ A child is a component held in an instance attribute, or inside a built-in
 ``list``, ``tuple``, or ``dict``.  Those containers may mix components with
 plain values; only the components become children.  The parent of a child is the
 component that owns the attribute, not the container it sits in, so every parent
-position names a placed component.
+position names a placed component.  The arguments a component records for its
+construction under the reserved name of the base are not an attribute, so a
+child passed to a constructor is placed through the attribute that stores it.
 
 A component held in a container the tree does not place, a component held under
 a dictionary key that is not a plain string or integer, a component held under an
@@ -55,6 +57,7 @@ import numpy as np
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
+from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Attribute, Position
 from saealib.exceptions import ConfigurationError, ValidationError
 
@@ -455,6 +458,8 @@ class _Inference:
             addressable: list[tuple[str, Any]] = []
             unaddressable: list[tuple[Any, Any]] = []
             for name, value in attributes.items():
+                if type(name) is str and name == _CONSTRUCTION_KEY:
+                    continue
                 if type(name) is str and name.isidentifier():
                     addressable.append((name, value))
                 else:

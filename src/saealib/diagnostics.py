@@ -575,6 +575,14 @@ for _name, _severity, _description, _resolution in (
         "settings such as seed through __init__.",
     ),
     (
+        "configuration_not_captured",
+        Severity.WARNING,
+        "A component was not constructed through its class call, so the "
+        "arguments of its construction are not recorded.",
+        "Construct every component by calling its class, so that the runtime "
+        "records the configuration of its position.",
+    ),
+    (
         "uninferable_attribute",
         Severity.WARNING,
         "A component pattern hides its children from the tree inference: "

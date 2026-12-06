@@ -1,6 +1,15 @@
-"""The plain component base, the positions of components, and the tree."""
+"""The component base, positions, tree, and the captured configuration."""
 
 from saealib.component.base import Component
+from saealib.component.config import (
+    ComponentReference,
+    Configuration,
+    ConfigurationEntry,
+    UnrecordedValue,
+    UnverifiedValue,
+    build_from_spec,
+    capture_configuration,
+)
 from saealib.component.position import (
     Attribute,
     Index,
@@ -13,10 +22,17 @@ from saealib.component.tree import ComponentTree, build_tree
 __all__ = [
     "Attribute",
     "Component",
+    "ComponentReference",
     "ComponentTree",
+    "Configuration",
+    "ConfigurationEntry",
     "Index",
     "Key",
     "Position",
     "PositionSegment",
+    "UnrecordedValue",
+    "UnverifiedValue",
+    "build_from_spec",
     "build_tree",
+    "capture_configuration",
 ]

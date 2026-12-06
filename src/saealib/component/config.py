@@ -1,0 +1,1727 @@
+"""The construction configuration of a component tree.
+
+A component records the arguments of its own construction.  ``ComponentMeta``
+binds the call to the signature of ``__init__``, resolves the defaults, and
+snapshots the arguments *before* ``__init__`` runs, so a value the constructor
+mutates is recorded as the caller passed it.  A placed component is kept by
+identity and every other value is recorded as an independent copy; a value that
+cannot be copied is recorded by reference and marked as not copied.  The record
+is attached only when the construction returns an instance of the called class.
+
+The record lives in the instance dictionary under the reserved name
+``__saealib_construction__`` as a `_ConstructionRecord`: ``copy.copy``,
+``copy.deepcopy``, and pickle carry the dictionary with the component, so the
+record travels with every copy without a hook of its own.  The record compares
+equal to every other record, so ``vars(a) == vars(b)`` never fails on a recorded
+array; ``copy.deepcopy`` copies a child into the child of the copy and keeps only
+a value it cannot copy by reference; pickle keeps a value whose type and shape it
+can carry and drops the rest, keeping such a parameter as an argument the record
+no longer carries.  A component that restores its state with ``setattr`` may
+assign the record back, and a component whose ``__getstate__`` drops it has no
+record, which the configuration reports as not captured.  The entry is written without
+passing through ``__setattr__``, so a run never observes it as an external write,
+and neither a class nor an instance may declare or assign the reserved name for
+another purpose.
+
+A configuration is a tree keyed by position.  At capture, every recorded value is
+turned into an immutable `_Value`: a placed component becomes a reference to its
+position, a known value becomes a canonical encoding, and any other value becomes
+opaque.  The encoding compares values by type, never through ``repr``,
+``__hash__``, ``__eq__``, or ``__iter__``, and it treats every type by identity,
+including a normalizer registration.  A float is encoded by ``float.hex``, so
+``-0.0`` differs from ``0.0`` and every NaN, whatever its sign or payload, is the
+one value ``nan``.  A dictionary keeps the order of its items in the record and
+the spec, while the digest orders its pairs by the encodings of the key and the
+value together.  An opaque value keeps its place in the encoding, and a container
+that contains itself is opaque at the point where the cycle closes.  An opaque
+value is left out of the digest and listed in `Configuration.unverified` in
+canonical position, parameter, and traversal order, so a caller can report that
+the fingerprint cannot verify it.
+
+`Configuration.to_spec` writes tagged plain data: every value is a mapping with
+one tag, so an ordinary dictionary can never be read as a marker, and a child is a
+nested component spec.  A spec cannot express a child that two arguments share, a
+placed component that no argument reaches, or a component whose construction was
+not recorded, so the export refuses such a configuration instead of losing it.
+"""
+
+from __future__ import annotations
+
+import base64
+import copy
+import enum
+import hashlib
+import importlib
+import inspect
+import types
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Final
+
+import numpy as np
+
+# The diagnostics module reads component positions, so it is imported as a
+# module: importing its names here would see it half initialized when a caller
+# imports the diagnostics module before this package.
+import saealib.diagnostics as _diagnostics
+from saealib.component.position import Position
+from saealib.exceptions import ValidationError
+
+if TYPE_CHECKING:
+    from saealib.component.base import Component
+    from saealib.component.tree import ComponentTree
+
+__all__ = [
+    "ComponentReference",
+    "Configuration",
+    "ConfigurationEntry",
+    "UnrecordedValue",
+    "UnverifiedValue",
+    "build_from_spec",
+    "capture_configuration",
+]
+
+
+_CONSTRUCTION_KEY: Final = "__saealib_construction__"
+_NOT_CAPTURED: Final = "configuration_not_captured"
+_NORMALIZERS: list[tuple[type, Callable[[Any], Any]]] = []
+_CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
+_CLASS_MODULE: Final = type.__dict__["__module__"]
+_CLASS_MRO: Final = type.__dict__["__mro__"]
+_CLASS_QUALNAME: Final = type.__dict__["__qualname__"]
+_GETSET_DESCRIPTOR: Final = types.GetSetDescriptorType
+_FUNCTION_TYPES: Final = (types.FunctionType, types.BuiltinFunctionType)
+_MISSING: Final = object()
+_INSTANCE: Final = object()
+_COMPONENT_TYPE: list[type] = []
+
+_VALUE_TAGS: Final = frozenset(
+    {
+        "array",
+        "bool",
+        "bytes",
+        "component",
+        "dict",
+        "enum",
+        "float",
+        "int",
+        "list",
+        "none",
+        "opaque",
+        "scalar",
+        "str",
+        "symbol",
+        "tuple",
+    }
+)
+
+
+def _register_normalizer(value_type: type, normalizer: Callable[[Any], Any]) -> None:
+    """Register how a value of ``value_type`` is normalized when recorded.
+
+    The normalizer takes the value and returns the value to record in its place.
+    Register a normalizer before the components that take such a value are
+    constructed, because the record is written once, at construction; the
+    fingerprint and the spec export then use the normalized value.  A value of a
+    subclass is normalized as a value of the registered type.
+    """
+    for index, (registered, _) in enumerate(_NORMALIZERS):
+        if registered is value_type:
+            _NORMALIZERS[index] = (value_type, normalizer)
+            return
+    _NORMALIZERS.append((value_type, normalizer))
+
+
+def _normalizer_for(value_type: type) -> Callable[[Any], Any] | None:
+    """Return the normalizer of a type, matched by identity along its MRO."""
+    for declared_in in _mro_of(value_type):
+        for registered, normalizer in _NORMALIZERS:
+            if registered is declared_in:
+                return normalizer
+    return None
+
+
+def _component_type() -> type:
+    """Return the component base class, imported on first use."""
+    if not _COMPONENT_TYPE:
+        from saealib.component.base import Component
+
+        _COMPONENT_TYPE.append(Component)
+    return _COMPONENT_TYPE[0]
+
+
+def _mro_of(cls: type) -> tuple[type, ...]:
+    """Return the real method resolution order of a type."""
+    return _CLASS_MRO.__get__(cls)
+
+
+def _mro_has(cls: type, candidate: type) -> bool:
+    """Return whether ``candidate`` is one of the types of ``cls``, by identity."""
+    return any(declared_in is candidate for declared_in in _mro_of(cls))
+
+
+def _type_name(cls: type) -> str:
+    """Return the qualified name of a type, with its module."""
+    module = _CLASS_MODULE.__get__(cls)
+    if type(module) is not str or not module:
+        module = ""
+    qualname = _CLASS_QUALNAME.__get__(cls)
+    return f"{module}.{qualname}"
+
+
+def _namespace_entry(namespace: Mapping[str, Any], name: str) -> Any:
+    """Return the entry of an exact string key, without a lookup by hash."""
+    for key, value in namespace.items():
+        if type(key) is str and key == name:
+            return value
+    return _MISSING
+
+
+def _class_namespace(cls: type) -> Mapping[str, Any]:
+    """Return the namespace a class declares, without running a metaclass hook."""
+    return _CLASS_NAMESPACE.__get__(cls)
+
+
+def _instance_dictionary(instance: Any) -> dict[str, Any] | None:
+    """Return the instance dictionary, or ``None`` when the class hides it.
+
+    The dictionary is read through the descriptor a class declares for it, so a
+    class that overrides ``__dict__`` with a property runs no code and keeps no
+    record.
+    """
+    for declared_in in _mro_of(type(instance)):
+        entry = _namespace_entry(_class_namespace(declared_in), "__dict__")
+        if entry is _MISSING:
+            continue
+        if type(entry) is not _GETSET_DESCRIPTOR:
+            return None
+        try:
+            dictionary = entry.__get__(instance, declared_in)
+        except AttributeError:
+            return None
+        return dictionary if type(dictionary) is dict else None
+    return None
+
+
+def _init_signature(cls: type) -> inspect.Signature | None:
+    """Return the signature of ``__init__``, or ``None`` when it has none."""
+    try:
+        return inspect.signature(cls.__init__)
+    except (TypeError, ValueError):
+        return None
+
+
+def _recordable_parameters(
+    signature: inspect.Signature,
+) -> tuple[inspect.Parameter, ...]:
+    """Return the parameters a construction records, in signature order.
+
+    A signature that starts with a variadic parameter has no instance parameter,
+    because the instance is the first item of the tuple Python passes; every
+    parameter of such a signature is recorded.  Otherwise the first parameter
+    holds the instance and the rest are recorded.
+    """
+    parameters = tuple(signature.parameters.values())
+    if not parameters:
+        return ()
+    first = parameters[0]
+    if first.kind is inspect.Parameter.VAR_POSITIONAL:
+        return parameters
+    if first.kind is inspect.Parameter.POSITIONAL_ONLY or (
+        first.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+    ):
+        return parameters[1:]
+    return ()
+
+
+class _Recorder:
+    """One snapshot of one construction argument.
+
+    The recorder copies a value and keeps a component by identity.  A built-in
+    list, tuple, or dictionary is rebuilt item by item, so a normalizer or a copy
+    applies at any depth and a cycle is rebuilt as a cycle.
+
+    Attributes
+    ----------
+    uncopied : bool
+        Whether any value was recorded by reference because it cannot be copied.
+    """
+
+    __slots__ = ("_component_type", "_memo", "uncopied")
+
+    def __init__(self, component_type: type) -> None:
+        self._component_type = component_type
+        self._memo: dict[int, Any] = {}
+        self.uncopied = False
+
+    def value(self, value: Any) -> Any:
+        """Return the value to record in place of ``value``."""
+        normalizer = _normalizer_for(type(value))
+        if normalizer is not None:
+            return self.value(normalizer(value))
+        if _mro_has(type(value), self._component_type):
+            return value
+        value_type = type(value)
+        if value_type is list or value_type is tuple or value_type is dict:
+            return self._container(value)
+        if _mro_has(value_type, np.ndarray) and _array_holds_component(
+            value, self._component_type
+        ):
+            self.uncopied = True
+            return value
+        try:
+            return copy.deepcopy(value)
+        except Exception:
+            self.uncopied = True
+            return value
+
+    def _container(self, value: Any) -> Any:
+        """Rebuild a built-in container, keeping the components it holds."""
+        value_type = type(value)
+        if value_type is list:
+            key = id(value)
+            copied_list = self._memo.get(key)
+            if copied_list is not None:
+                return copied_list
+            copied_list = []
+            self._memo[key] = copied_list
+            for item in list.__iter__(value):
+                copied_list.append(self.value(item))
+            return copied_list
+        if value_type is dict:
+            key = id(value)
+            copied_dict = self._memo.get(key)
+            if copied_dict is not None:
+                return copied_dict
+            copied_dict = {}
+            self._memo[key] = copied_dict
+            try:
+                for name, item in dict.items(value):
+                    copied_dict[self.value(name)] = self.value(item)
+            except Exception:
+                self._memo[key] = value
+                self.uncopied = True
+                return value
+            return copied_dict
+        return tuple(self.value(item) for item in tuple.__iter__(value))
+
+
+def _array_holds_component(array: np.ndarray, component_type: type) -> bool:
+    """Return whether the object fields of an array hold a component."""
+    if not array.dtype.hasobject:
+        return False
+    return any(
+        _mro_has(type(item), component_type)
+        for item in np.ndarray.__dict__["flat"].__get__(array, np.ndarray)
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class _RecordedArgument:
+    """One recorded construction argument."""
+
+    name: str
+    value: Any = None
+    copied: bool = True
+    type_name: str = ""
+    recorded: bool = True
+
+
+def _construction_record(
+    state: Iterable[tuple[str, Any, bool, str, bool]],
+) -> _ConstructionRecord:
+    """Build a record from the state a pickle holds."""
+    arguments = [
+        _RecordedArgument(
+            name=name,
+            value=value,
+            copied=copied,
+            type_name=type_name,
+            recorded=recorded,
+        )
+        for name, value, copied, type_name, recorded in state
+    ]
+    return _ConstructionRecord(tuple(arguments))
+
+
+class _ConstructionRecord:
+    """The arguments of one construction, kept on the instance.
+
+    The record compares equal to every other record, so comparing the instance
+    dictionaries of two components never compares a recorded array.  A copy
+    copies each value it can and keeps only the rest by reference; a pickle keeps
+    the values whose kind it carries and keeps a parameter it drops as not
+    recorded.
+    """
+
+    __slots__ = ("arguments",)
+    arguments: tuple[_RecordedArgument, ...]
+
+    def __init__(self, arguments: tuple[_RecordedArgument, ...]) -> None:
+        self.arguments = arguments
+
+    def __eq__(self, other: object) -> bool:
+        return type(other) is _ConstructionRecord
+
+    def __hash__(self) -> int:
+        return hash(_ConstructionRecord)
+
+    def __repr__(self) -> str:
+        count = len(self.arguments)
+        label = "argument" if count == 1 else "arguments"
+        return f"{type(self).__name__}({count} {label})"
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _ConstructionRecord:
+        existing = memo.get(id(self))
+        if existing is not None:
+            return existing
+        copied = _ConstructionRecord.__new__(_ConstructionRecord)
+        memo[id(self)] = copied
+        arguments: list[_RecordedArgument] = []
+        for argument in self.arguments:
+            if not argument.recorded:
+                arguments.append(argument)
+                continue
+            attempt = _CopyAttempt()
+            value = _copy_value(argument.value, memo, attempt)
+            arguments.append(
+                _RecordedArgument(
+                    name=argument.name,
+                    value=value,
+                    copied=not attempt.uncopied,
+                    type_name=argument.type_name,
+                )
+            )
+        copied.arguments = tuple(arguments)
+        return copied
+
+    def __reduce_ex__(self, protocol: Any) -> tuple[Any, ...]:
+        state: list[tuple[str, Any, bool, str, bool]] = []
+        for argument in self.arguments:
+            if not argument.recorded or not _picklable_value(argument.value):
+                state.append(
+                    (
+                        argument.name,
+                        None,
+                        False,
+                        argument.type_name or _type_name(type(argument.value)),
+                        False,
+                    )
+                )
+                continue
+            state.append((argument.name, argument.value, argument.copied, "", True))
+        return (_construction_record, (tuple(state),))
+
+
+class _CopyAttempt:
+    """One copied argument, marking whether a value stayed by reference."""
+
+    __slots__ = ("uncopied",)
+
+    def __init__(self) -> None:
+        self.uncopied = False
+
+
+def _copy_value(value: Any, memo: dict[int, Any], attempt: _CopyAttempt) -> Any:
+    """Copy one recorded value with the memo of the copy in progress.
+
+    A child component is copied through the memo, so the record points at the
+    child of the copy.  A value that cannot be copied stays by reference and
+    marks the argument as not copied.
+    """
+    existing = memo.get(id(value))
+    if existing is not None:
+        return existing
+    value_type = type(value)
+    if value_type is list or value_type is tuple or value_type is dict:
+        return _copy_container(value, memo, attempt)
+    try:
+        return copy.deepcopy(value, memo)
+    except Exception:
+        attempt.uncopied = True
+        return value
+
+
+def _copy_container(value: Any, memo: dict[int, Any], attempt: _CopyAttempt) -> Any:
+    """Rebuild one built-in container, keeping the values it cannot copy."""
+    existing = memo.get(id(value))
+    if existing is not None:
+        return existing
+    value_type = type(value)
+    if value_type is list:
+        copied_list: list[Any] = []
+        memo[id(value)] = copied_list
+        for item in list.__iter__(value):
+            copied_list.append(_copy_value(item, memo, attempt))
+        return copied_list
+    if value_type is dict:
+        copied_dict: dict[Any, Any] = {}
+        memo[id(value)] = copied_dict
+        try:
+            for name, item in dict.items(value):
+                copied_dict[_copy_value(name, memo, attempt)] = _copy_value(
+                    item, memo, attempt
+                )
+        except Exception:
+            memo[id(value)] = value
+            attempt.uncopied = True
+            return value
+        return copied_dict
+    copied_tuple = tuple(
+        _copy_value(item, memo, attempt) for item in tuple.__iter__(value)
+    )
+    memo[id(value)] = copied_tuple
+    return copied_tuple
+
+
+def _picklable_value(value: Any, active: set[int] | None = None) -> bool:
+    """Return whether a value is of a kind a pickle carries without a probe.
+
+    The check looks at the type and the shape of a value, never at a pickle
+    stream, so a record never walks its descendants more than once.  A value of
+    a kind the check does not know is left out of a pickle and the argument it
+    belongs to is kept as not recorded.
+    """
+    value_type = type(value)
+    if (
+        value is None
+        or value_type is bool
+        or value_type is int
+        or value_type is float
+        or value_type is complex
+        or value_type is str
+        or value_type is bytes
+        or value_type is bytearray
+    ):
+        return True
+    if _mro_has(value_type, _component_type()):
+        return True
+    if value_type is np.ndarray or _mro_has(value_type, np.generic):
+        return not value.dtype.hasobject
+    if _mro_has(value_type, enum.Enum):
+        return _resolvable_identity(value_type) is not None
+    if _mro_has(value_type, type):
+        return _resolvable_identity(value) is not None
+    if value_type is _FUNCTION_TYPES[0] or value_type is _FUNCTION_TYPES[1]:
+        return _resolvable_identity(value) is not None
+    if (
+        value_type is list
+        or value_type is tuple
+        or value_type is set
+        or value_type is frozenset
+        or value_type is dict
+    ):
+        return _picklable_items(value, active)
+    return False
+
+
+def _picklable_items(value: Any, active: set[int] | None) -> bool:
+    """Return whether every item of a built-in container survives a pickle."""
+    if active is None:
+        active = set()
+    key = id(value)
+    if key in active:
+        return True
+    active.add(key)
+    try:
+        if type(value) is dict:
+            return all(
+                _picklable_value(name, active) and _picklable_value(item, active)
+                for name, item in dict.items(value)
+            )
+        return all(_picklable_value(item, active) for item in value)
+    finally:
+        active.discard(key)
+
+
+def _snapshot_arguments(
+    cls: type, args: tuple[Any, ...], kwargs: dict[str, Any], component_type: type
+) -> tuple[_RecordedArgument, ...] | None:
+    """Return the arguments of one call, or ``None`` if they are unknown."""
+    if cls.__init__ is object.__init__:
+        return ()
+    signature = _init_signature(cls)
+    if signature is None:
+        return None
+    parameters = tuple(signature.parameters.values())
+    if not parameters:
+        return None
+    recordable = _recordable_parameters(signature)
+    try:
+        if parameters[0].kind is inspect.Parameter.VAR_POSITIONAL:
+            bound = signature.bind(*args, **kwargs)
+        else:
+            bound = signature.bind(_INSTANCE, *args, **kwargs)
+    except TypeError:
+        return None
+    bound.apply_defaults()
+    arguments = bound.arguments
+    recorded: list[_RecordedArgument] = []
+    for parameter in recordable:
+        name = parameter.name
+        if name not in arguments:
+            continue
+        value = arguments[name]
+        if parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            value = dict(sorted(dict.items(value)))
+        recorder = _Recorder(component_type)
+        recorded.append(
+            _RecordedArgument(
+                name=name, value=recorder.value(value), copied=not recorder.uncopied
+            )
+        )
+    return tuple(recorded)
+
+
+def _record_construction(
+    instance: Any, cls: type, arguments: tuple[_RecordedArgument, ...] | None
+) -> None:
+    """Attach the snapshot of one construction to the instance it built."""
+    if arguments is None or type(instance) is not cls:
+        return
+    instance_dictionary = _instance_dictionary(instance)
+    if instance_dictionary is None:
+        return
+    instance_dictionary[_CONSTRUCTION_KEY] = _ConstructionRecord(arguments)
+
+
+def _construction_of(component: Any) -> _ConstructionRecord | None:
+    """Return the record of one component, or ``None`` if it has none."""
+    instance_dictionary = _instance_dictionary(component)
+    if instance_dictionary is None:
+        return None
+    record = instance_dictionary.get(_CONSTRUCTION_KEY)
+    if type(record) is not _ConstructionRecord:
+        return None
+    if any(type(argument) is not _RecordedArgument for argument in record.arguments):
+        return None
+    return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ComponentReference:
+    """A placed component, represented by the position it holds.
+
+    Attributes
+    ----------
+    position : Position
+        Position the component holds in the tree the configuration was captured
+        from.
+    """
+
+    position: Position
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnverifiedValue:
+    """One recorded value the fingerprint cannot verify.
+
+    Attributes
+    ----------
+    position : Position
+        Position of the component that recorded the value.
+    parameter : str
+        Name of the parameter that recorded it.
+    type_name : str
+        Qualified name of the type of the value, with its module.
+    """
+
+    position: Position
+    parameter: str
+    type_name: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnrecordedValue:
+    """A construction argument whose value the record no longer carries.
+
+    A pickle drops a value it cannot pickle, and the record keeps the parameter
+    with the name of the type the value had.
+
+    Attributes
+    ----------
+    type_name : str
+        Qualified name of the type the dropped value had, with its module.
+    """
+
+    type_name: str
+
+
+class _Value:
+    """One recorded value in the canonical form a configuration keeps.
+
+    Attributes
+    ----------
+    tag : str
+        Kind of the value.
+    payload : object
+        Content of the kind, such as the items of a sequence.
+    encoded : bytes
+        Canonical encoding of the value, used by the fingerprint.
+    """
+
+    __slots__ = ("encoded", "payload", "tag")
+
+    def __init__(self, tag: str, payload: Any, encoded: bytes) -> None:
+        self.tag = tag
+        self.payload = payload
+        self.encoded = encoded
+
+
+def _chunk(data: bytes) -> bytes:
+    """Prefix a byte string with its length, so a frame stays unambiguous."""
+    return str(len(data)).encode("ascii") + b":" + data
+
+
+def _frame(tag: bytes, *parts: bytes) -> bytes:
+    """Join one tagged group of byte strings into one unambiguous segment."""
+    counted = _chunk(str(len(parts)).encode("ascii"))
+    return tag + b":" + counted + b"".join(_chunk(part) for part in parts)
+
+
+def _encode_plain(value: Any) -> bytes:
+    """Encode one plain-data value of a spec canonically."""
+    value_type = type(value)
+    if value is None:
+        return _frame(b"none")
+    if value_type is bool:
+        return _frame(b"bool", b"1" if value else b"0")
+    if value_type is int:
+        return _frame(b"int", hex(value).encode("ascii"))
+    if value_type is float:
+        return _frame(b"float", _float_text(value).encode("ascii"))
+    if value_type is str:
+        return _frame(b"str", value.encode("utf-8", "surrogatepass"))
+    if value_type is bytes:
+        return _frame(b"bytes", value)
+    if value_type is list:
+        return _frame(b"list", *[_encode_plain(item) for item in value])
+    if value_type is tuple:
+        return _frame(b"tuple", *[_encode_plain(item) for item in value])
+    if value_type is dict:
+        pairs = [
+            (_encode_plain(name), _encode_plain(item))
+            for name, item in dict.items(value)
+        ]
+        pairs.sort()
+        return _frame(b"dict", *[part for pair in pairs for part in pair])
+    raise ValidationError(
+        f"A spec value of type {_type_name(value_type)} is not plain data"
+    )
+
+
+def _float_text(value: float) -> str:
+    """Return the canonical text of a float, which turns every NaN into ``nan``."""
+    return float(value).hex()
+
+
+def _float_value(text: str) -> float:
+    """Return the float one canonical text names."""
+    try:
+        return float.fromhex(text)
+    except ValueError as error:
+        raise ValidationError(f"{text!r} is not a float in hexadecimal form") from error
+
+
+def _plain_desc(value: Any) -> Any:
+    """Return a dtype description as plain data, with tuples as lists."""
+    if type(value) is tuple or type(value) is list:
+        return [_plain_desc(item) for item in value]
+    return value
+
+
+def _desc_value(value: Any) -> Any:
+    """Return plain data of a dtype description as tuples for NumPy."""
+    if type(value) is list:
+        return tuple(_desc_value(item) for item in value)
+    return value
+
+
+def _dtype_spec(dtype: Any) -> Any:
+    """Return the plain-data description of a dtype, or ``None`` if unknown."""
+    if dtype.metadata is not None:
+        return None
+    if dtype.subdtype is not None:
+        base, shape = dtype.subdtype
+        base_spec = _dtype_spec(base)
+        if base_spec is None:
+            return None
+        return {"subarray": {"base": base_spec, "shape": [int(size) for size in shape]}}
+    if dtype.fields is None:
+        return dtype.str
+    fields = []
+    for name in dtype.names or ():
+        entry = dtype.fields[name]
+        format_spec = _dtype_spec(entry[0])
+        if format_spec is None:
+            return None
+        fields.append({"offset": int(entry[1]), "format": format_spec, "name": name})
+    return {
+        "aligned": bool(dtype.isalignedstruct),
+        "descr": _plain_desc(dtype.descr),
+        "fields": fields,
+        "itemsize": int(dtype.itemsize),
+    }
+
+
+def _dtype_from_spec(spec: Any) -> Any:
+    """Return the dtype one plain-data description names."""
+    if type(spec) is str:
+        return np.dtype(spec)
+    if type(spec) is not dict:
+        raise ValidationError("A dtype spec is a name or a description")
+    keys = frozenset(spec)
+    if keys == {"subarray"}:
+        inner = spec["subarray"]
+        if type(inner) is not dict or frozenset(inner) != {"base", "shape"}:
+            raise ValidationError("A subarray dtype holds a base and a shape")
+        base = _dtype_from_spec(inner["base"])
+        shape = tuple(int(size) for size in inner["shape"])
+        return np.dtype((base, shape))
+    if keys == {"descr"}:
+        return np.dtype([_desc_value(item) for item in spec["descr"]])
+    if keys != {"aligned", "descr", "fields", "itemsize"}:
+        raise ValidationError("A structured dtype spec has an unknown shape")
+    names: list[Any] = []
+    formats: list[Any] = []
+    offsets: list[int] = []
+    for field in spec["fields"]:
+        if type(field) is not dict or frozenset(field) != {"offset", "format", "name"}:
+            raise ValidationError("A field of a structured dtype has an unknown shape")
+        if type(field["name"]) is not str:
+            raise ValidationError("A field of a structured dtype needs a name")
+        names.append(field["name"])
+        formats.append(_dtype_from_spec(field["format"]))
+        offsets.append(int(field["offset"]))
+    description = {
+        "formats": formats,
+        "itemsize": int(spec["itemsize"]),
+        "names": names,
+        "offsets": offsets,
+    }
+    return np.dtype(description, align=bool(spec["aligned"]))
+
+
+def _is_packed(dtype: Any) -> bool:
+    """Return whether the fields of a dtype fill its bytes without a gap.
+
+    A dtype may leave a gap between its fields, as an aligned structured dtype
+    does; the bytes in a gap belong to no field, so an array of such a dtype
+    cannot be encoded by its bytes.
+    """
+    if dtype.subdtype is not None:
+        base, shape = dtype.subdtype
+        size = base.itemsize
+        for extent in shape:
+            size *= int(extent)
+        return _is_packed(base) and dtype.itemsize == size
+    if dtype.fields is None:
+        return True
+    offset = 0
+    for name in dtype.names or ():
+        field = dtype.fields[name]
+        if int(field[1]) != offset or not _is_packed(field[0]):
+            return False
+        offset += field[0].itemsize
+    return offset == dtype.itemsize
+
+
+def _dtype_description(dtype: Any) -> tuple[Any, bytes] | None:
+    """Return the exact plain-data description of a dtype and its encoding.
+
+    A dtype whose values cannot be rebuilt from a buffer is not described: an
+    empty dtype has no bytes to hold the element count, and a dtype with
+    metadata carries settings a buffer cannot restore.
+    """
+    if dtype.itemsize <= 0 or dtype.metadata is not None or not _is_packed(dtype):
+        return None
+    candidates = [_dtype_spec(dtype)]
+    if dtype.fields is not None:
+        candidates.append({"descr": _plain_desc(dtype.descr)})
+    for spec in candidates:
+        if spec is None:
+            continue
+        try:
+            if _dtype_from_spec(spec) == dtype:
+                return spec, _encode_plain(spec)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def _opaque_value(value: Any) -> _Value:
+    """Return the canonical value of a value the encoding does not know."""
+    payload = (_type_name(type(value)), value)
+    return _Value("opaque", payload, _frame(b"opaque"))
+
+
+def _reference_value(position: Position) -> _Value:
+    """Return the canonical value of a placed component."""
+    text = str(position).encode("utf-8", "surrogatepass")
+    return _Value("reference", position, _frame(b"component", text))
+
+
+def _canonical_value(value: Any, places: Mapping[int, Any], active: set[int]) -> _Value:
+    """Return the canonical value of one recorded argument value."""
+    place = places.get(id(value))
+    if place is not None and place[1] is value:
+        return _reference_value(place[0])
+    value_type = type(value)
+    if value is None:
+        return _Value("none", None, _frame(b"none"))
+    if value_type is bool:
+        return _Value("bool", value, _frame(b"bool", b"1" if value else b"0"))
+    if value_type is int:
+        return _Value("int", value, _frame(b"int", hex(value).encode("ascii")))
+    if value_type is float:
+        text = _float_text(value)
+        return _Value("float", value, _frame(b"float", text.encode("ascii")))
+    if value_type is str:
+        encoded = _frame(b"str", value.encode("utf-8", "surrogatepass"))
+        return _Value("str", value, encoded)
+    if value_type is bytes:
+        return _Value("bytes", value, _frame(b"bytes", value))
+    if value_type is list or value_type is tuple:
+        return _canonical_sequence(value, places, active)
+    if value_type is dict:
+        return _canonical_mapping(value, places, active)
+    if value_type is np.ndarray:
+        return _canonical_array(value)
+    if _mro_has(value_type, np.generic):
+        return _canonical_scalar(value)
+    if _mro_has(value_type, enum.Enum):
+        return _canonical_enum(value)
+    identity = _resolvable_identity(value)
+    if identity is not None:
+        return _Value("symbol", (identity, value), _frame(b"symbol", identity.encode()))
+    return _opaque_value(value)
+
+
+def _canonical_sequence(
+    value: Any, places: Mapping[int, Any], active: set[int]
+) -> _Value:
+    """Return the canonical value of a built-in list or tuple."""
+    tag = "list" if type(value) is list else "tuple"
+    key = id(value)
+    if key in active:
+        return _opaque_value(value)
+    active.add(key)
+    items = [_canonical_value(item, places, active) for item in value]
+    active.discard(key)
+    encoded = _frame(tag.encode("ascii"), *[item.encoded for item in items])
+    return _Value(tag, tuple(items), encoded)
+
+
+def _canonical_mapping(
+    value: dict[Any, Any], places: Mapping[int, Any], active: set[int]
+) -> _Value:
+    """Return the canonical value of a built-in dictionary."""
+    key = id(value)
+    if key in active:
+        return _opaque_value(value)
+    active.add(key)
+    pairs = [
+        (_canonical_value(name, places, active), _canonical_value(item, places, active))
+        for name, item in dict.items(value)
+    ]
+    active.discard(key)
+    ordered = sorted(pairs, key=lambda pair: (pair[0].encoded, pair[1].encoded))
+    parts = [part for pair in ordered for part in (pair[0].encoded, pair[1].encoded)]
+    return _Value("dict", tuple(pairs), _frame(b"dict", *parts))
+
+
+def _canonical_array(value: np.ndarray) -> _Value:
+    """Return the canonical value of one array."""
+    dtype = value.dtype
+    if dtype.hasobject:
+        return _opaque_value(value)
+    description = _dtype_description(dtype)
+    if description is None:
+        return _opaque_value(value)
+    spec, dtype_encoded = description
+    shape = tuple(int(size) for size in value.shape)
+    data = value.tobytes()
+    sizes = [str(size).encode("ascii") for size in shape]
+    encoded = _frame(b"array", dtype_encoded, *sizes, data)
+    return _Value("array", (spec, shape, data), encoded)
+
+
+def _canonical_scalar(value: Any) -> _Value:
+    """Return the canonical value of one NumPy scalar."""
+    array = np.asarray(value)
+    if array.dtype.hasobject:
+        return _opaque_value(value)
+    description = _dtype_description(array.dtype)
+    if description is None:
+        return _opaque_value(value)
+    spec, dtype_encoded = description
+    data = array.tobytes()
+    return _Value("scalar", (spec, data), _frame(b"scalar", dtype_encoded, data))
+
+
+def _canonical_enum(value: Any) -> _Value:
+    """Return the canonical value of one enum member.
+
+    A member is identified by the name of its enum class and its own name, so two
+    members whose values compare equal, such as two distinct NaN values, stay
+    distinct.
+    """
+    identity = _resolvable_identity(type(value))
+    if identity is None or type(value.name) is not str:
+        return _opaque_value(value)
+    encoded = _frame(
+        b"enum",
+        identity.encode("utf-8", "surrogatepass"),
+        value.name.encode("utf-8", "surrogatepass"),
+    )
+    return _Value("enum", (identity, value), encoded)
+
+
+def _resolvable_identity(value: Any) -> str | None:
+    """Return the dotted path of an importable class or function.
+
+    The path is returned only when the module binds that path to the object
+    itself, so a spec that names it rebuilds the same object.
+    """
+    value_type = type(value)
+    if _mro_has(value_type, type):
+        identity = _type_name(value)
+    elif value_type is _FUNCTION_TYPES[0] or value_type is _FUNCTION_TYPES[1]:
+        module = value.__module__
+        qualname = value.__qualname__
+        if type(module) is not str or type(qualname) is not str:
+            return None
+        identity = f"{module}.{qualname}" if module else qualname
+    else:
+        return None
+    if not _is_dotted_identity(identity):
+        return None
+    try:
+        resolved = _import_symbol(identity)
+    except ValidationError:
+        return None
+    return identity if resolved is value else None
+
+
+def _is_dotted_identity(identity: str) -> bool:
+    """Return whether a text is a dotted path of identifiers."""
+    module, _, qualname = identity.partition(".")
+    if not module or not qualname:
+        return False
+    return all(part.isidentifier() for part in identity.split("."))
+
+
+def _plain_value(value: _Value, *, detached: bool = True) -> Any:
+    """Return one canonical value as an independent plain value.
+
+    A value is copied so a caller cannot reach the capture through it.  A
+    dictionary whose copied keys cannot be inserted falls back to the keys the
+    record kept, so reading ``parameters`` never fails on such a dictionary.
+    """
+    tag = value.tag
+    payload = value.payload
+    if tag == "none":
+        return None
+    if tag in ("bool", "int", "float", "str", "bytes"):
+        return payload
+    if tag == "list":
+        return [_plain_value(item) for item in payload]
+    if tag == "tuple":
+        return tuple(_plain_value(item) for item in payload)
+    if tag == "dict":
+        try:
+            return {_plain_value(name): _plain_value(item) for name, item in payload}
+        except TypeError:
+            return {
+                _plain_value(name, detached=False): _plain_value(item)
+                for name, item in payload
+            }
+    if tag == "array":
+        spec, shape, data = payload
+        dtype = _dtype_from_spec(spec)
+        return np.frombuffer(data, dtype=dtype).reshape(shape).copy()
+    if tag == "scalar":
+        spec, data = payload
+        dtype = _dtype_from_spec(spec)
+        return np.frombuffer(data, dtype=dtype)[0]
+    if tag == "enum":
+        return payload[1]
+    if tag == "symbol":
+        return payload[1]
+    if tag == "reference":
+        return ComponentReference(position=payload)
+    type_name, original = payload
+    if original is _MISSING:
+        return UnrecordedValue(type_name=type_name)
+    if not detached:
+        return original
+    try:
+        return copy.deepcopy(original)
+    except Exception:
+        return original
+
+
+def _collect_unverified(
+    value: _Value, position: Position, parameter: str, found: list[UnverifiedValue]
+) -> None:
+    """List every opaque value of one canonical value, in its canonical order."""
+    tag = value.tag
+    if tag == "opaque":
+        found.append(
+            UnverifiedValue(
+                position=position, parameter=parameter, type_name=value.payload[0]
+            )
+        )
+        return
+    if tag == "list" or tag == "tuple":
+        for item in value.payload:
+            _collect_unverified(item, position, parameter, found)
+        return
+    if tag == "dict":
+        ordered = sorted(
+            value.payload, key=lambda pair: (pair[0].encoded, pair[1].encoded)
+        )
+        for name, item in ordered:
+            _collect_unverified(name, position, parameter, found)
+            _collect_unverified(item, position, parameter, found)
+        return
+
+
+class ConfigurationEntry:
+    """The construction of the component at one position.
+
+    Attributes
+    ----------
+    position : Position
+        Position of the component in the captured tree.
+    class_name : str
+        Qualified name of the class, with its module.
+    captured : bool
+        Whether the construction was recorded.  An entry that was not captured
+        has no parameters and names the class only.
+    uncopied : tuple of str
+        Parameters whose value, or a part of it, was recorded by reference
+        because it cannot be copied.
+    unrecorded : tuple of str
+        Parameters whose value the record no longer carries, because a pickle
+        dropped a value it cannot pickle.
+    """
+
+    __slots__ = (
+        "_parameters",
+        "_values",
+        "captured",
+        "class_name",
+        "position",
+        "uncopied",
+        "unrecorded",
+    )
+
+    def __init__(
+        self,
+        *,
+        position: Position,
+        class_name: str,
+        values: tuple[tuple[str, _Value], ...],
+        captured: bool,
+        uncopied: tuple[str, ...] = (),
+        unrecorded: tuple[str, ...] = (),
+    ) -> None:
+        self.position = position
+        self.class_name = class_name
+        self.captured = captured
+        self.uncopied = uncopied
+        self.unrecorded = unrecorded
+        self._values = values
+        self._parameters: Mapping[str, Any] | None = None
+
+    @property
+    def parameters(self) -> Mapping[str, Any]:
+        """Return a plain copy of the recorded arguments.
+
+        The copy is independent of the record: changing a list, a dictionary, or
+        an array through it changes neither the record nor the fingerprint and
+        the unverified list of any capture.  A parameter whose value a pickle
+        dropped maps to an `UnrecordedValue`.
+        """
+        if self._parameters is None:
+            self._parameters = MappingProxyType(
+                {name: _plain_value(value) for name, value in self._values}
+            )
+        return self._parameters
+
+
+def _validated(entries: Iterable[ConfigurationEntry]) -> tuple[ConfigurationEntry, ...]:
+    """Return the entries in canonical position order, each position once."""
+    listed = tuple(entries)
+    for entry in listed:
+        if type(entry) is not ConfigurationEntry:
+            raise ValidationError("A configuration holds configuration entries")
+        if type(entry.position) is not Position:
+            raise ValidationError("A configuration entry holds a position")
+    ordered = tuple(sorted(listed, key=lambda entry: entry.position))
+    if len({entry.position for entry in ordered}) != len(ordered):
+        raise ValidationError("A configuration holds each position once")
+    return ordered
+
+
+def _position_label(position: Position) -> str:
+    """Return the text of a position, naming the root explicitly."""
+    text = str(position)
+    return text if text else "<root>"
+
+
+def _uncaptured(position: Position, class_name: str) -> _diagnostics.Diagnostic:
+    """Build the warning for a component whose construction was not recorded."""
+    return _diagnostics.Diagnostic(
+        severity=_diagnostics.Severity.WARNING,
+        code=_NOT_CAPTURED,
+        message=(
+            f"{class_name} was not constructed through its class call, so its "
+            "configuration has no arguments"
+        ),
+        path=position,
+    )
+
+
+def capture_configuration(tree: ComponentTree) -> Configuration:
+    """Capture the configuration of every component of ``tree``.
+
+    Parameters
+    ----------
+    tree : ComponentTree
+        Tree to capture, walked in canonical position order.
+
+    Returns
+    -------
+    Configuration
+        The recorded arguments of every position, with each placed component
+        replaced by a reference to its position.  A component whose construction
+        was not recorded is reported with a warning and names its class only.
+    """
+    places: dict[int, tuple[Position, Any]] = {}
+    for position in tree:
+        component = tree[position]
+        places[id(component)] = (position, component)
+    entries: list[ConfigurationEntry] = []
+    diagnostics: list[_diagnostics.Diagnostic] = []
+    for position in tree:
+        component = tree[position]
+        class_name = _type_name(type(component))
+        record = _construction_of(component)
+        if record is None:
+            diagnostics.append(_uncaptured(position, class_name))
+            entries.append(
+                ConfigurationEntry(
+                    position=position,
+                    class_name=class_name,
+                    values=(),
+                    captured=False,
+                )
+            )
+            continue
+        values: list[tuple[str, _Value]] = []
+        uncopied: list[str] = []
+        unrecorded: list[str] = []
+        for argument in record.arguments:
+            if not argument.recorded:
+                type_name = argument.type_name
+                values.append(
+                    (
+                        argument.name,
+                        _Value("opaque", (type_name, _MISSING), _frame(b"opaque")),
+                    )
+                )
+                unrecorded.append(argument.name)
+                continue
+            values.append(
+                (argument.name, _canonical_value(argument.value, places, set()))
+            )
+            if not argument.copied:
+                uncopied.append(argument.name)
+        entries.append(
+            ConfigurationEntry(
+                position=position,
+                class_name=class_name,
+                values=tuple(values),
+                captured=True,
+                uncopied=tuple(uncopied),
+                unrecorded=tuple(unrecorded),
+            )
+        )
+    return Configuration(entries, diagnostics)
+
+
+class Configuration:
+    """The captured construction of every component of one tree.
+
+    Parameters
+    ----------
+    entries : iterable of ConfigurationEntry
+        One entry per position, in any order.
+    diagnostics : iterable of Diagnostic, optional
+        Warnings the capture reported.
+
+    Raises
+    ------
+    ValidationError
+        If an entry is not a configuration entry, a position is not unique, or a
+        diagnostic does not name a position.
+
+    Attributes
+    ----------
+    diagnostics : tuple of Diagnostic
+        Warnings the capture reported, ordered by position.
+    unverified : tuple of UnverifiedValue
+        Every recorded value the fingerprint cannot verify, in canonical order.
+    """
+
+    __slots__ = ("_by_position", "_entries", "diagnostics", "unverified")
+
+    def __init__(
+        self,
+        entries: Iterable[ConfigurationEntry],
+        diagnostics: Iterable[_diagnostics.Diagnostic] = (),
+    ) -> None:
+        self._entries = _validated(entries)
+        self._by_position = {entry.position: entry for entry in self._entries}
+        collected = tuple(diagnostics)
+        for diagnostic in collected:
+            if type(diagnostic.path) is not Position:
+                raise ValidationError(
+                    "A configuration reports diagnostics at positions"
+                )
+        self.diagnostics = tuple(
+            sorted(collected, key=lambda diagnostic: diagnostic.path)
+        )
+        found: list[UnverifiedValue] = []
+        for entry in self._entries:
+            for name, value in entry._values:
+                _collect_unverified(value, entry.position, name, found)
+        self.unverified = tuple(found)
+
+    @property
+    def entries(self) -> tuple[ConfigurationEntry, ...]:
+        """Return the entries in canonical position order."""
+        return self._entries
+
+    def __getitem__(self, position: Position) -> ConfigurationEntry:
+        return self._by_position[position]
+
+    def __iter__(self) -> Iterator[Position]:
+        return (entry.position for entry in self._entries)
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def fingerprint(self) -> str:
+        """Return the digest of the captured configuration.
+
+        The digest covers the class of every position, the parameter names in
+        signature order, and the canonical encoding of the values.  A float is
+        encoded by ``float.hex``, so ``-0.0`` and ``0.0`` differ and every NaN is
+        the one value ``nan``.  A dictionary is ordered by the encodings of its
+        key and value together, whatever the order of its items.  An opaque value
+        keeps its place and is left out of the digest; `unverified` lists it.
+
+        Returns
+        -------
+        str
+            Hexadecimal SHA-256 digest.
+        """
+        digest = hashlib.sha256()
+        for entry in self._entries:
+            state = b"captured" if entry.captured else b"uncaptured"
+            digest.update(
+                _frame(
+                    b"entry",
+                    str(entry.position).encode("utf-8", "surrogatepass"),
+                    entry.class_name.encode("utf-8", "surrogatepass"),
+                    state,
+                )
+            )
+            for name, value in entry._values:
+                digest.update(
+                    _frame(
+                        b"parameter",
+                        name.encode("utf-8", "surrogatepass"),
+                        value.encoded,
+                    )
+                )
+        return digest.hexdigest()
+
+    def to_spec(self) -> dict[str, Any]:
+        """Return the configuration as nested tagged plain data.
+
+        Returns
+        -------
+        dict
+            A spec ``{"type": "module.QualName", "params": {name: value}}`` of
+            the root position.  A child is ``{"component": spec}``, an opaque
+            value is ``{"opaque": type name}``, and every other value is one
+            tagged mapping such as ``{"int": 1}`` or ``{"dict": [[key, value]]}``.
+
+        Raises
+        ------
+        ValidationError
+            If the configuration has no root entry, a component has no
+            construction record, a position refers back to itself, two arguments
+            refer to the same child, or a placed component is not reachable from
+            an argument.  A spec cannot express those, because rebuilding would
+            restore a default, create the child twice, or drop it.
+        """
+        root = Position.root()
+        if root not in self._by_position:
+            raise ValidationError(
+                "A configuration exports a spec only when it holds the root position"
+            )
+        uncaptured = [
+            _position_label(entry.position)
+            for entry in self._entries
+            if not entry.captured
+        ]
+        if uncaptured:
+            listed = ", ".join(uncaptured)
+            raise ValidationError(
+                f"The configuration has no construction record for {listed}, so a "
+                "spec would rebuild the defaults of a component whose arguments are "
+                "unknown"
+            )
+        referenced: dict[Position, int] = {}
+        spec = self._spec(root, referenced, frozenset())
+        missing = [
+            _position_label(entry.position)
+            for entry in self._entries
+            if entry.position != root and entry.position not in referenced
+        ]
+        if missing:
+            listed = ", ".join(missing)
+            raise ValidationError(
+                f"The configuration places a component no argument refers to "
+                f"({listed}), so a spec cannot rebuild it; pass the child as an "
+                "argument of its parent"
+            )
+        return spec
+
+    def _spec(
+        self,
+        position: Position,
+        referenced: dict[Position, int],
+        active: frozenset[Position],
+    ) -> dict[str, Any]:
+        """Return the nested spec of the component at ``position``."""
+        entry = self._by_position.get(position)
+        if entry is None:
+            raise ValidationError(f"{position} is not a position of this configuration")
+        if position in active:
+            raise ValidationError(
+                f"The configuration refers to {position} while exporting it, so "
+                "the spec cannot nest it"
+            )
+        nested = active | {position}
+        parameters: dict[str, Any] = {}
+        for name, value in entry._values:
+            parameters[name] = self._spec_value(value, referenced, nested)
+        return {"type": entry.class_name, "params": parameters}
+
+    def _spec_value(
+        self,
+        value: _Value,
+        referenced: dict[Position, int],
+        active: frozenset[Position],
+    ) -> Any:
+        """Return one canonical value as tagged plain data."""
+        tag = value.tag
+        payload = value.payload
+        if tag == "reference":
+            position = payload
+            if position in referenced:
+                raise ValidationError(
+                    f"{position} is referred to by more than one argument, so a "
+                    "spec cannot rebuild it as one component"
+                )
+            referenced[position] = 1
+            return {"component": self._spec(position, referenced, active)}
+        if tag == "none":
+            return {"none": None}
+        if tag == "bool" or tag == "int":
+            return {tag: payload}
+        if tag == "float":
+            return {"float": _float_text(payload)}
+        if tag == "str":
+            return {"str": payload}
+        if tag == "bytes":
+            return {"bytes": base64.b64encode(payload).decode("ascii")}
+        if tag == "list" or tag == "tuple":
+            return {
+                tag: [self._spec_value(item, referenced, active) for item in payload]
+            }
+        if tag == "dict":
+            return {
+                "dict": [
+                    [
+                        self._spec_value(name, referenced, active),
+                        self._spec_value(item, referenced, active),
+                    ]
+                    for name, item in payload
+                ]
+            }
+        if tag == "array":
+            spec, shape, data = payload
+            return {
+                "array": {
+                    "data": base64.b64encode(data).decode("ascii"),
+                    "dtype": copy.deepcopy(spec),
+                    "shape": list(shape),
+                }
+            }
+        if tag == "scalar":
+            spec, data = payload
+            return {
+                "scalar": {
+                    "data": base64.b64encode(data).decode("ascii"),
+                    "dtype": copy.deepcopy(spec),
+                }
+            }
+        if tag == "enum":
+            identity, member = payload
+            return {"enum": {"name": member.name, "type": identity}}
+        if tag == "symbol":
+            return {"symbol": payload[0]}
+        return {"opaque": payload[0]}
+
+
+def _import_symbol(identity: str) -> Any:
+    """Import the object one ``module.QualName`` path names.
+
+    Parameters
+    ----------
+    identity : str
+        Dotted path, as `Configuration.to_spec` writes it.
+
+    Returns
+    -------
+    Any
+        The imported object.
+
+    Raises
+    ------
+    ValidationError
+        If no module on the path imports, or the path names no object.
+    """
+    parts = identity.split(".")
+    for index in range(len(parts) - 1, 0, -1):
+        try:
+            module = importlib.import_module(".".join(parts[:index]))
+        except ImportError:
+            continue
+        found: Any = module
+        try:
+            for name in parts[index:]:
+                found = getattr(found, name)
+        except AttributeError as error:
+            raise ValidationError(
+                f"{identity!r} does not name an object of its module"
+            ) from error
+        return found
+    raise ValidationError(f"{identity!r} does not name an importable module")
+
+
+def _component_spec(spec: Any) -> bool:
+    """Return whether ``spec`` has the shape of a component spec."""
+    return (
+        type(spec) is dict
+        and frozenset(spec) == {"type", "params"}
+        and type(spec["type"]) is str
+        and type(spec["params"]) is dict
+    )
+
+
+def _rebuild_array(payload: Any) -> Any:
+    """Rebuild one array from its dtype, shape, and bytes."""
+    if type(payload) is not dict or frozenset(payload) != {"data", "dtype", "shape"}:
+        raise ValidationError("An array spec holds a dtype, a shape, and data")
+    data = base64.b64decode(payload["data"])
+    dtype = _dtype_from_spec(payload["dtype"])
+    array = np.frombuffer(data, dtype=dtype)
+    shape = tuple(int(size) for size in payload["shape"])
+    if array.size != int(np.prod(shape, dtype=np.int64)):
+        raise ValidationError("An array spec holds a shape its data does not fill")
+    return array.reshape(shape).copy()
+
+
+def _rebuild_scalar(payload: Any) -> Any:
+    """Rebuild one NumPy scalar from its dtype and bytes."""
+    if type(payload) is not dict or frozenset(payload) != {"data", "dtype"}:
+        raise ValidationError("A scalar spec holds a dtype and data")
+    data = base64.b64decode(payload["data"])
+    dtype = _dtype_from_spec(payload["dtype"])
+    array = np.frombuffer(data, dtype=dtype)
+    if array.size != 1:
+        raise ValidationError("A scalar spec holds data for one value")
+    return array[0]
+
+
+def _build_marker(tag: str, payload: Any) -> Any:
+    """Rebuild one tagged value of a spec."""
+    if tag == "none":
+        return None
+    if tag == "bool":
+        if type(payload) is not bool:
+            raise ValidationError("A bool spec holds a boolean")
+        return payload
+    if tag == "int":
+        if type(payload) is not int:
+            raise ValidationError("An int spec holds an integer")
+        return payload
+    if tag == "float":
+        if type(payload) is not str:
+            raise ValidationError("A float spec holds hexadecimal text")
+        return _float_value(payload)
+    if tag == "str":
+        if type(payload) is not str:
+            raise ValidationError("A str spec holds a string")
+        return payload
+    if tag == "bytes":
+        if type(payload) is not str:
+            raise ValidationError("A bytes spec holds base64 text")
+        return base64.b64decode(payload)
+    if tag == "list" or tag == "tuple":
+        if type(payload) is not list:
+            raise ValidationError(f"A {tag} spec holds a list")
+        items = [_build_value(item) for item in payload]
+        return items if tag == "list" else tuple(items)
+    if tag == "dict":
+        if type(payload) is not list:
+            raise ValidationError("A dict spec holds a list of pairs")
+        rebuilt: dict[Any, Any] = {}
+        for pair in payload:
+            if type(pair) is not list or len(pair) != 2:
+                raise ValidationError("A dict spec holds a list of pairs")
+            rebuilt[_build_value(pair[0])] = _build_value(pair[1])
+        return rebuilt
+    if tag == "array":
+        return _rebuild_array(payload)
+    if tag == "scalar":
+        return _rebuild_scalar(payload)
+    if tag == "enum":
+        if type(payload) is not dict or frozenset(payload) != {"name", "type"}:
+            raise ValidationError("An enum spec holds a type and a member name")
+        if type(payload["type"]) is not str or type(payload["name"]) is not str:
+            raise ValidationError("An enum spec holds a type and a member name")
+        enum_class = _import_symbol(payload["type"])
+        if not _mro_has(type(enum_class), type) or not _mro_has(enum_class, enum.Enum):
+            raise ValidationError(f"{payload['type']!r} does not name an enum class")
+        try:
+            return enum_class[payload["name"]]
+        except KeyError as error:
+            raise ValidationError(
+                f"{payload['type']!r} has no member {payload['name']!r}"
+            ) from error
+    if tag == "symbol":
+        if type(payload) is not str:
+            raise ValidationError("A symbol spec holds a dotted path")
+        return _import_symbol(payload)
+    if tag == "component":
+        return _build_component(payload)
+    if type(payload) is not str:
+        raise ValidationError("An opaque spec holds the name of its type")
+    raise ValidationError(
+        f"{payload!r} cannot be rebuilt from a spec, because its value is opaque"
+    )
+
+
+def _build_value(value: Any) -> Any:
+    """Rebuild one tagged value of a spec."""
+    if type(value) is dict and len(value) == 1:
+        tag = next(iter(dict.keys(value)))
+        if type(tag) is str and tag in _VALUE_TAGS:
+            return _build_marker(tag, value[tag])
+    raise ValidationError("A spec value is a mapping with one tag, such as {'int': 1}")
+
+
+def _call_arguments(
+    cls: type, params: dict[str, Any]
+) -> tuple[list[Any], dict[str, Any]]:
+    """Return the call arguments one decoded parameter mapping describes."""
+    signature = _init_signature(cls)
+    if signature is None:
+        raise ValidationError(f"{_type_name(cls)} has no signature to build from")
+    parameters = _recordable_parameters(signature)
+    names = {parameter.name for parameter in parameters}
+    unknown = sorted(set(params) - names)
+    if unknown:
+        raise ValidationError(
+            f"{_type_name(cls)} does not take the parameter {unknown[0]!r}"
+        )
+    args: list[Any] = []
+    kwargs: dict[str, Any] = {}
+    for parameter in parameters:
+        name = parameter.name
+        kind = parameter.kind
+        if kind is inspect.Parameter.POSITIONAL_ONLY or (
+            kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        ):
+            if name in params:
+                args.append(_build_value(params[name]))
+            elif parameter.default is not inspect.Parameter.empty:
+                args.append(parameter.default)
+            else:
+                raise ValidationError(f"{_type_name(cls)} needs the parameter {name!r}")
+            continue
+        if name not in params:
+            continue
+        value = _build_value(params[name])
+        if kind is inspect.Parameter.VAR_POSITIONAL:
+            if type(value) is not list and type(value) is not tuple:
+                raise ValidationError(f"A variadic parameter {name!r} needs a sequence")
+            args.extend(value)
+        elif kind is inspect.Parameter.KEYWORD_ONLY:
+            kwargs[name] = value
+        else:
+            if type(value) is not dict:
+                raise ValidationError(
+                    f"A keyword parameter {name!r} needs a dictionary"
+                )
+            kwargs.update(value)
+    return args, kwargs
+
+
+def _build_component(spec: Any) -> Any:
+    """Rebuild one component and the components its arguments inline."""
+    if not _component_spec(spec):
+        raise ValidationError("A component spec holds a type and its parameters")
+    cls = _import_symbol(spec["type"])
+    if not _mro_has(type(cls), type) or not _mro_has(cls, _component_type()):
+        raise ValidationError(f"{spec['type']!r} does not name a component class")
+    args, kwargs = _call_arguments(cls, spec["params"])
+    try:
+        return cls(*args, **kwargs)
+    except TypeError as error:
+        raise ValidationError(f"Cannot build {spec['type']!r}: {error}") from error
+
+
+def build_from_spec(spec: Any) -> Component:
+    """Build a component and its children from an exported spec.
+
+    Parameters
+    ----------
+    spec : dict
+        Spec in the shape ``{"type": "module.QualName", "params": {name: value}}``
+        as `Configuration.to_spec` returns it.
+
+    Returns
+    -------
+    Component
+        The component at the root position, with its children built and passed
+        as the arguments of its construction.
+
+    Raises
+    ------
+    ValidationError
+        If the spec is not a component spec, the type is not a component, a
+        class cannot be imported, the parameters do not fit the class, or a value
+        is opaque.
+    """
+    return _build_component(spec)

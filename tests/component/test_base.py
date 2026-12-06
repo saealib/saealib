@@ -27,8 +27,17 @@ from saealib.component.bindings import (
     _ExternalWrite,
     _Observation,
 )
+from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
+
+
+def _user_attributes(component: Component) -> dict[str, Any]:
+    return {
+        name: value
+        for name, value in vars(component).items()
+        if name != _CONSTRUCTION_KEY
+    }
 
 
 class Recording(Component):
@@ -434,7 +443,7 @@ def test_seed_defaults_to_none_and_a_subclass_may_set_it() -> None:
     plain.seed = 3
 
     assert plain.seed == 3
-    assert vars(plain) == {"seed": 3}
+    assert _user_attributes(plain) == {"seed": 3}
 
 
 def test_binding_supplies_rng_and_problem() -> None:
@@ -453,7 +462,7 @@ def test_the_binding_is_not_an_attribute_of_the_component() -> None:
     _bind(component)
 
     assert component.rng is not None
-    assert sorted(vars(component)) == ["label", "seed", "total"]
+    assert sorted(_user_attributes(component)) == ["label", "seed", "total"]
 
 
 def test_binding_a_component_another_run_holds_is_refused() -> None:
@@ -772,11 +781,11 @@ def test_restore_removes_a_value_the_instance_did_not_store() -> None:
     component.seed = 10
     held = notifier.pending[0]
     held.reapply()
-    assert vars(component) == {"seed": 10}
+    assert _user_attributes(component) == {"seed": 10}
 
     held.restore()
 
-    assert vars(component) == {}
+    assert _user_attributes(component) == {}
     assert component.seed is None
 
 

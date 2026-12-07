@@ -654,3 +654,70 @@ for _role_name, _role_description, _role_resolution in (
             resolution=_role_resolution,
         ),
     )
+
+for _stream_name, _stream_description, _stream_resolution in (
+    (
+        "invalid_branch_id",
+        "A branch id cannot be encoded as a canonical key.",
+        "Use a branch id that can be encoded as a canonical key.",
+    ),
+    (
+        "invalid_stream_position",
+        "A stream position is not a Position value.",
+        "Pass the Position of the component, not a subclass or another value.",
+    ),
+    (
+        "invalid_seed",
+        "A seed is not a non-negative integer or a sequence of them.",
+        "Pass a non-negative integer, or a non-empty list, tuple, or "
+        "one-dimensional integer array of non-negative integers.",
+    ),
+    (
+        "explicit_seed_changed",
+        "A position requests an explicit seed that differs from the seed "
+        "already recorded for it, or mixes an explicit and a derived stream.",
+        "Change an explicit seed only through a replacement that re-keys the "
+        "position, and keep requesting the same seed otherwise.",
+    ),
+    (
+        "random_streams_stage_closed",
+        "A finished replacement attempt was used again.",
+        "Finish a replacement attempt once and create a new one for the next "
+        "replacement.",
+    ),
+    (
+        "random_streams_stage_open",
+        "A replacement attempt is open, so another attempt cannot start, "
+        "stream state cannot be exported, and a new unaffected stream cannot "
+        "be created.",
+        "Commit or discard the replacement attempt before exporting stream "
+        "state or creating a stream that the attempt does not re-key.",
+    ),
+    (
+        "random_streams_state_mismatch",
+        "An exported stream entry cannot be read as stream state.",
+        "Resume from a stream state written by this library version.",
+    ),
+    (
+        "random_stream_spawned",
+        "A held generator spawned child streams, whose lineage is not part of "
+        "a stream state.",
+        "Do not call spawn on the generators of a stream table.",
+    ),
+    (
+        "unsupported_derivation_version",
+        "An exported stream table has no derivation version this library "
+        "derives stream keys with.",
+        "Resume from a stream state written by this library version, or start "
+        "a new run.",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _stream_name,
+        DiagnosticCodeDescriptor(
+            name=_stream_name,
+            description=_stream_description,
+            severity=Severity.ERROR,
+            resolution=_stream_resolution,
+        ),
+    )

@@ -273,7 +273,12 @@ class SequenceSpace:
         """Draw ``n`` sequences with uniformly selected lengths."""
         if not isinstance(n, int) or n < 0:
             raise ValidationError(f"n must be a non-negative integer, got {n!r}")
-        generator = rng if rng is not None else np.random.default_rng()
+        if rng is None:
+            from saealib.execution.random_streams import _standalone_generator
+
+            generator = _standalone_generator()
+        else:
+            generator = rng
         rows: list[tuple[Hashable, ...]] = []
         for _ in range(n):
             length = int(generator.integers(self._min_length, self._max_length + 1))

@@ -766,27 +766,6 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
         "unseeded-generator",
     ): _AllowlistEntry(1, "signature default creates an unseeded generator"),
     (
-        "space/permutation.py",
-        "PermutationSpace.sample",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when sample is called without one"
-    ),
-    (
-        "space/sequence.py",
-        "SequenceSpace.sample",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when sample is called without one"
-    ),
-    (
-        "space/vector.py",
-        "VectorSpace.sample",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when sample is called without one"
-    ),
-    (
         "surrogate/manager.py",
         "PairwiseSurrogateManager.predict",
         "unseeded-generator",

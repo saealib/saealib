@@ -298,15 +298,8 @@ class _BindingStore:
             every write is executed at once.
         """
         key = id(component)
-        owner = _BOUND_BY.get(key)
-        if owner is not None and owner is not self._ref and owner() is not None:
-            inside = type(component).__name__
-            where = inside if position is None else f"{position} ({inside})"
-            raise ConfigurationError(
-                f"{where} is already bound to another run; a component belongs "
-                "to one run, so build a fresh component for this run",
-                code=_ALREADY_BOUND,
-            )
+        if _bound_elsewhere(self, component):
+            raise _already_bound(component, position)
         self._discard(key)
         self._bindings[key] = _Binding(
             rng=rng,
@@ -370,6 +363,73 @@ def _store_collected(
             del _BOUND_BY[key]
 
     return collected
+
+
+def _bound_elsewhere(store: _BindingStore, component: Component) -> bool:
+    """Return whether a store other than ``store`` holds ``component``.
+
+    Parameters
+    ----------
+    store : _BindingStore
+        Store the caller considers binding the component to.
+    component : Component
+        Component to look up, matched by identity.
+
+    Returns
+    -------
+    bool
+        ``True`` when a live store other than ``store`` holds the component.
+    """
+    owner = _BOUND_BY.get(id(component))
+    return owner is not None and owner is not store._ref and owner() is not None
+
+
+def _already_bound(
+    component: Component, position: Position | None = None
+) -> ConfigurationError:
+    """Return the refusal of a component that another store holds.
+
+    Parameters
+    ----------
+    component : Component
+        Component the caller wants to bind.
+    position : Position or None, optional
+        Absolute position of the component, named in the message when it has
+        one.
+
+    Returns
+    -------
+    ConfigurationError
+        The refusal, carrying the ``component_already_bound`` code.
+    """
+    inside = type(component).__name__
+    where = (
+        inside if position is None or not position.parts else f"{position} ({inside})"
+    )
+    return ConfigurationError(
+        f"{where} is already bound to another run; a component belongs to one "
+        "run, so build a fresh component for this run",
+        code=_ALREADY_BOUND,
+    )
+
+
+def _stored_binding(store: _BindingStore, component: Component) -> _Binding | None:
+    """Return the binding ``store`` holds for ``component``, if any.
+
+    Parameters
+    ----------
+    store : _BindingStore
+        Store to look the component up in.
+    component : Component
+        Component to look up, matched by identity.
+
+    Returns
+    -------
+    _Binding or None
+        The current binding of the component.  Holding it keeps the objects the
+        store supplied to the component alive.
+    """
+    return store._bindings.get(id(component))
 
 
 def _binding_of(component: Component) -> _Binding | None:

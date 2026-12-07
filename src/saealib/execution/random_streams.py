@@ -17,6 +17,9 @@ An explicit per-component seed is the second source of a stream.  Such a stream
 depends on the seed alone, so the same explicit seed at two positions gives
 identical draws, and it is recorded for its key so that requesting the key with
 another seed is refused until a replacement re-keys the position.
+
+This module is where a run, and a standalone call that is given no seed, draw
+their fresh entropy.
 """
 
 from __future__ import annotations
@@ -124,6 +127,19 @@ def _fresh_entropy() -> int:
         Entropy of a fresh NumPy seed sequence.
     """
     return cast(int, np.random.SeedSequence().entropy)
+
+
+def _standalone_generator() -> np.random.Generator:
+    """Return a generator seeded from fresh operating-system entropy.
+
+    Returns
+    -------
+    numpy.random.Generator
+        Generator in the initial state of fresh entropy.
+    """
+    return np.random.Generator(
+        np.random.PCG64(np.random.SeedSequence(_fresh_entropy()))
+    )
 
 
 def _prefixes(position: Position) -> tuple[Position, ...]:

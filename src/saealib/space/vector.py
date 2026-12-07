@@ -377,7 +377,12 @@ class VectorSpace:
         """Sample n random genomes uniformly within bounds."""
         if not isinstance(n, int) or n < 0:
             raise ValidationError(f"n must be a non-negative integer, got {n!r}")
-        generator = rng if rng is not None else np.random.default_rng()
+        if rng is None:
+            from saealib.execution.random_streams import _standalone_generator
+
+            generator = _standalone_generator()
+        else:
+            generator = rng
         data = generator.uniform(self._lb, self._ub, size=(n, self._dim))
         return DenseVectorBatch(data)
 

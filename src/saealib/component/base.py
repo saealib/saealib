@@ -38,9 +38,10 @@ from __future__ import annotations
 
 import contextvars
 from abc import ABCMeta
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, Final, NoReturn
+from functools import cached_property
+from typing import Any, Final, NoReturn, cast
 
 from saealib.component.bindings import (
     _APPLYING,
@@ -182,6 +183,53 @@ def _refuse_reserved_in_mro(cls: type, *, base: bool) -> None:
             _refuse_construction_declaration(message)
 
 
+class _HandlerDeclaration:
+    """A method decorated with ``updates`` before its class exists.
+
+    The method decorator runs while the class body executes, so it cannot
+    record a declaration yet.  `ComponentMeta` replaces this object with the
+    plain function before the class is created and records the declaration for
+    the new class, so the class holds an ordinary method only.  A class that no
+    component metaclass creates keeps this object, and its ``__set_name__`` hook
+    rejects the placement, so ``@updates`` is accepted only in a class body the
+    component metaclass processes.
+    """
+
+    __slots__ = ("function", "names")
+
+    def __init__(self, function: Callable[..., Any], names: tuple[str, ...]) -> None:
+        self.function = function
+        self.names = names
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        raise ConfigurationError(
+            f"{owner.__name__}.{name} declares runtime parameter updates, but "
+            f"{owner.__name__} was not created by ComponentMeta; declare the "
+            "handler in a Component subclass body"
+        )
+
+
+def _handler_marker(value: Any) -> _HandlerDeclaration | None:
+    """Return the declaration a class body value carries, directly or wrapped."""
+    if type(value) is _HandlerDeclaration:
+        return value
+    if type(value) is staticmethod or type(value) is classmethod:
+        function = value.__func__
+        if type(function) is _HandlerDeclaration:
+            return function
+    elif type(value) is property:
+        for accessor in (value.fget, value.fset, value.fdel):
+            if type(accessor) is _HandlerDeclaration:
+                return accessor
+    elif type(value) is cached_property:
+        if type(value.func) is _HandlerDeclaration:
+            return value.func
+    return None
+
+
+_VALIDATE_COMPONENT_DECLARATIONS: Callable[[Any], None] | None = None
+
+
 class ComponentMeta(ABCMeta):
     """Metaclass of a component: no class may declare a reserved name."""
 
@@ -202,8 +250,30 @@ class ComponentMeta(ABCMeta):
     ) -> ComponentMeta:
         base = not any(isinstance(parent, ComponentMeta) for parent in bases)
         _refuse_declaration(name, namespace, base=base)
+        declarations: list[tuple[str, _HandlerDeclaration]] = []
+        for declared_name, declared in namespace.items():
+            marker = _handler_marker(declared)
+            if marker is None:
+                continue
+            if type(declared) is not _HandlerDeclaration:
+                raise ConfigurationError(
+                    f"{name}.{declared_name} wraps a runtime parameter handler in "
+                    f"{type(declared).__name__}; declare @updates on the method "
+                    "itself"
+                )
+            declarations.append((declared_name, marker))
+        for declared_name, declared in declarations:
+            namespace[declared_name] = declared.function
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
+        component_class = cast(Any, cls)
+        if declarations:
+            from saealib.component.parameters import _adopt_handler_declarations
+
+            _adopt_handler_declarations(component_class, declarations)
+        validate = _VALIDATE_COMPONENT_DECLARATIONS
+        if validate is not None:
+            validate(component_class)
         return cls
 
     def __setattr__(cls, name: str, value: Any) -> None:
@@ -278,6 +348,32 @@ class Component(metaclass=ComponentMeta):
             object.__delattr__(self, name)
             return
         _deliver(binding, _ExternalWrite(self, name, MISSING, binding.generation))
+
+    def set_params(self, /, **changes: Any) -> None:
+        """Change the values the component declares as settable during a run.
+
+        A value declared with ``runtime_parameters`` is assigned, and a value
+        declared by an ``updates`` handler is passed to that handler.  A handler
+        receives every name it declared; a name the call did not change is read
+        from the current attribute immediately before that handler runs, so the
+        handlers run in declaration order and each sees the writes of the ones
+        before it.  The writes count as the component's own, so a bound run does
+        not report them as external writes.
+
+        Parameters
+        ----------
+        **changes : object
+            New values, by declared name.
+
+        Raises
+        ------
+        ConfigurationError
+            If a name is not declared as settable during a run.  No value is
+            written in that case.
+        """
+        from saealib.component.parameters import _set_parameters
+
+        _set_parameters(self, changes)
 
 
 class _RoleFrame:

@@ -10,6 +10,12 @@ from saealib.component.config import (
     build_from_spec,
     capture_configuration,
 )
+from saealib.component.parameters import (
+    diagnostic_for,
+    runtime_parameters,
+    settable_parameters,
+    updates,
+)
 from saealib.component.position import (
     Attribute,
     Index,
@@ -35,4 +41,8 @@ __all__ = [
     "build_from_spec",
     "build_tree",
     "capture_configuration",
+    "diagnostic_for",
+    "runtime_parameters",
+    "settable_parameters",
+    "updates",
 ]

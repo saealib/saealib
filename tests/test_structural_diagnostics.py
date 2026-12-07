@@ -36,6 +36,7 @@ NEW_CODES = [
     ("uninferable_attribute", Severity.WARNING),
     ("column_drop_deferred", Severity.WARNING),
     ("replacement_evaluation_unavailable", Severity.ERROR),
+    ("parameter_not_settable", Severity.ERROR),
 ]
 
 

@@ -599,6 +599,67 @@ def _construction_of(component: Any) -> _ConstructionRecord | None:
     return record
 
 
+def _snapshot_construction(
+    component: Any, changes: Mapping[str, Any]
+) -> dict[str, _RecordedArgument] | None:
+    """Copy the values one change supplies, before it applies them.
+
+    Parameters
+    ----------
+    component : Component
+        Component whose record supplies the argument names.
+    changes : mapping of str to object
+        New values by construction parameter name, copied now by the same rules
+        as at construction, so a handler that mutates its input cannot change
+        the record.
+
+    Returns
+    -------
+    dict or None
+        The recorded arguments this call supplies, with an argument whose value
+        a pickle dropped recorded again.  The missing type name is not carried
+        over, so a later pickle that drops the new value reports its own type.
+        ``None`` when the component has no record or the call names no
+        construction argument; nothing is attached in either case.
+    """
+    record = _construction_of(component)
+    if record is None:
+        return None
+    updates: dict[str, _RecordedArgument] = {}
+    for argument in record.arguments:
+        if argument.name not in changes:
+            continue
+        recorder = _Recorder(_component_type())
+        updates[argument.name] = _RecordedArgument(
+            name=argument.name,
+            value=recorder.value(changes[argument.name]),
+            copied=not recorder.uncopied,
+        )
+    if not updates:
+        return None
+    return updates
+
+
+def _publish_construction(
+    component: Any, updates: Mapping[str, _RecordedArgument]
+) -> None:
+    """Merge the arguments one change supplied into the latest record.
+
+    Only the named arguments are replaced, so a nested change that already
+    published another argument keeps its value.  The record is written into the
+    instance dictionary without passing through ``__setattr__``, so a run never
+    observes the update as a write.
+    """
+    record = _construction_of(component)
+    if record is None:
+        return
+    instance_dictionary = _instance_dictionary(component)
+    if instance_dictionary is None:
+        return
+    arguments = [updates.get(argument.name, argument) for argument in record.arguments]
+    instance_dictionary[_CONSTRUCTION_KEY] = _ConstructionRecord(tuple(arguments))
+
+
 @dataclass(frozen=True, kw_only=True)
 class ComponentReference:
     """A placed component, represented by the position it holds.

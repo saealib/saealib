@@ -1,0 +1,2752 @@
+"""The ledger through which every true evaluation of a run is issued.
+
+A component returns an :class:`EvaluationPlan`; the ledger assigns the request
+IDs, takes an independent genome snapshot of every request, submits within the
+configured capacity and budget, applies the evaluator's updates, and records
+what was charged and what came back.  It owns no optimization state and makes
+no policy decisions: splitting, replicate aggregation, reuse, and publication
+belong to the runtime.
+
+The module is independent of :mod:`saealib.context`, the component provider,
+the pipeline, and the evaluation scheduler.
+"""
+
+from __future__ import annotations
+
+import enum
+import hashlib
+import pickle
+import time
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from math import fsum
+from typing import Any
+
+import numpy as np
+
+from saealib.component.position import Position
+from saealib.core.contracts.observation import PortableValue
+from saealib.exceptions import (
+    BudgetExhaustedError,
+    CheckpointError,
+    EvaluationFatalError,
+    EvaluationProtocolError,
+    ValidationError,
+)
+from saealib.execution.evaluator import (
+    EvaluationErrorInfo,
+    EvaluationHandle,
+    EvaluationRequest,
+    EvaluationStatus,
+    EvaluationUpdate,
+    Evaluator,
+    PendingEvaluation,
+)
+from saealib.population.genome import GenomeBatch
+
+_EXTERNAL_ID_METADATA = "external_id"
+_ATTEMPT_METADATA = "attempt"
+_FIDELITY_METADATA = "fidelity"
+_COST_METADATA = "estimated_cost"
+
+_STATE_VERSION = 3
+
+_TERMINAL_STATUSES = frozenset(
+    {
+        EvaluationStatus.COMPLETED,
+        EvaluationStatus.FAILED,
+        EvaluationStatus.CANCELLED,
+    }
+)
+
+_STATUS_TRANSITIONS = {
+    EvaluationStatus.PENDING: frozenset(
+        {
+            EvaluationStatus.RUNNING,
+            EvaluationStatus.PARTIAL,
+            EvaluationStatus.COMPLETED,
+            EvaluationStatus.FAILED,
+            EvaluationStatus.CANCELLED,
+        }
+    ),
+    EvaluationStatus.RUNNING: frozenset(
+        {
+            EvaluationStatus.PARTIAL,
+            EvaluationStatus.COMPLETED,
+            EvaluationStatus.FAILED,
+            EvaluationStatus.CANCELLED,
+        }
+    ),
+    EvaluationStatus.PARTIAL: frozenset(
+        {
+            EvaluationStatus.PARTIAL,
+            EvaluationStatus.COMPLETED,
+            EvaluationStatus.FAILED,
+            EvaluationStatus.CANCELLED,
+        }
+    ),
+}
+
+
+class _RequestState(enum.Enum):
+    """State of one physical submission."""
+
+    WAITING = "waiting"
+    LIVE = "live"
+    SETTLED_OPEN = "settled-open"
+    CLOSED = "closed"
+    UNKNOWN = "unknown"
+
+
+def _read_only(values: Any, *, dtype: np.dtype, ndim: int, name: str) -> np.ndarray:
+    """Return an owned, read-only copy of *values* with the given dtype."""
+    array = np.asarray(values)
+    if array.dtype != dtype or array.ndim != ndim:
+        raise ValidationError(f"{name} must have dtype {dtype} and ndim {ndim}")
+    owned = np.array(array, dtype=dtype, order="C", copy=True)
+    owned.flags.writeable = False
+    return owned
+
+
+def _wrap(tag: bytes, payload: bytes) -> bytes:
+    """Return *payload* tagged and length-delimited."""
+    return tag + b":" + str(len(payload)).encode() + b":" + payload
+
+
+def _encode(value: Any, *, where: str, error: type[Exception]) -> bytes:
+    """Encode one value with a type tag and an explicit length."""
+    if isinstance(value, Position):
+        return _wrap(b"P", str(value).encode())
+    if isinstance(value, bool):
+        return _wrap(b"B", b"1" if value else b"0")
+    if type(value) is int:
+        return _wrap(b"I", str(value).encode())
+    if type(value) is float:
+        if not np.isfinite(value):
+            raise error(f"{where} must be finite")
+        return _wrap(b"F", float.hex(value).encode())
+    if isinstance(value, str):
+        return _wrap(b"S", value.encode())
+    if value is None:
+        return _wrap(b"N", b"")
+    if isinstance(value, np.generic):
+        return _encode(value.item(), where=where, error=error)
+    if isinstance(value, np.ndarray):
+        if value.dtype == object:
+            raise error(f"{where} must not use object dtype")
+        array = np.ascontiguousarray(value)
+        shape = _encode(
+            tuple(int(size) for size in array.shape), where=where, error=error
+        )
+        return _wrap(b"A", array.dtype.str.encode() + shape + array.tobytes())
+    if isinstance(value, Mapping):
+        entries = []
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise error(f"{where} keys must be strings")
+            entries.append(
+                (
+                    _encode(key, where=where, error=error),
+                    _encode(item, where=f"{where}[{key!r}]", error=error),
+                )
+            )
+        entries.sort(key=lambda entry: entry[0])
+        count = _encode(len(entries), where=where, error=error)
+        return _wrap(b"D", count + b"".join(key + item for key, item in entries))
+    if isinstance(value, tuple):
+        count = _encode(len(value), where=where, error=error)
+        return _wrap(
+            b"T",
+            count
+            + b"".join(
+                _encode(item, where=f"{where}[{index}]", error=error)
+                for index, item in enumerate(value)
+            ),
+        )
+    if isinstance(value, list):
+        count = _encode(len(value), where=where, error=error)
+        return _wrap(
+            b"L",
+            count
+            + b"".join(
+                _encode(item, where=f"{where}[{index}]", error=error)
+                for index, item in enumerate(value)
+            ),
+        )
+    raise error(
+        f"{where} must be a primitive, a Position, a NumPy array, a mapping, "
+        "or a sequence"
+    )
+
+
+def _digest(*parts: bytes) -> str:
+    """Return the SHA-256 hex digest of the length-delimited *parts*."""
+    digest = hashlib.sha256()
+    for part in parts:
+        digest.update(_wrap(b"C", part))
+    return digest.hexdigest()
+
+
+def _portable_copy(value: Any, *, where: str, error: type[Exception]) -> Any:
+    """Return a portable copy of *value* keeping its sequence shapes."""
+    if value is None or type(value) in (bool, int, float, str):
+        return value
+    if isinstance(value, np.generic):
+        return _portable_copy(value.item(), where=where, error=error)
+    if isinstance(value, np.ndarray):
+        if value.dtype == object:
+            raise error(f"{where} must not use object dtype")
+        array = np.array(value, copy=True)
+        array.flags.writeable = False
+        return array
+    if isinstance(value, Mapping):
+        copied: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise error(f"{where} keys must be strings")
+            copied[key] = _portable_copy(item, where=f"{where}[{key!r}]", error=error)
+        return copied
+    if isinstance(value, tuple):
+        return tuple(
+            _portable_copy(item, where=f"{where}[{index}]", error=error)
+            for index, item in enumerate(value)
+        )
+    if isinstance(value, list):
+        return [
+            _portable_copy(item, where=f"{where}[{index}]", error=error)
+            for index, item in enumerate(value)
+        ]
+    raise error(f"{where} must be a primitive, a NumPy array, a mapping, or a sequence")
+
+
+def _genome_codec(problem: Any) -> Any:
+    """Return the problem's GenomeCodec service when it has one."""
+    space = getattr(problem, "space", None)
+    services = getattr(space, "services", None)
+    getter = getattr(services, "get", None)
+    if not callable(getter):
+        return None
+    codec = getter("GenomeCodec")
+    return codec if callable(getattr(codec, "encode", None)) else None
+
+
+def _genome_digest(genomes: GenomeBatch, codec: Any) -> str | None:
+    """Return the digest of the codec's encoded genomes, or None."""
+    if codec is None:
+        return None
+    try:
+        payload = codec.encode(genomes)
+        encoded = _encode(payload, where="genome payload", error=ValidationError)
+    except Exception:
+        return None
+    return _digest(encoded)
+
+
+def _encode_genomes(genomes: GenomeBatch, codec: Any) -> Any:
+    """Return the codec's output for *genomes*, unchanged in shape."""
+    if codec is None:
+        raise CheckpointError(
+            "missing_genome_codec: the problem search space offers no GenomeCodec"
+        )
+    try:
+        payload = codec.encode(genomes)
+    except Exception as exc:
+        raise CheckpointError(f"missing_genome_codec: {exc}") from exc
+    return _portable_copy(payload, where="genome payload", error=CheckpointError)
+
+
+def _rows_for(candidates: Any, candidate_ids: np.ndarray) -> np.ndarray:
+    """Return the candidate rows that hold *candidate_ids*, in that order."""
+    source = None
+    getter = getattr(candidates, "get_array", None)
+    if callable(getter):
+        try:
+            source = getter("id")
+        except (KeyError, ValueError):
+            source = None
+    for attribute in ("ids", "candidate_ids"):
+        if source is None:
+            source = getattr(candidates, attribute, None)
+    if source is None:
+        raise EvaluationProtocolError("the candidate population has no candidate IDs")
+    source = np.asarray(source, dtype=np.int64)
+    rows = [
+        np.flatnonzero(source == int(candidate_id)) for candidate_id in candidate_ids
+    ]
+    if any(len(row) != 1 for row in rows):
+        raise EvaluationProtocolError(
+            "an evaluated candidate is not in the candidate population"
+        )
+    return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
+
+
+def _valid_rows(
+    update: EvaluationUpdate,
+) -> tuple[list[int], list[tuple[np.ndarray, np.ndarray, np.ndarray]]]:
+    """Return the candidate IDs and values of an update's result rows."""
+    result = update.result
+    if result is None or len(update.candidate_ids) == 0:
+        return [], []
+    ids = [int(candidate_id) for candidate_id in update.candidate_ids]
+    values = list(
+        zip(
+            np.asarray(result.f, dtype=np.float64),
+            np.asarray(result.g, dtype=np.float64),
+            np.asarray(result.cv, dtype=np.float64),
+            strict=True,
+        )
+    )
+    return ids, values
+
+
+def _update_digest(update: EvaluationUpdate) -> str:
+    """Return a digest over the content of one update."""
+    result = update.result
+    parts = [
+        _wrap(b"S", update.status.value.encode()),
+        _wrap(b"A", np.asarray(update.candidate_ids, dtype=np.int64).tobytes()),
+    ]
+    if result is None:
+        parts.append(_wrap(b"N", b""))
+    else:
+        for channel in (result.f, result.g, result.cv):
+            array = np.ascontiguousarray(np.asarray(channel, dtype=np.float64))
+            parts.append(_wrap(b"A", array.tobytes()))
+        ids = result.candidate_ids
+        parts.append(
+            _wrap(b"N", b"")
+            if ids is None
+            else _wrap(b"A", np.ascontiguousarray(ids, dtype=np.int64).tobytes())
+        )
+        parts.append(
+            _wrap(
+                b"D",
+                _wrap(b"K", b"")
+                if not result.outputs
+                else b"".join(
+                    _wrap(b"S", name.encode())
+                    + _wrap(
+                        b"A",
+                        np.ascontiguousarray(array, dtype=np.float64).tobytes(),
+                    )
+                    for name, array in sorted(result.outputs.items())
+                ),
+            )
+        )
+        cost = result.cost
+        parts.append(
+            _wrap(b"N", b"")
+            if cost is None
+            else _wrap(b"A", np.ascontiguousarray(cost, dtype=np.float64).tobytes())
+        )
+        noise = result.noise
+        parts.append(
+            _wrap(b"N", b"")
+            if noise is None
+            else _wrap(b"A", np.ascontiguousarray(noise, dtype=np.float64).tobytes())
+        )
+    error = update.error
+    parts.append(
+        _wrap(b"N", b"")
+        if error is None
+        else _wrap(b"S", f"{error.error_type}:{error.message}".encode())
+    )
+    return _digest(*parts)
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlannedEvaluation:
+    """One request of an evaluation plan.
+
+    Attributes
+    ----------
+    candidate_ids : numpy.ndarray
+        Candidate rows the request evaluates, int64, 1-D, and unique; owned as
+        a read-only copy.  An empty array is a request with nothing to
+        evaluate: it is never submitted and settles at once with an empty
+        final arrival.
+    replicates : int, optional
+        Independent re-evaluations of the same rows.  Each replicate is its
+        own physical request and is charged on its own.
+    fidelity : int, float, str or None, optional
+        Fidelity level handed to the evaluator through the request metadata.
+    metadata : Mapping[str, PortableValue], optional
+        Values the ledger returns with the request's arrivals and uses in the
+        logical identity.  They must be portable and picklable; sequence
+        shapes are kept.
+    """
+
+    candidate_ids: np.ndarray
+    replicates: int = 1
+    fidelity: int | float | str | None = None
+    metadata: Mapping[str, PortableValue] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Validate and own the candidate IDs and metadata."""
+        ids = _read_only(
+            self.candidate_ids,
+            dtype=np.dtype(np.int64),
+            ndim=1,
+            name="candidate_ids",
+        )
+        if len(np.unique(ids)) != len(ids):
+            raise ValidationError("planned evaluation candidate_ids must be unique")
+        object.__setattr__(self, "candidate_ids", ids)
+        if (
+            isinstance(self.replicates, bool)
+            or not isinstance(self.replicates, (int, np.integer))
+            or int(self.replicates) < 1
+        ):
+            raise ValidationError("replicates must be a positive integer")
+        object.__setattr__(self, "replicates", int(self.replicates))
+        if self.fidelity is not None and (
+            isinstance(self.fidelity, bool)
+            or not isinstance(self.fidelity, (int, float, str))
+        ):
+            raise ValidationError("fidelity must be an int, a float, a str, or None")
+        if isinstance(self.fidelity, float) and not np.isfinite(self.fidelity):
+            raise ValidationError("fidelity must be finite")
+        metadata = _portable_copy(
+            dict(self.metadata), where="metadata", error=ValidationError
+        )
+        try:
+            pickle.dumps(metadata)
+        except (TypeError, pickle.PickleError) as exc:
+            raise ValidationError(
+                "planned evaluation metadata must be picklable"
+            ) from exc
+        object.__setattr__(self, "metadata", metadata)
+
+
+@dataclass(frozen=True, kw_only=True)
+class EvaluationPlan:
+    """The work one component asks the runtime to issue.
+
+    Attributes
+    ----------
+    requests : tuple of PlannedEvaluation
+        Requests in the order the component produced them.  The tuple may be
+        empty when there is nothing to evaluate.
+    completion_rule : str, optional
+        Planner vocabulary the component uses to continue the plan once all
+        requests settled, ``"all_requests_completed"`` or
+        ``"fidelity_promotion"``.  The ledger carries the rule without acting
+        on it.
+    """
+
+    requests: tuple[PlannedEvaluation, ...] = ()
+    completion_rule: str = "all_requests_completed"
+
+    def __post_init__(self) -> None:
+        """Validate the requests and the completion rule."""
+        requests = tuple(self.requests)
+        seen: set[int] = set()
+        for request in requests:
+            if not isinstance(request, PlannedEvaluation):
+                raise ValidationError("a plan contains a non-PlannedEvaluation")
+            candidate_ids = set(map(int, request.candidate_ids))
+            if seen.intersection(candidate_ids):
+                raise ValidationError(
+                    "a candidate appears in more than one request of a plan"
+                )
+            seen.update(candidate_ids)
+        if not isinstance(self.completion_rule, str) or not self.completion_rule:
+            raise ValidationError("completion_rule must be a non-empty string")
+        object.__setattr__(self, "requests", requests)
+
+    @classmethod
+    def of(
+        cls,
+        candidate_ids: Any,
+        *,
+        completion_rule: str = "all_requests_completed",
+        **request: Any,
+    ) -> EvaluationPlan:
+        """Return a plan with one request for *candidate_ids*.
+
+        Parameters
+        ----------
+        candidate_ids : array-like
+            Rows of the single request.
+        completion_rule : str, optional
+            Planner vocabulary carried with the plan.
+        **request
+            Further :class:`PlannedEvaluation` fields, such as ``replicates``,
+            ``fidelity``, and ``metadata``.
+
+        Returns
+        -------
+        EvaluationPlan
+            The single-request plan.
+        """
+        return cls(
+            requests=(PlannedEvaluation(candidate_ids=candidate_ids, **request),),
+            completion_rule=completion_rule,
+        )
+
+
+class _BudgetHold:
+    """Rows of the hard evaluation budget held for one plan."""
+
+    __slots__ = ("hold_id", "limits", "released", "rows")
+
+    def __init__(self, hold_id: int, rows: int, *, limits: bool) -> None:
+        self.hold_id = hold_id
+        self.rows = rows
+        self.limits = limits
+        self.released = False
+
+    def __repr__(self) -> str:
+        return f"_BudgetHold({self.hold_id}, rows={self.rows})"
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Arrival:
+    """One applied block of an evaluation request.
+
+    Attributes
+    ----------
+    size : int
+        Confirmed rows of the block.  Rows the block left without a value
+        stay in ``candidate_ids`` with ``valid`` false.
+    serial : int
+        Delivery-log serial, ``-1`` until the arrival is returned by ``poll``.
+    """
+
+    ticket: _PlanTicket | None
+    request_index: int
+    replicate: int
+    request_id: np.int64
+    external_id: str
+    attempt: int
+    identity: str | None
+    metadata: Mapping[str, PortableValue]
+    candidate_ids: np.ndarray
+    f: np.ndarray
+    g: np.ndarray
+    cv: np.ndarray
+    status: tuple[EvaluationStatus, ...]
+    valid: tuple[bool, ...]
+    size: int
+    final: bool
+    budget_exhausted: bool
+    sequence: int
+    poll_index: int
+    serial: int
+    charged: int
+    charged_before: int
+    charged_after: int
+    rows_charged: bool
+    error: EvaluationErrorInfo | None
+    record: _Request | None = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Validate the block shape and own its arrays."""
+        ids = _read_only(
+            self.candidate_ids,
+            dtype=np.dtype(np.int64),
+            ndim=1,
+            name="candidate_ids",
+        )
+        f = _read_only(self.f, dtype=np.dtype(np.float64), ndim=2, name="f")
+        g = _read_only(self.g, dtype=np.dtype(np.float64), ndim=2, name="g")
+        cv = _read_only(self.cv, dtype=np.dtype(np.float64), ndim=1, name="cv")
+        count = len(ids)
+        if (
+            len(f) != count
+            or len(g) != count
+            or len(cv) != count
+            or len(self.status) != count
+            or len(self.valid) != count
+        ):
+            raise ValidationError("arrival channel lengths must match candidate_ids")
+        if self.size != sum(1 for flag in self.valid if flag):
+            raise ValidationError("arrival size must count the confirmed rows")
+        if self.sequence < 0 or self.poll_index < 0 or self.serial < -1:
+            raise ValidationError("arrival counters are invalid")
+        object.__setattr__(self, "candidate_ids", ids)
+        object.__setattr__(self, "f", f)
+        object.__setattr__(self, "g", g)
+        object.__setattr__(self, "cv", cv)
+        object.__setattr__(self, "status", tuple(self.status))
+        object.__setattr__(self, "valid", tuple(self.valid))
+        object.__setattr__(self, "metadata", dict(self.metadata))
+
+
+@dataclass
+class _Request:
+    """The ledger's record of one logical request."""
+
+    ticket: _PlanTicket
+    request_index: int
+    replicate: int
+    step: int
+    owner: Position
+    plan_serial: int
+    candidate_ids: np.ndarray
+    payload: GenomeBatch | None
+    fidelity: int | float | str | None
+    metadata: dict[str, PortableValue]
+    identity: str | None
+    input_digest: str
+    request_id: np.int64
+    estimated_cost: float
+    unit_cost: float
+    external_id: str
+    attempt: int
+    state: _RequestState
+    rows: np.ndarray
+    row_indices: np.ndarray
+    payload_rows: GenomeBatch | None
+    reserved_cost: float
+    charged_before: int
+    charged_after: int
+    applied_sequence: int = -1
+    acknowledged_sequence: int = -1
+    applied_ids: set[int] = field(default_factory=set)
+    applied_digests: dict[int, str] = field(default_factory=dict)
+    handle: EvaluationHandle | None = None
+    last_status: EvaluationStatus = EvaluationStatus.PENDING
+    pending_retry_rows: np.ndarray | None = None
+    final_produced: bool = False
+    final_delivered: bool = False
+    next_sequence: int = 0
+    arrivals: list[_Arrival] = field(default_factory=list)
+    hold: _BudgetHold | None = None
+    drawn_rows: int = 0
+    budget_exhausted: bool = False
+    dropped: bool = False
+
+
+class _PlanTicket:
+    """The handle the runtime keeps for one issued plan."""
+
+    def __init__(
+        self,
+        *,
+        ticket_id: int,
+        step: int,
+        owner: Position,
+        plan_serial: int,
+    ) -> None:
+        self.ticket_id = ticket_id
+        self.step = step
+        self.owner = owner
+        self.plan_serial = plan_serial
+        self.key = (step, str(owner), plan_serial)
+        self.requests: list[_Request] = []
+        self.arrivals: list[_Arrival] = []
+        self.cancelled = False
+
+    @property
+    def settled(self) -> bool:
+        """Return whether every request reached a final arrival."""
+        return all(request.final_produced for request in self.requests)
+
+    @property
+    def request_ids(self) -> tuple[int, ...]:
+        """Return the request ID of every request, in plan order."""
+        return tuple(int(request.request_id) for request in self.requests)
+
+    @property
+    def external_ids(self) -> tuple[str, ...]:
+        """Return the external ID of every request, in plan order."""
+        return tuple(request.external_id for request in self.requests)
+
+
+class _EvaluationLedger:
+    """Issue every true evaluation of a run and record what happened.
+
+    Parameters
+    ----------
+    evaluator : Evaluator
+        Backend the ledger submits to and collects from.
+    problem : Problem
+        Problem whose search space provides the genome codec and whose
+        objective and constraint counts validate the evaluator's results.
+    namespace : str
+        External-ID namespace of the run instance, so two runs never produce
+        the same external IDs.
+    max_pending : int or None, optional
+        Largest number of submitted requests.
+    max_reserved_fe : int or None, optional
+        Largest number of rows submitted requests may reserve.
+    max_reserved_cost : float or None, optional
+        Largest estimated cost submitted requests may reserve.
+    hard_max_fe : int or None, optional
+        Largest charged row count.
+    timeout : float or None, optional
+        Seconds after which a submitted request is cancelled or detached.
+    retry_limit : int, optional
+        Physical retries a failed request may receive.
+    """
+
+    def __init__(
+        self,
+        evaluator: Evaluator,
+        problem: Any,
+        *,
+        namespace: str,
+        max_pending: int | None = None,
+        max_reserved_fe: int | None = None,
+        max_reserved_cost: float | None = None,
+        hard_max_fe: int | None = None,
+        timeout: float | None = None,
+        retry_limit: int = 0,
+    ) -> None:
+        if not isinstance(namespace, str) or not namespace:
+            raise ValidationError("namespace must be a non-empty string")
+        if max_pending is not None and (
+            isinstance(max_pending, bool)
+            or not isinstance(max_pending, (int, np.integer))
+            or int(max_pending) < 1
+        ):
+            raise ValidationError("max_pending must be a positive integer or None")
+        if max_reserved_fe is not None and (
+            isinstance(max_reserved_fe, bool)
+            or not isinstance(max_reserved_fe, (int, np.integer))
+            or int(max_reserved_fe) < 0
+        ):
+            raise ValidationError(
+                "max_reserved_fe must be a non-negative integer or None"
+            )
+        if max_reserved_cost is not None and (
+            not np.isfinite(max_reserved_cost) or float(max_reserved_cost) < 0.0
+        ):
+            raise ValidationError(
+                "max_reserved_cost must be finite and non-negative, or None"
+            )
+        if hard_max_fe is not None and (
+            isinstance(hard_max_fe, bool)
+            or not isinstance(hard_max_fe, (int, np.integer))
+            or int(hard_max_fe) < 0
+        ):
+            raise ValidationError("hard_max_fe must be a non-negative integer or None")
+        if timeout is not None and (not np.isfinite(timeout) or float(timeout) < 0.0):
+            raise ValidationError("timeout must be finite and non-negative, or None")
+        if (
+            isinstance(retry_limit, bool)
+            or not isinstance(retry_limit, (int, np.integer))
+            or int(retry_limit) < 0
+        ):
+            raise ValidationError("retry_limit must be a non-negative integer")
+        if timeout is not None and (
+            type(evaluator).cancel is Evaluator.cancel
+            and type(evaluator).detach is Evaluator.detach
+        ):
+            raise ValidationError(
+                "timeout requires an evaluator with cancellation or detach support"
+            )
+        self.evaluator = evaluator
+        self.problem = problem
+        self.namespace = namespace
+        self.max_pending = None if max_pending is None else int(max_pending)
+        self.max_reserved_fe = None if max_reserved_fe is None else int(max_reserved_fe)
+        self.max_reserved_cost = (
+            None if max_reserved_cost is None else float(max_reserved_cost)
+        )
+        self.hard_max_fe = None if hard_max_fe is None else int(hard_max_fe)
+        self.timeout = None if timeout is None else float(timeout)
+        self.retry_limit = int(retry_limit)
+        self._charged = 0
+        self._next_request_id = 1
+        self._next_ticket_id = 0
+        self._next_hold_id = 0
+        self._poll_index = 0
+        self._delivered_serial = 0
+        self._published_serial = 0
+        self._plan_serials: dict[tuple[int, str], int] = {}
+        self._published_steps: set[int] = set()
+        self._retired_steps: set[int] = set()
+        self._records: list[_Request] = []
+        self._by_identity: dict[str, list[_Request]] = {}
+        self._waiting: list[_Request] = []
+        self._live: list[_Request] = []
+        self._tickets: list[_PlanTicket] = []
+        self._tickets_by_key: dict[tuple[int, str, int], _PlanTicket] = {}
+        self._holds: dict[int, _BudgetHold] = {}
+        self._pending_delivery: list[_Arrival] = []
+        self._log: list[_Arrival] = []
+        self._events: list[dict[str, Any]] = []
+        self._fatal: EvaluationErrorInfo | None = None
+        self._fatal_cause: BaseException | None = None
+        self._evaluator_identity = (
+            f"{type(evaluator).__module__}.{type(evaluator).__qualname__}"
+        )
+        self._genome_codec = _genome_codec(problem)
+
+    # ------------------------------------------------------------------ API
+
+    @property
+    def charged(self) -> int:
+        """Return the cumulative count of physically submitted rows."""
+        return self._charged
+
+    @property
+    def fatal(self) -> bool:
+        """Return whether the ledger reached a fatal state."""
+        return self._fatal is not None
+
+    @property
+    def holds(self) -> tuple[_BudgetHold, ...]:
+        """Return the budget holds that are still open."""
+        return tuple(self._holds.values())
+
+    @property
+    def events(self) -> tuple[dict[str, Any], ...]:
+        """Return the ledger's audit events, such as reattachments."""
+        return tuple(dict(event) for event in self._events)
+
+    def outstanding(self) -> int:
+        """Return how many logical requests have no final arrival yet."""
+        return sum(1 for request in self._records if not request.final_produced)
+
+    def capacity_for_rows(self) -> int | None:
+        """Return how many more rows could be submitted now."""
+        if self._free_slots() < 1:
+            return 0
+        limits: list[int] = []
+        if self.max_reserved_fe is not None:
+            limits.append(max(0, self.max_reserved_fe - self._reserved_rows()))
+        if self.hard_max_fe is not None:
+            limits.append(max(0, self.hard_max_fe - self._charged - self._held_rows()))
+        return min(limits) if limits else None
+
+    def hold_budget(self, rows: int) -> _BudgetHold:
+        """Reserve *rows* of the hard evaluation budget for one plan.
+
+        Parameters
+        ----------
+        rows : int
+            First-attempt rows the plan will submit.
+
+        Returns
+        -------
+        _BudgetHold
+            Hold to pass to :meth:`issue`; release it with :meth:`release`.
+
+        Raises
+        ------
+        BudgetExhaustedError
+            If the hard budget cannot cover *rows*.
+        """
+        self._ensure_not_fatal()
+        if (
+            isinstance(rows, bool)
+            or not isinstance(rows, (int, np.integer))
+            or int(rows) < 0
+        ):
+            raise ValidationError("hold rows must be a non-negative integer")
+        rows = int(rows)
+        if self.hard_max_fe is None:
+            hold = _BudgetHold(self._next_hold_id, rows, limits=False)
+        else:
+            available = self.hard_max_fe - self._charged - self._held_rows()
+            if rows > available:
+                raise BudgetExhaustedError(
+                    "the hard evaluation budget cannot cover the hold"
+                )
+            hold = _BudgetHold(self._next_hold_id, rows, limits=True)
+        self._next_hold_id += 1
+        self._holds[hold.hold_id] = hold
+        return hold
+
+    def release(self, hold: _BudgetHold) -> None:
+        """Release the rows of *hold* that no request has drawn."""
+        self._ensure_not_fatal()
+        if not isinstance(hold, _BudgetHold) or hold.hold_id not in self._holds:
+            raise ValidationError("hold was not created by this ledger")
+        if hold.released:
+            raise ValidationError("hold was already released")
+        hold.rows = 0
+        hold.released = True
+        del self._holds[hold.hold_id]
+        for request in self._records:
+            if request.hold is hold:
+                request.drawn_rows = 0
+
+    def issue(
+        self,
+        plan: EvaluationPlan,
+        candidates: Any,
+        *,
+        owner: Position,
+        step: int,
+        hold: _BudgetHold | None = None,
+        adopt: _Request | Iterable[_Request] | None = None,
+    ) -> _PlanTicket:
+        """Issue *plan* and return its ticket.
+
+        The whole plan is validated before anything is registered.  Only the
+        ticket's own requests at the head of the waiting queue that fit are
+        submitted; ``issue`` never collects or acknowledges.
+
+        Parameters
+        ----------
+        plan : EvaluationPlan
+            Requests the component produced.
+        candidates : object
+            Candidate population holding the rows: anything with candidate IDs
+            (``get_array("id")``, ``ids``, or ``candidate_ids``) and a
+            ``genomes`` batch the rows are taken from.
+        owner : Position
+            Issuing position in the component tree.
+        step : int
+            Step the plan belongs to, a non-negative integer.
+        hold : _BudgetHold or None, optional
+            Rows of the hard budget reserved for this plan.
+        adopt : _Request or iterable of _Request or None, optional
+            Existing records to move to the new ticket without submitting or
+            charging them.
+
+        Returns
+        -------
+        _PlanTicket
+            Ticket of the plan; its physical results are collected by
+            :meth:`poll`.
+
+        Raises
+        ------
+        ValidationError, EvaluationProtocolError, BudgetExhaustedError
+            When the plan, the hold, or an adopted record is invalid; nothing
+            is registered.
+        """
+        self._ensure_not_fatal()
+        if not isinstance(plan, EvaluationPlan):
+            raise ValidationError("issue requires an EvaluationPlan")
+        if not isinstance(owner, Position):
+            raise ValidationError("owner must be a Position")
+        if isinstance(step, bool) or not isinstance(step, (int, np.integer)):
+            raise ValidationError("step must be a non-negative integer")
+        step = int(step)
+        if step < 0:
+            raise ValidationError("step must be a non-negative integer")
+        if step in self._retired_steps:
+            raise ValidationError("the step is already published")
+        if hold is not None:
+            if not isinstance(hold, _BudgetHold) or hold.hold_id not in self._holds:
+                raise ValidationError("hold was not created by this ledger")
+            if hold.released:
+                raise ValidationError("hold was already released")
+        adopted = self._adopted_records(adopt, step=step, owner=owner)
+        entries = self._resolve_requests(plan, candidates, step, owner, adopted)
+        new_rows = sum(
+            len(candidate_ids)
+            for _, _, _, candidate_ids, _, _, _, record in entries
+            if record is None and len(candidate_ids)
+        )
+        if hold is not None and hold.limits and new_rows > hold.rows:
+            raise BudgetExhaustedError("the hold cannot cover the plan's rows")
+        owner_key = str(owner)
+        plan_serial = self._plan_serials.get((step, owner_key), 0)
+        ticket = _PlanTicket(
+            ticket_id=self._next_ticket_id,
+            step=step,
+            owner=owner,
+            plan_serial=plan_serial,
+        )
+        self._next_ticket_id += 1
+        self._tickets.append(ticket)
+        self._tickets_by_key[ticket.key] = ticket
+        for (
+            request_index,
+            replicate,
+            request,
+            candidate_ids,
+            payload,
+            identity,
+            input_digest,
+            record,
+        ) in entries:
+            if record is not None:
+                self._adopt(record, ticket)
+                continue
+            record = self._new_record(
+                ticket=ticket,
+                request_index=request_index,
+                replicate=replicate,
+                request=request,
+                candidate_ids=candidate_ids,
+                payload=payload,
+                identity=identity,
+                input_digest=input_digest,
+                hold=hold,
+            )
+            ticket.requests.append(record)
+        if hold is not None and hold.limits:
+            hold.rows -= new_rows
+        self._plan_serials[(step, owner_key)] = plan_serial + 1
+        try:
+            self._submit_waiting(only_ticket=ticket)
+        except BaseException as exc:
+            setattr(exc, "ticket", ticket)
+            raise
+        return ticket
+
+    def identities(
+        self, plan: EvaluationPlan, candidates: Any, *, owner: Position, step: int
+    ) -> tuple[str | None, ...]:
+        """Return the logical identity of every request of *plan*.
+
+        The identities depend on the plan's content only: the step, owner,
+        request and replicate indices, the evaluator type, the ordered
+        candidate IDs, fidelity, metadata, and the genome digest.  They can be
+        looked up with :meth:`lookup` before :meth:`issue` is called.
+
+        Parameters
+        ----------
+        plan : EvaluationPlan
+            Plan whose requests are identified.
+        candidates : object
+            Candidate population holding the rows.
+        owner : Position
+            Issuing position the plan will use.
+        step : int
+            Step the plan will use.
+
+        Returns
+        -------
+        tuple of (str or None)
+            One identity per request and replicate; ``None`` for a batch whose
+            genomes cannot be encoded.
+        """
+        if not isinstance(plan, EvaluationPlan):
+            raise ValidationError("identities requires an EvaluationPlan")
+        if not isinstance(owner, Position):
+            raise ValidationError("owner must be a Position")
+        if isinstance(step, bool) or not isinstance(step, (int, np.integer)):
+            raise ValidationError("step must be a non-negative integer")
+        step = int(step)
+        if step < 0:
+            raise ValidationError("step must be a non-negative integer")
+        identities: list[str | None] = []
+        for request_index, request in enumerate(plan.requests):
+            for replicate in range(request.replicates):
+                _, identity, _ = self._request_inputs(
+                    request,
+                    candidates,
+                    step=step,
+                    owner=owner,
+                    request_index=request_index,
+                    replicate=replicate,
+                )
+                identities.append(identity)
+        return tuple(identities)
+
+    def poll(self, *, wait: bool = False) -> list[_Arrival]:
+        """Collect, submit what fits, and return the arrivals in order.
+
+        Arrivals applied before or during a failing poll stay pending and are
+        returned by the next poll, in their original order, before any new
+        arrival.
+        """
+        self._ensure_not_fatal()
+        self._poll_index += 1
+        if self._pending_delivery:
+            return self._deliver()
+        while True:
+            error: BaseException | None = None
+            try:
+                self._drain(stamp=self._poll_index)
+            except BaseException as exc:
+                error = exc
+            if error is not None:
+                raise error
+            arrivals = self._deliver()
+            if arrivals or not wait or not self.outstanding():
+                return arrivals
+            time.sleep(0.001)
+
+    def cancel(self, ticket: _PlanTicket) -> None:
+        """Cancel the ticket's requests where the evaluator allows."""
+        self._ensure_not_fatal()
+        if not isinstance(ticket, _PlanTicket):
+            raise ValidationError("cancel requires a ticket")
+        ticket.cancelled = True
+        for request in ticket.requests:
+            if request.dropped:
+                continue
+            if request.state is _RequestState.WAITING:
+                self._return_drawn(request)
+                self._discard_waiting(request)
+                request.state = _RequestState.CLOSED
+                self._apply_arrival(
+                    request,
+                    self._generated_arrival(
+                        request,
+                        rows=request.rows,
+                        status=EvaluationStatus.CANCELLED,
+                        rows_charged=False,
+                        charged_before=self._charged,
+                        charged_after=self._charged,
+                        final=True,
+                        error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
+                    ),
+                )
+                continue
+            if request.state is _RequestState.SETTLED_OPEN:
+                if request.handle is None:
+                    continue
+                cancelled = self._cancel_handle(request.handle)
+                detached = False if cancelled else self._detach_handle(request.handle)
+                if not cancelled and not detached:
+                    continue
+                if request.pending_retry_rows is None:
+                    request.state = _RequestState.CLOSED
+                    self._release_request(request)
+                    continue
+                remaining = [
+                    int(candidate_id)
+                    for candidate_id in request.rows
+                    if int(candidate_id) not in request.applied_ids
+                ]
+                request.state = _RequestState.UNKNOWN
+                request.pending_retry_rows = None
+                self._release_request(request)
+                self._apply_arrival(
+                    request,
+                    self._generated_arrival(
+                        request,
+                        rows=np.asarray(remaining, dtype=np.int64),
+                        status=EvaluationStatus.CANCELLED,
+                        rows_charged=True,
+                        charged_before=request.charged_before,
+                        charged_after=request.charged_after,
+                        final=True,
+                        error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
+                    ),
+                )
+                continue
+            if request.state is not _RequestState.LIVE:
+                continue
+            if request.handle is None:
+                continue
+            cancelled = self._cancel_handle(request.handle)
+            detached = False if cancelled else self._detach_handle(request.handle)
+            if not cancelled and not detached:
+                continue
+            remaining = [
+                int(candidate_id)
+                for candidate_id in request.rows
+                if int(candidate_id) not in request.applied_ids
+            ]
+            request.state = _RequestState.UNKNOWN
+            self._release_request(request)
+            self._apply_arrival(
+                request,
+                self._generated_arrival(
+                    request,
+                    rows=np.asarray(remaining, dtype=np.int64),
+                    status=EvaluationStatus.CANCELLED,
+                    rows_charged=True,
+                    charged_before=request.charged_before,
+                    charged_after=request.charged_after,
+                    final=True,
+                    error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
+                ),
+            )
+
+    def publish(self, serial: int, *, step: int) -> None:
+        """Publish every step up to *step* and every arrival up to *serial*."""
+        self._ensure_not_fatal()
+        if (
+            isinstance(serial, bool)
+            or not isinstance(serial, (int, np.integer))
+            or int(serial) < 0
+        ):
+            raise ValidationError("serial must be a non-negative integer")
+        if isinstance(step, bool) or not isinstance(step, (int, np.integer)):
+            raise ValidationError("step must be a non-negative integer")
+        serial = int(serial)
+        step = int(step)
+        if serial > self._delivered_serial:
+            raise ValidationError("serial must not exceed the delivered serial")
+        self._published_serial = max(self._published_serial, serial)
+        self._published_steps.update(range(step + 1))
+        self._retired_steps.update(range(step + 1))
+        self._log = [
+            arrival for arrival in self._log if arrival.serial > self._published_serial
+        ]
+        for key in list(self._plan_serials):
+            if key[0] <= step:
+                del self._plan_serials[key]
+        self._sweep()
+
+    def rewind(self) -> list[_Arrival]:
+        """Return the delivered arrivals after the last published mark."""
+        return [arrival for arrival in self._log]
+
+    def lookup(self, identity: str | None) -> list[_Request]:
+        """Return every unpublished retained record with *identity*, in issue order."""
+        if identity is None:
+            return []
+        records = self._by_identity.get(identity, [])
+        return [
+            request
+            for request in records
+            if not request.dropped and request.step not in self._published_steps
+        ]
+
+    def export_state(self) -> dict[str, Any]:
+        """Return the ledger state as primitives and NumPy arrays."""
+        if self._fatal is None and self._pending_delivery:
+            raise CheckpointError(
+                "evaluation ledger has arrivals collected but not yet returned by poll"
+            )
+        if self._fatal is None:
+            for request in self._records:
+                if request.state not in {
+                    _RequestState.LIVE,
+                    _RequestState.SETTLED_OPEN,
+                }:
+                    continue
+                pending = self._pending_record(request)
+                if not self.evaluator.can_reattach(pending):
+                    raise CheckpointError(
+                        f"evaluator cannot reattach request {int(request.request_id)}"
+                    )
+        return {
+            "version": _STATE_VERSION,
+            "namespace": self.namespace,
+            "counters": {
+                "charged": int(self._charged),
+                "next_request_id": int(self._next_request_id),
+                "next_ticket_id": int(self._next_ticket_id),
+                "next_hold_id": int(self._next_hold_id),
+                "poll_index": int(self._poll_index),
+                "delivered_serial": int(self._delivered_serial),
+                "published_serial": int(self._published_serial),
+            },
+            "limits": {
+                "max_pending": self.max_pending,
+                "max_reserved_fe": self.max_reserved_fe,
+                "max_reserved_cost": self.max_reserved_cost,
+                "hard_max_fe": self.hard_max_fe,
+                "timeout": self.timeout,
+                "retry_limit": self.retry_limit,
+            },
+            "plan_serials": [
+                {"step": step, "owner": owner, "next": next_serial}
+                for (step, owner), next_serial in self._plan_serials.items()
+            ],
+            "published_steps": sorted(self._published_steps),
+            "holds": [
+                {
+                    "id": int(hold.hold_id),
+                    "rows": int(hold.rows),
+                    "limits": bool(hold.limits),
+                }
+                for hold in self._holds.values()
+            ],
+            "records": [self._export_record(request) for request in self._records],
+            "log": [_export_arrival(arrival) for arrival in self._log],
+            "events": [dict(event) for event in self._events],
+            "fatal": None
+            if self._fatal is None
+            else {
+                "error_type": self._fatal.error_type,
+                "message": self._fatal.message,
+                "details": dict(self._fatal.details),
+            },
+        }
+
+    @classmethod
+    def from_state(
+        cls, state: Mapping[str, Any], evaluator: Evaluator, problem: Any
+    ) -> _EvaluationLedger:
+        """Rebuild a ledger from :meth:`export_state` and reattach its work."""
+        if not isinstance(state, Mapping) or state.get("version") != _STATE_VERSION:
+            raise CheckpointError("evaluation ledger state is malformed")
+        limits = state.get("limits")
+        counters = state.get("counters")
+        if not isinstance(limits, Mapping) or not isinstance(counters, Mapping):
+            raise CheckpointError("evaluation ledger state is malformed")
+        ledger = cls(
+            evaluator,
+            problem,
+            namespace=state["namespace"],
+            max_pending=limits.get("max_pending"),
+            max_reserved_fe=limits.get("max_reserved_fe"),
+            max_reserved_cost=limits.get("max_reserved_cost"),
+            hard_max_fe=limits.get("hard_max_fe"),
+            timeout=limits.get("timeout"),
+            retry_limit=limits.get("retry_limit", 0),
+        )
+        ledger._charged = int(counters["charged"])
+        ledger._next_request_id = int(counters["next_request_id"])
+        ledger._next_ticket_id = int(counters["next_ticket_id"])
+        ledger._next_hold_id = int(counters.get("next_hold_id", 0))
+        ledger._poll_index = int(counters["poll_index"])
+        ledger._delivered_serial = int(counters["delivered_serial"])
+        ledger._published_serial = int(counters["published_serial"])
+        ledger._plan_serials = {
+            (int(item["step"]), str(item["owner"])): int(item["next"])
+            for item in state.get("plan_serials", [])
+        }
+        ledger._published_steps = {
+            int(step) for step in state.get("published_steps", [])
+        }
+        for item in state.get("holds", []):
+            hold = _BudgetHold(
+                int(item["id"]), int(item["rows"]), limits=bool(item["limits"])
+            )
+            ledger._holds[hold.hold_id] = hold
+        ledger._events = [dict(event) for event in state.get("events", [])]
+        fatal = state.get("fatal")
+        if fatal is not None:
+            ledger._fatal = EvaluationErrorInfo(
+                str(fatal["error_type"]), str(fatal["message"]), dict(fatal["details"])
+            )
+            raise EvaluationFatalError(ledger._fatal.message, ledger)
+        try:
+            for item in state["records"]:
+                request = ledger._import_record(item)
+                ledger._records.append(request)
+                ledger._tickets_by_key[request.ticket.key] = request.ticket
+                if request.identity is not None:
+                    ledger._by_identity.setdefault(request.identity, []).append(request)
+            for item in state["log"]:
+                ledger._log.append(ledger._import_arrival(item))
+            ledger._rebuild_membership()
+            ledger._reattach()
+        except (KeyError, TypeError, ValueError) as exc:
+            raise CheckpointError("evaluation ledger state is malformed") from exc
+        return ledger
+
+    # ----------------------------------------------------------- validation
+
+    def _ensure_not_fatal(self) -> None:
+        """Raise the fatal state when the ledger is fatally broken."""
+        if self._fatal is None:
+            return
+        raise EvaluationFatalError(self._fatal.message, self) from self._fatal_cause
+
+    def _mark_fatal(self, cause: BaseException) -> None:
+        """Record a fatal state once."""
+        if self._fatal is None:
+            self._fatal = EvaluationErrorInfo(type(cause).__name__, str(cause), {})
+            self._fatal_cause = cause
+
+    def _malformed(self, message: str) -> None:
+        """Mark the ledger fatal and raise the protocol error."""
+        error = EvaluationProtocolError(message)
+        self._mark_fatal(error)
+        raise error
+
+    def _adopted_records(
+        self,
+        adopt: _Request | Iterable[_Request] | None,
+        *,
+        step: int,
+        owner: Position,
+    ) -> dict[tuple[int, int], _Request]:
+        """Return the adopted records keyed by request index and replicate."""
+        if adopt is None:
+            return {}
+        records = [adopt] if isinstance(adopt, _Request) else list(adopt)
+        adopted: dict[tuple[int, int], _Request] = {}
+        for record in records:
+            if not isinstance(record, _Request):
+                raise ValidationError("adopt requires ledger request records")
+            if record.dropped or record not in self._records:
+                raise ValidationError("the adopted record is no longer retained")
+            if record.step != step or record.owner != owner:
+                raise ValidationError("the adopted record belongs to another step")
+            key = (record.request_index, record.replicate)
+            if key in adopted:
+                raise ValidationError("a record is adopted twice")
+            adopted[key] = record
+        return adopted
+
+    def _request_inputs(
+        self,
+        request: PlannedEvaluation,
+        candidates: Any,
+        *,
+        step: int,
+        owner: Position,
+        request_index: int,
+        replicate: int,
+    ) -> tuple[GenomeBatch | None, str | None, str]:
+        """Return the payload, identity and input digest of one request."""
+        candidate_ids = request.candidate_ids
+        payload: GenomeBatch | None = None
+        genome_digest: str | None = None
+        if len(candidate_ids):
+            genomes = getattr(candidates, "genomes", None)
+            if not isinstance(genomes, GenomeBatch):
+                raise EvaluationProtocolError(
+                    "the candidate population has no genome batch"
+                )
+            rows = _rows_for(candidates, candidate_ids)
+            payload = genomes.take(rows)
+            genome_digest = _genome_digest(payload, self._genome_codec)
+        input_digest = self._request_input_digest(
+            step=step,
+            owner=owner,
+            request_index=request_index,
+            replicate=replicate,
+            candidate_ids=candidate_ids,
+            fidelity=request.fidelity,
+            metadata=request.metadata,
+            genome_digest=genome_digest,
+        )
+        identity = (
+            None if genome_digest is None and len(candidate_ids) else input_digest
+        )
+        return payload, identity, input_digest
+
+    def _resolve_requests(
+        self,
+        plan: EvaluationPlan,
+        candidates: Any,
+        step: int,
+        owner: Position,
+        adopted: Mapping[tuple[int, int], _Request],
+    ) -> list[
+        tuple[
+            int,
+            int,
+            PlannedEvaluation,
+            np.ndarray,
+            GenomeBatch | None,
+            str | None,
+            str,
+            _Request | None,
+        ]
+    ]:
+        """Validate the plan and resolve payloads, identities, and adoptions."""
+        entries: list[
+            tuple[
+                int,
+                int,
+                PlannedEvaluation,
+                np.ndarray,
+                GenomeBatch | None,
+                str | None,
+                str,
+                _Request | None,
+            ]
+        ] = []
+        for request_index, request in enumerate(plan.requests):
+            estimated = self._estimated_cost(request)
+            for replicate in range(request.replicates):
+                record = adopted.get((request_index, replicate))
+                candidate_ids = request.candidate_ids
+                payload, identity, input_digest = self._request_inputs(
+                    request,
+                    candidates,
+                    step=step,
+                    owner=owner,
+                    request_index=request_index,
+                    replicate=replicate,
+                )
+                if record is not None:
+                    if record.input_digest != input_digest:
+                        raise ValidationError(
+                            "the adopted record describes different request inputs"
+                        )
+                    if record.identity is None or identity is None:
+                        raise ValidationError(
+                            "a request without a logical identity cannot be adopted"
+                        )
+                elif len(candidate_ids):
+                    if (
+                        self.max_reserved_fe is not None
+                        and len(candidate_ids) > self.max_reserved_fe
+                    ):
+                        raise EvaluationProtocolError(
+                            "a request is larger than the reserved row capacity"
+                        )
+                    if (
+                        self.max_reserved_cost is not None
+                        and estimated > self.max_reserved_cost
+                    ):
+                        raise EvaluationProtocolError(
+                            "a request is larger than the reserved cost capacity"
+                        )
+                entries.append(
+                    (
+                        request_index,
+                        replicate,
+                        request,
+                        candidate_ids,
+                        payload,
+                        identity,
+                        input_digest,
+                        record,
+                    )
+                )
+        return entries
+
+    # ------------------------------------------------------------- issuing
+
+    def _request_input_digest(
+        self,
+        *,
+        step: int,
+        owner: Position,
+        request_index: int,
+        replicate: int,
+        candidate_ids: np.ndarray,
+        fidelity: int | float | str | None,
+        metadata: Mapping[str, PortableValue],
+        genome_digest: str | None,
+    ) -> str:
+        """Return the digest of the identity inputs of one request."""
+        return _digest(
+            _encode(step, where="step", error=ValidationError),
+            _encode(owner, where="owner", error=ValidationError),
+            _encode(
+                self._evaluator_identity,
+                where="evaluator",
+                error=ValidationError,
+            ),
+            _encode(request_index, where="request index", error=ValidationError),
+            _encode(replicate, where="replicate", error=ValidationError),
+            _encode(
+                np.asarray(candidate_ids, dtype=np.int64),
+                where="candidate ids",
+                error=ValidationError,
+            ),
+            _encode(fidelity, where="fidelity", error=ValidationError),
+            _encode(dict(metadata), where="metadata", error=ValidationError),
+            _encode(genome_digest, where="genome digest", error=ValidationError),
+        )
+
+    def _new_record(
+        self,
+        *,
+        ticket: _PlanTicket,
+        request_index: int,
+        replicate: int,
+        request: PlannedEvaluation,
+        candidate_ids: np.ndarray,
+        payload: GenomeBatch | None,
+        identity: str | None,
+        input_digest: str,
+        hold: _BudgetHold | None,
+    ) -> _Request:
+        """Create one waiting request record."""
+        request_id = np.int64(self._next_request_id)
+        self._next_request_id += 1
+        estimated_cost = self._estimated_cost(request)
+        rows = np.arange(len(candidate_ids), dtype=np.intp)
+        request_record = _Request(
+            ticket=ticket,
+            request_index=request_index,
+            replicate=replicate,
+            step=ticket.step,
+            owner=ticket.owner,
+            plan_serial=ticket.plan_serial,
+            candidate_ids=candidate_ids,
+            payload=payload,
+            fidelity=request.fidelity,
+            metadata=dict(request.metadata),
+            identity=input_digest,
+            input_digest=input_digest,
+            request_id=request_id,
+            estimated_cost=estimated_cost,
+            unit_cost=estimated_cost / max(1, len(candidate_ids)),
+            external_id=self._external_id(identity, request_id, 0),
+            attempt=0,
+            state=_RequestState.WAITING,
+            rows=candidate_ids,
+            row_indices=rows,
+            payload_rows=payload,
+            reserved_cost=estimated_cost,
+            charged_before=0,
+            charged_after=0,
+            hold=hold,
+            drawn_rows=len(candidate_ids) if hold is not None else 0,
+        )
+        self._records.append(request_record)
+        if identity is not None:
+            self._by_identity.setdefault(identity, []).append(request_record)
+        if len(candidate_ids) == 0:
+            request_record.state = _RequestState.CLOSED
+            self._apply_arrival(
+                request_record,
+                self._generated_arrival(
+                    request_record,
+                    rows=np.empty(0, dtype=np.int64),
+                    status=EvaluationStatus.COMPLETED,
+                    rows_charged=False,
+                    charged_before=self._charged,
+                    charged_after=self._charged,
+                    final=True,
+                    error=None,
+                ),
+            )
+        else:
+            self._waiting.append(request_record)
+        return request_record
+
+    def _adopt(self, record: _Request, ticket: _PlanTicket) -> None:
+        """Move an existing record to *ticket* without submitting or charging."""
+        former = record.ticket
+        if record in former.requests:
+            former.requests.remove(record)
+        record.ticket = ticket
+        record.step = ticket.step
+        record.owner = ticket.owner
+        record.plan_serial = ticket.plan_serial
+        ticket.requests.append(record)
+        if record.state is _RequestState.WAITING:
+            self._bind_waiting(record)
+
+    def _bind_waiting(self, record: _Request) -> None:
+        """Keep a waiting adopted record in the waiting queue once."""
+        if record not in self._waiting:
+            self._waiting.append(record)
+        if record in self._live:
+            self._live.remove(record)
+
+    def _estimated_cost(self, request: PlannedEvaluation) -> float:
+        """Return the reserved cost estimate of *request*."""
+        raw = request.metadata.get(_COST_METADATA, len(request.candidate_ids))
+        if isinstance(raw, bool) or not isinstance(
+            raw, (int, float, np.integer, np.floating)
+        ):
+            raise ValidationError("estimated_cost metadata must be a number")
+        cost = float(raw)
+        if cost < 0.0 or not np.isfinite(cost):
+            raise ValidationError(
+                "estimated_cost metadata must be finite and non-negative"
+            )
+        return cost
+
+    def _external_id(
+        self, identity: str | None, request_id: np.int64, attempt: int
+    ) -> str:
+        """Return the external ID of one physical attempt."""
+        discriminator = (
+            identity[:32] if identity is not None else f"id{int(request_id)}"
+        )
+        return f"{self.namespace}:{discriminator}:{attempt}"
+
+    # ------------------------------------------------------------- draining
+
+    def _drain(self, *, stamp: int) -> None:
+        """Submit waiting requests and collect updates until neither moves."""
+        while True:
+            started = self._submit_waiting()
+            applied = self._collect(stamp=stamp)
+            if not started and not applied:
+                return
+
+    def _submit_waiting(self, *, only_ticket: _PlanTicket | None = None) -> int:
+        """Submit the waiting requests that fit and return how many started."""
+        rollback = self.evaluator.supports_batch_rollback()
+        started = 0
+        while True:
+            wave = self._plan_wave(
+                only_ticket=only_ticket,
+                limit=None if rollback else 1,
+            )
+            if not wave:
+                return started
+            started += self._submit_wave(wave)
+            if rollback:
+                return started
+
+    def _submit_wave(self, wave: list[_Request]) -> int:
+        """Submit one wave and reconcile a submit exception."""
+        started: list[_Request] = []
+        try:
+            for request in wave:
+                if self._start(request):
+                    started.append(request)
+        except BaseException as exc:
+            failed = wave[len(started)] if len(started) < len(wave) else None
+            self._handle_submit_failure(exc, started, failed)
+            raise
+        return len(started)
+
+    def _plan_wave(
+        self,
+        *,
+        only_ticket: _PlanTicket | None = None,
+        limit: int | None = None,
+    ) -> list[_Request]:
+        """Return the waiting requests that fit one wave right now (FIFO)."""
+        wave: list[_Request] = []
+        planned_slots = 0
+        planned_rows = 0
+        planned_cost = 0.0
+        planned_budget = 0
+        for request in tuple(self._waiting):
+            if request.state is not _RequestState.WAITING:
+                self._discard_waiting(request)
+                continue
+            if request.final_produced or request.dropped:
+                self._discard_waiting(request)
+                continue
+            if only_ticket is not None and request.ticket is not only_ticket:
+                break
+            if self._budget_refused(request, planned_budget=planned_budget):
+                self._refuse_budget(request)
+                continue
+            if not self._fits(
+                request,
+                planned_slots=planned_slots,
+                planned_rows=planned_rows,
+                planned_cost=planned_cost,
+            ):
+                break
+            wave.append(request)
+            planned_slots += 1
+            planned_rows += len(request.rows)
+            planned_cost += request.reserved_cost
+            if not self._draws_hold(request):
+                planned_budget += len(request.rows)
+            if limit is not None and len(wave) >= limit:
+                break
+        return wave
+
+    def _fits(
+        self,
+        request: _Request,
+        *,
+        planned_slots: int = 0,
+        planned_rows: int = 0,
+        planned_cost: float = 0.0,
+    ) -> bool:
+        """Return whether *request* fits the capacity limits."""
+        if self._free_slots() - planned_slots < 1:
+            return False
+        rows = len(request.rows)
+        rows_fit = self.max_reserved_fe is None or (
+            self._reserved_rows() + planned_rows + rows <= self.max_reserved_fe
+        )
+        cost_fit = self.max_reserved_cost is None or (
+            fsum((self._reserved_cost(), planned_cost, request.reserved_cost))
+            <= self.max_reserved_cost
+        )
+        return rows_fit and cost_fit
+
+    def _draws_hold(self, request: _Request) -> bool:
+        """Return whether *request* still draws on an unreleased hold."""
+        return (
+            request.drawn_rows >= len(request.rows)
+            and request.drawn_rows > 0
+            and request.hold is not None
+            and request.hold.limits
+            and not request.hold.released
+        )
+
+    def _budget_refused(self, request: _Request, *, planned_budget: int = 0) -> bool:
+        """Return whether the hard budget refuses *request* outright."""
+        if self.hard_max_fe is None:
+            return False
+        if self._draws_hold(request):
+            return False
+        return (
+            self._charged + self._held_rows() + planned_budget + len(request.rows)
+            > self.hard_max_fe
+        )
+
+    def _refuse_budget(self, request: _Request) -> None:
+        """Record a request the hard budget will not let run."""
+        self._return_drawn(request)
+        self._discard_waiting(request)
+        request.budget_exhausted = True
+        request.state = _RequestState.CLOSED
+        self._apply_arrival(
+            request,
+            self._generated_arrival(
+                request,
+                rows=request.rows,
+                status=EvaluationStatus.CANCELLED,
+                rows_charged=False,
+                charged_before=self._charged,
+                charged_after=self._charged,
+                final=True,
+                error=EvaluationErrorInfo(
+                    "BudgetExhausted", "the hard evaluation budget is exhausted"
+                ),
+                budget_exhausted=True,
+            ),
+        )
+
+    def _start(self, request: _Request) -> bool:
+        """Submit one physical attempt of *request*; return whether it ran."""
+        if request.state is not _RequestState.WAITING:
+            return False
+        if not self._fits(request):
+            return False
+        if self._budget_refused(request):
+            self._refuse_budget(request)
+            return False
+        rows = request.rows
+        payload = request.payload_rows
+        attempt = request.attempt
+        external_id = self._external_id(request.identity, request.request_id, attempt)
+        metadata: dict[str, Any] = dict(request.metadata)
+        metadata[_EXTERNAL_ID_METADATA] = external_id
+        metadata[_ATTEMPT_METADATA] = int(attempt)
+        metadata[_COST_METADATA] = float(request.reserved_cost)
+        if request.fidelity is not None:
+            metadata[_FIDELITY_METADATA] = request.fidelity
+        if payload is None:
+            payload = request.payload
+        if payload is None:
+            raise EvaluationProtocolError("a submitted request has no payload")
+        definition = EvaluationRequest(
+            np.int64(request.request_id), rows, payload, metadata=metadata
+        )
+        charged_before = self._charged
+        self._charged = charged_before + len(rows)
+        request.external_id = external_id
+        request.charged_before = charged_before
+        request.charged_after = self._charged
+        request.applied_sequence = -1
+        request.acknowledged_sequence = -1
+        request.applied_ids = set()
+        request.applied_digests = {}
+        request.pending_retry_rows = None
+        if request.drawn_rows:
+            request.drawn_rows -= len(rows)
+        handle = self.evaluator.submit(definition, self.problem)
+        request.handle = handle
+        request.state = _RequestState.LIVE
+        self._discard_waiting(request)
+        if request not in self._live:
+            self._live.append(request)
+        return True
+
+    def _handle_submit_failure(
+        self,
+        exc: BaseException,
+        started: list[_Request],
+        failed: _Request | None,
+    ) -> None:
+        """Reconcile the wave after a submit raised."""
+        for request in started:
+            if request.handle is None:
+                continue
+            cancelled = self._cancel_handle(request.handle)
+            detached = False if cancelled else self._detach_handle(request.handle)
+            if cancelled or detached:
+                request.state = _RequestState.UNKNOWN
+                self._release_request(request)
+                self._apply_arrival(
+                    request,
+                    self._generated_arrival(
+                        request,
+                        rows=request.rows,
+                        status=EvaluationStatus.CANCELLED,
+                        rows_charged=True,
+                        charged_before=request.charged_before,
+                        charged_after=request.charged_after,
+                        final=True,
+                        error=EvaluationErrorInfo(
+                            "SubmissionAborted",
+                            "submission of the wave was aborted",
+                        ),
+                    ),
+                )
+            else:
+                self._mark_fatal(exc)
+        if failed is None:
+            return
+        failed.state = _RequestState.UNKNOWN
+        self._discard_waiting(failed)
+        self._apply_arrival(
+            failed,
+            self._generated_arrival(
+                failed,
+                rows=failed.rows,
+                status=EvaluationStatus.FAILED,
+                rows_charged=True,
+                charged_before=failed.charged_before,
+                charged_after=failed.charged_after,
+                final=True,
+                error=EvaluationErrorInfo(type(exc).__name__, str(exc)),
+            ),
+        )
+        setattr(exc, "ticket", failed.ticket)
+        ticket = failed.ticket
+        for request in tuple(self._waiting):
+            if request.state is not _RequestState.WAITING:
+                continue
+            if request.ticket is not ticket:
+                continue
+            self._discard_waiting(request)
+            self._return_drawn(request)
+            request.state = _RequestState.CLOSED
+            self._apply_arrival(
+                request,
+                self._generated_arrival(
+                    request,
+                    rows=request.rows,
+                    status=EvaluationStatus.CANCELLED,
+                    rows_charged=False,
+                    charged_before=self._charged,
+                    charged_after=self._charged,
+                    final=True,
+                    error=EvaluationErrorInfo(
+                        "SubmissionAborted",
+                        "the plan was aborted after a submission failed",
+                    ),
+                ),
+            )
+
+    # --------------------------------------------------------- collecting
+
+    def _collect(self, *, stamp: int) -> int:
+        """Collect and apply every available update, in scheduler order."""
+        if self.timeout is not None:
+            for request in tuple(self._live):
+                handle = request.handle
+                if handle is None:
+                    continue
+                if time.monotonic() - handle._submitted_at >= self.timeout:
+                    self._time_out(request)
+        collect_errors: list[BaseException] = []
+        ready: list[tuple[float, int, int, _Request, EvaluationUpdate]] = []
+        for request in tuple(self._live):
+            if request.state not in {
+                _RequestState.LIVE,
+                _RequestState.SETTLED_OPEN,
+            }:
+                continue
+            handle = request.handle
+            if handle is None:
+                continue
+            try:
+                updates = self.evaluator.collect(handle, wait=False)
+            except BaseException as exc:
+                collect_errors.append(exc)
+                continue
+            for update in updates:
+                ready.append(
+                    (
+                        getattr(handle, "_completed_at", None) or time.monotonic(),
+                        int(update.request_id),
+                        int(update.sequence),
+                        request,
+                        update,
+                    )
+                )
+        applied = 0
+        apply_errors: list[BaseException] = []
+        stopped: set[int] = set()
+        fatal_error: BaseException | None = None
+        for _, _, _, request, update in sorted(ready, key=lambda item: item[:3]):
+            if fatal_error is not None:
+                break
+            if id(request) in stopped:
+                continue
+            if request.state in {_RequestState.UNKNOWN, _RequestState.CLOSED}:
+                continue
+            try:
+                if self._receive(request, update, stamp=stamp):
+                    applied += 1
+            except BaseException as exc:
+                if self._fatal is not None:
+                    fatal_error = exc
+                    break
+                apply_errors.append(exc)
+                stopped.add(id(request))
+        if fatal_error is not None:
+            raise fatal_error
+        errors = [*collect_errors, *apply_errors]
+        if errors:
+            raise errors[0]
+        return applied
+
+    def _receive(
+        self, request: _Request, update: EvaluationUpdate, *, stamp: int
+    ) -> bool:
+        """Record one update of *request* and report whether it applied."""
+        if request.handle is None:
+            return False
+        if int(update.request_id) != int(request.request_id):
+            self._malformed("update request_id does not match the request")
+        sequence = int(update.sequence)
+        digest = _update_digest(update)
+        if sequence <= request.applied_sequence:
+            recorded = request.applied_digests.get(sequence)
+            if recorded is None or recorded != digest:
+                self._malformed("a redelivered update payload differs")
+            progressed = sequence > request.acknowledged_sequence
+            self._acknowledge(request, sequence)
+            if request.state is _RequestState.SETTLED_OPEN:
+                self._close_after_ack(request)
+            return progressed
+        if sequence != request.applied_sequence + 1:
+            self._malformed("evaluation update sequence is not contiguous")
+        self._validate_update(request, update)
+        request.applied_sequence = sequence
+        request.applied_digests[sequence] = digest
+        valid_ids, valid_values = _valid_rows(update)
+        request.applied_ids.update(map(int, valid_ids))
+        terminal = update.status in _TERMINAL_STATUSES
+        remaining: list[int] = []
+        retry_rows: np.ndarray | None = None
+        if terminal:
+            remaining = [
+                int(candidate_id)
+                for candidate_id in request.rows
+                if int(candidate_id) not in request.applied_ids
+            ]
+            request.state = _RequestState.SETTLED_OPEN
+            if (
+                update.status is EvaluationStatus.FAILED
+                and remaining
+                and request.attempt < self.retry_limit
+            ):
+                retry_rows = np.asarray(remaining, dtype=np.int64)
+        else:
+            request.state = _RequestState.LIVE
+        invalid_ids = [
+            int(candidate_id)
+            for candidate_id in update.candidate_ids
+            if int(candidate_id) not in set(map(int, valid_ids))
+        ]
+        if terminal:
+            invalid_ids.extend(remaining)
+        final = terminal and retry_rows is None
+        request.pending_retry_rows = retry_rows
+        arrival = self._build_arrival(
+            request,
+            valid_ids=valid_ids,
+            valid_values=valid_values,
+            invalid_ids=invalid_ids,
+            status=update.status,
+            final=final,
+            charged_before=request.charged_before,
+            charged_after=request.charged_after,
+            rows_charged=True,
+            budget_exhausted=False,
+            error=update.error,
+            sequence=sequence,
+        )
+        self._apply_arrival(request, arrival)
+        request.last_status = update.status
+        self._acknowledge(request, sequence)
+        if terminal:
+            self._close_after_ack(request)
+        return True
+
+    def _validate_update(self, request: _Request, update: EvaluationUpdate) -> None:
+        """Reject an update that violates the evaluator contract."""
+        requested = set(map(int, request.rows))
+        incoming = set(map(int, update.candidate_ids))
+        applied = set(request.applied_ids)
+        if not incoming.issubset(requested) or incoming.intersection(applied):
+            self._malformed("update candidate IDs are invalid for the request")
+        if update.result is not None:
+            if update.result.candidate_ids is None or not np.array_equal(
+                update.result.candidate_ids, update.candidate_ids
+            ):
+                self._malformed("result candidate IDs do not match the update")
+            n_rows = len(update.candidate_ids)
+            n_obj = int(self.problem.n_obj)
+            n_constraints = int(self.problem.n_constraints)
+            if (
+                update.result.f.shape != (n_rows, n_obj)
+                or update.result.g.shape != (n_rows, n_constraints)
+                or update.result.cv.shape != (n_rows,)
+            ):
+                self._malformed("result channels do not match the problem dimensions")
+        if update.status in {
+            EvaluationStatus.PENDING,
+            EvaluationStatus.RUNNING,
+        } and (update.result is not None or len(update.candidate_ids)):
+            self._malformed("non-terminal running updates cannot carry results")
+        if update.status is EvaluationStatus.PARTIAL and (
+            not len(update.candidate_ids) or update.result is None
+        ):
+            self._malformed("partial updates require result rows")
+        if (
+            update.status is EvaluationStatus.COMPLETED
+            and len(update.candidate_ids) > 0
+            and update.result is None
+        ):
+            self._malformed("completed result rows require a result")
+        if (
+            update.status in {EvaluationStatus.FAILED, EvaluationStatus.CANCELLED}
+            and update.error is None
+        ):
+            self._malformed("terminal failure requires error details")
+        if (
+            update.status is EvaluationStatus.COMPLETED
+            and incoming | applied != requested
+        ):
+            self._malformed(
+                "completed update does not account for all requested candidates"
+            )
+        if request.state is not _RequestState.LIVE:
+            self._malformed("a terminal evaluation cannot transition")
+        if update.status not in _STATUS_TRANSITIONS[EvaluationStatus.PENDING]:
+            self._malformed("invalid evaluation status transition")
+
+    def _acknowledge(self, request: _Request, sequence: int) -> None:
+        """Acknowledge one sequence the evaluator delivered."""
+        if sequence <= request.acknowledged_sequence:
+            return
+        if request.handle is None:
+            raise EvaluationProtocolError("a request has no handle to acknowledge")
+        self.evaluator.acknowledge(request.handle, sequence)
+        request.acknowledged_sequence = sequence
+
+    def _close_after_ack(self, request: _Request) -> None:
+        """Finish a request whose terminal block was acknowledged."""
+        request.state = _RequestState.CLOSED
+        self._release_request(request)
+        retry_rows = request.pending_retry_rows
+        request.pending_retry_rows = None
+        if retry_rows is None:
+            return
+        request.attempt += 1
+        request.rows = retry_rows
+        indices = np.asarray(
+            [
+                int(np.flatnonzero(request.candidate_ids == candidate_id)[0])
+                for candidate_id in retry_rows
+            ],
+            dtype=np.intp,
+        )
+        request.row_indices = indices
+        if request.payload is not None:
+            request.payload_rows = request.payload.take(indices)
+        if len(retry_rows) == len(request.candidate_ids):
+            request.reserved_cost = request.estimated_cost
+        else:
+            request.reserved_cost = min(
+                request.estimated_cost, request.unit_cost * len(retry_rows)
+            )
+        request.state = _RequestState.WAITING
+        if request not in self._waiting:
+            self._waiting.append(request)
+
+    def _time_out(self, request: _Request) -> EvaluationUpdate | None:
+        """Recover one timed-out request."""
+        handle = request.handle
+        if handle is None:
+            return None
+        cancelled = self._cancel_handle(handle)
+        detached = False if cancelled else self._detach_handle(handle)
+        if not cancelled and not detached:
+            error = EvaluationErrorInfo(
+                "Timeout", "evaluation timed out and backend cannot terminate"
+            )
+            self._mark_fatal(EvaluationProtocolError(error.message))
+            raise EvaluationFatalError(error.message, self) from self._fatal_cause
+        remaining = np.asarray(
+            [
+                int(candidate_id)
+                for candidate_id in request.rows
+                if int(candidate_id) not in request.applied_ids
+            ],
+            dtype=np.int64,
+        )
+        if request.state is _RequestState.SETTLED_OPEN:
+            if request.pending_retry_rows is None:
+                request.state = _RequestState.CLOSED
+                self._release_request(request)
+                return None
+            request.state = _RequestState.UNKNOWN
+            request.pending_retry_rows = None
+            self._release_request(request)
+            self._apply_arrival(
+                request,
+                self._generated_arrival(
+                    request,
+                    rows=remaining,
+                    status=EvaluationStatus.CANCELLED,
+                    rows_charged=True,
+                    charged_before=request.charged_before,
+                    charged_after=request.charged_after,
+                    final=True,
+                    error=EvaluationErrorInfo("Timeout", "evaluation timed out"),
+                ),
+            )
+            return None
+        request.state = _RequestState.UNKNOWN
+        self._release_request(request)
+        self._apply_arrival(
+            request,
+            self._generated_arrival(
+                request,
+                rows=remaining,
+                status=EvaluationStatus.CANCELLED,
+                rows_charged=True,
+                charged_before=request.charged_before,
+                charged_after=request.charged_after,
+                final=True,
+                error=EvaluationErrorInfo("Timeout", "evaluation timed out"),
+            ),
+        )
+        return None
+
+    def _cancel_handle(self, handle: EvaluationHandle) -> bool:
+        """Cancel a handle, treating an exception as refusal."""
+        try:
+            return bool(self.evaluator.cancel(handle))
+        except Exception:
+            return False
+
+    def _detach_handle(self, handle: EvaluationHandle) -> bool:
+        """Detach a handle, treating an exception as refusal."""
+        try:
+            return bool(self.evaluator.detach(handle))
+        except Exception:
+            return False
+
+    # ------------------------------------------------------------ arrivals
+
+    def _build_arrival(
+        self,
+        request: _Request,
+        *,
+        valid_ids: list[int],
+        valid_values: list[Any],
+        invalid_ids: list[int],
+        status: EvaluationStatus,
+        final: bool,
+        charged_before: int,
+        charged_after: int,
+        rows_charged: bool,
+        budget_exhausted: bool,
+        error: EvaluationErrorInfo | None,
+        sequence: int,
+    ) -> _Arrival:
+        """Return the arrival of one applied block."""
+        block = [int(candidate_id) for candidate_id in valid_ids]
+        block.extend(int(candidate_id) for candidate_id in invalid_ids)
+        count = len(block)
+        f = np.full((count, int(self.problem.n_obj)), np.nan, dtype=np.float64)
+        g = np.full((count, int(self.problem.n_constraints)), np.nan, dtype=np.float64)
+        cv = np.full(count, np.nan, dtype=np.float64)
+        valid = [False] * count
+        for row, (f_row, g_row, cv_row) in enumerate(valid_values):
+            f[row] = f_row
+            g[row] = g_row
+            cv[row] = cv_row
+            valid[row] = True
+        return _Arrival(
+            ticket=request.ticket,
+            request_index=request.request_index,
+            replicate=request.replicate,
+            request_id=np.int64(request.request_id),
+            external_id=request.external_id,
+            attempt=int(request.attempt),
+            identity=request.identity,
+            metadata=dict(request.metadata),
+            candidate_ids=np.asarray(block, dtype=np.int64),
+            f=f,
+            g=g,
+            cv=cv,
+            status=(status,) * count,
+            valid=tuple(valid),
+            size=sum(1 for flag in valid if flag),
+            final=final,
+            budget_exhausted=budget_exhausted,
+            sequence=int(sequence),
+            poll_index=0,
+            serial=-1,
+            charged=self._charged,
+            charged_before=int(charged_before),
+            charged_after=int(charged_after),
+            rows_charged=rows_charged,
+            error=error,
+            record=request,
+        )
+
+    def _generated_arrival(
+        self,
+        request: _Request,
+        *,
+        rows: np.ndarray,
+        status: EvaluationStatus,
+        rows_charged: bool,
+        charged_before: int,
+        charged_after: int,
+        final: bool,
+        error: EvaluationErrorInfo | None,
+        budget_exhausted: bool = False,
+    ) -> _Arrival:
+        """Return an arrival the ledger generates without the evaluator."""
+        return self._build_arrival(
+            request,
+            valid_ids=[],
+            valid_values=[],
+            invalid_ids=[int(candidate_id) for candidate_id in rows],
+            status=status,
+            final=final,
+            charged_before=charged_before,
+            charged_after=charged_after,
+            rows_charged=rows_charged,
+            budget_exhausted=budget_exhausted,
+            error=error,
+            sequence=request.next_sequence,
+        )
+
+    def _apply_arrival(self, request: _Request, arrival: _Arrival) -> None:
+        """Record an arrival and queue it for delivery."""
+        request.arrivals.append(arrival)
+        request.next_sequence = max(request.next_sequence, arrival.sequence + 1)
+        self._pending_delivery.append(arrival)
+        if arrival.final:
+            request.final_produced = True
+
+    def _deliver(self) -> list[_Arrival]:
+        """Return the queued arrivals, assigning delivery serials."""
+        if not self._pending_delivery:
+            return []
+        applied = self._pending_delivery
+        self._pending_delivery = []
+        delivered: list[_Arrival] = []
+        for arrival in applied:
+            self._delivered_serial += 1
+            copy = _replace_arrival(
+                arrival,
+                serial=self._delivered_serial,
+                poll_index=self._poll_index,
+            )
+            self._log.append(copy)
+            if copy.ticket is not None:
+                copy.ticket.arrivals.append(copy)
+            if copy.final and copy.record is not None:
+                copy.record.final_delivered = True
+            delivered.append(copy)
+        self._sweep()
+        return delivered
+
+    # -------------------------------------------------------------- helpers
+
+    def _release_request(self, request: _Request) -> None:
+        """Release the slot and reservation of a finished request."""
+        if request in self._live:
+            self._live.remove(request)
+        request.handle = None
+
+    def _return_drawn(self, request: _Request) -> None:
+        """Return the drawn rows of *request* to its hold."""
+        if (
+            request.drawn_rows
+            and request.hold is not None
+            and not request.hold.released
+        ):
+            request.hold.rows += request.drawn_rows
+        request.drawn_rows = 0
+
+    def _discard_waiting(self, request: _Request) -> None:
+        """Remove *request* from the waiting queue."""
+        if request in self._waiting:
+            self._waiting.remove(request)
+
+    def _free_slots(self) -> float:
+        """Return how many submitted requests fit in the pending limit."""
+        if self.max_pending is None:
+            return float("inf")
+        return float(self.max_pending - len(self._live))
+
+    def _reserved_rows(self) -> int:
+        """Return the rows the submitted requests reserve."""
+        return sum(len(request.rows) for request in self._live)
+
+    def _reserved_cost(self) -> float:
+        """Return the cost the submitted requests reserve."""
+        return fsum(request.reserved_cost for request in self._live)
+
+    def _held_rows(self) -> int:
+        """Return the rows reserved by holds and not yet charged."""
+        total = sum(
+            hold.rows
+            for hold in self._holds.values()
+            if hold.limits and not hold.released
+        )
+        total += sum(
+            request.drawn_rows
+            for request in self._records
+            if request.drawn_rows
+            and request.hold is not None
+            and not request.hold.released
+        )
+        return int(total)
+
+    def _pending_record(self, request: _Request) -> PendingEvaluation:
+        """Return the reattachment record of one request."""
+        payload = request.payload_rows
+        if payload is None:
+            payload = request.payload
+        if payload is None:
+            raise EvaluationProtocolError("a live request has no payload")
+        metadata: dict[str, Any] = dict(request.metadata)
+        metadata[_EXTERNAL_ID_METADATA] = request.external_id
+        metadata[_ATTEMPT_METADATA] = int(request.attempt)
+        metadata[_COST_METADATA] = float(request.reserved_cost)
+        if request.fidelity is not None:
+            metadata[_FIDELITY_METADATA] = request.fidelity
+        evaluation_request = EvaluationRequest(
+            np.int64(request.request_id), request.rows, payload, metadata=metadata
+        )
+        return PendingEvaluation(
+            evaluation_request,
+            request.last_status,
+            np.asarray(sorted(request.applied_ids), dtype=np.int64),
+            request.applied_sequence,
+            request.acknowledged_sequence,
+            reserved_cost=request.reserved_cost,
+            retry_count=request.attempt,
+            checkpointable=True,
+            original_candidate_ids=request.rows,
+        )
+
+    # ------------------------------------------------------------ retention
+
+    def _sweep(self) -> None:
+        """Drop records and tickets that are no longer needed."""
+        for request in list(self._records):
+            if request.state not in {
+                _RequestState.CLOSED,
+                _RequestState.UNKNOWN,
+            }:
+                continue
+            if not request.final_delivered:
+                continue
+            if request.step not in self._published_steps:
+                continue
+            if any(
+                arrival.record is request and arrival.serial > self._published_serial
+                for arrival in self._log
+            ):
+                continue
+            self._drop(request)
+        retained_steps = {request.step for request in self._records}
+        retained_steps.update(
+            arrival.ticket.step for arrival in self._log if arrival.ticket is not None
+        )
+        self._published_steps.intersection_update(retained_steps)
+        for ticket in list(self._tickets):
+            if any(not request.dropped for request in ticket.requests):
+                continue
+            if any(arrival.ticket is ticket for arrival in self._log):
+                continue
+            self._tickets.remove(ticket)
+            self._tickets_by_key.pop(ticket.key, None)
+
+    def _drop(self, request: _Request) -> None:
+        """Drop one retained record and its reuse entries."""
+        request.dropped = True
+        if request in self._records:
+            self._records.remove(request)
+        if request.identity is not None:
+            records = self._by_identity.get(request.identity)
+            if records is not None:
+                if request in records:
+                    records.remove(request)
+                if not records:
+                    del self._by_identity[request.identity]
+        self._discard_waiting(request)
+        if request in self._live:
+            self._live.remove(request)
+
+    # --------------------------------------------------------------- export
+
+    def _export_record(self, request: _Request) -> dict[str, Any]:
+        """Return one request of the exported state."""
+        return {
+            "key": [
+                request.ticket.step,
+                str(request.ticket.owner),
+                request.ticket.plan_serial,
+            ],
+            "request_index": int(request.request_index),
+            "replicate": int(request.replicate),
+            "identity": request.identity,
+            "input_digest": request.input_digest,
+            "request_id": int(request.request_id),
+            "external_id": request.external_id,
+            "attempt": int(request.attempt),
+            "state": request.state.value,
+            "last_status": request.last_status.value,
+            "candidate_ids": np.array(request.candidate_ids, copy=True),
+            "payload": None
+            if request.payload is None
+            else _encode_genomes(request.payload, self._genome_codec),
+            "fidelity": request.fidelity,
+            "metadata": dict(request.metadata),
+            "estimated_cost": float(request.estimated_cost),
+            "unit_cost": float(request.unit_cost),
+            "rows": np.array(request.rows, copy=True),
+            "row_indices": np.array(request.row_indices, copy=True),
+            "reserved_cost": float(request.reserved_cost),
+            "charged_before": int(request.charged_before),
+            "charged_after": int(request.charged_after),
+            "applied_sequence": int(request.applied_sequence),
+            "acknowledged_sequence": int(request.acknowledged_sequence),
+            "applied_ids": np.asarray(sorted(request.applied_ids), dtype=np.int64),
+            "applied_digests": [
+                [int(sequence), digest]
+                for sequence, digest in sorted(request.applied_digests.items())
+            ],
+            "pending_retry_rows": None
+            if request.pending_retry_rows is None
+            else np.array(request.pending_retry_rows, copy=True),
+            "final_produced": bool(request.final_produced),
+            "final_delivered": bool(request.final_delivered),
+            "next_sequence": int(request.next_sequence),
+            "budget_exhausted": bool(request.budget_exhausted),
+            "drawn_rows": int(request.drawn_rows),
+            "hold": None if request.hold is None else int(request.hold.hold_id),
+        }
+
+    def _import_record(self, raw: Mapping[str, Any]) -> _Request:
+        """Rebuild one request from the exported state."""
+        key = tuple(
+            int(value) if index != 1 else str(value)
+            for index, value in enumerate(raw["key"])
+        )
+        step = int(key[0])
+        owner_text = str(key[1])
+        plan_serial = int(key[2])
+        owner = Position.parse(owner_text)
+        ticket = self._ticket_for(step, owner, plan_serial)
+        payload = (
+            None if raw["payload"] is None else self._decode_genomes(raw["payload"])
+        )
+        hold_id = raw["hold"]
+        hold = None if hold_id is None else self._holds.get(int(hold_id))
+        request = _Request(
+            ticket=ticket,
+            request_index=int(raw["request_index"]),
+            replicate=int(raw["replicate"]),
+            step=step,
+            owner=owner,
+            plan_serial=plan_serial,
+            candidate_ids=_read_only(
+                raw["candidate_ids"],
+                dtype=np.dtype(np.int64),
+                ndim=1,
+                name="candidate_ids",
+            ),
+            payload=payload,
+            fidelity=raw["fidelity"],
+            metadata=dict(raw["metadata"]),
+            identity=raw["identity"],
+            input_digest=str(raw["input_digest"]),
+            request_id=np.int64(raw["request_id"]),
+            estimated_cost=float(raw["estimated_cost"]),
+            unit_cost=float(raw["unit_cost"]),
+            external_id=str(raw["external_id"]),
+            attempt=int(raw["attempt"]),
+            state=_RequestState(raw["state"]),
+            last_status=EvaluationStatus(raw.get("last_status", "pending")),
+            rows=_read_only(
+                raw["rows"],
+                dtype=np.dtype(np.int64),
+                ndim=1,
+                name="rows",
+            ),
+            row_indices=_read_only(
+                raw["row_indices"],
+                dtype=np.dtype(np.intp),
+                ndim=1,
+                name="row_indices",
+            ),
+            payload_rows=None
+            if payload is None
+            else payload.take(np.asarray(raw["row_indices"], dtype=np.intp)),
+            reserved_cost=float(raw["reserved_cost"]),
+            charged_before=int(raw["charged_before"]),
+            charged_after=int(raw["charged_after"]),
+            applied_sequence=int(raw["applied_sequence"]),
+            acknowledged_sequence=int(raw["acknowledged_sequence"]),
+            applied_ids={int(value) for value in raw["applied_ids"]},
+            applied_digests={
+                int(sequence): str(digest)
+                for sequence, digest in raw["applied_digests"]
+            },
+            pending_retry_rows=None
+            if raw["pending_retry_rows"] is None
+            else np.asarray(raw["pending_retry_rows"], dtype=np.int64),
+            final_produced=bool(raw["final_produced"]),
+            final_delivered=bool(raw["final_delivered"]),
+            next_sequence=int(raw.get("next_sequence", 0)),
+            budget_exhausted=bool(raw["budget_exhausted"]),
+            drawn_rows=int(raw["drawn_rows"]),
+            hold=hold,
+        )
+        ticket.requests.append(request)
+        return request
+
+    def _ticket_for(self, step: int, owner: Position, plan_serial: int) -> _PlanTicket:
+        """Return the imported ticket for a portable key, creating it if needed."""
+        key = (step, str(owner), plan_serial)
+        ticket = self._tickets_by_key.get(key)
+        if ticket is None:
+            ticket = _PlanTicket(
+                ticket_id=self._next_ticket_id,
+                step=step,
+                owner=owner,
+                plan_serial=plan_serial,
+            )
+            self._next_ticket_id += 1
+            self._tickets.append(ticket)
+            self._tickets_by_key[key] = ticket
+        return ticket
+
+    def _decode_genomes(self, payload: Any) -> GenomeBatch:
+        """Decode one exported genome payload."""
+        if self._genome_codec is None:
+            raise CheckpointError(
+                "missing_genome_codec: the problem search space offers no GenomeCodec"
+            )
+        try:
+            return self._genome_codec.decode(payload)
+        except Exception as exc:
+            raise CheckpointError(f"genome payload is malformed: {exc}") from exc
+
+    def _rebuild_membership(self) -> None:
+        """Restore queue and live membership from the imported records."""
+        for request in self._records:
+            if request.state is _RequestState.WAITING:
+                self._waiting.append(request)
+            elif request.state in {
+                _RequestState.LIVE,
+                _RequestState.SETTLED_OPEN,
+            }:
+                self._live.append(request)
+
+    def _reattach(self) -> None:
+        """Reattach live and settled-open submissions."""
+        for request in self._live:
+            pending = self._pending_record(request)
+            if not self.evaluator.can_reattach(pending):
+                raise CheckpointError(
+                    f"evaluator cannot reattach request {int(request.request_id)}"
+                )
+            request.handle = self.evaluator.reattach(pending, self.problem)
+            self._record_event(
+                "reattach",
+                request_id=int(request.request_id),
+                external_id=request.external_id,
+                applied_sequence=int(request.applied_sequence),
+                acknowledged_sequence=int(request.acknowledged_sequence),
+            )
+
+    def _import_arrival(self, raw: Mapping[str, Any]) -> _Arrival:
+        """Rebuild one delivery-log entry of the exported state."""
+        return _import_arrival(self, raw)
+
+    def _record_event(self, kind: str, **details: Any) -> None:
+        """Append one portable audit event."""
+        event: dict[str, Any] = {"type": kind}
+        event.update(
+            {
+                key: _portable_copy(value, where=kind, error=ValidationError)
+                for key, value in details.items()
+            }
+        )
+        self._events.append(event)
+
+
+def _replace_arrival(arrival: _Arrival, **changes: Any) -> _Arrival:
+    """Return *arrival* with the given fields replaced."""
+    values = {
+        field_name: getattr(arrival, field_name)
+        for field_name in _Arrival.__dataclass_fields__
+    }
+    values.update(changes)
+    return _Arrival(**values)
+
+
+def _export_arrival(arrival: _Arrival) -> dict[str, Any]:
+    """Return one delivery-log entry of the exported state."""
+    ticket = arrival.ticket
+    if ticket is None:
+        raise ValidationError("a delivered arrival has no ticket")
+    return {
+        "key": [ticket.step, str(ticket.owner), ticket.plan_serial],
+        "request_index": int(arrival.request_index),
+        "replicate": int(arrival.replicate),
+        "request_id": int(arrival.request_id),
+        "external_id": arrival.external_id,
+        "attempt": int(arrival.attempt),
+        "identity": arrival.identity,
+        "metadata": dict(arrival.metadata),
+        "candidate_ids": np.array(arrival.candidate_ids, copy=True),
+        "f": np.array(arrival.f, copy=True),
+        "g": np.array(arrival.g, copy=True),
+        "cv": np.array(arrival.cv, copy=True),
+        "status": [status.value for status in arrival.status],
+        "valid": list(arrival.valid),
+        "size": int(arrival.size),
+        "final": bool(arrival.final),
+        "budget_exhausted": bool(arrival.budget_exhausted),
+        "sequence": int(arrival.sequence),
+        "poll_index": int(arrival.poll_index),
+        "serial": int(arrival.serial),
+        "charged": int(arrival.charged),
+        "charged_before": int(arrival.charged_before),
+        "charged_after": int(arrival.charged_after),
+        "rows_charged": bool(arrival.rows_charged),
+        "error": None
+        if arrival.error is None
+        else {
+            "error_type": arrival.error.error_type,
+            "message": arrival.error.message,
+            "details": dict(arrival.error.details),
+        },
+    }
+
+
+def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the keyword fields of one imported arrival."""
+    error = raw["error"]
+    return {
+        "request_index": int(raw["request_index"]),
+        "replicate": int(raw["replicate"]),
+        "request_id": np.int64(raw["request_id"]),
+        "external_id": str(raw["external_id"]),
+        "attempt": int(raw["attempt"]),
+        "identity": raw["identity"],
+        "metadata": dict(raw["metadata"]),
+        "candidate_ids": np.asarray(raw["candidate_ids"], dtype=np.int64),
+        "f": np.asarray(raw["f"], dtype=np.float64),
+        "g": np.asarray(raw["g"], dtype=np.float64),
+        "cv": np.asarray(raw["cv"], dtype=np.float64),
+        "status": tuple(EvaluationStatus(value) for value in raw["status"]),
+        "valid": tuple(bool(value) for value in raw["valid"]),
+        "size": int(raw["size"]),
+        "final": bool(raw["final"]),
+        "budget_exhausted": bool(raw["budget_exhausted"]),
+        "sequence": int(raw["sequence"]),
+        "poll_index": int(raw["poll_index"]),
+        "serial": int(raw["serial"]),
+        "charged": int(raw["charged"]),
+        "charged_before": int(raw["charged_before"]),
+        "charged_after": int(raw["charged_after"]),
+        "rows_charged": bool(raw["rows_charged"]),
+        "error": None
+        if error is None
+        else EvaluationErrorInfo(
+            str(error["error_type"]),
+            str(error["message"]),
+            dict(error["details"]),
+        ),
+    }
+
+
+def _import_arrival(ledger: _EvaluationLedger, raw: Mapping[str, Any]) -> _Arrival:
+    """Rebuild one delivery-log entry of the exported state."""
+    step = int(raw["key"][0])
+    owner = Position.parse(str(raw["key"][1]))
+    plan_serial = int(raw["key"][2])
+    ticket = ledger._ticket_for(step, owner, plan_serial)
+    payload = _import_arrival_payload(raw)
+    record = None
+    for request in ledger._records:
+        if (
+            request.ticket is ticket
+            and request.request_index == payload["request_index"]
+            and request.replicate == payload["replicate"]
+        ):
+            record = request
+            break
+    return _Arrival(ticket=ticket, record=record, **payload)

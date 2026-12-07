@@ -57,6 +57,7 @@ from saealib.component.config import (
     _record_construction,
     _snapshot_arguments,
 )
+from saealib.component.roles import _bind_component_base, _check_class_roles
 from saealib.exceptions import ConfigurationError
 
 __all__ = ["Component"]
@@ -266,6 +267,7 @@ class ComponentMeta(ABCMeta):
             namespace[declared_name] = declared.function
         cls = super().__new__(mcls, name, bases, namespace, **kwargs)
         _refuse_reserved_in_mro(cls, base=base)
+        _check_class_roles(cls)
         component_class = cast(Any, cls)
         if declarations:
             from saealib.component.parameters import _adopt_handler_declarations
@@ -374,6 +376,9 @@ class Component(metaclass=ComponentMeta):
         from saealib.component.parameters import _set_parameters
 
         _set_parameters(self, changes)
+
+
+_bind_component_base(Component)
 
 
 class _RoleFrame:

@@ -629,3 +629,28 @@ for _name, _severity, _description, _resolution in (
             resolution=_resolution,
         ),
     )
+
+for _role_name, _role_description, _role_resolution in (
+    (
+        "role_signature_mismatch",
+        "A role method override does not accept every call the role table allows.",
+        "Keep the parameter names, kinds, and defaults of the role method; add "
+        "only parameters that have a default.",
+    ),
+    (
+        "role_conflict",
+        "Two roles in one class lineage define the same role name or the same "
+        "method name.",
+        "Give the roles distinct names and method names, or keep only one of "
+        "them in the class lineage.",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _role_name,
+        DiagnosticCodeDescriptor(
+            name=_role_name,
+            description=_role_description,
+            severity=Severity.ERROR,
+            resolution=_role_resolution,
+        ),
+    )

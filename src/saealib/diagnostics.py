@@ -608,6 +608,17 @@ for _name, _severity, _description, _resolution in (
         "Request a replacement evaluation only from a run that holds a state, a "
         "population, and an evaluator.",
     ),
+    (
+        "parameter_not_settable",
+        Severity.ERROR,
+        "A runtime parameter write names a value the component cannot change "
+        "during a run.",
+        "Declare a settable value with @runtime_parameters(...) to assign it, or "
+        "with @updates(...) on a handler to keep derived state consistent; "
+        "declaring one name with both is not allowed.  A reserved, invalid, or "
+        "variadic name cannot be declared, so replace the component with one "
+        "built for the new value (ReplaceComponent).",
+    ),
 ):
     DIAGNOSTIC_CODES.register(
         _name,

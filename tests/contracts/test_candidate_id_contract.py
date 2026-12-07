@@ -62,6 +62,27 @@ class TestIDAllocator:
         with pytest.raises(OverflowError):
             alloc.allocate(2)
 
+    def test_reserve_accepts_the_largest_int64_id(self) -> None:
+        last = int(np.iinfo(np.int64).max)
+        alloc = IDAllocator()
+        alloc.reserve(last)
+        assert alloc.next_value == last + 1
+
+    def test_reserve_below_the_next_value_is_a_no_op(self) -> None:
+        alloc = IDAllocator(start=5)
+        alloc.reserve(3)
+        assert alloc.next_value == 5
+
+    def test_reserve_advances_beyond_a_higher_value(self) -> None:
+        alloc = IDAllocator(start=2)
+        alloc.reserve(7)
+        np.testing.assert_array_equal(alloc.allocate(1), [8])
+
+    def test_reserve_requires_an_integer(self) -> None:
+        alloc = IDAllocator()
+        with pytest.raises(ValidationError):
+            alloc.reserve(1.5)  # ty: ignore[invalid-argument-type]
+
 
 # ---------------------------------------------------------------------------
 # Population with an "id" column

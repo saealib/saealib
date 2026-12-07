@@ -8,7 +8,9 @@ the run, and may bind a subset of its positions.
 
 `_standalone` supplies the same objects to a component that no run owns: it
 builds the tree below the component, binds it to fresh streams for the duration
-of a ``with`` block, and closes those bindings on exit.
+of a ``with`` block, and closes those bindings on exit.  The block installs role
+hooks of its own, so the candidate IDs a role call assigns start from the first
+value of a fresh allocator.
 
 Both are internal to the runtime.
 """
@@ -30,6 +32,7 @@ from saealib.component.bindings import (
     _ExternalWrite,
     _stored_binding,
 )
+from saealib.component.boundary import _RoleHooks
 from saealib.component.position import Position
 from saealib.component.tree import ComponentTree, build_tree
 from saealib.exceptions import ConfigurationError
@@ -209,7 +212,7 @@ def _standalone(
     """
     tree = build_tree(component)
     streams = _RandomStreams(seed)
-    store = _BindingStore()
+    store = _BindingStore(hooks=_RoleHooks())
     try:
         _bind_tree(store, tree, streams, problem)
         yield streams

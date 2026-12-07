@@ -1,4 +1,4 @@
-"""Roles carried by base classes, their overrides, and their registration."""
+"""Roles carried by component classes, their overrides, and their registration."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import gc
 import threading
 import weakref
 
+import numpy as np
 import pytest
 
 from saealib.component import (
@@ -57,7 +58,7 @@ def test_registering_a_role_binds_it_to_its_base_class() -> None:
     assert method.parameters[1].has_default
 
 
-def test_roles_resolve_through_bases_and_mixins() -> None:
+def test_roles_resolve_through_component_bases() -> None:
     class Fitter(Component):
         def fit(self, data):
             return None
@@ -71,14 +72,14 @@ def test_roles_resolve_through_bases_and_mixins() -> None:
     register_role(Fitter, fit_role)
     register_role(Reader, read_role)
 
-    class Mixin:
+    class Helper:
         def helper(self):
             return None
 
-    class Combined(Fitter, Reader, Mixin):
+    class Combined(Fitter, Reader, Helper):
         pass
 
-    class Mixed(Mixin, Fitter):
+    class Mixed(Helper, Fitter):
         pass
 
     assert roles_of(Combined) == (fit_role, read_role)
@@ -424,7 +425,7 @@ def test_registering_a_role_that_conflicts_with_an_inherited_role_is_rejected() 
     assert roles_of(Child) == (base_role,)
 
 
-def test_registering_a_role_that_conflicts_with_a_subclass_role_is_rejected() -> None:
+def test_registering_a_role_after_a_subclass_exists_is_rejected() -> None:
     class Base(Component):
         def fit(self, data):
             return None
@@ -433,18 +434,15 @@ def test_registering_a_role_that_conflicts_with_a_subclass_role_is_rejected() ->
         def fit(self, data):
             return None
 
-    register_role(Child, _role("fitter", _method("fit", ParameterSpec("data"))))
-
     with pytest.raises(ConfigurationError) as info:
-        register_role(
-            Base, _role("other_fitter", _method("fit", ParameterSpec("data")))
-        )
+        register_role(Base, _fitter_role())
 
-    assert info.value.code == "role_conflict"
+    assert info.value.code == "role_has_descendants"
     assert roles_of(Base) == ()
+    assert roles_of(Child) == ()
 
 
-def test_concurrent_registrations_do_not_publish_conflicting_roles() -> None:
+def test_concurrent_registrations_publish_one_role_per_class() -> None:
     class Left(Component):
         def fit(self, data):
             return None
@@ -452,9 +450,6 @@ def test_concurrent_registrations_do_not_publish_conflicting_roles() -> None:
     class Right(Component):
         def fit(self, data):
             return None
-
-    class Both(Left, Right):
-        pass
 
     left_role = _fitter_role()
     right_role = _role("other_fitter", _method("fit", ParameterSpec("data")))
@@ -479,11 +474,16 @@ def test_concurrent_registrations_do_not_publish_conflicting_roles() -> None:
     for thread in threads:
         thread.join()
 
-    assert outcomes.count(None) == 1
-    conflicts = [error for error in outcomes if isinstance(error, ConfigurationError)]
-    assert len(conflicts) == 1
-    assert conflicts[0].code == "role_conflict"
-    assert len(roles_of(Both)) == 1
+    assert outcomes.count(None) == 2
+    assert roles_of(Left) == (left_role,)
+    assert roles_of(Right) == (right_role,)
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Both(Left, Right):
+            pass
+
+    assert info.value.code == "role_conflict"
 
 
 def test_a_role_rejected_at_class_creation_does_not_block_later_registrations() -> None:
@@ -640,7 +640,7 @@ def test_default_containers_that_are_subclasses_are_rejected() -> None:
     assert DictDefaults.calls == 0
 
 
-def test_registering_a_role_rejects_a_conflict_in_an_existing_descendant() -> None:
+def test_registering_a_role_rejects_a_base_with_an_existing_descendant() -> None:
     class Left(Component):
         def fit(self, data):
             return None
@@ -649,18 +649,18 @@ def test_registering_a_role_rejects_a_conflict_in_an_existing_descendant() -> No
         def fit(self, data):
             return None
 
-    class Both(Left, Right):
-        pass
-
     left_role = _fitter_role()
     register_role(Left, left_role)
+
+    class Both(Left, Right):
+        pass
 
     with pytest.raises(ConfigurationError) as info:
         register_role(
             Right, _role("other_fitter", _method("fit", ParameterSpec("data")))
         )
 
-    assert info.value.code == "role_conflict"
+    assert info.value.code == "role_has_descendants"
     assert roles_of(Left) == (left_role,)
     assert roles_of(Right) == ()
     assert roles_of(Both) == (left_role,)
@@ -678,21 +678,19 @@ def test_registering_a_role_rejects_a_base_with_a_wrong_signature() -> None:
     assert roles_of(Base) == ()
 
 
-def test_registering_a_role_rejects_an_existing_descendant_with_a_wrong_signature() -> (
-    None
-):
+def test_registering_a_role_rejects_a_base_that_already_has_a_descendant() -> None:
     class Base(Component):
         def fit(self, data):
             return None
 
     class Child(Base):
-        def fit(self, wrong):  # ty: ignore[invalid-method-override]
+        def fit(self, wrong):
             return None
 
     with pytest.raises(ConfigurationError) as info:
         register_role(Base, _fitter_role())
 
-    assert info.value.code == "role_signature_mismatch"
+    assert info.value.code == "role_has_descendants"
     assert roles_of(Base) == ()
     assert roles_of(Child) == ()
 
@@ -710,36 +708,55 @@ def test_looking_up_a_role_on_an_unregistered_class_reports_unknown_role() -> No
     assert info.value.code == "unknown_role"
 
 
-def test_a_role_registered_for_a_mixin_applies_only_to_components() -> None:
+def test_a_role_cannot_be_registered_for_a_mixin() -> None:
     class Mixin:
         def fit(self, data):
             return None
 
-    role = _fitter_role()
-    register_role(Mixin, role)
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Mixin, _fitter_role())
 
+    assert info.value.code == "role_base_not_component"
     assert roles_of(Mixin) == ()
     assert role_method(Mixin, "fit") is None
 
-    class NonComponent(Mixin):
-        pass
 
-    assert roles_of(NonComponent) == ()
-    assert role_method(NonComponent, "fit") is None
+def test_a_role_cannot_be_registered_for_the_component_base() -> None:
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Component, _fitter_role())
 
-    class Child(Mixin, Component):
+    assert info.value.code == "role_base_not_component"
+
+
+def test_a_role_method_declared_by_a_mixin_is_rejected() -> None:
+    class Shared:
         def fit(self, data):
             return None
 
-    assert roles_of(Child) == (role,)
+    class Child(Shared, Component):
+        pass
 
     with pytest.raises(ConfigurationError) as info:
+        register_role(Child, _fitter_role())
 
-        class Wrong(Mixin, Component):
-            def fit(self, wrong):  # ty: ignore[invalid-method-override]
-                return None
+    assert info.value.code == "role_definition_location"
+    assert "call super()" in str(info.value)
+    assert roles_of(Child) == ()
 
-    assert info.value.code == "role_signature_mismatch"
+
+def test_a_role_method_declared_by_a_component_without_the_role_is_rejected() -> None:
+    class Plain(Component):
+        def fit(self, data):
+            return None
+
+    class Child(Plain):
+        pass
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Child, _fitter_role())
+
+    assert info.value.code == "role_definition_location"
+    assert roles_of(Child) == ()
 
 
 def test_methods_outside_the_role_table_are_free() -> None:
@@ -826,10 +843,10 @@ def test_a_subclass_hook_is_not_called_while_checking_a_role() -> None:
 
     with pytest.raises(ConfigurationError) as info:
 
-        class Combined(Hook, Fitter):  # ty: ignore[invalid-method-override]
+        class Combined(Hook, Fitter):
             pass
 
-    assert info.value.code == "role_signature_mismatch"
+    assert info.value.code == "role_definition_location"
     assert calls == []
 
 
@@ -854,32 +871,19 @@ def test_an_override_with_an_explicit_signature_is_rejected() -> None:
 
 
 @pytest.mark.parametrize("descriptor", (staticmethod, classmethod))
-def test_a_wrapped_descriptor_must_hold_a_python_function(descriptor) -> None:
-    class SignatureCallable:
-        calls = 0
-
-        @property
-        def __signature__(self):
-            type(self).calls += 1
-            raise AssertionError("the signature property must not run")
-
-        def __call__(self, *args, **kwargs):
-            return None
-
+def test_a_role_method_must_be_an_instance_method(descriptor) -> None:
     class Fitter(Component):
         def fit(self, data):
             return None
 
     register_role(Fitter, _fitter_role())
-    callable_object = SignatureCallable()
 
     with pytest.raises(ConfigurationError) as info:
 
         class Bad(Fitter):
-            fit = descriptor(callable_object)
+            fit = descriptor(lambda data: None)
 
-    assert info.value.code == "role_signature_mismatch"
-    assert callable_object.calls == 0
+    assert info.value.code == "role_method_kind"
 
 
 def test_role_lookup_does_not_read_blocked_metaclass_attributes() -> None:
@@ -901,14 +905,17 @@ def test_role_lookup_does_not_read_blocked_metaclass_attributes() -> None:
         def fit(self, data):
             return None
 
+    role = _fitter_role()
+    register_role(Base, role)
+
     class Child(Base):
         pass
 
     BlockingMeta.blocking = True
-    role = _fitter_role()
-    assert roles_of(Child) == ()
-    register_role(Base, role)
+
+    assert roles_of(Base) == (role,)
     assert roles_of(Child) == (role,)
+    assert role_method(Child, "fit") is role.methods[0]
 
 
 def test_the_internal_lookup_returns_the_role_with_its_method() -> None:
@@ -942,3 +949,264 @@ def test_the_registry_holds_a_temporary_class_weakly() -> None:
 
     assert reference() is None
     assert identifier not in _REGISTRATIONS
+
+
+def test_a_role_method_declared_by_a_mixin_is_rejected_at_class_creation() -> None:
+    class Fitter(Component):
+        def fit(self, data):
+            return None
+
+    register_role(Fitter, _fitter_role())
+
+    class Shared:
+        def fit(self, data):
+            return None
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Child(Shared, Fitter):
+            pass
+
+    assert info.value.code == "role_definition_location"
+    assert "call super()" in str(info.value)
+
+
+def test_a_role_method_declared_by_an_earlier_component_base_is_rejected() -> None:
+    class Fitter(Component):
+        def fit(self, data):
+            return None
+
+    register_role(Fitter, _fitter_role())
+
+    class Plain(Component):
+        def fit(self, data):
+            return None
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Child(Plain, Fitter):
+            pass
+
+    assert info.value.code == "role_definition_location"
+
+
+@pytest.mark.parametrize("descriptor", (staticmethod, classmethod))
+def test_a_class_method_or_static_method_role_is_rejected_at_registration(
+    descriptor,
+) -> None:
+    class Fitter(Component):
+        fit = descriptor(lambda data: None)
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Fitter, _fitter_role())
+
+    assert info.value.code == "role_method_kind"
+    assert roles_of(Fitter) == ()
+
+
+def test_a_role_method_cannot_default_a_parameter_to_a_population() -> None:
+    from saealib.population import Population, PopulationAttribute
+
+    population = Population([PopulationAttribute("id", "int64", (), -1)], 1)
+
+    class Fitter(Component):
+        def fit(self, data=population):
+            return None
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Fitter, _fitter_role())
+
+    assert info.value.code == "role_default_population"
+    assert "data" in str(info.value)
+    assert roles_of(Fitter) == ()
+
+
+def test_an_abstract_role_method_still_blocks_instantiation() -> None:
+    class Fitter(Component):
+        def fit(self, data):
+            return None
+
+    register_role(Fitter, _fitter_role())
+
+    class Abstract(Fitter):
+        @abc.abstractmethod
+        def fit(self, data):
+            return None
+
+    assert "fit" in Abstract.__abstractmethods__
+    with pytest.raises(TypeError):
+        Abstract()
+
+
+def test_a_failed_wrapper_installation_publishes_no_role() -> None:
+    class FrozenMeta(type(Component)):
+        def __setattr__(cls, name, value):
+            if name == "fit":
+                raise AttributeError("class attributes are frozen")
+            super().__setattr__(name, value)
+
+    class Fitter(Component, metaclass=FrozenMeta):
+        def fit(self, data):
+            return None
+
+    original = Fitter.__dict__["fit"]
+    role = _fitter_role()
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Fitter, role)
+
+    assert info.value.code == "role_install_failed"
+    assert roles_of(Fitter) == ()
+    assert Fitter.__dict__["fit"] is original
+    assert id(Fitter) not in _REGISTRATIONS
+
+
+def test_a_class_capturing_role_method_is_still_collected() -> None:
+    def local() -> weakref.ref[type]:
+        class Temporary(Component):
+            def fit(self, data):
+                return __class__
+
+        register_role(Temporary, _fitter_role())
+        return weakref.ref(Temporary)
+
+    reference = local()
+    gc.collect()
+
+    assert reference() is None
+
+
+def test_an_override_cannot_default_a_parameter_to_a_population() -> None:
+    from saealib.population import Population, PopulationAttribute
+
+    class Fitter(Component):
+        def fit(self, data):
+            return None
+
+    register_role(Fitter, _fitter_role())
+    population = Population([PopulationAttribute("id", np.int64, (), -1)], 1)
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Defaulted(Fitter):
+            def fit(self, data=population):
+                return data
+
+    assert info.value.code == "role_default_population"
+
+
+def test_a_failed_wrapper_installation_restores_earlier_wrappers() -> None:
+    class FrozenMeta(type(Component)):
+        def __setattr__(cls, name, value):
+            if name == "score":
+                raise AttributeError("class attributes are frozen")
+            super().__setattr__(name, value)
+
+    class Operator(Component, metaclass=FrozenMeta):
+        def cross(self, parents):
+            return parents
+
+        def score(self, parents):
+            return parents
+
+    role = _role(
+        "operator",
+        _method("cross", ParameterSpec("parents")),
+        _method("score", ParameterSpec("parents")),
+    )
+    cross_before = Operator.__dict__["cross"]
+    score_before = Operator.__dict__["score"]
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Operator, role)
+
+    assert info.value.code == "role_install_failed"
+    assert Operator.__dict__["cross"] is cross_before
+    assert Operator.__dict__["score"] is score_before
+    assert roles_of(Operator) == ()
+
+
+def test_a_wrapper_of_another_method_cannot_alias_a_role_method() -> None:
+    class Operator(Component):
+        def ask(self, data):
+            return ("ask", data)
+
+        def tell(self, data):
+            return ("tell", data)
+
+    register_role(Operator, _role("asker", _method("ask", ParameterSpec("data"))))
+    register_role(Operator, _role("teller", _method("tell", ParameterSpec("data"))))
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Aliased(Operator):
+            tell = Operator.__dict__["ask"]
+
+    assert info.value.code == "role_definition_location"
+    assert "asker" in str(info.value)
+
+
+def test_a_wrapper_of_another_role_cannot_be_registered_as_a_role_method() -> None:
+    class Ask(Component):
+        def ask(self, data):
+            return data
+
+    register_role(Ask, _role("asker", _method("ask", ParameterSpec("data"))))
+
+    class Step(Component):
+        step = Ask.__dict__["ask"]
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(Step, _role("stepper", _method("step", ParameterSpec("data"))))
+
+    assert info.value.code == "role_definition_location"
+    assert roles_of(Step) == ()
+
+
+def test_a_wrapper_of_another_role_on_a_mixin_is_rejected() -> None:
+    class Ask(Component):
+        def ask(self, data):
+            return data
+
+    register_role(Ask, _role("asker", _method("ask", ParameterSpec("data"))))
+
+    class Mixin:
+        step = Ask.__dict__["ask"]
+
+    class Stepper(Component):
+        def step(self, data):
+            return data
+
+    register_role(Stepper, _role("stepper", _method("step", ParameterSpec("data"))))
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Child(Mixin, Stepper):
+            pass
+
+    assert info.value.code == "role_definition_location"
+
+
+def test_a_keyword_only_population_default_is_rejected() -> None:
+    from saealib.population import Population, PopulationAttribute
+
+    population = Population([PopulationAttribute("id", np.int64, (), -1)], 1)
+
+    class Fitter(Component):
+        def fit(self, *, data=population):
+            return data
+
+    with pytest.raises(ConfigurationError) as info:
+        register_role(
+            Fitter,
+            _role(
+                "fitter",
+                _method(
+                    "fit",
+                    ParameterSpec("data", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+            ),
+        )
+
+    assert info.value.code == "role_default_population"
+    assert "data" in str(info.value)

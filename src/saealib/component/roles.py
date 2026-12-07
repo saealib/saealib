@@ -6,16 +6,20 @@ value.  The role of a component is found through its MRO: a class carries every
 role registered for a base it inherits from, nearest first.  A user declares
 nothing.
 
-A role method has a receiver (``self`` or ``cls``) and a fixed list of
-parameters after it.  ``*args`` and ``**kwargs`` belong to an override, not to
+A role is registered for a `Component` subclass before that class has any
+subclass, and the class itself declares the role methods.  A role method is a
+plain instance method with a receiver and a fixed list of parameters after it;
+a static method, a class method, and a method that another class of the MRO
+declares are refused.  ``*args`` and ``**kwargs`` belong to an override, not to
 the role table.  A subclass may override a role method as long as the override
 can receive the receiver by position, keeps every role parameter in the same
 position and under the same name, accepts by keyword every role parameter a
 caller may pass by keyword, and does not make an optional role parameter
 required.  An override may add only parameters with defaults and trailing
 ``*args`` or ``**kwargs``; it may not absorb a named role parameter into a
-variadic parameter.  Methods that are not role methods are free.  Two roles in
-one class lineage may not define the same role name or the same method name.
+variadic parameter.  A role method cannot default a parameter to a `Population`.
+Methods that are not role methods are free.  Two roles in one class lineage may
+not define the same role name or the same method name.
 
 The registry is keyed by class identity only.  It holds each base class weakly,
 and the default values in a role table are limited to values that do not hold a
@@ -23,10 +27,18 @@ class, so a temporary class and its registration are collected together.  The
 same `Role` instance may be registered on several bases; a class that inherits
 those bases reports the role once, at the nearest registration in its MRO.
 
-Only a class that inherits `Component` carries the contract.  A role may be
-registered for a mixin, so that a component class combining the mixin and
-`Component` picks it up, but `roles_of` and `role_method` report nothing for a
-class that does not inherit `Component`.
+Only a class that inherits `Component` carries the contract, and only a
+`Component` subclass other than the component base itself can be registered.
+`roles_of` and `role_method` report nothing for a class that does not inherit
+`Component`.
+
+The role-call boundary wraps each role method in the namespace of the class that
+declares it, so inheritance is ordinary Python lookup and the wrapper of a
+class always calls the function of that class.  A role method declared by
+another class of the MRO is refused with a located diagnostic that asks the
+author to declare the method in the component and call ``super()``.  Wrappers
+are installed when a class is created and when a role is registered; a
+registration is refused once the base has subclasses.
 """
 
 from __future__ import annotations
@@ -106,13 +118,18 @@ _LITERAL_TYPES: Final = frozenset((bool, int, float, str))
 _UNKNOWN_ROLE: Final = "unknown_role"
 _ROLE_SIGNATURE_MISMATCH: Final = "role_signature_mismatch"
 _ROLE_CONFLICT: Final = "role_conflict"
+_ROLE_BASE: Final = "role_base_not_component"
+_ROLE_DESCENDANTS: Final = "role_has_descendants"
+_ROLE_DEFINITION_LOCATION: Final = "role_definition_location"
+_ROLE_METHOD_KIND: Final = "role_method_kind"
+_ROLE_DEFAULT_POPULATION: Final = "role_default_population"
 
 _CLASS_DICT_DESCRIPTOR: Final[Any] = type.__dict__["__dict__"]
 _MRO_DESCRIPTOR: Final[Any] = type.__dict__["__mro__"]
 _CLASS_NAME_DESCRIPTOR: Final[Any] = type.__dict__["__name__"]
 _COMPONENT_BASE: type | None = None
 _ROLE_LOCK: Final = threading.RLock()
-_REJECTED_CLASSES: dict[int, weakref.ref[type]] = {}
+_CREATED_CLASSES: dict[int, weakref.ref[type]] = {}
 
 
 def _bind_component_base(base: type) -> None:
@@ -163,7 +180,8 @@ class ParameterSpec:
         Name the caller may use, and that an override must keep.
     kind : ParameterKind
         Whether the caller passes the parameter by position, by name, or both.
-        A role table takes fixed-length parameters only.
+        A role table takes fixed-length parameters only; the receiver of the
+        role method is not a parameter.
     default : object
         Default value, or `NO_DEFAULT` when the parameter is required.  A
         default is ``None``, ``bool``, ``int``, ``float``, ``str``, or a tuple
@@ -205,7 +223,7 @@ class RoleMethod:
     name : str
         Method name; dunder names are not role methods.
     parameters : tuple of ParameterSpec
-        Fixed-length parameters after ``self`` or ``cls``, in call order.
+        Fixed-length parameters after the receiver, in call order.
     returns : str
         Short description of the return value.
     """
@@ -263,7 +281,7 @@ class RoleMethod:
 
 @dataclass(frozen=True)
 class Role:
-    """A library-owned role carried by a base class.
+    """A library-owned role carried by a component class.
 
     Attributes
     ----------
@@ -355,25 +373,27 @@ def _forget(identifier: int) -> Callable[[weakref.ref[type]], None]:
     return remove
 
 
-def _forget_rejected(identifier: int) -> Callable[[weakref.ref[type]], None]:
+def _forget_created(identifier: int) -> Callable[[weakref.ref[type]], None]:
     def remove(reference: weakref.ref[type]) -> None:
-        if _REJECTED_CLASSES.get(identifier) is reference:
-            del _REJECTED_CLASSES[identifier]
+        if _CREATED_CLASSES.get(identifier) is reference:
+            del _CREATED_CLASSES[identifier]
 
     return remove
 
 
-def _remember_rejected(cls: type) -> None:
-    _REJECTED_CLASSES[id(cls)] = weakref.ref(cls, _forget_rejected(id(cls)))
+def _mark_class_created(cls: type) -> None:
+    """Record that the creation of ``cls`` completed."""
+    _CREATED_CLASSES[id(cls)] = weakref.ref(cls, _forget_created(id(cls)))
 
 
-def _is_rejected(cls: type) -> bool:
-    reference = _REJECTED_CLASSES.get(id(cls))
+def _is_created(cls: type) -> bool:
+    """Return whether the creation of ``cls`` completed."""
+    reference = _CREATED_CLASSES.get(id(cls))
     if reference is None:
         return False
     if reference() is cls:
         return True
-    del _REJECTED_CLASSES[id(cls)]
+    del _CREATED_CLASSES[id(cls)]
     return False
 
 
@@ -449,42 +469,144 @@ def _function_parameters(
     return tuple(parameters), None
 
 
-def _effective_method(
-    cls: type, name: str
-) -> tuple[type | None, tuple[_ActualParameter, ...] | None, str | None]:
+class _Resolution(NamedTuple):
+    """How one role method name resolves for a class."""
+
+    definer: type | None
+    parameters: tuple[_ActualParameter, ...] | None
+    problem: str | None
+    code: str
+
+
+def _effective_method(cls: type, role: Role, method: RoleMethod) -> _Resolution:
+    name = method.name
     for definer in _mro(cls):
         class_dict = _class_dict(definer)
         if name not in class_dict:
             continue
         raw = class_dict[name]
-        receiver = True
-        if type(raw) is staticmethod:
-            function = raw.__func__
-            receiver = False
-        elif type(raw) is classmethod:
-            function = raw.__func__
-        elif type(raw) is types.FunctionType:
-            function = raw
+        contract = _role_wrapper_contract(raw)
+        if contract is not None:
+            if contract.role != role.name or contract.method != method.name:
+                return _Resolution(
+                    definer,
+                    None,
+                    f"is the boundary wrapper of role {contract.role!r} method "
+                    f"{contract.method!r}; declare {name!r} in {_class_name(cls)} "
+                    "and call super()",
+                    _ROLE_DEFINITION_LOCATION,
+                )
+            function = contract.function
+        elif definer is not cls:
+            return _Resolution(
+                definer,
+                None,
+                f"is declared by {_class_name(definer)}, which does not carry "
+                f"the role; declare {name!r} in {_class_name(cls)} and call "
+                "super()",
+                _ROLE_DEFINITION_LOCATION,
+            )
         else:
-            return definer, None, "is not a Python function"
+            problem = _kind_problem(raw)
+            if problem is not None:
+                return _Resolution(definer, None, problem, _ROLE_METHOD_KIND)
+            function = raw
         if type(function) is not types.FunctionType:
-            return definer, None, "does not hold a Python function"
+            return _Resolution(
+                definer,
+                None,
+                "does not hold a Python function",
+                _ROLE_METHOD_KIND,
+            )
+        problem = _deferred_body(function)
+        if problem is not None:
+            return _Resolution(definer, None, problem, _ROLE_SIGNATURE_MISMATCH)
+        default = _population_default(function)
+        if default is not None:
+            return _Resolution(
+                definer,
+                None,
+                f"defaults parameter {default!r} to a Population; pass the "
+                "population as an argument instead",
+                _ROLE_DEFAULT_POPULATION,
+            )
         parameters, problem = _function_parameters(function)
         if problem is not None:
-            return definer, None, problem
+            return _Resolution(definer, None, problem, _ROLE_SIGNATURE_MISMATCH)
         assert parameters is not None
-        if not receiver:
-            return definer, parameters, None
         if not parameters:
-            return definer, None, "does not accept a receiver"
+            return _Resolution(
+                definer,
+                None,
+                "does not accept a receiver",
+                _ROLE_SIGNATURE_MISMATCH,
+            )
         first = parameters[0]
         if first.kind in (
             ParameterKind.KEYWORD_ONLY,
             ParameterKind.VAR_KEYWORD,
         ):
-            return definer, None, "does not accept a receiver by position"
-        return definer, parameters[1:], None
-    return None, None, "is not defined by the class or its bases"
+            return _Resolution(
+                definer,
+                None,
+                "does not accept a receiver by position",
+                _ROLE_SIGNATURE_MISMATCH,
+            )
+        return _Resolution(definer, parameters[1:], None, _ROLE_SIGNATURE_MISMATCH)
+    return _Resolution(
+        None,
+        None,
+        "is not defined by the class or its bases",
+        _ROLE_SIGNATURE_MISMATCH,
+    )
+
+
+def _role_wrapper_contract(raw: Any) -> Any:
+    """Return the contract of a role boundary wrapper, if ``raw`` is one."""
+    from saealib.component.boundary import _role_wrapper_contract as contract_of
+
+    return contract_of(raw)
+
+
+def _kind_problem(raw: Any) -> str | None:
+    """Return why a class attribute is not a plain instance method."""
+    if type(raw) is types.FunctionType:
+        return None
+    if isinstance(raw, staticmethod):
+        return "is a static method; a role method is an instance method"
+    if isinstance(raw, classmethod):
+        return "is a class method; a role method is an instance method"
+    if isinstance(raw, property):
+        return "is a property; a role method is an instance method"
+    return "is not a plain Python function; a role method is an instance method"
+
+
+def _deferred_body(function: types.FunctionType) -> str | None:
+    """Return why a deferred role body is refused, if it is one."""
+    if inspect.iscoroutinefunction(function) or inspect.isasyncgenfunction(function):
+        return "is a coroutine function, and a role method runs synchronously"
+    if inspect.isgeneratorfunction(function):
+        return "is a generator function, and a role method runs synchronously"
+    return None
+
+
+def _population_default(function: types.FunctionType) -> str | None:
+    """Return the parameter a role method defaults to a population, if any."""
+    from saealib.population import Population
+
+    defaults = function.__defaults__
+    if type(defaults) is tuple and defaults:
+        code = function.__code__
+        names = code.co_varnames[: code.co_argcount]
+        for name, value in zip(names[-len(defaults) :], defaults):
+            if isinstance(value, Population):
+                return name
+    keyword_defaults = function.__kwdefaults__
+    if type(keyword_defaults) is dict and keyword_defaults:
+        for name, value in keyword_defaults.items():
+            if isinstance(value, Population):
+                return name
+    return None
 
 
 def _mismatch(
@@ -549,13 +671,13 @@ def _mismatch(
     return None
 
 
-def _signature_error(
-    cls: type, role: Role, method: RoleMethod, reason: str
+def _role_error(
+    cls: type, role: Role, method: RoleMethod, reason: str, code: str
 ) -> ConfigurationError:
     return ConfigurationError(
         f"{_class_name(cls)}.{method.name} does not satisfy role {role.name!r}: "
-        f"the override {reason}",
-        code=_ROLE_SIGNATURE_MISMATCH,
+        f"the role method {reason}",
+        code=code,
     )
 
 
@@ -594,30 +716,36 @@ def _validate_class(table: Mapping[int, tuple[_Registration, ...]], cls: type) -
     for registration in registrations:
         role = registration.role
         for method in role.methods:
-            definer, actual, problem = _effective_method(cls, method.name)
-            if problem is not None:
-                raise _signature_error(cls, role, method, problem)
-            assert definer is not None and actual is not None
+            resolution = _effective_method(cls, role, method)
+            if resolution.problem is not None:
+                raise _role_error(
+                    cls, role, method, resolution.problem, resolution.code
+                )
+            actual = resolution.parameters
+            assert actual is not None
             mismatch = _mismatch(method, actual)
             if mismatch is not None:
-                raise _signature_error(cls, role, method, mismatch)
+                raise _role_error(cls, role, method, mismatch, _ROLE_SIGNATURE_MISMATCH)
 
 
 def register_role(base: type, definition: Role) -> Role:
     """Register ``definition`` as the role carried by ``base``.
 
-    The candidate table is checked against the base and every class already
-    derived from it before the table changes, so a failed registration leaves
-    the registry as it was.  A role registered for a mixin becomes effective
-    when a component class inherits both the mixin and `Component`.  The same
-    `Role` instance may be registered on several bases; when a class inherits
-    several of them, `roles_of` reports the role once, at the nearest base in
-    the MRO, and conflict checks treat the repeated registrations as one role.
+    ``base`` must be a `Component` subclass other than the component base, and
+    it must not have a subclass yet, so the role is registered before the
+    classes that inherit it exist.  The candidate table is checked against the
+    base before anything changes.  The wrappers of the base are installed with a
+    rollback when the installation fails, and only then is the registration
+    published, so a failed registration leaves the registry and the class as
+    they were.  The same `Role` instance may be registered on several bases;
+    when a class inherits several of them, `roles_of` reports the role once, at
+    the nearest base in the MRO, and conflict checks treat the repeated
+    registrations as one role.
 
     Parameters
     ----------
     base : type
-        Class that carries the role, including through inheritance.
+        `Component` subclass that carries the role.
     definition : Role
         Role to bind to the class.
 
@@ -629,9 +757,12 @@ def register_role(base: type, definition: Role) -> Role:
     Raises
     ------
     ConfigurationError
-        A component class in the lineage already carries a role with the same
-        name, or a role with a method name the new role defines, or an
-        effective method does not satisfy its role.
+        ``base`` is not a `Component` subclass other than the component base
+        (``role_base_not_component``), it already has a subclass
+        (``role_has_descendants``), a role in the lineage has the same name or a
+        method name the new role defines (``role_conflict``), a role method is
+        not a plain instance method of ``base`` or does not satisfy the role,
+        or the wrappers cannot be installed (``role_install_failed``).
     ValidationError
         ``base`` is not a class or ``definition`` is not a `Role`.
     """
@@ -648,22 +779,61 @@ def _register_role(base: type, definition: Role) -> Role:
     for registration in existing:
         if registration.role is definition:
             return definition
+    _require_registration_base(base)
     reference = weakref.ref(base, _forget(id(base)))
     registration = _Registration(base_ref=reference, role=definition)
     candidate = dict(_REGISTRATIONS)
     candidate[id(base)] = (*existing, registration)
-    for cls in (base, *_descendants(base)):
-        if _is_component_class(cls) and not _is_rejected(cls):
-            _validate_class(candidate, cls)
+    _validate_class(candidate, base)
+    plan = _prepare_role_wrappers(base, definition)
+    _install_role_wrappers(plan)
     _REGISTRATIONS[id(base)] = candidate[id(base)]
     return definition
+
+
+def _require_registration_base(base: type) -> None:
+    """Refuse a base that cannot carry a role, or that already has subclasses."""
+    if not _is_component_class(base) or base is _COMPONENT_BASE:
+        raise ConfigurationError(
+            f"{_class_name(base)} cannot carry a role; register the role for a "
+            "Component subclass, not for the component base or another class",
+            code=_ROLE_BASE,
+        )
+    descendants = [cls for cls in _descendants(base) if _is_created(cls)]
+    if descendants:
+        raise ConfigurationError(
+            f"{_class_name(base)} already has a subclass "
+            f"({_class_name(descendants[0])}); register the role before any "
+            "subclass of the base is created",
+            code=_ROLE_DESCENDANTS,
+        )
+
+
+def _prepare_role_wrappers(cls: type, role: Role) -> list[tuple[type, str, Any]]:
+    """Prepare the wrappers of one role for the methods ``cls`` declares."""
+    from saealib.component.boundary import _prepare_role_wrappers as prepare
+
+    return prepare(cls, role)
+
+
+def _prepare_class_wrappers(cls: type) -> list[tuple[type, str, Any]]:
+    """Prepare the wrappers of every role method ``cls`` declares."""
+    from saealib.component.boundary import _prepare_class_wrappers as prepare
+
+    return prepare(cls)
+
+
+def _install_role_wrappers(plan: list[tuple[type, str, Any]]) -> None:
+    """Install prepared role-call wrappers, restoring the class on failure."""
+    from saealib.component.boundary import _install_wrappers
+
+    _install_wrappers(plan)
 
 
 def roles_of(cls: type) -> tuple[Role, ...]:
     """Return the roles carried by ``cls``, nearest base first.
 
-    A class that does not inherit `Component` carries no contract, even when a
-    role was registered for one of its bases.
+    A class that does not inherit `Component` carries no contract.
 
     Parameters
     ----------
@@ -749,8 +919,5 @@ def _check_class_roles(cls: type) -> None:
     if not _is_component_class(cls):
         return
     with _ROLE_LOCK:
-        try:
-            _validate_class(_REGISTRATIONS, cls)
-        except Exception:
-            _remember_rejected(cls)
-            raise
+        _validate_class(_REGISTRATIONS, cls)
+        _install_role_wrappers(_prepare_class_wrappers(cls))

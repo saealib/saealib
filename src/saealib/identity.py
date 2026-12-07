@@ -61,6 +61,32 @@ class IDAllocator:
             self._next += n
         return ids
 
+    def reserve(self, value: int) -> None:
+        """Make every ID allocated next greater than ``value``.
+
+        A value at or above the last int64 leaves the allocator exhausted; the
+        next allocation reports it with the error ``allocate`` raises.
+
+        Parameters
+        ----------
+        value : int
+            Highest ID already in use elsewhere, so that a fresh allocation
+            cannot repeat it.
+
+        Raises
+        ------
+        ValidationError
+            If ``value`` is not an integer.
+        """
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, np.integer)
+        ):
+            raise ValidationError("IDAllocator.reserve requires an integer")
+        value = int(value)
+        with self._lock:
+            if value >= self._next:
+                self._next = value + 1
+
     def __getstate__(self) -> dict:
         return {"_next": self._next}
 

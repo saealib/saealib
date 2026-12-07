@@ -6,6 +6,10 @@ A component belongs to one run at a time: binding it while another run holds it
 is refused.  The store holds its components weakly, and a component that is
 collected drops its binding, so neither side keeps the other alive.
 
+The store also holds the hooks of the run, which the boundary of every role
+call reads through the binding.  A store created without hooks keeps the run's
+default: a role call runs inside the role context and does nothing else.
+
 A write that reaches a bound component from outside the component's own role
 execution becomes an `_ExternalWrite`.  The run decides whether to execute it at
 once or to hold it for a commit point.  Each write belongs to the binding
@@ -30,6 +34,7 @@ from saealib.exceptions import ConfigurationError
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
+    from saealib.component.boundary import _RoleHooks
 
 __all__ = ["MISSING"]
 
@@ -79,6 +84,8 @@ class _Binding:
     problem: Any
     on_external_write: Callable[[_ExternalWrite], None] | None
     generation: int
+    position: Position | None
+    hooks: _RoleHooks | None
 
 
 class _AppliedFrame:
@@ -252,9 +259,16 @@ class _BindingStore:
     it owns the watch it registers on each component, so a store that is
     collected without `close` releases its watches as well.  `close` drops every
     binding the store holds.
+
+    Attributes
+    ----------
+    hooks : _RoleHooks or None
+        Hooks the boundary of a role call reads through the binding.  A store
+        created without hooks keeps the run's default, the role context alone.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, hooks: _RoleHooks | None = None) -> None:
+        self.hooks = hooks
         self._bindings: dict[int, _Binding] = {}
         self._watches: dict[int, weakref.ref[Component]] = {}
         self._ref: weakref.ref[_BindingStore] = weakref.ref(
@@ -282,7 +296,8 @@ class _BindingStore:
             Component to bind.
         position : Position or None
             Position of the component in the run's tree, named in the refusal
-            when another run already holds the component.
+            when another run already holds the component and carried by the
+            role-call events and the run trace.
         rng : object
             Random stream the run drew for the component's position.
         problem : object
@@ -306,6 +321,8 @@ class _BindingStore:
             problem=problem,
             on_external_write=on_external_write,
             generation=next(_GENERATIONS),
+            position=position,
+            hooks=self.hooks,
         )
         self._watches[key] = weakref.ref(
             component, _component_collected(key, self._ref)

@@ -1,0 +1,704 @@
+"""The boundary a role-method call of a bound component passes through.
+
+A role method is a plain instance method that a component class defines itself,
+and the role boundary wraps it in that class's namespace.  Inheritance is
+ordinary Python lookup: a class that does not define the method inherits the
+wrapper of the nearest base that does.  A role method declared anywhere else,
+on a mixin or on a class that does not hold the role, is refused by the role
+table, so the wrapper of a class always calls the function of that class.
+
+A bound call enters the role context of its component, assigns candidate IDs to
+the populations the call passes and returns, delivers `RoleCallEvent` values to
+the subscribers of the run, and appends one record to the run trace when the run
+keeps one.  A binding without hooks is the run's default: the role context and
+nothing else.  A call is passed through without a boundary only when the nearest
+active frame is the same component and the same role method, which is what a
+``super()`` call and a self-recursive call see.  A call that returns to the same
+component through another component is a new boundary.
+
+The wrapper of one role method shares one code object, so the boundary
+recognizes itself by ``__code__`` identity and keeps no registry.
+
+Supported coverage is deliberately narrow.  A role method is a plain instance
+method, a role is registered on a `Component` subclass that has no subclass
+yet, and the class that declares the role method declares it itself (see
+`saealib.component.roles`).  The event values protect a NumPy array passed as a
+declared argument, an array inside the first level of ``*args`` and
+``**kwargs``, and an array at the top level of the returned value; an array
+deeper inside another container is not protected.  Candidate IDs are read from
+the ``id`` column of each population the call passes and returns, so a
+population carried across standalone blocks is reconciled with the allocator of
+the block that sees it, and one run processes its components on its driving
+thread.
+"""
+
+from __future__ import annotations
+
+import inspect
+import types
+from collections.abc import Callable, Mapping
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from functools import wraps
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
+
+import numpy as np
+
+from saealib.component.base import (
+    _ACTIVE_ROLE,
+    _RoleFrame,
+    _suspended_role_context,
+)
+from saealib.component.bindings import _binding_of
+from saealib.component.position import Position
+from saealib.component.roles import (
+    Role,
+    RoleMethod,
+    _class_dict,
+    _class_name,
+    roles_of,
+)
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.identity import IDAllocator
+from saealib.population import Population
+
+if TYPE_CHECKING:
+    from saealib.component.base import Component
+    from saealib.component.bindings import _Binding
+
+_BEFORE: Final = "before"
+_AFTER: Final = "after"
+_OK: Final = "ok"
+_FAILED: Final = "failed"
+_MISSING: Final = object()
+_UNASSIGNED_ID: Final = -1
+_INSTALL_FAILED: Final = "role_install_failed"
+
+
+@dataclass(frozen=True)
+class RoleCallEvent:
+    """One role-method call of a bound component, before or after it runs.
+
+    Attributes
+    ----------
+    position : Position or None
+        Position of the component in the run's tree, or ``None`` when the run
+        did not place it.
+    role : str
+        Name of the role the method belongs to.
+    method : str
+        Name of the role method.
+    phase : str
+        ``"before"`` while the call has not run, ``"after"`` once it returned.
+    inputs : Mapping of str to object
+        Arguments by parameter name, with the defaults of omitted parameters
+        filled in.  A NumPy array passed as a declared argument is a read-only
+        view, and so is every NumPy array inside the ``*args`` tuple and the
+        ``**kwargs`` mapping.  An array deeper inside another container is not
+        protected.
+    output : object
+        Value the call returned, ``None`` for a ``"before"`` event.  An array
+        value and the items of a returned tuple are read-only views.
+    component : Component
+        Component whose role method runs.
+    """
+
+    position: Position | None
+    role: str
+    method: str
+    phase: str
+    inputs: Mapping[str, Any]
+    output: Any
+    component: Component
+
+
+@dataclass
+class _RoleCallRecord:
+    """One boundary call as the run trace records it.
+
+    A record exists from the moment the call starts, so records keep entry
+    order, and it keeps the entry facts and IDs even when the call fails.  The
+    output facts and IDs are filled in when the call returns.
+    """
+
+    sequence: int
+    parent: int | None
+    position: Position | None
+    role: str
+    method: str
+    inputs: tuple[tuple[str, Any], ...]
+    input_ids: tuple[np.ndarray, ...]
+    output: Any = None
+    output_ids: tuple[np.ndarray, ...] = ()
+    status: str = _OK
+
+
+@dataclass
+class _RoleHooks:
+    """The hooks one run installs for the role calls of its components.
+
+    Attributes
+    ----------
+    allocator : IDAllocator
+        Allocator of the candidate IDs the boundary assigns.
+    trace : list of _RoleCallRecord or None
+        List the boundary appends one record to per call, or ``None`` when the
+        run keeps no trace.
+    """
+
+    allocator: IDAllocator = field(default_factory=IDAllocator)
+    trace: list[_RoleCallRecord] | None = None
+    _sequence: int = 0
+    _subscriptions: dict[str, list[tuple[Position | None, Callable[..., None]]]] = (
+        field(default_factory=dict)
+    )
+
+    def subscribe(
+        self,
+        handler: Callable[[RoleCallEvent], None],
+        *,
+        role: str,
+        position: Position | None = None,
+    ) -> None:
+        """Deliver the role calls of ``role`` to ``handler``.
+
+        Handlers run in registration order, also when a position-specific
+        subscription overlaps a subscription to every position.  A handler runs
+        with the role context suspended, so a write it makes is external.
+
+        Parameters
+        ----------
+        handler : callable
+            Called with a `RoleCallEvent` for each event of the role.
+        role : str
+            Role name whose calls are delivered.
+        position : Position, optional
+            Position of the component whose calls are delivered.  Calls at
+            every position are delivered when omitted.
+        """
+        self._subscriptions.setdefault(role, []).append((position, handler))
+
+
+class _Contract(NamedTuple):
+    """The wrapper of one role method, prepared once at installation."""
+
+    role: str
+    method: str
+    function: Callable[..., Any]
+    signature: inspect.Signature
+    receiver: str
+    variadic_receiver: bool
+
+
+def _make_contract(role: str, method: str, function: Callable[..., Any]) -> _Contract:
+    """Prepare the wrapper data of one role method."""
+    signature = inspect.signature(function, follow_wrapped=False)
+    first = next(iter(signature.parameters.values()))
+    return _Contract(
+        role=role,
+        method=method,
+        function=function,
+        signature=signature,
+        receiver=first.name,
+        variadic_receiver=first.kind is inspect.Parameter.VAR_POSITIONAL,
+    )
+
+
+def _placeholder(self: Any, /, *args: Any, **kwargs: Any) -> Any:
+    """Stand-in whose wrapper supplies the code object of every wrapper."""
+
+
+def _make_wrapper(contract: _Contract) -> Any:
+    """Build the boundary wrapper of one role method."""
+
+    @wraps(contract.function)
+    def wrapper(self: Any, /, *args: Any, **kwargs: Any) -> Any:
+        return _invoke(contract, self, args, kwargs)
+
+    return wrapper
+
+
+_WRAPPER_CODE: Final = getattr(
+    _make_wrapper(_make_contract("", "", _placeholder)), "__code__"
+)
+
+
+_CONTRACT_CELL: Final = _WRAPPER_CODE.co_freevars.index("contract")
+
+
+def _role_wrapper_contract(value: Any) -> _Contract | None:
+    """Return the contract of a boundary wrapper, by code identity."""
+    if type(value) is not types.FunctionType or value.__code__ is not _WRAPPER_CODE:
+        return None
+    closure = value.__closure__
+    if closure is None or len(closure) <= _CONTRACT_CELL:
+        return None
+    return closure[_CONTRACT_CELL].cell_contents
+
+
+def _prepare_wrapper(
+    cls: type, role: Role, method: RoleMethod, function: Callable[..., Any]
+) -> tuple[type, str, Any]:
+    """Prepare the wrapper of one role method defined by ``cls``."""
+    return (
+        cls,
+        method.name,
+        _make_wrapper(_make_contract(role.name, method.name, function)),
+    )
+
+
+def _prepare_role_wrappers(cls: type, role: Role) -> list[tuple[type, str, Any]]:
+    """Prepare the wrappers of ``role`` for the methods ``cls`` defines."""
+    namespace = _class_dict(cls)
+    plan: list[tuple[type, str, Any]] = []
+    for method in role.methods:
+        function = namespace.get(method.name, _MISSING)
+        if function is _MISSING or _role_wrapper_contract(function) is not None:
+            continue
+        plan.append(_prepare_wrapper(cls, role, method, function))
+    return plan
+
+
+def _prepare_class_wrappers(cls: type) -> list[tuple[type, str, Any]]:
+    """Prepare the wrappers of every role method ``cls`` defines."""
+    namespace = _class_dict(cls)
+    plan: list[tuple[type, str, Any]] = []
+    for role in roles_of(cls):
+        for method in role.methods:
+            function = namespace.get(method.name, _MISSING)
+            if function is _MISSING or _role_wrapper_contract(function) is not None:
+                continue
+            plan.append(_prepare_wrapper(cls, role, method, function))
+    return plan
+
+
+def _install_wrappers(plan: list[tuple[type, str, Any]]) -> None:
+    """Install prepared wrappers, restoring the class on failure."""
+    installed: list[tuple[type, str, Any]] = []
+    try:
+        for cls, name, wrapper in plan:
+            previous = _class_dict(cls).get(name, _MISSING)
+            setattr(cls, name, wrapper)
+            installed.append((cls, name, previous))
+    except Exception as error:
+        for cls, name, previous in reversed(installed):
+            try:
+                setattr(cls, name, previous)
+            except Exception:
+                continue
+        if len(installed) < len(plan):
+            cls, name = plan[len(installed)][:2]
+            raise ConfigurationError(
+                f"{_class_name(cls)}.{name} cannot be wrapped by the role "
+                f"boundary: {error}",
+                code=_INSTALL_FAILED,
+            ) from error
+        raise
+
+
+class _Invocation:
+    """The boundary call whose role body is running now.
+
+    The invocation is a parent only for a call of the same hooks and it expires
+    when the role body ends, so a context copied during the call cannot make a
+    later call name an ended invocation as its parent.
+    """
+
+    __slots__ = ("_open", "hooks", "sequence")
+
+    def __init__(self, hooks: _RoleHooks, sequence: int) -> None:
+        self.hooks: _RoleHooks | None = hooks
+        self.sequence = sequence
+        self._open = True
+
+    def owns(self, hooks: _RoleHooks) -> bool:
+        """Return whether ``hooks`` owns this still running invocation."""
+        return self._open and self.hooks is hooks
+
+    def end(self) -> None:
+        """End the invocation, so it is no longer the parent of a call."""
+        self._open = False
+        self.hooks = None
+
+
+_ACTIVE_INVOCATION: Final[ContextVar[_Invocation | None]] = ContextVar(
+    "saealib_role_call_invocation", default=None
+)
+
+
+def _invoke(
+    contract: _Contract,
+    component: Component,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    """Run one role-method call of a component through the boundary."""
+    binding = _binding_of(component)
+    if binding is None:
+        return contract.function(component, *args, **kwargs)
+    frame = _ACTIVE_ROLE.get()
+    if frame is not None and frame.owns(component) and frame.method == contract.method:
+        return contract.function(component, *args, **kwargs)
+    hooks = binding.hooks
+    if hooks is None:
+        with _RoleFrame(component, contract.method):
+            return contract.function(component, *args, **kwargs)
+    return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
+
+
+def _invoke_with_hooks(
+    hooks: _RoleHooks,
+    contract: _Contract,
+    component: Component,
+    binding: _Binding,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    position = binding.position
+    subscriptions = hooks._subscriptions.get(contract.role)
+    handlers: tuple[Callable[..., None], ...] = ()
+    if subscriptions:
+        handlers = tuple(
+            handler for at, handler in subscriptions if at is None or at == position
+        )
+    trace = hooks.trace
+    where = (position, contract.role, contract.method)
+    input_ids = _assign_input_ids(hooks, where, args, kwargs, trace is not None)
+    arguments: dict[str, Any] | None = None
+    if handlers or trace is not None:
+        arguments = _bound_arguments(contract, component, args, kwargs)
+    record: _RoleCallRecord | None = None
+    invocation: _Invocation | None = None
+    token: Any = None
+    if trace is not None:
+        assert arguments is not None
+        record = _RoleCallRecord(
+            sequence=hooks._sequence,
+            parent=_active_sequence(hooks),
+            position=position,
+            role=contract.role,
+            method=contract.method,
+            inputs=_input_facts(contract, arguments),
+            input_ids=input_ids,
+        )
+        hooks._sequence += 1
+        trace.append(record)
+        invocation = _Invocation(hooks, record.sequence)
+    inputs: Mapping[str, Any] = MappingProxyType({})
+    try:
+        if handlers:
+            assert arguments is not None
+            inputs = _event_inputs(contract, arguments)
+            _deliver_handlers(
+                handlers,
+                RoleCallEvent(
+                    position,
+                    contract.role,
+                    contract.method,
+                    _BEFORE,
+                    inputs,
+                    None,
+                    component,
+                ),
+            )
+        if invocation is not None:
+            token = _ACTIVE_INVOCATION.set(invocation)
+        try:
+            with _RoleFrame(component, contract.method):
+                result = contract.function(component, *args, **kwargs)
+        finally:
+            if invocation is not None:
+                _ACTIVE_INVOCATION.reset(token)
+                invocation.end()
+        output_ids = _assign_output_ids(hooks, where, result, trace is not None)
+        if record is not None:
+            record.output = _output_facts(result)
+            record.output_ids = output_ids
+        if handlers:
+            _deliver_handlers(
+                handlers,
+                RoleCallEvent(
+                    position,
+                    contract.role,
+                    contract.method,
+                    _AFTER,
+                    inputs,
+                    _event_output(result),
+                    component,
+                ),
+            )
+    except BaseException:
+        if record is not None:
+            record.status = _FAILED
+        raise
+    return result
+
+
+def _active_sequence(hooks: _RoleHooks) -> int | None:
+    """Return the sequence of the call of ``hooks`` that is running now."""
+    invocation = _ACTIVE_INVOCATION.get()
+    return (
+        invocation.sequence
+        if invocation is not None and invocation.owns(hooks)
+        else None
+    )
+
+
+def _deliver_handlers(
+    handlers: tuple[Callable[..., None], ...], event: RoleCallEvent
+) -> None:
+    token = _ACTIVE_INVOCATION.set(None)
+    try:
+        with _suspended_role_context():
+            for handler in handlers:
+                handler(event)
+    finally:
+        _ACTIVE_INVOCATION.reset(token)
+
+
+def _bound_arguments(
+    contract: _Contract,
+    component: Component,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    """Return the arguments of the call by parameter name, without the receiver."""
+    bound = contract.signature.bind(component, *args, **kwargs)
+    bound.apply_defaults()
+    arguments = dict(bound.arguments)
+    if contract.variadic_receiver:
+        arguments[contract.receiver] = arguments[contract.receiver][1:]
+    else:
+        arguments.pop(contract.receiver)
+    return arguments
+
+
+def _event_inputs(
+    contract: _Contract, arguments: Mapping[str, Any]
+) -> Mapping[str, Any]:
+    """Return the declared arguments with their first-level arrays protected."""
+    parameters = contract.signature.parameters
+    values: dict[str, Any] = {}
+    for name, value in arguments.items():
+        parameter = parameters.get(name)
+        if parameter is None:
+            values[name] = _protected(value)
+        elif parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+            values[name] = tuple(_protected(item) for item in value)
+        elif parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            values[name] = {key: _protected(item) for key, item in value.items()}
+        else:
+            values[name] = _protected(value)
+    return MappingProxyType(values)
+
+
+def _protected(value: Any) -> Any:
+    """Return an array value as a read-only view and any other value as it is."""
+    if isinstance(value, np.ndarray):
+        view = value.view()
+        view.setflags(write=False)
+        return view
+    return value
+
+
+def _event_output(result: Any) -> Any:
+    """Return the output value with its top-level arrays protected."""
+    if isinstance(result, tuple):
+        items = tuple(_protected(item) for item in result)
+        if hasattr(type(result), "_fields"):
+            return type(result)(*items)
+        return items
+    return _protected(result)
+
+
+def _input_facts(
+    contract: _Contract, arguments: Mapping[str, Any]
+) -> tuple[tuple[str, Any], ...]:
+    """Return one fact per declared argument for the run trace."""
+    parameters = contract.signature.parameters
+    facts: list[tuple[str, Any]] = []
+    for name, value in arguments.items():
+        parameter = parameters.get(name)
+        if parameter is not None and parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+            facts.append((name, tuple(_facts(item) for item in value)))
+        elif parameter is not None and parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            facts.append((name, {key: _facts(item) for key, item in value.items()}))
+        else:
+            facts.append((name, _facts(value)))
+    return tuple(facts)
+
+
+def _output_facts(result: Any) -> Any:
+    """Return a compact description of a returned value for the run trace."""
+    if isinstance(result, tuple):
+        return tuple(_facts(item) for item in result)
+    return _facts(result)
+
+
+def _facts(value: Any) -> Any:
+    """Return a compact description of one value for the run trace."""
+    if isinstance(value, np.ndarray):
+        return ("array", value.shape, str(value.dtype))
+    if isinstance(value, Population):
+        return ("population", len(value))
+    return None
+
+
+def _assign_input_ids(
+    hooks: _RoleHooks,
+    where: tuple[Position | None, str, str],
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+    collect: bool,
+) -> tuple[np.ndarray, ...]:
+    """Assign candidate IDs to the populations the call passes."""
+    populations = _populations((*args, *kwargs.values()))
+    if not populations:
+        return ()
+    return _assign_ids(hooks, where, populations, collect)
+
+
+def _assign_output_ids(
+    hooks: _RoleHooks,
+    where: tuple[Position | None, str, str],
+    result: Any,
+    collect: bool,
+) -> tuple[np.ndarray, ...]:
+    """Assign candidate IDs to the populations the call returns."""
+    populations = _populations(result if isinstance(result, tuple) else (result,))
+    if not populations:
+        return ()
+    return _assign_ids(hooks, where, populations, collect)
+
+
+def _populations(values: Any) -> list[Population]:
+    """Return the populations of one call that have an ID column."""
+    return [
+        value
+        for value in values
+        if isinstance(value, Population) and "id" in value._data
+    ]
+
+
+def _assign_ids(
+    hooks: _RoleHooks,
+    where: tuple[Position | None, str, str],
+    populations: list[Population],
+    collect: bool,
+) -> tuple[np.ndarray, ...]:
+    """Scan, validate, reserve and assign candidate IDs in three phases.
+
+    Phase one reads every ID column without side effects: it checks the column
+    dtype and shape, counts the unassigned rows of a column once even when
+    several populations share it, records the highest assigned ID, and
+    validates the assigned IDs of a column that has unassigned rows.  Phase two
+    checks the int64 range and the dtype capacity for exactly the rows that
+    phase three would assign.  Phase three reserves the allocator above the
+    highest assigned ID and assigns each population after reading its
+    unassigned rows again, so a population sharing its column with an earlier
+    one in the same call is not assigned twice.
+    """
+    groups: list[tuple[Any, Any, int]] = []
+    for population in populations:
+        column = population._data["id"]
+        dtype = column.dtype
+        if dtype.kind != "i":
+            raise _id_error(
+                where,
+                f"has an id column of dtype {dtype} that cannot hold candidate ids",
+            )
+        if column.ndim != 1:
+            raise _id_error(
+                where,
+                f"has an id column with {column.ndim} dimensions; candidate ids "
+                "are one-dimensional",
+            )
+        size = len(population)
+        index = _shared_column(groups, column)
+        if index is None:
+            groups.append((column, dtype, size))
+        elif size > groups[index][2]:
+            groups[index] = (groups[index][0], dtype, size)
+    highest = -1
+    counts: list[int] = []
+    for column, _, size in groups:
+        ids = column[:size]
+        if ids.size:
+            highest = max(highest, int(ids.max()))
+        count = int(np.count_nonzero(ids == _UNASSIGNED_ID))
+        if count:
+            if count != int(np.count_nonzero(ids < 0)):
+                raise _id_error(
+                    where,
+                    "has a negative candidate id other than the unassigned marker",
+                )
+            _require_unique_ids(ids, where)
+        elif ids.size and int(ids.min()) < 0:
+            raise _id_error(
+                where,
+                "has a negative candidate id other than the unassigned marker",
+            )
+        counts.append(count)
+    total = sum(counts)
+    cursor = max(hooks.allocator.next_value, highest + 1)
+    last = cursor + total - 1
+    if total and last > np.iinfo(np.int64).max:
+        raise _id_error(
+            where,
+            f"needs candidate ids up to {last} that do not fit the int64 range",
+        )
+    for (column, dtype, size), count in zip(groups, counts):
+        if count and cursor + count - 1 > np.iinfo(dtype).max:
+            raise _id_error(
+                where,
+                f"needs candidate ids up to {cursor + count - 1} that do not fit "
+                f"the id column dtype {dtype}",
+            )
+        cursor += count
+    if highest >= hooks.allocator.next_value:
+        hooks.allocator.reserve(highest)
+    for population in populations:
+        unassigned = np.flatnonzero(
+            population._data["id"][: len(population)] == _UNASSIGNED_ID
+        )
+        if unassigned.size:
+            population._assign_ids(
+                unassigned, hooks.allocator.allocate(unassigned.size)
+            )
+    if not collect:
+        return ()
+    return tuple(_id_snapshot(population) for population in populations)
+
+
+def _shared_column(groups: list[tuple[Any, Any, int]], column: Any) -> int | None:
+    """Return the group whose ID column shares memory with ``column``."""
+    for index, (other, _, _) in enumerate(groups):
+        if other is column or np.shares_memory(other, column):
+            return index
+    return None
+
+
+def _require_unique_ids(
+    ids: np.ndarray, where: tuple[Position | None, str, str]
+) -> None:
+    assigned = ids[ids != _UNASSIGNED_ID]
+    if assigned.size == np.unique(assigned).size:
+        return
+    raise _id_error(where, "has duplicate assigned before candidate ids are added")
+
+
+def _id_error(where: tuple[Position | None, str, str], reason: str) -> ValidationError:
+    position, role, method = where
+    place = (
+        "the root component"
+        if position is None or not position.parts
+        else f"the component at {position}"
+    )
+    return ValidationError(f"{place} {reason} from role {role!r} method {method!r}")
+
+
+def _id_snapshot(population: Population) -> np.ndarray:
+    snapshot = np.array(population._data["id"][: len(population)], dtype=np.int64)
+    snapshot.setflags(write=False)
+    return snapshot

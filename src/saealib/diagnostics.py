@@ -644,6 +644,40 @@ for _role_name, _role_description, _role_resolution in (
         "Give the roles distinct names and method names, or keep only one of "
         "them in the class lineage.",
     ),
+    (
+        "role_base_not_component",
+        "A role was registered for a class that is not a Component subclass.",
+        "Register the role for the Component subclass that declares the role "
+        "methods; the component base and a mixin cannot carry a role.",
+    ),
+    (
+        "role_has_descendants",
+        "A role was registered for a class that already has a subclass.",
+        "Register the role before any subclass of the class is created.",
+    ),
+    (
+        "role_definition_location",
+        "A role method is declared by a class of the MRO that does not carry the role.",
+        "Declare the role method in the component class and call super() to "
+        "reach an implementation of a base.",
+    ),
+    (
+        "role_method_kind",
+        "A role method is not a plain instance method.",
+        "Declare the role method as a plain instance method; a static method, a "
+        "class method, and another descriptor are not supported.",
+    ),
+    (
+        "role_default_population",
+        "A role method defaults a parameter to a Population.",
+        "Pass the population as an argument instead of using it as a default value.",
+    ),
+    (
+        "role_install_failed",
+        "The role boundary could not be installed on the class.",
+        "Let ComponentMeta replace the role method attribute, or register the "
+        "role on a class whose metaclass permits it.",
+    ),
 ):
     DIAGNOSTIC_CODES.register(
         _role_name,

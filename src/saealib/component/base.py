@@ -31,15 +31,18 @@ assignment of a record only, which a component's ``__setstate__`` may make.  Tre
 inference ignores the name.  A ``vars()`` call shows the entry.
 
 The binding store, the external write, and the role context are internal to the
-runtime.
+runtime.  The role context is one frame that also records which role method of
+which component is running, so the runtime can recognize that the nearest
+running role method of the same component is the call it is about to make.  A
+frame closes when its block ends, so a context copied while the block ran keeps
+no live frame.
 """
 
 from __future__ import annotations
 
 import contextvars
 from abc import ABCMeta
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from functools import cached_property
 from typing import Any, Final, NoReturn, cast
 
@@ -57,7 +60,11 @@ from saealib.component.config import (
     _record_construction,
     _snapshot_arguments,
 )
-from saealib.component.roles import _bind_component_base, _check_class_roles
+from saealib.component.roles import (
+    _bind_component_base,
+    _check_class_roles,
+    _mark_class_created,
+)
 from saealib.exceptions import ConfigurationError
 
 __all__ = ["Component"]
@@ -276,6 +283,7 @@ class ComponentMeta(ABCMeta):
         validate = _VALIDATE_COMPONENT_DECLARATIONS
         if validate is not None:
             validate(component_class)
+        _mark_class_created(component_class)
         return cls
 
     def __setattr__(cls, name: str, value: Any) -> None:
@@ -382,22 +390,41 @@ _bind_component_base(Component)
 
 
 class _RoleFrame:
-    """One execution of a role method of one component."""
+    """One role execution of one component.
 
-    __slots__ = ("_open", "owner")
+    A frame is the role context of the component it belongs to.  When it also
+    names a role method it lets the boundary recognize a call of the same role
+    method of the same component that is still running.  The frame closes on
+    exit, so a context copied while the role ran keeps no live invocation.
+    """
 
-    def __init__(self, owner: Component) -> None:
-        self.owner: Component | None = owner
+    __slots__ = ("_open", "component", "method", "token")
+
+    def __init__(self, component: Component, method: str | None = None) -> None:
+        self.component: Component | None = component
+        self.method = method
+        self.token: contextvars.Token[Any] | None = None
+        self._open = False
+
+    def __enter__(self) -> _RoleFrame:
+        self.token = _ACTIVE_ROLE.set(self)
         self._open = True
+        return self
+
+    def __exit__(self, *exception: object) -> None:
+        token, self.token = self.token, None
+        self.end()
+        if token is not None:
+            _ACTIVE_ROLE.reset(token)
 
     def owns(self, component: Component) -> bool:
         """Return whether ``component`` owns this still running role."""
-        return self._open and self.owner is component
+        return self._open and self.component is component
 
     def end(self) -> None:
         """End the role, so the writes that follow count as external."""
         self._open = False
-        self.owner = None
+        self.component = None
 
 
 _ACTIVE_ROLE: Final[contextvars.ContextVar[_RoleFrame | None]] = contextvars.ContextVar(
@@ -405,26 +432,31 @@ _ACTIVE_ROLE: Final[contextvars.ContextVar[_RoleFrame | None]] = contextvars.Con
 )
 
 
-@contextmanager
-def _role_context(component: Component) -> Iterator[None]:
+def _role_context(component: Component) -> _RoleFrame:
     """Run a role method of ``component``: its own writes are internal."""
-    frame = _RoleFrame(component)
-    token = _ACTIVE_ROLE.set(frame)
-    try:
-        yield
-    finally:
-        frame.end()
-        _ACTIVE_ROLE.reset(token)
+    return _RoleFrame(component)
 
 
-@contextmanager
-def _suspended_role_context() -> Iterator[None]:
+class _SuspendedRoleContext:
+    """A block whose writes count as external, outside every role."""
+
+    __slots__ = ("token",)
+
+    def __init__(self) -> None:
+        self.token: contextvars.Token[Any] | None = None
+
+    def __enter__(self) -> None:
+        self.token = _ACTIVE_ROLE.set(None)
+
+    def __exit__(self, *exception: object) -> None:
+        token, self.token = self.token, None
+        if token is not None:
+            _ACTIVE_ROLE.reset(token)
+
+
+def _suspended_role_context() -> _SuspendedRoleContext:
     """Suspend the role context, so the writes inside it count as external."""
-    token = _ACTIVE_ROLE.set(None)
-    try:
-        yield
-    finally:
-        _ACTIVE_ROLE.reset(token)
+    return _SuspendedRoleContext()
 
 
 def _write_is_internal(component: Component) -> bool:

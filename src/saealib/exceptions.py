@@ -7,6 +7,7 @@ if TYPE_CHECKING:
     from saealib.diagnostics import Diagnostic
 
 __all__ = [
+    "BudgetExhaustedError",
     "CheckpointError",
     "ConfigurationError",
     "EvaluationFatalError",
@@ -134,6 +135,10 @@ class CheckpointError(ValidationError):
 
 class EvaluationProtocolError(SaealibError, ValueError):
     """Raised when an evaluation lifecycle message violates its contract."""
+
+
+class BudgetExhaustedError(EvaluationProtocolError):
+    """Raised when a plan does not fit the hard evaluation budget."""
 
 
 class EvaluationFatalError(EvaluationProtocolError, RuntimeError):

@@ -36,6 +36,11 @@ which component is running, so the runtime can recognize that the nearest
 running role method of the same component is the call it is about to make.  A
 frame closes when its block ends, so a context copied while the block ran keeps
 no live frame.
+
+A run that keeps a trial open also records the attributes its components write
+inside that trial, so it can put them back when the trial is rolled back.  The
+hooks of the run hold the journal, which is ``None`` while no trial is open, so
+a write pays the lookups and nothing else outside a trial.
 """
 
 from __future__ import annotations
@@ -344,7 +349,9 @@ class Component(metaclass=ComponentMeta):
             return
         binding = _binding_of(self)
         if binding is None or _write_is_internal(self):
+            observed = _journal_begin(binding, self, name)
             object.__setattr__(self, name, value)
+            _journal_commit(binding, self, name, observed)
             return
         _deliver(binding, _ExternalWrite(self, name, value, binding.generation))
 
@@ -355,7 +362,9 @@ class Component(metaclass=ComponentMeta):
             _refuse_construction("delete", self)
         binding = _binding_of(self)
         if binding is None or _write_is_internal(self):
+            observed = _journal_begin(binding, self, name)
             object.__delattr__(self, name)
+            _journal_commit(binding, self, name, observed)
             return
         _deliver(binding, _ExternalWrite(self, name, MISSING, binding.generation))
 
@@ -471,3 +480,28 @@ def _write_is_internal(component: Component) -> bool:
         return True
     applied = _APPLYING.get()
     return applied is not None and applied.suppresses(component)
+
+
+def _journal_begin(binding: Any, component: Component, name: str) -> Any:
+    """Read the value a write to ``name`` replaces, when a trial is open."""
+    if binding is None:
+        return None
+    hooks = binding.hooks
+    if hooks is None:
+        return None
+    journal = hooks.journal
+    return None if journal is None else journal.begin(component, name)
+
+
+def _journal_commit(
+    binding: Any, component: Component, name: str, observed: Any
+) -> None:
+    """Record the replaced value once the write to ``name`` succeeded."""
+    if observed is None:
+        return
+    hooks = binding.hooks
+    if hooks is None:
+        return
+    journal = hooks.journal
+    if journal is not None:
+        journal.commit(component, name, observed)

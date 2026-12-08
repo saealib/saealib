@@ -65,6 +65,7 @@ import numpy as np
 # module: importing its names here would see it half initialized when a caller
 # imports the diagnostics module before this package.
 import saealib.diagnostics as _diagnostics
+from saealib.component.bindings import _binding_of
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 
@@ -648,7 +649,8 @@ def _publish_construction(
     Only the named arguments are replaced, so a nested change that already
     published another argument keeps its value.  The record is written into the
     instance dictionary without passing through ``__setattr__``, so a run never
-    observes the update as a write.
+    observes the update as a write.  A trial that is open records the record it
+    replaces, so a rollback puts the construction back with the attributes.
     """
     record = _construction_of(component)
     if record is None:
@@ -656,8 +658,25 @@ def _publish_construction(
     instance_dictionary = _instance_dictionary(component)
     if instance_dictionary is None:
         return
+    _journal_construction(component, instance_dictionary, record)
     arguments = [updates.get(argument.name, argument) for argument in record.arguments]
     instance_dictionary[_CONSTRUCTION_KEY] = _ConstructionRecord(tuple(arguments))
+
+
+def _journal_construction(
+    component: Any, instance_dictionary: dict[str, Any], record: Any
+) -> None:
+    """Let the trial the component belongs to restore the record it replaces."""
+    binding = _binding_of(component)
+    hooks = None if binding is None else binding.hooks
+    journal = None if hooks is None else hooks.journal
+    if journal is None:
+        return
+
+    def restore() -> None:
+        instance_dictionary[_CONSTRUCTION_KEY] = record
+
+    journal.record_restore(restore)
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -87,6 +87,21 @@ class IDAllocator:
             if value >= self._next:
                 self._next = value + 1
 
+    def _reset(self, value: int) -> None:
+        """Set the next unallocated ID back to ``value``.
+
+        Parameters
+        ----------
+        value : int
+            Value `next_value` had before the allocation a caller undoes.
+        """
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, np.integer)
+        ):
+            raise ValidationError("IDAllocator._reset requires an integer")
+        with self._lock:
+            self._next = int(value)
+
     def __getstate__(self) -> dict:
         return {"_next": self._next}
 

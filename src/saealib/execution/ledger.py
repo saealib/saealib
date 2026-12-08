@@ -637,11 +637,17 @@ class _PlanTicket:
         self.requests: list[_Request] = []
         self.arrivals: list[_Arrival] = []
         self.cancelled = False
+        self.released = False
 
     @property
     def settled(self) -> bool:
-        """Return whether every request reached a final arrival."""
+        """Return whether every request produced a final arrival."""
         return all(request.final_produced for request in self.requests)
+
+    @property
+    def complete(self) -> bool:
+        """Return whether every request's final arrival was returned by poll."""
+        return all(request.final_delivered for request in self.requests)
 
     @property
     def request_ids(self) -> tuple[int, ...]:
@@ -757,6 +763,7 @@ class _EvaluationLedger:
         self._published_serial = 0
         self._plan_serials: dict[tuple[int, str], int] = {}
         self._published_steps: set[int] = set()
+        self._published_mark = -1
         self._retired_steps: set[int] = set()
         self._records: list[_Request] = []
         self._by_identity: dict[str, list[_Request]] = {}
@@ -800,6 +807,28 @@ class _EvaluationLedger:
     def outstanding(self) -> int:
         """Return how many logical requests have no final arrival yet."""
         return sum(1 for request in self._records if not request.final_produced)
+
+    def pending_arrivals(self, ticket: _PlanTicket | None = None) -> int:
+        """Return how many applied arrivals wait for the next poll.
+
+        Parameters
+        ----------
+        ticket : _PlanTicket, optional
+            Only count the arrivals of this ticket when given.
+
+        Returns
+        -------
+        int
+            Number of arrivals the next `poll` returns before any new one.
+        """
+        if ticket is None:
+            return len(self._pending_delivery)
+        return sum(
+            1
+            for arrival in self._pending_delivery
+            if arrival.ticket is ticket
+            or (arrival.record is not None and arrival.record.ticket is ticket)
+        )
 
     def capacity_for_rows(self) -> int | None:
         """Return how many more rows could be submitted now."""
@@ -1058,31 +1087,23 @@ class _EvaluationLedger:
             time.sleep(0.001)
 
     def cancel(self, ticket: _PlanTicket) -> None:
-        """Cancel the ticket's requests where the evaluator allows."""
+        """Cancel the ticket's requests where the evaluator allows.
+
+        A waiting request closes uncharged as cancelled, a settled record with
+        an open handle is detached (the results, charges, and terminal status
+        stay as they are), and a live handle keeps delivering.  A cancelled
+        ticket receives no new physical work.
+        """
         self._ensure_not_fatal()
         if not isinstance(ticket, _PlanTicket):
             raise ValidationError("cancel requires a ticket")
         ticket.cancelled = True
+        ticket.released = True
         for request in ticket.requests:
             if request.dropped:
                 continue
             if request.state is _RequestState.WAITING:
-                self._return_drawn(request)
-                self._discard_waiting(request)
-                request.state = _RequestState.CLOSED
-                self._apply_arrival(
-                    request,
-                    self._generated_arrival(
-                        request,
-                        rows=request.rows,
-                        status=EvaluationStatus.CANCELLED,
-                        rows_charged=False,
-                        charged_before=self._charged,
-                        charged_after=self._charged,
-                        final=True,
-                        error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
-                    ),
-                )
+                self._cancel_waiting(request)
                 continue
             if request.state is _RequestState.SETTLED_OPEN:
                 if request.handle is None:
@@ -1095,27 +1116,7 @@ class _EvaluationLedger:
                     request.state = _RequestState.CLOSED
                     self._release_request(request)
                     continue
-                remaining = [
-                    int(candidate_id)
-                    for candidate_id in request.rows
-                    if int(candidate_id) not in request.applied_ids
-                ]
-                request.state = _RequestState.UNKNOWN
-                request.pending_retry_rows = None
-                self._release_request(request)
-                self._apply_arrival(
-                    request,
-                    self._generated_arrival(
-                        request,
-                        rows=np.asarray(remaining, dtype=np.int64),
-                        status=EvaluationStatus.CANCELLED,
-                        rows_charged=True,
-                        charged_before=request.charged_before,
-                        charged_after=request.charged_after,
-                        final=True,
-                        error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
-                    ),
-                )
+                self._stop_retry(request)
                 continue
             if request.state is not _RequestState.LIVE:
                 continue
@@ -1146,6 +1147,103 @@ class _EvaluationLedger:
                 ),
             )
 
+    def release_ticket(self, ticket: _PlanTicket) -> None:
+        """Stop new physical work for a ticket whose results are still wanted.
+
+        The ticket is not cancelled: a live handle keeps delivering, its
+        waiting requests close uncharged as cancelled, and a request awaiting a
+        physical retry ends instead of being submitted again.
+        """
+        self._ensure_not_fatal()
+        if not isinstance(ticket, _PlanTicket):
+            raise ValidationError("release_ticket requires a ticket")
+        ticket.released = True
+        for request in list(self._waiting):
+            if request.ticket is ticket:
+                self._cancel_waiting(request)
+        for request in ticket.requests:
+            if request.dropped:
+                continue
+            if (
+                request.state is _RequestState.SETTLED_OPEN
+                and request.pending_retry_rows is not None
+            ):
+                self._stop_retry(request)
+
+    def _stop_retry(self, request: _Request) -> None:
+        """End a settled record whose physical retry must not run."""
+        handle = request.handle
+        if handle is not None:
+            cancelled = self._cancel_handle(handle)
+            if not cancelled:
+                self._detach_handle(handle)
+        remaining = np.asarray(
+            [
+                int(candidate_id)
+                for candidate_id in request.rows
+                if int(candidate_id) not in request.applied_ids
+            ],
+            dtype=np.int64,
+        )
+        request.state = _RequestState.UNKNOWN
+        request.pending_retry_rows = None
+        self._release_request(request)
+        self._apply_arrival(
+            request,
+            self._generated_arrival(
+                request,
+                rows=remaining,
+                status=EvaluationStatus.CANCELLED,
+                rows_charged=True,
+                charged_before=request.charged_before,
+                charged_after=request.charged_after,
+                final=True,
+                error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
+            ),
+        )
+
+    def release_handles(self) -> None:
+        """Release every physical handle this ledger still holds.
+
+        A live or settled record keeps its state, results, and charges; only
+        the backend handle is cancelled where the evaluator allows it and
+        detached otherwise.
+        """
+        for ticket in self._tickets:
+            ticket.released = True
+        for request in list(self._records):
+            handle = request.handle
+            if handle is None:
+                continue
+            cancelled = self._cancel_handle(handle)
+            if not cancelled:
+                self._detach_handle(handle)
+            self._release_request(request)
+
+    @property
+    def delivered_serial(self) -> int:
+        """Return the serial of the last arrival the ledger delivered."""
+        return self._delivered_serial
+
+    def _cancel_waiting(self, request: _Request) -> None:
+        """Close one waiting request uncharged as cancelled."""
+        self._return_drawn(request)
+        self._discard_waiting(request)
+        request.state = _RequestState.CLOSED
+        self._apply_arrival(
+            request,
+            self._generated_arrival(
+                request,
+                rows=request.rows,
+                status=EvaluationStatus.CANCELLED,
+                rows_charged=False,
+                charged_before=self._charged,
+                charged_after=self._charged,
+                final=True,
+                error=EvaluationErrorInfo("Cancelled", "evaluation cancelled"),
+            ),
+        )
+
     def publish(self, serial: int, *, step: int) -> None:
         """Publish every step up to *step* and every arrival up to *serial*."""
         self._ensure_not_fatal()
@@ -1162,8 +1260,11 @@ class _EvaluationLedger:
         if serial > self._delivered_serial:
             raise ValidationError("serial must not exceed the delivered serial")
         self._published_serial = max(self._published_serial, serial)
-        self._published_steps.update(range(step + 1))
-        self._retired_steps.update(range(step + 1))
+        if step > self._published_mark:
+            published = range(self._published_mark + 1, step + 1)
+            self._published_steps.update(published)
+            self._retired_steps.update(published)
+            self._published_mark = step
         self._log = [
             arrival for arrival in self._log if arrival.serial > self._published_serial
         ]
@@ -1216,6 +1317,7 @@ class _EvaluationLedger:
                 "poll_index": int(self._poll_index),
                 "delivered_serial": int(self._delivered_serial),
                 "published_serial": int(self._published_serial),
+                "published_mark": int(self._published_mark),
             },
             "limits": {
                 "max_pending": self.max_pending,
@@ -1237,6 +1339,14 @@ class _EvaluationLedger:
                     "limits": bool(hold.limits),
                 }
                 for hold in self._holds.values()
+            ],
+            "tickets": [
+                {
+                    "key": [ticket.step, str(ticket.owner), ticket.plan_serial],
+                    "released": bool(ticket.released),
+                    "cancelled": bool(ticket.cancelled),
+                }
+                for ticket in self._tickets
             ],
             "records": [self._export_record(request) for request in self._records],
             "log": [_export_arrival(arrival) for arrival in self._log],
@@ -1286,6 +1396,11 @@ class _EvaluationLedger:
         ledger._published_steps = {
             int(step) for step in state.get("published_steps", [])
         }
+        mark = counters.get("published_mark")
+        ledger._published_mark = (
+            int(mark) if mark is not None else max(ledger._published_steps, default=-1)
+        )
+        ledger._retired_steps = set(range(ledger._published_mark + 1))
         for item in state.get("holds", []):
             hold = _BudgetHold(
                 int(item["id"]), int(item["rows"]), limits=bool(item["limits"])
@@ -1299,6 +1414,13 @@ class _EvaluationLedger:
             )
             raise EvaluationFatalError(ledger._fatal.message, ledger)
         try:
+            for item in state.get("tickets", []):
+                step, owner, plan_serial = item["key"]
+                ticket = ledger._ticket_for(
+                    int(step), Position.parse(str(owner)), int(plan_serial)
+                )
+                ticket.released = bool(item["released"])
+                ticket.cancelled = bool(item["cancelled"])
             for item in state["records"]:
                 request = ledger._import_record(item)
                 ledger._records.append(request)
@@ -1684,6 +1806,8 @@ class _EvaluationLedger:
                 continue
             if only_ticket is not None and request.ticket is not only_ticket:
                 break
+            if wave and request.ticket is not wave[0].ticket:
+                break
             if self._budget_refused(request, planned_budget=planned_budget):
                 self._refuse_budget(request)
                 continue
@@ -1996,6 +2120,7 @@ class _EvaluationLedger:
                 update.status is EvaluationStatus.FAILED
                 and remaining
                 and request.attempt < self.retry_limit
+                and not request.ticket.released
             ):
                 retry_rows = np.asarray(remaining, dtype=np.int64)
         else:

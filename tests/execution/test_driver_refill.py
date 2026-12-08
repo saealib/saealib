@@ -2812,3 +2812,22 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
         assert runtime.observation.finish_reason == "termination"
     finally:
         runtime.close()
+
+
+def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
+    class EmptyAfterInitialization(Node):
+        def propose(self, population, archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like(), generations=7)
+
+    runtime = _make(
+        EmptyAfterInitialization(n=1), PollEvaluator(delay=0), max_pending=2
+    )
+    try:
+        _step_until(runtime, StepStatus.ADVANCED)
+        assert runtime.observation.gen == 0
+
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.observation.gen == 7
+    finally:
+        runtime.close()

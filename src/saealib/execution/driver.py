@@ -1661,6 +1661,8 @@ class _Runtime:
             gen += entry.generations
             if entry.plan.requests:
                 decisions += 1
+        elif trial.step >= 1 and entry is None:
+            gen += trial.generations
         step = trial.step if advance else self.step_index - 1
         observation = self._observation_for(
             step=step,

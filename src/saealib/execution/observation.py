@@ -224,7 +224,7 @@ class OptimizationState:
     @property
     def comparator(self) -> Any:
         """Return the comparator the problem carries."""
-        return self._problem.comparator
+        return getattr(self._problem, "comparator", None)
 
     @property
     def entropy(self) -> Any:

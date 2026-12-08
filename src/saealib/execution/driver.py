@@ -743,7 +743,7 @@ class _Runtime:
             self._guarded = False
             if self._close_requested:
                 self._finish_close()
-                if isinstance(failure, TrialRollbackError):
+                if isinstance(failure, TrialRollbackError) and failure is self._fatal:
                     raise failure
                 if failure is None or isinstance(failure, _CloseRequestedError):
                     raise self._closed_error() from None
@@ -764,7 +764,7 @@ class _Runtime:
             return self._poll_settling()
         step = self.step_index
         self._commit_point()
-        if step >= 1 and self._stop_holds():
+        if step >= 1 and self._proposals_allowed() and self._stop_holds():
             self._hold_stop_predicate()
         if step >= 1 and not self._proposals_allowed() and not self.refill:
             if self._attempt_records(step):
@@ -1379,6 +1379,7 @@ class _Runtime:
         results = self._plan_results(trial, entry, written, cursor.rows, final)
         trial.arrived = set(written)
         self._refresh_plan_views()
+        self._keep_delivered_values(trial, entry, written)
         outcome = self._apply(trial, results)
         if final:
             trial.finished.add(entry.key)
@@ -1411,9 +1412,6 @@ class _Runtime:
             self._check_close()
             brought, delivered = self._refill_round(trial)
             self._check_close()
-            if not self._proposals_allowed():
-                self._release_failed_step(trial)
-                self._check_close()
             if not self._proposals_allowed() and not self._outstanding(trial):
                 return self._close_refill(trial)
             if self._may_propose(trial):
@@ -1500,12 +1498,10 @@ class _Runtime:
         return StepStatus.ADVANCED
 
     def _close_or_wait(self, trial: _Trial) -> StepStatus:
-        """Release what the closing step leaves and finish or wait."""
-        self._release_step_records(trial, closing=True)
-        self._check_close()
+        """Publish the closing step, releasing what it leaves, and finish or wait."""
         if not self._outstanding(trial):
-            return self._close_refill(trial)
-        self._publish_refill(trial, advance=False)
+            return self._close_refill(trial, release=True)
+        self._publish_refill(trial, advance=False, release=True)
         return StepStatus.WAITING
 
     def _release_failed_step(self, trial: _Trial) -> None:
@@ -1517,10 +1513,12 @@ class _Runtime:
         trial.records_fixed = True
         self._release_step_records(trial, closing=True)
 
-    def _close_refill(self, trial: _Trial) -> StepStatus:
+    def _close_refill(self, trial: _Trial, *, release: bool = False) -> StepStatus:
         """Publish what the closing trial delivered and finish the run."""
         reason = trial.stop_reason or "stop_request"
-        self._publish_refill(trial, advance=False, finish_reason=reason)
+        self._publish_refill(
+            trial, advance=False, release=release, finish_reason=reason
+        )
         return self._finish(reason)
 
     def _refill_round(self, trial: _Trial) -> tuple[bool, bool]:
@@ -1617,11 +1615,63 @@ class _Runtime:
         cursor.rows |= written
         results = self._plan_results(trial, entry, written, cursor.rows)
         trial.arrived = set(written)
+        self._keep_delivered_values(trial, entry, written)
         outcome = self._apply(trial, results)
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
         if outcome is not None:
             trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
+
+    def _keep_delivered_values(
+        self, trial: _Trial, entry: _Plan, written: set[int]
+    ) -> None:
+        """Copy the values each delivery wrote, for the plan event.
+
+        The first delivery copies the working population; a later one copies
+        only the rows of the candidates it wrote, matched by candidate ID.
+        Every copy is taken before ``apply_results`` sees the working
+        population, so what the strategy writes or deletes there never
+        reaches the event.
+        """
+        if not self._has_handlers(PostEvaluationEvent):
+            return
+        working = trial.populations.get(entry.key)
+        if working is None:
+            return
+        kept = trial.delivered_values.get(entry.key)
+        if kept is None:
+            trial.delivered_values[entry.key] = working.extract(np.arange(len(working)))
+            return
+        ids = np.asarray(working.get_array("id")[: len(working)], dtype=np.int64)
+        kept_ids = np.asarray(kept.get_array("id")[: len(kept)], dtype=np.int64)
+        position = {int(key): row for row, key in enumerate(kept_ids)}
+        source = [
+            row
+            for row, key in enumerate(ids)
+            if int(key) in written and int(key) in position
+        ]
+        if not source:
+            return
+        rows = np.asarray(source, dtype=np.int64)
+        target = np.asarray([position[int(ids[row])] for row in source], dtype=np.int64)
+        kept.update_rows(
+            target,
+            {key: np.asarray(column)[rows] for key, column in working.columns.items()},
+        )
+
+    def _event_values(self, trial: _Trial, entry: _Plan) -> Population | None:
+        """Return the delivered values a plan event reports.
+
+        A handler registered after the deliveries finds no copy; it reads a
+        copy of the working population as the strategy left it.
+        """
+        kept = trial.delivered_values.get(entry.key)
+        if kept is not None:
+            return kept
+        working = trial.populations.get(entry.key)
+        if working is None:
+            return None
+        return working.extract(np.arange(len(working)))
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
         """Deliver a proposal that has candidates but nothing to evaluate."""
@@ -1640,27 +1690,31 @@ class _Runtime:
         self._incorporate_all(self._poll_arrivals(trial))
 
     def _publish_refill(
-        self, trial: _Trial, *, advance: bool, finish_reason: str | None = None
+        self,
+        trial: _Trial,
+        *,
+        advance: bool,
+        release: bool = False,
+        finish_reason: str | None = None,
     ) -> None:
         """Publish a refilling trial, advancing the step or not.
 
-        ``finish_reason`` marks the run finished after the publication and
-        before its events are delivered.
+        An advancing publication, or a closing one with ``release``, releases
+        the step's unadopted records after everything that can fail before
+        the ledger publishes.  ``finish_reason`` marks the run finished after
+        the publication and before its events are delivered.
         """
         entry = self._plan_of(trial)
-        if advance:
-            self._release_step_records(trial, closing=False)
-            self._check_close()
         self._consume_pending(trial)
         self._check_close()
-        if trial.stop_reason is not None and self._stop_reason is None:
-            self._stop_reason = trial.stop_reason
         gen = self.gen
         decisions = self.decision_count
         if advance and trial.step >= 1 and entry is not None:
             gen += entry.generations
             if entry.plan.requests:
                 decisions += 1
+        elif trial.step >= 1 and entry is None:
+            gen += trial.generations
         step = trial.step if advance else self.step_index - 1
         observation = self._observation_for(
             step=step,
@@ -1672,6 +1726,15 @@ class _Runtime:
             pareto_archive=trial.pareto_archive,
         )
         requests, plans = self._refill_payloads(trial)
+        self._check_close()
+        if advance or release:
+            self._release_step_records(trial, closing=not advance)
+            self._check_close()
+        elif not self._proposals_allowed():
+            self._release_failed_step(trial)
+            self._check_close()
+        if trial.stop_reason is not None and self._stop_reason is None:
+            self._stop_reason = trial.stop_reason
         serial = max(self._consumed_serial, self.ledger.delivered_serial)
         self.ledger.publish(serial, step=step)
         if advance and entry is not None:
@@ -2321,7 +2384,7 @@ class _Runtime:
             and not entry.ignored
             and own_final
         ):
-            plan = _plan_payload(entry, own_final)
+            plan = _plan_payload(entry, own_final, self._event_values(trial, entry))
         return tuple(_request_payload(arrival) for arrival in final), plan
 
     def _refill_payloads(
@@ -2351,7 +2414,9 @@ class _Runtime:
             )
             requests.extend(_request_payload(arrival) for arrival in final)
             if final and entry.plan.requests:
-                plans.append(_plan_payload(entry, final))
+                plans.append(
+                    _plan_payload(entry, final, self._event_values(trial, entry))
+                )
         return tuple(requests), tuple(plans)
 
     def _dispatch_publication(
@@ -2694,6 +2759,7 @@ class _Trial:
     stop_reason: str | None = None
     generations: int = 0
     delivered_plans: list[int] = field(default_factory=list)
+    delivered_values: dict[int, Population] = field(default_factory=dict)
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
 
 
@@ -3083,17 +3149,21 @@ def _request_payload(arrival: _Arrival) -> tuple[Any, ...]:
     return (np.int64(arrival.request_id), block, len(block), arrival.block_status)
 
 
-def _plan_payload(entry: _Plan, final: list[_Arrival]) -> tuple[Any, ...]:
-    """Return the plan event fields of one plan delivered final."""
+def _plan_payload(
+    entry: _Plan, final: list[_Arrival], delivered: Population | None
+) -> tuple[Any, ...]:
+    """Return the plan event fields of one plan delivered final.
+
+    The offspring are the candidates with the values the trial delivered.
+    """
     ticket = entry.ticket
     assert ticket is not None
+    offspring = delivered if delivered is not None else entry.candidates
     candidate_ids = borrow_array(
-        np.asarray(
-            entry.candidates.get_array("id")[: len(entry.candidates)], dtype=np.int64
-        )
+        np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
     )
     return (
-        CollectionView(entry.candidates),
+        CollectionView(offspring),
         candidate_ids,
         np.int64(ticket.requests[0].request_id),
         _plan_status(final),

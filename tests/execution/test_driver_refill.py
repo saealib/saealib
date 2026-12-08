@@ -2812,3 +2812,160 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
         assert runtime.observation.finish_reason == "termination"
     finally:
         runtime.close()
+
+
+def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
+    class EmptyAfterInitialization(Node):
+        def propose(self, population, archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like(), generations=7)
+
+    runtime = _make(
+        EmptyAfterInitialization(n=1), PollEvaluator(delay=0), max_pending=2
+    )
+    try:
+        _step_until(runtime, StepStatus.ADVANCED)
+        assert runtime.observation.gen == 0
+
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.observation.gen == 7
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("sizes", [[1, 2, 1], [1, 0, 1]])
+def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
+    monkeypatch: pytest.MonkeyPatch, sizes: list[int]
+) -> None:
+    real = driver_module.OptimizationState
+    failures = [0]
+
+    def building(**kwargs: Any) -> Any:
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("observation build")
+        return real(**kwargs)
+
+    drawn: list[int] = []
+
+    class Varying(Node):
+        def _proposal(
+            self, population: Population, progress: Progress, limit: int | None
+        ) -> Proposal:
+            size = drawn.pop(0) if drawn else 1
+            if size == 0:
+                self.proposed.append(progress.step)
+                return Proposal(candidates=population.empty_like(capacity=0))
+            self.n = size
+            return super()._proposal(population, progress, limit)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = Varying(n=1)
+    runtime = _make(node, PollEvaluator(delay=5), max_pending=4)
+    try:
+        _to_step(runtime, 1)
+        drawn.extend(sizes)
+        failures[0] = 2
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="observation build"):
+                runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        for _ in range(60):
+            if any(entry["plan"] == 1 for entry in node.applied):
+                break
+            runtime.step()
+
+        (step_one,) = [entry for entry in node.applied if entry["plan"] == 1]
+        assert step_one["evaluated"] == step_one["ids"]
+        assert not np.isnan(step_one["f"]).any()
+        archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
+        assert set(step_one["ids"]) <= set(archived)
+    finally:
+        runtime.close()
+
+
+def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
+    node = Node(n=1)
+    node.stop_on_apply = 2
+    late: list[int] = []
+
+    def condition(observation: Any) -> bool:
+        if len(node.applied) >= 2:
+            late.append(observation.step)
+        return False
+
+    class Staggered(PollEvaluator):
+        def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
+            handle = super().submit(request, problem)
+            self.waiting[int(request.request_id)] = 3 * len(self.submitted)
+            return handle
+
+    runtime = _make(node, Staggered(), max_pending=3, termination=condition)
+    try:
+        statuses = _step_until(runtime, StepStatus.FINISHED, cap=200)
+
+        assert statuses[-1] is StepStatus.FINISHED
+        assert runtime.finish_reason == "enough"
+        assert late == []
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("hard_max_fe", [None, 3])
+def test_a_retry_after_a_stopped_attempt_failed_adopts_its_plan_without_charging_again(
+    monkeypatch: pytest.MonkeyPatch, hard_max_fe: int | None
+) -> None:
+    real = driver_module.OptimizationState
+    failing = [False]
+
+    def building(**kwargs: Any) -> Any:
+        if failing[0]:
+            failing[0] = False
+            raise RuntimeError("observation build")
+        return real(**kwargs)
+
+    stop_once = [True]
+
+    class StopOnce(Node):
+        def apply_results(self, results, population, archive, *, progress):
+            outcome = super().apply_results(
+                results, population, archive, progress=progress
+            )
+            if progress.step == 2 and results.plan_state["step"] == 1 and stop_once[0]:
+                stop_once[0] = False
+                return StopRequest(reason="enough")
+            return outcome
+
+    class Delayed(PollEvaluator):
+        def __init__(self) -> None:
+            super().__init__(delay=0)
+            self.delays = [0, 1, 5, 5]
+
+        def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
+            index = len(self.submitted)
+            self.delay = self.delays[index] if index < len(self.delays) else 0
+            return super().submit(request, problem)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = StopOnce(n=1)
+    runtime = _make(node, Delayed(), max_pending=4, hard_max_fe=hard_max_fe)
+    try:
+        _step_until(runtime, StepStatus.ADVANCED)
+        _step_until(runtime, StepStatus.ADVANCED)
+        for _ in range(2):
+            failing[0] = True
+            with pytest.raises(RuntimeError, match="observation build"):
+                runtime.step()
+        runtime.step()
+        assert runtime.ledger.charged == 3
+        for _ in range(30):
+            if any(entry["plan"] == 2 for entry in node.applied):
+                break
+            runtime.step()
+
+        (step_two,) = [entry for entry in node.applied if entry["plan"] == 2]
+        assert step_two["evaluated"] == step_two["ids"]
+        archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
+        assert set(step_two["ids"]) <= set(archived)
+    finally:
+        runtime.close()

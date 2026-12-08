@@ -2091,3 +2091,35 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
 
     assert events
     assert np.isfinite(events[0].offspring.get_array("f")).all()
+
+
+def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -> None:
+    class Deleting(Strategy):
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, progress: Any
+        ) -> Any:
+            outcome = super().apply_results(
+                results, population, archive, progress=progress
+            )
+            if progress.step >= 1 and not results.final:
+                results.candidates.delete([0])
+            return outcome
+
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
+    runtime = _make(Deleting(n=2, completion="partial_allowed"), evaluator)
+    requests: list[list[int]] = []
+    plans: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(
+        PostEvaluationRequestEvent,
+        lambda event: requests.append(event.candidate_ids.tolist()),
+    )
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+    for _ in range(40):
+        if runtime.step() is StepStatus.ADVANCED and runtime.step_index == 2:
+            break
+
+    (plan,) = plans
+    assert plan.candidate_ids.tolist() == requests[-1]
+    assert len(plan.offspring) == len(requests[-1])
+    assert np.isfinite(plan.offspring.get_array("f")).all()

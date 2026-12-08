@@ -1412,9 +1412,6 @@ class _Runtime:
             self._check_close()
             brought, delivered = self._refill_round(trial)
             self._check_close()
-            if not self._proposals_allowed():
-                self._release_failed_step(trial)
-                self._check_close()
             if not self._proposals_allowed() and not self._outstanding(trial):
                 return self._close_refill(trial)
             if self._may_propose(trial):
@@ -1631,9 +1628,10 @@ class _Runtime:
         """Copy the values each delivery wrote, for the plan event.
 
         The first delivery copies the working population; a later one copies
-        only the rows of the candidates it wrote.  Every copy is taken before
-        ``apply_results`` sees the working population, so what the strategy
-        writes there never reaches the event.
+        only the rows of the candidates it wrote, matched by candidate ID.
+        Every copy is taken before ``apply_results`` sees the working
+        population, so what the strategy writes or deletes there never
+        reaches the event.
         """
         if not self._has_handlers(PostEvaluationEvent):
             return
@@ -1641,15 +1639,23 @@ class _Runtime:
         if working is None:
             return
         kept = trial.delivered_values.get(entry.key)
-        if kept is None or len(kept) != len(working):
+        if kept is None:
             trial.delivered_values[entry.key] = working.extract(np.arange(len(working)))
             return
         ids = np.asarray(working.get_array("id")[: len(working)], dtype=np.int64)
-        rows = np.flatnonzero(np.isin(ids, np.fromiter(written, dtype=np.int64)))
-        if not len(rows):
+        kept_ids = np.asarray(kept.get_array("id")[: len(kept)], dtype=np.int64)
+        position = {int(key): row for row, key in enumerate(kept_ids)}
+        source = [
+            row
+            for row, key in enumerate(ids)
+            if int(key) in written and int(key) in position
+        ]
+        if not source:
             return
+        rows = np.asarray(source, dtype=np.int64)
+        target = np.asarray([position[int(ids[row])] for row in source], dtype=np.int64)
         kept.update_rows(
-            rows,
+            target,
             {key: np.asarray(column)[rows] for key, column in working.columns.items()},
         )
 
@@ -1723,6 +1729,9 @@ class _Runtime:
         self._check_close()
         if advance or release:
             self._release_step_records(trial, closing=not advance)
+            self._check_close()
+        elif not self._proposals_allowed():
+            self._release_failed_step(trial)
             self._check_close()
         if trial.stop_reason is not None and self._stop_reason is None:
             self._stop_reason = trial.stop_reason

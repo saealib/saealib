@@ -2911,8 +2911,9 @@ def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
         runtime.close()
 
 
-def test_a_retry_after_a_stopped_attempt_failed_resubmits_the_cancelled_plan(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("hard_max_fe", [None, 3])
+def test_a_retry_after_a_stopped_attempt_failed_adopts_its_plan_without_charging_again(
+    monkeypatch: pytest.MonkeyPatch, hard_max_fe: int | None
 ) -> None:
     real = driver_module.OptimizationState
     failing = [False]
@@ -2947,7 +2948,7 @@ def test_a_retry_after_a_stopped_attempt_failed_resubmits_the_cancelled_plan(
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
     node = StopOnce(n=1)
-    runtime = _make(node, Delayed(), max_pending=4)
+    runtime = _make(node, Delayed(), max_pending=4, hard_max_fe=hard_max_fe)
     try:
         _step_until(runtime, StepStatus.ADVANCED)
         _step_until(runtime, StepStatus.ADVANCED)
@@ -2956,6 +2957,7 @@ def test_a_retry_after_a_stopped_attempt_failed_resubmits_the_cancelled_plan(
             with pytest.raises(RuntimeError, match="observation build"):
                 runtime.step()
         runtime.step()
+        assert runtime.ledger.charged == 3
         for _ in range(30):
             if any(entry["plan"] == 2 for entry in node.applied):
                 break

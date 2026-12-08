@@ -1,0 +1,1979 @@
+"""Runtime events: delivery order, protected values, and close structure."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import pytest
+from test_driver import (
+    ScriptedEvaluator,
+    Strategy,
+    _fail_step,
+    _make,
+    _problem,
+    _published,
+    _settle,
+)
+
+import saealib.execution.driver as driver_module
+from saealib.callback import (
+    ConfigurationCommittedEvent,
+    Event,
+    GenerationEndEvent,
+    GenerationStartEvent,
+    PostEvaluationEvent,
+    PostEvaluationRequestEvent,
+    RunEndEvent,
+    RunStartEvent,
+)
+from saealib.component import (
+    Component,
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
+from saealib.exceptions import ConfigurationError, EvaluationFatalError
+from saealib.execution.commit import _CloseRequestedError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Proposal, StepStatus, StopRequest
+from saealib.execution.evaluator import EvaluationStatus, EvaluationUpdate
+from saealib.execution.events import (
+    CollectionView,
+    borrow_array,
+    register_role_event,
+    unregister_role_event,
+)
+from saealib.execution.ledger import EvaluationPlan
+from saealib.execution.observation import _ReadOnlyCollection
+from saealib.population import Population, PopulationAttribute
+from saealib.problem import Problem
+
+# --------------------------------------------------------------- probe role
+
+
+class Probe(Component):
+    """A child component a test calls during one trial."""
+
+    def touch(self, value: int) -> int:
+        """Return one more than ``value``."""
+        return int(value) + 1
+
+    def inspect(self, candidates: Any) -> None:
+        """Receive one candidate population or component."""
+
+
+PROBE_ROLE = Role(
+    name="event_probe",
+    methods=(
+        RoleMethod(
+            name="touch",
+            parameters=(ParameterSpec("value"),),
+            returns="the incremented value",
+        ),
+        RoleMethod(
+            name="inspect",
+            parameters=(ParameterSpec("candidates"),),
+            returns="nothing",
+        ),
+    ),
+)
+
+register_role(Probe, PROBE_ROLE)
+
+
+@dataclass
+class ProbeEvent(Event):
+    """The callback event one probe call publishes."""
+
+    value: int = 0
+    result: int = 0
+
+
+@dataclass
+class ComponentProbeEvent(Event):
+    """An event that carries the role call's receiver."""
+
+    component: Any = None
+    position: Any = None
+
+
+@pytest.fixture
+def probe_translation() -> Any:
+    """Register the probe translation for one test and remove it afterwards."""
+
+    def build(
+        ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> ProbeEvent:
+        return ProbeEvent(ctx=ctx, value=int(inputs["value"]), result=int(output))
+
+    register_role_event("event_probe", "touch", "after", build)
+    try:
+        yield
+    finally:
+        unregister_role_event("event_probe", "touch", "after")
+
+
+class BoundedStrategy(Strategy):
+    """A strategy that requests a stop when its step number is reached."""
+
+    def __init__(self, stop_at: int = 2, **options: Any) -> None:
+        super().__init__(**options)
+        self.stop_at = stop_at
+
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, progress: Any
+    ) -> Any:
+        outcome = super().apply_results(results, population, archive, progress=progress)
+        if progress.step >= self.stop_at:
+            return StopRequest(reason="enough")
+        return outcome
+
+
+class ProbedStrategy(BoundedStrategy):
+    """A bounded strategy that calls one probe role inside its proposal."""
+
+    def __init__(self, probe: Probe, **options: Any) -> None:
+        super().__init__(**options)
+        self.probe = probe
+
+    def _propose(
+        self,
+        population: Any,
+        archive: Any,
+        progress: Any,
+        limit: int | None,
+    ) -> Proposal:
+        proposal = super()._propose(population, archive, progress, limit)
+        self.probe.touch(progress.step)
+        self.probe.inspect(proposal.candidates)
+        return proposal
+
+
+class EmptyProposalStrategy(BoundedStrategy):
+    """A strategy that publishes an empty proposal from the second step on."""
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+    ) -> Proposal:
+        if progress.step >= 1:
+            return Proposal(candidates=population.empty_like(capacity=0))
+        return super().propose(population, archive, progress=progress, limit=limit)
+
+
+def _record(runtime: _Runtime, event_type: type, log: list[Any]) -> None:
+    runtime.callbacks.register(event_type, log.append)
+
+
+def _names(log: list[Any]) -> list[str]:
+    return [type(event).__name__ for event in log]
+
+
+def _drive(runtime: _Runtime, cap: int = 40) -> list[BaseException]:
+    """Call ``step`` until the run finishes, keeping injected failures."""
+    failures: list[BaseException] = []
+    for _ in range(cap):
+        try:
+            status = runtime.step()
+        except RuntimeError as error:
+            failures.append(error)
+            continue
+        if status is StepStatus.FINISHED:
+            return failures
+    raise AssertionError("the run did not finish")
+
+
+def _event_facts(log: list[Any]) -> list[tuple[Any, ...]]:
+    facts: list[tuple[Any, ...]] = []
+    for event in log:
+        if isinstance(event, PostEvaluationRequestEvent):
+            facts.append(
+                (
+                    "request",
+                    event.ctx.step,
+                    int(event.request_id),
+                    event.size,
+                    event.status,
+                    tuple(int(value) for value in event.candidate_ids),
+                )
+            )
+        elif isinstance(event, PostEvaluationEvent):
+            facts.append(
+                (
+                    "plan",
+                    event.ctx.step,
+                    int(event.request_id),
+                    event.status,
+                    tuple(int(value) for value in event.candidate_ids),
+                )
+            )
+        elif isinstance(event, GenerationEndEvent):
+            facts.append(("generation_end", event.ctx.step, event.ctx.fe))
+        else:
+            facts.append((type(event).__name__, event.ctx.step))
+    return facts
+
+
+def _raise_once(runtime: _Runtime, event_type: type, error: BaseException) -> None:
+    def handler(event: Any) -> None:
+        runtime.callbacks.unregister(event_type, handler)
+        raise error
+
+    runtime.callbacks.register(event_type, handler)
+
+
+def _stream_states(runtime: _Runtime) -> dict[Any, Any]:
+    snapshot = runtime.streams.snapshot()
+    return {
+        position: generator.bit_generator.state
+        for position, (generator, _) in snapshot.generators.items()
+    }
+
+
+# --------------------------------------------------------------- run bounds
+
+
+def test_run_start_precedes_the_first_commit_point(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    order: list[str] = []
+    original = _Runtime._commit_point
+
+    def commit(self: _Runtime) -> None:
+        order.append("commit")
+        original(self)
+
+    monkeypatch.setattr(_Runtime, "_commit_point", commit)
+    runtime = _make()
+    runtime.callbacks.register(RunStartEvent, lambda event: order.append("run"))
+
+    runtime.step()
+
+    assert order[:2] == ["run", "commit"]
+
+
+def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
+    node = Strategy()
+    runtime = _make(node)
+    error = RuntimeError("run start")
+    calls: list[int] = []
+
+    def handler(event: RunStartEvent) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            node.target.value = 7
+            raise error
+
+    runtime.callbacks.register(RunStartEvent, handler)
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert node.target.value == 0
+    assert len(runtime.held_writes) == 1
+    assert runtime.step_index == 0
+
+    assert runtime.step() is StepStatus.ADVANCED
+
+    assert node.target.value == 7
+    assert runtime.held_writes == ()
+    assert len(calls) == 2
+
+
+def test_run_start_fires_once_after_a_successful_call() -> None:
+    runtime = _make()
+    seen: list[int] = []
+    runtime.callbacks.register(RunStartEvent, lambda event: seen.append(event.ctx.step))
+
+    runtime.step()
+    runtime.step()
+
+    assert seen == [0]
+
+
+def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
+    node = Strategy(n=2)
+    node.write_target = True
+    node.other = Strategy().target
+    runtime = _make(node)
+    seen: list[tuple[int, int, int]] = []
+
+    def handler(event: GenerationStartEvent) -> None:
+        seen.append((event.ctx.step, node.target.value, len(runtime.held_writes)))
+
+    runtime.callbacks.register(GenerationStartEvent, handler)
+
+    runtime.step()
+    runtime.step()
+    _settle(runtime)
+
+    assert seen[0] == (0, 2, 0)
+    assert [step for step, _, _ in seen] == [0, 1]
+
+
+def test_generation_start_is_not_repeated_on_a_retry() -> None:
+    node = Strategy()
+    node.fail_on_call = {2: RuntimeError("the proposal was refused")}
+    runtime = _make(node)
+    events: list[GenerationStartEvent] = []
+    runtime.callbacks.register(GenerationStartEvent, events.append)
+
+    _fail_step(runtime, node.fail_on_call[2])
+    _settle(runtime)
+
+    assert len(events) == 1
+    assert runtime.step_index == 2
+
+
+def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None:
+    node = Strategy()
+    runtime = _make(node)
+    error = RuntimeError("generation start")
+    calls: list[int] = []
+    seen: list[int] = []
+
+    def handler(event: GenerationStartEvent) -> None:
+        if event.ctx.step == 0:
+            calls.append(1)
+            seen.append(node.target.value)
+            if len(calls) == 1:
+                node.target.value = 9
+                raise error
+
+    runtime.callbacks.register(GenerationStartEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert node.target.value == 0
+    assert len(runtime.held_writes) == 1
+    assert runtime.open_step is None
+
+    assert runtime.step() is StepStatus.ADVANCED
+    assert node.target.value == 9
+    assert runtime.held_writes == ()
+    assert seen == [0, 9]
+
+
+def test_a_generation_start_handler_sees_no_open_trial() -> None:
+    runtime = _make(BoundedStrategy(stop_at=1))
+    seen: list[int | None] = []
+
+    def handler(event: GenerationStartEvent) -> None:
+        seen.append(runtime.open_step)
+
+    runtime.callbacks.register(GenerationStartEvent, handler)
+    runtime.step()
+    runtime.step()
+
+    assert seen == [None]
+
+
+# -------------------------------------------------------- publication details
+
+
+def test_step_zero_evaluation_reports_the_ledger_request() -> None:
+    evaluator = ScriptedEvaluator()
+    runtime = _make(Strategy(n=3), evaluator=evaluator)
+    events: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+
+    _settle(runtime)
+
+    (event,) = events
+    request = evaluator.submitted[0]
+    assert int(event.request_id) == int(request.request_id) >= 0
+    assert event.size == len(request.candidate_ids) == 3
+    assert event.status is EvaluationStatus.COMPLETED
+    assert event.origin_kind == 0
+    assert np.array_equal(event.candidate_ids, request.candidate_ids)
+    assert event.ctx.step == 0
+    assert event.ctx.fe == runtime.ledger.charged == 3
+    assert event.ctx.gen == 0
+
+
+def test_request_events_follow_delivery_order_of_split_requests() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 1
+    runtime = _make(Strategy(n=4), evaluator=evaluator, max_pending=2)
+    seen: list[PostEvaluationRequestEvent] = []
+    plans: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    issued = [int(request.request_id) for request in evaluator.submitted]
+    delivered = [
+        int(update.request_id)
+        for update in evaluator.updates
+        if update.status is EvaluationStatus.COMPLETED
+    ]
+    assert issued == [1, 2]
+    assert delivered == [2, 1]
+    assert [int(event.request_id) for event in seen] == delivered
+    assert plans == []
+
+
+def test_a_plan_reports_its_first_request_and_combined_status() -> None:
+    evaluator = ScriptedEvaluator()
+    runtime = _make(Strategy(n=4), evaluator=evaluator, max_pending=2)
+    plans: list[PostEvaluationEvent] = []
+    requests: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+    runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
+    assert _settle(runtime) is StepStatus.ADVANCED
+    evaluator.script[3] = [("fail", 0)]
+    requests.clear()
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    (plan,) = plans
+    assert int(plan.request_id) == 3
+    assert plan.status is EvaluationStatus.FAILED
+    assert [int(event.request_id) for event in requests] == [3, 4]
+    assert requests[0].status is EvaluationStatus.FAILED
+    assert requests[0].size == 0
+    assert requests[1].status is EvaluationStatus.COMPLETED
+
+
+class _NoRowsFailure(ScriptedEvaluator):
+    """Return a failed update with an empty result block."""
+
+    def collect(self, handle: Any, *, wait: bool = True) -> list[EvaluationUpdate]:
+        updates = super().collect(handle, wait=wait)
+        return [
+            EvaluationUpdate(
+                update.request_id,
+                update.status,
+                np.empty(0, dtype=np.int64),
+                None,
+                update.error,
+                update.sequence,
+            )
+            for update in updates
+        ]
+
+
+def test_an_empty_failed_block_reports_no_result_rows() -> None:
+    evaluator = _NoRowsFailure()
+    evaluator.default_script = [("fail", 0)]
+    runtime = _make(evaluator=evaluator)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    (event,) = seen
+    assert event.status is EvaluationStatus.FAILED
+    assert event.size == 0
+    assert len(event.candidate_ids) == 0
+    assert len(runtime.archive) == 0
+
+
+def test_a_failed_block_without_results_reports_no_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("fail", 0)]
+    runtime = _make(evaluator=evaluator)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    (event,) = seen
+    assert event.status is EvaluationStatus.FAILED
+    assert event.size == 0
+    assert len(event.candidate_ids) == 0
+
+
+def test_a_generated_empty_cancellation_reports_cancelled() -> None:
+    node = BoundedStrategy(n=4, stop_at=1, completion="partial_allowed")
+    evaluator = ScriptedEvaluator()
+    runtime = _make(node, evaluator)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+    evaluator.default_script = [("partial", 4), ("silent", 0)]
+    assert _settle(runtime) is StepStatus.FINISHED
+
+    assert evaluator.cancelled
+    assert seen[-1].size == 4
+    assert seen[-1].status is EvaluationStatus.CANCELLED
+
+
+def test_a_generated_empty_completion_reports_completed() -> None:
+    node = Strategy(
+        plan_factory=lambda _, __: EvaluationPlan.of(np.empty(0, dtype=np.int64))
+    )
+    evaluator = ScriptedEvaluator()
+    runtime = _make(node, evaluator)
+    requests: list[PostEvaluationRequestEvent] = []
+    plans: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    assert not evaluator.submitted
+    assert all(
+        item.size == 0 and item.status is EvaluationStatus.COMPLETED
+        for item in requests
+    )
+    assert len(plans) == 1 and plans[0].status is EvaluationStatus.COMPLETED
+
+
+def test_orphan_requests_are_reported_in_both_result_modes() -> None:
+    for mode in ("budget", "reproducible"):
+        evaluator = ScriptedEvaluator()
+        evaluator.default_script = [("partial", 2), ("silent", 0), ("complete", 0)]
+        node = Strategy(n=4, completion="partial_allowed", vary=True)
+        error = RuntimeError("trial")
+        node.fail_apply_on[1] = error
+        runtime = _make(node, evaluator, seed=73, failed_trial_results=mode)
+        seen: list[int] = []
+        runtime.callbacks.register(
+            PostEvaluationRequestEvent,
+            lambda event: seen.append(int(event.request_id)),
+        )
+
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        assert _settle(runtime) is StepStatus.ADVANCED
+
+        assert sorted(seen) == [1, 2]
+        if mode == "budget":
+            orphan_ids = {request_id for request_id, _ in runtime.orphan_ids(0)}
+            assert orphan_ids == {1}
+
+
+# ------------------------------------------------------------ owned values
+
+
+def test_a_collection_view_exposes_only_read_members() -> None:
+    runtime = _make()
+    captured: dict[str, Any] = {}
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        view = event.ctx.population
+        assert isinstance(view, _ReadOnlyCollection)
+        assert len(view) == 4
+        array = view.get_array("f")
+        assert array.flags.writeable is False
+        with pytest.raises(ValueError):
+            array.setflags(write=True)
+        with pytest.raises(ValueError):
+            array[0] = 1.0
+        columns = view.columns
+        assert columns
+        for column in columns.values():
+            with pytest.raises(ValueError):
+                column.setflags(write=True)
+        assert view.candidate_ids.flags.writeable is False
+        assert view.value_version >= 0
+        extracted = view.extract(np.arange(len(view)))
+        assert isinstance(extracted, Population)
+        extracted.truncate(0)
+        captured["view"] = view
+        for name in (
+            "argsort",
+            "attrs",
+            "constraints",
+            "dominator",
+            "empty_like",
+            "genomes",
+            "get_cache",
+            "get_knn",
+            "individual_class",
+            "schema",
+            "space",
+        ):
+            with pytest.raises(AttributeError):
+                getattr(view, name)
+        for name in (
+            "add_columns",
+            "append",
+            "clear",
+            "delete",
+            "drop_columns",
+            "extend",
+            "mod_structure",
+            "mod_value",
+            "reorder",
+            "set_cache",
+            "truncate",
+            "update_array",
+            "update_rows",
+        ):
+            with pytest.raises(AttributeError):
+                getattr(view, name)
+        with pytest.raises(AttributeError):
+            event.ctx.archive.add
+        with pytest.raises(AttributeError):
+            view.f = np.zeros(4)
+        with pytest.raises(AttributeError):
+            del view.f
+        with pytest.raises(TypeError):
+            view[0]
+        with pytest.raises(TypeError):
+            iter(view)
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    runtime.step()
+
+    assert len(captured["view"]) == 4
+
+
+def test_plan_candidates_are_a_collection_view_with_protected_ids() -> None:
+    runtime = _make()
+    captured: dict[str, Any] = {}
+
+    def handler(event: PostEvaluationEvent) -> None:
+        assert isinstance(event.offspring, CollectionView)
+        assert len(event.offspring) == len(event.candidate_ids)
+        assert event.candidate_ids.flags.writeable is False
+        with pytest.raises(ValueError):
+            event.candidate_ids.setflags(write=True)
+        with pytest.raises(ValueError):
+            event.offspring.get_array("f").setflags(write=True)
+        captured["offspring"] = event.offspring
+
+    runtime.callbacks.register(PostEvaluationEvent, handler)
+    runtime.step()
+    assert "offspring" not in captured
+    runtime.step()
+
+    assert captured["offspring"].get_array("id").flags.writeable is False
+
+
+def _assert_unwritable_chain(array: Any) -> None:
+    current: Any = array
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, np.ndarray):
+            assert current.flags.writeable is False
+            with pytest.raises(ValueError):
+                current.setflags(write=True)
+            current = current.base
+            continue
+        if isinstance(current, memoryview):
+            current = current.obj
+            continue
+        current = getattr(current, "base", None)
+
+
+def test_contiguous_array_borrow_is_read_only_and_base_safe() -> None:
+    value = np.arange(6.0)
+
+    borrowed = borrow_array(value)
+
+    assert not np.shares_memory(borrowed, value)
+    assert borrowed.tolist() == value.tolist()
+    _assert_unwritable_chain(borrowed)
+    with pytest.raises(ValueError):
+        borrowed[0] = 1.0
+
+
+def test_f_contiguous_array_borrow_keeps_element_layout_and_base_safe() -> None:
+    value = np.asfortranarray(np.arange(12.0).reshape(3, 4))
+
+    borrowed = borrow_array(value)
+
+    assert borrowed.shape == value.shape
+    assert borrowed.flags.f_contiguous is True
+    assert borrowed[0].tolist() == value[0].tolist()
+    assert borrowed[:, 0].tolist() == value[:, 0].tolist()
+    _assert_unwritable_chain(borrowed)
+
+
+def test_strided_array_borrow_copies_and_is_base_safe() -> None:
+    value = np.arange(10.0)[::2]
+
+    borrowed = borrow_array(value)
+
+    assert not np.shares_memory(borrowed, value)
+    assert borrowed.tolist() == value.tolist()
+    with pytest.raises(ValueError):
+        borrowed.setflags(write=True)
+    with pytest.raises(ValueError):
+        borrowed.base.setflags(write=True)
+    with pytest.raises(ValueError):
+        borrowed[0] = 1.0
+
+
+# --------------------------------------------------------------- lifecycle
+
+
+def test_a_run_end_failure_leaves_the_run_finished() -> None:
+    runtime = _make(BoundedStrategy(stop_at=0))
+    error = RuntimeError("the run end refused")
+    seen: list[int] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: seen.append(1))
+    runtime.callbacks.register(RunEndEvent, _raise_once_handler(error))
+    runtime.callbacks.register(RunEndEvent, lambda event: seen.append(2))
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert runtime.finished is True
+    assert runtime.step_index == 1
+    assert seen == [1]
+
+    assert runtime.step() is StepStatus.FINISHED
+    assert seen == [1]
+
+
+def _raise_once_handler(error: BaseException) -> Any:
+    def handler(event: Any) -> None:
+        raise error
+
+    return handler
+
+
+def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
+    node = BoundedStrategy(stop_at=1)
+    runtime = _make(node)
+    error = RuntimeError("plan observer")
+    end: list[int] = []
+    runtime.callbacks.register(RunEndEvent, lambda event: end.append(event.ctx.step))
+    _raise_once(runtime, PostEvaluationEvent, error)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert runtime.finished is True
+    assert runtime.finish_reason == "enough"
+    assert runtime.step_index == 2
+    assert end == []
+    calls = len(node.applied)
+
+    assert runtime.step() is StepStatus.FINISHED
+    assert end == [1]
+    assert len(node.applied) == calls
+
+
+def test_a_generation_failure_after_a_terminal_publication_keeps_finished() -> None:
+    node = BoundedStrategy(stop_at=1)
+    runtime = _make(node)
+    error = RuntimeError("generation observer")
+    end: list[int] = []
+    runtime.callbacks.register(RunEndEvent, lambda event: end.append(event.ctx.step))
+    _raise_once(runtime, GenerationEndEvent, error)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert runtime.finished is True
+    assert runtime.finish_reason == "enough"
+    assert runtime.step_index == 2
+    assert end == []
+
+    assert runtime.step() is StepStatus.FINISHED
+    assert end == [1]
+
+
+def test_a_generation_failure_after_an_empty_proposal_keeps_finished() -> None:
+    runtime = _make(EmptyProposalStrategy(stop_at=99))
+    error = RuntimeError("generation observer")
+    end: list[int] = []
+    runtime.callbacks.register(RunEndEvent, lambda event: end.append(event.ctx.step))
+    _raise_once(runtime, GenerationEndEvent, error)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert runtime.finished is True
+    assert runtime.finish_reason == "empty_proposal"
+    assert runtime.step_index == 2
+    assert end == []
+
+    assert runtime.step() is StepStatus.FINISHED
+    assert end == [1]
+
+
+# ------------------------------------------------------------ close structure
+
+_LIFECYCLE = (
+    RunStartEvent,
+    GenerationStartEvent,
+    PostEvaluationRequestEvent,
+    PostEvaluationEvent,
+    GenerationEndEvent,
+    RunEndEvent,
+)
+
+
+@pytest.mark.parametrize(
+    ("event_type", "preliminary", "expected"),
+    [
+        (RunStartEvent, False, (0, 0)),
+        (GenerationStartEvent, True, (1, 1)),
+        (PostEvaluationRequestEvent, False, (1, 1)),
+        (PostEvaluationEvent, True, (2, 2)),
+        (GenerationEndEvent, True, (2, 2)),
+        (RunEndEvent, True, (2, 2)),
+    ],
+)
+def test_closing_from_each_lifecycle_event_stops_later_call_outs(
+    monkeypatch: pytest.MonkeyPatch,
+    event_type: type,
+    preliminary: bool,
+    expected: tuple[int, int],
+) -> None:
+    node = BoundedStrategy(stop_at=1)
+    node.probe = Probe()
+    runtime = _make(node)
+    if preliminary:
+        assert runtime.step() is StepStatus.ADVANCED
+    state = {"closed": False}
+    later: list[str] = []
+    nested: list[ProbeEvent] = []
+    calls: list[int] = []
+    original = _Runtime._finish_close
+
+    def counted(self: _Runtime) -> None:
+        if not self._closed:
+            calls.append(1)
+        original(self)
+
+    def build(
+        ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> ProbeEvent:
+        return ProbeEvent(ctx=ctx, value=int(inputs["value"]), result=int(output))
+
+    monkeypatch.setattr(_Runtime, "_finish_close", counted)
+    register_role_event("event_probe", "touch", "after", build)
+    try:
+        runtime.callbacks.register(ProbeEvent, nested.append)
+        for other in _LIFECYCLE:
+            if other is event_type:
+                continue
+            runtime.callbacks.register(
+                other,
+                lambda event: later.append(type(event).__name__)
+                if state["closed"]
+                else None,
+            )
+
+        def closing(event: Any) -> None:
+            state["closed"] = True
+            runtime.close()
+            node.probe.touch(1)
+
+        runtime.callbacks.register(event_type, closing)
+
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+
+        assert info.value.code == "runtime_closed"
+        assert runtime.closed is True
+        assert len(calls) == 1
+        assert later == []
+        assert nested == []
+        assert (runtime.step_index, len(node.calls)) == expected
+        applied = len(node.applied)
+        with pytest.raises(ConfigurationError):
+            runtime.step()
+        assert len(node.applied) == applied
+    finally:
+        unregister_role_event("event_probe", "touch", "after")
+
+    entry_runtime = _make()
+    entry_runtime._close_requested = True
+    with pytest.raises(_CloseRequestedError):
+        entry_runtime._dispatch(RunStartEvent(ctx=entry_runtime._observation))
+    entry_runtime.close()
+
+    exit_runtime = _make()
+
+    def exit_handler(event: Any) -> None:
+        exit_runtime._close_requested = True
+
+    exit_runtime.callbacks.register(RunStartEvent, exit_handler)
+    with pytest.raises(_CloseRequestedError):
+        exit_runtime._dispatch(RunStartEvent(ctx=exit_runtime._observation))
+    exit_runtime.close()
+
+
+def test_closing_from_a_translated_before_handler_stops_the_role_body() -> None:
+    log: list[str] = []
+
+    class BodyProbe(Probe):
+        def touch(self, value: int) -> int:
+            log.append("role body")
+            return super().touch(value)
+
+    @dataclass
+    class Before(Event):
+        pass
+
+    def build(
+        ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> Before:
+        return Before(ctx)
+
+    register_role_event("event_probe", "touch", "before", build)
+    runtime = _make(ProbedStrategy(BodyProbe(), stop_at=1))
+    try:
+
+        def close(event: Before) -> None:
+            log.append("close")
+            runtime.close()
+
+        runtime.callbacks.register(Before, close)
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        assert info.value.code == "runtime_closed"
+        assert log == ["close"]
+        assert runtime.step_index == 0
+    finally:
+        unregister_role_event("event_probe", "touch", "before")
+
+
+def test_closing_from_a_translated_after_handler_stops_publication() -> None:
+    log: list[str] = []
+
+    @dataclass
+    class After(Event):
+        pass
+
+    def build(
+        ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> After:
+        return After(ctx)
+
+    register_role_event("event_probe", "touch", "after", build)
+    runtime = _make(ProbedStrategy(Probe(), stop_at=1))
+    try:
+
+        def close(event: After) -> None:
+            log.append("close")
+            runtime.close()
+
+        runtime.callbacks.register(After, close)
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        assert info.value.code == "runtime_closed"
+        assert log == ["close"]
+        assert runtime.step_index == 0
+    finally:
+        unregister_role_event("event_probe", "touch", "after")
+
+
+def test_a_builder_close_stops_before_the_handler() -> None:
+    log: list[str] = []
+    runtime: list[_Runtime] = []
+
+    @dataclass
+    class Before(Event):
+        pass
+
+    def build(
+        ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> Before:
+        log.append("builder")
+        runtime[0].close()
+        return Before(ctx)
+
+    register_role_event("event_probe", "touch", "before", build)
+    runtime.append(_make(ProbedStrategy(Probe(), stop_at=1)))
+    try:
+        runtime[0].callbacks.register(Before, lambda event: log.append("handler"))
+        with pytest.raises(ConfigurationError) as info:
+            runtime[0].step()
+        assert info.value.code == "runtime_closed"
+        assert log == ["builder"]
+        assert runtime[0].step_index == 0
+    finally:
+        unregister_role_event("event_probe", "touch", "before")
+
+
+def test_close_wins_over_a_request_event_handler_failure() -> None:
+    runtime = _make()
+    error = RuntimeError("request handler")
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        runtime.close()
+        raise error
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+
+    with pytest.raises(ConfigurationError) as info:
+        runtime.step()
+
+    assert info.value.code == "runtime_closed"
+    assert info.value.__cause__ is error
+    assert runtime.fatal is False
+
+
+def test_close_wins_over_a_poll_failure() -> None:
+    class ClosingEvaluator(ScriptedEvaluator):
+        def __init__(self, runtime: list[_Runtime]) -> None:
+            super().__init__()
+            self.runtime = runtime
+
+        def collect(self, handle: Any, *, wait: bool = True) -> list[EvaluationUpdate]:
+            self.runtime[0].close()
+            raise RuntimeError("collect failure")
+
+    runtime: list[_Runtime] = []
+    evaluator = ClosingEvaluator(runtime)
+    runtime.append(_make(evaluator=evaluator))
+
+    with pytest.raises(ConfigurationError) as info:
+        runtime[0].step()
+
+    assert info.value.code == "runtime_closed"
+    assert isinstance(info.value.__cause__, RuntimeError)
+    assert str(info.value.__cause__) == "collect failure"
+
+
+def test_close_during_a_waiting_poll_closes_the_run() -> None:
+    class ClosingEvaluator(ScriptedEvaluator):
+        def __init__(self, runtime: list[_Runtime]) -> None:
+            super().__init__()
+            self.runtime = runtime
+
+        def collect(self, handle: Any, *, wait: bool = True) -> list[EvaluationUpdate]:
+            self.runtime[0].close()
+            return []
+
+    runtime: list[_Runtime] = []
+    runtime.append(_make(evaluator=ClosingEvaluator(runtime)))
+
+    with pytest.raises(ConfigurationError) as info:
+        runtime[0].step()
+
+    assert info.value.code == "runtime_closed"
+
+
+def test_nested_step_after_close_is_refused_first() -> None:
+    runtime = _make()
+    seen: list[str] = []
+
+    def handler(event: RunStartEvent) -> None:
+        runtime.close()
+        try:
+            runtime.step()
+        except ConfigurationError as error:
+            seen.append(error.code)
+
+    runtime.callbacks.register(RunStartEvent, handler)
+    with pytest.raises(ConfigurationError) as info:
+        runtime.step()
+
+    assert seen == ["runtime_reentered"]
+    assert info.value.code == "runtime_closed"
+    assert runtime.closed is True
+
+
+def test_a_role_call_publishes_the_translated_event(
+    probe_translation: Any,
+) -> None:
+    runtime = _make(ProbedStrategy(Probe(), n=2, stop_at=1))
+    events: list[ProbeEvent] = []
+    runtime.callbacks.register(ProbeEvent, events.append)
+
+    runtime.step()
+
+    (event,) = events
+    assert event.value == 0
+    assert event.result == 1
+    assert event.ctx.step == 0
+
+
+def test_a_role_without_a_translation_publishes_nothing() -> None:
+    runtime = _make(ProbedStrategy(Probe(), stop_at=1))
+    events: list[ProbeEvent] = []
+    runtime.callbacks.register(ProbeEvent, events.append)
+
+    runtime.step()
+
+    assert events == []
+
+
+def test_a_translation_builder_receives_position_and_receiver() -> None:
+    facts: list[tuple[Any, Any]] = []
+
+    def build(
+        ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> ProbeEvent:
+        facts.append((position, receiver))
+        return ProbeEvent(ctx=ctx, value=int(inputs["value"]), result=int(output))
+
+    register_role_event("event_probe", "touch", "after", build)
+    try:
+        assert _make(ProbedStrategy(Probe(), stop_at=1)).step() is StepStatus.ADVANCED
+    finally:
+        unregister_role_event("event_probe", "touch", "after")
+
+    assert facts
+    position, receiver = facts[0]
+    assert position is not None
+    assert isinstance(receiver, Probe)
+
+
+def test_a_handler_that_calls_a_role_starts_a_fresh_boundary(
+    probe_translation: Any,
+) -> None:
+    node = ProbedStrategy(Probe(), stop_at=1)
+    runtime = _make(node)
+    seen: list[ProbeEvent] = []
+    runtime.callbacks.register(ProbeEvent, seen.append)
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        if event.ctx.step == 0:
+            node.probe.touch(7)
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+
+    runtime.step()
+
+    assert [event.value for event in seen] == [0, 7]
+
+
+def test_a_role_entered_from_a_runtime_handler_is_an_independent_boundary() -> None:
+    inner = _make()
+
+    class InnerCallingProbe(Probe):
+        def touch(self, value: int) -> int:
+            assert inner.step() is StepStatus.ADVANCED
+            return super().touch(value)
+
+    probe = InnerCallingProbe()
+    outer = _make(ProbedStrategy(probe, stop_at=1), trace=True)
+    inner.callbacks.register(RunStartEvent, lambda event: probe.inspect(None))
+
+    assert outer.step() is StepStatus.ADVANCED
+
+    records = [
+        record
+        for record in outer.hooks.trace or []
+        if record.role == "event_probe" and record.method == "inspect"
+    ]
+    assert len(records) == 2
+    assert records[0].parent is None
+    assert records[1].parent is not None
+
+
+def test_a_runtime_handler_write_to_a_calling_role_component_is_external() -> None:
+    inner = _make()
+
+    class WritingProbe(Probe):
+        def __init__(self) -> None:
+            self._value = 0
+
+        @property
+        def value(self) -> int:
+            return self._value
+
+        @value.setter
+        def value(self, value: int) -> None:
+            self._value = int(value)
+
+        def touch(self, value: int) -> int:
+            assert inner.step() is StepStatus.ADVANCED
+            return super().touch(value)
+
+    probe = WritingProbe()
+    outer = _make(ProbedStrategy(probe, stop_at=1))
+    inner.callbacks.register(RunStartEvent, lambda event: setattr(probe, "value", 5))
+
+    assert outer.step() is StepStatus.ADVANCED
+
+    assert probe.value == 0
+    assert len(outer.held_writes) == 1
+
+
+def test_dispatch_delivers_a_configuration_event() -> None:
+    runtime = _make()
+    seen: list[Event] = []
+    runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
+    event = ConfigurationCommittedEvent(ctx=runtime._observation, version=1, changes=())
+
+    runtime._dispatch(event)
+
+    assert seen == [event]
+
+
+def test_a_base_event_handler_does_not_receive_subclass_events() -> None:
+    runtime = _make()
+    base: list[Event] = []
+    exact: list[RunStartEvent] = []
+    runtime.callbacks.register(Event, base.append)
+    runtime.callbacks.register(RunStartEvent, exact.append)
+
+    runtime.step()
+
+    assert base == []
+    assert len(exact) == 1
+
+
+# --------------------------------------------------------------- trajectories
+
+
+def test_events_of_an_interrupted_run_match_an_uninterrupted_run() -> None:
+    clean = _make(BoundedStrategy(stop_at=2))
+    clean_log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(clean, event_type, clean_log)
+    assert _drive(clean) == []
+
+    failed_node = BoundedStrategy(stop_at=2)
+    failed_node.fail_apply_on = {2: RuntimeError("the delivery was refused")}
+    failed = _make(failed_node)
+    failed_log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(failed, event_type, failed_log)
+
+    failures = _drive(failed)
+
+    assert [str(error) for error in failures] == ["the delivery was refused"]
+    assert _event_facts(failed_log) == _event_facts(clean_log)
+    assert _published(failed) == _published(clean)
+    assert failed.step_index == clean.step_index
+    assert failed.allocator.next_value == clean.allocator.next_value
+    assert _stream_states(failed) == _stream_states(clean)
+
+
+def test_registering_handlers_does_not_change_the_trajectory() -> None:
+    quiet = _make(BoundedStrategy(stop_at=2))
+    assert _drive(quiet) == []
+
+    loud = _make(BoundedStrategy(stop_at=2))
+    log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(loud, event_type, log)
+
+    def read(event: PostEvaluationEvent) -> None:
+        assert len(event.offspring) == len(event.candidate_ids)
+        assert event.ctx.population.get_array("f").flags.writeable is False
+
+    loud.callbacks.register(PostEvaluationEvent, read)
+
+    assert _drive(loud) == []
+    assert _published(loud) == _published(quiet)
+    assert loud.allocator.next_value == quiet.allocator.next_value
+    assert _stream_states(loud) == _stream_states(quiet)
+
+
+def test_a_rolled_back_trial_fires_no_publication_event() -> None:
+    node = Strategy()
+    node.fail_apply_on = {1: RuntimeError("the first delivery was refused")}
+    runtime = _make(node)
+    log: list[Any] = []
+    for event_type in (
+        PostEvaluationRequestEvent,
+        PostEvaluationEvent,
+        GenerationEndEvent,
+    ):
+        _record(runtime, event_type, log)
+
+    with pytest.raises(RuntimeError, match="first delivery was refused"):
+        runtime.step()
+
+    assert log == []
+    assert runtime.step_index == 0
+    assert len(runtime.population) == 0
+
+    _settle(runtime)
+
+    assert _names(log) == ["PostEvaluationRequestEvent"]
+    assert runtime.step_index == 1
+
+
+def test_a_handler_write_during_a_publication_waits_for_the_commit_point() -> None:
+    node = Strategy(n=2)
+    runtime = _make(node)
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        if event.ctx.step == 0:
+            node.target.value = 9
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    runtime.step()
+
+    assert node.target.log == []
+    assert len(runtime.held_writes) == 1
+
+    runtime.step()
+
+    assert node.target.log == [9]
+
+
+def test_an_observation_failure_happens_before_publication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    error = RuntimeError("observation build")
+    real = driver_module.OptimizationState
+    armed: list[bool] = [False]
+
+    def building(**kwargs: Any) -> Any:
+        if armed[0]:
+            raise error
+        return real(**kwargs)
+
+    class ArmAfterResults(Strategy):
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, progress: Any
+        ) -> Any:
+            outcome = super().apply_results(
+                results, population, archive, progress=progress
+            )
+            armed[0] = True
+            return outcome
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    runtime = _Runtime(ArmAfterResults(), _problem(), ScriptedEvaluator(), seed=11)
+    initial = runtime.allocator.next_value
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert runtime.step_index == 0
+    assert len(runtime.population) == 0
+    assert runtime.allocator.next_value == initial
+
+    armed[0] = False
+    monkeypatch.setattr(driver_module, "OptimizationState", real)
+    assert runtime.step() is StepStatus.ADVANCED
+    assert runtime.step_index == 1
+    assert len(runtime.population) > 0
+
+
+def test_a_translated_namedtuple_keeps_its_fields() -> None:
+    from collections import namedtuple
+
+    Pair = namedtuple("Pair", "array label")
+
+    class OutputProbe(Probe):
+        def touch(self, value: int) -> Any:
+            return Pair(np.arange(3), "a label")
+
+    @dataclass
+    class Received(Event):
+        payload: Any = None
+
+    def build(ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any) -> Any:
+        return Received(ctx, output)
+
+    register_role_event("event_probe", "touch", "after", build)
+    runtime = _make(ProbedStrategy(OutputProbe(), stop_at=1))
+    events: list[Received] = []
+    runtime.callbacks.register(Received, events.append)
+    try:
+        runtime.step()
+    finally:
+        unregister_role_event("event_probe", "touch", "after")
+
+    (event,) = events
+    assert type(event.payload) is Pair
+    assert event.payload.label == "a label"
+    assert event.payload.array.tolist() == [0, 1, 2]
+
+
+def test_a_failing_request_event_handler_makes_the_run_fatal() -> None:
+    runtime = _make()
+    error = RuntimeError("the request handler refused")
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        raise error
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+
+    with pytest.raises(EvaluationFatalError) as info:
+        runtime.step()
+
+    assert info.value.__cause__ is error
+    assert "post-evaluation-request callback failed" in str(info.value)
+    assert runtime.fatal is True
+    assert runtime.step_index == 1
+    assert len(runtime.archive) == 4
+
+    with pytest.raises(EvaluationFatalError) as again:
+        runtime.step()
+
+    assert again.value is info.value
+
+
+def test_a_cancelled_partial_delivery_reports_no_plan_event() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
+    node = BoundedStrategy(stop_at=1, completion="partial_allowed")
+    runtime = _make(node, evaluator)
+    plans: list[PostEvaluationEvent] = []
+    requests: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+    runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    assert _settle(runtime) is StepStatus.FINISHED
+
+    assert requests[-1].status is EvaluationStatus.CANCELLED
+    assert plans == []
+
+
+def test_run_start_reaches_a_supplied_callback_manager() -> None:
+    from saealib.callback import CallbackManager
+
+    manager = CallbackManager()
+    seen: list[int] = []
+    manager.register(RunStartEvent, lambda event: seen.append(event.ctx.step))
+    runtime = _make(callbacks=manager)
+
+    runtime.step()
+
+    assert seen == [0]
+    assert runtime.callbacks is manager
+
+
+def test_close_from_a_role_body_stops_the_step() -> None:
+    holder: list[_Runtime] = []
+
+    class ClosingProbe(Probe):
+        def touch(self, value: int) -> int:
+            holder[0].close()
+            return super().touch(value)
+
+    holder.append(_make(ProbedStrategy(ClosingProbe(), stop_at=1)))
+
+    with pytest.raises(ConfigurationError) as info:
+        holder[0].step()
+
+    assert info.value.code == "runtime_closed"
+    assert holder[0].step_index == 0
+    assert holder[0].closed is True
+
+
+def test_close_from_an_observation_build_stops_before_publication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+    holder: list[_Runtime] = []
+
+    def closing(**kwargs: Any) -> Any:
+        if holder:
+            holder[0].close()
+        return real(**kwargs)
+
+    runtime = _Runtime(Strategy(), _problem(), ScriptedEvaluator(), seed=11)
+    holder.append(runtime)
+    monkeypatch.setattr(driver_module, "OptimizationState", closing)
+
+    with pytest.raises(ConfigurationError) as info:
+        runtime.step()
+
+    assert info.value.code == "runtime_closed"
+    assert runtime.step_index == 0
+    assert len(runtime.population) == 0
+
+
+def test_an_object_column_is_an_independent_readable_copy() -> None:
+    class TagHelper(Component):
+        def get_required_attrs(self, problem: Problem) -> list[Any]:
+            return [PopulationAttribute("tag", object, (), default=None)]
+
+    register_role(
+        TagHelper,
+        Role(
+            name="tag_helper_test",
+            methods=(
+                RoleMethod(
+                    name="get_required_attrs",
+                    parameters=(ParameterSpec("problem"),),
+                    returns="attributes",
+                ),
+            ),
+        ),
+    )
+
+    class TagStrategy(Strategy):
+        def __init__(self) -> None:
+            super().__init__()
+            self.helper = TagHelper()
+
+    runtime = _make(TagStrategy())
+    seen: dict[str, Any] = {}
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        view = event.ctx.population
+        array = view.get_array("tag")
+        assert array.dtype == object
+        assert array.flags.writeable is False
+        columns = view.columns
+        assert "tag" in columns
+        assert "f" in columns
+        assert view.tag.dtype == object
+        seen["columns"] = list(columns)
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    assert "f" in seen["columns"]
+    assert runtime.fatal is False
+
+
+def test_schema_names_that_collide_with_members_are_read_as_columns() -> None:
+    class CollidingHelper(Component):
+        def get_required_attrs(self, problem: Problem) -> list[Any]:
+            return [
+                PopulationAttribute("clear", float, (), default=0.0),
+                PopulationAttribute("space", float, (), default=0.0),
+                PopulationAttribute("add_columns", float, (), default=0.0),
+            ]
+
+    register_role(
+        CollidingHelper,
+        Role(
+            name="colliding_helper_test",
+            methods=(
+                RoleMethod(
+                    name="get_required_attrs",
+                    parameters=(ParameterSpec("problem"),),
+                    returns="attributes",
+                ),
+            ),
+        ),
+    )
+
+    class CollidingStrategy(Strategy):
+        def __init__(self) -> None:
+            super().__init__()
+            self.helper = CollidingHelper()
+
+    runtime = _make(CollidingStrategy())
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        view = event.ctx.population
+        for name in ("clear", "space", "add_columns"):
+            value = getattr(view, name)
+            assert isinstance(value, np.ndarray)
+            assert value.shape == (4,)
+            assert not callable(value)
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    assert len(runtime.population) == 4
+
+
+def test_initial_observation_failure_releases_the_binding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+
+    def failing(**kwargs: Any) -> Any:
+        raise RuntimeError("observation build")
+
+    root = Strategy()
+    monkeypatch.setattr(driver_module, "OptimizationState", failing)
+    with pytest.raises(RuntimeError):
+        _Runtime(root, _problem(), ScriptedEvaluator(), seed=1)
+    monkeypatch.setattr(driver_module, "OptimizationState", real)
+
+    assert _make(root).step() is StepStatus.ADVANCED
+
+
+def test_a_close_requested_from_a_poll_is_not_wrapped() -> None:
+    holder: list[_Runtime] = []
+
+    class PollCloseEvaluator(ScriptedEvaluator):
+        def collect(self, handle: Any, *, wait: bool = True) -> list[EvaluationUpdate]:
+            holder[0].close()
+            raise _CloseRequestedError()
+
+    holder.append(_make(evaluator=PollCloseEvaluator()))
+
+    with pytest.raises(ConfigurationError) as info:
+        holder[0].step()
+
+    assert info.value.code == "runtime_closed"
+    assert info.value.__cause__ is None
+
+
+def test_request_result_rows_accumulate_over_partial_blocks() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 2), ("complete", 0)]
+    runtime = _make(Strategy(n=4), evaluator=evaluator)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    (event,) = seen
+    assert event.size == 4
+    assert event.candidate_ids.tolist() == [0, 1, 2, 3]
+
+
+def test_a_cancel_after_a_partial_result_reports_only_the_result_row() -> None:
+    node = BoundedStrategy(n=4, stop_at=1, completion="partial_allowed")
+    evaluator = ScriptedEvaluator()
+    runtime = _make(node, evaluator)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+    assert _settle(runtime) is StepStatus.ADVANCED
+    evaluator.default_script = [("partial", 1), ("silent", 0)]
+
+    assert _settle(runtime) is StepStatus.FINISHED
+
+    assert seen[-1].status is EvaluationStatus.CANCELLED
+    assert seen[-1].size == 1
+    assert len(seen[-1].candidate_ids) == 1
+
+
+def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
+    runtime = _make(Strategy(n=4), ScriptedEvaluator(), hard_max_fe=2)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    assert runtime.ledger.charged == 0
+    assert seen[-1].status is EvaluationStatus.CANCELLED
+    assert seen[-1].size == 0
+
+
+def test_publication_events_are_ordered_request_plan_generation() -> None:
+    runtime = _make(BoundedStrategy(stop_at=2))
+    log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(runtime, event_type, log)
+    assert runtime.step() is StepStatus.ADVANCED
+    log.clear()
+
+    assert runtime.step() is StepStatus.ADVANCED
+
+    names = _names(log)
+    assert names == [
+        "GenerationStartEvent",
+        "PostEvaluationRequestEvent",
+        "PostEvaluationEvent",
+        "GenerationEndEvent",
+    ]
+
+
+def test_a_plan_handler_failure_skips_that_generation_end() -> None:
+    node = BoundedStrategy(stop_at=3)
+    runtime = _make(node)
+    log: list[Any] = []
+    for event_type in _LIFECYCLE:
+        _record(runtime, event_type, log)
+    error = RuntimeError("plan observer")
+    state = {"raised": False}
+
+    def handler(event: PostEvaluationEvent) -> None:
+        if event.ctx.step == 1 and not state["raised"]:
+            state["raised"] = True
+            raise error
+
+    runtime.callbacks.register(PostEvaluationEvent, handler)
+
+    failures = _drive(runtime)
+
+    assert [str(failure) for failure in failures] == ["plan observer"]
+    generation_end = [
+        event.ctx.step for event in log if isinstance(event, GenerationEndEvent)
+    ]
+    assert generation_end == [2, 3]
+    assert runtime.step() is StepStatus.FINISHED
+
+
+def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
+    runtime = _make(BoundedStrategy(stop_at=3))
+    error = RuntimeError("generation observer")
+    _raise_once(runtime, GenerationEndEvent, error)
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(RuntimeError) as info:
+        runtime.step()
+
+    assert info.value is error
+    assert runtime.step() is StepStatus.ADVANCED
+
+
+def test_a_plan_event_keeps_all_proposal_candidates() -> None:
+    class SupersetStrategy(Strategy):
+        def _propose(
+            self, population: Any, archive: Any, progress: Any, limit: int | None
+        ) -> Proposal:
+            proposal = super()._propose(population, archive, progress, limit)
+            ids = proposal.candidates.get_array("id")[:2]
+            return Proposal(
+                candidates=proposal.candidates,
+                plan=EvaluationPlan.of(ids),
+            )
+
+    runtime = _make(SupersetStrategy(n=4))
+    plans: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+    assert _settle(runtime) is StepStatus.ADVANCED
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    (plan,) = plans
+    assert plan.candidate_ids.tolist() == [4, 5, 6, 7]
+    assert len(plan.offspring) == 4
+
+
+def test_terminal_publication_writes_are_never_applied() -> None:
+    node = BoundedStrategy(stop_at=1)
+    runtime = _make(node)
+
+    def handler(event: RunEndEvent) -> None:
+        node.target.value = 7
+
+    runtime.callbacks.register(RunEndEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+    assert runtime.step() is StepStatus.FINISHED
+    assert runtime.step() is StepStatus.FINISHED
+
+    assert node.target.value == 0
+    assert len(runtime.held_writes) == 1
+
+    runtime.close()
+
+    assert node.target.value == 0
+    assert runtime.held_writes == ()
+
+
+def test_a_generation_start_write_waits_for_the_next_commit() -> None:
+    node = BoundedStrategy(stop_at=3)
+    runtime = _make(node)
+
+    def handler(event: GenerationStartEvent) -> None:
+        if event.ctx.step == 0:
+            node.target.value = 9
+
+    runtime.callbacks.register(GenerationStartEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
+    assert runtime.step() is StepStatus.ADVANCED
+
+    assert node.target.value == 0
+    assert len(runtime.held_writes) == 1
+
+    assert runtime.step() is StepStatus.ADVANCED
+    assert node.target.value == 9
+
+
+def test_remaining_handlers_run_after_a_close_in_the_same_dispatch() -> None:
+    runtime = _make()
+    calls: list[str] = []
+
+    def first(event: RunStartEvent) -> None:
+        calls.append("first")
+        runtime.close()
+
+    def second(event: RunStartEvent) -> None:
+        calls.append("second")
+
+    runtime.callbacks.register(RunStartEvent, first)
+    runtime.callbacks.register(RunStartEvent, second)
+
+    with pytest.raises(ConfigurationError):
+        runtime.step()
+
+    assert calls == ["first", "second"]
+    assert runtime.closed is True
+
+
+def test_attribute_arrays_pass_the_base_chain_check() -> None:
+    runtime = _make()
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        view = event.ctx.population
+        _assert_unwritable_chain(view.f)
+        _assert_unwritable_chain(view.x)
+        _assert_unwritable_chain(view.candidate_ids)
+        _assert_unwritable_chain(event.ctx.pareto_archive.direction)
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    runtime.step()
+
+
+def test_global_random_states_are_unchanged() -> None:
+    import pickle
+    import random
+
+    before = pickle.dumps(
+        (random.getstate(), np.random.get_state())  # noqa: NPY002
+    )
+
+    runtime = _make(BoundedStrategy(stop_at=2))
+    for event_type in _LIFECYCLE:
+        _record(runtime, event_type, [])
+    assert _drive(runtime) == []
+
+    failed_node = BoundedStrategy(stop_at=2)
+    failed_node.fail_apply_on = {2: RuntimeError("retry")}
+    failed = _make(failed_node)
+    for event_type in _LIFECYCLE:
+        _record(failed, event_type, [])
+    assert _drive(failed) == [failed_node.fail_apply_on[2]]
+
+    after = pickle.dumps(
+        (random.getstate(), np.random.get_state())  # noqa: NPY002
+    )
+    assert after == before
+
+
+def test_a_public_fatal_ledger_reentry_is_refused() -> None:
+    seen: list[str] = []
+    holder: list[_Runtime] = []
+
+    class SubmitFailFatalEvaluator(ScriptedEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.cancels = 0
+
+        def supports_batch_rollback(self) -> bool:
+            return True
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            if len(self.submitted) == 2:
+                raise RuntimeError("submit failed")
+            return super().submit(request, problem)
+
+        def cancel(self, handle: Any) -> bool:
+            self.cancels += 1
+            if self.cancels == 1:
+                return False
+            assert holder[0].ledger.fatal is True
+            try:
+                holder[0].step()
+            except ConfigurationError as error:
+                seen.append(error.code)
+            return True
+
+        def detach(self, handle: Any) -> bool:
+            return False
+
+    runtime = _make(Strategy(n=6), evaluator=SubmitFailFatalEvaluator(), max_pending=3)
+    holder.append(runtime)
+    with pytest.raises(EvaluationFatalError):
+        runtime.step()
+
+    assert seen == ["runtime_reentered"]
+
+
+def _assert_callable_does_not_expose_collection(
+    callable_value: Any, targets: tuple[Any, ...]
+) -> None:
+    import weakref
+
+    def check_value(value: Any) -> None:
+        assert value not in targets
+        if isinstance(value, weakref.ReferenceType):
+            assert value() not in targets
+
+    check_value(getattr(callable_value, "__self__", None))
+    check_value(getattr(callable_value, "__func__", None))
+    check_value(getattr(callable_value, "__wrapped__", None))
+    for cell in getattr(callable_value, "__closure__", None) or ():
+        check_value(cell.cell_contents)
+        check_value(getattr(cell.cell_contents, "__self__", None))
+    for value in getattr(callable_value, "__defaults__", None) or ():
+        check_value(value)
+    for value in (getattr(callable_value, "__kwdefaults__", None) or {}).values():
+        check_value(value)
+
+
+def test_callable_members_do_not_expose_the_collection() -> None:
+    runtime = _make()
+
+    def handler(event: PostEvaluationRequestEvent) -> None:
+        view = event.ctx.population
+        targets = (runtime.population, runtime.archive, runtime.pareto_archive)
+        for member in (view.get_array, view.extract, view.__len__):
+            _assert_callable_does_not_expose_collection(member, targets)
+            assert getattr(member, "__closure__", None) is None
+            assert getattr(member, "__wrapped__", None) is None
+        assert view.extract.__defaults__ is None
+        assert view.get_array.__defaults__ is None
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, handler)
+    runtime.step()
+
+
+def test_borrow_array_object_dtype_returns_an_independent_copy() -> None:
+    value = np.array(["a", object(), None], dtype=object)
+
+    borrowed = borrow_array(value)
+
+    assert borrowed.dtype == object
+    assert borrowed.flags.writeable is False
+    assert not np.shares_memory(borrowed, value)
+    borrowed.setflags(write=True)
+    borrowed[0] = "changed"
+    assert value[0] == "a"
+
+
+def test_a_timeout_after_a_partial_result_reports_only_result_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 1), ("silent", 0), ("silent", 0)]
+    runtime = _make(Strategy(n=4), evaluator=evaluator, timeout=0.0001)
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+
+    status = None
+    for _ in range(20):
+        status = runtime.step()
+        if status is not StepStatus.WAITING:
+            break
+        time.sleep(0.002)
+
+    assert status is StepStatus.ADVANCED
+    assert seen[-1].status is EvaluationStatus.CANCELLED
+    assert seen[-1].size == 1
+
+
+def test_no_earlier_step_plan_survives_a_publication() -> None:
+    class NoCancelEvaluator(ScriptedEvaluator):
+        def cancel(self, handle: Any) -> bool:
+            return False
+
+        def detach(self, handle: Any) -> bool:
+            return False
+
+    evaluator = NoCancelEvaluator()
+    evaluator.default_script = [("partial", 2), ("silent", 0), ("complete", 0)]
+    node = Strategy(n=4, completion="partial_allowed", vary=True)
+    node.fail_apply_on[1] = RuntimeError("trial")
+    runtime = _make(node, evaluator, seed=73, failed_trial_results="reproducible")
+    seen: list[int] = []
+    runtime.callbacks.register(
+        PostEvaluationRequestEvent,
+        lambda event: seen.append(int(event.request_id)),
+    )
+
+    with pytest.raises(RuntimeError):
+        runtime.step()
+    assert _settle(runtime) is StepStatus.ADVANCED
+
+    assert all(plan.step >= runtime.step_index for plan in runtime.plans)
+    assert runtime.ledger.rewind() == []
+
+    assert runtime.step() is StepStatus.ADVANCED
+
+    assert all(plan.step >= runtime.step_index for plan in runtime.plans)
+    assert runtime.ledger.rewind() == []
+    assert seen

@@ -61,13 +61,16 @@ import inspect
 import keyword
 import types
 import weakref
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from types import MappingProxyType
 from typing import Any, Final, TypeVar, cast
 
 import saealib.component.base as _base
 import saealib.diagnostics as _diagnostics
 from saealib.component.base import Component, _HandlerDeclaration, _role_context
+from saealib.component.bindings import _RESTORING, _binding_of
 from saealib.component.config import (
     _CONSTRUCTION_KEY,
     _class_namespace,
@@ -98,6 +101,10 @@ _VARIADIC_KINDS: Final = (
 
 _F = TypeVar("_F", bound=Callable[..., Any])
 _C = TypeVar("_C", bound=Component)
+
+_RUNTIME_CALL: Final[ContextVar[tuple[int, ...]]] = ContextVar(
+    "saealib_runtime_set_params", default=()
+)
 
 
 class _SimpleDeclaration:
@@ -630,14 +637,46 @@ def _handler_calls(
     return calls
 
 
+@contextmanager
+def _runtime_set_params(component: Component) -> Iterator[None]:
+    """Mark one ``set_params`` call the runtime itself makes on ``component``.
+
+    The mark lives in the context and names the component, so an override of
+    ``set_params`` that reaches the base implementation through ``super()``
+    sees it as well, while a call the handler makes to another component is
+    still captured by the run.
+    """
+    token = _RUNTIME_CALL.set((*_RUNTIME_CALL.get(), id(component)))
+    try:
+        yield
+    finally:
+        _RUNTIME_CALL.reset(token)
+
+
 def _set_parameters(component: Component, changes: Mapping[str, Any]) -> None:
     """Validate one ``set_params`` call, apply it, and publish the new record.
 
     The construction record copies the passed values before the first write.
     Each handler receives a name the call passed as that value, and a name the
     call left out as the value the attribute holds immediately before that
-    handler runs.
+    handler runs.  A run that bound the component may capture the call before
+    anything is validated, and checks the call between its setters and handlers.
     """
+    binding = _binding_of(component)
+    if (
+        binding is not None
+        and binding.on_set_params is not None
+        and id(component) not in _RUNTIME_CALL.get()
+        and binding.on_set_params(component, changes)
+    ):
+        return
+    check = None if binding is None else binding.on_set_params_check
+
+    def checked() -> None:
+        """Check the call between its call-outs, unless a rollback restores."""
+        if check is not None and not _RESTORING.get():
+            check()
+
     cls = type(component)
     effective = _effective_declarations(cls)
     listed = tuple(changes)
@@ -649,17 +688,25 @@ def _set_parameters(component: Component, changes: Mapping[str, Any]) -> None:
         )
     record = _snapshot_construction(component, changes)
     with _role_context(component):
+        checked()
         for name in effective:
             declaration = effective[name][1]
             if isinstance(declaration, _SimpleDeclaration) and name in changes:
+                checked()
                 setattr(component, name, changes[name])
+                checked()
         for declared_in, declaration in _handler_calls(cls, effective, changes):
             function = _handler_function(declared_in, declaration)
-            arguments = {
-                name: changes[name] if name in changes else getattr(component, name)
-                for name in declaration.names
-            }
+            arguments: dict[str, Any] = {}
+            for name in declaration.names:
+                if name in changes:
+                    arguments[name] = changes[name]
+                    continue
+                arguments[name] = getattr(component, name)
+                checked()
+            checked()
             function(component, **arguments)
+            checked()
     if record is not None:
         _publish_construction(component, record)
 

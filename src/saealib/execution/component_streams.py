@@ -18,9 +18,9 @@ Both are internal to the runtime.
 from __future__ import annotations
 
 import gc
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -95,6 +95,9 @@ def _bind_tree(
     at: Position = Position.root(),
     positions: Iterable[Position] | None = None,
     on_external_write: Callable[[_ExternalWrite], None] | None = None,
+    notify_previous: bool = True,
+    on_set_params: Callable[[Component, Mapping[str, Any]], bool] | None = None,
+    on_set_params_check: Callable[[], None] | None = None,
 ) -> None:
     """Bind components of ``tree`` to the stream of their absolute position.
 
@@ -118,6 +121,15 @@ def _bind_tree(
         when omitted.
     on_external_write : callable, optional
         Notifier of external writes, as accepted by `_BindingStore.bind`.
+    notify_previous : bool, optional
+        Whether the notifier is handed the value a write replaces, as accepted
+        by `_BindingStore.bind`.
+    on_set_params : callable, optional
+        Capture hook of ``Component.set_params``, as accepted by
+        `_BindingStore.bind`.
+    on_set_params_check : callable, optional
+        Check hook of ``Component.set_params``, as accepted by
+        `_BindingStore.bind`.
 
     Raises
     ------
@@ -167,6 +179,9 @@ def _bind_tree(
                 rng=generator,
                 problem=problem,
                 on_external_write=on_external_write,
+                notify_previous=notify_previous,
+                on_set_params=on_set_params,
+                on_set_params_check=on_set_params_check,
             )
     finally:
         if collecting:

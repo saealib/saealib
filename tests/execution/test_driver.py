@@ -121,6 +121,7 @@ class Drawer(CandidateSource):
         candidates.update_array("x", np.asarray(genomes.array, dtype=float))
 
 
+@runtime_parameters("refuse")
 class CountedDrawer(CandidateSource):
     """Draw one number from the bound stream and count the calls."""
 
@@ -136,6 +137,7 @@ class CountedDrawer(CandidateSource):
         self.draws.append(float(self.rng.normal()))
 
 
+@runtime_parameters("value")
 class Recorder(Component):
     """Record the values external writes assign to ``value``."""
 
@@ -184,6 +186,7 @@ def _keep(population: Population, source: Population, rows: Any) -> None:
         )
 
 
+@runtime_parameters("marker", "write_target", "n", "plan_factory")
 class Strategy(OptimizationStrategy):
     """A small generational node over the problem's vector space."""
 
@@ -839,6 +842,7 @@ def test_a_child_failure_rolls_back_the_trial() -> None:
         runtime.close()
 
 
+@runtime_parameters("refuse")
 class DuplicatingNode(Strategy):
     """Propose a population whose assigned IDs repeat next to an open row."""
 
@@ -1566,7 +1570,7 @@ def test_an_external_write_applies_at_once_when_no_trial_is_open() -> None:
         runtime.close()
 
 
-def test_writes_from_a_role_are_held_and_applied_in_order_at_the_commit_point() -> None:
+def test_held_writes_apply_once_per_component_and_name_at_the_commit() -> None:
     first = Recorder()
     second = Recorder()
     node = Strategy(target=first)
@@ -1579,12 +1583,12 @@ def test_writes_from_a_role_are_held_and_applied_in_order_at_the_commit_point() 
         assert second.log == []
         assert len(runtime.held_writes) == 3
         assert runtime.step() is StepStatus.ADVANCED
-        assert first.log == [1, 2]
+        assert first.log == [2]
         assert second.log == [3]
         assert len(runtime.held_writes) == 3
         node.write_target = False
         assert runtime.step() is StepStatus.ADVANCED
-        assert first.log == [1, 2, 1, 2]
+        assert first.log == [2, 2]
         assert second.log == [3, 3]
         assert not runtime.held_writes
     finally:
@@ -1605,12 +1609,12 @@ def test_held_writes_survive_a_rollback() -> None:
         assert first.log == []
         assert len(runtime.held_writes) == 3
         assert runtime.step() is StepStatus.ADVANCED
-        assert first.log == [1, 2]
+        assert first.log == [2]
         assert second.log == [3]
         assert len(runtime.held_writes) == 3
         node.write_target = False
         assert runtime.step() is StepStatus.ADVANCED
-        assert first.log == [1, 2, 1, 2]
+        assert first.log == [2, 2]
         assert second.log == [3, 3]
         assert not runtime.held_writes
     finally:
@@ -1706,7 +1710,7 @@ def test_charges_are_equal_in_both_failure_modes() -> None:
     assert charges[0] == charges[1]
 
 
-def test_a_commit_point_failure_drops_the_write_and_runs_no_trial() -> None:
+def test_a_failing_commit_point_drops_every_pending_write_and_runs_no_trial() -> None:
     first = Recorder(refuse=1)
     second = Recorder()
     node = Strategy(target=first)
@@ -1720,13 +1724,11 @@ def test_a_commit_point_failure_drops_the_write_and_runs_no_trial() -> None:
             runtime.step()
         assert len(node.calls) == calls
         assert runtime.step_index == 1
-        assert first.log == []
-        assert len(runtime.held_writes) == 2
+        assert (first.value, second.value) == (0, 0)
+        assert not runtime.held_writes
         node.write_target = False
         assert runtime.step() is StepStatus.ADVANCED
-        assert first.log == [2]
-        assert second.log == [3]
-        assert not runtime.held_writes
+        assert (first.value, second.value) == (0, 0)
     finally:
         runtime.close()
 
@@ -1800,6 +1802,7 @@ def test_the_boundary_delivers_a_successful_call() -> None:
 # ------------------------------------------------ states and failed attempts
 
 
+@runtime_parameters("refuse")
 class AmountNode(Strategy):
     """Write a property whose setter changes a second attribute."""
 
@@ -2895,6 +2898,7 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
         runtime.close()
 
 
+@runtime_parameters("refuse")
 class CrossWriter(Strategy):
     """Write a property whose setter changes another bound component."""
 
@@ -3695,6 +3699,7 @@ def test_a_cancelled_released_record_ends_budget_exhausted_without_rows() -> Non
         runtime.close()
 
 
+@runtime_parameters("runtime")
 class ClosingNode(Strategy):
     """Close the runtime from inside the role the runtime is calling."""
 
@@ -3772,6 +3777,7 @@ def test_closing_from_apply_results_publishes_nothing() -> None:
 
 
 def test_closing_from_the_commit_point_stops_the_remaining_writes() -> None:
+    @runtime_parameters("runtime")
     class ClosingRecorder(Recorder):
         def __init__(self) -> None:
             super().__init__()

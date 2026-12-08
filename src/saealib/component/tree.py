@@ -353,6 +353,8 @@ def _holds_component(value: object, seen: set[int]) -> bool:
         return _storage_holds_component(value, seen)
     if _mro_has(mro, (np.ndarray,)):
         return _array_holds_component(value, seen)
+    if _mro_has(mro, (np.void,)):
+        return _array_holds_component(np.asarray(value), seen)
     if _is_container_type(value_type):
         return _storage_holds_component(value, seen)
     return False

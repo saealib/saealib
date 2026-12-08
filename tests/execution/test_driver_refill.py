@@ -17,6 +17,7 @@ from saealib.component import (
     RoleMethod,
     register_role,
 )
+from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
@@ -102,6 +103,7 @@ class Drawer(Generator):
         candidates.update_array("x", np.asarray(genomes.array, dtype=float))
 
 
+@runtime_parameters("value")
 class Recorder(Component):
     """Record the values external writes assign to ``value``."""
 
@@ -132,6 +134,7 @@ def _replicated_plan(ids: np.ndarray, *, replicates: int = 2) -> EvaluationPlan:
     )
 
 
+@runtime_parameters("fail_on_propose", "fail_on_apply", "stop_on_apply")
 class Node(OptimizationStrategy):
     """A small node that draws one candidate batch per step."""
 

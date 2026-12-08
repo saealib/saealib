@@ -489,6 +489,17 @@ class DiagnosticBag:
 
 
 DIAGNOSTIC_CODES.register(
+    "parameter_group_incomplete",
+    VocabularyDescriptor(
+        name="parameter_group_incomplete",
+        description=(
+            "A parameter change named some but not all of the names one "
+            "runtime parameter handler declares, so the handler saw a "
+            "combination the caller did not intend."
+        ),
+    ),
+)
+DIAGNOSTIC_CODES.register(
     "missing_genome_codec",
     VocabularyDescriptor(
         name="missing_genome_codec",

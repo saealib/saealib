@@ -2030,3 +2030,64 @@ def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -
     np.testing.assert_array_equal(event.offspring.get_array("f"), delivered[-1])
     kept[-1].update_array("f", np.full_like(np.asarray(kept[-1].get_array("f")), 7.0))
     np.testing.assert_array_equal(event.offspring.get_array("f"), delivered[-1])
+
+
+def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> None:
+    delivered: list[Any] = []
+
+    class Overwriting(Strategy):
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, progress: Any
+        ) -> Any:
+            outcome = super().apply_results(
+                results, population, archive, progress=progress
+            )
+            candidates = results.candidates
+            values = np.asarray(candidates.get_array("f"))
+            delivered.append(values[: len(candidates)].copy())
+            candidates.update_array("f", np.full_like(values, -1.0))
+            return outcome
+
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 2), ("silent", 0), ("complete", 0)]
+    runtime = _make(Overwriting(n=4, completion="partial_allowed"), evaluator)
+    events: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(PostEvaluationEvent, events.append)
+    for _ in range(40):
+        if runtime.step() is StepStatus.ADVANCED and runtime.step_index == 2:
+            break
+
+    archive = runtime.archive
+    rows = {
+        int(key): row for row, key in enumerate(archive.get_array("id")[: len(archive)])
+    }
+    event = events[0]
+    expected = archive.get_array("f")[
+        [rows[int(key)] for key in event.offspring.get_array("id")]
+    ]
+    np.testing.assert_array_equal(event.offspring.get_array("f"), expected)
+    assert np.isfinite(event.offspring.get_array("f")).all()
+
+
+def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
+    events: list[PostEvaluationEvent] = []
+    holder: list[_Runtime] = []
+
+    class Registering(Strategy):
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, progress: Any
+        ) -> Any:
+            callbacks = holder[0].callbacks
+            if progress.step >= 1 and not callbacks.handlers.get(PostEvaluationEvent):
+                callbacks.register(PostEvaluationEvent, events.append)
+            return super().apply_results(
+                results, population, archive, progress=progress
+            )
+
+    runtime = _make(Registering(n=2))
+    holder.append(runtime)
+    runtime.step()
+    runtime.step()
+
+    assert events
+    assert np.isfinite(events[0].offspring.get_array("f")).all()

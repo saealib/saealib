@@ -1379,8 +1379,7 @@ class _Runtime:
         results = self._plan_results(trial, entry, written, cursor.rows, final)
         trial.arrived = set(written)
         self._refresh_plan_views()
-        if final:
-            self._keep_delivered_values(trial, entry)
+        self._keep_delivered_values(trial, entry, written)
         outcome = self._apply(trial, results)
         if final:
             trial.finished.add(entry.key)
@@ -1619,25 +1618,54 @@ class _Runtime:
         cursor.rows |= written
         results = self._plan_results(trial, entry, written, cursor.rows)
         trial.arrived = set(written)
-        self._keep_delivered_values(trial, entry)
+        self._keep_delivered_values(trial, entry, written)
         outcome = self._apply(trial, results)
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
         if outcome is not None:
             trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
 
-    def _keep_delivered_values(self, trial: _Trial, entry: _Plan) -> None:
-        """Copy the values a final delivery wrote, for the plan event.
+    def _keep_delivered_values(
+        self, trial: _Trial, entry: _Plan, written: set[int]
+    ) -> None:
+        """Copy the values each delivery wrote, for the plan event.
 
-        The copy is taken before ``apply_results`` sees the working
-        population, so what the strategy writes there never reaches the event.
+        The first delivery copies the working population; a later one copies
+        only the rows of the candidates it wrote.  Every copy is taken before
+        ``apply_results`` sees the working population, so what the strategy
+        writes there never reaches the event.
         """
         if not self._has_handlers(PostEvaluationEvent):
             return
         working = trial.populations.get(entry.key)
         if working is None:
             return
-        trial.delivered_values[entry.key] = working.extract(np.arange(len(working)))
+        kept = trial.delivered_values.get(entry.key)
+        if kept is None or len(kept) != len(working):
+            trial.delivered_values[entry.key] = working.extract(np.arange(len(working)))
+            return
+        ids = np.asarray(working.get_array("id")[: len(working)], dtype=np.int64)
+        rows = np.flatnonzero(np.isin(ids, np.fromiter(written, dtype=np.int64)))
+        if not len(rows):
+            return
+        kept.update_rows(
+            rows,
+            {key: np.asarray(column)[rows] for key, column in working.columns.items()},
+        )
+
+    def _event_values(self, trial: _Trial, entry: _Plan) -> Population | None:
+        """Return the delivered values a plan event reports.
+
+        A handler registered after the deliveries finds no copy; it reads a
+        copy of the working population as the strategy left it.
+        """
+        kept = trial.delivered_values.get(entry.key)
+        if kept is not None:
+            return kept
+        working = trial.populations.get(entry.key)
+        if working is None:
+            return None
+        return working.extract(np.arange(len(working)))
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
         """Deliver a proposal that has candidates but nothing to evaluate."""
@@ -2347,9 +2375,7 @@ class _Runtime:
             and not entry.ignored
             and own_final
         ):
-            plan = _plan_payload(
-                entry, own_final, trial.delivered_values.get(entry.key)
-            )
+            plan = _plan_payload(entry, own_final, self._event_values(trial, entry))
         return tuple(_request_payload(arrival) for arrival in final), plan
 
     def _refill_payloads(
@@ -2380,7 +2406,7 @@ class _Runtime:
             requests.extend(_request_payload(arrival) for arrival in final)
             if final and entry.plan.requests:
                 plans.append(
-                    _plan_payload(entry, final, trial.delivered_values.get(entry.key))
+                    _plan_payload(entry, final, self._event_values(trial, entry))
                 )
         return tuple(requests), tuple(plans)
 
@@ -3123,7 +3149,7 @@ def _plan_payload(
     """
     ticket = entry.ticket
     assert ticket is not None
-    offspring = entry.candidates if delivered is None else delivered
+    offspring = delivered if delivered is not None else entry.candidates
     candidate_ids = borrow_array(
         np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
     )

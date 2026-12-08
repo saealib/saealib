@@ -2875,3 +2875,30 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
         assert set(step_one["ids"]) <= set(archived)
     finally:
         runtime.close()
+
+
+def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
+    node = Node(n=1)
+    node.stop_on_apply = 2
+    late: list[int] = []
+
+    def condition(observation: Any) -> bool:
+        if len(node.applied) >= 2:
+            late.append(observation.step)
+        return False
+
+    class Staggered(PollEvaluator):
+        def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
+            handle = super().submit(request, problem)
+            self.waiting[int(request.request_id)] = 3 * len(self.submitted)
+            return handle
+
+    runtime = _make(node, Staggered(), max_pending=3, termination=condition)
+    try:
+        statuses = _step_until(runtime, StepStatus.FINISHED, cap=200)
+
+        assert statuses[-1] is StepStatus.FINISHED
+        assert runtime.finish_reason == "enough"
+        assert late == []
+    finally:
+        runtime.close()

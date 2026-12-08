@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from saealib.callback import GenerationStartEvent
 from saealib.component import Component, ParameterSpec, Role, RoleMethod, register_role
 from saealib.component.bindings import MISSING as DELETED
 from saealib.component.config import capture_configuration
@@ -4177,3 +4178,56 @@ def test_a_failed_rollback_during_close_reports_a_fixed_message_and_stays_fatal(
     assert raised.value.__cause__ is failure
     assert runtime.closed
     assert runtime.fatal
+
+
+def test_a_rejection_the_controllers_did_not_cause_does_not_call_them_again() -> None:
+    steps: list[int] = []
+
+    class Counting:
+        def decide(self, observation: Any) -> list[Any]:
+            steps.append(observation.step)
+            return []
+
+    runtime = _make()
+    runtime.add_controller(Counting())
+    starts: list[int] = []
+
+    def start(event: Any) -> None:
+        starts.append(event.ctx.step)
+        if len(starts) == 1:
+            runtime.request(SetParameter(runtime.position, "undeclared", 1))
+            raise RuntimeError("start handler failed")
+
+    runtime.callbacks.register(GenerationStartEvent, start)
+    assert runtime.step() is StepStatus.ADVANCED
+    with pytest.raises(RuntimeError, match="start handler failed"):
+        runtime.step()
+    assert steps == [0]
+
+    with pytest.raises(ReplacementRejectedError):
+        runtime.step()
+    assert runtime.step() is StepStatus.ADVANCED
+
+    assert steps == [0]
+
+
+def test_a_close_with_a_controller_failure_keeps_the_failure_as_the_cause() -> None:
+    failure = ValueError("controller failed")
+
+    class CloseAndFail:
+        def __init__(self, runtime: _Runtime) -> None:
+            self.runtime = runtime
+
+        def decide(self, observation: Any) -> list[Any]:
+            self.runtime.close()
+            raise failure
+
+    runtime = _make()
+    runtime.add_controller(CloseAndFail(runtime))
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(ConfigurationError) as raised:
+        runtime.step()
+
+    assert raised.value.code == "runtime_closed"
+    assert raised.value.__cause__ is failure

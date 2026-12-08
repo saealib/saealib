@@ -1977,3 +1977,26 @@ def test_no_earlier_step_plan_survives_a_publication() -> None:
     assert all(plan.step >= runtime.step_index for plan in runtime.plans)
     assert runtime.ledger.rewind() == []
     assert seen
+
+
+def test_plan_candidates_carry_the_delivered_values() -> None:
+    runtime = _make(Strategy(n=4))
+    seen: list[tuple[Any, Any]] = []
+
+    def handler(event: PostEvaluationEvent) -> None:
+        ids = event.offspring.get_array("id")
+        archive = event.ctx.archive
+        rows = {
+            int(key): row
+            for row, key in enumerate(archive.get_array("id")[: len(archive)])
+        }
+        expected = archive.get_array("f")[[rows[int(key)] for key in ids]]
+        seen.append((event.offspring.get_array("f").copy(), expected.copy()))
+
+    runtime.callbacks.register(PostEvaluationEvent, handler)
+    runtime.step()
+    runtime.step()
+
+    ((delivered, archived),) = seen
+    assert np.isfinite(delivered).all()
+    np.testing.assert_array_equal(delivered, archived)

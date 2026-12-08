@@ -764,7 +764,7 @@ class _Runtime:
             return self._poll_settling()
         step = self.step_index
         self._commit_point()
-        if step >= 1 and self._stop_holds():
+        if step >= 1 and self._proposals_allowed() and self._stop_holds():
             self._hold_stop_predicate()
         if step >= 1 and not self._proposals_allowed() and not self.refill:
             if self._attempt_records(step):
@@ -1650,8 +1650,6 @@ class _Runtime:
         entry = self._plan_of(trial)
         self._consume_pending(trial)
         self._check_close()
-        if trial.stop_reason is not None and self._stop_reason is None:
-            self._stop_reason = trial.stop_reason
         gen = self.gen
         decisions = self.decision_count
         if advance and trial.step >= 1 and entry is not None:
@@ -1675,6 +1673,8 @@ class _Runtime:
         if advance:
             self._release_step_records(trial, closing=False)
             self._check_close()
+        if trial.stop_reason is not None and self._stop_reason is None:
+            self._stop_reason = trial.stop_reason
         serial = max(self._consumed_serial, self.ledger.delivered_serial)
         self.ledger.publish(serial, step=step)
         if advance and entry is not None:
@@ -2324,7 +2324,7 @@ class _Runtime:
             and not entry.ignored
             and own_final
         ):
-            plan = _plan_payload(entry, own_final)
+            plan = _plan_payload(entry, own_final, trial.populations.get(entry.key))
         return tuple(_request_payload(arrival) for arrival in final), plan
 
     def _refill_payloads(
@@ -2354,7 +2354,9 @@ class _Runtime:
             )
             requests.extend(_request_payload(arrival) for arrival in final)
             if final and entry.plan.requests:
-                plans.append(_plan_payload(entry, final))
+                plans.append(
+                    _plan_payload(entry, final, trial.populations.get(entry.key))
+                )
         return tuple(requests), tuple(plans)
 
     def _dispatch_publication(
@@ -3086,17 +3088,21 @@ def _request_payload(arrival: _Arrival) -> tuple[Any, ...]:
     return (np.int64(arrival.request_id), block, len(block), arrival.block_status)
 
 
-def _plan_payload(entry: _Plan, final: list[_Arrival]) -> tuple[Any, ...]:
-    """Return the plan event fields of one plan delivered final."""
+def _plan_payload(
+    entry: _Plan, final: list[_Arrival], delivered: Population | None
+) -> tuple[Any, ...]:
+    """Return the plan event fields of one plan delivered final.
+
+    The offspring are the candidates with the values the trial delivered.
+    """
     ticket = entry.ticket
     assert ticket is not None
+    offspring = entry.candidates if delivered is None else delivered
     candidate_ids = borrow_array(
-        np.asarray(
-            entry.candidates.get_array("id")[: len(entry.candidates)], dtype=np.int64
-        )
+        np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
     )
     return (
-        CollectionView(entry.candidates),
+        CollectionView(offspring),
         candidate_ids,
         np.int64(ticket.requests[0].request_id),
         _plan_status(final),

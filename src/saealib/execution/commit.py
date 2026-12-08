@@ -226,6 +226,7 @@ class _CommitPoint:
         self.changes: dict[tuple[Any, ...], _Capture] = {}
         self.unchanged: set[tuple[Any, ...]] = set()
         self.copies: list[tuple[Any, dict[str, Any]]] = []
+        self.decided = False
         self.streams: Any = None
         self.applied: list[Any] = []
         self.settable: dict[type, Any] = {}
@@ -263,6 +264,7 @@ class _CommitPoint:
                 self._take()
                 if runtime._controllers_due():
                     self.phase = _DECIDING
+                    self.decided = True
                     self._decide()
             else:
                 self.entries = list(entries)
@@ -620,7 +622,8 @@ class _CommitPoint:
                 failures.append(raised)
         if self.mode == _TRIAL:
             runtime._pending = []
-            runtime._controller_step = None
+            if self.decided:
+                runtime._controller_step = None
         else:
             del runtime._pending[self.watermark :]
         runtime.hooks.journal = None
@@ -635,7 +638,7 @@ class _CommitPoint:
                 raise closed from failures[0]
             runtime._raise_rollback_fatal(error, failures[0])
         if close:
-            raise _CloseRequestedError
+            raise error
         if type(error) is ConfigurationError:
             diagnostics = tuple(error.diagnostics)
             if self.group_diagnostic is not None:

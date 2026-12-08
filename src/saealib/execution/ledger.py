@@ -628,6 +628,7 @@ class _PlanTicket:
         step: int,
         owner: Position,
         plan_serial: int,
+        terminal_on_failure: bool = False,
     ) -> None:
         self.ticket_id = ticket_id
         self.step = step
@@ -638,6 +639,7 @@ class _PlanTicket:
         self.arrivals: list[_Arrival] = []
         self.cancelled = False
         self.released = False
+        self.terminal_on_failure = terminal_on_failure
 
     @property
     def settled(self) -> bool:
@@ -903,6 +905,7 @@ class _EvaluationLedger:
         step: int,
         hold: _BudgetHold | None = None,
         adopt: _Request | Iterable[_Request] | None = None,
+        terminal_on_failure: bool = False,
     ) -> _PlanTicket:
         """Issue *plan* and return its ticket.
 
@@ -927,6 +930,15 @@ class _EvaluationLedger:
         adopt : _Request or iterable of _Request or None, optional
             Existing records to move to the new ticket without submitting or
             charging them.
+        terminal_on_failure : bool, optional
+            Turn a ``submit`` exception of this ticket's requests, whether at
+            this issue or when a queued request is submitted by `poll`, into a
+            terminal failed arrival instead of an exception.  A
+            ``BudgetExhaustedError`` raised by the evaluator's ``submit`` is
+            such an exception, so it becomes a terminal failed arrival as well;
+            the ledger's own budget refusal is separate and does not depend on
+            this flag.  ``EvaluationFatalError`` and a non-``Exception``
+            ``BaseException`` are never turned into an arrival.
 
         Returns
         -------
@@ -973,6 +985,7 @@ class _EvaluationLedger:
             step=step,
             owner=owner,
             plan_serial=plan_serial,
+            terminal_on_failure=bool(terminal_on_failure),
         )
         self._next_ticket_id += 1
         self._tickets.append(ticket)
@@ -1345,6 +1358,7 @@ class _EvaluationLedger:
                     "key": [ticket.step, str(ticket.owner), ticket.plan_serial],
                     "released": bool(ticket.released),
                     "cancelled": bool(ticket.cancelled),
+                    "terminal_on_failure": bool(ticket.terminal_on_failure),
                 }
                 for ticket in self._tickets
             ],
@@ -1421,6 +1435,9 @@ class _EvaluationLedger:
                 )
                 ticket.released = bool(item["released"])
                 ticket.cancelled = bool(item["cancelled"])
+                ticket.terminal_on_failure = bool(
+                    item.get("terminal_on_failure", False)
+                )
             for item in state["records"]:
                 request = ledger._import_record(item)
                 ledger._records.append(request)
@@ -1714,6 +1731,8 @@ class _EvaluationLedger:
         record.owner = ticket.owner
         record.plan_serial = ticket.plan_serial
         ticket.requests.append(record)
+        if former.terminal_on_failure:
+            ticket.terminal_on_failure = True
         if record.state is _RequestState.WAITING:
             self._bind_waiting(record)
 
@@ -1782,8 +1801,20 @@ class _EvaluationLedger:
         except BaseException as exc:
             failed = wave[len(started)] if len(started) < len(wave) else None
             self._handle_submit_failure(exc, started, failed)
+            if self._terminal_submission(exc, failed):
+                return len(started)
             raise
         return len(started)
+
+    def _terminal_submission(self, exc: BaseException, failed: _Request | None) -> bool:
+        """Return whether a submit exception became a terminal arrival."""
+        if self._fatal is not None or not isinstance(exc, Exception):
+            return False
+        if isinstance(exc, EvaluationFatalError):
+            return False
+        if failed is None or failed.ticket is None:
+            return False
+        return bool(failed.ticket.terminal_on_failure)
 
     def _plan_wave(
         self,

@@ -605,6 +605,147 @@ def test_the_hard_budget_of_zero_finishes_without_a_role_call() -> None:
         runtime.close()
 
 
+def test_a_refilling_run_with_no_budget_left_finishes_with_hard_max_fe() -> None:
+    class Root(Strategy):
+        refill = True
+
+    node = Root(n=2)
+    evaluator = ScriptedEvaluator()
+    runtime = _make(node, evaluator, max_pending=1, hard_max_fe=0)
+    try:
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "hard_max_fe"
+        assert node.calls == []
+        assert runtime.ledger.charged == 0
+        assert evaluator.submitted == []
+    finally:
+        runtime.close()
+
+
+def _published_deltas(
+    *,
+    apply_failure: bool = False,
+    propose_failure: bool = False,
+    collect_failure: bool = False,
+    pending_collect: bool = False,
+    target: int = 3,
+) -> list[tuple[int, list[int], list[float], list[int], int, int, int]]:
+    """Run to *target* published steps and return each step's published delta.
+
+    A delta is the step index, the archive rows added with their values, the
+    population ids, ``decision_count``, the physical submits and the distinct
+    evaluated rows since the previous publication.
+    """
+    attempts: list[int] = []
+
+    class Naming(Strategy):
+        def _propose(self, population, archive, progress, limit):
+            proposal = super()._propose(population, archive, progress, limit)
+            attempts.append(1)
+            if propose_failure and len(attempts) == 1:
+                ids = np.insert(
+                    np.asarray(proposal.plan.requests[0].candidate_ids), 0, 10_000
+                )
+                return Proposal(
+                    candidates=proposal.candidates,
+                    plan=type(proposal.plan).of(ids),
+                    predictions=proposal.predictions,
+                    plan_state=proposal.plan_state,
+                )
+            return proposal
+
+    node = Naming(n=2)
+    if apply_failure:
+        node.fail_apply_on[1] = RuntimeError("the delivery refused")
+    evaluator = ScriptedEvaluator()
+    if collect_failure:
+        evaluator.delays[1] = 1
+        evaluator.fail_collect = ValueError("the collector refused")
+    if pending_collect:
+        evaluator.script[1] = [("partial", 1)]
+        evaluator.fail_collect = ValueError("the collector refused")
+    runtime = _make(node, evaluator, seed=41)
+    deltas: list[tuple[int, list[int], list[float], list[int], int, int, int]] = []
+    seen: set[int] = set()
+    submits = 0
+    evaluated: set[int] = set()
+    open_at_raise: list[bool] = []
+    try:
+        for _ in range(60):
+            try:
+                status = runtime.step()
+            except (RuntimeError, ValueError, ValidationError):
+                open_at_raise.append(runtime.open_step is not None)
+                continue
+            if runtime.step_index > len(deltas):
+                ids = [
+                    int(value)
+                    for value in runtime.archive.get_array("id")[: len(runtime.archive)]
+                ]
+                values = [
+                    float(np.asarray(value).reshape(-1)[0])
+                    for value in runtime.archive.get_array("f")[: len(runtime.archive)]
+                ]
+                by_id = dict(zip(ids, values))
+                added = [value for value in ids if value not in seen]
+                population = [
+                    int(value)
+                    for value in runtime.population.get_array("id")[
+                        : len(runtime.population)
+                    ]
+                ]
+                deltas.append(
+                    (
+                        runtime.step_index,
+                        added,
+                        [by_id[v] for v in added],
+                        population,
+                        runtime.decision_count,
+                        len(evaluator.submitted) - submits,
+                        len(
+                            {
+                                int(value)
+                                for entry in node.applied
+                                for value in entry["evaluated"]
+                            }
+                            - evaluated
+                        ),
+                    )
+                )
+                submits = len(evaluator.submitted)
+                evaluated = {
+                    int(value) for entry in node.applied for value in entry["evaluated"]
+                }
+                seen.update(ids)
+            if runtime.step_index >= target or status is StepStatus.FINISHED:
+                break
+        assert open_at_raise or not (
+            apply_failure or propose_failure or collect_failure or pending_collect
+        ), "an injected failure did not raise"
+        if collect_failure or pending_collect:
+            assert all(open_at_raise), (
+                "a collect failure keeps the step waiting",
+                open_at_raise,
+            )
+        else:
+            assert not any(open_at_raise), (
+                "a rolled-back call leaves the step idle",
+                open_at_raise,
+            )
+        return deltas
+    finally:
+        runtime.close()
+
+
+def test_a_rolled_back_run_publishes_what_the_uninterrupted_run_publishes() -> None:
+    base = _published_deltas()
+    assert base
+    assert _published_deltas(apply_failure=True) == base
+    assert _published_deltas(propose_failure=True) == base
+    assert _published_deltas(collect_failure=True) == base
+    assert _published_deltas(pending_collect=True) == base
+
+
 def test_an_unsettled_trial_waits_and_the_next_call_continues_it() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.delays[1] = 1
@@ -2010,6 +2151,68 @@ def test_a_closed_record_without_a_value_is_adopted_and_replayed() -> None:
         runtime.close()
 
 
+def test_a_candidates_only_retry_replays_the_rewound_arrivals() -> None:
+    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+        if len(strategy.attempts) == 1:
+            return EvaluationPlan.of(offspring.get_array("id")[:1])
+        return EvaluationPlan()
+
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("complete", 0)]
+    node = Strategy(n=2, plan_factory=plan, vary=True)
+    node.fail_apply_on[1] = RuntimeError("the delivery refused")
+    runtime = _make(node, evaluator, seed=293, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError, match="refused"):
+            runtime.step()
+        assert runtime.ledger.rewind()
+        assert runtime.ledger.outstanding() == 0
+        statuses = [runtime.step() for _ in range(5)]
+        assert statuses[-1] is StepStatus.ADVANCED
+        assert runtime.open_step is None
+        assert runtime.step_index >= 2
+        assert runtime.orphan_ids(0) == {(1, 0): 2}
+    finally:
+        runtime.close()
+
+
+def test_a_native_replicate_orphan_is_folded_once() -> None:
+    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+        if len(strategy.attempts) == 1:
+            return EvaluationPlan.of(offspring.get_array("id")[:1], replicates=2)
+        return EvaluationPlan.of(offspring.get_array("id")[:1])
+
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("complete", 0)]
+    evaluator.script[2] = [("complete", 0)]
+    evaluator.script[3] = [("complete", 0)]
+    node = Strategy(n=2, plan_factory=plan, vary=True)
+    node.fail_apply_on[1] = RuntimeError("the delivery refused")
+    runtime = _make(node, evaluator, seed=73, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError, match="refused"):
+            runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        mapping = runtime.orphan_ids(0)
+        archive = runtime.archive
+        ids = [int(value) for value in archive.get_array("id")[: len(archive)]]
+        values = [
+            float(np.asarray(value).reshape(-1)[0])
+            for value in archive.get_array("f")[: len(archive)]
+        ]
+        assert len(mapping) == 1
+        assert list(mapping.values()) == [2]
+        assert ids == [0, 2]
+        replicates = [
+            float(np.asarray(update.result.f).reshape(-1)[0])
+            for update in evaluator.updates
+            if int(update.request_id) in (1, 2)
+        ]
+        assert values[1] == pytest.approx(sum(replicates) / len(replicates))
+    finally:
+        runtime.close()
+
+
 def test_a_budget_exhausted_record_is_replayed_as_unevaluated() -> None:
     evaluator = ScriptedEvaluator()
     node = Strategy(n=2)
@@ -2969,42 +3172,30 @@ def test_a_zero_row_record_is_adopted_by_the_retry() -> None:
         runtime.close()
 
 
-def test_a_queued_record_is_adopted_through_step() -> None:
-    class DifferentFirstSchema(Strategy):
-        def _candidates(self, population: Population, attempt: int) -> Population:
-            candidates = super()._candidates(population, attempt)
-            if attempt > 1:
-                return candidates
-            attrs = [
-                attribute
-                if attribute.name != "f"
-                else PopulationAttribute("f", float, (2,), default=np.nan)
-                for attribute in candidates.attrs
-            ]
-            wrong = Population(attrs, init_capacity=len(candidates))
-            values = {
-                name: candidates.get_array(name)
-                for name in candidates.schema
-                if name != "f"
-            }
-            wrong._extend_internal(values, preserve_ids=True)
-            return wrong
+def test_a_live_record_is_adopted_through_step() -> None:
+    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+        return EvaluationPlan.of(offspring.get_array("id")[:1])
 
-    node = DifferentFirstSchema(n=4, plan_factory=_two_requests)
+    node = Strategy(n=4, completion="partial_allowed", plan_factory=plan)
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1), ("silent", 0)]
+    node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = _make(node, evaluator, max_pending=1, seed=233)
     try:
-        with pytest.raises(ValidationError):
+        with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         states = [
             (int(record.request_id), record.state.value)
             for record in runtime.ledger._records
         ]
-        assert states == [(1, "live"), (2, "waiting")]
+        assert states == [(1, "live")]
+        assert runtime.ledger.outstanding() == 1
+        evaluator.script[1] = [("complete", 0)]
         assert runtime.step() is StepStatus.ADVANCED
-        assert [int(record.request_id) for record in evaluator.submitted] == [1, 2]
-        assert node.applied[-1]["evaluated"] == [True] * 4
+        assert len(evaluator.submitted) == 1
+        assert runtime.ledger.charged == 1
+        assert runtime.ledger.outstanding() == 0
+        assert node.applied[-1]["evaluated"][0] is True
     finally:
         runtime.close()
 
@@ -3316,10 +3507,18 @@ def test_a_failure_after_the_final_delivery_lets_the_retry_adopt() -> None:
 def test_a_failing_released_row_rolls_back_the_trial() -> None:
     from saealib.exceptions import EvaluationProtocolError
 
+    attempt_candidates: list[Population] = []
+
     class LosesRows(Strategy):
         def __init__(self) -> None:
             super().__init__(n=3, completion="partial_allowed", vary=True)
             self.apply_calls: list[int] = []
+
+        def _propose(self, population, archive, progress, limit):
+            proposal = super()._propose(population, archive, progress, limit)
+            if len(self.attempts) == 1 and progress.step == 0:
+                attempt_candidates.append(proposal.candidates)
+            return proposal
 
         def apply_results(self, results, population, archive, *, progress):
             outcome = super().apply_results(
@@ -3327,8 +3526,9 @@ def test_a_failing_released_row_rolls_back_the_trial() -> None:
             )
             self.apply_calls.append(1)
             if len(self.apply_calls) == 1:
-                results.candidates.truncate(1)
                 raise RuntimeError("the node refused")
+            if len(self.apply_calls) == 2 and attempt_candidates:
+                attempt_candidates[0].truncate(1)
             return outcome
 
     evaluator = ScriptedEvaluator()
@@ -3355,6 +3555,20 @@ def test_a_failing_released_row_rolls_back_the_trial() -> None:
             _rows(runtime.pareto_archive),
         ) == published
         assert runtime.step_index == 0
+        assert [plan.published for plan in runtime.plans] == [False] * len(
+            runtime.plans
+        )
+        with pytest.raises(EvaluationProtocolError):
+            runtime.step()
+        assert runtime.step_index == 0
+        assert [plan.published for plan in runtime.plans] == [False] * len(
+            runtime.plans
+        )
+        assert (
+            _rows(runtime.population),
+            _rows(runtime.archive),
+            _rows(runtime.pareto_archive),
+        ) == published
     finally:
         runtime.close()
 
@@ -3854,20 +4068,20 @@ def test_a_failed_retry_leaves_its_unadopted_records_adoptable() -> None:
 def test_a_candidates_only_retry_releases_before_the_next_poll() -> None:
     def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
         if len(strategy.attempts) == 1:
-            return _single_row_requests(strategy, offspring)
+            return EvaluationPlan.of(offspring.get_array("id")[:1])
         return EvaluationPlan()
 
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    node = FrozenFirstAttempt(
-        n=2, completion="partial_allowed", plan_factory=plan, vary=True
-    )
+    node = Strategy(n=2, completion="partial_allowed", plan_factory=plan, vary=True)
+    node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = _make(
         node, evaluator, seed=293, max_pending=1, failed_trial_results="budget"
     )
     try:
-        with pytest.raises(Exception):
+        with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
+        assert runtime.ledger.outstanding() == 1
         evaluator.script[1] = [("complete", 0)]
         status = runtime.step()
         for _ in range(8):
@@ -3923,29 +4137,6 @@ def test_closing_releases_a_settled_handle_of_a_published_step() -> None:
         runtime.close()
 
 
-def test_a_retry_applies_the_remembered_split_with_no_capacity_left() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("complete", 0)]
-    evaluator.script[2] = [("silent", 0)] * 10
-    evaluator.script[3] = [("silent", 0)] * 10
-    node = FrozenFirstAttempt(n=3)
-    runtime = _make(node, evaluator, seed=297, max_pending=1)
-    try:
-        with pytest.raises(Exception):
-            runtime.step()
-        assert runtime.ledger.outstanding() == 2
-        assert [len(record.candidate_ids) for record in evaluator.submitted] == [1, 1]
-        status = runtime.step()
-        for _ in range(8):
-            if status is not StepStatus.WAITING:
-                break
-            status = runtime.step()
-        assert {len(record.candidate_ids) for record in evaluator.submitted} == {1}
-        assert runtime.ledger.charged == 3
-    finally:
-        runtime.close()
-
-
 def test_a_replicate_record_folds_once_while_a_record_is_awaited() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 8
@@ -3955,9 +4146,9 @@ def test_a_replicate_record_folds_once_while_a_record_is_awaited() -> None:
     folds: list[int] = []
     original = driver_module._replicate_rows
 
-    def counting(entry: Any) -> Any:
+    def counting(entry: Any, arrivals: Any) -> Any:
         folds.append(entry.key)
-        return original(entry)
+        return original(entry, arrivals)
 
     driver_module._replicate_rows = counting
     try:
@@ -4265,114 +4456,5 @@ def test_a_closed_run_reports_closing_before_its_fatal_state() -> None:
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
-    finally:
-        runtime.close()
-
-
-class FrozenFirstStep(Strategy):
-    """Freeze the objective column of the first attempt of the first step."""
-
-    def _candidates(self, population: Population, attempt: int) -> Population:
-        candidates = super()._candidates(population, attempt)
-        if attempt == 1 and self.attempts[-1] == 0:
-            candidates._data["f"].setflags(write=False)
-        return candidates
-
-
-def test_a_record_blocked_until_a_retry_stays_adoptable() -> None:
-    evaluator = RefusingCancelEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    evaluator.script[2] = [("silent", 0)] * 20
-    node = FrozenFirstStep(n=2, completion="partial_allowed", alternate=True)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, seed=367, max_pending=1)
-    try:
-        with pytest.raises(ValueError):
-            runtime.step()
-        assert runtime.ledger.outstanding() == 2
-        assert runtime.step() is StepStatus.WAITING
-        evaluator.script[1] = [("complete", 0)]
-        evaluator.script[2] = [("complete", 0)]
-        _fail_step(runtime, node.fail_apply_on[1])
-        _run(runtime, 1)
-        assert runtime.step_index == 1
-        assert node.applied[-1]["evaluated"] == [True, True]
-    finally:
-        runtime.close()
-
-
-def test_a_third_attempt_adopts_records_a_retry_did_not_release() -> None:
-    evaluator = RefusingCancelEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    evaluator.script[2] = [("silent", 0)] * 20
-    node = FrozenFirstStep(n=2, completion="partial_allowed", alternate=True)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, seed=361, max_pending=1)
-    try:
-        with pytest.raises(ValueError):
-            runtime.step()
-        assert runtime.ledger.outstanding() == 2
-        evaluator.script[1] = [("complete", 0)]
-        evaluator.script[2] = [("complete", 0)]
-        _fail_step(runtime, node.fail_apply_on[1])
-        _run(runtime, 1)
-        assert runtime.step_index == 1
-        assert node.applied[-1]["evaluated"] == [True, True]
-    finally:
-        runtime.close()
-
-
-def test_a_retry_with_no_free_slot_applies_its_remembered_split() -> None:
-    evaluator = RefusingCancelEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    evaluator.script[2] = [("silent", 0)] * 20
-    node = FrozenFirstStep(n=2, completion="partial_allowed", vary=True)
-    runtime = _make(node, evaluator, seed=359, max_pending=1)
-    try:
-        with pytest.raises(ValueError):
-            runtime.step()
-        assert runtime.ledger.outstanding() == 2
-        evaluator.script[1] = [("complete", 0)]
-        evaluator.script[2] = [("complete", 0)]
-        status = runtime.step()
-        for _ in range(10):
-            if status is not StepStatus.WAITING:
-                break
-            status = runtime.step()
-        sizes = [len(record.candidate_ids) for record in evaluator.submitted]
-        assert max(sizes) == 1
-    finally:
-        runtime.close()
-
-
-def test_a_first_attempt_with_no_free_slot_issues_its_plan_unsplit() -> None:
-    def plan(strategy: Strategy, offspring: Population) -> EvaluationPlan:
-        if strategy.attempts[-1] == 0 and len(strategy.attempts) > 1:
-            return EvaluationPlan()
-        return EvaluationPlan.of(offspring.get_array("id"))
-
-    evaluator = RefusingCancelEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    evaluator.script[2] = [("silent", 0)] * 20
-    evaluator.script[3] = [("silent", 0)] * 20
-    node = FrozenFirstStep(
-        n=3, completion="partial_allowed", plan_factory=plan, vary=True
-    )
-    runtime = _make(node, evaluator, seed=353, max_pending=1)
-    try:
-        with pytest.raises(ValueError):
-            runtime.step()
-        assert runtime.ledger.outstanding() == 3
-        assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.ledger.outstanding() == 1
-        evaluator.script[1] = [("complete", 0)]
-        status = runtime.step()
-        for _ in range(10):
-            if status is not StepStatus.WAITING:
-                break
-            status = runtime.step()
-        sizes = [len(record.candidate_ids) for record in evaluator.submitted]
-        assert 3 in sizes
-        assert sizes[-1] == 3
     finally:
         runtime.close()

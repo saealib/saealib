@@ -2000,3 +2000,33 @@ def test_plan_candidates_carry_the_delivered_values() -> None:
     ((delivered, archived),) = seen
     assert np.isfinite(delivered).all()
     np.testing.assert_array_equal(delivered, archived)
+
+
+def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -> None:
+    kept: list[Any] = []
+    delivered: list[Any] = []
+
+    class Overwriting(Strategy):
+        def apply_results(
+            self, results: Any, population: Any, archive: Any, *, progress: Any
+        ) -> Any:
+            outcome = super().apply_results(
+                results, population, archive, progress=progress
+            )
+            candidates = results.candidates
+            values = np.asarray(candidates.get_array("f"))
+            delivered.append(values[: len(candidates)].copy())
+            candidates.update_array("f", np.full_like(values, -1.0))
+            kept.append(candidates)
+            return outcome
+
+    runtime = _make(Overwriting(n=2))
+    events: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(PostEvaluationEvent, events.append)
+    runtime.step()
+    runtime.step()
+
+    (event,) = events
+    np.testing.assert_array_equal(event.offspring.get_array("f"), delivered[-1])
+    kept[-1].update_array("f", np.full_like(np.asarray(kept[-1].get_array("f")), 7.0))
+    np.testing.assert_array_equal(event.offspring.get_array("f"), delivered[-1])

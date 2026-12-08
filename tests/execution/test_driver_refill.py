@@ -2833,8 +2833,9 @@ def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
         runtime.close()
 
 
+@pytest.mark.parametrize("sizes", [[1, 2, 1], [1, 0, 1]])
 def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, sizes: list[int]
 ) -> None:
     real = driver_module.OptimizationState
     failures = [0]
@@ -2845,19 +2846,25 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
             raise RuntimeError("observation build")
         return real(**kwargs)
 
-    sizes: list[int] = []
+    drawn: list[int] = []
 
     class Varying(Node):
-        def _draw(self, population: Population) -> Population:
-            self.n = sizes.pop(0) if sizes else 1
-            return super()._draw(population)
+        def _proposal(
+            self, population: Population, progress: Progress, limit: int | None
+        ) -> Proposal:
+            size = drawn.pop(0) if drawn else 1
+            if size == 0:
+                self.proposed.append(progress.step)
+                return Proposal(candidates=population.empty_like(capacity=0))
+            self.n = size
+            return super()._proposal(population, progress, limit)
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
     node = Varying(n=1)
     runtime = _make(node, PollEvaluator(delay=5), max_pending=4)
     try:
         _to_step(runtime, 1)
-        sizes.extend([1, 2, 1])
+        drawn.extend(sizes)
         failures[0] = 2
         for _ in range(2):
             with pytest.raises(RuntimeError, match="observation build"):
@@ -2900,5 +2907,63 @@ def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
         assert statuses[-1] is StepStatus.FINISHED
         assert runtime.finish_reason == "enough"
         assert late == []
+    finally:
+        runtime.close()
+
+
+def test_a_retry_after_a_stopped_attempt_failed_resubmits_the_cancelled_plan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+    failing = [False]
+
+    def building(**kwargs: Any) -> Any:
+        if failing[0]:
+            failing[0] = False
+            raise RuntimeError("observation build")
+        return real(**kwargs)
+
+    stop_once = [True]
+
+    class StopOnce(Node):
+        def apply_results(self, results, population, archive, *, progress):
+            outcome = super().apply_results(
+                results, population, archive, progress=progress
+            )
+            if progress.step == 2 and results.plan_state["step"] == 1 and stop_once[0]:
+                stop_once[0] = False
+                return StopRequest(reason="enough")
+            return outcome
+
+    class Delayed(PollEvaluator):
+        def __init__(self) -> None:
+            super().__init__(delay=0)
+            self.delays = [0, 1, 5, 5]
+
+        def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
+            index = len(self.submitted)
+            self.delay = self.delays[index] if index < len(self.delays) else 0
+            return super().submit(request, problem)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = StopOnce(n=1)
+    runtime = _make(node, Delayed(), max_pending=4)
+    try:
+        _step_until(runtime, StepStatus.ADVANCED)
+        _step_until(runtime, StepStatus.ADVANCED)
+        for _ in range(2):
+            failing[0] = True
+            with pytest.raises(RuntimeError, match="observation build"):
+                runtime.step()
+        runtime.step()
+        for _ in range(30):
+            if any(entry["plan"] == 2 for entry in node.applied):
+                break
+            runtime.step()
+
+        (step_two,) = [entry for entry in node.applied if entry["plan"] == 2]
+        assert step_two["evaluated"] == step_two["ids"]
+        archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
+        assert set(step_two["ids"]) <= set(archived)
     finally:
         runtime.close()

@@ -4231,3 +4231,26 @@ def test_a_close_with_a_controller_failure_keeps_the_failure_as_the_cause() -> N
 
     assert raised.value.code == "runtime_closed"
     assert raised.value.__cause__ is failure
+
+
+def test_a_rollback_error_a_controller_raises_during_close_reports_the_close() -> None:
+    failure = TrialRollbackError("raised by the controller", trial_error=None)
+
+    class CloseAndRaise:
+        def __init__(self, runtime: _Runtime) -> None:
+            self.runtime = runtime
+
+        def decide(self, observation: Any) -> list[Any]:
+            self.runtime.close()
+            raise failure
+
+    runtime = _make()
+    runtime.add_controller(CloseAndRaise(runtime))
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(ConfigurationError) as raised:
+        runtime.step()
+
+    assert raised.value.code == "runtime_closed"
+    assert raised.value.__cause__ is failure
+    assert not runtime.fatal

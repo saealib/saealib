@@ -1301,14 +1301,20 @@ class _EvaluationLedger:
         return [arrival for arrival in self._log]
 
     def lookup(self, identity: str | None) -> list[_Request]:
-        """Return every unpublished retained record with *identity*, in issue order."""
+        """Return every unpublished retained record with *identity*, in issue order.
+
+        A record whose ticket was cancelled is not returned: it delivers no
+        new values, so a retry submits its request again.
+        """
         if identity is None:
             return []
         records = self._by_identity.get(identity, [])
         return [
             request
             for request in records
-            if not request.dropped and request.step not in self._published_steps
+            if not request.dropped
+            and request.step not in self._published_steps
+            and not (request.ticket is not None and request.ticket.cancelled)
         ]
 
     def export_state(self) -> dict[str, Any]:

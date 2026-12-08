@@ -2831,3 +2831,47 @@ def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
         assert runtime.observation.gen == 7
     finally:
         runtime.close()
+
+
+def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+    failures = [0]
+
+    def building(**kwargs: Any) -> Any:
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("observation build")
+        return real(**kwargs)
+
+    sizes: list[int] = []
+
+    class Varying(Node):
+        def _draw(self, population: Population) -> Population:
+            self.n = sizes.pop(0) if sizes else 1
+            return super()._draw(population)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = Varying(n=1)
+    runtime = _make(node, PollEvaluator(delay=5), max_pending=4)
+    try:
+        _to_step(runtime, 1)
+        sizes.extend([1, 2, 1])
+        failures[0] = 2
+        for _ in range(2):
+            with pytest.raises(RuntimeError, match="observation build"):
+                runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        for _ in range(60):
+            if any(entry["plan"] == 1 for entry in node.applied):
+                break
+            runtime.step()
+
+        (step_one,) = [entry for entry in node.applied if entry["plan"] == 1]
+        assert step_one["evaluated"] == step_one["ids"]
+        assert not np.isnan(step_one["f"]).any()
+        archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
+        assert set(step_one["ids"]) <= set(archived)
+    finally:
+        runtime.close()

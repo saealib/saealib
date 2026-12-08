@@ -627,9 +627,12 @@ class _CommitPoint:
         close = runtime._close_requested or runtime._closed
         if failures:
             if close:
-                raise TrialRollbackError(
-                    str(failures[0]), trial_error=None
-                ) from failures[0]
+                closed = TrialRollbackError(
+                    "the rollback could not restore every managed value",
+                    trial_error=None,
+                )
+                runtime._fatal = closed
+                raise closed from failures[0]
             runtime._raise_rollback_fatal(error, failures[0])
         if close:
             raise _CloseRequestedError

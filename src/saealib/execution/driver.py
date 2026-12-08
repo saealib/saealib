@@ -1648,9 +1648,6 @@ class _Runtime:
         before its events are delivered.
         """
         entry = self._plan_of(trial)
-        if advance:
-            self._release_step_records(trial, closing=False)
-            self._check_close()
         self._consume_pending(trial)
         self._check_close()
         if trial.stop_reason is not None and self._stop_reason is None:
@@ -1674,6 +1671,10 @@ class _Runtime:
             pareto_archive=trial.pareto_archive,
         )
         requests, plans = self._refill_payloads(trial)
+        self._check_close()
+        if advance:
+            self._release_step_records(trial, closing=False)
+            self._check_close()
         serial = max(self._consumed_serial, self.ledger.delivered_serial)
         self.ledger.publish(serial, step=step)
         if advance and entry is not None:

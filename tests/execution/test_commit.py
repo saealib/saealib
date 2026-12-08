@@ -4141,3 +4141,39 @@ def test_a_data_descriptor_with_only_delete_makes_the_name_missing() -> None:
         assert change.previous is MISSING
     finally:
         runtime.close()
+
+
+def test_a_failed_rollback_during_close_reports_a_fixed_message_and_stays_fatal() -> (
+    None
+):
+    class UnprintableError(Exception):
+        def __str__(self) -> str:
+            raise RuntimeError("unprintable")
+
+    failure = UnprintableError()
+
+    class Refusing:
+        def __init__(self, runtime: _Runtime) -> None:
+            self.refuse = False
+            self.runtime = runtime
+
+        def __getattribute__(self, name: str) -> Any:
+            if name == "__dict__" and object.__getattribute__(self, "refuse"):
+                raise failure
+            return object.__getattribute__(self, name)
+
+        def decide(self, observation: Any) -> list[Any]:
+            self.refuse = True
+            object.__getattribute__(self, "runtime").close()
+            return []
+
+    runtime = _make()
+    runtime.add_controller(Refusing(runtime))
+    assert runtime.step() is StepStatus.ADVANCED
+
+    with pytest.raises(TrialRollbackError) as raised:
+        runtime.step()
+
+    assert raised.value.__cause__ is failure
+    assert runtime.closed
+    assert runtime.fatal

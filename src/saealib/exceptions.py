@@ -16,6 +16,7 @@ __all__ = [
     "RejectedChange",
     "ReplacementRejectedError",
     "SaealibError",
+    "TrialRollbackError",
     "ValidationError",
 ]
 
@@ -147,6 +148,23 @@ class EvaluationFatalError(EvaluationProtocolError, RuntimeError):
     def __init__(self, message: str, state: Any) -> None:
         super().__init__(message)
         self.state = state
+
+
+class TrialRollbackError(SaealibError, RuntimeError):
+    """Raised when a failed trial could not be rolled back exactly.
+
+    The restore failure is chained as ``__cause__``.
+
+    Attributes
+    ----------
+    trial_error : BaseException or None
+        Failure that triggered the rollback, or ``None`` when closing the run
+        triggered it.
+    """
+
+    def __init__(self, message: str, *, trial_error: BaseException | None) -> None:
+        super().__init__(message)
+        self.trial_error = trial_error
 
 
 class EvaluationSubmissionError(EvaluationProtocolError):

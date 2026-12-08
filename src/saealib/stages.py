@@ -100,6 +100,7 @@ from saealib.core.state import (
 )
 from saealib.core.state.context import RuntimeContext
 from saealib.exceptions import EvaluationProtocolError, ValidationError
+from saealib.execution.archive_rows import append_archive_rows
 from saealib.execution.evaluator import (
     ORIGIN_KIND_FLOW,
     EvaluationResult,
@@ -119,7 +120,6 @@ from saealib.policies.evaluation import (
     _continue_fidelity_plan,
 )
 from saealib.policies.feedback import (
-    OBJECTIVE_SOURCE_CODES,
     FeedbackBuilder,
     MixedFeedback,
     TrueOnlyFeedback,
@@ -127,7 +127,6 @@ from saealib.policies.feedback import (
     _set_objective_source,
     _set_objectives_true,
 )
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.space.space import _encode_features
 
 if TYPE_CHECKING:
@@ -2934,30 +2933,9 @@ class ArchiveUpdateStage(Stage):
         evaluated = state.evaluated_offspring
         assert evaluated is not None
         has_id = "id" in evaluated.schema
-        for i in range(len(evaluated)):
-            ind = evaluated[i]
-            entry = {
-                "genome": ind.genome,
-                "f": ind.f,
-                "g": ind.g,
-                "cv": float(ind.cv),
-            }
-            if "x" in evaluated.schema:
-                entry["x"] = ind.x
-            if has_id:
-                entry["id"] = int(ind.id)
-            if OBJECTIVE_SOURCE_COLUMN in state.archive.schema:
-                entry[OBJECTIVE_SOURCE_COLUMN] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
-            state.archive.add(entry)
-            if not has_id or int(ind.id) not in set(
-                map(int, state.pareto_archive.get_array("id"))
-            ):
-                pareto_entry = dict(entry)
-                if OBJECTIVE_SOURCE_COLUMN in state.pareto_archive.schema:
-                    pareto_entry[OBJECTIVE_SOURCE_COLUMN] = np.uint8(
-                        OBJECTIVE_SOURCE_CODES[TRUE]
-                    )
-                state.pareto_archive.add(pareto_entry)
+        append_archive_rows(
+            state.archive, state.pareto_archive, evaluated, range(len(evaluated))
+        )
         if has_id and len(evaluated):
             _, first = np.unique(evaluated.get_array("id"), return_index=True)
             evaluated_for_feedback = evaluated.extract(np.sort(first))

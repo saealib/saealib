@@ -838,6 +838,42 @@ class _RandomStreams:
             ],
         }
 
+    def snapshot(self) -> _Snapshot:
+        """Return the current stream state for a later `restore`.
+
+        Returns
+        -------
+        _Snapshot
+            Replacement numbers, explicit seeds, and the generator object and
+            state of every stream the table holds.
+
+        Raises
+        ------
+        ConfigurationError
+            If a replacement attempt is open (``random_streams_stage_open``).
+        """
+        self._require_no_stage()
+        return self._capture()
+
+    def restore(self, snapshot: _Snapshot) -> None:
+        """Put the table back into a state `snapshot` returned.
+
+        Every generator the table held keeps its object and gets its recorded
+        state back, and a stream created after the snapshot is detached.
+
+        Parameters
+        ----------
+        snapshot : _Snapshot
+            State returned by `snapshot`.
+
+        Raises
+        ------
+        ConfigurationError
+            If a replacement attempt is open (``random_streams_stage_open``).
+        """
+        self._require_no_stage()
+        self._apply(snapshot)
+
     def _require_no_stage(self) -> None:
         """Refuse an operation that cannot see an open replacement attempt."""
         if self._stage is not None:

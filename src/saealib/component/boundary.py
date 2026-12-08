@@ -10,11 +10,15 @@ table, so the wrapper of a class always calls the function of that class.
 A bound call enters the role context of its component, assigns candidate IDs to
 the populations the call passes and returns, delivers `RoleCallEvent` values to
 the subscribers of the run, and appends one record to the run trace when the run
-keeps one.  A binding without hooks is the run's default: the role context and
-nothing else.  A call is passed through without a boundary only when the nearest
-active frame is the same component and the same role method, which is what a
-``super()`` call and a self-recursive call see.  A call that returns to the same
-component through another component is a new boundary.
+keeps one.  A call whose arguments do not bind and whose input populations have
+unassigned rows assigns nothing: the boundary lets the plain function report the
+``TypeError``, so the message does not depend on whether anyone subscribed, and
+records the failed call when a trace is on.  A binding without hooks is the
+run's default: the role context and nothing else.  A call is passed through
+without a boundary only when the nearest active frame is the same component and
+the same role method, which is what a ``super()`` call and a self-recursive call
+see.  A call that returns to the same component through another component is a
+new boundary.
 
 The wrapper of one role method shares one code object, so the boundary
 recognizes itself by ``__code__`` identity and keeps no registry.
@@ -50,7 +54,7 @@ from saealib.component.base import (
     _RoleFrame,
     _suspended_role_context,
 )
-from saealib.component.bindings import _binding_of
+from saealib.component.bindings import _binding_of, _TrialJournal
 from saealib.component.position import Position
 from saealib.component.roles import (
     Role,
@@ -145,10 +149,14 @@ class _RoleHooks:
     trace : list of _RoleCallRecord or None
         List the boundary appends one record to per call, or ``None`` when the
         run keeps no trace.
+    journal : _TrialJournal or None
+        Journal of the attributes written inside the trial the run keeps open,
+        or ``None`` when no trial is open.
     """
 
     allocator: IDAllocator = field(default_factory=IDAllocator)
     trace: list[_RoleCallRecord] | None = None
+    journal: _TrialJournal | None = None
     _sequence: int = 0
     _subscriptions: dict[str, list[tuple[Position | None, Callable[..., None]]]] = (
         field(default_factory=dict)
@@ -364,8 +372,34 @@ def _invoke_with_hooks(
         )
     trace = hooks.trace
     where = (position, contract.role, contract.method)
-    input_ids = _assign_input_ids(hooks, where, args, kwargs, trace is not None)
+    input_populations = _populations((*args, *kwargs.values()))
     arguments: dict[str, Any] | None = None
+    input_ids: tuple[np.ndarray, ...] = ()
+    if input_populations:
+        try:
+            input_ids = _assign_ids(
+                hooks,
+                where,
+                input_populations,
+                trace is not None,
+                confirm=_bind_check(contract, component, args, kwargs),
+            )
+        except _ArgumentMismatchError:
+            if trace is not None:
+                trace.append(
+                    _RoleCallRecord(
+                        sequence=hooks._sequence,
+                        parent=_active_sequence(hooks),
+                        position=position,
+                        role=contract.role,
+                        method=contract.method,
+                        inputs=(),
+                        input_ids=(),
+                        status=_FAILED,
+                    )
+                )
+                hooks._sequence += 1
+            return contract.function(component, *args, **kwargs)
     if handlers or trace is not None:
         arguments = _bound_arguments(contract, component, args, kwargs)
     record: _RoleCallRecord | None = None
@@ -545,18 +579,25 @@ def _facts(value: Any) -> Any:
     return None
 
 
-def _assign_input_ids(
-    hooks: _RoleHooks,
-    where: tuple[Position | None, str, str],
+class _ArgumentMismatchError(Exception):
+    """The arguments of a role call do not bind to the role method."""
+
+
+def _bind_check(
+    contract: _Contract,
+    component: Component,
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
-    collect: bool,
-) -> tuple[np.ndarray, ...]:
-    """Assign candidate IDs to the populations the call passes."""
-    populations = _populations((*args, *kwargs.values()))
-    if not populations:
-        return ()
-    return _assign_ids(hooks, where, populations, collect)
+) -> Any:
+    """Return the check that the arguments bind, run before any ID diagnostic."""
+
+    def confirm() -> None:
+        try:
+            contract.signature.bind(component, *args, **kwargs)
+        except TypeError as error:
+            raise _ArgumentMismatchError() from error
+
+    return confirm
 
 
 def _assign_output_ids(
@@ -586,6 +627,8 @@ def _assign_ids(
     where: tuple[Position | None, str, str],
     populations: list[Population],
     collect: bool,
+    *,
+    confirm: Any = None,
 ) -> tuple[np.ndarray, ...]:
     """Scan, validate, reserve and assign candidate IDs in three phases.
 
@@ -597,49 +640,88 @@ def _assign_ids(
     phase three would assign.  Phase three reserves the allocator above the
     highest assigned ID and assigns each population after reading its
     unassigned rows again, so a population sharing its column with an earlier
-    one in the same call is not assigned twice.
+    one in the same call is not assigned twice.  ``confirm`` runs as soon as any
+    population has a row that would be assigned, before any ID-specific
+    diagnostic of any population, so a caller that must not assign on a
+    malformed call raises from it and leaves every column and the allocator as
+    they were.
     """
     groups: list[tuple[Any, Any, int]] = []
+    problems: dict[int, ValidationError] = {}
     for population in populations:
         column = population._data["id"]
         dtype = column.dtype
-        if dtype.kind != "i":
-            raise _id_error(
-                where,
-                f"has an id column of dtype {dtype} that cannot hold candidate ids",
-            )
-        if column.ndim != 1:
-            raise _id_error(
-                where,
-                f"has an id column with {column.ndim} dimensions; candidate ids "
-                "are one-dimensional",
-            )
-        size = len(population)
         index = _shared_column(groups, column)
         if index is None:
-            groups.append((column, dtype, size))
-        elif size > groups[index][2]:
-            groups[index] = (groups[index][0], dtype, size)
+            groups.append((column, dtype, len(population)))
+            index = len(groups) - 1
+        elif len(population) > groups[index][2]:
+            groups[index] = (groups[index][0], dtype, len(population))
+        if dtype.kind != "i":
+            problems.setdefault(
+                index,
+                _id_error(
+                    where,
+                    f"has an id column of dtype {dtype} that cannot hold candidate ids",
+                ),
+            )
+        elif column.ndim != 1:
+            problems.setdefault(
+                index,
+                _id_error(
+                    where,
+                    f"has an id column with {column.ndim} dimensions; candidate ids "
+                    "are one-dimensional",
+                ),
+            )
     highest = -1
     counts: list[int] = []
-    for column, _, size in groups:
+    would_assign = False
+    for index, (column, dtype, size) in enumerate(groups):
+        if index in problems:
+            try:
+                flagged = bool(
+                    len(column[:size]) and np.any(column[:size] == _UNASSIGNED_ID)
+                )
+            except Exception:
+                flagged = True
+            would_assign = would_assign or flagged
+            counts.append(0)
+            continue
         ids = column[:size]
         if ids.size:
             highest = max(highest, int(ids.max()))
         count = int(np.count_nonzero(ids == _UNASSIGNED_ID))
         if count:
             if count != int(np.count_nonzero(ids < 0)):
-                raise _id_error(
+                problems.setdefault(
+                    index,
+                    _id_error(
+                        where,
+                        "has a negative candidate id other than the unassigned marker",
+                    ),
+                )
+            elif len(ids) != np.unique(ids[ids != _UNASSIGNED_ID]).size + count:
+                problems.setdefault(
+                    index,
+                    _id_error(
+                        where, "has duplicate assigned before candidate ids are added"
+                    ),
+                )
+        elif ids.size and int(ids.min()) < 0:
+            problems.setdefault(
+                index,
+                _id_error(
                     where,
                     "has a negative candidate id other than the unassigned marker",
-                )
-            _require_unique_ids(ids, where)
-        elif ids.size and int(ids.min()) < 0:
-            raise _id_error(
-                where,
-                "has a negative candidate id other than the unassigned marker",
+                ),
             )
         counts.append(count)
+        would_assign = would_assign or bool(count)
+    if would_assign and confirm is not None:
+        confirm()
+    for index in sorted(problems):
+        raise problems[index]
     total = sum(counts)
     cursor = max(hooks.allocator.next_value, highest + 1)
     last = cursor + total - 1
@@ -677,15 +759,6 @@ def _shared_column(groups: list[tuple[Any, Any, int]], column: Any) -> int | Non
         if other is column or np.shares_memory(other, column):
             return index
     return None
-
-
-def _require_unique_ids(
-    ids: np.ndarray, where: tuple[Position | None, str, str]
-) -> None:
-    assigned = ids[ids != _UNASSIGNED_ID]
-    if assigned.size == np.unique(assigned).size:
-        return
-    raise _id_error(where, "has duplicate assigned before candidate ids are added")
 
 
 def _id_error(where: tuple[Position | None, str, str], reason: str) -> ValidationError:

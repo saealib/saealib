@@ -1,0 +1,108 @@
+"""Appending evaluated candidate rows to an archive and a Pareto archive."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+import numpy as np
+
+from saealib.core.contracts.observation import TRUE
+from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES
+from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+
+__all__ = ["append_archive_rows"]
+
+_STANDARD_COLUMNS = frozenset(
+    {"f", "g", "cv", "x", "id", OBJECTIVE_SOURCE_COLUMN, "genome"}
+)
+
+
+def append_archive_rows(
+    archive: Any,
+    pareto_archive: Any,
+    owner: Any,
+    rows: Any,
+    *,
+    columns: Iterable[str] | None = (),
+) -> None:
+    """Append the rows of ``owner`` to the archive and to the Pareto archive.
+
+    Every row is one dictionary built from the row's genome, objectives,
+    constraint values, violation, ``x`` column when the owner has one, and
+    candidate ID when the owner has one.  The row is added to the archive
+    through the archive's duplicate policy; the Pareto archive receives it only
+    when it does not carry that candidate ID yet, so an already archived
+    candidate keeps its recorded objective values.
+
+    Parameters
+    ----------
+    archive : Archive
+        Archive the rows are added to.
+    pareto_archive : Archive or ParetoArchive
+        Pareto archive the rows are added to.
+    owner : Population
+        Population the rows belong to.
+    rows : iterable of int or range
+        Row indices of ``owner`` to append, in order.
+    columns : iterable of str or None, optional
+        Further columns of ``owner`` to copy into the entry.  ``None`` copies
+        every column the target archive declares and the owner carries, which
+        keeps a declared column of a retained candidate row; an empty iterable
+        copies none, which is the row selection the archive update uses.
+    """
+    has_id = "id" in owner.schema
+    names = tuple(columns) if columns is not None else None
+    main = _extra_columns(archive, owner, names)
+    pareto = _extra_columns(pareto_archive, owner, names)
+    main_source = OBJECTIVE_SOURCE_COLUMN in archive.schema
+    pareto_source = OBJECTIVE_SOURCE_COLUMN in pareto_archive.schema
+    for row in rows:
+        individual = owner[int(row)]
+        archive.add(_row_entry(main, main_source, owner, int(row), individual, has_id))
+        if not has_id or int(individual.id) not in set(
+            map(int, pareto_archive.get_array("id"))
+        ):
+            pareto_archive.add(
+                _row_entry(pareto, pareto_source, owner, int(row), individual, has_id)
+            )
+
+
+def _extra_columns(
+    target: Any, owner: Any, names: tuple[str, ...] | None
+) -> list[tuple[str, Any]]:
+    """Return the owner columns one entry copies beyond the standard fields."""
+    selected = target.schema if names is None else names
+    return [
+        (name, owner.get_array(name))
+        for name in selected
+        if name in owner.schema and name not in _STANDARD_COLUMNS
+    ]
+
+
+def _row_entry(
+    extras: list[tuple[str, Any]],
+    has_source: bool,
+    owner: Any,
+    row: int,
+    individual: Any,
+    has_id: bool,
+) -> dict[str, Any]:
+    """Return one archive row for ``owner``'s candidate row.
+
+    The entry carries the objective channels, the violation, the genome, the
+    ``x`` column, and the candidate ID of the row, plus every column
+    ``extras`` names, so a retained row keeps the value it holds.
+    """
+    entry: dict[str, Any] = {name: np.asarray(values[row]) for name, values in extras}
+    entry["genome"] = individual.genome
+    entry["f"] = individual.f
+    entry["g"] = individual.g
+    entry["cv"] = float(individual.cv)
+    if "x" in owner.schema:
+        entry["x"] = individual.x
+    if has_id:
+        entry["id"] = int(individual.id)
+    if has_source:
+        entry[OBJECTIVE_SOURCE_COLUMN] = np.uint8(OBJECTIVE_SOURCE_CODES[TRUE])
+    return entry

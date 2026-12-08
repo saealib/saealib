@@ -261,6 +261,15 @@ class _AllowlistEntry:
 
 _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
     (
+        "execution/driver.py",
+        "_fresh_namespace",
+        "os-entropy",
+    ): _AllowlistEntry(
+        1,
+        "an external-ID namespace identifies a run instance; it is not stream "
+        "randomness and never enters a plan's logical identity",
+    ),
+    (
         "execution/random_streams.py",
         "_fresh_entropy",
         "unseeded-generator",

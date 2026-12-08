@@ -682,7 +682,7 @@ def test_a_rejected_submit_without_rollback_keeps_earlier_requests_live() -> Non
     assert ticket.settled
 
 
-def test_a_rejected_submit_in_a_mixed_wave_keeps_other_tickets_waiting() -> None:
+def test_a_rejected_submit_of_one_ticket_leaves_the_other_ticket_running() -> None:
     evaluator = _ScriptedEvaluator()
     evaluator.reject_requests.add(4)
     ledger = _ledger(evaluator, max_pending=2)
@@ -700,9 +700,9 @@ def test_a_rejected_submit_in_a_mixed_wave_keeps_other_tickets_waiting() -> None
         ledger.poll()
 
     assert failure.value.ticket is second  # type: ignore[attr-defined]
-    assert evaluator.cancelled == [3]
+    assert evaluator.cancelled == []
     assert ledger.charged == 4
-    assert [request.state.value for request in first.requests] == ["closed", "unknown"]
+    assert [request.state.value for request in first.requests] == ["closed", "live"]
     assert [request.state.value for request in second.requests] == ["unknown"]
     assert before.settled
 
@@ -1689,6 +1689,140 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
     assert run(20) == run(1)
 
 
+def test_publishing_a_later_step_retires_every_step_below_it() -> None:
+    ledger = _ledger(SerialEvaluator())
+
+    ledger.publish(0, step=5)
+    assert sorted(ledger._retired_steps) == [0, 1, 2, 3, 4, 5]
+    with pytest.raises(ValidationError):
+        ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=2)
+
+    ledger.publish(0, step=2)
+    ledger.publish(0, step=7)
+    assert sorted(ledger._retired_steps) == [0, 1, 2, 3, 4, 5, 6, 7]
+
+
+def test_a_cancelled_ticket_submits_nothing_more() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, max_pending=1, retry_limit=1)
+    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
+
+    ledger.cancel(ticket)
+    evaluator.available = 5
+    ledger.poll()
+
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
+    assert [request.state.value for request in ticket.requests] == ["unknown", "closed"]
+    assert ledger.charged == 1
+
+
+def test_a_cancelled_ticket_makes_no_physical_retry() -> None:
+    evaluator = _ScriptedEvaluator()
+    evaluator.steps[1] = [("fail", 0)]
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.cancel(ticket)
+    evaluator.available = 5
+    ledger.poll()
+
+    assert len(evaluator.submitted) == 1
+    assert ledger.charged == 2
+
+
+def test_a_released_ticket_submits_nothing_more_and_keeps_delivering() -> None:
+    evaluator = _ScriptedEvaluator()
+    evaluator.steps[1] = [("partial", 1), ("complete", 0)]
+    ledger = _ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(
+        _ids([1, 2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+    )
+    evaluator.available = 1
+    first = ledger.poll()
+    assert [arrival.size for arrival in first] == [1]
+    ledger.release_ticket(ticket)
+    evaluator.available = 5
+    released = ledger.poll()
+    second = ledger.poll()
+
+    assert len(evaluator.submitted) == 1
+    assert [arrival.size for arrival in released] == [0]
+    assert [arrival.size for arrival in second] == [1]
+    assert ticket.complete
+    assert ledger.charged == 2
+
+
+def test_cancelling_a_settled_ticket_releases_its_handle() -> None:
+    class Unacknowledged(_ScriptedEvaluator):
+        def acknowledge(self, handle, update):
+            raise RuntimeError("acknowledgement refused")
+
+    evaluator = Unacknowledged()
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    evaluator.available = 1
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    record = ticket.requests[0]
+    assert record.state.value == "settled-open"
+    assert record.handle is not None
+
+    ledger.cancel(ticket)
+
+    assert record.state.value == "closed"
+    assert record.handle is None
+    assert record.final_produced
+    assert evaluator.cancelled == [1]
+    assert ledger.charged == 1
+
+
+def test_pending_arrivals_counts_what_the_next_poll_returns() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator.available = 1
+    assert ledger.pending_arrivals() == 0
+    ledger._drain(stamp=1)
+
+    assert ledger.pending_arrivals() == 1
+    assert ledger.pending_arrivals(ticket) == 1
+    ledger.poll()
+    assert ledger.pending_arrivals() == 0
+
+
+def test_the_exported_retirement_watermark_survives_the_sweep() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=5)
+    evaluator.available = 1
+    arrivals = ledger.poll()
+    ledger.publish(arrivals[-1].serial, step=5)
+    assert ledger._published_steps == set()
+
+    state = ledger.export_state()
+    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+
+    assert state["counters"]["published_mark"] == 5
+    assert restored._published_mark == 5
+    with pytest.raises(ValidationError, match="already published"):
+        restored.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=2)
+
+
+def test_a_restored_ledger_refuses_a_request_at_a_retired_step() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=5)
+    ledger.publish(0, step=5)
+    restored = _EvaluationLedger.from_state(
+        ledger.export_state(), evaluator, ledger.problem
+    )
+
+    restored.publish(0, step=6)
+
+    with pytest.raises(ValidationError, match="already published"):
+        restored.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=2)
+
+
 def test_publish_rejects_a_serial_beyond_the_delivered_serial() -> None:
     ledger = _ledger(SerialEvaluator())
     with pytest.raises(ValidationError):
@@ -2325,3 +2459,64 @@ def test_an_unavailable_hold_does_not_move_an_adopted_record() -> None:
     assert original.requests == [record]
     assert ledger.charged == 1
     assert len(ledger._tickets) == 1
+
+
+class _RefusingEvaluator(_ScriptedEvaluator):
+    """Refuse to cancel or detach a submitted request."""
+
+    def cancel(self, handle: EvaluationHandle) -> bool:
+        return False
+
+    def detach(self, handle: EvaluationHandle) -> bool:
+        return False
+
+
+def test_a_released_ticket_ends_when_its_retry_is_refused() -> None:
+    evaluator = _RefusingEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.release_ticket(ticket)
+    evaluator.steps[1] = [("fail", 0)]
+    evaluator.available = 1
+    arrivals = ledger.poll()
+
+    assert [arrival.final for arrival in arrivals] == [True]
+    assert ticket.requests[0].state.value == "closed"
+    assert ticket.requests[0].final_produced
+    assert ticket.complete
+    assert ledger.outstanding() == 0
+    assert len(evaluator.submitted) == 1
+
+
+def test_a_cancelled_ticket_ends_when_its_retry_is_refused() -> None:
+    evaluator = _RefusingEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.cancel(ticket)
+    evaluator.steps[1] = [("fail", 0)]
+    evaluator.available = 1
+    arrivals = ledger.poll()
+
+    assert all(arrival.final for arrival in arrivals)
+    assert ticket.complete
+    assert ledger.outstanding() == 0
+    assert len(evaluator.submitted) == 1
+
+
+def test_a_released_ticket_state_survives_export_and_restore() -> None:
+    evaluator = _ScriptedEvaluator()
+    evaluator.steps[1] = [("partial", 1), ("silent", 0)]
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.release_ticket(ticket)
+    restored = _EvaluationLedger.from_state(
+        ledger.export_state(), evaluator, ledger.problem
+    )
+
+    released = [entry for entry in restored._tickets if entry.released]
+    assert len(released) == 1
+    evaluator.available = 3
+    restored.poll()
+    assert len(evaluator.submitted) == 1
+    restored.release_ticket(released[0])
+    assert released[0].released

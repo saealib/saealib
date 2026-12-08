@@ -56,6 +56,9 @@ _GENERATIONS = itertools.count(1)
 _APPLYING: Final[ContextVar[_AppliedFrame | None]] = ContextVar(
     "saealib_component_write", default=None
 )
+_RESTORING: Final[ContextVar[bool]] = ContextVar(
+    "saealib_component_restore", default=False
+)
 _BOUND_BY: dict[int, weakref.ref[_BindingStore]] = {}
 
 
@@ -235,21 +238,125 @@ class _ExternalWrite:
         was applied.
         """
         _require_current(self)
-        observed = self.previous()
-        frame = _AppliedFrame(self.component)
-        token = _APPLYING.set(frame)
+        _restore(self.component, self.name, self.previous())
+
+
+class _TrialJournal:
+    """What one trial changed among the attributes a run manages.
+
+    A run records the observation of one ``(component, name)`` pair once, on the
+    first write the pair receives inside the trial, and records each restore a
+    subsystem asks for, such as the construction record a ``set_params`` call
+    replaces.  A rollback puts the data-descriptor attributes back first and the
+    instance-dictionary attributes after them, both in reverse write order, so a
+    plain attribute a setter changed ends with the value the journal recorded.
+    The journal holds the component it recorded, so the observation is read
+    while the component is alive and alive while the journal is.
+    """
+
+    __slots__ = ("_entries", "_extras", "_seen")
+
+    def __init__(self) -> None:
+        self._entries: list[tuple[Component, str, _Observation]] = []
+        self._extras: list[Callable[[], None]] = []
+        self._seen: set[tuple[int, str]] = set()
+
+    def begin(self, component: Component, name: str) -> _Observation | None:
+        """Return the observation to record once the write to ``name`` succeeds.
+
+        A pair already recorded, and a write made while a rollback restores,
+        need no observation.
+        """
+        if _RESTORING.get():
+            return None
+        if (id(component), name) in self._seen:
+            return None
+        return _observe(component, name)
+
+    def commit(
+        self, component: Component, name: str, observed: _Observation | None
+    ) -> None:
+        """Record the observation of a write that succeeded."""
+        if observed is None:
+            return
+        key = (id(component), name)
+        if key in self._seen:
+            return
+        self._seen.add(key)
+        self._entries.append((component, name, observed))
+
+    def record_restore(self, restore: Callable[[], None]) -> None:
+        """Record one restore a subsystem performs at the end of a rollback.
+
+        Parameters
+        ----------
+        restore : callable
+            Called with no arguments after every recorded attribute is back,
+            in reverse recording order.
+        """
+        if _RESTORING.get():
+            return
+        self._extras.append(restore)
+
+    def restore(self) -> None:
+        """Put every recorded value back, restoring and journaling suspended.
+
+        Every recorded value is restored even when one of them fails, so a
+        refusing setter cannot leave the other managed attributes changed; the
+        first failure is raised once everything else is back.
+        """
+        failures: list[BaseException] = []
+        token = _RESTORING.set(True)
         try:
-            if observed.stored or (
-                observed.value is not MISSING
-                and _data_descriptor(self.component, self.name) is not MISSING
-            ):
-                object.__setattr__(self.component, self.name, observed.value)
-            else:
-                with contextlib.suppress(AttributeError):
-                    object.__delattr__(self.component, self.name)
+            descriptors = [entry for entry in self._entries if _describes(*entry[:2])]
+            plain = [entry for entry in self._entries if not _describes(*entry[:2])]
+            for component, name, observed in reversed(descriptors):
+                try:
+                    _restore(component, name, observed)
+                except BaseException as error:
+                    failures.append(error)
+            for component, name, observed in reversed(plain):
+                try:
+                    _restore(component, name, observed)
+                except BaseException as error:
+                    failures.append(error)
+            for restore in reversed(self._extras):
+                try:
+                    restore()
+                except BaseException as error:
+                    failures.append(error)
         finally:
-            frame.end()
-            _APPLYING.reset(token)
+            _RESTORING.reset(token)
+            self._entries = []
+            self._extras = []
+            self._seen = set()
+        if failures:
+            raise failures[0]
+
+
+def _describes(component: Component, name: str) -> bool:
+    """Return whether the class of ``component`` describes ``name`` with a setter."""
+    return _data_descriptor(component, name) is not MISSING
+
+
+def _restore(component: Component, name: str, observed: _Observation) -> None:
+    """Put one observed value back without reporting or journaling the write."""
+    frame = _AppliedFrame(component)
+    token = _APPLYING.set(frame)
+    suspended = _RESTORING.set(True)
+    try:
+        if observed.stored or (
+            observed.value is not MISSING
+            and _data_descriptor(component, name) is not MISSING
+        ):
+            object.__setattr__(component, name, observed.value)
+        else:
+            with contextlib.suppress(AttributeError):
+                object.__delattr__(component, name)
+    finally:
+        _RESTORING.reset(suspended)
+        frame.end()
+        _APPLYING.reset(token)
 
 
 class _BindingStore:

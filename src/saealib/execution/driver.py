@@ -20,6 +20,19 @@ allocator, and the working collections.  Charges, ledger records, and external
 IDs stay, so a retried step reuses the evaluations its failed attempt started
 instead of evaluating them again.
 
+A change to a bound component is held for the next commit point while the run
+is busy -- a `step` is running, an idle commit point is running, or a trial is
+open -- and otherwise it is applied at once as a commit point of its own, so
+the assignment returns with the value in effect or raises from the assignment
+statement.  A `step` that returns ``WAITING`` with a trial open
+(`open_step is not None`) has held its writes; a ``WAITING`` return of a step
+that published nothing (no trial open) left no write pending, because every
+write outside a busy run applies at once.  Before a trial begins, the commit
+point validates the changes the run held -- those writes and the
+`SetParameter` requests callers and controllers queue -- and applies them as
+one unit, so a change either lands with its handlers and its construction
+record or leaves the run as it was at the step it was about to begin.
+
 The module is internal to the runtime.
 """
 
@@ -28,12 +41,13 @@ from __future__ import annotations
 import contextlib
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn, cast
 
 import numpy as np
 
+from saealib.component.base import _write_is_internal
 from saealib.component.bindings import (
     _BindingStore,
     _ExternalWrite,
@@ -50,6 +64,19 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.archive_rows import append_archive_rows
+from saealib.execution.commit import (
+    SetParameter,
+    _capture_name,
+    _capture_request,
+    _capture_write,
+    _CloseRequestedError,
+    _CommitPoint,
+    _drop_superseded,
+    _observation,
+    _run_commit_point,
+    _run_idle_commit_point,
+    _StepObservation,
+)
 from saealib.execution.component_streams import _bind_tree
 from saealib.execution.continuation import fidelity_continuation
 from saealib.execution.driving import (
@@ -90,6 +117,7 @@ from saealib.population.population import (
 
 _ROLE = "optimization"
 _CLOSED = "runtime_closed"
+_REENTERED = "runtime_reentered"
 _COMPLETION_MODES = frozenset({"complete_batch", "partial_allowed"})
 _RESULT_MODES = frozenset({"reproducible", "budget"})
 _INITIAL_CAPACITY = 64
@@ -255,6 +283,7 @@ class _Runtime:
         )
         self.step_index = 0
         self.decision_count = 0
+        self.configuration_version = 0
         self.finish_reason: str | None = None
         self.refill = bool(getattr(root, "refill", False)) and (
             self.ledger.max_pending is not None
@@ -263,11 +292,14 @@ class _Runtime:
         self._finished = False
         self._closed = False
         self._close_requested = False
-        self._stepping = 0
+        self._guarded = False
         self._fatal: BaseException | None = None
         self._trial: _Trial | None = None
         self._journal: _TrialJournal | None = None
-        self._held: list[_ExternalWrite] = []
+        self._pending: list[Any] = []
+        self._controllers: list[Any] = []
+        self._controller_step: int | None = None
+        self._commit: _CommitPoint | None = None
         self._consumed_serial = 0
         self._memory: dict[int, _StepMemory] = {}
         self._plans: dict[int, _Plan] = {}
@@ -285,6 +317,9 @@ class _Runtime:
                 self.streams,
                 problem,
                 on_external_write=self._on_external_write,
+                notify_previous=False,
+                on_set_params=self._on_set_params,
+                on_set_params_check=self._check_close,
             )
             attributes = _columns(problem, self.tree)
             self.population, self.archive, self.pareto_archive = _empty_collections(
@@ -318,8 +353,17 @@ class _Runtime:
 
     @property
     def held_writes(self) -> tuple[_ExternalWrite, ...]:
-        """Return the external writes the run holds for the next commit point."""
-        return tuple(self._held)
+        """Return the external writes the run holds for the next commit point.
+
+        A write is held when it reached a bound component while the run was
+        busy: a `step` ran, an idle commit point ran, or a trial was open.  A
+        write outside a busy run applies at once and is never held.
+        """
+        return tuple(
+            capture.write
+            for capture in self._pending
+            if capture.held and capture.write is not None
+        )
 
     @property
     def plans(self) -> tuple[_Plan, ...]:
@@ -370,36 +414,40 @@ class _Runtime:
             trial open, so the same exception object reaches the caller and the
             next call continues the trial.
         """
-        self._guard_closed()
-        if self._fatal is not None:
-            raise self._fatal
-        if self.ledger.fatal:
-            self._raise_ledger_fatal()
-        if self._finished:
-            return StepStatus.FINISHED
-        self._stepping += 1
-        try:
-            if self._trial is None:
-                opened = self._open_trial()
-                if opened is not None:
-                    return opened
-            return self._advance()
-        except _PollFailureError as failure:
-            raise failure.error
-        except BaseException as exc:
-            if self._close_requested:
-                self._finish_close()
-                raise self._closed_error() from exc
-            trial = self._trial
-            if trial is not None:
-                restore_failure = self._rollback(trial)
-                if restore_failure is not None:
-                    self._raise_rollback_fatal(exc, restore_failure)
+        with self._guard():
+            if self._closed:
+                raise self._closed_error()
+            if self._fatal is not None:
+                raise self._fatal
             if self.ledger.fatal:
-                self._enter_fatal(exc)
-            raise
-        finally:
-            self._stepping -= 1
+                self._raise_ledger_fatal()
+            if self._finished:
+                return StepStatus.FINISHED
+            try:
+                if self._trial is None:
+                    opened = self._open_trial()
+                    if opened is not None:
+                        return opened
+                return self._advance()
+            except _PollFailureError as failure:
+                raise failure.error
+            except BaseException as exc:
+                trial = self._trial
+                if trial is not None:
+                    restore_failure = self._rollback(trial)
+                    if restore_failure is not None:
+                        if self._close_requested or isinstance(
+                            exc, _CloseRequestedError
+                        ):
+                            error = TrialRollbackError(
+                                str(restore_failure), trial_error=None
+                            )
+                            self._fatal = error
+                            raise error from restore_failure
+                        self._raise_rollback_fatal(exc, restore_failure)
+                if self.ledger.fatal:
+                    self._enter_fatal(exc)
+                raise
 
     def close(self) -> None:
         """Roll back an open trial, release owned tickets, and drop bindings.
@@ -417,7 +465,7 @@ class _Runtime:
         """
         if self._closed:
             return
-        if self._stepping:
+        if self._guarded:
             self._close_requested = True
             return
         self._finish_close()
@@ -437,7 +485,9 @@ class _Runtime:
                 self._cancel_ticket(entry)
         with contextlib.suppress(Exception):
             self.ledger.release_handles()
-        self._held = []
+        self._pending = []
+        self._controllers = []
+        self._controller_step = None
         self.hooks.journal = None
         self._journal = None
         self.store.close()
@@ -453,12 +503,52 @@ class _Runtime:
             code=_CLOSED,
         )
 
-    def _guard_closed(self) -> None:
-        """Perform a deferred close and refuse work once the run is closed."""
-        if self._close_requested:
-            self._finish_close()
-        if self._closed:
-            raise self._closed_error()
+    def _reentered_error(self) -> ConfigurationError:
+        """Return the refusal of a call that reentered a running region."""
+        return ConfigurationError(
+            "a call-out of a guarded region cannot start another one",
+            code=_REENTERED,
+        )
+
+    def _check_close(self) -> None:
+        """Stop the running region when a call-out asked the run to close."""
+        if self._close_requested or self._closed:
+            raise _CloseRequestedError
+
+    @contextlib.contextmanager
+    def _guard(self) -> Iterator[None]:
+        """Guard one region of the run: a step or one idle commit point.
+
+        The reentry check of the caller runs before the guard is entered.  A
+        ``close`` inside the region only marks the run; at the exit the cleanup
+        runs once, and the region reports ``runtime_closed`` with the fault that
+        stopped it as the cause.  A failed rollback keeps its own error.
+        """
+        if self._guarded:
+            raise self._reentered_error()
+        self._guarded = True
+        failure: BaseException | None = None
+        try:
+            yield
+        except BaseException as exc:
+            failure = exc
+            raise
+        finally:
+            self._guarded = False
+            if self._close_requested:
+                self._finish_close()
+                if isinstance(failure, TrialRollbackError):
+                    raise failure
+                if failure is None or isinstance(failure, _CloseRequestedError):
+                    raise self._closed_error() from None
+                raise self._closed_error() from failure
+
+    def _check_fatal(self) -> None:
+        """Refuse an idle change on a run that is fatal or broken."""
+        if self._fatal is not None:
+            raise self._fatal
+        if self.ledger.fatal:
+            self._raise_ledger_fatal()
 
     # ------------------------------------------------------------- idle state
 
@@ -474,7 +564,7 @@ class _Runtime:
             return self._finish("hard_max_fe")
         trial = self._begin(step, memory, limit)
         self._propose(trial)
-        self._guard_closed()
+        self._check_close()
         entry = self._plan_of(trial)
         if entry is None:
             self._finish_step_records(trial)
@@ -482,16 +572,143 @@ class _Runtime:
             return self._finish("empty_proposal")
         if entry.plan.requests:
             self._issue(trial, entry)
-            self._guard_closed()
+            self._check_close()
         return None
 
     def _commit_point(self) -> None:
-        """Apply the held external writes in arrival order."""
-        while self._held:
-            write = self._held.pop(0)
-            self._guard_closed()
-            write.reapply()
-            self._guard_closed()
+        """Validate and apply every pending parameter change as one unit.
+
+        The no-work check runs here, so a trial that begins with nothing to
+        decide pays one list test and one flag test and never enters the commit
+        point.
+        """
+        if not self._pending and not self._controllers_due():
+            return
+        _run_commit_point(self)
+
+    def _controllers_due(self) -> bool:
+        """Return whether the controllers decide the step that begins now."""
+        return (
+            bool(self._controllers)
+            and self.step_index >= 1
+            and self._controller_step != self.step_index
+        )
+
+    def _idle_commit(self, entries: list[Any]) -> None:
+        """Validate and apply one idle change set as one commit point."""
+        with self._guard():
+            self._check_fatal()
+            if not entries:
+                return
+            watermark = len(self._pending)
+            _run_idle_commit_point(self, entries, watermark)
+            _drop_superseded(self._pending, entries, watermark)
+
+    def _on_set_params(self, component: Any, changes: Any) -> bool:
+        """Take a ``set_params`` call the component's own role did not make."""
+        if _write_is_internal(component):
+            return False
+        commit = self._commit
+        if commit is not None:
+            commit.set_params_change(component, changes)
+            return True
+        if self._guarded or self._trial is not None:
+            for name, value in changes.items():
+                self._pending.append(
+                    _capture_name(self, component, name, value, held=True)
+                )
+            return True
+        self._idle_commit(
+            [
+                _capture_name(self, component, name, value)
+                for name, value in changes.items()
+            ]
+        )
+        return True
+
+    def request(self, command: Any) -> None:
+        """Queue one change for the next commit point.
+
+        Parameters
+        ----------
+        command : SetParameter
+            Change the next commit point validates and applies.
+
+        Raises
+        ------
+        ValidationError
+            If ``command`` is not a `SetParameter`.
+        ConfigurationError
+            If the run is closed (``runtime_closed``).
+        BaseException
+            The fatal error of a broken run, when the run is fatal.
+
+        Notes
+        -----
+        A request made while a step runs is taken by that step: inside a
+        controller's ``decide`` it joins the running commit point with the
+        controller as its source, and anywhere else in the guarded region it is
+        held for the next commit point.  A request on a finished run is kept and
+        never applied, because no commit point follows.  A request on a fatal
+        run raises the fatal error and runs no rollback of its own: an open
+        trial is rolled back by the next `step`, inside its guard.
+        """
+        if not isinstance(command, SetParameter):
+            raise ValidationError(
+                f"a run accepts SetParameter requests, not {type(command).__name__}"
+            )
+        if self._closed:
+            raise self._closed_error()
+        if self._fatal is not None:
+            raise self._fatal
+        if self.ledger.fatal:
+            self.ledger._ensure_not_fatal()
+        commit = self._commit
+        if commit is not None:
+            commit.request_command(command, self._commit_source())
+            return
+        self._pending.append(_capture_request(self, command))
+
+    def _commit_source(self) -> str | None:
+        """Return the controller a running commit point attributes to."""
+        commit = self._commit
+        return None if commit is None else commit.controller_source
+
+    def add_controller(self, controller: Any) -> None:
+        """Register one controller the commit point consults once per step.
+
+        Parameters
+        ----------
+        controller : object
+            Object whose ``decide(observation)`` returns the commands the run
+            applies at the commit point.  Registration order is evaluation
+            order.
+
+        Raises
+        ------
+        ValidationError
+            If a step or an idle commit point is running, a trial is open, or
+            ``controller`` has no callable ``decide``.
+        ConfigurationError
+            If the run is closed (``runtime_closed``).
+        """
+        if self._guarded or self._trial is not None:
+            raise ValidationError(
+                "a controller can be added only while no step is running and "
+                "no trial is open"
+            )
+        if self._closed:
+            raise self._closed_error()
+        if not callable(getattr(controller, "decide", None)):
+            raise ValidationError(
+                f"a controller needs a callable decide(observation), not "
+                f"{type(controller).__name__}"
+            )
+        self._controllers.append(controller)
+
+    def _observation(self) -> _StepObservation:
+        """Return the read-only view of the last published step."""
+        return _observation(self)
 
     def _limit(self) -> int | None:
         """Return the rows the step may add, or ``None`` without a budget."""
@@ -731,7 +948,7 @@ class _Runtime:
         if self._refilling(trial.step):
             return self._advance_refill(trial)
         while True:
-            self._guard_closed()
+            self._check_close()
             entry = self._plan_of(trial)
             assert entry is not None
             own = self._own_complete(trial, entry)
@@ -754,7 +971,7 @@ class _Runtime:
                     if failure is not None:
                         raise failure
                     continue
-                self._guard_closed()
+                self._check_close()
                 brought = self._receive(trial, arrivals)
             self._continue_plan(trial, entry)
             if not own and self._partial_ready(trial, entry, brought):
@@ -841,7 +1058,7 @@ class _Runtime:
             trial.archive,
             progress=trial.progress,
         )
-        self._guard_closed()
+        self._check_close()
         if outcome is not None and not isinstance(outcome, StopRequest):
             raise ValidationError(
                 f"the root component returned {type(outcome).__name__} from role "
@@ -891,12 +1108,12 @@ class _Runtime:
     def _advance_refill(self, trial: _Trial) -> StepStatus:
         """Deliver the plans that are due, propose when allowed, and publish."""
         while True:
-            self._guard_closed()
+            self._check_close()
             brought, delivered = self._refill_round(trial)
-            self._guard_closed()
+            self._check_close()
             if not self._proposals_allowed():
                 self._release_failed_step(trial)
-                self._guard_closed()
+                self._check_close()
             if not self._proposals_allowed() and not self._outstanding(trial):
                 return self._close_refill(trial)
             if self._may_propose(trial):
@@ -953,7 +1170,7 @@ class _Runtime:
             trial.stop_reason = trial.stop_reason or "hard_max_fe"
             return self._close_or_wait(trial)
         self._propose(trial)
-        self._guard_closed()
+        self._check_close()
         entry = self._plan_of(trial)
         if entry is None:
             trial.stop_reason = trial.stop_reason or "empty_proposal"
@@ -963,21 +1180,21 @@ class _Runtime:
                 trial.stop_reason = trial.stop_reason or "empty_proposal"
                 return self._close_or_wait(trial)
             self._deliver_proposal(trial, entry)
-            self._guard_closed()
+            self._check_close()
             stopped = trial.stop_reason is not None and not self._outstanding(trial)
             self._publish_refill(trial, advance=True)
             if stopped:
                 return self._finish(trial.stop_reason or "stop_request")
             return StepStatus.ADVANCED
         self._issue(trial, entry)
-        self._guard_closed()
+        self._check_close()
         self._publish_refill(trial, advance=True)
         return StepStatus.ADVANCED
 
     def _close_or_wait(self, trial: _Trial) -> StepStatus:
         """Release what the closing step leaves and finish or wait."""
         self._finish_step_records(trial)
-        self._guard_closed()
+        self._check_close()
         if not self._outstanding(trial):
             return self._close_refill(trial)
         self._publish_refill(trial, advance=False)
@@ -1037,16 +1254,13 @@ class _Runtime:
             try:
                 arrived = self.ledger.poll(wait=False)
             except BaseException as exc:
-                if self.ledger.fatal:
+                if self.ledger.fatal or self._close_requested:
                     raise
-                if self._close_requested:
-                    self._finish_close()
-                    raise self._closed_error() from exc
                 failure = self._refill_poll_failure(trial, exc)
                 if failure is not None:
                     raise failure
                 continue
-            self._guard_closed()
+            self._check_close()
             return arrived
 
     def _refill_poll_failure(
@@ -1081,7 +1295,7 @@ class _Runtime:
         delivered = False
         for _, key in sorted(due):
             self._deliver_plan(trial, self._plans[key])
-            self._guard_closed()
+            self._check_close()
             delivered = True
         return delivered
 
@@ -1121,9 +1335,9 @@ class _Runtime:
         entry = self._plan_of(trial)
         if advance:
             self._release_step_records(trial)
-            self._guard_closed()
+            self._check_close()
         self._consume_pending(trial)
-        self._guard_closed()
+        self._check_close()
         if trial.stop_reason is not None and self._stop_reason is None:
             self._stop_reason = trial.stop_reason
         serial = max(self._consumed_serial, self.ledger.delivered_serial)
@@ -1433,7 +1647,7 @@ class _Runtime:
             terminal_on_failure=True,
         )
         self._attach_continuation(entry, high)
-        self._guard_closed()
+        self._check_close()
 
     def _attach_continuation(self, entry: _Plan, ticket: _PlanTicket) -> None:
         """Record the continuation ticket of one plan in both directions."""
@@ -1770,11 +1984,21 @@ class _Runtime:
     # ------------------------------------------------------------ external
 
     def _on_external_write(self, operation: _ExternalWrite) -> None:
-        """Execute an external write now, or hold it for the commit point."""
-        if self._trial is None:
-            operation.apply()
+        """Hold an external write, hand it to the commit point, or commit it.
+
+        While the run is busy -- a step is running, an idle commit point is
+        running, or a trial is open -- the write is held for the next commit
+        point.  Otherwise the write becomes a commit point of its own, which
+        applies it before the assignment returns or raises from it.
+        """
+        commit = self._commit
+        if commit is not None:
+            commit.external_write(operation)
             return
-        self._held.append(operation)
+        if self._guarded or self._trial is not None:
+            self._pending.append(_capture_write(self, operation, held=True))
+            return
+        self._idle_commit([_capture_write(self, operation)])
 
 
 class _PollFailureError(Exception):

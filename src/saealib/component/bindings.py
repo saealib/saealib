@@ -24,7 +24,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
@@ -89,6 +89,9 @@ class _Binding:
     generation: int
     position: Position | None
     hooks: _RoleHooks | None
+    notify_previous: bool = True
+    on_set_params: Callable[[Component, Mapping[str, Any]], bool] | None = None
+    on_set_params_check: Callable[[], None] | None = None
 
 
 class _AppliedFrame:
@@ -390,6 +393,9 @@ class _BindingStore:
         rng: Any,
         problem: Any,
         on_external_write: Callable[[_ExternalWrite], None] | None = None,
+        notify_previous: bool = True,
+        on_set_params: Callable[[Component, Mapping[str, Any]], bool] | None = None,
+        on_set_params_check: Callable[[], None] | None = None,
     ) -> None:
         """Bind ``component`` to the objects of a run.
 
@@ -430,6 +436,9 @@ class _BindingStore:
             generation=next(_GENERATIONS),
             position=position,
             hooks=self.hooks,
+            notify_previous=notify_previous,
+            on_set_params=on_set_params,
+            on_set_params_check=on_set_params_check,
         )
         self._watches[key] = weakref.ref(
             component, _component_collected(key, self._ref)
@@ -576,7 +585,8 @@ def _deliver(binding: _Binding, operation: _ExternalWrite) -> None:
         # The binding was looked up for this write, so its generation is current.
         operation._write()
         return
-    operation.previous()
+    if binding.notify_previous:
+        operation.previous()
     notifier(operation)
 
 

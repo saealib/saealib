@@ -1,5 +1,7 @@
 """Public exception hierarchy for saealib."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -48,13 +50,13 @@ class ConfigurationError(SaealibError, ValueError):
     """
 
     code: str | None = None
-    diagnostics: "tuple[Diagnostic, ...]" = ()
+    diagnostics: tuple[Diagnostic, ...] = ()
 
     def __init__(
         self,
         *args: object,
         code: str | None = None,
-        diagnostics: "tuple[Diagnostic, ...]" = (),
+        diagnostics: tuple[Diagnostic, ...] = (),
     ) -> None:
         super().__init__(*args)
         if code is not None:
@@ -94,9 +96,13 @@ class ReplacementRejectedError(ConfigurationError):
 
     Attributes
     ----------
-    changes : tuple[RejectedChange, ...]
+    changes : tuple
         Every slot whose component differed from the published one when the
-        rejection happened.
+        rejection happened, or every
+        :class:`~saealib.execution.commit.RejectedParameterChange` a commit
+        point dropped.  The annotation stays ``tuple[Any, ...]`` so the
+        exception module does not import the execution package, whose commit
+        point imports this module.
     diagnostics : tuple[Diagnostic, ...]
         Structured findings that caused the rejection, for example a missing
         population column or a component that cannot be checkpointed.
@@ -110,7 +116,7 @@ class ReplacementRejectedError(ConfigurationError):
 
     def __init__(
         self,
-        changes: tuple[RejectedChange, ...],
+        changes: tuple[Any, ...],
         diagnostics: Any,
         *,
         version: int,

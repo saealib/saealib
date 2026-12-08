@@ -2665,3 +2665,80 @@ def test_a_refill_plan_whose_record_never_arrives_stays_undelivered() -> None:
         assert runtime.ledger.rewind() == []
     finally:
         runtime.close()
+
+
+# ------------------------------------------------- stop condition and observation
+
+
+def test_a_stop_condition_stops_refilling_and_delivers_every_published_plan() -> None:
+    node = Node(n=1)
+    proposals_at_stop: list[int] = []
+
+    def condition(observation: Any) -> bool:
+        if observation.step >= 2:
+            proposals_at_stop.append(len(node.proposed))
+            return True
+        return False
+
+    class Staggered(PollEvaluator):
+        def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
+            handle = super().submit(request, problem)
+            self.waiting[int(request.request_id)] = 3 * len(self.submitted)
+            return handle
+
+    runtime = _make(node, Staggered(), max_pending=3, termination=condition)
+    try:
+        rows: list[tuple[StepStatus, bool, int, int]] = []
+        for _ in range(200):
+            before = runtime.observation
+            status = runtime.step()
+            after = runtime.observation
+            rows.append((status, after is not before, after.step, after.gen))
+            if status is StepStatus.WAITING:
+                assert runtime.waiting_on == "evaluations"
+            if status is StepStatus.FINISHED:
+                break
+        assert rows[-1][0] is StepStatus.FINISHED
+        assert runtime.finish_reason == "termination"
+        assert runtime.observation.finish_reason == "termination"
+        assert len(node.proposed) == proposals_at_stop[0] == 3
+        assert sorted(entry["plan"] for entry in node.applied) == node.proposed
+        assert runtime.ledger.outstanding() == 0
+        assert runtime.waiting_on is None
+        delivery_only = [row for row in rows if row[0] is StepStatus.WAITING and row[1]]
+        assert delivery_only
+        assert all(step == 2 and gen == 2 for _, _, step, gen in delivery_only)
+        for status, _, step, gen in rows:
+            if status is StepStatus.ADVANCED:
+                assert gen == step
+    finally:
+        runtime.close()
+
+
+def test_run_on_a_refilling_run_returns_the_stopped_observation() -> None:
+    node = Node(n=1)
+    runtime = _make(
+        node,
+        PollEvaluator(delay=2),
+        max_pending=2,
+        termination=lambda observation: observation.step >= 3,
+    )
+    try:
+        yielded = [observation.step for observation in _bounded(runtime.iterate())]
+        assert yielded == [0, 1, 2, 3]
+        final = runtime.observation
+        assert final.finish_reason == "termination"
+        assert final.step == 3
+        assert final.fe == runtime.ledger.charged
+        assert runtime.ledger.outstanding() == 0
+    finally:
+        runtime.close()
+
+
+def _bounded(iterator: Any, cap: int = 200) -> Any:
+    for _ in range(cap):
+        try:
+            yield next(iterator)
+        except StopIteration:
+            return
+    raise AssertionError("the run did not finish")

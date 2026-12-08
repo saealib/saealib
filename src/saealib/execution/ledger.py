@@ -522,6 +522,8 @@ class _Arrival:
     identity: str | None
     metadata: Mapping[str, PortableValue]
     candidate_ids: np.ndarray
+    block_ids: np.ndarray
+    block_status: EvaluationStatus
     f: np.ndarray
     g: np.ndarray
     cv: np.ndarray
@@ -551,6 +553,12 @@ class _Arrival:
         f = _read_only(self.f, dtype=np.dtype(np.float64), ndim=2, name="f")
         g = _read_only(self.g, dtype=np.dtype(np.float64), ndim=2, name="g")
         cv = _read_only(self.cv, dtype=np.dtype(np.float64), ndim=1, name="cv")
+        block_ids = _read_only(
+            self.block_ids,
+            dtype=np.dtype(np.int64),
+            ndim=1,
+            name="block_ids",
+        )
         count = len(ids)
         if (
             len(f) != count
@@ -565,6 +573,7 @@ class _Arrival:
         if self.sequence < 0 or self.poll_index < 0 or self.serial < -1:
             raise ValidationError("arrival counters are invalid")
         object.__setattr__(self, "candidate_ids", ids)
+        object.__setattr__(self, "block_ids", block_ids)
         object.__setattr__(self, "f", f)
         object.__setattr__(self, "g", g)
         object.__setattr__(self, "cv", cv)
@@ -604,6 +613,7 @@ class _Request:
     applied_sequence: int = -1
     acknowledged_sequence: int = -1
     applied_ids: set[int] = field(default_factory=set)
+    result_rows: list[int] = field(default_factory=list)
     applied_digests: dict[int, str] = field(default_factory=dict)
     handle: EvaluationHandle | None = None
     last_status: EvaluationStatus = EvaluationStatus.PENDING
@@ -2136,7 +2146,13 @@ class _EvaluationLedger:
         request.applied_sequence = sequence
         request.applied_digests[sequence] = digest
         valid_ids, valid_values = _valid_rows(update)
+        new_rows = [
+            int(candidate_id)
+            for candidate_id in valid_ids
+            if int(candidate_id) not in request.applied_ids
+        ]
         request.applied_ids.update(map(int, valid_ids))
+        request.result_rows.extend(new_rows)
         terminal = update.status in _TERMINAL_STATUSES
         remaining: list[int] = []
         retry_rows: np.ndarray | None = None
@@ -2170,6 +2186,7 @@ class _EvaluationLedger:
             valid_ids=valid_ids,
             valid_values=valid_values,
             invalid_ids=invalid_ids,
+            block_ids=np.asarray(request.result_rows, dtype=np.int64),
             status=update.status,
             final=final,
             charged_before=request.charged_before,
@@ -2361,6 +2378,7 @@ class _EvaluationLedger:
         valid_ids: list[int],
         valid_values: list[Any],
         invalid_ids: list[int],
+        block_ids: np.ndarray | None = None,
         status: EvaluationStatus,
         final: bool,
         charged_before: int,
@@ -2373,6 +2391,11 @@ class _EvaluationLedger:
         """Return the arrival of one applied block."""
         block = [int(candidate_id) for candidate_id in valid_ids]
         block.extend(int(candidate_id) for candidate_id in invalid_ids)
+        result_ids = (
+            np.asarray(block, dtype=np.int64)
+            if block_ids is None
+            else np.asarray(block_ids, dtype=np.int64)
+        )
         count = len(block)
         f = np.full((count, int(self.problem.n_obj)), np.nan, dtype=np.float64)
         g = np.full((count, int(self.problem.n_constraints)), np.nan, dtype=np.float64)
@@ -2393,6 +2416,8 @@ class _EvaluationLedger:
             identity=request.identity,
             metadata=dict(request.metadata),
             candidate_ids=np.asarray(block, dtype=np.int64),
+            block_ids=result_ids,
+            block_status=status,
             f=f,
             g=g,
             cv=cv,
@@ -2431,6 +2456,7 @@ class _EvaluationLedger:
             valid_ids=[],
             valid_values=[],
             invalid_ids=[int(candidate_id) for candidate_id in rows],
+            block_ids=np.asarray(request.result_rows, dtype=np.int64),
             status=status,
             final=final,
             charged_before=charged_before,
@@ -2637,6 +2663,7 @@ class _EvaluationLedger:
             "applied_sequence": int(request.applied_sequence),
             "acknowledged_sequence": int(request.acknowledged_sequence),
             "applied_ids": np.asarray(sorted(request.applied_ids), dtype=np.int64),
+            "result_rows": np.asarray(request.result_rows, dtype=np.int64),
             "applied_digests": [
                 [int(sequence), digest]
                 for sequence, digest in sorted(request.applied_digests.items())
@@ -2714,6 +2741,7 @@ class _EvaluationLedger:
             applied_sequence=int(raw["applied_sequence"]),
             acknowledged_sequence=int(raw["acknowledged_sequence"]),
             applied_ids={int(value) for value in raw["applied_ids"]},
+            result_rows=[int(value) for value in raw.get("result_rows", [])],
             applied_digests={
                 int(sequence): str(digest)
                 for sequence, digest in raw["applied_digests"]
@@ -2827,6 +2855,8 @@ def _export_arrival(arrival: _Arrival) -> dict[str, Any]:
         "identity": arrival.identity,
         "metadata": dict(arrival.metadata),
         "candidate_ids": np.array(arrival.candidate_ids, copy=True),
+        "block_ids": np.array(arrival.block_ids, copy=True),
+        "block_status": arrival.block_status.value,
         "f": np.array(arrival.f, copy=True),
         "g": np.array(arrival.g, copy=True),
         "cv": np.array(arrival.cv, copy=True),
@@ -2864,6 +2894,19 @@ def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
         "identity": raw["identity"],
         "metadata": dict(raw["metadata"]),
         "candidate_ids": np.asarray(raw["candidate_ids"], dtype=np.int64),
+        "block_ids": np.asarray(
+            raw.get("block_ids", raw["candidate_ids"]), dtype=np.int64
+        ),
+        "block_status": EvaluationStatus(
+            raw.get(
+                "block_status",
+                (
+                    raw["status"][0]
+                    if raw["status"]
+                    else EvaluationStatus.COMPLETED.value
+                ),
+            )
+        ),
         "f": np.asarray(raw["f"], dtype=np.float64),
         "g": np.asarray(raw["g"], dtype=np.float64),
         "cv": np.asarray(raw["cv"], dtype=np.float64),

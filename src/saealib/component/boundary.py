@@ -521,7 +521,9 @@ def _event_inputs(
         elif parameter.kind is inspect.Parameter.VAR_POSITIONAL:
             values[name] = tuple(_protected(item) for item in value)
         elif parameter.kind is inspect.Parameter.VAR_KEYWORD:
-            values[name] = {key: _protected(item) for key, item in value.items()}
+            values[name] = MappingProxyType(
+                {key: _protected(item) for key, item in value.items()}
+            )
         else:
             values[name] = _protected(value)
     return MappingProxyType(values)
@@ -540,8 +542,10 @@ def _event_output(result: Any) -> Any:
     """Return the output value with its top-level arrays protected."""
     if isinstance(result, tuple):
         items = tuple(_protected(item) for item in result)
-        if hasattr(type(result), "_fields"):
-            return type(result)(*items)
+        kind = type(result)
+        factory = getattr(kind, "_make", None)
+        if hasattr(kind, "_fields") and callable(factory):
+            return factory(items)
         return items
     return _protected(result)
 

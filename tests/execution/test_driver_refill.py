@@ -10,6 +10,14 @@ import numpy as np
 import pytest
 
 import saealib.execution.driver as driver_module
+from saealib.callback import (
+    GenerationEndEvent,
+    GenerationStartEvent,
+    PostEvaluationEvent,
+    PostEvaluationRequestEvent,
+    RunEndEvent,
+    RunStartEvent,
+)
 from saealib.component import (
     Component,
     ParameterSpec,
@@ -2742,3 +2750,65 @@ def _bounded(iterator: Any, cap: int = 200) -> Any:
         except StopIteration:
             return
     raise AssertionError("the run did not finish")
+
+
+def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
+    node = Node(n=1)
+
+    class Staggered(PollEvaluator):
+        def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
+            handle = super().submit(request, problem)
+            self.waiting[int(request.request_id)] = 3 * len(self.submitted)
+            return handle
+
+    runtime = _make(
+        node,
+        Staggered(),
+        max_pending=3,
+        termination=lambda observation: observation.step >= 2,
+    )
+    events: list[tuple[str, int, Any]] = []
+    for kind in (
+        RunStartEvent,
+        GenerationStartEvent,
+        PostEvaluationRequestEvent,
+        PostEvaluationEvent,
+        GenerationEndEvent,
+        RunEndEvent,
+    ):
+        runtime.callbacks.register(
+            kind,
+            lambda event, kind=kind: events.append(
+                (
+                    kind.__name__,
+                    event.ctx.step,
+                    event.candidate_ids.tolist()
+                    if isinstance(event, PostEvaluationEvent)
+                    else None,
+                )
+            ),
+        )
+    try:
+        assert _step_until(runtime, StepStatus.FINISHED, cap=200)[-1] is (
+            StepStatus.FINISHED
+        )
+
+        assert [name for name, _, _ in events] == [
+            "RunStartEvent",
+            "PostEvaluationRequestEvent",
+            "GenerationStartEvent",
+            "GenerationEndEvent",
+            "GenerationStartEvent",
+            "GenerationEndEvent",
+            "PostEvaluationRequestEvent",
+            "PostEvaluationEvent",
+            "PostEvaluationRequestEvent",
+            "PostEvaluationEvent",
+            "RunEndEvent",
+        ]
+        delivered = [ids for name, _, ids in events if name == "PostEvaluationEvent"]
+        assert delivered == [entry["ids"] for entry in node.applied[1:]]
+        assert events[-1][1] == 2
+        assert runtime.observation.finish_reason == "termination"
+    finally:
+        runtime.close()

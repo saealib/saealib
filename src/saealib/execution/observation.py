@@ -63,6 +63,8 @@ class OptimizationState:
         Frozen copy of the problem's objective directions.
     n_obj : int
         Number of objectives of the problem.
+    comparator : Comparator
+        Comparator the problem carries.
     entropy : int or tuple of int
         Root entropy of the run's stream table, also for an unseeded run.
     seed : int, tuple of int, numpy.ndarray, or None
@@ -218,6 +220,11 @@ class OptimizationState:
     def n_obj(self) -> int:
         """Return the number of objectives of the problem."""
         return self._n_obj
+
+    @property
+    def comparator(self) -> Any:
+        """Return the comparator the problem carries."""
+        return self._problem.comparator
 
     @property
     def entropy(self) -> Any:
@@ -383,6 +390,11 @@ class _ReadOnlyCollection:
             "a published collection view cannot be copied or pickled; read its "
             "values instead"
         )
+
+    def __getattr__(self, name: str) -> Any:
+        if not name.startswith("_") and name in _backing(self).schema:
+            return self.get_array(name)
+        raise AttributeError(f"a published collection view has no attribute {name!r}")
 
     def get_array(self, key: str) -> Any:
         """Return a frozen read of one column of the published collection."""

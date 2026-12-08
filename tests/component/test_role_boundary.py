@@ -9,6 +9,7 @@ import pickle
 from collections import namedtuple
 from contextvars import copy_context
 from functools import wraps
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -1615,6 +1616,133 @@ def test_the_event_binding_uses_the_real_signature_not_wrapped_metadata() -> Non
 
     assert cyclic.step(4) == 4
     assert cyclic_hooks.trace[0].inputs == (("value", None),)
+
+
+def test_a_returned_named_tuple_output_is_rebuilt_from_make() -> None:
+    Pair = namedtuple("Pair", "values label")
+
+    class Worker(Component):
+        def step(self, values):
+            return Pair(values, "label")
+
+    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    hooks = _RoleHooks()
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="worker")
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+    values = np.arange(2.0)
+
+    worker.step(values)
+
+    after = events[-1]
+    assert type(after.output) is Pair
+    assert after.output.label == "label"
+    assert after.output.values.flags.writeable is False
+    assert np.shares_memory(after.output.values, values)
+
+
+def test_a_tuple_subclass_output_is_rebuilt_through_make() -> None:
+    class Pair(tuple):
+        _fields = ("values", "label")
+
+        def __new__(cls, values, label, *, via):
+            instance = super().__new__(cls, (values, label))
+            instance.via = via
+            return instance
+
+        @classmethod
+        def _make(cls, iterable):
+            values, label = iterable
+            return cls(values, label, via="_make")
+
+        @property
+        def values(self):
+            return self[0]
+
+        @property
+        def label(self):
+            return self[1]
+
+    class Worker(Component):
+        def step(self, values):
+            return Pair(values, "label", via="constructor")
+
+    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    hooks = _RoleHooks()
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="worker")
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+    values = np.arange(2.0)
+
+    worker.step(values)
+
+    after = events[-1]
+    assert after.output.via == "_make"
+    assert after.output.label == "label"
+    assert after.output.values.flags.writeable is False
+
+
+def test_a_returned_tuple_subclass_without_make_becomes_a_plain_tuple() -> None:
+    class Fields(tuple):
+        _fields = ("values", "label")
+
+        @property
+        def values(self):
+            return self[0]
+
+        @property
+        def label(self):
+            return self[1]
+
+    class Worker(Component):
+        def step(self, values):
+            return Fields((values, "label"))
+
+    register_role(Worker, _role("worker", _method("step", ParameterSpec("values"))))
+    hooks = _RoleHooks()
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="worker")
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+    values = np.arange(2.0)
+
+    worker.step(values)
+
+    after = events[-1]
+    assert type(after.output) is tuple
+    assert after.output[1] == "label"
+    assert after.output[0].flags.writeable is False
+    assert np.shares_memory(after.output[0], values)
+
+
+def test_the_variadic_keyword_mapping_of_an_event_input_is_immutable() -> None:
+    class Worker(Component):
+        def step(self, **named):
+            return named.get("flag")
+
+    register_role(Worker, _role("worker", _method("step")))
+    hooks = _RoleHooks()
+    events: list[RoleCallEvent] = []
+
+    def handler(event: RoleCallEvent) -> None:
+        events.append(event)
+        with pytest.raises(TypeError):
+            event.inputs["named"]["flag"] = False
+        with pytest.raises(AttributeError):
+            event.inputs["named"].update({"flag": False})
+
+    hooks.subscribe(handler, role="worker")
+    worker = Worker()
+    _bind(worker, hooks=hooks)
+
+    assert worker.step(flag=True) is True
+
+    before, after = events
+    assert isinstance(before.inputs["named"], MappingProxyType)
+    assert dict(before.inputs["named"]) == {"flag": True}
+    assert dict(after.inputs["named"]) == {"flag": True}
 
 
 def test_a_returned_tuple_protects_its_arrays_in_the_after_event() -> None:

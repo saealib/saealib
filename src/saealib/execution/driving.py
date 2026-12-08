@@ -15,6 +15,7 @@ package.
 from __future__ import annotations
 
 import enum
+import numbers
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,6 +27,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.exceptions import ValidationError
 from saealib.execution.ledger import EvaluationPlan
 from saealib.population import Population
 
@@ -192,12 +194,31 @@ class Proposal:
         Value the node returns unchanged with the results.
     plan_state : object
         Portable plan state the node returns unchanged with the results.
+    generations : int
+        Generations the step advances the run by.  A node that runs several
+        generations inside one step reports all of them: a strategy that runs
+        ``gen_ctrl`` surrogate generations and one true generation per step
+        returns ``gen_ctrl + 1``.  Step 0 counts nothing.
     """
 
     candidates: Population
     plan: EvaluationPlan = field(default_factory=EvaluationPlan)
     predictions: Any = None
     plan_state: Any = None
+    generations: int = 1
+
+    def __post_init__(self) -> None:
+        value = self.generations
+        if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+            raise ValidationError(
+                f"the proposal's generations must be a non-negative integer, not "
+                f"{value!r}"
+            )
+        if value < 0:
+            raise ValidationError(
+                f"the proposal's generations must be non-negative, not {value!r}"
+            )
+        object.__setattr__(self, "generations", int(value))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -212,11 +233,14 @@ class Progress:
         Rows the ledger charged when the step's first attempt began.
     decision_count : int
         Evaluated plans the run published before this step.
+    gen : int
+        Generations the run counted when the step's first attempt began.
     """
 
     step: int
     fe: int
     decision_count: int
+    gen: int
 
 
 @dataclass(frozen=True, kw_only=True)

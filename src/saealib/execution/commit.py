@@ -181,34 +181,6 @@ class RejectedParameterChange:
     source: str | None = None
 
 
-@dataclass(frozen=True)
-class _StepObservation:
-    """The published state a controller reads while it decides one step.
-
-    Attributes
-    ----------
-    step : int
-        Step that published the state.
-    fe : int
-        Charged row count of the run.
-    decision_count : int
-        Number of decisions the run published.
-    population : object
-        Read-only view of the published population.
-    archive : object
-        Read-only view of the published archive.
-    pareto_archive : object
-        Read-only view of the published Pareto archive.
-    """
-
-    step: int
-    fe: int
-    decision_count: int
-    population: Any
-    archive: Any
-    pareto_archive: Any
-
-
 @dataclass
 class _Capture:
     """One pending change.
@@ -357,7 +329,7 @@ class _CommitPoint:
         """Call every controller once and collect the commands it returns."""
         runtime = self.runtime
         runtime._controller_step = runtime.step_index
-        observation = runtime._observation()
+        observation = runtime.observation
         for index, controller in enumerate(list(runtime._controllers)):
             self._check_close()
             attributes = _attributes(controller)
@@ -995,107 +967,3 @@ def _drop_superseded(
         for index, entry in enumerate(pending)
         if index >= watermark or (id(entry.component), entry.name) not in names
     ]
-
-
-class _ReadOnlyCollection:
-    """The read-only view of one published collection.
-
-    Only the reading members the runtime publishes for a controller are
-    available: the row count, the column arrays, the genome batch, the candidate
-    IDs, the schema, the attributes, the direction, and the constraints.  Every
-    other member raises `AttributeError`, and every array is backed by immutable
-    bytes, so no owner in its base chain can make it writable and the published
-    collection cannot be changed through it.
-    """
-
-    __slots__ = ("_collection",)
-
-    def __init__(self, collection: Any) -> None:
-        object.__setattr__(self, "_collection", collection)
-
-    def __len__(self) -> int:
-        return len(self._collection)
-
-    def __repr__(self) -> str:
-        return f"read-only {type(self._collection).__name__}({len(self)} rows)"
-
-    def __setattr__(self, name: str, value: Any) -> NoReturn:
-        _refuse_member(name)
-
-    def __delattr__(self, name: str) -> NoReturn:
-        _refuse_member(name)
-
-    def __getattr__(self, name: str) -> NoReturn:
-        _refuse_member(name)
-
-    def get_array(self, key: str) -> np.ndarray:
-        """Return a read-only array of one column."""
-        return _read_only_array(self._collection.get_array(key))
-
-    def get(self, key: str, default: Any = None) -> Any:
-        """Return a read-only array of one column, or ``default``."""
-        value = self._collection.get(key, default)
-        return _read_only_array(value) if isinstance(value, np.ndarray) else value
-
-    @property
-    def columns(self) -> dict[str, np.ndarray]:
-        """Return the read-only column arrays, excluding the genome and IDs."""
-        return {
-            key: _read_only_array(value)
-            for key, value in self._collection.columns.items()
-        }
-
-    @property
-    def schema(self) -> Any:
-        """Return the column declarations of the collection."""
-        return self._collection.schema
-
-    @property
-    def attrs(self) -> tuple[Any, ...]:
-        """Return the column attributes of the collection."""
-        return tuple(self._collection.attrs)
-
-    @property
-    def candidate_ids(self) -> np.ndarray:
-        """Return the read-only candidate IDs of the collection."""
-        return _read_only_array(self._collection.candidate_ids)
-
-    @property
-    def direction(self) -> np.ndarray:
-        """Return the read-only objective direction of the collection."""
-        return _read_only_array(np.asarray(self._collection.direction))
-
-    @property
-    def constraints(self) -> tuple[Any, ...] | None:
-        """Return the constraints of the collection."""
-        constraints = getattr(self._collection, "constraints", None)
-        return None if constraints is None else tuple(constraints)
-
-
-def _refuse_member(name: str) -> NoReturn:
-    raise AttributeError(
-        f"a controller observation is read-only, so {name!r} is not available"
-    )
-
-
-def _read_only_array(value: np.ndarray) -> np.ndarray:
-    """Return a copy of ``value`` that is backed by immutable bytes."""
-    data = value if value.flags.c_contiguous else np.ascontiguousarray(value)
-    flat = data.reshape(-1)
-    if flat.dtype.hasobject:
-        copied = np.array(flat, dtype=flat.dtype).reshape(data.shape)
-        copied.setflags(write=False)
-        return copied
-    return np.frombuffer(flat.tobytes(), dtype=flat.dtype).reshape(data.shape)
-
-
-def _observation(runtime: Any) -> _StepObservation:
-    """Return the read-only view of the last published step."""
-    return _StepObservation(
-        step=max(0, runtime.step_index - 1),
-        fe=runtime.ledger.charged,
-        decision_count=runtime.decision_count,
-        population=_ReadOnlyCollection(runtime.population),
-        archive=_ReadOnlyCollection(runtime.archive),
-        pareto_archive=_ReadOnlyCollection(runtime.pareto_archive),
-    )

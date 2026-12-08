@@ -51,9 +51,15 @@ class OptimizationStrategy(Component):
         ``"complete_batch"`` when the node wants one ``apply_results`` call per
         plan, ``"partial_allowed"`` when a single-request plan may be delivered
         as its rows arrive.
+    refill : bool
+        Whether the node lets an issued plan outlive the step that proposed it
+        and receives its results in a later step, so long as the run limits the
+        submitted requests.  A node that leaves it ``False`` waits for its own
+        plan inside the step.
     """
 
     completion: Any = "complete_batch"
+    refill: Any = False
 
     def initialize(
         self,

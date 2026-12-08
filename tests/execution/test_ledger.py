@@ -1425,6 +1425,23 @@ def test_a_rollback_capable_wave_never_exceeds_the_hard_budget() -> None:
     assert ticket.settled
 
 
+def test_a_queued_request_refused_by_the_hard_budget_is_terminal() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, hard_max_fe=1, max_pending=1)
+    ticket = ledger.issue(
+        _ids([1], [2]),
+        _Candidates([1, 2]),
+        owner=_owner(),
+        step=0,
+        terminal_on_failure=True,
+    )
+    arrivals = ledger.poll()
+    assert [
+        (arrival.size, arrival.final, arrival.budget_exhausted) for arrival in arrivals
+    ] == [(0, True, True)]
+    assert [request.state.value for request in ticket.requests] == ["live", "closed"]
+
+
 def test_a_retry_cannot_spend_held_rows_and_release_returns_them() -> None:
     evaluator = _ScriptedEvaluator()
     evaluator.steps[1] = [("fail", 0)]
@@ -1611,6 +1628,21 @@ def test_adopt_moves_the_record_to_the_new_ticket() -> None:
     arrivals = ledger.poll()
     assert [arrival.size for arrival in arrivals] == [1]
     assert arrivals[0].ticket is adopted
+
+
+def test_adopting_a_terminal_record_keeps_the_flag_on_the_new_ticket() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator)
+    candidates = _Candidates([1])
+    original = ledger.issue(
+        _ids([1]), candidates, owner=_owner(), step=0, terminal_on_failure=True
+    )
+    record = original.requests[0]
+
+    adopted = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0, adopt=record)
+
+    assert original.terminal_on_failure is True
+    assert adopted.terminal_on_failure is True
 
 
 def test_adopting_a_record_with_different_inputs_raises() -> None:
@@ -2520,3 +2552,161 @@ def test_a_released_ticket_state_survives_export_and_restore() -> None:
     assert len(evaluator.submitted) == 1
     restored.release_ticket(released[0])
     assert released[0].released
+
+
+class _RefusingSubmitEvaluator(_SilentEvaluator):
+    """Refuse the first submission it receives."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.refused = False
+        self.failure = RuntimeError("the submitted request cannot run")
+
+    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
+        if not self.refused:
+            self.refused = True
+            raise self.failure
+        return super().submit(request, problem)
+
+
+def test_a_ticket_that_ends_on_failure_records_its_submit_exception() -> None:
+    evaluator = _RefusingSubmitEvaluator()
+    ledger = _ledger(evaluator)
+    candidates = _Candidates([1, 2])
+    ticket = ledger.issue(
+        EvaluationPlan.of(candidates.ids),
+        candidates,
+        owner=_owner(),
+        step=0,
+        terminal_on_failure=True,
+    )
+    assert ticket.terminal_on_failure
+    arrivals = ledger.poll(wait=False)
+    assert len(arrivals) == 1
+    assert arrivals[0].final
+    assert arrivals[0].status[0] is EvaluationStatus.FAILED
+    assert ledger.outstanding() == 0
+
+
+def test_a_fatal_submit_exception_is_not_a_terminal_arrival() -> None:
+    evaluator = _RefusingSecondSubmit({1, 2})
+    ledger = _ledger(evaluator)
+    evaluator.failure = EvaluationFatalError("the backend died", ledger)
+    candidates = _Candidates([1, 2])
+    with pytest.raises(EvaluationFatalError):
+        ledger.issue(
+            EvaluationPlan.of(candidates.ids),
+            candidates,
+            owner=_owner(),
+            step=0,
+            terminal_on_failure=True,
+        )
+
+
+def test_a_base_exception_from_submit_is_not_a_terminal_arrival() -> None:
+    evaluator = _RefusingSecondSubmit({1, 2})
+    ledger = _ledger(evaluator)
+    evaluator.failure = KeyboardInterrupt("interrupted")
+    candidates = _Candidates([1, 2])
+    with pytest.raises(KeyboardInterrupt):
+        ledger.issue(
+            EvaluationPlan.of(candidates.ids),
+            candidates,
+            owner=_owner(),
+            step=0,
+            terminal_on_failure=True,
+        )
+
+
+def test_a_ticket_without_the_flag_raises_its_submit_exception() -> None:
+    evaluator = _RefusingSubmitEvaluator()
+    ledger = _ledger(evaluator)
+    candidates = _Candidates([1, 2])
+    with pytest.raises(RuntimeError):
+        ledger.issue(
+            EvaluationPlan.of(candidates.ids), candidates, owner=_owner(), step=0
+        )
+
+
+class _RefusingSecondSubmit(_ScriptedEvaluator):
+    """Refuse the submission whose candidate IDs are the chosen ones."""
+
+    def __init__(self, refused: set[int]) -> None:
+        super().__init__()
+        self.refused = refused
+        self.failure: BaseException = RuntimeError("the request cannot run")
+
+    def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
+        if set(int(value) for value in request.candidate_ids) == self.refused:
+            raise self.failure
+        return super().submit(request, problem)
+
+
+def test_a_queued_request_that_ends_on_failure_is_recorded_by_poll() -> None:
+    evaluator = _RefusingSecondSubmit({2})
+    ledger = _ledger(evaluator, max_pending=1)
+    plan = EvaluationPlan(
+        requests=(
+            PlannedEvaluation(candidate_ids=np.array([1], dtype=np.int64)),
+            PlannedEvaluation(candidate_ids=np.array([2], dtype=np.int64)),
+        )
+    )
+    ticket = ledger.issue(
+        plan,
+        _Candidates([1, 2]),
+        owner=_owner(),
+        step=0,
+        terminal_on_failure=True,
+    )
+    evaluator.steps[int(ticket.requests[0].request_id)] = [("complete", 0)]
+    evaluator.available = 1
+    arrivals = ledger.poll(wait=False)
+    second = ticket.requests[1]
+    assert second.final_produced
+    assert second.state.value == "unknown"
+    assert any(arrival.record is second for arrival in arrivals)
+    assert ledger.outstanding() == 0
+
+
+def test_a_budget_exhaustion_from_submit_ends_the_request() -> None:
+    from saealib.exceptions import BudgetExhaustedError
+
+    class Refusing(_RefusingSubmitEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.failure = BudgetExhaustedError("the backend budget is empty")
+
+    evaluator = Refusing()
+    ledger = _ledger(evaluator)
+    candidates = _Candidates([1, 2])
+    ticket = ledger.issue(
+        EvaluationPlan.of(candidates.ids),
+        candidates,
+        owner=_owner(),
+        step=0,
+        terminal_on_failure=True,
+    )
+    arrivals = ledger.poll(wait=False)
+    assert arrivals
+    assert arrivals[0].final
+    assert arrivals[0].status[0] is EvaluationStatus.FAILED
+    assert ticket.requests[0].final_produced
+    assert ledger.outstanding() == 0
+
+
+def test_the_ending_on_failure_flag_survives_export_and_restore() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(
+        EvaluationPlan.of([1, 2]),
+        _Candidates([1, 2]),
+        owner=_owner(),
+        step=0,
+        terminal_on_failure=True,
+    )
+    assert ticket.terminal_on_failure
+    restored = _EvaluationLedger.from_state(
+        ledger.export_state(), evaluator, _problem()
+    )
+    assert restored._records
+    assert all(record.ticket.terminal_on_failure for record in restored._records)

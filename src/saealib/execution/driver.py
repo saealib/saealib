@@ -28,8 +28,9 @@ from __future__ import annotations
 import contextlib
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple, NoReturn
+from typing import Any, NamedTuple, NoReturn, cast
 
 import numpy as np
 
@@ -41,7 +42,7 @@ from saealib.component.bindings import (
 from saealib.component.boundary import _assign_ids, _RoleHooks
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.component.tree import build_tree
+from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -50,6 +51,7 @@ from saealib.exceptions import (
 )
 from saealib.execution.archive_rows import append_archive_rows
 from saealib.execution.component_streams import _bind_tree
+from saealib.execution.continuation import fidelity_continuation
 from saealib.execution.driving import (
     OptimizationStrategy,
     Progress,
@@ -74,7 +76,11 @@ from saealib.execution.ledger import (
 from saealib.execution.random_streams import _RandomStreams
 from saealib.execution.transition_evaluation import apply_true_rows, rows_for
 from saealib.identity import IDAllocator
-from saealib.policies.evaluation import _aggregate_repeated_updates
+from saealib.policies.evaluation import (
+    FidelityPromotion,
+    _aggregate_repeated_updates,
+    _combine_plan_updates,
+)
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import (
@@ -88,6 +94,46 @@ _COMPLETION_MODES = frozenset({"complete_batch", "partial_allowed"})
 _RESULT_MODES = frozenset({"reproducible", "budget"})
 _INITIAL_CAPACITY = 64
 _UNDECIDED: Any = object()
+
+
+def _promotion_planner(root: Any) -> bool:
+    """Return whether the root's object fields hold a promotion planner."""
+    seen: set[int] = set()
+    queue: list[Any] = [root]
+    while queue and len(seen) <= 10_000:
+        value = queue.pop()
+        if id(value) in seen:
+            continue
+        seen.add(id(value))
+        if isinstance(value, FidelityPromotion):
+            if getattr(value, "next_fidelity", None) is not None:
+                return True
+            continue
+        if isinstance(
+            value,
+            (np.ndarray, str, bytes, int, float, complex, bool, type(None)),
+        ):
+            continue
+        if isinstance(value, Mapping):
+            queue.extend(value.values())
+            continue
+        if isinstance(value, (list, tuple, set, frozenset)):
+            queue.extend(value)
+            continue
+        dictionary, _ = _instance_dictionary(value)
+        if dictionary:
+            queue.extend(dictionary.values())
+        queue.extend(_slot_values(value).values())
+        if not isinstance(value, type):
+            for klass in type(value).__mro__:
+                if klass is object:
+                    continue
+                for attribute in getattr(klass, "__dict__", {}).values():
+                    if isinstance(attribute, FidelityPromotion) and (
+                        getattr(attribute, "next_fidelity", None) is not None
+                    ):
+                        return True
+    return False
 
 
 class _Runtime:
@@ -169,6 +215,17 @@ class _Runtime:
                 f"failed_trial_results must be one of {sorted(_RESULT_MODES)}, "
                 f"not {failed_trial_results!r}"
             )
+        refilling = bool(getattr(root, "refill", False)) and max_pending is not None
+        if refilling and failed_trial_results == "budget":
+            raise ConfigurationError(
+                "a refilling root and failed_trial_results='budget' cannot be "
+                "combined: an orphan would outlive its step"
+            )
+        if refilling and completion == "partial_allowed":
+            raise ConfigurationError(
+                "a refilling root and completion='partial_allowed' cannot be "
+                "combined: a refilling run delivers complete batches only"
+            )
         self.root = root
         self.problem = problem
         self.evaluator = evaluator
@@ -176,6 +233,11 @@ class _Runtime:
         self.failed_trial_results = failed_trial_results
         self.position = Position.root()
         self.tree = build_tree(root)
+        if refilling and _promotion_planner(root):
+            raise ConfigurationError(
+                "a refilling root and an evaluation planner that builds "
+                "fidelity_promotion plans cannot be combined"
+            )
         self.streams = _RandomStreams(seed)
         self.allocator = IDAllocator()
         self.hooks = _RoleHooks(allocator=self.allocator, trace=[] if trace else None)
@@ -194,6 +256,10 @@ class _Runtime:
         self.step_index = 0
         self.decision_count = 0
         self.finish_reason: str | None = None
+        self.refill = bool(getattr(root, "refill", False)) and (
+            self.ledger.max_pending is not None
+        )
+        self._stop_reason: str | None = None
         self._finished = False
         self._closed = False
         self._close_requested = False
@@ -209,6 +275,9 @@ class _Runtime:
         self._step_plans: dict[int, list[int]] = {}
         self._next_plan_key = 0
         self._orphan_ids: dict[int, dict[tuple[int, int], int]] = {}
+        self._arrivals: list[_Arrival] = []
+        self._seen: set[int] = set()
+        self._continuation_state: dict[int, tuple[str, _PlanTicket]] = {}
         try:
             _bind_tree(
                 self.store,
@@ -397,6 +466,8 @@ class _Runtime:
         """Run the commit point and begin, propose, and issue one trial."""
         self._commit_point()
         step = self.step_index
+        if self._refilling(step):
+            return self._open_refill_trial(step)
         memory = self._memory.get(step)
         limit = memory.limit if memory is not None else self._limit()
         if limit == 0:
@@ -405,8 +476,7 @@ class _Runtime:
         self._propose(trial)
         self._guard_closed()
         entry = self._plan_of(trial)
-        assert entry is not None
-        if not entry.plan.requests and len(entry.candidates) == 0:
+        if entry is None:
             self._finish_step_records(trial)
             self._publish(trial)
             return self._finish("empty_proposal")
@@ -432,22 +502,36 @@ class _Runtime:
         return max(0, hard_max_fe - self.ledger.charged - int(held))
 
     def _begin(
-        self, step: int, memory: _StepMemory | None, limit: int | None
+        self,
+        step: int,
+        memory: _StepMemory | None,
+        limit: int | None,
+        *,
+        frozen: bool = True,
     ) -> _Trial:
         """Create the working state of one trial."""
-        if memory is None:
+        created = memory is None
+        if created:
             memory = _StepMemory(
                 progress=Progress(
                     step=step,
                     fe=self.ledger.charged,
                     decision_count=self.decision_count,
                 ),
-                limit=limit,
+                limit=limit if frozen else _UNDECIDED,
             )
             self._memory[step] = memory
         trial = _Trial(
             step=step,
-            progress=memory.progress,
+            progress=(
+                memory.progress
+                if frozen
+                else Progress(
+                    step=step,
+                    fe=self.ledger.charged,
+                    decision_count=self.decision_count,
+                )
+            ),
             limit=memory.limit,
             memory=memory,
             population=_copy_collection(self.population),
@@ -456,6 +540,8 @@ class _Runtime:
             streams=self.streams.snapshot(),
             allocator=self.allocator.next_value,
             consumed_serial=self._consumed_serial,
+            memory_created=created,
+            arrivals=len(self._arrivals),
         )
         self._journal = _TrialJournal()
         self.hooks.journal = self._journal
@@ -464,13 +550,17 @@ class _Runtime:
 
     def _propose(self, trial: _Trial) -> None:
         """Call the root node for the trial's proposal and check it."""
+        memory = trial.memory
+        if memory.limit is _UNDECIDED:
+            memory.limit = self._limit()
+        memory.proposed = True
         role = "initialize" if trial.step == 0 else "propose"
         method = getattr(self.root, role)
         proposal = method(
             trial.population,
             trial.archive,
-            progress=trial.progress,
-            limit=trial.limit,
+            progress=memory.progress,
+            limit=memory.limit,
         )
         if not isinstance(proposal, Proposal):
             raise ValidationError(
@@ -484,8 +574,24 @@ class _Runtime:
                 "candidate ID column"
             )
         _assign_ids(self.hooks, (self.position, _ROLE, role), [candidates], False)
+        if (
+            self._refilling(trial.step)
+            and proposal.plan.completion_rule == "fidelity_promotion"
+        ):
+            raise ConfigurationError(
+                "a refilling root cannot issue a plan whose completion rule is "
+                "fidelity_promotion"
+            )
         plan = self._plan_for(trial, proposal.plan)
+        if len(plan.requests) > 1 and any(
+            request.replicates > 1 for request in plan.requests
+        ):
+            raise ValidationError(
+                "a plan with several requests cannot carry replicated requests"
+            )
         _require_plan_rows(plan, candidates, role)
+        if not plan.requests and not len(candidates):
+            return
         entry = self._register(trial, plan, proposal, candidates)
         trial.plan_key = entry.key
 
@@ -509,6 +615,8 @@ class _Runtime:
     def _splittable(self, plan: EvaluationPlan) -> bool:
         """Return whether a plan is structurally a candidate for splitting."""
         if self.ledger.max_pending is None or len(plan.requests) != 1:
+            return False
+        if plan.completion_rule == "fidelity_promotion":
             return False
         request = plan.requests[0]
         if len(request.candidate_ids) <= 1 or request.replicates > 1:
@@ -546,10 +654,11 @@ class _Runtime:
             plan_state=proposal.plan_state,
             chunks=None if chunks is _UNDECIDED or chunks is None else int(chunks),
             plan=plan,
-            replicate=_is_replicate(plan),
         )
         self._plans[key] = entry
         self._step_plans.setdefault(trial.step, []).append(key)
+        if not self._refilling(trial.step):
+            trial.rounds = self._replay_groups()
         return entry
 
     def _issue(self, trial: _Trial, entry: _Plan) -> None:
@@ -571,7 +680,6 @@ class _Runtime:
                 self._attach(entry, ticket)
             raise
         self._attach(entry, ticket)
-        trial.rounds = self._replayed_rounds(trial.adopted)
 
     def _adoptable(
         self,
@@ -598,19 +706,6 @@ class _Runtime:
         entry.ticket = ticket
         self._ticket_plans[id(ticket)] = entry.key
 
-    def _replayed_rounds(self, adopted: set[int]) -> list[list[_Arrival]]:
-        """Return the arrivals a retry replays, grouped by their poll."""
-        rounds: list[list[_Arrival]] = []
-        index: int | None = None
-        for arrival in self.ledger.rewind():
-            if arrival.record is None or id(arrival.record) not in adopted:
-                continue
-            if index != arrival.poll_index:
-                rounds.append([])
-                index = arrival.poll_index
-            rounds[-1].append(arrival)
-        return rounds
-
     def _plan_of(self, trial: _Trial) -> _Plan | None:
         """Return the plan entry the trial proposes with."""
         key = trial.plan_key
@@ -633,6 +728,8 @@ class _Runtime:
         """Collect, deliver, and publish the open trial."""
         trial = self._trial
         assert trial is not None
+        if self._refilling(trial.step):
+            return self._advance_refill(trial)
         while True:
             self._guard_closed()
             entry = self._plan_of(trial)
@@ -659,6 +756,7 @@ class _Runtime:
                     continue
                 self._guard_closed()
                 brought = self._receive(trial, arrivals)
+            self._continue_plan(trial, entry)
             if not own and self._partial_ready(trial, entry, brought):
                 status = self._deliver(trial, entry)
                 if status is not None:
@@ -674,12 +772,22 @@ class _Runtime:
 
     def _partial_ready(self, trial: _Trial, entry: _Plan, brought: bool) -> bool:
         """Return whether a non-final delivery of the trial's plan is due."""
+        if not self._partial_allowed(entry) or not brought:
+            return False
+        prefix = self._plan_prefix(entry)
+        if self._final_ready(entry, prefix):
+            return False
+        cursor = trial.delivered.get(entry.key)
+        start = 0 if cursor is None else cursor.arrivals
+        return len(prefix) > start
+
+    def _partial_allowed(self, entry: _Plan) -> bool:
+        """Return whether one plan may be delivered before it is complete."""
         return (
             self.completion == "partial_allowed"
-            and len(entry.plan.requests) == 1
-            and not entry.replicate
-            and not self._own_complete(trial, entry)
-            and brought
+            and len(entry.request_groups()) == 1
+            and not entry.promotion
+            and not self._repeated(entry)
         )
 
     def _poll_failure(
@@ -705,100 +813,28 @@ class _Runtime:
         return None
 
     def _receive(self, trial: _Trial, arrivals: list[_Arrival]) -> bool:
-        """Route one poll's arrivals and apply those of the trial's plan."""
-        entry = self._plan_of(trial)
-        mine: list[_Arrival] = []
+        """Incorporate one poll's arrivals; report whether any was new."""
+        brought = False
         for arrival in arrivals:
             self._consumed_serial = max(self._consumed_serial, arrival.serial)
             owner = self._arrival_plan(arrival)
             if owner is None:
                 continue
-            self._record(owner, arrival)
-            if owner is entry:
-                mine.append(arrival)
-        return self._collect_round(trial, mine)
-
-    def _record(self, entry: _Plan, arrival: _Arrival) -> None:
-        """Record one arrival on the plan it belongs to, once."""
-        if id(arrival) in entry.seen:
-            return
-        entry.seen.add(id(arrival))
-        entry.arrivals.append(arrival)
+            if self._incorporate(arrival):
+                brought = True
+        self._refresh_plan_views()
+        return brought
 
     def _collect_round(self, trial: _Trial, arrivals: list[_Arrival]) -> bool:
-        """Write the true values of one delivery round."""
-        entry = self._plan_of(trial)
-        assert entry is not None
-        for arrival in arrivals:
-            self._record(entry, arrival)
-            self._consumed_serial = max(self._consumed_serial, arrival.serial)
-            if entry.replicate:
-                continue
-            trial.arrived.update(self._write_rows(trial, entry, arrival))
-        if entry.replicate and self._fold_ready(trial, entry):
-            trial.arrived.update(self._fold_replicates(trial, entry))
-            entry.folded = True
-        return bool(arrivals)
-
-    def _fold_ready(self, trial: _Trial, entry: _Plan) -> bool:
-        """Return whether a replicate plan can be folded now."""
-        return (
-            not entry.folded
-            and entry.ticket is not None
-            and entry.ticket.complete
-            and not trial.rounds
-        )
-
-    def _write_rows(self, trial: _Trial, entry: _Plan, arrival: _Arrival) -> set[int]:
-        """Write one arrival's valid rows into the candidates and the archives."""
-        valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
-        if not len(valid):
-            return set()
-        ids = np.asarray(arrival.candidate_ids[valid], dtype=np.int64)
-        _write_true_rows(
-            entry.candidates,
-            trial.archive,
-            trial.pareto_archive,
-            ids,
-            np.asarray(arrival.f, dtype=np.float64)[valid],
-            np.asarray(arrival.g, dtype=np.float64)[valid],
-            np.asarray(arrival.cv, dtype=np.float64)[valid],
-        )
-        written = {int(value) for value in ids}
-        trial.evaluated.update(written)
-        return written
-
-    def _fold_replicates(self, trial: _Trial, entry: _Plan) -> set[int]:
-        """Fold a replicate plan's final results and write the folded rows."""
-        assert entry.ticket is not None
-        rows = _replicate_rows(entry)
-        if rows is None:
-            return set()
-        ids, f, g, cv = rows
-        _write_true_rows(
-            entry.candidates,
-            trial.archive,
-            trial.pareto_archive,
-            ids,
-            f,
-            g,
-            cv,
-        )
-        written = {int(value) for value in ids}
-        trial.evaluated.update(written)
-        return written
+        """Incorporate one replayed poll's arrivals."""
+        return self._receive(trial, arrivals)
 
     def _own_complete(self, trial: _Trial, entry: _Plan) -> bool:
-        """Return whether every arrival the plan needs was delivered."""
-        if trial.rounds:
-            return False
-        return entry.ticket is None or entry.ticket.complete
+        """Return whether every arrival the plan needs was incorporated."""
+        return self._final_ready(entry, self._plan_prefix(entry))
 
-    def _deliver(self, trial: _Trial, entry: _Plan) -> StepStatus | None:
-        """Call ``apply_results`` and publish the step when it is final."""
-        final = self._own_complete(trial, entry)
-        results = self._results(trial, entry, final)
-        trial.arrived = set()
+    def _apply(self, trial: _Trial, results: ProposalResults) -> StopRequest | None:
+        """Call the root's ``apply_results`` once and check what it returns."""
         outcome = self.root.apply_results(
             results,
             trial.population,
@@ -812,7 +848,25 @@ class _Runtime:
                 f"{_ROLE!r} method 'apply_results'; it must return a StopRequest "
                 "or None"
             )
+        return outcome
+
+    def _deliver(self, trial: _Trial, entry: _Plan) -> StepStatus | None:
+        """Call ``apply_results`` and publish the step when it is final."""
+        prefix = self._plan_prefix(entry)
+        cursor = trial.delivered.setdefault(entry.key, _Cursor())
+        new = prefix[cursor.arrivals :]
+        final = self._final_ready(entry, prefix)
+        written = self._write_delivery(trial, entry, new)
+        cursor.arrivals = len(prefix)
+        cursor.rows |= written
+        results = self._plan_results(trial, entry, written, cursor.rows, final)
+        trial.arrived = set(written)
+        self._refresh_plan_views()
+        outcome = self._apply(trial, results)
+        if final:
+            trial.finished.add(entry.key)
         if outcome is not None:
+            trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
             if not final:
                 self._release(entry)
             self._finish_step_records(trial)
@@ -823,17 +877,506 @@ class _Runtime:
             return StepStatus.ADVANCED
         return None
 
-    def _results(self, trial: _Trial, entry: _Plan, final: bool) -> ProposalResults:
-        """Build the delivery of one trial."""
-        candidates = entry.candidates
+    # -------------------------------------------------------------- refill
+
+    def _refilling(self, step: int) -> bool:
+        """Return whether a trial of *step* refills instead of waiting."""
+        return self.refill and step >= 1
+
+    def _open_refill_trial(self, step: int) -> StepStatus:
+        """Begin a trial of a refilling run and deliver, propose, and publish."""
+        trial = self._begin(step, self._memory.get(step), None, frozen=False)
+        return self._advance_refill(trial)
+
+    def _advance_refill(self, trial: _Trial) -> StepStatus:
+        """Deliver the plans that are due, propose when allowed, and publish."""
+        while True:
+            self._guard_closed()
+            brought, delivered = self._refill_round(trial)
+            self._guard_closed()
+            if not self._proposals_allowed():
+                self._release_failed_step(trial)
+                self._guard_closed()
+            if not self._proposals_allowed() and not self._outstanding(trial):
+                return self._close_refill(trial)
+            if self._may_propose(trial):
+                return self._refill_propose(trial)
+            if delivered:
+                self._publish_refill(trial, advance=False)
+                return StepStatus.WAITING
+            if brought:
+                continue
+            try:
+                time.sleep(0.001)
+            except BaseException as exc:
+                raise _PollFailureError(exc) from exc
+            return StepStatus.WAITING
+
+    def _proposals_allowed(self) -> bool:
+        """Return whether a trial may propose."""
+        if self._stop_reason is not None:
+            return False
+        trial = self._trial
+        return trial is None or trial.stop_reason is None
+
+    def _may_propose(self, trial: _Trial) -> bool:
+        """Return whether this trial proposes the step's plan."""
+        if not self._proposals_allowed():
+            return False
+        if trial.memory.proposed:
+            return True
+        return self._refill_capacity() >= 1
+
+    def _refill_capacity(self) -> int:
+        """Return how many logical requests fit before the pending limit."""
+        max_pending = self.ledger.max_pending
+        assert max_pending is not None
+        return max_pending - self.ledger.outstanding()
+
+    def _outstanding(self, trial: _Trial) -> bool:
+        """Return whether any published plan still waits for a delivery."""
+        return any(
+            entry.published
+            and bool(entry.records)
+            and not entry.orphan
+            and not entry.ignored
+            and entry.key not in trial.finished
+            for entry in self._plans.values()
+        )
+
+    def _refill_propose(self, trial: _Trial) -> StepStatus:
+        """Propose the step's plan, issue it, and publish without waiting."""
+        memory = trial.memory
+        if not memory.proposed and memory.limit is _UNDECIDED:
+            memory.limit = self._limit()
+        if not memory.proposed and memory.limit == 0:
+            trial.stop_reason = trial.stop_reason or "hard_max_fe"
+            return self._close_or_wait(trial)
+        self._propose(trial)
+        self._guard_closed()
+        entry = self._plan_of(trial)
+        if entry is None:
+            trial.stop_reason = trial.stop_reason or "empty_proposal"
+            return self._close_or_wait(trial)
+        if not entry.plan.requests:
+            if not len(entry.candidates):
+                trial.stop_reason = trial.stop_reason or "empty_proposal"
+                return self._close_or_wait(trial)
+            self._deliver_proposal(trial, entry)
+            self._guard_closed()
+            stopped = trial.stop_reason is not None and not self._outstanding(trial)
+            self._publish_refill(trial, advance=True)
+            if stopped:
+                return self._finish(trial.stop_reason or "stop_request")
+            return StepStatus.ADVANCED
+        self._issue(trial, entry)
+        self._guard_closed()
+        self._publish_refill(trial, advance=True)
+        return StepStatus.ADVANCED
+
+    def _close_or_wait(self, trial: _Trial) -> StepStatus:
+        """Release what the closing step leaves and finish or wait."""
+        self._finish_step_records(trial)
+        self._guard_closed()
+        if not self._outstanding(trial):
+            return self._close_refill(trial)
+        self._publish_refill(trial, advance=False)
+        return StepStatus.WAITING
+
+    def _release_failed_step(self, trial: _Trial) -> None:
+        """Release the records a failed attempt of the step left unadopted."""
+        if trial.plan_key is not None or not trial.memory.proposed:
+            return
+        if trial.records_fixed:
+            return
+        trial.records_fixed = True
+        self._finish_step_records(trial)
+
+    def _close_refill(self, trial: _Trial) -> StepStatus:
+        """Publish what the closing trial delivered and finish the run."""
+        reason = trial.stop_reason or "stop_request"
+        self._publish_refill(trial, advance=False)
+        return self._finish(reason)
+
+    def _refill_round(self, trial: _Trial) -> tuple[bool, bool]:
+        """Incorporate the replayed polls and one new poll, delivering what is due."""
+        brought = False
+        delivered = False
+        for arrivals in self._replay_groups():
+            if self._incorporate_all(arrivals):
+                brought = True
+            self._refresh_plan_views()
+            delivered = self._deliver_due(trial) or delivered
+        while True:
+            arrivals = self._poll_arrivals(trial)
+            if not self._incorporate_all(arrivals):
+                break
+            brought = True
+            self._refresh_plan_views()
+            delivered = self._deliver_due(trial) or delivered
+        delivered = self._deliver_due(trial) or delivered
+        self._refresh_plan_views()
+        return brought, delivered
+
+    def _replay_groups(self) -> list[list[_Arrival]]:
+        """Return the unpublished arrivals grouped by the poll that carried them."""
+        groups: list[list[_Arrival]] = []
+        index: int | None = None
+        for arrival in self.ledger.rewind():
+            if self._arrival_plan(arrival) is None:
+                continue
+            if index != arrival.poll_index:
+                groups.append([])
+                index = arrival.poll_index
+            groups[-1].append(arrival)
+        return groups
+
+    def _poll_arrivals(self, trial: _Trial) -> list[_Arrival]:
+        """Return one poll's arrivals, classifying what it raises."""
+        while True:
+            try:
+                arrived = self.ledger.poll(wait=False)
+            except BaseException as exc:
+                if self.ledger.fatal:
+                    raise
+                if self._close_requested:
+                    self._finish_close()
+                    raise self._closed_error() from exc
+                failure = self._refill_poll_failure(trial, exc)
+                if failure is not None:
+                    raise failure
+                continue
+            self._guard_closed()
+            return arrived
+
+    def _refill_poll_failure(
+        self, trial: _Trial, exc: BaseException
+    ) -> _PollFailureError | None:
+        """Classify a poll failure of a refilling trial.
+
+        A submission failure belongs to the record it created: the ledger
+        recorded its terminal arrival, so the poll is retried.  Anything else is
+        a collect or acknowledge failure the caller keeps waiting on.
+        """
+        if getattr(exc, "ticket", None) is None:
+            return _PollFailureError(exc)
+        return None
+
+    def _deliver_due(self, trial: _Trial) -> bool:
+        """Deliver every published plan that is due, in making-arrival order."""
+        due: list[tuple[int, int]] = []
+        for key, entry in self._plans.items():
+            if not entry.published or entry.ignored or not entry.records:
+                continue
+            if key in trial.finished:
+                continue
+            cursor = trial.delivered.get(key)
+            start = 0 if cursor is None else cursor.arrivals
+            prefix = self._plan_prefix(entry)
+            new = prefix[start:]
+            if not new or not self._final_ready(entry, prefix):
+                continue
+            finals = [arrival.serial for arrival in new if arrival.final]
+            due.append((max(finals) if finals else min(a.serial for a in new), key))
+        delivered = False
+        for _, key in sorted(due):
+            self._deliver_plan(trial, self._plans[key])
+            self._guard_closed()
+            delivered = True
+        return delivered
+
+    def _deliver_plan(self, trial: _Trial, entry: _Plan) -> None:
+        """Write one plan's new arrivals and deliver its results once."""
+        prefix = self._plan_prefix(entry)
+        cursor = trial.delivered.setdefault(entry.key, _Cursor())
+        new = prefix[cursor.arrivals :]
+        written = self._write_delivery(trial, entry, new)
+        cursor.arrivals = len(prefix)
+        cursor.rows |= written
+        results = self._plan_results(trial, entry, written, cursor.rows)
+        trial.arrived = set(written)
+        outcome = self._apply(trial, results)
+        trial.finished.add(entry.key)
+        if outcome is not None:
+            trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
+
+    def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
+        """Deliver a proposal that has candidates but nothing to evaluate."""
+        cursor = trial.delivered.setdefault(entry.key, _Cursor())
+        results = self._plan_results(trial, entry, set(), cursor.rows, True)
+        trial.arrived = set()
+        outcome = self._apply(trial, results)
+        trial.finished.add(entry.key)
+        if outcome is not None:
+            trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
+
+    def _consume_pending(self, trial: _Trial) -> None:
+        """Read the arrivals the ledger holds but has not returned yet."""
+        if not self.ledger.pending_arrivals():
+            return
+        self._incorporate_all(self._poll_arrivals(trial))
+
+    def _publish_refill(self, trial: _Trial, *, advance: bool) -> None:
+        """Publish a refilling trial, advancing the step or not."""
+        entry = self._plan_of(trial)
+        if advance:
+            self._release_step_records(trial)
+            self._guard_closed()
+        self._consume_pending(trial)
+        self._guard_closed()
+        if trial.stop_reason is not None and self._stop_reason is None:
+            self._stop_reason = trial.stop_reason
+        serial = max(self._consumed_serial, self.ledger.delivered_serial)
+        step = trial.step if advance else self.step_index - 1
+        self.ledger.publish(serial, step=step)
+        if advance and entry is not None:
+            entry.published = True
+        self._swap_published(trial)
+        if advance:
+            if trial.step >= 1 and entry is not None and entry.plan.requests:
+                self.decision_count += 1
+            self.step_index = trial.step + 1
+        self._end_trial(trial)
+        if advance:
+            self._memory.pop(trial.step, None)
+            self._step_plans.pop(trial.step, None)
+        elif not trial.memory.proposed:
+            self._memory.pop(trial.step, None)
+        self._prune_plans(self.step_index - 1, trial.finished)
+
+    def _prune_plans(self, step: int, finished: set[int]) -> None:
+        """Drop the plans of published steps that owe nothing more."""
+        for key in list(self._plans):
+            entry = self._plans[key]
+            if entry.step > step:
+                continue
+            if (
+                not entry.ignored
+                and not entry.orphan
+                and entry.published
+                and entry.records
+                and key not in finished
+            ):
+                continue
+            del self._plans[key]
+            for ticket in entry.tickets:
+                self._ticket_plans.pop(id(ticket), None)
+            low = entry.ticket
+            if low is not None and low.requests:
+                self._continuation_state.pop(int(low.requests[0].request_id), None)
+        self._prune_arrivals()
+
+    def _prune_arrivals(self) -> None:
+        """Forget the incorporated arrivals of plans that are gone."""
+        kept: list[_Arrival] = []
+        for arrival in self._arrivals:
+            if arrival.record is None or self._arrival_plan(arrival) is not None:
+                kept.append(arrival)
+            else:
+                self._seen.discard(id(arrival))
+        self._arrivals = kept
+
+    def _swap_published(self, trial: _Trial) -> None:
+        """Replace the published collections with the trial's working ones."""
+        self.population = trial.population
+        self.archive = trial.archive
+        self.pareto_archive = trial.pareto_archive
+        if trial.orphan_mapping:
+            mapping = self._orphan_ids.setdefault(trial.step, {})
+            mapping.update(trial.orphan_mapping)
+
+    def _end_trial(self, trial: _Trial) -> None:
+        """Close the trial's journal and drop its working state."""
+        self.hooks.journal = None
+        self._journal = None
+        self._trial = None
+
+    # -------------------------------------------------- refill plan facts
+
+    def _plan_prefix(self, entry: _Plan) -> list[_Arrival]:
+        """Return the incorporated arrivals of a plan's records, in order."""
+        records = {id(record) for record in entry.records}
+        if not records:
+            return []
+        return [
+            arrival
+            for arrival in self._arrivals
+            if arrival.record is not None and id(arrival.record) in records
+        ]
+
+    def _final_ready(self, entry: _Plan, prefix: list[_Arrival]) -> bool:
+        """Return whether every record of a plan has a final arrival in *prefix*."""
+        finals = {
+            int(arrival.request_id)
+            for arrival in prefix
+            if arrival.final and arrival.record is not None
+        }
+        return all(int(record.request_id) in finals for record in entry.records)
+
+    def _incorporate_all(self, arrivals: list[_Arrival]) -> bool:
+        """Append every arrival to the incorporated sequence."""
+        recorded = False
+        for arrival in arrivals:
+            recorded = self._incorporate(arrival) or recorded
+        return recorded
+
+    def _repeated(self, entry: _Plan) -> bool:
+        """Return whether a plan carries more than one record per request."""
+        return entry.replicate
+
+    def _note_continuation(self, arrival: _Arrival) -> None:
+        """Keep the terminal state of a failed continuation outside rollback."""
+        record = arrival.record
+        ticket = arrival.ticket if record is None else record.ticket
+        if ticket is None or not arrival.final:
+            return
+        entry = self._plan_for_ticket(ticket)
+        if entry is None or entry.continuation_ticket is not ticket:
+            return
+        status = arrival.status[0] if arrival.status else EvaluationStatus.COMPLETED
+        if status is EvaluationStatus.COMPLETED:
+            return
+        low = (
+            entry.ticket.requests[0] if entry.ticket and entry.ticket.requests else None
+        )
+        if low is None:
+            return
+        state = "refused" if arrival.budget_exhausted else "failed"
+        self._continuation_state[int(low.request_id)] = (state, ticket)
+
+    def _incorporate(self, arrival: _Arrival) -> bool:
+        """Append one arrival to the incorporated sequence, once."""
+        if id(arrival) in self._seen:
+            return False
+        self._seen.add(id(arrival))
+        self._arrivals.append(arrival)
+        self._note_continuation(arrival)
+        return True
+
+    def _refresh_plan_views(self) -> None:
+        """Refresh the observable per-plan copies."""
+        for entry in self._plans.values():
+            if not entry.published and entry.key not in self._step_plans.get(
+                self._trial.step if self._trial is not None else -1, ()
+            ):
+                continue
+            prefix = self._plan_prefix(entry)
+            entry.arrivals = list(prefix)
+            entry.seen = {id(arrival) for arrival in prefix}
+
+    # ------------------------------------------------------------- writes
+
+    def _working(self, trial: _Trial, entry: _Plan) -> Population:
+        """Return the trial's working copy of a plan's candidates.
+
+        The copy keeps the write flags of the proposal's columns, so a proposal
+        that hands over a read-only column fails its delivery write exactly as
+        the proposal's own population would.
+        """
+        working = trial.populations.get(entry.key)
+        if working is None:
+            working = _copy_collection(entry.candidates)
+            for name in entry.candidates.schema:
+                if name == "id":
+                    continue
+                source = entry.candidates._data[name]
+                if not source.flags.writeable:
+                    working._data[name].setflags(write=False)
+            trial.populations[entry.key] = working
+        return working
+
+    def _write_delivery(
+        self, trial: _Trial, entry: _Plan, new: list[_Arrival]
+    ) -> set[int]:
+        """Write the values the delivered arrivals establish; return their rows."""
+        working = self._working(trial, entry)
+        written: set[int] = set()
+        if entry.promotion:
+            return self._write_promotion(trial, entry, working)
+        if self._repeated(entry):
+            written |= self._write_fold(trial, working, entry)
+            return written
+        for records in entry.request_groups().values():
+            record = records[0]
+            for arrival in new:
+                if arrival.record is not record:
+                    continue
+                written |= self._write_arrival(trial, working, arrival)
+        return written
+
+    def _write_arrival(
+        self, trial: _Trial, working: Population, arrival: _Arrival
+    ) -> set[int]:
+        """Write one arrival's valid rows into the working candidates and archives."""
+        valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
+        if not len(valid):
+            return set()
+        ids = np.asarray(arrival.candidate_ids[valid], dtype=np.int64)
+        _write_true_rows(
+            working,
+            trial.archive,
+            trial.pareto_archive,
+            ids,
+            np.asarray(arrival.f, dtype=np.float64)[valid],
+            np.asarray(arrival.g, dtype=np.float64)[valid],
+            np.asarray(arrival.cv, dtype=np.float64)[valid],
+        )
+        return {int(value) for value in ids}
+
+    def _write_fold(self, trial: _Trial, working: Population, entry: _Plan) -> set[int]:
+        """Fold a repeated plan's records once and write the folded rows."""
+        rows = _replicate_rows(entry, self._plan_prefix(entry))
+        if rows is None:
+            return set()
+        ids, f, g, cv = rows
+        _write_true_rows(
+            working,
+            trial.archive,
+            trial.pareto_archive,
+            ids,
+            np.asarray(f, dtype=np.float64),
+            np.asarray(g, dtype=np.float64),
+            np.asarray(cv, dtype=np.float64),
+        )
+        return {int(value) for value in ids}
+
+    def _write_promotion(
+        self, trial: _Trial, entry: _Plan, working: Population
+    ) -> set[int]:
+        """Write a promotion plan's combined values once into both archives."""
+        rows = _promotion_rows(entry, self._plan_prefix(entry))
+        if rows is None:
+            return set()
+        ids, f, g, cv = rows
+        _write_true_rows(
+            working,
+            trial.archive,
+            trial.pareto_archive,
+            ids,
+            np.asarray(f, dtype=np.float64),
+            np.asarray(g, dtype=np.float64),
+            np.asarray(cv, dtype=np.float64),
+        )
+        return {int(value) for value in ids}
+
+    def _plan_results(
+        self,
+        trial: _Trial,
+        entry: _Plan,
+        written: set[int],
+        rows: set[int],
+        final: bool = True,
+    ) -> ProposalResults:
+        """Build a refill delivery from the plan's written rows."""
+        candidates = self._working(trial, entry)
         ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
         evaluated = np.fromiter(
-            (int(value) in trial.evaluated for value in ids),
+            (int(value) in rows for value in ids),
             dtype=bool,
             count=len(ids),
         )
         arrived = np.fromiter(
-            (int(value) in trial.arrived for value in ids),
+            (int(value) in written for value in ids),
             dtype=bool,
             count=len(ids),
         )
@@ -845,6 +1388,60 @@ class _Runtime:
             arrived=arrived,
             final=final,
         )
+
+    # -------------------------------------------------------- continuation
+
+    def _continue_plan(self, trial: _Trial, entry: _Plan) -> None:
+        """Issue the high-fidelity request of a promotion plan once."""
+        if entry.ignored or not entry.promotion:
+            return
+        if entry.continuation_ticket is not None:
+            return
+        ticket = entry.ticket
+        if ticket is None or not ticket.requests:
+            return
+        low_id = int(ticket.requests[0].request_id)
+        known = self._continuation_state.get(low_id)
+        if known is not None:
+            self._attach_continuation(entry, known[1])
+            return
+        prefix = self._plan_prefix(entry)
+        if not any(a.final and int(a.request_id) == low_id for a in prefix):
+            return
+        updates: dict[int, list[EvaluationUpdate]] = {}
+        for arrival in prefix:
+            updates.setdefault(int(arrival.request_id), []).append(
+                _arrival_update(arrival)
+            )
+        continuation = fidelity_continuation(
+            entry.plan,
+            entry.candidates,
+            updates,
+            low_id,
+            self.problem,
+        )
+        if continuation is None:
+            return
+        plan = EvaluationPlan(requests=(continuation.request,))
+        adopt = self._adoptable(plan, entry.candidates, trial.step, trial.adopted)
+        high = self.ledger.issue(
+            plan,
+            entry.candidates,
+            owner=self.position,
+            step=trial.step,
+            adopt=adopt or None,
+            terminal_on_failure=True,
+        )
+        self._attach_continuation(entry, high)
+        self._guard_closed()
+
+    def _attach_continuation(self, entry: _Plan, ticket: _PlanTicket) -> None:
+        """Record the continuation ticket of one plan in both directions."""
+        earlier = entry.continuation_ticket
+        if earlier is not None and earlier is not ticket:
+            self._ticket_plans.pop(id(earlier), None)
+        entry.continuation_ticket = ticket
+        self._ticket_plans[id(ticket)] = entry.key
 
     # ------------------------------------------------------------- orphans
 
@@ -888,9 +1485,7 @@ class _Runtime:
             return True
         for key in self._step_orphans(trial, released_only=True):
             entry = self._plans[key]
-            if entry.ticket is None:
-                continue
-            if not entry.ticket.complete:
+            if not self._final_ready(entry, self._plan_prefix(entry)):
                 return False
         return True
 
@@ -935,19 +1530,35 @@ class _Runtime:
             entry = self._arrival_plan(arrival)
             if entry is None or entry.key not in orphans:
                 continue
-            if arrival.record is not None and arrival.record.ticket is not entry.ticket:
+            record = arrival.record
+            if record is not None and record.ticket not in entry.tickets:
                 continue
-            if entry.replicate:
+            if entry.promotion:
                 if entry.key in folded:
                     continue
                 folded.add(entry.key)
-                rows = _replicate_rows(entry)
+                prefix = self._plan_prefix(entry)
+                combined = _promotion_rows(entry, prefix)
+                if combined is not None:
+                    ids, f, g, cv = combined
+                    self._keep_rows(
+                        trial,
+                        entry,
+                        _ReleasedRows(ids, f, g, cv, _first_request_id(entry, prefix)),
+                    )
+                continue
+            if self._repeated(entry):
+                if entry.key in folded:
+                    continue
+                folded.add(entry.key)
+                prefix = self._plan_prefix(entry)
+                rows = _replicate_rows(entry, prefix)
                 if rows is not None:
                     ids, f, g, cv = rows
                     self._keep_rows(
                         trial,
                         entry,
-                        _ReleasedRows(ids, f, g, cv, _first_request_id(entry)),
+                        _ReleasedRows(ids, f, g, cv, _first_request_id(entry, prefix)),
                     )
                 continue
             valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
@@ -1014,10 +1625,11 @@ class _Runtime:
         """Return whether an arrival of one of the step's tickets is pending."""
         for key in self._step_plans.get(trial.step, ()):
             entry = self._plans.get(key)
-            if entry is None or entry.ticket is None:
+            if entry is None:
                 continue
-            if self.ledger.pending_arrivals(entry.ticket):
-                return True
+            for ticket in entry.tickets:
+                if self.ledger.pending_arrivals(ticket):
+                    return True
         return False
 
     # ----------------------------------------------------------- publication
@@ -1031,6 +1643,8 @@ class _Runtime:
             self._keep_released_rows(trial)
         serial = max(self._consumed_serial, self.ledger.delivered_serial)
         self.ledger.publish(serial, step=trial.step)
+        if entry is not None:
+            entry.published = True
         self.population = trial.population
         self.archive = trial.archive
         self.pareto_archive = trial.pareto_archive
@@ -1045,44 +1659,20 @@ class _Runtime:
         self._trial = None
         self._memory.pop(trial.step, None)
         self._step_plans.pop(trial.step, None)
-        self._prune_plans(trial.step)
+        self._prune_plans(trial.step, trial.finished)
 
     def _release(self, entry: _Plan) -> None:
         """Cancel a plan where the evaluator allows and ignore its later work."""
         entry.ignored = True
-        ticket = entry.ticket
-        if ticket is None:
-            return
-        try:
-            self.ledger.cancel(ticket)
-        except Exception:
-            return
+        self._cancel_ticket(entry)
 
     def _cancel_ticket(self, entry: _Plan) -> None:
-        """Release one ticket's handle where the evaluator allows."""
-        ticket = entry.ticket
-        if ticket is None:
-            return
-        try:
-            self.ledger.cancel(ticket)
-        except Exception:
-            return
-
-    def _prune_plans(self, step: int) -> None:
-        """Drop the plans of published steps that can receive nothing more."""
-        for key in list(self._plans):
-            entry = self._plans[key]
-            if entry.step > step:
+        """Release one plan's handles where the evaluator allows."""
+        for ticket in entry.tickets:
+            try:
+                self.ledger.cancel(ticket)
+            except Exception:
                 continue
-            if (
-                entry.ticket is not None
-                and not entry.ignored
-                and not entry.ticket.complete
-            ):
-                continue
-            del self._plans[key]
-            if entry.ticket is not None:
-                self._ticket_plans.pop(id(entry.ticket), None)
 
     # -------------------------------------------------------------- rollback
 
@@ -1105,15 +1695,43 @@ class _Runtime:
             self.allocator._reset(trial.allocator)
         except BaseException as exc:
             failures.append(exc)
+        removed = self._arrivals[trial.arrivals :]
+        del self._arrivals[trial.arrivals :]
+        for arrival in removed:
+            self._seen.discard(id(arrival))
+        self._refresh_plan_views()
+        if trial.memory_created and not trial.memory.proposed:
+            self._memory.pop(trial.step, None)
         self._consumed_serial = trial.consumed_serial
         self._trial = None
         return failures[0] if failures else None
 
     def _finish(self, reason: str) -> StepStatus:
-        """Mark the run finished and return its status."""
+        """Mark the run finished with the first reason the run recorded.
+
+        The run-level latch wins over the reason the closing trial reports, so
+        the first stop of a run is the finish reason wherever the finish is
+        reached from.
+        """
         self._finished = True
-        self.finish_reason = reason
+        self.finish_reason = self._stop_reason or reason
+        self._drop_attempts()
         return StepStatus.FINISHED
+
+    def _drop_attempts(self) -> None:
+        """Release and forget every plan and step the run left behind."""
+        for key in list(self._plans):
+            entry = self._plans[key]
+            if not entry.published:
+                self._release(entry)
+            for ticket in entry.tickets:
+                self._ticket_plans.pop(id(ticket), None)
+        self._plans.clear()
+        self._step_plans.clear()
+        self._memory.clear()
+        self._arrivals.clear()
+        self._seen.clear()
+        self._continuation_state.clear()
 
     def _raise_ledger_fatal(self) -> NoReturn:
         """Roll back an open trial and raise the ledger's fatal error."""
@@ -1178,8 +1796,9 @@ class _StepMemory:
     """What a step keeps across the attempts of its trial."""
 
     progress: Progress
-    limit: int | None
+    limit: Any
     chunks: Any = _UNDECIDED
+    proposed: bool = False
 
 
 @dataclass
@@ -1194,12 +1813,60 @@ class _Plan:
     chunks: int | None
     plan: EvaluationPlan
     ticket: _PlanTicket | None = None
-    replicate: bool = False
+    continuation_ticket: _PlanTicket | None = None
+    published: bool = False
     arrivals: list[_Arrival] = field(default_factory=list)
     seen: set[int] = field(default_factory=set)
-    folded: bool = False
     orphan: bool = False
     ignored: bool = False
+
+    @property
+    def tickets(self) -> tuple[_PlanTicket, ...]:
+        """Return the plan's tickets in issue order."""
+        return tuple(
+            ticket
+            for ticket in (self.ticket, self.continuation_ticket)
+            if ticket is not None
+        )
+
+    @property
+    def records(self) -> tuple[_Request, ...]:
+        """Return the request records the plan owns."""
+        return tuple(record for ticket in self.tickets for record in ticket.requests)
+
+    def request_groups(self) -> dict[tuple[int, int], tuple[_Request, ...]]:
+        """Return the plan's records grouped by ticket and request index."""
+        groups: dict[tuple[int, int], list[_Request]] = {}
+        for record in self.records:
+            key = (id(record.ticket), int(record.request_index))
+            groups.setdefault(key, []).append(record)
+        return {key: tuple(items) for key, items in groups.items()}
+
+    @property
+    def promotion(self) -> bool:
+        """Return whether the plan asks for a fidelity promotion."""
+        return self.plan.completion_rule == "fidelity_promotion" and (
+            len(self.plan.requests) == 1
+        )
+
+    @property
+    def replicate(self) -> bool:
+        """Return whether the plan carries more than one record per request."""
+        return any(len(group) > 1 for group in self.request_groups().values())
+
+    @property
+    def complete(self) -> bool:
+        """Return whether every record has a final arrival in the plan's view."""
+        finals = {int(arrival.request_id) for arrival in self.arrivals if arrival.final}
+        return all(int(record.request_id) in finals for record in self.records)
+
+
+@dataclass
+class _Cursor:
+    """What one trial delivered of one plan."""
+
+    arrivals: int = 0
+    rows: set[int] = field(default_factory=set)
 
 
 @dataclass
@@ -1208,7 +1875,7 @@ class _Trial:
 
     step: int
     progress: Progress
-    limit: int | None
+    limit: Any
     memory: _StepMemory
     population: Population
     archive: Archive
@@ -1216,13 +1883,53 @@ class _Trial:
     streams: Any
     allocator: int
     consumed_serial: int
+    memory_created: bool = False
+    arrivals: int = 0
+    delivered: dict[int, _Cursor] = field(default_factory=dict)
+    populations: dict[int, Population] = field(default_factory=dict)
+    finished: set[int] = field(default_factory=set)
     plan_key: int | None = None
     adopted: set[int] = field(default_factory=set)
     rounds: list[list[_Arrival]] = field(default_factory=list)
     evaluated: set[int] = field(default_factory=set)
     arrived: set[int] = field(default_factory=set)
     records_fixed: bool = False
+    stop_reason: str | None = None
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
+
+
+class _CombinedRequestView:
+    """The request fields the combined-update helper reads."""
+
+    __slots__ = ("candidate_ids", "metadata", "request_id")
+
+    def __init__(self, request: _Request) -> None:
+        self.request_id = np.int64(request.request_id)
+        self.candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
+        metadata = dict(request.metadata)
+        if "fidelity" not in metadata and request.fidelity is not None:
+            metadata["fidelity"] = request.fidelity
+        self.metadata = metadata
+
+
+class _CombinedPlanView:
+    """The plan fields the combined-update helper reads."""
+
+    __slots__ = ("requests",)
+
+    def __init__(self, requests: tuple[_CombinedRequestView, ...]) -> None:
+        self.requests = requests
+
+
+def _ticket_plan_view(entry: _Plan) -> _CombinedPlanView:
+    """Return the combined-update view of a plan's issued requests."""
+    return _CombinedPlanView(
+        tuple(
+            _CombinedRequestView(request)
+            for ticket in entry.tickets
+            for request in ticket.requests
+        )
+    )
 
 
 class _RequestView:
@@ -1287,27 +1994,53 @@ class _ReleasedRows(NamedTuple):
     request_id: int
 
 
-def _first_request_id(entry: _Plan) -> int:
+def _promotion_rows(
+    entry: _Plan, prefix: list[_Arrival]
+) -> tuple[np.ndarray, Any, Any, Any] | None:
+    """Return a promotion plan's combined rows once both parts arrived."""
+    if not prefix or not any(len(record.candidate_ids) for record in entry.records):
+        return None
+    updates: dict[int, list[EvaluationUpdate]] = {}
+    for arrival in prefix:
+        updates.setdefault(int(arrival.request_id), []).append(_arrival_update(arrival))
+    combined = _combine_plan_updates(
+        cast("Any", _ticket_plan_view(entry)),
+        updates,
+        _arrival_update(prefix[-1]),
+    )
+    if combined.result is None or not len(combined.candidate_ids):
+        return None
+    return (
+        np.asarray(combined.candidate_ids, dtype=np.int64),
+        combined.result.f,
+        combined.result.g,
+        combined.result.cv,
+    )
+
+
+def _first_request_id(entry: _Plan, arrivals: list[_Arrival]) -> int:
     """Return the request ID of the first request of a released record."""
     ticket = entry.ticket
     if ticket is None or not ticket.requests:
-        return int(entry.arrivals[-1].request_id)
+        return int(arrivals[-1].request_id)
     return int(ticket.requests[0].request_id)
 
 
-def _replicate_rows(entry: _Plan) -> tuple[np.ndarray, Any, Any, Any] | None:
+def _replicate_rows(
+    entry: _Plan, arrivals: list[_Arrival]
+) -> tuple[np.ndarray, Any, Any, Any] | None:
     """Return the folded rows of a replicate record, or ``None`` when absent."""
     ticket = entry.ticket
-    if ticket is None or not entry.arrivals:
+    if ticket is None or not arrivals:
         return None
     requests = list(ticket.requests)
     if not any(len(request.candidate_ids) for request in requests):
         return None
     updates: dict[int, list[EvaluationUpdate]] = {}
-    for arrival in entry.arrivals:
+    for arrival in arrivals:
         updates.setdefault(int(arrival.request_id), []).append(_arrival_update(arrival))
     folded = _aggregate_repeated_updates(
-        _plan_view(ticket), updates, _arrival_update(entry.arrivals[-1])
+        _plan_view(ticket), updates, _arrival_update(arrivals[-1])
     )
     if folded.result is None or not len(folded.candidate_ids):
         return None
@@ -1334,14 +2067,6 @@ def _write_true_rows(
     )
     apply_true_rows(owner, candidate_ids, result)
     append_archive_rows(archive, pareto_archive, owner, rows_for(owner, candidate_ids))
-
-
-def _is_replicate(plan: EvaluationPlan) -> bool:
-    """Return whether a plan carries one request per replicate."""
-    requests = plan.requests
-    return bool(requests) and all(
-        "replicate" in request.metadata for request in requests
-    )
 
 
 def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:

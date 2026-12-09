@@ -17,6 +17,7 @@ from saealib.space.space import (
     DerivedValidationService,
     ServiceRegistry,
     ValidationResult,
+    _sampling_generator,
 )
 
 if TYPE_CHECKING:
@@ -377,12 +378,7 @@ class VectorSpace:
         """Sample n random genomes uniformly within bounds."""
         if not isinstance(n, int) or n < 0:
             raise ValidationError(f"n must be a non-negative integer, got {n!r}")
-        if rng is None:
-            from saealib.execution.random_streams import _standalone_generator
-
-            generator = _standalone_generator()
-        else:
-            generator = rng
+        generator = _sampling_generator(rng)
         data = generator.uniform(self._lb, self._ub, size=(n, self._dim))
         return DenseVectorBatch(data)
 

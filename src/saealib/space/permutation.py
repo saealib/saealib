@@ -16,6 +16,7 @@ from saealib.space.space import (
     DerivedValidationService,
     ServiceRegistry,
     ValidationResult,
+    _sampling_generator,
 )
 
 __all__ = ["PermutationSpace"]
@@ -188,12 +189,7 @@ class PermutationSpace:
         """Draw ``n`` uniformly shuffled permutations."""
         if not isinstance(n, int) or n < 0:
             raise ValidationError(f"n must be a non-negative integer, got {n!r}")
-        if rng is None:
-            from saealib.execution.random_streams import _standalone_generator
-
-            generator = _standalone_generator()
-        else:
-            generator = rng
+        generator = _sampling_generator(rng)
         result = np.empty((n, self._length), dtype=np.int64)
         for index in range(n):
             result[index] = generator.permutation(self._length)

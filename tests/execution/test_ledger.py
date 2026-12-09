@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import math
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -33,7 +34,6 @@ from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _EvaluationLedger,
-    _RetryFailure,
     _TicketState,
 )
 from saealib.population.genome import DenseVectorBatch
@@ -3250,6 +3250,11 @@ def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
     with pytest.raises(CheckpointError, match="final arrival does not match"):
         _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
 
+    record["final_delivered"] = False
+
+    with pytest.raises(CheckpointError, match="logged final arrival"):
+        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
 
 def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() -> None:
     evaluator = _ScriptedEvaluator()
@@ -3280,22 +3285,52 @@ def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() 
     assert restored.outstanding() == 0
 
 
-def test_a_budget_refusal_reports_its_own_reason_over_a_stored_failure() -> None:
+def test_an_image_that_the_reattach_record_refuses_is_a_checkpoint_error() -> None:
+    class Counting(_ScriptedEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[tuple[str, int]] = []
+
+        def can_reattach(self, pending: Any) -> bool:
+            self.calls.append(("can", int(pending.request.request_id)))
+            return super().can_reattach(pending)
+
+    ledger = _ledger(_ScriptedEvaluator())
+    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    image = ledger.export_state()
+
+    for change in (
+        lambda record: record.update(row_indices=np.asarray([99], dtype=np.intp)),
+        lambda record: record["metadata"].update(invalid=memoryview(b"x")),
+    ):
+        state = deepcopy(image)
+        change(state["records"][-1])
+        evaluator = Counting()
+        with pytest.raises(CheckpointError) as raised:
+            _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+        assert raised.value.__cause__ is not None
+        assert evaluator.calls == []
+
+
+def test_a_budget_refusal_after_adopting_a_suspended_retry_keeps_its_reason() -> None:
     evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, retry_limit=1)
-    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
-    record = ticket.requests[0]
-    record.retry_failure = _RetryFailure(
-        attempt=0,
-        status=EvaluationStatus.FAILED,
-        error=EvaluationErrorInfo("Boom", "the earlier attempt failed"),
-    )
+    ledger = _ledger(evaluator, retry_limit=1, hard_max_fe=2)
+    candidates = _Candidates([1, 2])
+    plan = _ids([1, 2])
+    suspended = ledger.issue(plan, candidates, owner=_owner(), step=0)
+    ledger.suspend_ticket(suspended)
+    record = suspended.requests[0]
+    evaluator.steps[1] = [("fail_rows", 1)]
+    evaluator.available = 1
+    ledger.poll()
+    assert record.retry_failure is not None
+    assert record.state.value == "waiting"
 
-    ledger._refuse_budget(record)
+    ledger.issue(plan, candidates, owner=_owner(), step=0, adopt=record)
 
+    assert record.retry_failure is None
     closing = ledger.poll()[0]
     assert closing.block_status is EvaluationStatus.CANCELLED
     assert closing.error is not None
     assert closing.error.error_type == "BudgetExhausted"
     assert closing.rows_charged is False
-    assert record.retry_failure is None

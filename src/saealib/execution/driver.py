@@ -152,6 +152,13 @@ _INITIAL_CAPACITY = 64
 _UNDECIDED: Any = object()
 
 
+def _declares(root: Any, name: str) -> bool:
+    """Return whether ``root`` declares ``name``, read without invoking it."""
+    if any(name in getattr(klass, "__dict__", {}) for klass in type(root).__mro__):
+        return True
+    return name in getattr(root, "__dict__", {})
+
+
 def _interrupt_outranks(in_progress: BaseException | None) -> bool:
     """Return whether an in-progress failure outranks one a cleanup raised."""
     return (
@@ -254,11 +261,6 @@ class _Runtime:
                 "a refilling root and completion='partial_allowed' cannot be "
                 "combined: a refilling run delivers complete batches only"
             )
-        if refilling and getattr(root, "promotion_planner", False):
-            raise ConfigurationError(
-                "a refilling root and an evaluation planner that builds "
-                "fidelity_promotion plans cannot be combined"
-            )
         self.root = root
         self.problem = problem
         self.evaluator = evaluator
@@ -272,6 +274,15 @@ class _Runtime:
         self.data: dict[str, Any] = {}
         self.position = Position.root()
         self.tree = build_tree(root)
+        if (
+            refilling
+            and _declares(root, "promotion_planner")
+            and root.promotion_planner
+        ):
+            raise ConfigurationError(
+                "a refilling root and an evaluation planner that builds "
+                "fidelity_promotion plans cannot be combined"
+            )
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)
         self._facts = problem_facts(problem)

@@ -869,8 +869,8 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
         assert expected in statuses
         assert any(entry.key in keys for keys in kept)
         assert runtime.orphan_ids(0) == {}
-        assert _rows(runtime.archive)["id"] == []
-        assert _rows(runtime.population)["id"] == []
+        assert _rows(runtime.published.archive)["id"] == []
+        assert _rows(runtime.published.population)["id"] == []
     finally:
         runtime.close()
 
@@ -1108,7 +1108,7 @@ def test_the_proposal_snapshot_keeps_events_stable_under_strategy_writes(
         try:
             assert _run(runtime, 3) == [StepStatus.ADVANCED] * 3
             assert runtime.step_index == 3
-            population = runtime.population
+            population = runtime.published.population
             for event in events:
                 ids = np.asarray(event.candidate_ids, dtype=np.int64)
                 match = next(
@@ -1791,7 +1791,7 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
             6,
         ]
         assert runtime.ledger.charged == 5
-        assert _rows(runtime.archive)["id"] == [0, 1, 2, 3]
+        assert _rows(runtime.published.archive)["id"] == [0, 1, 2, 3]
     finally:
         runtime.close()
 

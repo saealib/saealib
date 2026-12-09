@@ -802,7 +802,7 @@ def _assert_state(
         expected = _payload_value(
             payload, position, evaluator.variants[request_id], evaluator.problem
         )
-        for collection in (runtime.population, runtime.archive):
+        for collection in (runtime.published.population, runtime.published.archive):
             ids = collection.get_array("id")[: len(collection)]
             values = collection.get_array("f")[: len(collection)]
             for row, value in zip(ids, values):

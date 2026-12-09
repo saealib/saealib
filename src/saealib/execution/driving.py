@@ -1,9 +1,13 @@
 """The contracts between the runtime, an optimizer, and a strategy.
 
 A driven run has one root component that carries the *optimization* role: the
-runtime calls it once per step with the working population and archive, and
-reads the two values it derives from its strategy (``completion`` and
-``refill``).  The root manages one optimization.  An *optimizer* holds an *initializer*,
+runtime calls it once per step with the working population, archive and Pareto
+archive, and reads the two values it derives from its strategy (``completion``
+and ``refill``).  The collections the run publishes belong to that node: the
+runtime holds them for it, copies them for a trial, and swaps the trial's copies
+in when the step publishes, so a role receives the trial's working copies as
+arguments and publication runs no component code.  The root manages one
+optimization.  An *optimizer* holds an *initializer*,
 which produces the candidates of step 0, and a *strategy*, which describes one
 generation's flow: ``propose`` and ``apply_results``.  The optimizer and the
 strategy are ordinary components: they are placed in the component tree, get a
@@ -19,7 +23,7 @@ from __future__ import annotations
 
 import enum
 import numbers
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -36,6 +40,7 @@ from saealib.component.roles import (
 )
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ValidationError
+from saealib.execution.archive_rows import append_archive_rows
 from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.policies.evaluation import FidelityPromotion
@@ -353,7 +358,12 @@ class Optimizer(Component):
     -----
     Step 0 asks the initializer for candidates and evaluates the ones that do
     not carry an objective value yet in one request.  A candidate that already
-    carries one stays in the proposal uncharged and outside the plan.
+    carries one stays in the proposal uncharged and outside the plan, and it is
+    recorded in the archives the step is given through `_intake`.
+
+    The runtime holds the collections this node publishes and passes the trial's
+    working copies to the role methods; the optimizer itself keeps no
+    collection.
     """
 
     def __init__(
@@ -392,11 +402,16 @@ class Optimizer(Component):
         self,
         population: Population,
         archive: Any,
+        pareto_archive: Any,
         *,
         progress: Progress,
         limit: int | None,
     ) -> Proposal:
-        """Return the step-0 proposal of the initializer's candidates."""
+        """Return the step-0 proposal of the initializer's candidates.
+
+        A candidate that already carries an objective value is recorded in the
+        archives through `_intake` here and stays outside the plan.
+        """
         candidates = (
             population.empty_like()
             if self.initializer is None
@@ -410,17 +425,29 @@ class Optimizer(Component):
         values = np.asarray(candidates.get_array("f")[: len(candidates)])
         unstored = np.isnan(values).any(axis=tuple(range(1, values.ndim)))
         plan = EvaluationPlan.of(ids[unstored]) if unstored.any() else EvaluationPlan()
+        _intake(
+            candidates,
+            np.flatnonzero(~unstored),
+            archive,
+            pareto_archive,
+            columns=(),
+        )
         return Proposal(candidates=candidates, plan=plan)
 
     def propose(
         self,
         population: Population,
         archive: Any,
+        pareto_archive: Any,
         *,
         progress: Progress,
         limit: int | None,
     ) -> Proposal:
-        """Return the strategy's proposal of one step."""
+        """Return the strategy's proposal of one step.
+
+        The strategy builds its proposal from the population and the archive;
+        the Pareto archive belongs to this node and is not passed on.
+        """
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
@@ -430,10 +457,15 @@ class Optimizer(Component):
         results: ProposalResults,
         population: Population,
         archive: Any,
+        pareto_archive: Any,
         *,
         progress: Progress,
     ) -> None:
-        """Hand the strategy the results of its proposal."""
+        """Hand the strategy the results of its proposal.
+
+        The strategy consumes the population and the archive; the Pareto archive
+        belongs to this node and is not passed on.
+        """
         self.strategy.apply_results(results, population, archive, progress=progress)
 
     def should_stop(self, observation: OptimizationState) -> bool:
@@ -454,6 +486,7 @@ OPTIMIZATION_ROLE = Role(
             parameters=(
                 ParameterSpec("population"),
                 ParameterSpec("archive"),
+                ParameterSpec("pareto_archive"),
                 ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                 ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
             ),
@@ -464,6 +497,7 @@ OPTIMIZATION_ROLE = Role(
             parameters=(
                 ParameterSpec("population"),
                 ParameterSpec("archive"),
+                ParameterSpec("pareto_archive"),
                 ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                 ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
             ),
@@ -475,6 +509,7 @@ OPTIMIZATION_ROLE = Role(
                 ParameterSpec("results"),
                 ParameterSpec("population"),
                 ParameterSpec("archive"),
+                ParameterSpec("pareto_archive"),
                 ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
             ),
             returns="nothing",
@@ -489,6 +524,50 @@ OPTIMIZATION_ROLE = Role(
 
 
 register_role(Optimizer, OPTIMIZATION_ROLE)
+
+
+def _intake(
+    owner: Population,
+    rows: Any,
+    archive: Any,
+    pareto_archive: Any,
+    *,
+    population: Population | None = None,
+    columns: Iterable[str] | None = (),
+) -> None:
+    """Record evaluated rows of ``owner`` in an optimization node's collections.
+
+    Parameters
+    ----------
+    owner : Population
+        Population the rows belong to.
+    rows : iterable of int or numpy.ndarray
+        Row indices of ``owner`` to record, in the given order.
+    archive : Archive
+        Archive that receives every row.
+    pareto_archive : Archive or ParetoArchive
+        Pareto archive that receives every row it does not carry yet.
+    population : Population or None, optional
+        Population that also receives the rows, each with its candidate ID;
+        ``None`` records the rows in the archives only.
+    columns : iterable of str or None, optional
+        Further columns of ``owner`` to copy into an archive entry, read as
+        `append_archive_rows` reads them.  The empty iterable copies the
+        standard fields only, ``None`` every column the target declares.
+
+    Notes
+    -----
+    The intake records rows that are already evaluated: it appends the values
+    the rows carry, and it neither evaluates nor charges the run.  Every caller
+    passes the rows it means, and the rows enter in the order given.  Two rows
+    with the same genome are not merged here: the archive's duplicate policy
+    decides between them, so under ``keep_first`` the row taken in earlier wins
+    the archive's entry.
+    """
+    chosen = np.asarray(tuple(rows), dtype=np.intp)
+    append_archive_rows(archive, pareto_archive, owner, chosen, columns=columns)
+    if population is not None:
+        population._extend_internal(owner.extract(chosen), preserve_ids=True)
 
 
 def _promotion_planner(root: Any) -> bool:

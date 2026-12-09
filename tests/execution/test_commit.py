@@ -474,7 +474,7 @@ class ScriptedOptimizer(Optimizer):
     while these tests script the rows through the node.
     """
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
@@ -999,7 +999,11 @@ def test_a_controller_decides_once_per_step_with_the_published_state() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert controller.observations == []
-        published = (runtime.population, runtime.archive, runtime.pareto_archive)
+        published = (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        )
         sizes = [len(collection) for collection in published]
         assert runtime.step() is StepStatus.ADVANCED
         assert len(controller.observations) == 1
@@ -1975,7 +1979,11 @@ def test_the_observation_collections_are_read_only() -> None:
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        published = (runtime.population, runtime.archive, runtime.pareto_archive)
+        published = (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        )
         sizes = [len(item) for item in published]
         assert sizes[1] > 0 and sizes[2] > 0
         assert runtime.step() is StepStatus.ADVANCED
@@ -2726,7 +2734,7 @@ def test_the_observation_arrays_are_backed_by_immutable_bytes() -> None:
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        published = runtime.archive.get_array("f").copy()
+        published = runtime.published.archive.get_array("f").copy()
         assert runtime.step() is StepStatus.ADVANCED
         array = controller.observations[0].archive.get_array("f")
         owner: Any = array
@@ -2741,7 +2749,7 @@ def test_the_observation_arrays_are_backed_by_immutable_bytes() -> None:
             array[0] = 999.0
         np.testing.assert_array_equal(array, published)
         np.testing.assert_array_equal(
-            runtime.archive.get_array("f")[: len(published)], published
+            runtime.published.archive.get_array("f")[: len(published)], published
         )
     finally:
         runtime.close()
@@ -3153,7 +3161,7 @@ def test_the_observation_get_and_columns_are_read_only() -> None:
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        published = runtime.archive.get_array("f").copy()
+        published = runtime.published.archive.get_array("f").copy()
         assert runtime.step() is StepStatus.ADVANCED
         archive = controller.observations[0].archive
         for array in (archive.get("f"), archive.columns["f"]):
@@ -3164,7 +3172,7 @@ def test_the_observation_get_and_columns_are_read_only() -> None:
             with pytest.raises(ValueError):
                 array[0] = 999.0
         np.testing.assert_array_equal(
-            runtime.archive.get_array("f")[: len(published)], published
+            runtime.published.archive.get_array("f")[: len(published)], published
         )
     finally:
         runtime.close()

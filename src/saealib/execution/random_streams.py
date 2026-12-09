@@ -103,19 +103,9 @@ class _BranchStep:
 
 
 _BranchPath = tuple[_BranchStep, ...]
-_BranchKey = tuple[_BranchPath, Position]
 _NumberSource = Callable[[_BranchPath, Position], int]
 _Seed = int | tuple[int, ...]
 _SeedInput = _Seed | list[int] | np.ndarray
-
-
-class _ReservedStage:
-    """Marker of an attempt slot reserved while its positions are enumerated."""
-
-    __slots__ = ()
-
-
-_RESERVED: Final = _ReservedStage()
 
 
 def _fresh_entropy() -> int:
@@ -160,27 +150,24 @@ def _write_decimal(buffer: bytearray, tag: bytes, value: int) -> None:
     _write_field(buffer, tag, _decimal(value).encode("ascii"))
 
 
-def _write_text(
-    buffer: bytearray, tag: bytes, value: str, *, strict: bool = True
-) -> None:
+def _write_text(buffer: bytearray, tag: bytes, value: str) -> None:
     """Append UTF-8 text with its type tag and length.
 
-    A branch id is persisted verbatim, so it must be strict UTF-8; a position
-    segment is persisted in its escaped text form, which keeps lone surrogates
-    distinct through a JSON round trip.
+    A position segment is persisted in its escaped text form, which keeps lone
+    surrogates distinct through a JSON round trip; a branch id is validated as
+    UTF-8 by `_BranchStep` before it reaches this encoding.
     """
-    errors = "strict" if strict else "surrogatepass"
-    _write_field(buffer, tag, value.encode("utf-8", errors))
+    _write_field(buffer, tag, value.encode("utf-8", "surrogatepass"))
 
 
 def _write_segment(buffer: bytearray, segment: Attribute | Index | Key) -> None:
     """Append one position segment with its kind tag and length."""
     if isinstance(segment, Attribute):
-        _write_text(buffer, _TAG_ATTRIBUTE, segment.name, strict=False)
+        _write_text(buffer, _TAG_ATTRIBUTE, segment.name)
     elif isinstance(segment, Index):
         _write_decimal(buffer, _TAG_INDEX, segment.value)
     elif isinstance(segment.value, str):
-        _write_text(buffer, _TAG_STRING_KEY, segment.value, strict=False)
+        _write_text(buffer, _TAG_STRING_KEY, segment.value)
     else:
         _write_decimal(buffer, _TAG_INTEGER_KEY, segment.value)
 
@@ -615,7 +602,7 @@ class _RandomStreams:
         self._numbers: dict[Position, int] = {}
         self._generators: dict[Position, np.random.Generator] = {}
         self._explicit_seeds: dict[Position, _Seed] = {}
-        self._stage: _StagedStreams | _ReservedStage | None = None
+        self._stage_open = False
 
     @property
     def entropy(self) -> _Seed:
@@ -660,13 +647,12 @@ class _RandomStreams:
         """
         key = _position_of(position)
         seed = None if explicit_seed is None else _normalize_seed(explicit_seed)
-        if self._stage is not None and key not in self._generators:
-            raise ConfigurationError(
-                "A new stream cannot be created while a replacement attempt is open",
-                code=_STAGE_OPEN,
+        generator = self._generators.get(key)
+        if generator is None:
+            self._require_available(
+                "A new stream cannot be created while a replacement attempt is open"
             )
         _check_explicit_seed(key, seed, self._explicit_seeds, self._generators)
-        generator = self._generators.get(key)
         if generator is None:
             generator = _derive_stream(self._entropy, key, seed, self._numbers)
             self._generators[key] = generator
@@ -692,15 +678,13 @@ class _RandomStreams:
         Raises
         ------
         ConfigurationError
-            If another attempt is open or its positions are being enumerated
-            (``random_streams_stage_open``).
+            If another attempt is open (``random_streams_stage_open``), or if a
+            position is not a Position (``invalid_stream_position``).
         """
-        if self._stage is not None:
-            raise ConfigurationError(
-                "A replacement attempt is already open on these streams",
-                code=_STAGE_OPEN,
-            )
-        self._stage = _RESERVED
+        self._require_available(
+            "A replacement attempt is already open on these streams"
+        )
+        self._stage_open = True
         snapshot: _Snapshot | None = None
         try:
             snapshot = self._capture()
@@ -711,14 +695,12 @@ class _RandomStreams:
                     bumped[key] = self._numbers.get(key, 0) + 1
             numbers = dict(self._numbers)
             numbers.update(bumped)
-            staged = _StagedStreams(self, numbers, bumped, snapshot)
+            return _StagedStreams(self, numbers, bumped, snapshot)
         except BaseException:
-            self._stage = None
+            self._stage_open = False
             if snapshot is not None:
                 self._apply(snapshot)
             raise
-        self._stage = staged
-        return staged
 
     def export_state(self) -> dict[str, Any]:
         """Return the table as Python primitives.
@@ -738,7 +720,7 @@ class _RandomStreams:
             If an attempt is open (``random_streams_stage_open``) or a held
             generator spawned child streams (``random_stream_spawned``).
         """
-        self._require_no_stage()
+        self._require_available("A replacement attempt is open on these streams")
         for generator in self._generators.values():
             seed_seq = cast(Any, generator.bit_generator.seed_seq)
             if seed_seq.n_children_spawned > 0:
@@ -852,7 +834,7 @@ class _RandomStreams:
         ConfigurationError
             If a replacement attempt is open (``random_streams_stage_open``).
         """
-        self._require_no_stage()
+        self._require_available("A replacement attempt is open on these streams")
         return self._capture()
 
     def restore(self, snapshot: _Snapshot) -> None:
@@ -871,16 +853,13 @@ class _RandomStreams:
         ConfigurationError
             If a replacement attempt is open (``random_streams_stage_open``).
         """
-        self._require_no_stage()
+        self._require_available("A replacement attempt is open on these streams")
         self._apply(snapshot)
 
-    def _require_no_stage(self) -> None:
-        """Refuse an operation that cannot see an open replacement attempt."""
-        if self._stage is not None:
-            raise ConfigurationError(
-                "A replacement attempt is open on these streams",
-                code=_STAGE_OPEN,
-            )
+    def _require_available(self, message: str) -> None:
+        """Refuse an operation that needs the table outside a replacement attempt."""
+        if self._stage_open:
+            raise ConfigurationError(message, code=_STAGE_OPEN)
 
     def _ordered_positions(
         self, positions: Iterable[Position] | None = None
@@ -917,8 +896,10 @@ class _RandomStreams:
 class _StagedStreams:
     """A replacement attempt prepared on one stream table.
 
-    The attempt holds candidate replacement numbers and provisional generators.
-    `commit` publishes them; `discard` drops them and rolls the table back to
+    The attempt fixes the positions it re-keys and their replacement numbers
+    when it is built, and it creates the provisional generator of a position
+    when that position is first requested.  `commit` publishes the numbers and
+    the provisional generators; `discard` drops them and rolls the table back to
     the snapshot taken when the attempt started.  Either finish may be called
     once.
     """
@@ -993,7 +974,7 @@ class _StagedStreams:
         self._require_open()
         self._closed = True
         table = self._table
-        table._stage = None
+        table._stage_open = False
         table._numbers = dict(self._numbers)
         affected = {
             position
@@ -1029,7 +1010,7 @@ class _StagedStreams:
         """
         self._require_open()
         self._closed = True
-        self._table._stage = None
+        self._table._stage_open = False
         self._table._apply(self._snapshot)
         self._generators = {}
         self._explicit_seeds = {}

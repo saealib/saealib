@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -813,6 +814,54 @@ def test_staging_is_exclusive_while_the_replaced_iterable_is_consumed() -> None:
     assert [code for _, code in observed] == ["random_streams_stage_open"] * 3
     staged.commit()
     assert _numbers(table) == {str(right): 1}
+
+
+def test_every_operation_is_refused_with_the_stage_open_code() -> None:
+    table = _RandomStreams(seed=90)
+    position = _algorithm()
+    snapshot = table.snapshot()
+    new_position = Position().child_attribute("population")
+    staged = table.stage([position])
+    actions = (
+        lambda: table.stage([position]),
+        table.export_state,
+        table.snapshot,
+        lambda: table.restore(snapshot),
+        lambda: staged.stream(new_position),
+        lambda: table.stream(new_position),
+    )
+    for action in actions:
+        with pytest.raises(ConfigurationError) as info:
+            action()
+        assert info.value.code == "random_streams_stage_open"
+    staged.discard()
+
+
+def test_another_attempt_is_refused_while_the_table_state_is_captured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    table = _RandomStreams(seed=91)
+    outer = _algorithm()
+    inner = _surrogate()
+    outcomes: list[str] = []
+    capture = _RandomStreams._capture
+
+    def reentering_capture(self: _RandomStreams) -> Any:
+        if not outcomes:
+            outcomes.append("reentering")
+            try:
+                self.stage([inner])
+            except ConfigurationError as error:
+                outcomes.append(error.code)
+            else:
+                outcomes.append("accepted")
+        return capture(self)
+
+    monkeypatch.setattr(_RandomStreams, "_capture", reentering_capture)
+    staged = table.stage([outer])
+    assert outcomes == ["reentering", "random_streams_stage_open"]
+    staged.commit()
+    assert _numbers(table) == {str(outer): 1}
 
 
 def test_a_failing_replaced_iterable_leaves_the_table_unchanged() -> None:

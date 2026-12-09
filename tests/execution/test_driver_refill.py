@@ -1991,7 +1991,7 @@ class _InterruptedEvaluator(PollEvaluator):
         return super().cancel(handle)
 
 
-def test_a_retry_proposes_when_no_capacity_is_free() -> None:
+def test_a_retry_proposes_when_a_wave_interrupt_leaves_one_slot() -> None:
     evaluator = _InterruptedEvaluator(delay=10)
     node = Node(
         n=2,
@@ -2005,10 +2005,56 @@ def test_a_retry_proposes_when_no_capacity_is_free() -> None:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
         assert runtime.ledger.outstanding() == 1
+        assert runtime._refill_capacity() == 1
         assert runtime.ledger.fatal is False
         assert runtime.step() is StepStatus.ADVANCED
         assert node.proposed == [0, 1, 1]
     finally:
+        runtime.close()
+
+
+def test_a_retry_proposes_when_no_capacity_is_free() -> None:
+    evaluator = PollEvaluator(delay=10)
+    node = Node(
+        n=2,
+        plan_factory=lambda ids, progress: EvaluationPlan.of(
+            ids[:1] if progress.step == 0 else ids
+        ),
+    )
+    runtime = _make(node, evaluator, max_pending=2)
+    payloads = runtime._refill_payloads
+    may_propose = _Runtime._may_propose
+    capacity: list[int] = []
+
+    def recording(self: _Runtime, trial: Any) -> bool:
+        capacity.append(self._refill_capacity())
+        return may_propose(self, trial)
+
+    failure = RuntimeError("the preparation failed")
+
+    def failing(trial: Any) -> Any:
+        raise failure
+
+    try:
+        _to_step(runtime, 1)
+        runtime._refill_payloads = failing
+        with pytest.raises(RuntimeError) as raised:
+            runtime.step()
+        assert raised.value is failure
+        assert runtime.ledger.outstanding() == runtime.ledger.max_pending
+        assert runtime._refill_capacity() == 0
+        assert runtime.ledger.charged == 3
+        submitted = len(evaluator.submitted)
+        runtime._refill_payloads = payloads
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(_Runtime, "_may_propose", recording)
+            assert runtime.step() is StepStatus.ADVANCED
+        assert capacity[-1] == 0
+        assert len(evaluator.submitted) == submitted
+        assert runtime.ledger.charged == 3
+        assert node.proposed == [0, 1, 1]
+    finally:
+        runtime._refill_payloads = payloads
         runtime.close()
 
 
@@ -2967,5 +3013,99 @@ def test_a_retry_after_a_stopped_attempt_failed_adopts_its_plan_without_charging
         assert step_two["evaluated"] == step_two["ids"]
         archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
         assert set(step_two["ids"]) <= set(archived)
+    finally:
+        runtime.close()
+
+
+def test_close_cancels_the_continuation_ticket_of_a_later_plan() -> None:
+    marker = KeyboardInterrupt("interrupted orphan cancellation")
+    cancelled: list[int] = []
+
+    class InterruptFirstCancel(PollEvaluator):
+        def submit(
+            self, request: EvaluationRequest, problem: Problem
+        ) -> EvaluationHandle:
+            if int(request.request_id) == 3:
+                raise ValueError("the second request of the first plan was rejected")
+            return super().submit(request, problem)
+
+        def collect(
+            self, handle: EvaluationHandle, *, wait: bool = True
+        ) -> list[EvaluationUpdate]:
+            if int(handle.request_id) in {2, 5}:
+                return []
+            return super().collect(handle, wait=wait)
+
+        def cancel(self, handle: EvaluationHandle) -> bool:
+            ident = int(handle.request_id)
+            cancelled.append(ident)
+            if ident == 2 and cancelled.count(2) == 1:
+                raise marker
+            return super().cancel(handle)
+
+    def plan(ids: np.ndarray, progress: Progress) -> EvaluationPlan:
+        if progress.step == 0:
+            return EvaluationPlan.of(ids[:1])
+        if len(node.proposed) == 2:
+            return EvaluationPlan.of(ids)
+        return _promotion_plan(ids, progress)
+
+    node = Node(n=2, plan_factory=plan)
+    node.refill = False
+    runtime = _make(node, InterruptFirstCancel(delay=0), max_pending=4)
+    try:
+        _to_step(runtime, 1)
+        with pytest.raises(ValueError):
+            runtime.step()
+        assert runtime.step() is StepStatus.WAITING
+        high = list(runtime._plans.values())[-1].continuation_ticket
+        assert high is not None
+        record = high.requests[0]
+        assert record.state.value == "live"
+        caught: BaseException | None = None
+        try:
+            runtime.close()
+        except BaseException as raised:
+            caught = raised
+        assert caught is marker
+        assert cancelled == [2, 5]
+        assert high.state.value == "cancelled"
+        assert record.state.value == "unknown"
+        assert record.handle is None
+        assert record.final_produced is True
+    finally:
+        runtime.close()
+
+
+def test_a_refill_poll_propagates_a_deferred_submit_interrupt() -> None:
+    error = SystemExit("interrupted deferred submission")
+
+    class InterruptDeferredSubmit(PollEvaluator):
+        def submit(
+            self, request: EvaluationRequest, problem: Problem
+        ) -> EvaluationHandle:
+            if int(request.request_id) == 3:
+                raise error
+            return super().submit(request, problem)
+
+    evaluator = InterruptDeferredSubmit(delay=0)
+    node = Node(
+        n=2,
+        plan_factory=lambda ids, progress: EvaluationPlan.of(
+            ids[:1] if progress.step == 0 else ids
+        ),
+    )
+    runtime = _make(node, evaluator, max_pending=1)
+    try:
+        _to_step(runtime, 1)
+        assert runtime.step() is StepStatus.ADVANCED
+        submitted = [int(request.request_id) for request in evaluator.submitted]
+        caught: BaseException | None = None
+        try:
+            runtime.step()
+        except BaseException as raised:
+            caught = raised
+        assert caught is error
+        assert [int(request.request_id) for request in evaluator.submitted] == submitted
     finally:
         runtime.close()

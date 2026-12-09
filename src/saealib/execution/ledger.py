@@ -113,6 +113,7 @@ class _ClosingReason(enum.Enum):
     CANCELLED_SUBMITTED = "cancelled-submitted"
     CANCELLED_WAITING = "cancelled-waiting"
     BUDGET_EXHAUSTED = "budget-exhausted"
+    EMPTY_REQUEST = "empty-request"
     SUBMISSION_ABORTED_WAVE = "submission-aborted-wave"
     SUBMISSION_ABORTED_PLAN = "submission-aborted-plan"
     SUBMISSION_FAILED = "submission-failed"
@@ -741,6 +742,39 @@ class _PlanTicket:
         return tuple(request.external_id for request in self.requests)
 
 
+class _HandleWalk:
+    """Give back the handles of one ledger operation, each of them once.
+
+    The walk stops calling the evaluator after the first ``BaseException`` that
+    is not an ``Exception``: the operation cannot recover from that interrupt,
+    so it keeps the handles it still holds and finishes the bookkeeping that
+    calls no evaluator.  The operation that created the walk raises that
+    interrupt once, at its end.  The cleanup of a closing run keeps going
+    instead, so that one handle the evaluator never answers does not keep the
+    others.
+    """
+
+    def __init__(self, *, keep_going: bool = False) -> None:
+        self.failure: BaseException | None = None
+        self._keep_going = keep_going
+        self._attempted: set[int] = set()
+
+    def attempt(self, ledger: _EvaluationLedger, request: _Request) -> bool | None:
+        """Return one handle; ``None`` when this walk makes no evaluator call."""
+        key = int(request.request_id)
+        if key in self._attempted:
+            return None
+        if self.failure is not None and not self._keep_going:
+            return None
+        self._attempted.add(key)
+        returned, error = ledger._return_handle(request)
+        if error is not None:
+            if self.failure is None:
+                self.failure = error
+            return None
+        return returned
+
+
 class _EvaluationLedger:
     """Issue every true evaluation of a run and record what happened.
 
@@ -1229,13 +1263,15 @@ class _EvaluationLedger:
             return False, error
         return False, None
 
-    def cancel(self, ticket: _PlanTicket) -> None:
+    def cancel(self, ticket: _PlanTicket, *, walk: _HandleWalk | None = None) -> None:
         """Cancel a ticket, closing each record in request order."""
         self._ensure_not_fatal()
         if not isinstance(ticket, _PlanTicket):
             raise ValidationError("cancel requires a ticket")
+        owner = walk is None
+        if owner:
+            walk = _HandleWalk()
         ticket.state = _TicketState.CANCELLED
-        first: BaseException | None = None
         for request in list(ticket.requests):
             if request.dropped:
                 continue
@@ -1246,17 +1282,14 @@ class _EvaluationLedger:
                 retry = request.pending_retry_rows is not None
                 if retry:
                     self._stop_retry(request)
-                returned, error = self._return_handle(request)
-                if returned:
+                if walk.attempt(self, request):
                     if not retry:
                         request.state = _RequestState.CLOSED
                     self._release_request(request)
-                first = first or error
                 continue
             if request.state is not _RequestState.LIVE:
                 continue
-            returned, error = self._return_handle(request)
-            if returned:
+            if walk.attempt(self, request):
                 request.state = _RequestState.UNKNOWN
                 request.retry_failure = None
                 self._release_request(request)
@@ -1264,9 +1297,8 @@ class _EvaluationLedger:
                     request,
                     self._closing_arrival(request, _ClosingReason.CANCELLED_SUBMITTED),
                 )
-            first = first or error
-        if first is not None:
-            raise first
+        if owner and walk.failure is not None:
+            raise walk.failure
 
     def _close_release_record(self, request: _Request) -> None:
         """Close one record of a released ticket."""
@@ -1285,9 +1317,9 @@ class _EvaluationLedger:
         self._ensure_not_fatal()
         if not isinstance(ticket, _PlanTicket):
             raise ValidationError("release_ticket requires a ticket")
+        walk = _HandleWalk()
         if ticket.state is not _TicketState.CANCELLED:
             ticket.state = _TicketState.RELEASED
-        first: BaseException | None = None
         for request in list(ticket.requests):
             self._close_release_record(request)
             if request.handle is None or request.state not in {
@@ -1295,16 +1327,16 @@ class _EvaluationLedger:
                 _RequestState.UNKNOWN,
             }:
                 continue
-            returned, error = self._return_handle(request)
-            if returned:
+            if walk.attempt(self, request):
                 self._release_request(request)
-            first = first or error
-        if first is not None:
-            raise first
+        if walk.failure is not None:
+            raise walk.failure
 
-    def release_handles(self) -> None:
+    def release_handles(self, *, walk: _HandleWalk | None = None) -> None:
         """Return every physical handle this ledger still holds."""
-        first: BaseException | None = None
+        owner = walk is None
+        if owner:
+            walk = _HandleWalk(keep_going=True)
         for ticket in self._tickets:
             if self._fatal is None and ticket.state is not _TicketState.CANCELLED:
                 ticket.state = _TicketState.RELEASED
@@ -1313,12 +1345,10 @@ class _EvaluationLedger:
                     self._close_release_record(request)
                 if request.handle is None:
                     continue
-                returned, error = self._return_handle(request)
-                if returned:
+                if walk.attempt(self, request):
                     self._release_request(request)
-                first = first or error
-        if first is not None:
-            raise first
+        if owner and walk.failure is not None:
+            raise walk.failure
 
     @property
     def delivered_serial(self) -> int:
@@ -1893,16 +1923,7 @@ class _EvaluationLedger:
             request_record.state = _RequestState.CLOSED
             self._apply_arrival(
                 request_record,
-                self._generated_arrival(
-                    request_record,
-                    rows=np.empty(0, dtype=np.int64),
-                    status=EvaluationStatus.COMPLETED,
-                    rows_charged=False,
-                    charged_before=self._charged,
-                    charged_after=self._charged,
-                    final=True,
-                    error=None,
-                ),
+                self._closing_arrival(request_record, _ClosingReason.EMPTY_REQUEST),
             )
         else:
             self._waiting.append(request_record)
@@ -1981,14 +2002,19 @@ class _EvaluationLedger:
 
     def _submit_wave(self, wave: list[_Request]) -> int:
         """Submit one wave and reconcile a submit exception."""
+        walk = _HandleWalk()
         started: list[_Request] = []
         try:
             for request in wave:
                 if self._start(request):
                     started.append(request)
         except BaseException as exc:
+            if not isinstance(exc, Exception):
+                walk.failure = exc
             failed = wave[len(started)] if len(started) < len(wave) else None
-            self._handle_submit_failure(exc, started, failed)
+            self._handle_submit_failure(exc, started, failed, walk)
+            if walk.failure is not None:
+                raise walk.failure
             if self._terminal_submission(exc, failed):
                 return len(started)
             raise
@@ -2163,14 +2189,14 @@ class _EvaluationLedger:
         exc: BaseException,
         started: list[_Request],
         failed: _Request | None,
+        walk: _HandleWalk,
     ) -> None:
         """Reconcile the wave after a submit raised."""
-        first: BaseException | None = None
         for request in started:
             if request.handle is None:
                 continue
-            returned, error = self._return_handle(request)
-            if returned:
+            outcome = walk.attempt(self, request)
+            if outcome:
                 request.state = _RequestState.UNKNOWN
                 request.retry_failure = None
                 self._release_request(request)
@@ -2180,39 +2206,37 @@ class _EvaluationLedger:
                         request, _ClosingReason.SUBMISSION_ABORTED_WAVE
                     ),
                 )
-            elif error is None:
+            elif outcome is False:
                 self._mark_fatal(exc)
-            first = first or error
-        if failed is None:
-            return
-        failed.state = _RequestState.UNKNOWN
-        failed.retry_failure = None
-        self._discard_waiting(failed)
-        self._apply_arrival(
-            failed,
-            self._closing_arrival(
-                failed,
-                _ClosingReason.SUBMISSION_FAILED,
-                error=EvaluationErrorInfo(type(exc).__name__, str(exc)),
-            ),
-        )
-        setattr(exc, "ticket", failed.ticket)
-        ticket = failed.ticket
-        for request in tuple(self._waiting):
-            if request.state is not _RequestState.WAITING:
-                continue
-            if request.ticket is not ticket:
-                continue
-            self._discard_waiting(request)
-            self._return_drawn(request)
-            request.state = _RequestState.CLOSED
-            request.retry_failure = None
+        if failed is not None:
+            failed.state = _RequestState.UNKNOWN
+            failed.retry_failure = None
+            self._discard_waiting(failed)
             self._apply_arrival(
-                request,
-                self._closing_arrival(request, _ClosingReason.SUBMISSION_ABORTED_PLAN),
+                failed,
+                self._closing_arrival(
+                    failed,
+                    _ClosingReason.SUBMISSION_FAILED,
+                    error=EvaluationErrorInfo(type(exc).__name__, str(exc)),
+                ),
             )
-        if first is not None:
-            raise first
+            setattr(exc, "ticket", failed.ticket)
+            ticket = failed.ticket
+            for request in tuple(self._waiting):
+                if request.state is not _RequestState.WAITING:
+                    continue
+                if request.ticket is not ticket:
+                    continue
+                self._discard_waiting(request)
+                self._return_drawn(request)
+                request.state = _RequestState.CLOSED
+                request.retry_failure = None
+                self._apply_arrival(
+                    request,
+                    self._closing_arrival(
+                        request, _ClosingReason.SUBMISSION_ABORTED_PLAN
+                    ),
+                )
 
     # --------------------------------------------------------- collecting
 
@@ -2238,7 +2262,7 @@ class _EvaluationLedger:
                 continue
             try:
                 updates = self.evaluator.collect(handle, wait=False)
-            except BaseException as exc:
+            except Exception as exc:
                 collect_errors.append(exc)
                 continue
             for update in updates:
@@ -2606,6 +2630,8 @@ class _EvaluationLedger:
             error = EvaluationErrorInfo(
                 "BudgetExhausted", "the hard evaluation budget is exhausted"
             )
+        elif reason is _ClosingReason.EMPTY_REQUEST:
+            status = EvaluationStatus.COMPLETED
         elif reason is _ClosingReason.SUBMISSION_ABORTED_WAVE:
             status = EvaluationStatus.CANCELLED
             error = EvaluationErrorInfo(

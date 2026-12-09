@@ -6627,3 +6627,282 @@ def test_a_budget_retry_after_a_failed_build_still_releases_the_record(
     finally:
         monkeypatch.setattr(driver_module, "OptimizationState", real)
         runtime.close()
+
+
+def test_close_gives_each_handle_back_once_when_the_evaluator_interrupts() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 20
+    evaluator.delays[2] = 20
+    runtime = _make(Strategy(n=4, plan_factory=_two_requests), evaluator)
+    marker = KeyboardInterrupt("interrupted close")
+    calls: list[int] = []
+    original = evaluator.cancel
+
+    def cancel(handle: Any) -> bool:
+        calls.append(int(handle.request_id))
+        if len(calls) == 1:
+            raise marker
+        return original(handle)
+
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        evaluator.cancel = cancel
+        with pytest.raises(KeyboardInterrupt) as raised:
+            runtime.close()
+        assert raised.value is marker
+        assert calls == [1, 2]
+        assert [record.handle is not None for record in runtime.ledger._records] == [
+            True,
+            False,
+        ]
+        runtime.close()
+        assert calls == [1, 2, 1]
+        assert all(record.handle is None for record in runtime.ledger._records)
+    finally:
+        evaluator.cancel = original
+        runtime.close()
+
+
+def test_close_from_a_controller_finalizer_does_not_repeat_the_cleanup() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 20
+    runtime = _make(Strategy(n=2), evaluator)
+    original = evaluator.cancel
+    events: list[str] = []
+    calls: list[int] = []
+    box: dict[str, Any] = {}
+
+    class Closing:
+        def decide(self, observation: Any) -> tuple[Any, ...]:
+            return ()
+
+        def __del__(self) -> None:
+            events.append("finalized")
+            box["runtime"].close()
+
+    def refusing(handle: Any) -> bool:
+        calls.append(int(handle.request_id))
+        return False
+
+    box["runtime"] = runtime
+    try:
+        runtime.add_controller(Closing())
+        assert runtime.step() is StepStatus.WAITING
+        evaluator.cancel = refusing
+        runtime.close()
+        assert events == ["finalized"]
+        assert calls == [1]
+        assert runtime.closed
+    finally:
+        evaluator.cancel = original
+        runtime.close()
+
+
+def test_close_keeps_the_first_interrupt_when_releasing_the_bindings_fails() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays.update({1: 20, 2: 20})
+    runtime = _make(Strategy(n=4, plan_factory=_two_requests), evaluator)
+    first = SystemExit("cancel stopped")
+    marker = KeyboardInterrupt("interrupted bindings")
+    original_cancel = evaluator.cancel
+    original_close = runtime.store.close
+    calls: list[int] = []
+    fired: list[bool] = []
+
+    def cancel(handle: Any) -> bool:
+        calls.append(int(handle.request_id))
+        if len(calls) == 1:
+            raise first
+        return original_cancel(handle)
+
+    def interrupt_bindings() -> None:
+        if not fired:
+            fired.append(True)
+            raise marker
+        original_close()
+
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        assert runtime.store._bindings
+        evaluator.cancel = cancel
+        runtime.store.close = interrupt_bindings
+        caught: BaseException | None = None
+        try:
+            runtime.close()
+        except BaseException as raised:
+            caught = raised
+        assert caught is first
+        assert caught.__context__ is marker
+        assert runtime.store._bindings
+        runtime.store.close = original_close
+        runtime.close()
+        assert not runtime.store._bindings
+        assert calls == [1, 2, 1]
+    finally:
+        runtime.store.close = original_close
+        runtime.close()
+
+
+def test_an_evaluator_cancel_in_close_sees_no_open_trial() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 20
+    runtime = _make(Strategy(n=2), evaluator)
+    original = evaluator.cancel
+    seen: list[int | None] = []
+
+    def inspect(handle: Any) -> bool:
+        seen.append(runtime.open_step)
+        return original(handle)
+
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        evaluator.cancel = inspect
+        runtime.close()
+        assert seen == [None]
+        assert runtime.closed
+        assert runtime.open_step is None
+    finally:
+        evaluator.cancel = original
+        runtime.close()
+
+
+def test_close_rolls_back_the_trial_before_a_cancel_interrupt() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 20
+    node = AmountNode()
+    node.refuse = False
+    runtime = _make(node, evaluator)
+    streams = runtime.streams.export_state()
+    original = runtime.ledger._apply_arrival
+    marker = KeyboardInterrupt("interrupted bookkeeping")
+    fired: list[bool] = []
+
+    def interrupted(*args: Any, **kwargs: Any) -> Any:
+        if not fired:
+            fired.append(True)
+            raise marker
+        return original(*args, **kwargs)
+
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        runtime.ledger._apply_arrival = interrupted
+        caught: BaseException | None = None
+        try:
+            runtime.close()
+        except BaseException as raised:
+            caught = raised
+        assert caught is marker
+        assert runtime._trial is None
+        assert node.amount == 1
+        assert node.count == 0
+        assert runtime.streams.export_state() == streams
+        runtime.ledger._apply_arrival = original
+        runtime.close()
+        assert runtime.closed
+        assert all(record.handle is None for record in runtime.ledger._records)
+    finally:
+        runtime.ledger._apply_arrival = original
+        runtime.close()
+
+
+def test_a_close_interrupted_while_starting_is_finished_by_the_next_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 20
+    runtime = _make(Strategy(n=2), evaluator)
+    marker = KeyboardInterrupt("interrupted before the cleanup")
+    fired: list[bool] = []
+    original = driver_module._HandleWalk.__init__
+
+    def interrupted(self: Any, **kwargs: Any) -> None:
+        if not fired:
+            fired.append(True)
+            raise marker
+        original(self, **kwargs)
+
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        monkeypatch.setattr(driver_module._HandleWalk, "__init__", interrupted)
+        caught: BaseException | None = None
+        try:
+            runtime.close()
+        except BaseException as raised:
+            caught = raised
+        assert caught is marker
+        assert runtime._closing is False
+        assert runtime.open_step == 0
+        runtime.close()
+        assert runtime.closed
+        assert runtime.open_step is None
+        assert all(record.handle is None for record in runtime.ledger._records)
+    finally:
+        runtime.close()
+
+
+def test_a_collect_interrupt_keeps_the_trial_open() -> None:
+    evaluator = ScriptedEvaluator()
+    error = KeyboardInterrupt("the backend stopped")
+    evaluator.fail_collect = error
+    node = Strategy()
+    runtime = _make(node, evaluator)
+    try:
+        caught: BaseException | None = None
+        try:
+            runtime.step()
+        except BaseException as raised:
+            caught = raised
+        assert caught is error
+        assert runtime.open_step == 0
+        assert node.applied == []
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.open_step is None
+        assert len(node.applied) == 1
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("misreported", [False, True])
+def test_a_collect_interrupt_is_classified_before_its_ticket(
+    misreported: bool,
+) -> None:
+    class InterruptWithTicketProperty(KeyboardInterrupt):
+        def __init__(self) -> None:
+            super().__init__("the backend stopped")
+            self.ticket_reads = 0
+
+        @property
+        def ticket(self) -> Any:
+            self.ticket_reads += 1
+            raise RuntimeError("the backend has no ticket metadata")
+
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 2
+    node = Strategy(n=2, vary=True)
+    runtime = _make(node, evaluator)
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        marker: Any
+        if misreported:
+            marker = InterruptWithTicketProperty()
+        else:
+            marker = KeyboardInterrupt("tagged collect interruption")
+            marker.ticket = next(iter(runtime._plans.values())).ticket
+        evaluator.fail_collect = marker
+        caught: BaseException | None = None
+        try:
+            runtime.step()
+        except BaseException as raised:
+            caught = raised
+        assert caught is marker
+        assert runtime.open_step == 0
+        if misreported:
+            assert marker.ticket_reads == 0
+        for _ in range(5):
+            if runtime.step() is StepStatus.ADVANCED:
+                break
+        assert runtime.step_index == 1
+        assert node.attempts == [0]
+        assert runtime.ledger.charged == 2
+    finally:
+        runtime.close()

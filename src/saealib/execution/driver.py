@@ -117,6 +117,7 @@ from saealib.execution.ledger import (
     PlannedEvaluation,
     _Arrival,
     _EvaluationLedger,
+    _HandleWalk,
     _PlanTicket,
     _Request,
     _RequestState,
@@ -151,6 +152,15 @@ _SETTLE_PAUSE = 0.001
 _RESULT_MODES = frozenset({"reproducible", "budget"})
 _INITIAL_CAPACITY = 64
 _UNDECIDED: Any = object()
+
+
+def _interrupt_outranks(in_progress: BaseException | None) -> bool:
+    """Return whether an in-progress failure outranks one a cleanup raised."""
+    return (
+        in_progress is not None
+        and not isinstance(in_progress, Exception)
+        and not isinstance(in_progress, _CloseRequestedError)
+    )
 
 
 def _promotion_planner(root: Any) -> bool:
@@ -342,7 +352,6 @@ class _Runtime:
         self._commit_interrupt = False
         self._commit_sigint_count = 0
         self._commit_restore_handler: Any = None
-        self._releasing_handles = False
         self._closing = False
         self._trial: _Trial | None = None
         self._journal: _TrialJournal | None = None
@@ -671,36 +680,32 @@ class _Runtime:
         self._finish_close()
 
     def _finish_close(self) -> None:
-        """Roll back, release every handle, and drop the bindings."""
+        """Roll back an open trial, release every handle, and drop the bindings."""
         if self._closing:
             return
-        self._closing = True
+        walk: _HandleWalk | None = None
         try:
-            if self._closed:
-                self._restore_commit_handler()
-                self._release_ledger_handles()
-                return
-            self._restore_commit_handler()
-            self._closed = True
-            self._close_requested = False
-            self._settling = None
-            failure: BaseException | None = None
-            first: BaseException | None = None
-            trial = self._trial
-            if trial is not None:
-                failure = self._rollback(trial)
-            for entry in list(self._plans.values()):
-                if entry.ticket is None:
-                    continue
-                try:
-                    self._cancel_ticket(entry)
-                except BaseException as error:
-                    first = first or error
+            self._closing = True
+            walk = _HandleWalk(keep_going=True)
             try:
-                try:
-                    self._release_ledger_handles()
-                except BaseException as error:
-                    first = first or error
+                self._restore_commit_handler()
+                self._closed = True
+                self._close_requested = False
+                self._settling = None
+                trial = self._trial
+                failure: BaseException | None = None
+                if trial is not None:
+                    failure = self._rollback(trial)
+                for entry in list(self._plans.values()):
+                    self._cancel_ticket(entry, walk)
+                self.ledger.release_handles(walk=walk)
+                if failure is not None:
+                    error = TrialRollbackError(
+                        "the rollback could not restore every managed value",
+                        trial_error=None,
+                    )
+                    self._fatal = error
+                    raise error from failure
             finally:
                 self._pending = []
                 self._controllers = []
@@ -708,28 +713,10 @@ class _Runtime:
                 self.hooks.journal = None
                 self._journal = None
                 self.store.close()
-            if failure is not None:
-                error = TrialRollbackError(
-                    "the rollback could not restore every managed value",
-                    trial_error=None,
-                )
-                self._fatal = error
-                raise error from failure
-            if first is not None:
-                raise first
         finally:
             self._closing = False
-
-    def _release_ledger_handles(self) -> None:
-        """Return the ledger's remaining handles without reentering close."""
-        if self._releasing_handles:
-            return
-        self._releasing_handles = True
-        try:
-            self.ledger.release_handles()
-        finally:
-            self._releasing_handles = False
-        self._closing = False
+            if walk is not None and walk.failure is not None:
+                raise walk.failure
 
     def _closed_error(self) -> ConfigurationError:
         """Return the refusal of a closed run."""
@@ -771,21 +758,11 @@ class _Runtime:
         finally:
             self._guarded = False
             if self._close_requested:
-                cleanup: BaseException | None = None
                 try:
                     self._finish_close()
-                except BaseException as error:
-                    cleanup = error
-                if (
-                    failure is not None
-                    and not isinstance(failure, Exception)
-                    and not isinstance(failure, _CloseRequestedError)
-                ):
-                    if cleanup is not None:
-                        raise failure from cleanup
-                    raise failure
-                if cleanup is not None:
-                    raise cleanup
+                finally:
+                    if failure is not None and _interrupt_outranks(failure):
+                        raise failure
                 if isinstance(failure, TrialRollbackError) and failure is self._fatal:
                     raise failure
                 if failure is None or isinstance(failure, _CloseRequestedError):
@@ -1367,9 +1344,12 @@ class _Runtime:
         plan's records: the ledger recorded its terminal arrival, so the poll is
         retried and the arrivals are drained before any delivery is decided.  A
         submission failure of the trial's own plan propagates so the trial is
-        rolled back.  Anything else is a collect or acknowledge failure the
-        caller sees as the same object.
+        rolled back.  An interrupt is a poll failure like any other: the caller
+        sees the same object and the trial stays open, and nothing reads the
+        exception for the ticket a submission failure leaves behind.
         """
+        if not isinstance(exc, Exception):
+            return _PollFailureError(exc)
         ticket = getattr(exc, "ticket", None)
         if ticket is None:
             return _PollFailureError(exc)
@@ -1616,10 +1596,12 @@ class _Runtime:
         """Classify a poll failure of a refilling trial.
 
         A submission failure belongs to the record it created: the ledger
-        recorded its terminal arrival, so the poll is retried.  Anything else is
-        a collect or acknowledge failure the caller keeps waiting on.
+        recorded its terminal arrival, so the poll is retried.  An interrupt is
+        a poll failure too, so the caller sees the same object and the trial
+        stays open; anything else is a collect or acknowledge failure the
+        caller keeps waiting on.
         """
-        if getattr(exc, "ticket", None) is None:
+        if not isinstance(exc, Exception) or getattr(exc, "ticket", None) is None:
             return _PollFailureError(exc)
         return None
 
@@ -2355,61 +2337,67 @@ class _Runtime:
         self._commit_interrupt = False
         self._commit_sigint_count = 0
         self._commit_restore_handler = None
+        in_progress: BaseException | None = None
         try:
             try:
                 self._install_commit_handler()
                 self.hooks.journal = None
                 self._journal = None
                 self._trial = None
-                try:
-                    for key in publication.orphans:
-                        entry = self._plans.get(key)
-                        if entry is not None:
-                            entry.orphan = True
-                    for key in publication.cancel:
-                        entry = self._plans.get(key)
-                        if entry is not None:
-                            entry.ignored = True
-                    for key in publication.cancel:
-                        entry = self._plans.get(key)
-                        if entry is None:
+                for key in publication.orphans:
+                    entry = self._plans.get(key)
+                    if entry is not None:
+                        entry.orphan = True
+                for key in publication.cancel:
+                    entry = self._plans.get(key)
+                    if entry is not None:
+                        entry.ignored = True
+                for key in publication.cancel:
+                    entry = self._plans.get(key)
+                    if entry is None:
+                        continue
+                    for ticket in entry.tickets:
+                        self.ledger.cancel(ticket)
+                for key in publication.release:
+                    entry = self._plans.get(key)
+                    if entry is None:
+                        continue
+                    for ticket in entry.tickets:
+                        self.ledger.release_ticket(ticket)
+                arrivals = self._take_pending(publication.trial)
+                if (
+                    publication.requests is not None
+                    and publication.advances
+                    and not self._refilling(publication.trial.step)
+                ):
+                    released: list[_Arrival] = []
+                    for arrival in arrivals:
+                        if not arrival.final or arrival.record is None:
                             continue
-                        for ticket in entry.tickets:
-                            self.ledger.cancel(ticket)
-                    for key in publication.release:
-                        entry = self._plans.get(key)
-                        if entry is None:
+                        owner = self._arrival_plan(arrival)
+                        if owner is None or owner.step != publication.trial.step:
                             continue
-                        for ticket in entry.tickets:
-                            self.ledger.release_ticket(ticket)
-                    arrivals = self._take_pending(publication.trial)
-                    if (
-                        publication.requests is not None
-                        and publication.advances
-                        and not self._refilling(publication.trial.step)
-                    ):
-                        released: list[_Arrival] = []
-                        for arrival in arrivals:
-                            if not arrival.final or arrival.record is None:
-                                continue
-                            owner = self._arrival_plan(arrival)
-                            if owner is None or owner.step != publication.trial.step:
-                                continue
-                            released.append(arrival)
-                        released.sort(key=lambda arrival: arrival.serial)
-                        publication.requests += tuple(
-                            _request_payload(arrival) for arrival in released
-                        )
-                    serial = max(self._consumed_serial, self.ledger.delivered_serial)
-                    self.ledger.publish(serial, step=publication.step)
-                    self._apply_publication(publication)
-                    if publication.finish_reason is not None:
-                        self._mark_finished(publication.finish_reason)
-                except BaseException as error:
-                    self._record_fatal(error)
-                    raise
+                        released.append(arrival)
+                    released.sort(key=lambda arrival: arrival.serial)
+                    publication.requests += tuple(
+                        _request_payload(arrival) for arrival in released
+                    )
+                serial = max(self._consumed_serial, self.ledger.delivered_serial)
+                self.ledger.publish(serial, step=publication.step)
+                self._apply_publication(publication)
+                if publication.finish_reason is not None:
+                    self._mark_finished(publication.finish_reason)
+            except BaseException as error:
+                in_progress = error
+                raise
             finally:
-                self._restore_commit_handler()
+                try:
+                    self._restore_commit_handler()
+                except BaseException:
+                    if _interrupt_outranks(in_progress):
+                        assert in_progress is not None
+                        raise in_progress
+                    raise
         except BaseException as error:
             if self._trial is None:
                 self._record_fatal(error)
@@ -2576,11 +2564,11 @@ class _Runtime:
         entry.ignored = True
         self._cancel_ticket(entry)
 
-    def _cancel_ticket(self, entry: _Plan) -> None:
+    def _cancel_ticket(self, entry: _Plan, walk: _HandleWalk | None = None) -> None:
         """Release one plan's handles where the evaluator allows."""
         for ticket in entry.tickets:
             try:
-                self.ledger.cancel(ticket)
+                self.ledger.cancel(ticket, walk=walk)
             except Exception:
                 continue
 

@@ -101,6 +101,20 @@ class ServiceRegistry:
         return tuple(self._services)
 
 
+def _sampling_generator(rng: np.random.Generator | None) -> np.random.Generator:
+    """Return ``rng``, or a generator seeded from fresh entropy when it is ``None``.
+
+    A space that is asked for a sample without a generator draws from a
+    generator of its own, taken from the run-independent stream module on first
+    use so a space does not import the execution package at module load.
+    """
+    if rng is not None:
+        return rng
+    from saealib.execution.random_streams import _standalone_generator
+
+    return _standalone_generator()
+
+
 def _encode_features(
     space: SearchSpace,
     genomes: GenomeBatch,

@@ -2710,3 +2710,449 @@ def test_the_ending_on_failure_flag_survives_export_and_restore() -> None:
     )
     assert restored._records
     assert all(record.ticket.terminal_on_failure for record in restored._records)
+
+
+def test_a_suspended_waiting_record_is_skipped_and_the_queue_behind_it_still_runs() -> (
+    None
+):
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, max_pending=1, hard_max_fe=10)
+    suspended = ledger.issue(
+        _ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0
+    )
+    ledger.suspend_ticket(suspended)
+    evaluator.steps[int(suspended.requests[0].request_id)] = [("complete", 0)]
+    evaluator.available = 1
+    ledger.poll()
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
+
+    first_behind = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
+
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
+        [1],
+        [3],
+    ]
+    second_behind = ledger.issue(_ids([4]), _Candidates([4]), owner=_owner(), step=2)
+    evaluator.steps[int(first_behind.requests[0].request_id)] = [("complete", 0)]
+    evaluator.available = 1
+    ledger.poll()
+
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
+        [1],
+        [3],
+        [4],
+    ]
+    assert suspended.requests[1].state.value == "waiting"
+    assert second_behind.requests[0].state.value == "live"
+
+
+def test_a_suspended_record_is_not_refused_and_the_budget_refuses_the_next_ticket() -> (
+    None
+):
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, max_pending=1, hard_max_fe=2)
+    suspended = ledger.issue(
+        _ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0
+    )
+    ledger.suspend_ticket(suspended)
+    evaluator.steps[int(suspended.requests[0].request_id)] = [("complete", 0)]
+    evaluator.available = 1
+    ledger.poll()
+
+    behind = ledger.issue(_ids([3, 4]), _Candidates([3, 4]), owner=_owner(), step=1)
+
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
+    assert suspended.requests[1].state.value == "waiting"
+    assert not suspended.requests[1].budget_exhausted
+    assert not suspended.requests[1].final_produced
+    assert behind.requests[0].budget_exhausted
+    assert behind.requests[0].state.value == "closed"
+
+
+def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    original = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    record = original.requests[0]
+    ledger.suspend_ticket(original)
+    evaluator.steps[int(record.request_id)] = [("fail_rows", 1)]
+    evaluator.available = 1
+    ledger.poll()
+    assert record.state.value == "waiting"
+    assert record.suspended_failure is not None
+
+    adopted = ledger.issue(
+        _ids([1, 2]),
+        _Candidates([1, 2]),
+        owner=_owner(),
+        step=0,
+        adopt=record,
+    )
+
+    assert record.ticket is adopted
+    assert record.suspended_failure is None
+    assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
+        [1, 2],
+        [2],
+    ]
+    assert ledger.charged == 3
+
+
+def _failure_on_a_released_ticket(
+    ack_fails: bool, script: tuple[str, int] = ("fail", 0)
+) -> Any:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    ledger.release_ticket(ticket)
+    evaluator.steps[int(record.request_id)] = [script]
+    if ack_fails:
+        evaluator.ack_failures[int(record.request_id)] = 1
+    evaluator.available = 1
+    if ack_fails:
+        with pytest.raises(RuntimeError):
+            ledger.poll()
+    ledger.poll()
+    return next(arrival for arrival in record.arrivals if arrival.final)
+
+
+def _valid_rows(arrivals: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    ids: list[int] = []
+    f: list[np.ndarray] = []
+    g: list[np.ndarray] = []
+    cv: list[float] = []
+    for arrival in arrivals:
+        for index, valid in enumerate(arrival.valid):
+            if not valid:
+                continue
+            ids.append(int(arrival.candidate_ids[index]))
+            f.append(arrival.f[index])
+            g.append(arrival.g[index])
+            cv.append(float(arrival.cv[index]))
+    return (
+        np.asarray(ids, dtype=np.int64),
+        np.asarray(f, dtype=np.float64),
+        np.asarray(g, dtype=np.float64),
+        np.asarray(cv, dtype=np.float64),
+    )
+
+
+@pytest.mark.parametrize("closer", ["release", "cancel"])
+@pytest.mark.parametrize("ack_fails", [False, True])
+def test_closing_a_suspended_failure_matches_a_released_ticket(
+    ack_fails: bool, closer: str
+) -> None:
+    released = _failure_on_a_released_ticket(ack_fails)
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    ledger.suspend_ticket(ticket)
+    evaluator.steps[int(record.request_id)] = [("fail", 0)]
+    if ack_fails:
+        evaluator.ack_failures[int(record.request_id)] = 1
+    evaluator.available = 1
+    if ack_fails:
+        with pytest.raises(RuntimeError):
+            ledger.poll()
+        ledger.poll()
+        assert record.state.value == "settled-open"
+    else:
+        ledger.poll()
+        assert record.state.value == "waiting"
+
+    if closer == "release":
+        ledger.release_ticket(ticket)
+    else:
+        ledger.cancel(ticket)
+    ledger.poll()
+
+    closed = next(arrival for arrival in record.arrivals if arrival.final)
+    assert closed.block_ids.tolist() == released.block_ids.tolist()
+    assert closed.size == released.size == 0
+    assert closed.block_status is released.block_status is EvaluationStatus.FAILED
+    assert closed.status == released.status
+    assert closed.attempt == released.attempt
+    assert closed.rows_charged is released.rows_charged is True
+    assert closed.charged_before == released.charged_before
+    assert closed.charged_after == released.charged_after
+    assert record.abandoned
+    assert record.suspended_failure is None
+
+
+@pytest.mark.parametrize("closer", ["release", "cancel"])
+@pytest.mark.parametrize("ack_fails", [False, True])
+def test_closing_a_suspended_result_bearing_failure_keeps_the_failed_rows(
+    ack_fails: bool, closer: str
+) -> None:
+    released = _failure_on_a_released_ticket(ack_fails, ("fail_rows", 1))
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    ledger.suspend_ticket(ticket)
+    evaluator.steps[int(record.request_id)] = [("fail_rows", 1)]
+    if ack_fails:
+        evaluator.ack_failures[int(record.request_id)] = 1
+    evaluator.available = 1
+    if ack_fails:
+        with pytest.raises(RuntimeError):
+            ledger.poll()
+        ledger.poll()
+        assert record.state.value == "settled-open"
+    else:
+        ledger.poll()
+        assert record.state.value == "waiting"
+
+    if closer == "release":
+        ledger.release_ticket(ticket)
+    else:
+        ledger.cancel(ticket)
+    ledger.poll()
+
+    closed = next(arrival for arrival in record.arrivals if arrival.final)
+    assert closed.request_id == released.request_id
+    assert closed.block_ids.tolist() == released.block_ids.tolist()
+    assert closed.block_status is released.block_status is EvaluationStatus.FAILED
+    assert all(
+        status is EvaluationStatus.FAILED
+        for status in (*closed.status, *released.status)
+    )
+    assert closed.attempt == released.attempt
+    assert closed.rows_charged is released.rows_charged is True
+    assert closed.charged_before == released.charged_before
+    assert closed.charged_after == released.charged_after
+    assert closed.size == 0
+    assert released.size == 1
+    assert any(not arrival.final and arrival.size == 1 for arrival in record.arrivals)
+    suspended_rows = _valid_rows(record.arrivals)
+    released_rows = _valid_rows([released])
+    for suspended_channel, released_channel in zip(
+        suspended_rows, released_rows, strict=True
+    ):
+        np.testing.assert_array_equal(suspended_channel, released_channel)
+    assert record.abandoned
+    assert record.suspended_failure is None
+
+
+def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> None:
+    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator.ack_failures[1] = 1
+    ledger = _ledger(evaluator, retry_limit=1, timeout=1.0)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.suspend_ticket(ticket)
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    assert [arrival.final for arrival in ledger.poll()] == [False]
+    record = ticket.requests[0]
+    assert record.state.value == "settled-open"
+    assert record.suspended_failure is not None
+    record.handle._submitted_at -= 2.0
+
+    arrivals = ledger.poll()
+
+    assert len(arrivals) == 1
+    assert arrivals[0].final
+    assert arrivals[0].block_status is EvaluationStatus.FAILED
+    assert arrivals[0].error is not None
+    assert arrivals[0].error.error_type == "Boom"
+    assert arrivals[0].attempt == 0
+    assert not record.abandoned
+    assert record.suspended_failure is None
+    assert record.state.value == "unknown"
+    assert ticket.settled
+
+
+def test_cancelling_a_refused_retry_wait_closes_it_and_never_resubmits() -> None:
+    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator.ack_failures[1] = 1
+    evaluator.cancellation = False
+    evaluator.detachment = False
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    assert [arrival.final for arrival in ledger.poll()] == [False]
+    record = ticket.requests[0]
+    assert record.state.value == "settled-open"
+    assert record.pending_retry_rows is not None
+    charged = ledger.charged
+
+    ledger.cancel(ticket)
+    arrivals = ledger.poll()
+
+    assert len(arrivals) == 1
+    assert arrivals[0].final
+    assert arrivals[0].block_status is EvaluationStatus.CANCELLED
+    assert record.abandoned
+    assert ledger.charged == charged
+    assert len(evaluator.submitted) == 1
+    assert ledger.poll() == []
+
+
+def test_an_interrupted_cancel_closes_the_remaining_waiting_record() -> None:
+    class Interrupting(_ScriptedEvaluator):
+        def cancel(self, handle: EvaluationHandle) -> bool:
+            raise KeyboardInterrupt("interrupted")
+
+    evaluator = Interrupting()
+    ledger = _ledger(evaluator, max_pending=1)
+    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    with pytest.raises(KeyboardInterrupt):
+        ledger.cancel(ticket)
+
+    assert ticket.requests[1].state.value == "closed"
+    assert ticket.requests[1].abandoned
+    assert ledger._waiting == []
+    charged = ledger.charged
+    evaluator.available = 1
+    ledger.poll()
+    assert ledger.charged == charged
+    assert ledger._waiting == []
+
+
+def test_lookup_skips_a_record_abandoned_after_a_released_failure() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    ledger.release_ticket(ticket)
+    evaluator.steps[int(record.request_id)] = [("fail", 0)]
+    evaluator.available = 1
+    ledger.poll()
+
+    assert record.abandoned
+    assert ledger.lookup(record.identity) == []
+
+
+def _ledger_with_a_pending_arrival() -> tuple[_EvaluationLedger, _RepeatingEvaluator]:
+    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator.ack_failures[1] = 1
+    ledger = _ledger(evaluator)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    return ledger, evaluator
+
+
+def test_deliver_pending_returns_the_queue_without_calling_the_evaluator() -> None:
+    delivered_ledger, delivered_evaluator = _ledger_with_a_pending_arrival()
+    polled_ledger, _ = _ledger_with_a_pending_arrival()
+    submitted = len(delivered_evaluator.submitted)
+
+    delivered = delivered_ledger.deliver_pending()
+
+    assert delivered
+    assert len(delivered_evaluator.submitted) == submitted
+    assert delivered_ledger._poll_index == 2
+    assert delivered[0].poll_index == 2
+
+    polled = polled_ledger.poll()
+
+    assert [arrival.request_id for arrival in polled] == [
+        arrival.request_id for arrival in delivered
+    ]
+    assert polled_ledger._poll_index == delivered_ledger._poll_index
+
+
+def _ledger_with_suspended_failure_state() -> tuple[
+    _EvaluationLedger, _ScriptedEvaluator, Any, Any
+]:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, max_pending=1, retry_limit=1, hard_max_fe=10)
+    suspended = ledger.issue(
+        _ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0
+    )
+    ledger.suspend_ticket(suspended)
+    evaluator.steps[int(suspended.requests[0].request_id)] = [("fail", 0)]
+    evaluator.available = 1
+    ledger.poll()
+
+    abandoned = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
+    ledger.release_ticket(abandoned)
+    evaluator.steps[int(abandoned.requests[0].request_id)] = [("fail", 0)]
+    evaluator.available = 1
+    ledger.poll()
+    return ledger, evaluator, suspended, abandoned
+
+
+def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> None:
+    ledger, evaluator, suspended, abandoned = _ledger_with_suspended_failure_state()
+    waiting_order = [int(request.request_id) for request in ledger._waiting]
+    record_order = [
+        int(request.request_id)
+        for request in ledger._records
+        if request.state.value == "waiting"
+    ]
+    stored_identity = suspended.requests[1].identity
+    failed_identity = suspended.requests[0].identity
+    assert len(waiting_order) == 2
+    assert waiting_order != record_order
+    assert abandoned.requests[0].abandoned
+
+    state = ledger.export_state()
+    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+    restored_suspended = next(
+        ticket for ticket in restored._tickets if ticket.key == suspended.key
+    )
+
+    assert restored_suspended.suspended
+    assert [int(request.request_id) for request in restored._waiting] == waiting_order
+    assert [
+        int(request.request_id) for request in restored.lookup(stored_identity)
+    ] == [int(request.request_id) for request in ledger.lookup(stored_identity)]
+    assert [
+        int(request.request_id) for request in restored.lookup(failed_identity)
+    ] == [int(request.request_id) for request in ledger.lookup(failed_identity)]
+    assert restored.lookup(abandoned.requests[0].identity) == []
+
+    submitted = len(evaluator.submitted)
+    assert restored.poll() == []
+    assert len(evaluator.submitted) == submitted
+
+    ledger.release_ticket(suspended)
+    restored.release_ticket(restored_suspended)
+    ledger.poll()
+    restored.poll()
+
+    for original, copy in zip(
+        suspended.requests, restored_suspended.requests, strict=True
+    ):
+        original_final = next(arrival for arrival in original.arrivals if arrival.final)
+        restored_final = next(arrival for arrival in copy.arrivals if arrival.final)
+        assert restored_final.block_status is original_final.block_status
+        assert restored_final.block_ids.tolist() == original_final.block_ids.tolist()
+        assert restored_final.size == original_final.size
+        assert restored_final.attempt == original_final.attempt
+        assert restored_final.rows_charged is original_final.rows_charged
+        assert restored_final.charged_before == original_final.charged_before
+        assert restored_final.charged_after == original_final.charged_after
+        assert copy.abandoned is original.abandoned
+
+
+def test_a_version_three_checkpoint_loads_with_the_default_extra_fields() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, max_pending=1)
+    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    state = ledger.export_state()
+    state["version"] = 3
+    state.pop("waiting", None)
+    for ticket in state["tickets"]:
+        ticket.pop("suspended", None)
+    for record in state["records"]:
+        record.pop("abandoned", None)
+        record.pop("suspended_failure", None)
+
+    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+
+    assert all(not ticket.suspended for ticket in restored._tickets)
+    assert all(
+        not record.abandoned and record.suspended_failure is None
+        for record in restored._records
+    )
+    assert [int(request.request_id) for request in restored._waiting] == [
+        int(request.request_id)
+        for request in ledger._records
+        if request.state.value == "waiting"
+    ]

@@ -308,25 +308,24 @@ def _install_wrappers(plan: list[tuple[type, str, Any]]) -> None:
 class _Invocation:
     """The boundary call whose role body is running now.
 
-    The invocation is a parent only for a call of the same hooks and it expires
-    when the role body ends, so a context copied during the call cannot make a
-    later call name an ended invocation as its parent.
+    An invocation names its hooks while its role body runs and drops them when
+    the body ends, so it is the parent only of a call of the same hooks, and a
+    context copied during the call cannot make a later call name an ended
+    invocation as its parent.
     """
 
-    __slots__ = ("_open", "hooks", "sequence")
+    __slots__ = ("hooks", "sequence")
 
     def __init__(self, hooks: _RoleHooks, sequence: int) -> None:
         self.hooks: _RoleHooks | None = hooks
         self.sequence = sequence
-        self._open = True
 
     def owns(self, hooks: _RoleHooks) -> bool:
         """Return whether ``hooks`` owns this still running invocation."""
-        return self._open and self.hooks is hooks
+        return self.hooks is hooks
 
     def end(self) -> None:
         """End the invocation, so it is no longer the parent of a call."""
-        self._open = False
         self.hooks = None
 
 

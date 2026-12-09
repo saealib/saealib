@@ -38,6 +38,7 @@ from saealib.execution.driving import (
     Progress,
     Proposal,
     StepStatus,
+    _intake,
 )
 from saealib.execution.evaluator import (
     EvaluationErrorInfo,
@@ -454,7 +455,7 @@ class ScriptedOptimizer(Optimizer):
     while these tests script the rows and the plan through the strategy.
     """
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
@@ -531,9 +532,9 @@ def _rows(collection: Any) -> dict[str, Any]:
 
 def _published(runtime: _Runtime) -> dict[str, Any]:
     return {
-        "population": _rows(runtime.population),
-        "archive": _rows(runtime.archive),
-        "pareto_archive": _rows(runtime.pareto_archive),
+        "population": _rows(runtime.published.population),
+        "archive": _rows(runtime.published.archive),
+        "pareto_archive": _rows(runtime.published.pareto_archive),
         "decision_count": runtime.decision_count,
         "step": runtime.step_index,
     }
@@ -574,7 +575,7 @@ def test_a_step_publishes_once_and_advances() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step_index == 2
         assert runtime.decision_count == 1
-        assert len(runtime.population) == 8
+        assert len(runtime.published.population) == 8
         assert not runtime.held_writes
     finally:
         runtime.close()
@@ -707,18 +708,22 @@ def _published_deltas(
             if runtime.step_index > len(deltas):
                 ids = [
                     int(value)
-                    for value in runtime.archive.get_array("id")[: len(runtime.archive)]
+                    for value in runtime.published.archive.get_array("id")[
+                        : len(runtime.published.archive)
+                    ]
                 ]
                 values = [
                     float(np.asarray(value).reshape(-1)[0])
-                    for value in runtime.archive.get_array("f")[: len(runtime.archive)]
+                    for value in runtime.published.archive.get_array("f")[
+                        : len(runtime.published.archive)
+                    ]
                 ]
                 by_id = dict(zip(ids, values))
                 added = [value for value in ids if value not in seen]
                 population = [
                     int(value)
-                    for value in runtime.population.get_array("id")[
-                        : len(runtime.population)
+                    for value in runtime.published.population.get_array("id")[
+                        : len(runtime.published.population)
                     ]
                 ]
                 deltas.append(
@@ -1008,11 +1013,15 @@ def test_a_component_declares_the_columns_of_the_collections() -> None:
     node.columns = ScoreColumns()
     runtime = _make(node)
     try:
-        for collection in (runtime.population, runtime.archive, runtime.pareto_archive):
+        for collection in (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        ):
             assert "score" in collection.schema
         assert runtime.step() is StepStatus.ADVANCED
-        assert "score" in runtime.archive.schema
-        assert runtime.archive.schema["score"].dtype == np.float64
+        assert "score" in runtime.published.archive.schema
+        assert runtime.published.archive.schema["score"].dtype == np.float64
     finally:
         runtime.close()
 
@@ -1068,13 +1077,17 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
     class Independent(Component):
         """An optimizer that carries the role and nothing else."""
 
-        def initialize(self, population, archive, *, progress, limit):
+        def initialize(self, population, archive, pareto_archive, *, progress, limit):
             return Proposal(candidates=population.empty_like())
 
-        def propose(self, population, archive, *, progress, limit):
-            return self.initialize(population, archive, progress=progress, limit=limit)
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            return self.initialize(
+                population, archive, pareto_archive, progress=progress, limit=limit
+            )
 
-        def apply_results(self, results, population, archive, *, progress):
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ):
             pass
 
         def should_stop(self, observation):
@@ -1090,14 +1103,52 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
         runtime.close()
 
 
+def test_a_component_that_only_declares_the_optimization_role_publishes_a_row() -> None:
+    class Independent(Component):
+        """An optimizer that carries the role and proposes through a strategy."""
+
+        def __init__(self) -> None:
+            self.strategy = Strategy(n=1)
+
+        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+            return self.strategy.propose(
+                population, archive, progress=progress, limit=limit
+            )
+
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            return self.initialize(
+                population, archive, pareto_archive, progress=progress, limit=limit
+            )
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ):
+            self.strategy.apply_results(results, population, archive, progress=progress)
+
+        def should_stop(self, observation):
+            return False
+
+    register_role(Independent, roles_of(Optimizer)[0])
+    runtime = _Runtime(Independent(), _problem(), ScriptedEvaluator(), seed=3)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 1
+        published = runtime.published
+        assert len(published.population) == 1
+        assert len(published.archive) == 1
+        assert len(published.pareto_archive) == 1
+    finally:
+        runtime.close()
+
+
 # ------------------------------------------------------------ determinism
 
 
 def _compare_publication(first: _Runtime, second: _Runtime) -> None:
     """Assert that two runs published the same step exactly."""
     for name in ("population", "archive", "pareto_archive"):
-        left = getattr(first, name)
-        right = getattr(second, name)
+        left = getattr(first.published, name)
+        right = getattr(second.published, name)
         assert len(left) == len(right)
         for field in left.schema:
             np.testing.assert_array_equal(
@@ -1265,7 +1316,7 @@ def test_a_submission_failure_is_adopted_and_never_evaluated_again() -> None:
         assert len(evaluator.submitted) == 0
         assert node.applied[-1]["evaluated"] == [False, False, False]
         assert runtime.ledger.charged == 3
-        assert len(runtime.population) == 0
+        assert len(runtime.published.population) == 0
     finally:
         runtime.close()
 
@@ -1274,8 +1325,8 @@ def test_an_interrupted_run_differs_only_by_the_unknown_rows() -> None:
     reference = _make(Strategy(n=3), seed=61)
     try:
         _run(reference, 3)
-        expected_archive = _rows(reference.archive)["id"]
-        expected_population = _rows(reference.population)["id"]
+        expected_archive = _rows(reference.published.archive)["id"]
+        expected_population = _rows(reference.published.population)["id"]
         first_applied = reference.root.strategy.applied[0]["evaluated"]
         expected_charged = reference.ledger.charged
         assert first_applied == [True, True, True]
@@ -1291,10 +1342,10 @@ def test_an_interrupted_run_differs_only_by_the_unknown_rows() -> None:
         _run(runtime, 3)
         unknown = node.applied[0]["ids"]
         assert node.applied[0]["evaluated"] == [False, False, False]
-        assert _rows(runtime.archive)["id"] == [
+        assert _rows(runtime.published.archive)["id"] == [
             value for value in expected_archive if value not in unknown
         ]
-        assert _rows(runtime.population)["id"] == [
+        assert _rows(runtime.published.population)["id"] == [
             value for value in expected_population if value not in unknown
         ]
         assert runtime.ledger.charged == expected_charged
@@ -1360,8 +1411,8 @@ def test_budget_mode_keeps_orphan_rows_in_the_archives_only() -> None:
             runtime.step()
         assert runtime.step() is StepStatus.ADVANCED
         orphan_rows = node.applied[0]["x"][:2]
-        archived = _rows(runtime.archive)
-        population = _rows(runtime.population)["x"]
+        archived = _rows(runtime.published.archive)
+        population = _rows(runtime.published.population)["x"]
         mapping = runtime.orphan_ids(0)
         kept = [row for row in archived["x"] if not _holds(population, row)]
         for row in orphan_rows:
@@ -1378,7 +1429,9 @@ def test_budget_mode_keeps_orphan_rows_in_the_archives_only() -> None:
         )
         assert set(mapping.values()).issubset(set(archived["id"]))
         assert not set(mapping.values()).intersection(archived["id"][: len(population)])
-        assert _rows(runtime.pareto_archive) == _pareto_from_rows(runtime, archived)
+        assert _rows(runtime.published.pareto_archive) == _pareto_from_rows(
+            runtime, archived
+        )
     finally:
         runtime.close()
 
@@ -1398,7 +1451,7 @@ def test_a_kept_record_row_receives_a_candidate_id_of_its_own() -> None:
         reclaimed = set(mapping.values())
         retry_ids = set(node.applied[-1]["ids"])
         assert not reclaimed.intersection(retry_ids)
-        archive_ids = _rows(runtime.archive)["id"]
+        archive_ids = _rows(runtime.published.archive)["id"]
         assert reclaimed.issubset(set(archive_ids))
         assert len(archive_ids) == len(set(archive_ids))
     finally:
@@ -1407,7 +1460,7 @@ def test_a_kept_record_row_receives_a_candidate_id_of_its_own() -> None:
 
 def _pareto_from_rows(runtime: _Runtime, rows: dict[str, Any]) -> dict[str, Any]:
     """Return the Pareto archive that adding ``rows`` in order produces."""
-    source = runtime.pareto_archive
+    source = runtime.published.pareto_archive
     reference = source.empty_like(capacity=max(1, len(rows["id"])))
     for name in (
         "direction",
@@ -1542,7 +1595,7 @@ def test_a_replicate_plan_is_delivered_folded_once() -> None:
         assert len(node.applied) == 1
         assert node.applied[0]["final"] is True
         assert node.applied[0]["arrived"] == [True, True, True]
-        written = np.asarray(runtime.population.get_array("f")[:3])
+        written = np.asarray(runtime.published.population.get_array("f")[:3])
         expected = _aggregate(evaluator, node.proposals[-1], node.applied[0]["ids"])
         assert written.round(12).tolist() == expected.round(12).tolist()
     finally:
@@ -1561,7 +1614,7 @@ def test_a_replicate_plan_with_a_failed_replicate_writes_no_folded_value() -> No
         assert node.applied[0]["arrived"] == [False, False, False]
         expected = _aggregate(evaluator, node.proposals[-1], node.applied[0]["ids"])
         assert expected.size == 0
-        assert len(runtime.population) == 0
+        assert len(runtime.published.population) == 0
     finally:
         runtime.close()
 
@@ -1732,22 +1785,38 @@ def test_the_initialization_step_is_charged_and_shows_in_the_next_progress() -> 
 
 
 def test_a_failed_initialization_retries_the_same_step() -> None:
-    node = Strategy(n=2)
+    node = RecordsValues()
     node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = _make(node, seed=131)
+    runtime = _Runtime(
+        Optimizer(node, ReusingBest(2)),
+        _problem(),
+        ScriptedEvaluator(),
+        seed=131,
+    )
     try:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         assert runtime.step_index == 0
-        assert runtime.ledger.charged == 2
+        assert runtime.ledger.charged == 1
+        assert len(runtime.published.archive) == 0
+        assert len(runtime.published.pareto_archive) == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step_index == 1
         assert node.applied[0] == node.applied[1]
-        assert len(runtime.population) == 2
-        assert runtime.ledger.charged == 2
+        assert node.applied[1]["evaluated"] == [False, True]
+        carried = node.applied[1]["ids"][0]
+        assert len(runtime.published.population) == 1
+        assert runtime.ledger.charged == 1
+        archived = _rows(runtime.published.archive)
+        assert len(archived["id"]) == 2
+        assert archived["id"].count(carried) == 1
+        assert archived["f"][archived["id"].index(carried)] == [-1.0e6]
+        pareto = _rows(runtime.published.pareto_archive)
+        assert pareto["id"] == [carried]
+        assert pareto["f"] == [[-1.0e6]]
         assert runtime.step() is StepStatus.ADVANCED
         progress = {entry.step: entry for _, entry, _ in node.calls}
-        assert progress[1].fe == 2
+        assert progress[1].fe == 1
     finally:
         runtime.close()
 
@@ -1818,7 +1887,7 @@ def test_a_call_with_unassigned_rows_and_bad_arguments_assigns_nothing() -> None
     runtime = _make(node, trace=True)
     child = node.children[0]
     try:
-        candidates = runtime.population.empty_like(capacity=2)
+        candidates = runtime.published.population.empty_like(capacity=2)
         candidates.append({})
         candidates.append({})
         allocator = runtime.allocator.next_value
@@ -1842,12 +1911,12 @@ def test_the_boundary_type_error_does_not_depend_on_a_subscriber() -> None:
     child = node.children[0]
     events: list[Any] = []
     try:
-        first_ids = runtime.population.empty_like(capacity=1)
+        first_ids = runtime.published.population.empty_like(capacity=1)
         first_ids.append({})
         with pytest.raises(TypeError) as unsubscribed:
             child.fill(first_ids, first_ids)
         runtime.hooks.subscribe(events.append, role="candidate_source")
-        second_ids = runtime.population.empty_like(capacity=1)
+        second_ids = runtime.published.population.empty_like(capacity=1)
         second_ids.append({})
         with pytest.raises(TypeError) as subscribed:
             child.fill(second_ids, second_ids)
@@ -2148,7 +2217,7 @@ def test_a_fatal_ledger_state_rolls_back_the_open_trial() -> None:
         assert runtime.open_step is None
         assert node.marker == 5
         assert node.applied == []
-        assert len(runtime.population) == 0
+        assert len(runtime.published.population) == 0
     finally:
         runtime.close()
 
@@ -2170,16 +2239,20 @@ def test_a_handler_failure_during_a_delivery_rolls_back_the_trial() -> None:
     runtime.hooks.subscribe(handler, role="optimization")
     try:
         assert runtime.step() is StepStatus.WAITING
-        published = (runtime.population, runtime.archive, runtime.pareto_archive)
+        published = (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        )
         with pytest.raises(RuntimeError) as raised:
             runtime.step()
         assert raised.value is error
         assert runtime.open_step is None
         assert node.marker == 0
         assert (
-            runtime.population,
-            runtime.archive,
-            runtime.pareto_archive,
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
         ) == published
         assert runtime.step() is StepStatus.ADVANCED
         assert len(node.applied) == 2
@@ -2278,7 +2351,7 @@ def test_a_native_replicate_orphan_is_folded_once() -> None:
             runtime.step()
         assert runtime.step() is StepStatus.ADVANCED
         mapping = runtime.orphan_ids(0)
-        archive = runtime.archive
+        archive = runtime.published.archive
         ids = [int(value) for value in archive.get_array("id")[: len(archive)]]
         values = [
             float(np.asarray(value).reshape(-1)[0])
@@ -2413,7 +2486,9 @@ def test_a_failed_publication_leaves_the_released_mapping_unchanged() -> None:
         assert _settle(runtime) is StepStatus.ADVANCED
         mapping = runtime.orphan_ids(0)
         assert len(mapping) == 2
-        assert set(mapping.values()).issubset(set(_rows(runtime.archive)["id"]))
+        assert set(mapping.values()).issubset(
+            set(_rows(runtime.published.archive)["id"])
+        )
     finally:
         runtime.close()
 
@@ -2434,7 +2509,7 @@ def test_a_released_plan_is_cancelled_and_its_late_result_ignored() -> None:
         released = node.applied[0]["x"]
         evaluator.script[1] = [("complete", 0)]
         _settle(runtime)
-        archived = _rows(runtime.archive)["x"]
+        archived = _rows(runtime.published.archive)["x"]
         for row in released:
             assert not _holds(archived, row)
     finally:
@@ -2459,7 +2534,7 @@ def test_a_kept_row_keeps_its_declared_columns() -> None:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         assert _settle(runtime) is StepStatus.ADVANCED
-        scores = runtime.archive.get_array("score").tolist()
+        scores = runtime.published.archive.get_array("score").tolist()
         assert scores[-2:] == [10.0, 20.0]
         assert len(runtime.orphan_ids(0)) == 2
     finally:
@@ -2519,7 +2594,7 @@ def test_another_tickets_submit_failure_does_not_release_its_record() -> None:
         assert status is StepStatus.ADVANCED
         assert len(runtime.orphan_ids(0)) == 1
         assert set(runtime.orphan_ids(0).values()).issubset(
-            set(_rows(runtime.archive)["id"])
+            set(_rows(runtime.published.archive)["id"])
         )
     finally:
         runtime.close()
@@ -2547,7 +2622,7 @@ def test_a_released_plan_gets_no_physical_retry_and_no_pending_publication() -> 
         assert node.applied[-1]["evaluated"] == [True, True, True]
         assert len(runtime.orphan_ids(0)) == 3
         assert set(runtime.orphan_ids(0).values()).issubset(
-            set(_rows(runtime.archive)["id"])
+            set(_rows(runtime.published.archive)["id"])
         )
         assert runtime.ledger.pending_arrivals() == 0
         assert runtime.ledger.rewind() == []
@@ -2574,17 +2649,17 @@ def test_a_failed_trial_leaves_the_published_collections_untouched() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         before = (
-            _rows(runtime.population),
-            _rows(runtime.archive),
-            _rows(runtime.pareto_archive),
+            _rows(runtime.published.population),
+            _rows(runtime.published.archive),
+            _rows(runtime.published.pareto_archive),
         )
         node.fail_apply_on[2] = RuntimeError("the node refused")
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         assert (
-            _rows(runtime.population),
-            _rows(runtime.archive),
-            _rows(runtime.pareto_archive),
+            _rows(runtime.published.population),
+            _rows(runtime.published.archive),
+            _rows(runtime.published.pareto_archive),
         ) == before
         assert runtime.decision_count == 0
     finally:
@@ -2699,11 +2774,11 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
     runtime = _make(Strategy(), seed=173)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        owner = runtime.population.extract([0])
+        owner = runtime.published.population.extract([0])
         ident = int(owner.get_array("id")[0])
         genome = owner.get_array("x")[0]
-        old_archive = runtime.archive.empty_like()
-        old_pareto = runtime.pareto_archive.empty_like()
+        old_archive = runtime.published.archive.empty_like()
+        old_pareto = runtime.published.pareto_archive.empty_like()
         for archive in (old_archive, old_pareto):
             archive.add(
                 {
@@ -2883,11 +2958,13 @@ def test_published_archive_rows_carry_the_true_objective_source() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         archive = np.asarray(
-            runtime.archive.get_array("objective_source")[: len(runtime.archive)]
+            runtime.published.archive.get_array("objective_source")[
+                : len(runtime.published.archive)
+            ]
         )
         pareto = np.asarray(
-            runtime.pareto_archive.get_array("objective_source")[
-                : len(runtime.pareto_archive)
+            runtime.published.pareto_archive.get_array("objective_source")[
+                : len(runtime.published.pareto_archive)
             ]
         )
         assert archive.tolist() == [0] * len(archive)
@@ -2897,7 +2974,9 @@ def test_published_archive_rows_carry_the_true_objective_source() -> None:
             runtime.step()
         assert runtime.step() is StepStatus.ADVANCED
         archive = np.asarray(
-            runtime.archive.get_array("objective_source")[: len(runtime.archive)]
+            runtime.published.archive.get_array("objective_source")[
+                : len(runtime.published.archive)
+            ]
         )
         assert archive.tolist() == [0] * len(archive)
     finally:
@@ -2910,8 +2989,8 @@ def test_a_maximizing_run_publishes_the_best_row_of_its_pareto_archive() -> None
     runtime = _Runtime(_optimizer(Strategy(n=4)), problem, SerialEvaluator(), seed=11)
     try:
         _run(runtime, 3)
-        values = np.asarray(runtime.archive.get_array("f")[:, 0])
-        pareto = np.asarray(runtime.pareto_archive.get_array("f")[:, 0])
+        values = np.asarray(runtime.published.archive.get_array("f")[:, 0])
+        pareto = np.asarray(runtime.published.pareto_archive.get_array("f")[:, 0])
         assert pareto.tolist() == [float(values.max())]
     finally:
         runtime.close()
@@ -2952,9 +3031,11 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
     )
     try:
         assert _run(runtime, 2)[-1] is StepStatus.ADVANCED
-        assert runtime.pareto_archive.key_attr == "id"
-        assert len(runtime.archive) == 4
-        assert 0 < len(runtime.pareto_archive) <= len(runtime.archive)
+        assert runtime.published.pareto_archive.key_attr == "id"
+        assert len(runtime.published.archive) == 4
+        assert (
+            0 < len(runtime.published.pareto_archive) <= len(runtime.published.archive)
+        )
     finally:
         runtime.close()
 
@@ -3090,7 +3171,7 @@ def test_closing_from_a_handler_publishes_nothing() -> None:
         assert closed
         assert runtime.closed
         assert runtime.step_index == 0
-        assert len(runtime.population) == 0
+        assert len(runtime.published.population) == 0
         with pytest.raises(ConfigurationError):
             runtime.step()
     finally:
@@ -3432,7 +3513,7 @@ def test_a_released_record_that_ends_failed_keeps_only_its_delivered_rows() -> N
             status = runtime.step()
         assert status is StepStatus.ADVANCED
         assert len(runtime.orphan_ids(0)) == 1
-        archived = _rows(runtime.archive)
+        archived = _rows(runtime.published.archive)
         kept = [
             value
             for value in archived["id"]
@@ -3460,7 +3541,7 @@ def test_released_rows_enter_the_archive_in_delivery_order() -> None:
         assert status is StepStatus.ADVANCED
         mapping = runtime.orphan_ids(0)
         assert len(mapping) == 3
-        archived = _rows(runtime.archive)
+        archived = _rows(runtime.published.archive)
         positions = [archived["id"].index(mapping[key]) for key in sorted(mapping)]
         assert positions == sorted(positions)
         kept = np.asarray([archived["x"][position] for position in positions])
@@ -3485,7 +3566,7 @@ def test_a_released_replicate_record_is_folded_into_one_row_set() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         mapping = runtime.orphan_ids(0)
         assert len(mapping) == 2
-        archived = set(_rows(runtime.archive)["id"])
+        archived = set(_rows(runtime.published.archive)["id"])
         assert set(mapping.values()).issubset(archived)
     finally:
         runtime.close()
@@ -3587,7 +3668,9 @@ def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> Non
         assert runtime.step_index == 1
         mapping = runtime.orphan_ids(0)
         assert mapping
-        assert set(mapping.values()).issubset(set(_rows(runtime.archive)["id"]))
+        assert set(mapping.values()).issubset(
+            set(_rows(runtime.published.archive)["id"])
+        )
     finally:
         runtime.close()
 
@@ -3633,7 +3716,7 @@ def test_nothing_is_published_while_an_arrival_of_the_step_is_pending() -> None:
         assert raised.value is error
         assert runtime.ledger.pending_arrivals() > 0
         assert runtime.step_index == 0
-        assert len(runtime.population) == 0
+        assert len(runtime.published.population) == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.pending_arrivals() == 0
         assert runtime.ledger.rewind() == []
@@ -3684,7 +3767,7 @@ def test_a_refused_cancellation_is_consumed_and_discarded() -> None:
             status = runtime.step()
         attempts = [int(record.metadata["attempt"]) for record in evaluator.submitted]
         assert 1 not in attempts
-        archived = _rows(runtime.archive)["x"]
+        archived = _rows(runtime.published.archive)["x"]
         for row in released:
             assert not _holds(archived, row)
         assert runtime.ledger.pending_arrivals() == 0
@@ -3709,7 +3792,7 @@ def test_a_cancelled_released_record_ends_budget_exhausted_without_rows() -> Non
         assert status in {StepStatus.ADVANCED, StepStatus.FINISHED}
         assert runtime.ledger.charged <= 2
         for archived_id in runtime.orphan_ids(0).values():
-            assert archived_id in set(_rows(runtime.archive)["id"])
+            assert archived_id in set(_rows(runtime.published.archive)["id"])
     finally:
         runtime.close()
 
@@ -3788,7 +3871,7 @@ def test_closing_from_apply_results_publishes_nothing() -> None:
         assert raised.value.code == "runtime_closed"
         assert runtime.closed
         assert runtime.step_index == 0
-        assert len(runtime.population) == 0
+        assert len(runtime.published.population) == 0
         assert runtime.ledger.outstanding() == 0
     finally:
         runtime.close()
@@ -4228,14 +4311,14 @@ def test_a_released_replicate_record_keeps_its_folded_values() -> None:
         assert len(mapping) == 2
         request_id = next(iter(mapping))[0]
         assert {key[0] for key in mapping} == {request_id}
-        archived = _rows(runtime.archive)
+        archived = _rows(runtime.published.archive)
         kept = [
             archived["f"][archived["id"].index(archived_id)]
             for archived_id in mapping.values()
         ]
         assert kept
         assert any(value != [0.0] for value in kept)
-        pareto_ids = set(_rows(runtime.pareto_archive)["id"])
+        pareto_ids = set(_rows(runtime.published.pareto_archive)["id"])
         assert pareto_ids.issubset(set(archived["id"]))
         assert pareto_ids
     finally:
@@ -4293,7 +4376,7 @@ def _kept_objectives(
     runtime: _Runtime, mapping: dict[tuple[int, int], int]
 ) -> list[Any]:
     """Return the archived objectives of the kept rows, in mapping order."""
-    archived = _rows(runtime.archive)
+    archived = _rows(runtime.published.archive)
     return [
         archived["f"][archived["id"].index(archived_id)]
         for archived_id in mapping.values()
@@ -4314,7 +4397,7 @@ def _assert_kept_rows(
     assert len(mapping) == len(expected) > 0
     assert {key[0] for key in mapping} == {request_id}
     assert [key[1] for key in mapping] == sorted(expected)
-    archived = _rows(runtime.archive)
+    archived = _rows(runtime.published.archive)
     if archived_ids:
         assert set(mapping.values()).issubset(set(archived["id"]))
         np.testing.assert_allclose(
@@ -4425,7 +4508,7 @@ def test_a_component_without_the_role_declares_no_columns() -> None:
     node.columns = Plain()
     runtime = _make(node)
     try:
-        assert "score" not in runtime.archive.schema
+        assert "score" not in runtime.published.archive.schema
         assert runtime.step() is StepStatus.ADVANCED
     finally:
         runtime.close()
@@ -4574,7 +4657,7 @@ def test_a_replicate_plan_is_folded_after_every_replay_round() -> None:
         _fail_step(runtime, node.fail_apply_on[1])
         _run(runtime, 1)
         assert runtime.step_index == 1
-        archived = _rows(runtime.archive)
+        archived = _rows(runtime.published.archive)
         assert archived["f"]
         values = [row[0] for row in archived["f"]]
         candidates = [
@@ -4609,9 +4692,9 @@ def test_a_released_record_that_ends_best_enters_the_pareto_archive() -> None:
                 break
             status = runtime.step()
         assert status is StepStatus.ADVANCED
-        archived = _rows(runtime.archive)
+        archived = _rows(runtime.published.archive)
         best = min(row[0] for row in archived["f"])
-        pareto = _rows(runtime.pareto_archive)
+        pareto = _rows(runtime.published.pareto_archive)
         assert pareto["f"]
         assert min(row[0] for row in pareto["f"]) == best
         assert best in {row[0] for row in pareto["f"]}
@@ -4773,7 +4856,7 @@ def test_the_observation_reports_every_field_of_its_publication() -> None:
         assert first.finish_reason is None
         assert len(first.population) == 4
         assert len(first.archive) == 4
-        assert len(first.pareto_archive) == len(runtime.pareto_archive)
+        assert len(first.pareto_archive) == len(runtime.published.pareto_archive)
         assert second.step == 1
         assert second.gen == 1
         assert second.fe == 8
@@ -4793,7 +4876,7 @@ def test_the_observation_keeps_the_values_of_its_own_step() -> None:
             next(iterator)
         assert _fields(first) == snapshot
         assert first.population is published
-        assert len(runtime.population) > len(published)
+        assert len(runtime.published.population) > len(published)
     finally:
         runtime.close()
 
@@ -4858,7 +4941,7 @@ def test_the_observation_refuses_writes() -> None:
             copy = collection.extract([0])
             assert len(copy) == 1
             copy.add_columns([PopulationAttribute("visible", np.float64)])
-            assert "visible" not in runtime.archive.schema
+            assert "visible" not in runtime.published.archive.schema
         _assert_frozen(observation.direction)
         with pytest.raises(ValueError):
             observation.direction[0] = 1.0
@@ -4925,12 +5008,12 @@ def test_object_columns_are_returned_as_read_only_copies() -> None:
         for name in ("opaque", "record"):
             values = observation.population.get_array(name)
             assert not values.flags.writeable
-            assert values.dtype == runtime.population.schema[name].dtype
+            assert values.dtype == runtime.published.population.schema[name].dtype
             assert values.base is None
         opaque = observation.population.get_array("opaque")
         opaque.setflags(write=True)
         opaque[0] = "changed"
-        assert runtime.population.get_array("opaque")[0] == "plain"
+        assert runtime.published.population.get_array("opaque")[0] == "plain"
     finally:
         runtime.close()
 
@@ -5341,7 +5424,7 @@ def test_max_fe_counts_charged_rows_of_a_failed_evaluation() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 4
-        assert len(runtime.archive) == 0
+        assert len(runtime.published.archive) == 0
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.observation.fe == 4
     finally:
@@ -5575,6 +5658,61 @@ class RecordsValues(Strategy):
         super().apply_results(results, population, archive, progress=progress)
 
 
+class ReusingBest(Drawing):
+    """Draw the rows and give the first one a value no evaluated row can beat."""
+
+    def __init__(self, n: int = 3) -> None:
+        super().__init__(n)
+        self.generator = Drawer()
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        candidates = super().initial_candidates(
+            population, archive, progress=progress, limit=limit
+        )
+        self.generator.fill(candidates)
+        values = candidates._data["f"]
+        values.setflags(write=True)
+        values[0, 0] = -1.0e6
+        return candidates
+
+
+class DuplicateGenome(Initializer):
+    """Draw two rows with one genome, the first one carrying its own value."""
+
+    def __init__(self, value: float) -> None:
+        self.value = value
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        candidates = population.empty_like(capacity=2)
+        for _ in range(2):
+            candidates.append({})
+        candidates.update_array("x", np.zeros((2, 2)))
+        candidates.update_array("f", np.array([[self.value], [np.nan]]))
+        return candidates
+
+
+UNPLANNED_VALUE = -2.0e6
+
+
+class UnplannedValue(Strategy):
+    """Keep the first row out of the plan and give it the shared constant.
+
+    The step-0 proposal does not come from this class: the built-in optimizer
+    builds it from the initializer's rows, so only the later steps pass here.
+    """
+
+    def _plan(self, offspring: Population) -> EvaluationPlan:
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        return EvaluationPlan.of(ids[1:])
+
+    def _propose(self, population, progress, limit):
+        proposal = super()._propose(population, progress, limit)
+        values = proposal.candidates._data["f"]
+        values.setflags(write=True)
+        values[0, 0] = UNPLANNED_VALUE
+        return proposal
+
+
 def _builtin(initializer: Any, termination: Any = None, **options: Any) -> _Runtime:
     node = Strategy(**options)
     return _Runtime(
@@ -5591,7 +5729,7 @@ def test_the_optimizer_evaluates_the_initializer_candidates_at_step_zero() -> No
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step_index == 1
         assert runtime.ledger.charged == 3
-        assert len(runtime.archive) == 3
+        assert len(runtime.published.archive) == 3
     finally:
         runtime.close()
 
@@ -5610,7 +5748,93 @@ def test_a_candidate_that_carries_a_value_stays_out_of_the_step_zero_plan() -> N
         assert node.applied[0]["evaluated"] == [False, True, True]
         assert node.applied[0]["arrived"] == [False, True, True]
         assert node.values[0][0, 0] == 5.0
-        assert len(runtime.archive) == 2
+        archived = _rows(runtime.published.archive)
+        assert len(archived["id"]) == 3
+        assert [value for value in archived["f"] if value == [5.0]] == [[5.0]]
+    finally:
+        runtime.close()
+
+
+def test_the_intake_records_a_carried_step_zero_row_and_no_later_unplanned_row() -> (
+    None
+):
+    node = UnplannedValue(n=3)
+    runtime = _Runtime(
+        Optimizer(node, ReusingBest(3)),
+        _problem(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 2
+        assert node.applied[0]["evaluated"] == [False, True, True]
+        carried = node.applied[0]["ids"][0]
+        archived = _rows(runtime.published.archive)
+        assert len(archived["id"]) == 3
+        values = dict(zip(archived["id"], archived["f"], strict=True))
+        assert values[carried] == [-1.0e6]
+        pareto = _rows(runtime.published.pareto_archive)
+        assert pareto["id"] == [carried]
+        assert pareto["f"] == [[-1.0e6]]
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 4
+        assert node.applied[1]["evaluated"] == [False, True, True]
+        unplanned = node.applied[1]["ids"][0]
+        for collection in (
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        ):
+            rows = _rows(collection)
+            assert unplanned not in rows["id"]
+            assert UNPLANNED_VALUE not in [value[0] for value in rows["f"]]
+    finally:
+        runtime.close()
+
+
+def test_a_duplicate_genome_leaves_the_first_intake_row_in_the_archive() -> None:
+    runtime = _builtin(DuplicateGenome(99.0))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 1
+        archived = _rows(runtime.published.archive)
+        assert len(archived["id"]) == 1
+        assert archived["f"] == [[99.0]]
+        pareto = _rows(runtime.published.pareto_archive)
+        assert len(pareto["id"]) == 1
+        assert pareto["f"] == [[0.0]]
+    finally:
+        runtime.close()
+
+
+def test_the_intake_adds_the_rows_to_the_population_when_the_target_names_one() -> None:
+    runtime = _make(Strategy(n=2))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        owner = runtime.published.population.extract([0])
+        archive = runtime.published.archive.empty_like()
+        pareto_archive = runtime.published.pareto_archive.empty_like()
+        population = runtime.published.population.empty_like()
+        _intake(owner, iter([0]), archive, pareto_archive, population=population)
+        assert len(archive) == 1
+        assert len(pareto_archive) == 1
+        assert len(population) == 1
+        assert population.get_array("id")[0] == owner.get_array("id")[0]
+        archive_only = runtime.published.archive.empty_like()
+        _intake(owner, [0], archive_only, runtime.published.pareto_archive.empty_like())
+        assert len(archive_only) == 1
+        assert len(population) == 1
+        empty_archive = runtime.published.archive.empty_like()
+        empty_population = runtime.published.population.empty_like()
+        _intake(
+            owner,
+            [],
+            empty_archive,
+            runtime.published.pareto_archive.empty_like(),
+            population=empty_population,
+        )
+        assert len(empty_archive) == 0
+        assert len(empty_population) == 0
     finally:
         runtime.close()
 
@@ -5903,9 +6127,11 @@ def test_the_observation_reports_the_three_published_collections_separately() ->
     try:
         assert runtime.step() is StepStatus.ADVANCED
         observation = runtime.observation
-        assert _ids(observation.population) == _ids(runtime.population)
-        assert _ids(observation.archive) == _ids(runtime.archive)
-        assert _ids(observation.pareto_archive) == _ids(runtime.pareto_archive)
+        assert _ids(observation.population) == _ids(runtime.published.population)
+        assert _ids(observation.archive) == _ids(runtime.published.archive)
+        assert _ids(observation.pareto_archive) == _ids(
+            runtime.published.pareto_archive
+        )
         assert _ids(observation.population) != _ids(observation.archive)
     finally:
         runtime.close()
@@ -6148,7 +6374,7 @@ def test_a_failing_observation_build_leaves_the_attempt_adoptable(
         assert runtime.ledger._published_mark < 0
         assert first_ticket.state is not _TicketState.CANCELLED
         assert evaluator.cancelled == []
-        assert len(runtime.archive) == 0
+        assert len(runtime.published.archive) == 0
         monkeypatch.setattr(driver_module, "OptimizationState", real)
         evaluator.script[1] = [("complete", 0)]
         assert runtime.step() is StepStatus.ADVANCED
@@ -6235,7 +6461,7 @@ def test_a_close_during_observation_work_is_honoured_before_publishing(
         assert raised.value.code == "runtime_closed"
         assert runtime.closed
         assert runtime.step_index == 0
-        assert len(runtime.archive) == 0
+        assert len(runtime.published.archive) == 0
         assert runtime.ledger._published_mark < 0
         second = _make(runtime.root)
         second.close()

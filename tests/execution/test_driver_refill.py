@@ -370,7 +370,7 @@ class ScriptedOptimizer(Optimizer):
     while these tests script the rows and the plan through the strategy.
     """
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
@@ -408,9 +408,9 @@ def _rows(collection: Any) -> dict[str, Any]:
 
 def _published(runtime: _Runtime) -> dict[str, Any]:
     return {
-        "population": _rows(runtime.population),
-        "archive": _rows(runtime.archive),
-        "pareto_archive": _rows(runtime.pareto_archive),
+        "population": _rows(runtime.published.population),
+        "archive": _rows(runtime.published.archive),
+        "pareto_archive": _rows(runtime.published.pareto_archive),
         "decision_count": runtime.decision_count,
         "step": runtime.step_index,
     }
@@ -525,12 +525,14 @@ def test_a_refilling_step_publishes_without_waiting_for_its_plan() -> None:
         }
         published_ids = {
             int(value)
-            for value in runtime.population.get_array("id")[: len(runtime.population)]
+            for value in runtime.published.population.get_array("id")[
+                : len(runtime.published.population)
+            ]
         }
         assert not (waiting_ids & published_ids)
         assert runtime.ledger.rewind() == []
-        assert _rows(runtime.archive)["id"] == [0]
-        assert _rows(runtime.population)["id"] == [0]
+        assert _rows(runtime.published.archive)["id"] == [0]
+        assert _rows(runtime.published.population)["id"] == [0]
     finally:
         runtime.close()
 
@@ -584,17 +586,17 @@ def test_a_closed_gate_publishes_what_the_closing_trial_delivered() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.hold[2] = 3
         assert runtime.step() is StepStatus.ADVANCED
-        assert _rows(runtime.population)["id"] == [0]
+        assert _rows(runtime.published.population)["id"] == [0]
         assert runtime.ledger.outstanding() == 1
         status = StepStatus.WAITING
         for _ in range(20):
-            before = _rows(runtime.population)
+            before = _rows(runtime.published.population)
             status = runtime.step()
             if status is StepStatus.FINISHED:
                 break
         assert status is StepStatus.FINISHED
         assert runtime.finish_reason == "hard_max_fe"
-        assert _rows(runtime.population)["id"] == before["id"] + [1]
+        assert _rows(runtime.published.population)["id"] == before["id"] + [1]
         assert runtime.ledger.rewind() == []
         assert runtime.ledger.outstanding() == 0
         assert [entry["plan"] for entry in node.applied] == [0, 1]
@@ -1216,8 +1218,12 @@ def test_a_refill_replicate_delivery_publishes_the_mean() -> None:
         published = {
             int(identifier): float(np.asarray(value).reshape(-1)[0])
             for identifier, value in zip(
-                runtime.population.get_array("id")[: len(runtime.population)],
-                runtime.population.get_array("f")[: len(runtime.population)],
+                runtime.published.population.get_array("id")[
+                    : len(runtime.published.population)
+                ],
+                runtime.published.population.get_array("f")[
+                    : len(runtime.published.population)
+                ],
             )
         }
         per_candidate: dict[int, list[float]] = {}
@@ -1405,11 +1411,15 @@ def test_a_promotion_orphan_keeps_the_combined_row() -> None:
         mapping = runtime.orphan_ids(1)
         archive_ids = [
             int(value)
-            for value in runtime.archive.get_array("id")[: len(runtime.archive)]
+            for value in runtime.published.archive.get_array("id")[
+                : len(runtime.published.archive)
+            ]
         ]
         archive_values = [
             float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.archive.get_array("f")[: len(runtime.archive)]
+            for value in runtime.published.archive.get_array("f")[
+                : len(runtime.published.archive)
+            ]
         ]
         assert mapping
         assert set(mapping.values()) <= set(archive_ids)
@@ -1457,11 +1467,15 @@ def test_a_continued_promotion_plan_publishes_the_high_values() -> None:
                 )
         published_ids = [
             int(value)
-            for value in runtime.population.get_array("id")[: len(runtime.population)]
+            for value in runtime.published.population.get_array("id")[
+                : len(runtime.published.population)
+            ]
         ]
         published_values = [
             float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.population.get_array("f")[: len(runtime.population)]
+            for value in runtime.published.population.get_array("f")[
+                : len(runtime.published.population)
+            ]
         ]
         published = dict(zip(published_ids, published_values))
         high_ids = {identifier for (level, identifier) in physical if level == 1}
@@ -1575,8 +1589,8 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
         release = True
         runtime.step()
         assert [ids for _, ids in observations] == [[0], [0, 1], [0, 1, 2]]
-        assert runtime.population.get_array("id")[
-            : len(runtime.population)
+        assert runtime.published.population.get_array("id")[
+            : len(runtime.published.population)
         ].tolist() == [
             0,
             1,
@@ -1689,7 +1703,9 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
         _to_step(runtime, 3)
         values = [
             float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.archive.get_array("f")[: len(runtime.archive)]
+            for value in runtime.published.archive.get_array("f")[
+                : len(runtime.published.archive)
+            ]
         ]
         physical = {
             int(update.request_id): float(np.asarray(update.result.f).reshape(-1)[0])
@@ -2250,13 +2266,13 @@ def test_a_rollback_restores_the_fold_of_a_repeated_plan() -> None:
         plan = next(entry for entry in runtime.plans if entry.step == 1)
         assert plan.replicate
         error = RuntimeError("the delivery refused")
-        archived = _rows(runtime.archive)["id"]
+        archived = _rows(runtime.published.archive)["id"]
         node.fail_on_apply = {2: error}
         with pytest.raises(RuntimeError) as raised:
             for _ in range(20):
                 runtime.step()
         assert raised.value is error
-        assert _rows(runtime.archive)["id"] == archived
+        assert _rows(runtime.published.archive)["id"] == archived
         node.fail_on_apply = {}
         for _ in range(30):
             if [entry for entry in node.applied if entry["plan"] == 1]:
@@ -2298,7 +2314,7 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
         }
         assert combined.result is not None
         for name in ("population", "archive"):
-            collection = getattr(runtime, name)
+            collection = getattr(runtime.published, name)
             identifiers = np.asarray(collection.get_array("id")[: len(collection)])
             values = np.asarray(collection.get_array("f")[: len(collection)])
             cvs = np.asarray(collection.get_array("cv")[: len(collection)])
@@ -2307,7 +2323,7 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
                 assert len(found) == 1
                 np.testing.assert_allclose(values[found[0]], combined.result.f[row])
                 np.testing.assert_allclose(cvs[found[0]], combined.result.cv[row])
-        pareto = runtime.pareto_archive
+        pareto = runtime.published.pareto_archive
         identifiers = np.asarray(pareto.get_array("id")[: len(pareto)])
         values = np.asarray(pareto.get_array("f")[: len(pareto)])
         assert len(identifiers) == 1
@@ -2881,7 +2897,9 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
         (step_one,) = [entry for entry in node.applied if entry["plan"] == 1]
         assert step_one["evaluated"] == step_one["ids"]
         assert not np.isnan(step_one["f"]).any()
-        archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
+        archived = runtime.published.archive.get_array("id")[
+            : len(runtime.published.archive)
+        ].tolist()
         assert set(step_one["ids"]) <= set(archived)
     finally:
         runtime.close()
@@ -2962,7 +2980,9 @@ def test_a_retry_before_the_stop_adopts_its_plan_without_charging_again(
 
         (step_two,) = [entry for entry in node.applied if entry["plan"] == 2]
         assert step_two["evaluated"] == step_two["ids"]
-        archived = runtime.archive.get_array("id")[: len(runtime.archive)].tolist()
+        archived = runtime.published.archive.get_array("id")[
+            : len(runtime.published.archive)
+        ].tolist()
         assert set(step_two["ids"]) <= set(archived)
     finally:
         runtime.close()

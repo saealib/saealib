@@ -485,7 +485,7 @@ def test_an_empty_failed_block_reports_no_result_rows() -> None:
     assert event.status is EvaluationStatus.FAILED
     assert event.size == 0
     assert len(event.candidate_ids) == 0
-    assert len(runtime.archive) == 0
+    assert len(runtime.published.archive) == 0
 
 
 def test_a_failed_block_without_results_reports_no_rows() -> None:
@@ -1239,7 +1239,7 @@ def test_a_rolled_back_trial_fires_no_publication_event() -> None:
 
     assert log == []
     assert runtime.step_index == 0
-    assert len(runtime.population) == 0
+    assert len(runtime.published.population) == 0
 
     _settle(runtime)
 
@@ -1299,14 +1299,14 @@ def test_an_observation_failure_happens_before_publication(
 
     assert info.value is error
     assert runtime.step_index == 0
-    assert len(runtime.population) == 0
+    assert len(runtime.published.population) == 0
     assert runtime.allocator.next_value == initial
 
     armed[0] = False
     monkeypatch.setattr(driver_module, "OptimizationState", real)
     assert runtime.step() is StepStatus.ADVANCED
     assert runtime.step_index == 1
-    assert len(runtime.population) > 0
+    assert len(runtime.published.population) > 0
 
 
 def test_a_translated_namedtuple_keeps_its_fields() -> None:
@@ -1356,7 +1356,7 @@ def test_a_failing_request_event_handler_makes_the_run_fatal() -> None:
     assert "post-evaluation-request callback failed" in str(info.value)
     assert runtime.fatal is True
     assert runtime.step_index == 1
-    assert len(runtime.archive) == 4
+    assert len(runtime.published.archive) == 4
 
     with pytest.raises(EvaluationFatalError) as again:
         runtime.step()
@@ -1416,7 +1416,7 @@ def test_close_from_an_observation_build_stops_before_publication(
 
     assert info.value.code == "runtime_closed"
     assert runtime.step_index == 0
-    assert len(runtime.population) == 0
+    assert len(runtime.published.population) == 0
 
 
 def test_an_object_column_is_an_independent_readable_copy() -> None:
@@ -1505,7 +1505,7 @@ def test_schema_names_that_collide_with_members_are_read_as_columns() -> None:
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     assert runtime.step() is StepStatus.ADVANCED
 
-    assert len(runtime.population) == 4
+    assert len(runtime.published.population) == 4
 
 
 def test_initial_observation_failure_releases_the_binding(
@@ -1817,7 +1817,11 @@ def test_callable_members_do_not_expose_the_collection() -> None:
 
     def handler(event: PostEvaluationRequestEvent) -> None:
         view = event.ctx.population
-        targets = (runtime.population, runtime.archive, runtime.pareto_archive)
+        targets = (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        )
         for member in (view.get_array, view.extract, view.__len__):
             _assert_callable_does_not_expose_collection(member, targets)
             assert getattr(member, "__closure__", None) is None
@@ -1972,7 +1976,7 @@ def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> No
         if runtime.step() is StepStatus.ADVANCED and runtime.step_index == 2:
             break
 
-    archive = runtime.archive
+    archive = runtime.published.archive
     rows = {
         int(key): row for row, key in enumerate(archive.get_array("id")[: len(archive)])
     }
@@ -2213,7 +2217,7 @@ def _offspring_columns(event: PostEvaluationEvent) -> dict[str, np.ndarray]:
 
 def _archived_column(runtime: _Runtime, name: str, ids: Any) -> np.ndarray:
     """Return one archived column of *ids*, in the given order."""
-    archive = runtime.archive
+    archive = runtime.published.archive
     known = np.asarray(archive.get_array("id")[: len(archive)], dtype=np.int64)
     values = np.asarray(archive.get_array(name)[: len(archive)])
     position = {int(key): row for row, key in enumerate(known)}
@@ -2560,5 +2564,5 @@ def test_a_split_plan_archives_its_parts_in_request_order() -> None:
     planned = columns["id"].tolist()
     published = [ids for step, ids in order if step == 1]
     assert published == [planned[2:], planned[:2]]
-    archived = _rows_of(runtime.archive, "id").tolist()
+    archived = _rows_of(runtime.published.archive, "id").tolist()
     assert archived[-4:] == planned

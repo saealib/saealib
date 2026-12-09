@@ -79,7 +79,6 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
-from saealib.execution.archive_rows import append_archive_rows
 from saealib.execution.commit import (
     SetParameter,
     _capture_name,
@@ -101,6 +100,7 @@ from saealib.execution.driving import (
     Proposal,
     ProposalResults,
     StepStatus,
+    _intake,
 )
 from saealib.execution.evaluator import (
     EvaluationResult,
@@ -175,6 +175,7 @@ class _Runtime:
     ----------
     root : Optimizer
         Component the runtime calls; it must carry the ``"optimization"`` role.
+        The runtime holds the collections this node publishes.
     problem : Problem
         Problem the run evaluates.
     evaluator : Evaluator
@@ -273,6 +274,7 @@ class _Runtime:
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.position = Position.root()
+        self._published: dict[Position, _PublishedCollections] = {}
         self.tree = build_tree(root)
         if (
             refilling
@@ -345,17 +347,23 @@ class _Runtime:
                 on_set_params_check=self._check_close,
             )
             attributes = _columns(problem, self.tree)
-            self.population, self.archive, self.pareto_archive = _empty_collections(
+            population, archive, pareto_archive = _empty_collections(
                 problem, attributes, self.streams.stream(self.position)
             )
+            self._published[self.position] = _PublishedCollections(
+                population=population,
+                archive=archive,
+                pareto_archive=pareto_archive,
+            )
+            published = self.published
             self._observation = self._observation_for(
                 step=0,
                 gen=0,
                 fe=self.ledger.charged,
                 decision_count=0,
-                population=self.population,
-                archive=self.archive,
-                pareto_archive=self.pareto_archive,
+                population=published.population,
+                archive=published.archive,
+                pareto_archive=published.pareto_archive,
             )
             for role in role_event_roles():
                 self.hooks.subscribe(self._on_role_call, role=role)
@@ -408,6 +416,11 @@ class _Runtime:
     def observation(self) -> OptimizationState:
         """Return the observation of the run's last publication."""
         return self._observation
+
+    @property
+    def published(self) -> _PublishedCollections:
+        """Return the collections the run publishes for its optimization node."""
+        return self._published[self.position]
 
     @property
     def waiting_on(self) -> str | None:
@@ -938,6 +951,7 @@ class _Runtime:
                 limit=limit if frozen else _UNDECIDED,
             )
             self._memory[step] = memory
+        published = self.published
         trial = _Trial(
             step=step,
             progress=(
@@ -952,9 +966,9 @@ class _Runtime:
             ),
             limit=memory.limit,
             memory=memory,
-            population=_copy_collection(self.population),
-            archive=_copy_collection(self.archive),
-            pareto_archive=_copy_collection(self.pareto_archive),
+            population=_copy_collection(published.population),
+            archive=_copy_collection(published.archive),
+            pareto_archive=_copy_collection(published.pareto_archive),
             streams=self.streams.snapshot(),
             allocator=self.allocator.next_value,
             consumed_serial=self._consumed_serial,
@@ -980,6 +994,7 @@ class _Runtime:
         proposal = method(
             trial.population,
             trial.archive,
+            trial.pareto_archive,
             progress=memory.progress,
             limit=memory.limit,
         )
@@ -1267,6 +1282,7 @@ class _Runtime:
             results,
             trial.population,
             trial.archive,
+            trial.pareto_archive,
             progress=trial.progress,
         )
         self._check_close()
@@ -1553,10 +1569,16 @@ class _Runtime:
         self._arrivals = kept
 
     def _swap_published(self, trial: _Trial) -> None:
-        """Replace the published collections with the trial's working ones."""
-        self.population = trial.population
-        self.archive = trial.archive
-        self.pareto_archive = trial.pareto_archive
+        """Replace the collections the node publishes with the trial's ones.
+
+        The run holds one entry per optimization node, so the swap replaces that
+        entry and runs no component code.
+        """
+        self._published[self.position] = _PublishedCollections(
+            population=trial.population,
+            archive=trial.archive,
+            pareto_archive=trial.pareto_archive,
+        )
         if trial.orphan_mapping:
             mapping = self._orphan_ids.setdefault(trial.step, {})
             mapping.update(trial.orphan_mapping)
@@ -1680,11 +1702,11 @@ class _Runtime:
         if not len(ids):
             return set()
         _apply_true_rows(working, rows)
-        append_archive_rows(
-            trial.archive,
-            trial.pareto_archive,
+        _intake(
             working,
             rows_for(working, ids),
+            trial.archive,
+            trial.pareto_archive,
         )
         return {int(value) for value in ids}
 
@@ -1943,11 +1965,11 @@ class _Runtime:
             f, g, cv, candidate_ids=np.array(archived, dtype=np.int64)
         )
         apply_true_rows(kept, archived, raw)
-        append_archive_rows(
-            trial.archive,
-            trial.pareto_archive,
+        _intake(
             kept,
             kept_rows,
+            trial.archive,
+            trial.pareto_archive,
             columns=None,
         )
         for candidate_id, archived_id in zip(ledger_ids, archived, strict=True):
@@ -2526,6 +2548,19 @@ class _PollFailureError(Exception):
     def __init__(self, error: BaseException) -> None:
         super().__init__()
         self.error = error
+
+
+@dataclass
+class _PublishedCollections:
+    """The collections one optimization node publishes.
+
+    The run holds one entry of these per optimization node, keyed by the node's
+    position, and replaces the entry when a step publishes.
+    """
+
+    population: Population
+    archive: Archive
+    pareto_archive: ParetoArchive
 
 
 @dataclass(kw_only=True)

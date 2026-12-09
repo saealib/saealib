@@ -1379,7 +1379,6 @@ class _Runtime:
         results = self._plan_results(trial, entry, written, cursor.rows, final)
         trial.arrived = set(written)
         self._refresh_plan_views()
-        self._keep_delivered_values(trial, entry, written)
         outcome = self._apply(trial, results)
         if final:
             trial.finished.add(entry.key)
@@ -1615,63 +1614,11 @@ class _Runtime:
         cursor.rows |= written
         results = self._plan_results(trial, entry, written, cursor.rows)
         trial.arrived = set(written)
-        self._keep_delivered_values(trial, entry, written)
         outcome = self._apply(trial, results)
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
         if outcome is not None:
             trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
-
-    def _keep_delivered_values(
-        self, trial: _Trial, entry: _Plan, written: set[int]
-    ) -> None:
-        """Copy the values each delivery wrote, for the plan event.
-
-        The first delivery copies the working population; a later one copies
-        only the rows of the candidates it wrote, matched by candidate ID.
-        Every copy is taken before ``apply_results`` sees the working
-        population, so what the strategy writes or deletes there never
-        reaches the event.
-        """
-        if not self._has_handlers(PostEvaluationEvent):
-            return
-        working = trial.populations.get(entry.key)
-        if working is None:
-            return
-        kept = trial.delivered_values.get(entry.key)
-        if kept is None:
-            trial.delivered_values[entry.key] = working.extract(np.arange(len(working)))
-            return
-        ids = np.asarray(working.get_array("id")[: len(working)], dtype=np.int64)
-        kept_ids = np.asarray(kept.get_array("id")[: len(kept)], dtype=np.int64)
-        position = {int(key): row for row, key in enumerate(kept_ids)}
-        source = [
-            row
-            for row, key in enumerate(ids)
-            if int(key) in written and int(key) in position
-        ]
-        if not source:
-            return
-        rows = np.asarray(source, dtype=np.int64)
-        target = np.asarray([position[int(ids[row])] for row in source], dtype=np.int64)
-        kept.update_rows(
-            target,
-            {key: np.asarray(column)[rows] for key, column in working.columns.items()},
-        )
-
-    def _event_values(self, trial: _Trial, entry: _Plan) -> Population | None:
-        """Return the delivered values a plan event reports.
-
-        A handler registered after the deliveries finds no copy; it reads a
-        copy of the working population as the strategy left it.
-        """
-        kept = trial.delivered_values.get(entry.key)
-        if kept is not None:
-            return kept
-        working = trial.populations.get(entry.key)
-        if working is None:
-            return None
-        return working.extract(np.arange(len(working)))
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
         """Deliver a proposal that has candidates but nothing to evaluate."""
@@ -1922,56 +1869,58 @@ class _Runtime:
         self, trial: _Trial, working: Population, arrival: _Arrival
     ) -> set[int]:
         """Write one arrival's valid rows into the working candidates and archives."""
-        valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
-        if not len(valid):
+        return self._write_row_set(trial, working, _arrival_rows(arrival))
+
+    def _write_row_set(
+        self,
+        trial: _Trial,
+        working: Population,
+        rows: tuple[np.ndarray, Any, Any, Any],
+    ) -> set[int]:
+        """Write one established row set into the working candidates and archives."""
+        ids = np.asarray(rows[0], dtype=np.int64)
+        if not len(ids):
             return set()
-        ids = np.asarray(arrival.candidate_ids[valid], dtype=np.int64)
-        _write_true_rows(
-            working,
-            trial.archive,
-            trial.pareto_archive,
-            ids,
-            np.asarray(arrival.f, dtype=np.float64)[valid],
-            np.asarray(arrival.g, dtype=np.float64)[valid],
-            np.asarray(arrival.cv, dtype=np.float64)[valid],
-        )
+        _write_true_rows(working, trial.archive, trial.pareto_archive, rows)
         return {int(value) for value in ids}
 
     def _write_fold(self, trial: _Trial, working: Population, entry: _Plan) -> set[int]:
         """Fold a repeated plan's records once and write the folded rows."""
         rows = _replicate_rows(entry, self._plan_prefix(entry))
-        if rows is None:
-            return set()
-        ids, f, g, cv = rows
-        _write_true_rows(
-            working,
-            trial.archive,
-            trial.pareto_archive,
-            ids,
-            np.asarray(f, dtype=np.float64),
-            np.asarray(g, dtype=np.float64),
-            np.asarray(cv, dtype=np.float64),
-        )
-        return {int(value) for value in ids}
+        return set() if rows is None else self._write_row_set(trial, working, rows)
 
     def _write_promotion(
         self, trial: _Trial, entry: _Plan, working: Population
     ) -> set[int]:
         """Write a promotion plan's combined values once into both archives."""
         rows = _promotion_rows(entry, self._plan_prefix(entry))
-        if rows is None:
-            return set()
-        ids, f, g, cv = rows
-        _write_true_rows(
-            working,
-            trial.archive,
-            trial.pareto_archive,
-            ids,
-            np.asarray(f, dtype=np.float64),
-            np.asarray(g, dtype=np.float64),
-            np.asarray(cv, dtype=np.float64),
-        )
-        return {int(value) for value in ids}
+        return set() if rows is None else self._write_row_set(trial, working, rows)
+
+    def _offspring_values(self, entry: _Plan) -> Any:
+        """Return the plan's candidates with the values its arrivals established.
+
+        The rows are rebuilt from the incorporated arrivals, so what the
+        strategy writes or deletes in the working population never reaches
+        them.  A row no arrival established keeps the value the proposal
+        carried.
+        """
+        offspring = _copy_collection(entry.candidates)
+        prefix = self._plan_prefix(entry)
+        if entry.promotion:
+            rows = _promotion_rows(entry, prefix)
+            if rows is not None:
+                _apply_true_rows(offspring, rows)
+            return offspring
+        if self._repeated(entry):
+            rows = _replicate_rows(entry, prefix)
+            if rows is not None:
+                _apply_true_rows(offspring, rows)
+            return offspring
+        for arrival in prefix:
+            rows = _arrival_rows(arrival)
+            if len(rows[0]):
+                _apply_true_rows(offspring, rows)
+        return offspring
 
     def _plan_results(
         self,
@@ -2151,17 +2100,29 @@ class _Runtime:
         """Add the released records' delivered valid rows to the archives.
 
         The rows are taken from the delivery log, so they enter in
-        delivery-record order and each one enters once.  A replicate record is
-        folded first and keeps its rows once.  The target records are enumerated
-        without changing them, so a failed publication leaves them adoptable.
+        delivery-record order and each one enters once.  A promotion or
+        replicate record is folded from every arrival of its records the log
+        holds, including arrivals the trial has not replayed yet.  The target
+        records are enumerated without changing them, so a failed publication
+        leaves them adoptable.
         """
         if self.failed_trial_results != "budget":
             return
         orphans = frozenset(self._kept_record_keys(trial, closing=closing))
         if not orphans:
             return
+        replayed = self.ledger.rewind()
+        arrival_records: dict[int, list[_Arrival]] = {}
+        for arrival in replayed:
+            record = arrival.record
+            if record is None:
+                continue
+            owner = self._arrival_plan(arrival)
+            if owner is None or record.ticket not in owner.tickets:
+                continue
+            arrival_records.setdefault(owner.key, []).append(arrival)
         folded: set[int] = set()
-        for arrival in self.ledger.rewind():
+        for arrival in replayed:
             entry = self._arrival_plan(arrival)
             if entry is None or entry.key not in orphans:
                 continue
@@ -2172,7 +2133,7 @@ class _Runtime:
                 if entry.key in folded:
                     continue
                 folded.add(entry.key)
-                prefix = self._plan_prefix(entry)
+                prefix = arrival_records.get(entry.key, [])
                 combined = _promotion_rows(entry, prefix)
                 if combined is not None:
                     ids, f, g, cv = combined
@@ -2186,7 +2147,7 @@ class _Runtime:
                 if entry.key in folded:
                     continue
                 folded.add(entry.key)
-                prefix = self._plan_prefix(entry)
+                prefix = arrival_records.get(entry.key, [])
                 rows = _replicate_rows(entry, prefix)
                 if rows is not None:
                     ids, f, g, cv = rows
@@ -2196,19 +2157,13 @@ class _Runtime:
                         _ReleasedRows(ids, f, g, cv, _first_request_id(entry, prefix)),
                     )
                 continue
-            valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
-            if not len(valid):
+            ids, f, g, cv = _arrival_rows(arrival)
+            if not len(ids):
                 continue
             self._keep_rows(
                 trial,
                 entry,
-                _ReleasedRows(
-                    np.asarray(arrival.candidate_ids[valid], dtype=np.int64),
-                    np.asarray(arrival.f, dtype=np.float64)[valid],
-                    np.asarray(arrival.g, dtype=np.float64)[valid],
-                    np.asarray(arrival.cv, dtype=np.float64)[valid],
-                    int(arrival.request_id),
-                ),
+                _ReleasedRows(ids, f, g, cv, int(arrival.request_id)),
             )
 
     def _keep_rows(self, trial: _Trial, owner: _Plan, rows: _ReleasedRows) -> None:
@@ -2384,7 +2339,7 @@ class _Runtime:
             and not entry.ignored
             and own_final
         ):
-            plan = _plan_payload(entry, own_final, self._event_values(trial, entry))
+            plan = _plan_payload(entry, own_final, self._offspring_values(entry))
         return tuple(_request_payload(arrival) for arrival in final), plan
 
     def _refill_payloads(
@@ -2414,9 +2369,7 @@ class _Runtime:
             )
             requests.extend(_request_payload(arrival) for arrival in final)
             if final and entry.plan.requests:
-                plans.append(
-                    _plan_payload(entry, final, self._event_values(trial, entry))
-                )
+                plans.append(_plan_payload(entry, final, self._offspring_values(entry)))
         return tuple(requests), tuple(plans)
 
     def _dispatch_publication(
@@ -2759,7 +2712,6 @@ class _Trial:
     stop_reason: str | None = None
     generations: int = 0
     delivered_plans: list[int] = field(default_factory=list)
-    delivered_values: dict[int, Population] = field(default_factory=dict)
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
 
 
@@ -2849,6 +2801,19 @@ def _arrival_update(arrival: _Arrival) -> EvaluationUpdate:
     )
 
 
+def _arrival_rows(
+    arrival: _Arrival,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return the valid rows one arrival establishes, in its own order."""
+    valid = np.flatnonzero(np.asarray(arrival.valid, dtype=bool))
+    return (
+        np.asarray(arrival.candidate_ids[valid], dtype=np.int64),
+        np.asarray(arrival.f, dtype=np.float64)[valid],
+        np.asarray(arrival.g, dtype=np.float64)[valid],
+        np.asarray(arrival.cv, dtype=np.float64)[valid],
+    )
+
+
 class _ReleasedRows(NamedTuple):
     """The valid rows of one released arrival or folded replicate record."""
 
@@ -2892,9 +2857,16 @@ def _first_request_id(entry: _Plan, arrivals: list[_Arrival]) -> int:
 
 
 def _replicate_rows(
-    entry: _Plan, arrivals: list[_Arrival]
+    entry: _Plan,
+    arrivals: list[_Arrival],
+    *,
+    final_status: EvaluationStatus | None = None,
 ) -> tuple[np.ndarray, Any, Any, Any] | None:
-    """Return the folded rows of a replicate record, or ``None`` when absent."""
+    """Return the folded rows of a replicate record, or ``None`` when absent.
+
+    ``final_status`` replaces the status the fold gives its last update, with
+    no value; a status other than ``COMPLETED`` therefore leaves no rows.
+    """
     ticket = entry.ticket
     if ticket is None or not arrivals:
         return None
@@ -2904,9 +2876,17 @@ def _replicate_rows(
     updates: dict[int, list[EvaluationUpdate]] = {}
     for arrival in arrivals:
         updates.setdefault(int(arrival.request_id), []).append(_arrival_update(arrival))
-    folded = _aggregate_repeated_updates(
-        _plan_view(ticket), updates, _arrival_update(arrivals[-1])
-    )
+    final = _arrival_update(arrivals[-1])
+    if final_status is not None:
+        final = EvaluationUpdate(
+            final.request_id,
+            final_status,
+            final.candidate_ids,
+            None,
+            final.error,
+            final.sequence,
+        )
+    folded = _aggregate_repeated_updates(_plan_view(ticket), updates, final)
     if folded.result is None or not len(folded.candidate_ids):
         return None
     return (
@@ -2917,21 +2897,28 @@ def _replicate_rows(
     )
 
 
+def _apply_true_rows(owner: Any, rows: tuple[np.ndarray, Any, Any, Any]) -> None:
+    """Write one established row set into the matching rows of *owner*."""
+    ids = np.asarray(rows[0], dtype=np.int64)
+    result = EvaluationResult(
+        np.asarray(rows[1], dtype=np.float64),
+        np.asarray(rows[2], dtype=np.float64),
+        np.asarray(rows[3], dtype=np.float64),
+        candidate_ids=np.array(ids, dtype=np.int64),
+    )
+    apply_true_rows(owner, ids, result)
+
+
 def _write_true_rows(
     owner: Any,
     archive: Archive,
     pareto_archive: ParetoArchive,
-    candidate_ids: np.ndarray,
-    f: np.ndarray,
-    g: np.ndarray,
-    cv: np.ndarray,
+    rows: tuple[np.ndarray, Any, Any, Any],
 ) -> None:
     """Write true values into the owner rows and append them to the archives."""
-    result = EvaluationResult(
-        f, g, cv, candidate_ids=np.array(candidate_ids, dtype=np.int64)
-    )
-    apply_true_rows(owner, candidate_ids, result)
-    append_archive_rows(archive, pareto_archive, owner, rows_for(owner, candidate_ids))
+    ids = np.asarray(rows[0], dtype=np.int64)
+    _apply_true_rows(owner, rows)
+    append_archive_rows(archive, pareto_archive, owner, rows_for(owner, ids))
 
 
 def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
@@ -3150,15 +3137,15 @@ def _request_payload(arrival: _Arrival) -> tuple[Any, ...]:
 
 
 def _plan_payload(
-    entry: _Plan, final: list[_Arrival], delivered: Population | None
+    entry: _Plan, final: list[_Arrival], offspring: Any
 ) -> tuple[Any, ...]:
     """Return the plan event fields of one plan delivered final.
 
-    The offspring are the candidates with the values the trial delivered.
+    The offspring are the proposal's candidates carrying the values the plan's
+    arrivals established.
     """
     ticket = entry.ticket
     assert ticket is not None
-    offspring = delivered if delivered is not None else entry.candidates
     candidate_ids = borrow_array(
         np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
     )

@@ -9,14 +9,20 @@ from typing import Any
 import numpy as np
 import pytest
 from test_driver import (
+    ScoreColumns,
     ScriptedEvaluator,
     Strategy,
     _fail_step,
     _make,
     _problem,
+    _promotion_requests,
     _published,
+    _replicate_requests,
     _settle,
+    _two_requests,
 )
+from test_driver_refill import Node as RefillNode
+from test_driver_refill import PollEvaluator
 
 import saealib.execution.driver as driver_module
 from saealib.callback import (
@@ -47,10 +53,10 @@ from saealib.execution.events import (
     register_role_event,
     unregister_role_event,
 )
-from saealib.execution.ledger import EvaluationPlan
+from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
 from saealib.execution.observation import _ReadOnlyCollection
 from saealib.population import Population, PopulationAttribute
-from saealib.problem import Problem
+from saealib.problem import InequalityConstraint, Problem
 
 # --------------------------------------------------------------- probe role
 
@@ -2123,3 +2129,529 @@ def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -
     assert plan.candidate_ids.tolist() == requests[-1]
     assert len(plan.offspring) == len(requests[-1])
     assert np.isfinite(plan.offspring.get_array("f")).all()
+
+
+# ------------------------------------------------- delivered event values
+
+
+class _Editing:
+    """Edit the working rows of a delivery and watch its plan event.
+
+    ``fill`` overwrites ``f`` and ``stain`` overwrites the named column of every
+    working row, ``remove`` deletes that many leading rows once, on the first
+    delivery after ``remove_after``, and ``register_plan`` registers the plan
+    handler from the delivery's own ``apply_results``.
+    """
+
+    fill: float | None
+    stain: str | None
+    remove: int
+    remove_after: int
+    removed: bool
+    applies: int
+    register_plan: bool
+    plan_events: list[PostEvaluationEvent]
+    runtimes: list[_Runtime]
+
+    def _init_editing(self) -> None:
+        self.plan_events = []
+        self.runtimes = []
+        self.fill = None
+        self.stain = None
+        self.remove = 0
+        self.remove_after = 0
+        self.removed = False
+        self.applies = 0
+        self.register_plan = False
+
+    @property
+    def runtime(self) -> _Runtime | None:
+        """Return the runtime this node runs in, once the test supplied it."""
+        return self.runtimes[0] if self.runtimes else None
+
+    def edit(self, results: Any) -> None:
+        """Apply the configured edit to the delivery's working rows."""
+        self.applies += 1
+        if self.fill is not None:
+            values = np.asarray(results.candidates.get_array("f"))
+            results.candidates.update_array("f", np.full_like(values, self.fill))
+        if self.stain is not None:
+            values = np.asarray(results.candidates.get_array(self.stain))
+            results.candidates.update_array(self.stain, np.full_like(values, 7.0))
+        if self.remove and not self.removed and self.applies > self.remove_after:
+            self.removed = True
+            results.candidates.delete(list(range(self.remove)))
+
+    def note_plan(self, progress: Any) -> None:
+        """Register the plan handler once a later step delivered."""
+        runtime = self.runtime
+        if runtime is None or not self.register_plan or progress.step < 1:
+            return
+        callbacks = runtime.callbacks
+        if not callbacks.handlers.get(PostEvaluationEvent):
+            callbacks.register(PostEvaluationEvent, self.plan_events.append)
+
+
+class Editing(_Editing, Strategy):
+    """A strategy that edits its working rows after each delivery."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options)
+        self.proposed_candidates: list[Any] = []
+        self._init_editing()
+
+    def _propose(
+        self, population: Any, archive: Any, progress: Any, limit: int | None
+    ) -> Proposal:
+        proposal = super()._propose(population, archive, progress, limit)
+        self.proposed_candidates.append(proposal.candidates)
+        return proposal
+
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, progress: Any
+    ) -> Any:
+        outcome = super().apply_results(results, population, archive, progress=progress)
+        self.note_plan(progress)
+        self.edit(results)
+        return outcome
+
+
+class Refilling(_Editing, RefillNode):
+    """A refilling node that edits its working rows after each delivery."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options)
+        self.proposed_candidates: list[Any] = []
+        self._init_editing()
+
+    def _proposal(self, population: Any, progress: Any, limit: int | None) -> Proposal:
+        proposal = super()._proposal(population, progress, limit)
+        self.proposed_candidates.append(proposal.candidates)
+        return proposal
+
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, progress: Any
+    ) -> Any:
+        outcome = super().apply_results(results, population, archive, progress=progress)
+        self.note_plan(progress)
+        self.edit(results)
+        return outcome
+
+
+def _replicated(ids: Any) -> EvaluationPlan:
+    """Return a plan that evaluates every row twice."""
+    return EvaluationPlan(
+        requests=(
+            PlannedEvaluation(
+                candidate_ids=np.asarray(ids, dtype=np.int64),
+                replicates=2,
+                metadata={"replicate": 0},
+            ),
+        )
+    )
+
+
+def _split_refill_plan(ids: Any, progress: Any) -> EvaluationPlan:
+    """Return one request, or two from the second step on."""
+    candidate_ids = np.asarray(ids, dtype=np.int64)
+    if progress.step < 1:
+        return EvaluationPlan.of(candidate_ids)
+    return EvaluationPlan(
+        requests=(
+            PlannedEvaluation(candidate_ids=candidate_ids[:2]),
+            PlannedEvaluation(candidate_ids=candidate_ids[2:]),
+        )
+    )
+
+
+def _constrained_problem() -> Problem:
+    """Return the problem carrying one inequality constraint."""
+    return Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+        constraints=[InequalityConstraint(lambda x: 1.0 - float(np.sum(x)))],
+    )
+
+
+def _constrained_runtime(
+    node: Strategy, evaluator: Any = None, **options: Any
+) -> _Runtime:
+    """Return a runtime over the problem carrying one inequality constraint."""
+    return _Runtime(
+        node,
+        _constrained_problem(),
+        ScriptedEvaluator() if evaluator is None else evaluator,
+        seed=options.pop("seed", 23),
+        **options,
+    )
+
+
+def _rows_of(candidates: Any, name: str) -> np.ndarray:
+    """Return one column of a population, trimmed to its rows."""
+    return np.asarray(candidates.get_array(name)[: len(candidates)])
+
+
+def _offspring_columns(event: PostEvaluationEvent) -> dict[str, np.ndarray]:
+    """Return the plan event's offspring columns, trimmed to its rows."""
+    size = len(event.offspring)
+    return {
+        name: np.asarray(event.offspring.get_array(name)[:size]).copy()
+        for name in ("id", "x", "f", "g", "cv")
+    }
+
+
+def _archived_column(runtime: _Runtime, name: str, ids: Any) -> np.ndarray:
+    """Return one archived column of *ids*, in the given order."""
+    archive = runtime.archive
+    known = np.asarray(archive.get_array("id")[: len(archive)], dtype=np.int64)
+    values = np.asarray(archive.get_array(name)[: len(archive)])
+    position = {int(key): row for row, key in enumerate(known)}
+    return np.asarray([values[position[int(key)]] for key in ids])
+
+
+def _proposal_for(node: Any, ids: Any) -> Any:
+    """Return the proposal whose candidate IDs are *ids*."""
+    wanted = [int(value) for value in ids]
+    for proposal in node.proposed_candidates:
+        if [int(value) for value in _rows_of(proposal, "id")] == wanted:
+            return proposal
+    raise AssertionError(f"no proposal carries the candidates {wanted}")
+
+
+def _published_step(runtime: _Runtime, step: int) -> None:
+    """Drive the runtime until it published *step* steps."""
+    for _ in range(80):
+        if runtime.step_index >= step:
+            return
+        runtime.step()
+    raise AssertionError(f"the run reached step {runtime.step_index}, not {step}")
+
+
+def _delivered_facts(node: Any, runtime: _Runtime) -> dict[str, np.ndarray]:
+    """Return the first plan event's columns, checked against *runtime*."""
+    (event,) = node.plan_events[:1]
+    columns = _offspring_columns(event)
+    proposal = _proposal_for(node, columns["id"])
+    np.testing.assert_array_equal(columns["x"], _rows_of(proposal, "x"))
+    for name in ("f", "g", "cv"):
+        np.testing.assert_array_equal(
+            columns[name], _archived_column(runtime, name, columns["id"])
+        )
+    return columns
+
+
+def _register_plan_from_requests(
+    runtime: _Runtime, sink: list[PostEvaluationEvent]
+) -> None:
+    """Register the plan handler from a request event of a later step."""
+
+    def register(event: PostEvaluationRequestEvent) -> None:
+        callbacks = runtime.callbacks
+        if event.ctx.step >= 1 and not callbacks.handlers.get(PostEvaluationEvent):
+            callbacks.register(PostEvaluationEvent, sink.append)
+
+    runtime.callbacks.register(PostEvaluationRequestEvent, register)
+
+
+def _drive_for_events(node: Any, runtime: _Runtime, count: int) -> None:
+    """Drive a run until *count* plan events arrived."""
+    for _ in range(80):
+        if len(node.plan_events) >= count:
+            return
+        runtime.step()
+    raise AssertionError(f"the run produced {len(node.plan_events)} plan events")
+
+
+def _assert_refilling_delivered(node: Any, runtime: _Runtime, count: int) -> None:
+    """Check the first *count* refilling plan events against the delivered values."""
+    assert runtime.refill
+    assert len(node.plan_events) >= count
+    for event in node.plan_events[:count]:
+        columns = _offspring_columns(event)
+        proposal = _proposal_for(node, columns["id"])
+        np.testing.assert_array_equal(columns["x"], _rows_of(proposal, "x"))
+        for name in ("f", "g", "cv"):
+            np.testing.assert_array_equal(
+                columns[name], _archived_column(runtime, name, columns["id"])
+            )
+        assert np.isfinite(columns["f"]).all()
+
+
+def test_a_plan_event_reports_the_delivered_values_a_strategy_rewrites() -> None:
+    node = Editing(n=3)
+    node.fill = -1.0
+    node.register_plan = True
+    runtime = _make(node)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    assert np.isfinite(columns["f"]).all()
+
+
+def test_a_plan_event_reports_the_delivered_values_of_a_deleting_strategy() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
+    node = Editing(n=3, completion="partial_allowed")
+    node.fill = -1.0
+    node.remove = 1
+    node.register_plan = True
+    runtime = _make(node, evaluator)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    assert len(columns["id"]) == 3
+    assert np.isfinite(columns["f"]).all()
+
+
+def test_a_plan_event_reports_values_written_between_deliveries() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
+    node = Editing(n=3, completion="partial_allowed")
+    node.fill = -1.0
+    node.stain = "score"
+    node.columns = ScoreColumns()
+    runtime = _make(node, evaluator)
+    node.runtimes.append(runtime)
+    runtime.callbacks.register(PostEvaluationEvent, node.plan_events.append)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    (event,) = node.plan_events[:1]
+    score = np.asarray(event.offspring.get_array("score"), dtype=np.float64)
+    assert np.isnan(score[: len(event.offspring)]).all()
+    assert np.isfinite(columns["f"]).all()
+
+
+def test_a_plan_event_reports_the_delivered_constraint_values_a_strategy_rewrites() -> (
+    None
+):
+    node = Editing(n=3)
+    node.fill = -1.0
+    node.stain = "g"
+    node.register_plan = True
+    runtime = _constrained_runtime(node)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    constraint = 1.0 - np.sum(np.asarray(columns["x"], dtype=float), axis=1)
+    np.testing.assert_allclose(columns["g"], constraint.reshape(-1, 1))
+    assert np.isfinite(columns["g"]).all()
+    assert np.isfinite(columns["cv"]).all()
+
+
+def test_a_plan_event_reports_the_delivered_constraints_of_partial_deliveries() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
+    node = Editing(n=3, completion="partial_allowed")
+    node.fill = -1.0
+    node.stain = "g"
+    node.register_plan = True
+    runtime = _constrained_runtime(node, evaluator)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    constraint = 1.0 - np.sum(np.asarray(columns["x"], dtype=float), axis=1)
+    np.testing.assert_allclose(columns["g"], constraint.reshape(-1, 1))
+    assert np.isfinite(columns["f"]).all()
+    assert np.isfinite(columns["cv"]).all()
+
+
+def test_a_plan_event_reports_the_folded_values_of_a_replicate_plan() -> None:
+    node = Editing(n=3, plan_factory=_replicate_requests)
+    node.fill = -1.0
+    node.register_plan = True
+    runtime = _make(node)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    assert np.isfinite(columns["f"]).all()
+
+
+def test_a_plan_event_reports_the_promoted_values_of_a_fidelity_plan() -> None:
+    evaluator = PollEvaluator()
+    node = Editing(n=3, plan_factory=_promotion_requests)
+    node.fill = -1.0
+    node.register_plan = True
+    runtime = _make(node, evaluator)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    promoted = {
+        int(value)
+        for request in evaluator.submitted
+        if "promotion_of" in request.metadata
+        for value in request.candidate_ids
+    }
+    assert promoted
+    low = np.sum(np.asarray(columns["x"], dtype=float) ** 2, axis=1).reshape(-1, 1)
+    offset = np.where(np.isin(columns["id"], list(promoted)), evaluator.advantage, 0.0)
+    np.testing.assert_allclose(columns["f"], low + offset.reshape(-1, 1))
+
+
+def test_a_request_handler_registers_a_handler_for_delivered_values() -> None:
+    node = Editing(n=2)
+    node.fill = -1.0
+    runtime = _make(node)
+    node.runtimes.append(runtime)
+    _register_plan_from_requests(runtime, node.plan_events)
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    assert np.isfinite(columns["f"]).all()
+
+
+def test_a_plan_event_keeps_unset_objectives_of_unreached_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[4] = [("fail", 0)]
+    node = Editing(n=4, plan_factory=_two_requests)
+    node.fill = 0.0
+    node.register_plan = True
+    runtime = _make(node, evaluator)
+    node.runtimes.append(runtime)
+    _published_step(runtime, 2)
+
+    (event,) = node.plan_events[:1]
+    assert event.status is EvaluationStatus.FAILED
+    columns = _offspring_columns(event)
+    proposal = _proposal_for(node, columns["id"])
+    np.testing.assert_array_equal(columns["x"], _rows_of(proposal, "x"))
+    reached = np.isin(columns["id"], _rows_of(proposal, "id")[:2])
+    assert np.isfinite(columns["f"][reached]).all()
+    assert np.isnan(columns["f"][~reached]).all()
+
+
+def test_a_refilling_plan_event_reports_the_written_over_values() -> None:
+    node = Refilling(n=2)
+    node.fill = -1.0
+    node.register_plan = True
+    runtime = _make(node, PollEvaluator(), max_pending=4)
+    node.runtimes.append(runtime)
+    _drive_for_events(node, runtime, 1)
+
+    _assert_refilling_delivered(node, runtime, 1)
+
+
+def test_a_refilling_plan_event_reports_folded_replicate_values() -> None:
+    node = Refilling(n=2, plan_factory=lambda ids, progress: _replicated(ids))
+    node.fill = -1.0
+    node.register_plan = True
+    runtime = _make(node, PollEvaluator(), max_pending=4)
+    node.runtimes.append(runtime)
+    _drive_for_events(node, runtime, 1)
+
+    _assert_refilling_delivered(node, runtime, 1)
+
+
+def test_a_refilling_plan_event_reports_partial_arrivals_with_writes_between_them() -> (
+    None
+):
+    evaluator = PollEvaluator()
+    evaluator.script[3] = ["partial", "complete"]
+    node = Refilling(n=2)
+    node.fill = -1.0
+    node.stain = "cv"
+    runtime = _make(node, evaluator, max_pending=4)
+    node.runtimes.append(runtime)
+    _register_plan_from_requests(runtime, node.plan_events)
+    _drive_for_events(node, runtime, 3)
+
+    assert any(
+        update.status is EvaluationStatus.PARTIAL for update in evaluator.updates
+    )
+    assert len(node.applied) >= 2
+    _assert_refilling_delivered(node, runtime, 3)
+
+
+def test_a_refilling_plan_event_reports_rows_a_strategy_deletes() -> None:
+    node = Refilling(n=2)
+    node.remove = 1
+    node.remove_after = 1
+    # the first delivery publishes step 0, which reports no plan event
+    runtime = _make(node, PollEvaluator(), max_pending=4)
+    node.runtimes.append(runtime)
+    _register_plan_from_requests(runtime, node.plan_events)
+    _drive_for_events(node, runtime, 1)
+
+    columns = _offspring_columns(node.plan_events[0])
+    assert len(columns["id"]) == 2
+    _assert_refilling_delivered(node, runtime, 1)
+
+
+def test_a_request_handler_registers_a_refilling_plan_handler() -> None:
+    node = Refilling(n=2)
+    node.fill = -1.0
+    runtime = _make(node, PollEvaluator(), max_pending=4)
+    node.runtimes.append(runtime)
+    _register_plan_from_requests(runtime, node.plan_events)
+    _drive_for_events(node, runtime, 2)
+
+    _assert_refilling_delivered(node, runtime, 2)
+
+
+def test_a_refilling_plan_event_keeps_unset_objectives_of_unreached_rows() -> None:
+    evaluator = PollEvaluator()
+    # the second row of the first refilling plan's request split
+    evaluator.failed = {4}
+    node = Refilling(n=2)
+    node.fill = 0.0
+    runtime = _make(node, evaluator, max_pending=4)
+    node.runtimes.append(runtime)
+    _register_plan_from_requests(runtime, node.plan_events)
+    for _ in range(80):
+        runtime.step()
+        if any(event.status is EvaluationStatus.FAILED for event in node.plan_events):
+            break
+
+    assert runtime.refill
+    (event,) = [
+        item for item in node.plan_events if item.status is EvaluationStatus.FAILED
+    ][:1]
+    columns = _offspring_columns(event)
+    proposal = _proposal_for(node, columns["id"])
+    np.testing.assert_array_equal(columns["x"], _rows_of(proposal, "x"))
+    missing = np.isnan(columns["f"]).reshape(-1)
+    assert missing.any()
+    reached = ~missing
+    for name in ("f", "g", "cv"):
+        np.testing.assert_array_equal(
+            columns[name][reached],
+            _archived_column(runtime, name, columns["id"][reached]),
+        )
+    np.testing.assert_array_equal(
+        columns["cv"][missing], _rows_of(proposal, "cv")[missing]
+    )
+
+
+def test_a_split_plan_archives_its_parts_in_request_order() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.delays = {1: 1, 3: 1}
+    node = Editing(n=4)
+    node.fill = -1.0
+    node.register_plan = True
+    runtime = _make(node, evaluator, max_pending=2)
+    node.runtimes.append(runtime)
+    order: list[tuple[int, list[int]]] = []
+    runtime.callbacks.register(
+        PostEvaluationRequestEvent,
+        lambda event: order.append(
+            (event.ctx.step, [int(value) for value in event.candidate_ids])
+        ),
+    )
+    _published_step(runtime, 2)
+
+    columns = _delivered_facts(node, runtime)
+    planned = columns["id"].tolist()
+    published = [ids for step, ids in order if step == 1]
+    assert published == [planned[2:], planned[:2]]
+    archived = _rows_of(runtime.archive, "id").tolist()
+    assert archived[-4:] == planned

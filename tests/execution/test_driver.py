@@ -4235,6 +4235,232 @@ def test_a_released_replicate_record_keeps_its_folded_values() -> None:
         runtime.close()
 
 
+def _replicated(ids: Any) -> EvaluationPlan:
+    """Return a plan that evaluates every row twice."""
+    return EvaluationPlan(
+        requests=(
+            PlannedEvaluation(
+                candidate_ids=np.asarray(ids, dtype=np.int64),
+                replicates=2,
+                metadata={"replicate": 0},
+            ),
+        )
+    )
+
+
+def _promotion(ids: Any) -> EvaluationPlan:
+    """Return a plan that promotes rows from the low to a higher fidelity."""
+    return EvaluationPlan(
+        requests=(
+            PlannedEvaluation(
+                candidate_ids=np.asarray(ids, dtype=np.int64),
+                metadata={"fidelity": 0, "next_fidelity": 1, "promotion_count": 1},
+            ),
+        ),
+        completion_rule="fidelity_promotion",
+    )
+
+
+def _promotion_requests(strategy: Strategy, offspring: Population) -> EvaluationPlan:
+    """Return the promotion plan of one proposal."""
+    return _promotion(offspring.get_array("id")[: len(offspring)])
+
+
+def _mean_values(
+    evaluator: ScriptedEvaluator, request_ids: set[int]
+) -> dict[int, np.ndarray]:
+    """Return the mean objectives one set of requests delivered, by candidate ID."""
+    sums: dict[int, np.ndarray] = {}
+    counts: dict[int, int] = {}
+    for update in evaluator.updates:
+        if int(update.request_id) not in request_ids or update.result is None:
+            continue
+        for row, key in enumerate(update.candidate_ids):
+            value = np.asarray(update.result.f[row], dtype=np.float64)
+            sums[int(key)] = sums.get(int(key), 0.0) + value
+            counts[int(key)] = counts.get(int(key), 0) + 1
+    return {key: sums[key] / counts[key] for key in sums}
+
+
+def _kept_objectives(
+    runtime: _Runtime, mapping: dict[tuple[int, int], int]
+) -> list[Any]:
+    """Return the archived objectives of the kept rows, in mapping order."""
+    archived = _rows(runtime.archive)
+    return [
+        archived["f"][archived["id"].index(archived_id)]
+        for archived_id in mapping.values()
+    ]
+
+
+def _assert_kept_rows(
+    runtime: _Runtime,
+    evaluator: ScriptedEvaluator,
+    request_ids: set[int],
+    request_id: int,
+    *,
+    archived_ids: bool = True,
+) -> None:
+    """Check the kept rows and their mapping against what the requests delivered."""
+    mapping = runtime.orphan_ids(0)
+    expected = _mean_values(evaluator, request_ids)
+    assert len(mapping) == len(expected) > 0
+    assert {key[0] for key in mapping} == {request_id}
+    assert [key[1] for key in mapping] == sorted(expected)
+    archived = _rows(runtime.archive)
+    if archived_ids:
+        assert set(mapping.values()).issubset(set(archived["id"]))
+        np.testing.assert_allclose(
+            np.asarray(_kept_objectives(runtime, mapping), dtype=np.float64),
+            np.asarray([expected[key[1]] for key in mapping], dtype=np.float64),
+        )
+        return
+    recorded = [np.asarray(row, dtype=np.float64) for row in archived["f"]]
+    for key in mapping:
+        assert any(np.allclose(value, expected[key[1]]) for value in recorded), (
+            f"the archive holds no row with the folded values of candidate {key[1]}"
+        )
+
+
+class EmptyRetry(Strategy):
+    """Propose one plan, then an empty proposal after the failed attempt."""
+
+    def _propose(
+        self, population: Population, archive: Any, progress: Any, limit: int | None
+    ) -> Proposal:
+        if self.attempts:
+            return Proposal(candidates=population.empty_like(capacity=0))
+        return super()._propose(population, archive, progress, limit)
+
+
+def _replanned(
+    strategy: Strategy, offspring: Population, second: Any
+) -> EvaluationPlan:
+    """Return the plain plan, or the second-attempt variant on that attempt."""
+    ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+    if strategy.attempts.count(strategy.attempts[-1]) == 2:
+        return second(ids)
+    return EvaluationPlan.of(ids)
+
+
+def test_an_empty_close_keeps_a_released_replicate_record_s_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    node = EmptyRetry(n=2, plan_factory=_replicate_requests)
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    runtime = _make(node, evaluator, seed=331, failed_trial_results="budget")
+    try:
+        _fail_step(runtime, node.fail_apply_on[1])
+        assert _settle(runtime) is StepStatus.FINISHED
+        request_ids = {int(record.request_id) for record in evaluator.submitted}
+        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
+    finally:
+        runtime.close()
+
+
+def test_an_empty_close_keeps_a_released_promotion_record_s_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    node = EmptyRetry(n=2, plan_factory=_promotion_requests)
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    runtime = _make(node, evaluator, seed=337, failed_trial_results="budget")
+    try:
+        _fail_step(runtime, node.fail_apply_on[1])
+        assert _settle(runtime) is StepStatus.FINISHED
+        request_ids = {int(record.request_id) for record in evaluator.submitted}
+        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
+    finally:
+        runtime.close()
+
+
+def test_a_partial_close_keeps_a_released_replicate_record_s_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("partial", 1), ("silent", 0)]
+    node = Strategy(
+        n=2,
+        completion="partial_allowed",
+        plan_factory=lambda strategy, offspring: _replanned(
+            strategy, offspring, _replicated
+        ),
+    )
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    node.fail_apply_on[2] = RuntimeError("the node refused")
+    node.stop = True
+    runtime = _make(node, evaluator, seed=347, failed_trial_results="budget")
+    try:
+        _fail_step(runtime, node.fail_apply_on[1])
+        _fail_step(runtime, node.fail_apply_on[2])
+        assert _settle(runtime) is StepStatus.FINISHED
+        request_ids = {int(record.request_id) for record in evaluator.submitted[1:3]}
+        _assert_kept_rows(
+            runtime, evaluator, request_ids, min(request_ids), archived_ids=False
+        )
+    finally:
+        runtime.close()
+
+
+def test_a_partial_close_keeps_a_released_promotion_record_s_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("partial", 1), ("silent", 0)]
+    node = Strategy(
+        n=2,
+        completion="partial_allowed",
+        plan_factory=lambda strategy, offspring: _replanned(
+            strategy, offspring, _promotion
+        ),
+    )
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    node.fail_apply_on[2] = RuntimeError("the node refused")
+    node.stop = True
+    runtime = _make(node, evaluator, seed=349, failed_trial_results="budget")
+    try:
+        _fail_step(runtime, node.fail_apply_on[1])
+        _fail_step(runtime, node.fail_apply_on[2])
+        assert _settle(runtime) is StepStatus.FINISHED
+        request_ids = {int(record.request_id) for record in evaluator.submitted[1:3]}
+        _assert_kept_rows(
+            runtime, evaluator, request_ids, min(request_ids), archived_ids=False
+        )
+    finally:
+        runtime.close()
+
+
+def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=2, plan_factory=_replicate_requests)
+    runtime = _make(node, evaluator, seed=353)
+    captured: list[tuple[Any, list[Any], Any]] = []
+    original = driver_module._replicate_rows
+
+    def capture(entry: Any, arrivals: Any, **options: Any) -> Any:
+        folded = original(entry, arrivals, **options)
+        if not captured:
+            captured.append((entry, list(arrivals), folded))
+        return folded
+
+    driver_module._replicate_rows = capture
+    try:
+        _run(runtime, 1)
+    finally:
+        driver_module._replicate_rows = original
+    entry, arrivals, folded = captured[0]
+    assert folded is not None
+    ids, f, _, _ = folded
+    expected = _mean_values(evaluator, {int(value.request_id) for value in arrivals})
+    np.testing.assert_allclose(
+        np.asarray(f, dtype=np.float64),
+        np.asarray([expected[int(key)] for key in ids], dtype=np.float64),
+    )
+    again = driver_module._replicate_rows(entry, arrivals)
+    np.testing.assert_array_equal(again[1], f)
+    completed = driver_module._replicate_rows(
+        entry, arrivals, final_status=EvaluationStatus.COMPLETED
+    )
+    np.testing.assert_array_equal(completed[1], f)
+    for status in (EvaluationStatus.FAILED, EvaluationStatus.CANCELLED):
+        assert (
+            driver_module._replicate_rows(entry, arrivals, final_status=status) is None
+        )
+
+
 def test_a_component_without_the_role_declares_no_columns() -> None:
     class Plain(Component):
         def get_required_attrs(self, problem: Problem) -> list[Any]:

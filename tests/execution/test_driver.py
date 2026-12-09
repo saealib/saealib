@@ -46,7 +46,7 @@ from saealib.execution.evaluator import (
     Evaluator,
     SerialEvaluator,
 )
-from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
+from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation, _TicketState
 from saealib.policies.evaluation import _aggregate_repeated_updates
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
@@ -2440,7 +2440,7 @@ def test_a_partly_submitted_plan_is_cancelled_at_publish() -> None:
             runtime.step()
         old = raised.value.ticket
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert old.cancelled
+        assert old.state is _TicketState.CANCELLED
         assert runtime.orphan_ids(0) == {}
     finally:
         runtime.close()
@@ -3519,9 +3519,7 @@ def test_a_failure_after_the_final_delivery_lets_the_retry_adopt() -> None:
         runtime.close()
 
 
-def test_a_failing_released_row_rolls_back_the_trial() -> None:
-    from saealib.exceptions import EvaluationProtocolError
-
+def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> None:
     attempt_candidates: list[Population] = []
 
     class LosesRows(Strategy):
@@ -3555,35 +3553,11 @@ def test_a_failing_released_row_rolls_back_the_trial() -> None:
             runtime.step()
         assert len(runtime.ledger.rewind()) == 1
         evaluator.script[1] = [("complete", 0)]
-        published = (
-            _rows(runtime.population),
-            _rows(runtime.archive),
-            _rows(runtime.pareto_archive),
-        )
-        with pytest.raises(EvaluationProtocolError):
-            runtime.step()
-        assert runtime.open_step is None
-        assert runtime.orphan_ids(0) == {}
-        assert (
-            _rows(runtime.population),
-            _rows(runtime.archive),
-            _rows(runtime.pareto_archive),
-        ) == published
-        assert runtime.step_index == 0
-        assert [plan.published for plan in runtime.plans] == [False] * len(
-            runtime.plans
-        )
-        with pytest.raises(EvaluationProtocolError):
-            runtime.step()
-        assert runtime.step_index == 0
-        assert [plan.published for plan in runtime.plans] == [False] * len(
-            runtime.plans
-        )
-        assert (
-            _rows(runtime.population),
-            _rows(runtime.archive),
-            _rows(runtime.pareto_archive),
-        ) == published
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step_index == 1
+        mapping = runtime.orphan_ids(0)
+        assert mapping
+        assert set(mapping.values()).issubset(set(_rows(runtime.archive)["id"]))
     finally:
         runtime.close()
 
@@ -5828,7 +5802,7 @@ def test_closing_the_gate_at_idle_releases_the_failed_attempt() -> None:
             assert runtime.observation.fe == 2
             assert ledger.outstanding() == 0
             assert ledger.pending_arrivals(ticket) == 0
-            assert ticket.released
+            assert ticket.closed
             assert evaluator.cancelled == requests
             delivered = [arrival.serial for arrival in ledger.rewind()]
             assert delivered[: len(before)] == before
@@ -6107,7 +6081,7 @@ def test_a_failing_observation_build_leaves_the_attempt_adoptable(
         assert runtime.step_index == 0
         assert runtime.open_step is None
         assert 0 not in runtime.ledger._published_steps
-        assert not first_ticket.cancelled
+        assert first_ticket.state is not _TicketState.CANCELLED
         assert evaluator.cancelled == []
         assert len(runtime.archive) == 0
         monkeypatch.setattr(driver_module, "OptimizationState", real)
@@ -6401,7 +6375,7 @@ def test_a_failing_build_cancels_nothing_on_a_closing_publication(
             live = live_tickets(runtime)
             assert live
             assert evaluator.cancelled == []
-            assert all(not ticket.cancelled for ticket in live)
+            assert all(ticket.state is not _TicketState.CANCELLED for ticket in live)
         finally:
             monkeypatch.setattr(driver_module, "OptimizationState", real)
             runtime.close()
@@ -6623,14 +6597,14 @@ def test_a_budget_retry_after_a_failed_build_still_releases_the_record(
         ticket = entry.ticket
         assert ticket is not None
         assert entry.orphan is False
-        assert ticket.released is False
+        assert ticket.closed is False
         node.n = 0
         node.plan_factory = lambda strategy, offspring: EvaluationPlan()
         monkeypatch.setattr(driver_module, "OptimizationState", failing)
         with pytest.raises(RuntimeError, match="observation build failed"):
             runtime.step()
         assert entry.orphan is False
-        assert ticket.released is False
+        assert ticket.closed is False
         assert runtime.step_index == 0
         node.n = 2
         node.plan_factory = None
@@ -6642,7 +6616,7 @@ def test_a_budget_retry_after_a_failed_build_still_releases_the_record(
             status = runtime.step()
         assert status is StepStatus.ADVANCED
         assert entry.orphan is True
-        assert ticket.released is True
+        assert ticket.closed is True
         issued = sum(len(record.candidate_ids) for record in evaluator.submitted)
         assert runtime.ledger.charged == issued == 5
         assert [len(record.candidate_ids) for record in evaluator.submitted] == [

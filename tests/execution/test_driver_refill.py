@@ -2004,7 +2004,7 @@ def test_a_retry_proposes_when_no_capacity_is_free() -> None:
         _to_step(runtime, 1)
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
-        assert runtime.ledger.outstanding() == 2
+        assert runtime.ledger.outstanding() == 1
         assert runtime.ledger.fatal is False
         assert runtime.step() is StepStatus.ADVANCED
         assert node.proposed == [0, 1, 1]

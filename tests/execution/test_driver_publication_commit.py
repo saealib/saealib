@@ -1,0 +1,1587 @@
+"""Two-stage publication: work before the commit and effects inside it."""
+
+from __future__ import annotations
+
+import contextlib
+import signal
+from datetime import date
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+from test_driver import (
+    RefusingEvaluator,
+    ScriptedEvaluator,
+    Strategy,
+    _fail_step,
+    _make,
+    _promotion_requests,
+    _replicate_requests,
+    _rows,
+    _run,
+    _settle,
+    _two_requests,
+)
+from test_ledger import (
+    _Candidates,
+    _failed_update,
+    _ids,
+    _ledger,
+    _owner,
+    _RefusingSecondSubmit,
+    _RepeatingEvaluator,
+    _SilentEvaluator,
+)
+from test_ledger import (
+    _ScriptedEvaluator as LedgerEvaluator,
+)
+
+import saealib.execution.driver as driver_module
+from saealib.callback import (
+    GenerationEndEvent,
+    PostEvaluationEvent,
+    PostEvaluationRequestEvent,
+)
+from saealib.exceptions import EvaluationFatalError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import StepStatus
+from saealib.execution.evaluator import EvaluationErrorInfo, EvaluationStatus
+from saealib.execution.ledger import (
+    EvaluationPlan,
+    PlannedEvaluation,
+    _EvaluationLedger,
+    _RequestState,
+    _RetryFailure,
+    _TicketState,
+)
+
+
+class DistinctPlans(Strategy):
+    """Shift the proposal of each attempt so every attempt is a new plan."""
+
+    def _candidates(self, population: Any, attempt: int) -> Any:
+        offspring = super()._candidates(population, attempt)
+        shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + float(
+            attempt
+        )
+        offspring.update_array("x", shifted)
+        return offspring
+
+
+class RepeatingPlan(Strategy):
+    """Propose the first attempt's plan again on the third attempt."""
+
+    def _candidates(self, population: Any, attempt: int) -> Any:
+        offspring = super()._candidates(population, attempt)
+        shift = 0.0 if attempt != 2 else 1.0
+        if shift:
+            shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + shift
+            offspring.update_array("x", shifted)
+        return offspring
+
+
+class PlanAThenB(Strategy):
+    """Propose one plan, a different plan, then a third different plan."""
+
+    def _candidates(self, population: Any, attempt: int) -> Any:
+        offspring = super()._candidates(population, attempt)
+        shifted = np.asarray(offspring.get_array("x")[: len(offspring)]) + float(
+            attempt
+        )
+        offspring.update_array("x", shifted)
+        return offspring
+
+
+def _empty_plan(strategy: Strategy, offspring: Any) -> EvaluationPlan:
+    return EvaluationPlan()
+
+
+def _count_calls(runtime: _Runtime) -> dict[str, int]:
+    """Count the ledger calls a publication makes that cannot be undone."""
+    counts = {"cancel": 0, "release_ticket": 0, "publish": 0}
+    for name in counts:
+        original = getattr(runtime.ledger, name)
+
+        def counted(*args, _original=original, _name=name, **kwargs):
+            counts[_name] += 1
+            return _original(*args, **kwargs)
+
+        setattr(runtime.ledger, name, counted)
+    return counts
+
+
+def _stage_error() -> RuntimeError:
+    return RuntimeError("the first stage failed")
+
+
+def _raise_stage(*args: Any, **kwargs: Any) -> Any:
+    raise _stage_error()
+
+
+def _prepare_failure(runtime: _Runtime, name: str, failure: str) -> None:
+    """Fail one first-stage operation of the named preparation."""
+    original = getattr(runtime, name)
+
+    def failing(*args: Any, **kwargs: Any) -> Any:
+        restores: list[tuple[Any, str, Any]] = []
+        if failure == "take":
+            restores.append((runtime, "_take_pending", runtime._take_pending))
+            runtime._take_pending = _raise_stage
+        elif failure == "keep":
+            restores.append(
+                (runtime, "_keep_released_rows", runtime._keep_released_rows)
+            )
+            runtime._keep_released_rows = _raise_stage
+        elif failure == "payload":
+            target = (
+                "_publication_payloads"
+                if name == "_prepare_publish"
+                else "_refill_payloads"
+            )
+            restores.append((runtime, target, getattr(runtime, target)))
+            setattr(runtime, target, _raise_stage)
+        elif failure == "observation":
+            restores.append(
+                (driver_module, "OptimizationState", driver_module.OptimizationState)
+            )
+            driver_module.OptimizationState = _raise_stage
+        elif failure == "close":
+            restores.append((runtime, "_check_close", runtime._check_close))
+            runtime._check_close = _raise_stage
+        else:
+            raise AssertionError(failure)
+        try:
+            return original(*args, **kwargs)
+        finally:
+            for owner, attribute, value in restores:
+                setattr(owner, attribute, value)
+
+    setattr(runtime, name, failing)
+
+
+def _publish_stop_runtime(partial: bool) -> _Runtime:
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=2, completion="partial_allowed")
+    node.stop = True
+    if partial:
+        evaluator.script[1] = [("partial", 1), ("silent", 0)]
+    return _make(node, evaluator)
+
+
+def _refill_node() -> Strategy:
+    node = Strategy(n=2)
+    node.refill = True
+    return node
+
+
+def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
+    """Return a runtime positioned to reach one publication entry point."""
+    if name == "advance":
+        runtime = _make(Strategy(n=2))
+    elif name == "empty":
+        runtime = _make(Strategy(n=0, plan_factory=_empty_plan))
+    elif name == "stop":
+        runtime = _publish_stop_runtime(partial=False)
+    elif name == "partial":
+        runtime = _publish_stop_runtime(partial=True)
+    elif name == "refill-advance":
+        runtime = _make(_refill_node(), max_pending=2)
+        assert runtime.step() is StepStatus.ADVANCED
+    elif name == "refill-release":
+        runtime = _make(_refill_node(), max_pending=2)
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.root.n = 0
+        runtime.root.plan_factory = _empty_plan
+    elif name == "refill-wait":
+        evaluator = ScriptedEvaluator()
+        runtime = _make(_refill_node(), evaluator, max_pending=2)
+        assert runtime.step() is StepStatus.ADVANCED
+        evaluator.delays[2] = 20
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.root.stop = True
+        evaluator.delays[2] = 0
+        evaluator.delays[3] = 20
+    elif name == "refill-close":
+        evaluator = ScriptedEvaluator()
+        runtime = _make(_refill_node(), evaluator, max_pending=2)
+        assert runtime.step() is StepStatus.ADVANCED
+        evaluator.delays[2] = 20
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.root.n = 0
+        runtime.root.plan_factory = _empty_plan
+    else:
+        raise AssertionError(name)
+    counts = _count_calls(runtime)
+    prepare = (
+        "_prepare_publish"
+        if name in {"advance", "empty", "stop", "partial"}
+        else "_prepare_refill"
+    )
+    return runtime, prepare, counts
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "advance",
+        "empty",
+        "stop",
+        "partial",
+        "refill-advance",
+        "refill-release",
+        "refill-wait",
+        "refill-close",
+    ],
+)
+@pytest.mark.parametrize("failure", ["take", "payload", "observation", "close"])
+def test_a_first_stage_failure_makes_no_irreversible_call(
+    entry: str, failure: str
+) -> None:
+    runtime, prepare, counts = _first_stage_entry(entry)
+    _prepare_failure(runtime, prepare, failure)
+    try:
+        with pytest.raises(RuntimeError, match="first stage failed"):
+            runtime.step()
+        assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
+        if entry in {"advance", "empty", "stop", "partial"}:
+            assert runtime.step_index == 0
+    finally:
+        runtime.close()
+
+
+def test_a_budget_publication_failure_before_keeping_rows_calls_nothing() -> None:
+    runtime = _make(Strategy(n=2), failed_trial_results="budget")
+    counts = _count_calls(runtime)
+    _prepare_failure(runtime, "_prepare_publish", "keep")
+    try:
+        with pytest.raises(RuntimeError, match="first stage failed"):
+            runtime.step()
+        assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
+        assert runtime.step_index == 0
+    finally:
+        runtime.close()
+
+
+def test_a_trial_suspends_the_unadopted_tickets_instead_of_closing_them() -> None:
+    evaluator = ScriptedEvaluator()
+    node = DistinctPlans(n=2)
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = _make(node, evaluator, failed_trial_results="budget")
+    counts = _count_calls(runtime)
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        old = runtime.plans[0]
+        assert old.ticket is not None and old.ticket.state is not _TicketState.SUSPENDED
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        assert counts["cancel"] == 0
+        assert counts["release_ticket"] == 0
+        assert old.ticket.state is _TicketState.SUSPENDED
+        assert old.ticket.closed is False
+        assert old.orphan is False
+        node.fail_apply_on.clear()
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert old.ticket.closed is True
+    finally:
+        runtime.close()
+
+
+def test_a_suspended_retry_is_not_submitted_by_a_later_plan() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("partial", 1), ("silent", 0), ("silent", 0), ("fail", 0)]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        _fail_step(runtime, error)
+        old = runtime.plans[0]
+        assert old.ticket is not None and old.ticket.state is _TicketState.SUSPENDED
+        record = old.ticket.requests[0]
+        assert record.closing_reason is None
+        assert record.state.name == "WAITING"
+        assert record.retry_failure is not None
+        submitted = len(evaluator.submitted)
+        request_id = int(record.request_id)
+        node.fail_apply_on.clear()
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert not [
+            request
+            for request in evaluator.submitted[submitted:]
+            if int(request.request_id) == request_id
+        ]
+        assert record.closing_reason is not None
+        assert record.arrivals[-1].status[0] is EvaluationStatus.FAILED
+    finally:
+        runtime.close()
+
+
+def test_a_later_plan_adopts_a_suspended_retry_and_submits_only_its_rest() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("partial", 1), ("silent", 0), ("silent", 0), ("fail", 0)]
+    node = RepeatingPlan(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        _fail_step(runtime, error)
+        old = runtime.plans[0]
+        assert old.ticket is not None and old.ticket.state is _TicketState.SUSPENDED
+        request_id = int(old.ticket.requests[0].request_id)
+        submitted = len(evaluator.submitted)
+        charged = runtime.ledger.charged
+        node.fail_apply_on.clear()
+        assert _settle(runtime) is StepStatus.ADVANCED
+        retried = [
+            request
+            for request in evaluator.submitted[submitted:]
+            if int(request.request_id) == request_id
+        ]
+        assert retried
+        assert len(retried[-1].candidate_ids) == 1
+        assert runtime.ledger.charged == charged + 1
+    finally:
+        runtime.close()
+
+
+def test_a_suspended_failed_record_closes_last() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [
+        ("partial", 1),
+        ("silent", 0),
+        ("silent", 0),
+        ("fail", 0),
+    ]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    seen: list[PostEvaluationRequestEvent] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        _fail_step(runtime, error)
+        failed = runtime.ledger._records[0]
+        seen.clear()
+        node.fail_apply_on.clear()
+        assert _settle(runtime) is StepStatus.ADVANCED
+        arrival = failed.arrivals[-1]
+        closing = [event for event in seen if event.status is EvaluationStatus.FAILED]
+        assert closing
+        assert int(closing[-1].request_id) == int(failed.request_id)
+        assert closing[-1].size == len(failed.result_rows)
+        assert seen[-1].request_id == failed.request_id
+        assert arrival.status[0] is EvaluationStatus.FAILED
+        assert arrival.rows_charged is True
+    finally:
+        runtime.close()
+
+
+class FailsFailureAck(RefusingEvaluator):
+    """Fail the acknowledgement of a terminal failure once."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.failed_request: int | None = None
+        self.acked_failures: set[int] = set()
+
+    def collect(self, handle: Any, *, wait: bool = True) -> Any:
+        if int(handle.request_id) in self.acked_failures:
+            return []
+        updates = super().collect(handle, wait=wait)
+        if any(update.status is EvaluationStatus.FAILED for update in updates):
+            self.failed_request = int(handle.request_id)
+        return updates
+
+    def acknowledge(self, handle: Any, sequence: int) -> None:
+        request_id = int(handle.request_id)
+        if self.failed_request == request_id:
+            self.failed_request = None
+            self.acked_failures.add(request_id)
+            raise RuntimeError("the acknowledgement failed")
+        super().acknowledge(handle, sequence)
+
+
+def test_a_suspended_settled_retry_closes_when_the_evaluator_refuses() -> None:
+    evaluator = FailsFailureAck()
+    evaluator.script[1] = [
+        ("partial", 1),
+        ("silent", 0),
+        ("silent", 0),
+        ("fail", 0),
+    ]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        seen: list[BaseException] = []
+        for _ in range(12):
+            try:
+                runtime.step()
+            except BaseException as raised:
+                seen.append(raised)
+            if any(str(item) == "the node refused" for item in seen):
+                break
+        record = runtime.ledger._records[0]
+        assert record.state.name == "SETTLED_OPEN"
+        assert record.pending_retry_rows is not None
+        node.fail_apply_on.clear()
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert record.closing_reason is not None
+        assert record.arrivals[-1].status[0] is EvaluationStatus.FAILED
+        assert runtime.ledger.outstanding() == 0
+        assert evaluator.cancelled == []
+    finally:
+        runtime.close()
+
+
+def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("partial", 1), ("silent", 0), ("silent", 0), ("fail", 0)]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    error = RuntimeError("the node refused")
+    node.fail_apply_on[1] = error
+    node.fail_apply_on[2] = error
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        _fail_step(runtime, error)
+        record = runtime.plans[0].ticket.requests[0]
+        assert record.closing_reason is None
+        assert record.ticket.state is _TicketState.SUSPENDED
+        node.n = 0
+        node.plan_factory = _empty_plan
+        node.fail_apply_on.clear()
+        assert runtime.step() is StepStatus.FINISHED
+        assert record.closing_reason is not None
+        assert record.arrivals[-1].status[0] is EvaluationStatus.FAILED
+    finally:
+        runtime.close()
+
+
+def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
+    runtime = _make(Strategy(n=2))
+    try:
+        ticket = SimpleNamespace(state=_TicketState.SUSPENDED)
+        record = SimpleNamespace(
+            state=_RequestState.SETTLED_OPEN,
+            pending_retry_rows=np.asarray([0], dtype=np.int64),
+            retry_failure=None,
+            ticket=ticket,
+        )
+        entry = SimpleNamespace(tickets=(ticket,), records=(record,))
+        assert runtime._projected_final_status(entry) is EvaluationStatus.CANCELLED
+        record.retry_failure = SimpleNamespace(status=EvaluationStatus.FAILED)
+        assert runtime._projected_final_status(entry) is EvaluationStatus.FAILED
+        record.state = _RequestState.WAITING
+        record.pending_retry_rows = None
+        assert runtime._projected_final_status(entry) is EvaluationStatus.FAILED
+        ticket.state = _TicketState.OPEN
+        assert runtime._projected_final_status(entry) is None
+    finally:
+        runtime.close()
+
+
+def test_a_continuation_ticket_counts_as_a_live_record_of_its_step() -> None:
+    runtime = _make(Strategy(n=2))
+    try:
+        complete = SimpleNamespace(complete=True)
+        live = SimpleNamespace(complete=False)
+        entry = SimpleNamespace(tickets=(complete, live))
+        runtime._plans[0] = entry
+        runtime._step_plans[1] = [0]
+        assert runtime._step_records_live(1) is True
+        entry.tickets = (complete, complete)
+        assert runtime._step_records_live(1) is False
+        runtime._plans.pop(0, None)
+        runtime._step_plans.pop(1, None)
+    finally:
+        runtime.close()
+
+
+def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=2, plan_factory=_promotion_requests)
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    runtime = _make(node, evaluator, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError, match="node refused"):
+            runtime.step()
+        entry = runtime.plans[0]
+        assert entry.continuation_ticket is not None
+        entry.ticket.requests.clear()
+        trial = runtime._begin(
+            trial_step := runtime.step_index,
+            runtime._memory.get(trial_step),
+            None,
+            frozen=False,
+        )
+        runtime._fix_step_records(trial)
+        assert entry.ticket.state is _TicketState.SUSPENDED
+        assert entry.continuation_ticket.state is _TicketState.SUSPENDED
+        assert trial.orphans == {entry.key}
+        runtime._publish(trial, closing="empty")
+        assert entry.continuation_ticket.closed is True
+    finally:
+        runtime.close()
+
+
+def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[2] = [("silent", 0)] * 20
+    node = DistinctPlans(n=2, plan_factory=_two_requests)
+    runtime = _make(
+        node, evaluator, max_pending=1, retry_limit=1, failed_trial_results="budget"
+    )
+    real_receive = runtime._receive
+
+    def failing_receive(trial: Any, arrivals: list[Any]) -> bool:
+        brought = real_receive(trial, arrivals)
+        if any(arrival.final for arrival in arrivals):
+            raise RuntimeError("the collection failed")
+        return brought
+
+    try:
+        runtime._receive = failing_receive
+        with pytest.raises(RuntimeError, match="collection failed"):
+            runtime.step()
+        runtime._receive = real_receive
+        entry = runtime.plans[0]
+        waiting = entry.ticket.requests[1]
+        waiting.state = _RequestState.WAITING
+        if waiting in runtime.ledger._live:
+            runtime.ledger._live.remove(waiting)
+        if waiting not in runtime.ledger._waiting:
+            runtime.ledger._waiting.append(waiting)
+        for ticket in entry.tickets:
+            runtime.ledger.suspend_ticket(ticket)
+        runtime.ledger.max_pending = 3
+        node.fail_apply_on[1] = RuntimeError("the node refused")
+        submitted = len(evaluator.submitted)
+        releases = 0
+        original_release = runtime.ledger.release_ticket
+
+        def counting_release(ticket: Any) -> None:
+            nonlocal releases
+            releases += 1
+            return original_release(ticket)
+
+        runtime.ledger.release_ticket = counting_release
+        with pytest.raises(RuntimeError, match="node refused"):
+            _settle(runtime)
+        runtime.ledger.release_ticket = original_release
+        assert releases == 0
+        later = [
+            request
+            for request in evaluator.submitted[submitted:]
+            if int(request.request_id) != int(waiting.request_id)
+        ]
+        assert later
+        assert waiting.state.name == "WAITING"
+    finally:
+        runtime._receive = real_receive
+        runtime.close()
+
+
+def _failed_attempts(node: Strategy, runtime: _Runtime, count: int) -> None:
+    error = RuntimeError("the node refused")
+    for index in range(1, count + 1):
+        node.fail_apply_on[index] = error
+        with pytest.raises(RuntimeError):
+            _settle(runtime)
+
+
+def _signal_inside(runtime: _Runtime, attribute: str, *, times: int = 1) -> None:
+    original_commit = runtime._commit_publication
+
+    def commit(publication: Any) -> None:
+        target = runtime.ledger if hasattr(runtime.ledger, attribute) else runtime
+        original = getattr(target, attribute)
+        fired: list[int] = []
+
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            if not fired:
+                fired.append(1)
+                for _ in range(times):
+                    signal.raise_signal(signal.SIGINT)
+            return original(*args, **kwargs)
+
+        setattr(target, attribute, wrapper)
+        try:
+            return original_commit(publication)
+        finally:
+            setattr(target, attribute, original)
+
+    runtime._commit_publication = commit
+
+
+@pytest.mark.parametrize(
+    "position", ["cancel", "release", "publish", "deliver", "swap", "finish"]
+)
+def test_a_sigint_at_each_commit_stage_finishes_the_publication(
+    position: str,
+) -> None:
+    evaluator = ScriptedEvaluator()
+    if position == "cancel":
+        node = DistinctPlans(n=2)
+        runtime = _make(node, evaluator)
+        _failed_attempts(node, runtime, 1)
+        node.stop = True
+        node.fail_apply_on.clear()
+    elif position in {"release", "deliver"}:
+        node = DistinctPlans(n=2, completion="partial_allowed")
+        node.fail_apply_on[1] = RuntimeError("the node refused")
+        node.fail_apply_on[2] = RuntimeError("the node refused")
+        evaluator.script[1] = [
+            ("partial", 1),
+            ("silent", 0),
+            ("silent", 0),
+            ("fail", 0),
+        ]
+        runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        _fail_step(runtime, node.fail_apply_on[2])
+        node.fail_apply_on.clear()
+    elif position == "finish":
+        runtime = _publish_stop_runtime(partial=False)
+    else:
+        runtime = _make(Strategy(n=2))
+    events: list[Any] = []
+    for event_type in (
+        PostEvaluationRequestEvent,
+        PostEvaluationEvent,
+        GenerationEndEvent,
+    ):
+        runtime.callbacks.register(event_type, events.append)
+    before = runtime.step_index
+    attribute = {
+        "cancel": "cancel",
+        "release": "release_ticket",
+        "publish": "publish",
+        "deliver": "deliver_pending",
+        "swap": "_swap_published",
+        "finish": "_mark_finished",
+    }[position]
+    _signal_inside(runtime, attribute)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            status = runtime.step()
+            while status is StepStatus.WAITING:
+                status = runtime.step()
+        assert runtime.fatal is False
+        assert runtime.step_index == before + 1
+        assert runtime.open_step is None
+        assert events == []
+        assert runtime.ledger._published_mark >= before
+        if position == "finish":
+            assert runtime.finished is True
+    finally:
+        runtime.close()
+
+
+def test_a_second_sigint_while_stopping_handles_makes_the_run_fatal() -> None:
+    evaluator = ScriptedEvaluator()
+    node = DistinctPlans(n=2)
+    runtime = _make(node, evaluator)
+    _failed_attempts(node, runtime, 2)
+    node.stop = True
+    node.fail_apply_on.clear()
+    _signal_inside(runtime, "cancel", times=2)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert runtime.fatal is True
+        runtime.close()
+        assert runtime.closed
+    finally:
+        runtime.close()
+
+
+def test_a_custom_handler_interrupt_makes_the_run_fatal() -> None:
+    evaluator = ScriptedEvaluator()
+    node = DistinctPlans(n=2)
+    runtime = _make(node, evaluator)
+    _failed_attempts(node, runtime, 3)
+    node.stop = True
+    node.fail_apply_on.clear()
+    saved = signal.getsignal(signal.SIGINT)
+    attempts: list[int] = []
+
+    def handler(signum: int, frame: Any) -> None:
+        raise KeyboardInterrupt
+
+    def counting_cancel(ticket: Any) -> None:
+        attempts.append(1)
+        signal.raise_signal(signal.SIGINT)
+
+    signal.signal(signal.SIGINT, handler)
+    original = runtime.ledger.cancel
+    runtime.ledger.cancel = counting_cancel
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert len(attempts) == 1
+        assert runtime.fatal is True
+        assert signal.getsignal(signal.SIGINT) is handler
+    finally:
+        runtime.ledger.cancel = original
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_sigint_ignored_handler_is_left_in_place() -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        _signal_inside(runtime, "publish")
+        assert runtime.step() is StepStatus.ADVANCED
+        assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+def test_a_base_exception_from_a_closing_call_makes_the_run_fatal() -> None:
+    evaluator = ScriptedEvaluator()
+    node = DistinctPlans(n=2)
+    runtime = _make(node, evaluator)
+    _failed_attempts(node, runtime, 1)
+    node.stop = True
+    node.fail_apply_on.clear()
+    events: list[Any] = []
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+    original = runtime.ledger.cancel
+    before = runtime.step_index
+    runtime.ledger.cancel = lambda ticket: (_ for _ in ()).throw(SystemExit("stop"))
+    try:
+        with pytest.raises(SystemExit):
+            runtime.step()
+        assert runtime.fatal is True
+        assert runtime.open_step is None
+        assert runtime.step_index == before
+        assert runtime.ledger._published_mark < before + 1
+        assert events == []
+    finally:
+        runtime.ledger.cancel = original
+        runtime.close()
+
+
+def test_a_publication_takes_the_arrivals_its_closing_produced() -> None:
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [
+        ("partial", 1),
+        ("silent", 0),
+        ("silent", 0),
+        ("fail", 0),
+    ]
+    node = DistinctPlans(n=2, completion="partial_allowed")
+    node.fail_apply_on[1] = RuntimeError("the node refused")
+    node.fail_apply_on[2] = RuntimeError("the node refused")
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        evaluator.delays[1] = 2
+        _fail_step(runtime, node.fail_apply_on[2])
+        node.fail_apply_on.clear()
+        calls: list[int] = []
+        original = runtime.ledger.deliver_pending
+
+        def counting_deliver_pending() -> Any:
+            calls.append(1)
+            return original()
+
+        runtime.ledger.deliver_pending = counting_deliver_pending
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert calls
+        state = runtime.ledger.export_state()
+        assert state["version"] == 4
+        rebuilt = _EvaluationLedger.from_state(state, evaluator, runtime.problem)
+        assert rebuilt.charged == runtime.ledger.charged
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("failure", ["take", "payload", "observation", "close"])
+def test_a_refill_delivery_failure_makes_no_irreversible_call(
+    failure: str,
+) -> None:
+    runtime = _make(_refill_node(), max_pending=2)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        step = runtime.step_index
+        trial = runtime._begin(step, runtime._memory.get(step), None, frozen=False)
+        counts = _count_calls(runtime)
+        _prepare_failure(runtime, "_prepare_refill", failure)
+        with pytest.raises(RuntimeError, match="first stage failed"):
+            runtime._publish_refill(trial, advance=False)
+        assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
+    finally:
+        runtime.close()
+
+
+def test_the_failed_refill_step_cancels_its_unadopted_plans() -> None:
+    evaluator = ScriptedEvaluator()
+    runtime = _make(_refill_node(), evaluator, max_pending=2)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        evaluator.delays[2] = 20
+        assert runtime.step() is StepStatus.ADVANCED
+        entry = runtime.plans[0]
+        step = runtime.step_index
+        trial = runtime._begin(step, runtime._memory.get(step), None, frozen=False)
+        trial.memory.proposed = True
+        runtime._stop_predicate_held = True
+        runtime._step_plans.setdefault(step, []).append(entry.key)
+        cancel, release, orphans = runtime._publication_targets(
+            trial, refill=True, advance=False, release=False, closing=None
+        )
+        assert cancel == (entry.key,)
+        assert release == ()
+        assert orphans == (entry.key,)
+        runtime._step_plans[step].remove(entry.key)
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("stored_failure", [True, False])
+def test_a_suspended_replicate_orphan_keeps_no_kept_row(
+    stored_failure: bool,
+) -> None:
+    evaluator = FailsFailureAck()
+    evaluator.script[1] = [("complete", 0)]
+    evaluator.script[2] = [("fail", 0)]
+    node = DistinctPlans(n=2, plan_factory=_replicate_requests)
+    runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
+    try:
+        with pytest.raises(RuntimeError, match="acknowledgement failed"):
+            runtime.step()
+        entry = runtime.plans[0]
+        unfinished = next(
+            record for record in entry.records if not record.final_produced
+        )
+        assert unfinished.state is _RequestState.SETTLED_OPEN
+        if stored_failure:
+            unfinished.retry_failure = _RetryFailure(
+                attempt=int(unfinished.attempt),
+                status=EvaluationStatus.FAILED,
+                error=unfinished.arrivals[-1].error,
+            )
+        runtime._rollback(runtime._trial)
+        for ticket in entry.tickets:
+            runtime.ledger.suspend_ticket(ticket)
+        runtime.root.n = 0
+        runtime.root.plan_factory = _empty_plan
+        statuses: list[EvaluationStatus | None] = []
+        kept: list[tuple[int, ...]] = []
+        original_status = runtime._projected_final_status
+        original_keep = runtime._keep_released_rows
+
+        def project(plan: Any) -> EvaluationStatus | None:
+            status = original_status(plan)
+            statuses.append(status)
+            return status
+
+        def keep(trial: Any, keys: tuple[int, ...]) -> None:
+            kept.append(keys)
+            return original_keep(trial, keys)
+
+        runtime._projected_final_status = project
+        runtime._keep_released_rows = keep
+        assert runtime.step() is StepStatus.FINISHED
+        expected = (
+            EvaluationStatus.FAILED if stored_failure else EvaluationStatus.CANCELLED
+        )
+        assert expected in statuses
+        assert any(entry.key in keys for keys in kept)
+        assert runtime.orphan_ids(0) == {}
+        assert _rows(runtime.archive)["id"] == []
+        assert _rows(runtime.population)["id"] == []
+    finally:
+        runtime.close()
+
+
+def test_a_second_interrupt_mid_bookkeeping_is_fatal_and_close_returns_handles() -> (
+    None
+):
+    evaluator = ScriptedEvaluator()
+    node = DistinctPlans(n=2)
+    runtime = _make(node, evaluator)
+    _failed_attempts(node, runtime, 1)
+    node.stop = True
+    node.fail_apply_on.clear()
+    cancel = runtime.ledger.cancel
+
+    def interrupted(ticket: Any) -> None:
+        raise KeyboardInterrupt
+
+    runtime.ledger.cancel = interrupted
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            runtime.step()
+        assert runtime.fatal is True
+    finally:
+        runtime.ledger.cancel = cancel
+        runtime.close()
+    assert runtime.closed
+
+
+@pytest.mark.parametrize("twice", [False, True])
+def test_a_sigint_right_after_the_handler_install_is_kept(twice: bool) -> None:
+    runtime = _make(Strategy(n=2))
+    saved = signal.getsignal(signal.SIGINT)
+    install = runtime._install_commit_handler
+
+    def install_and_signal() -> None:
+        install()
+        signal.raise_signal(signal.SIGINT)
+        if twice:
+            signal.raise_signal(signal.SIGINT)
+
+    runtime._install_commit_handler = install_and_signal
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            _settle(runtime)
+        assert runtime.fatal is False
+        assert signal.getsignal(signal.SIGINT) is saved
+    finally:
+        signal.signal(signal.SIGINT, saved)
+        runtime.close()
+
+
+class AckFailsOnce(ScriptedEvaluator):
+    """Fail the acknowledgement of one failed record once."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.unacknowledged: Any = None
+        self.ack_error: RuntimeError | None = RuntimeError("ack failed")
+
+    def collect(self, handle: Any, *, wait: bool = True) -> Any:
+        if int(handle.request_id) == 2 and self.unacknowledged is not None:
+            return [self.unacknowledged]
+        updates = super().collect(handle, wait=wait)
+        if int(handle.request_id) == 2 and updates:
+            update = updates[0]
+            if update.status is EvaluationStatus.FAILED:
+                self.unacknowledged = update
+        return updates
+
+    def acknowledge(self, handle: Any, sequence: int) -> None:
+        if int(handle.request_id) == 2 and self.unacknowledged is not None:
+            if self.ack_error is not None:
+                error, self.ack_error = self.ack_error, None
+                raise error
+            self.unacknowledged = None
+        super().acknowledge(handle, sequence)
+
+
+class NamesPlans(Strategy):
+    """Shift every proposal so each attempt is its own plan."""
+
+    def _candidates(self, population: Any, attempt: int) -> Any:
+        candidates = super()._candidates(population, attempt)
+        shifted = np.asarray(candidates.get_array("x")[: len(candidates)]) + attempt
+        candidates.update_array("x", shifted)
+        return candidates
+
+
+def test_closing_request_events_come_after_the_real_arrivals() -> None:
+    evaluator = AckFailsOnce()
+    node = NamesPlans(n=2, completion="partial_allowed")
+    runtime = _make(node, evaluator, failed_trial_results="budget", retry_limit=1)
+    events: list[PostEvaluationRequestEvent] = []
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+        for request_id in (2, 3):
+            evaluator.script[request_id] = [("partial", 1)] + [("silent", 0)] * 100
+            node.fail_apply_on[request_id] = RuntimeError(f"reject {request_id}")
+            with pytest.raises(RuntimeError):
+                _settle(runtime)
+        evaluator.script[2] = [("fail", 0)]
+        error = evaluator.ack_error
+        with pytest.raises(RuntimeError) as raised:
+            runtime.step()
+        assert raised.value is error
+        assert runtime.step() is StepStatus.WAITING
+        evaluator.script[3] = [("complete", 0)]
+        assert _settle(runtime) is StepStatus.ADVANCED
+        seen = [(int(event.request_id), event.status.value) for event in events]
+        assert seen == [(4, "completed"), (3, "completed"), (2, "cancelled")]
+    finally:
+        runtime.close()
+
+
+def test_a_handler_registered_during_cancel_receives_the_next_step() -> None:
+    class RegisterOnCancel(ScriptedEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.plan_events: list[PostEvaluationEvent] = []
+            self.request_events: list[PostEvaluationRequestEvent] = []
+
+        def cancel(self, handle: Any) -> bool:
+            self.runtime.callbacks.register(
+                PostEvaluationEvent, self.plan_events.append
+            )
+            self.runtime.callbacks.register(
+                PostEvaluationRequestEvent, self.request_events.append
+            )
+            return super().cancel(handle)
+
+    evaluator = RegisterOnCancel()
+    node = Strategy(n=2, completion="partial_allowed", vary=True)
+    runtime = _make(node, evaluator)
+    evaluator.runtime = runtime
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 30
+        node.fail_apply_on[2] = RuntimeError("reject first attempt")
+        with pytest.raises(RuntimeError):
+            _settle(runtime)
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert evaluator.request_events == []
+        assert evaluator.plan_events == []
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert [int(event.request_id) for event in evaluator.request_events] == [4]
+    finally:
+        runtime.close()
+
+
+def test_a_late_handler_receives_this_step_with_another_subscriber() -> None:
+    class RegisterOnCancel(ScriptedEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.request_events: list[PostEvaluationRequestEvent] = []
+
+        def cancel(self, handle: Any) -> bool:
+            self.runtime.callbacks.register(
+                PostEvaluationRequestEvent, self.request_events.append
+            )
+            return super().cancel(handle)
+
+    evaluator = RegisterOnCancel()
+    node = Strategy(n=2, completion="partial_allowed", vary=True)
+    runtime = _make(node, evaluator)
+    evaluator.runtime = runtime
+    runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: None)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 30
+        node.fail_apply_on[2] = RuntimeError("reject first attempt")
+        with pytest.raises(RuntimeError):
+            _settle(runtime)
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert evaluator.request_events
+    finally:
+        runtime.close()
+
+
+class RetainsProposal(Strategy):
+    """Keep the proposed population and mutate it after results arrive."""
+
+    def __init__(self, mutation: str, **options: Any) -> None:
+        super().__init__(**options)
+        self.mutation = mutation
+        self.retained: list[Any] = []
+        self.proposed_x: list[np.ndarray] = []
+        self.proposed_ids: list[np.ndarray] = []
+
+    def _propose(
+        self,
+        population: Any,
+        archive: Any,
+        progress: Any,
+        limit: int | None,
+    ) -> Any:
+        proposal = super()._propose(population, archive, progress, limit)
+        candidates = proposal.candidates
+        self.retained.append(candidates)
+        self.proposed_x.append(
+            np.array(candidates.get_array("x")[: len(candidates)], copy=True)
+        )
+        self.proposed_ids.append(
+            np.array(candidates.get_array("id")[: len(candidates)], copy=True)
+        )
+        return proposal
+
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, progress: Any
+    ) -> Any:
+        outcome = super().apply_results(results, population, archive, progress=progress)
+        target = self.retained[-1]
+        if self.mutation == "delete":
+            target.truncate(1)
+        elif self.mutation == "append":
+            target.append({})
+        else:
+            shifted = np.asarray(target.get_array("x")[: len(target)]) + 100.0
+            target.update_array("x", shifted)
+        return outcome
+
+
+@pytest.mark.parametrize("mutation", ["delete", "append", "write"])
+def test_the_proposal_snapshot_keeps_events_stable_under_strategy_writes(
+    mutation: str,
+) -> None:
+    for handlers in ("none", "request", "plan"):
+        node = RetainsProposal(mutation, n=3)
+        runtime = _make(node, seed=401)
+        events: list[PostEvaluationEvent] = []
+        if handlers == "request":
+            runtime.callbacks.register(PostEvaluationRequestEvent, lambda event: None)
+        elif handlers == "plan":
+            runtime.callbacks.register(PostEvaluationEvent, events.append)
+        try:
+            assert _run(runtime, 3) == [StepStatus.ADVANCED] * 3
+            assert runtime.step_index == 3
+            population = runtime.population
+            for event in events:
+                ids = np.asarray(event.candidate_ids, dtype=np.int64)
+                match = next(
+                    (
+                        index
+                        for index, proposed in enumerate(node.proposed_ids)
+                        if set(proposed.tolist()) == set(ids.tolist())
+                    ),
+                    None,
+                )
+                assert match is not None
+                rows = [
+                    int(np.flatnonzero(node.proposed_ids[match] == value)[0])
+                    for value in ids
+                ]
+                np.testing.assert_allclose(
+                    np.asarray(event.offspring.get_array("x")[: len(event.offspring)]),
+                    np.asarray(node.proposed_x[match])[rows],
+                )
+                delivered = {
+                    int(candidate): row
+                    for row, candidate in enumerate(
+                        population.get_array("id")[: len(population)]
+                    )
+                }
+                for row, candidate in enumerate(ids):
+                    if int(candidate) not in delivered:
+                        continue
+                    source = delivered[int(candidate)]
+                    np.testing.assert_allclose(
+                        np.asarray(
+                            event.offspring.get_array("f")[: len(event.offspring)]
+                        )[row],
+                        np.asarray(population.get_array("f")[: len(population)])[
+                            source
+                        ],
+                    )
+        finally:
+            runtime.close()
+
+
+@pytest.mark.parametrize("error", [KeyboardInterrupt("stop"), SystemExit("stop")])
+def test_the_commit_stage_reraises_an_interrupt_with_its_own_type(
+    error: BaseException,
+) -> None:
+    runtime = _make(Strategy(n=2))
+
+    def failing_publish(*args: Any, **kwargs: Any) -> None:
+        raise error
+
+    runtime.ledger.publish = failing_publish
+    try:
+        with pytest.raises(type(error)):
+            runtime.step()
+        assert runtime.fatal is True
+        with pytest.raises(EvaluationFatalError):
+            runtime.step()
+    finally:
+        runtime.close()
+
+
+def test_arrivals_and_suspended_failures_serialize_error_details_the_same() -> None:
+    from saealib.execution.ledger import _export_error_info, _export_retry_failure
+
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.suspend_ticket(ticket)
+    record = ticket.requests[0]
+    evaluator.steps[int(record.request_id)] = [("fail", 0)]
+    evaluator.available = 1
+    ledger.poll()
+    error = EvaluationErrorInfo("Boom", "failed", {"when": date(2024, 1, 1)})
+    record.retry_failure = _RetryFailure(
+        attempt=0, status=EvaluationStatus.FAILED, error=error
+    )
+    exported = _export_retry_failure(record.retry_failure)
+    assert exported is not None
+    assert exported["error"] == _export_error_info(error)
+    state = ledger.export_state()
+    stored = next(
+        item
+        for item in state["records"]
+        if int(item["request_id"]) == int(record.request_id)
+    )
+    assert stored["retry_failure"]["error"]["details"] == {"when": date(2024, 1, 1)}
+
+
+def test_a_released_suspended_waiting_record_closes_on_the_next_poll() -> None:
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, max_pending=1)
+    first = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    second = ledger.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=0)
+    ledger.suspend_ticket(second)
+    evaluator.available = 1
+    assert ledger.poll()[0].final
+    assert first.complete and ledger.outstanding() == 1
+    ledger.release_handles()
+    arrivals = ledger.poll()
+    assert len(arrivals) == 1
+    assert arrivals[0].final
+    assert second.requests[0].state is _RequestState.CLOSED
+    assert second.requests[0].closing_reason is not None
+    assert ledger.outstanding() == 0
+
+
+def _arrival_facts(arrival: Any) -> tuple[Any, ...]:
+    error = (
+        None
+        if arrival.error is None
+        else (arrival.error.error_type, arrival.error.message)
+    )
+    return (
+        arrival.block_status.value,
+        error,
+        arrival.block_ids.tolist(),
+        arrival.size,
+        arrival.final,
+        arrival.rows_charged,
+        arrival.charged_before,
+        arrival.charged_after,
+        arrival.attempt,
+        arrival.budget_exhausted,
+    )
+
+
+def _final_arrivals(ledger: Any) -> list[Any]:
+    return [arrival for arrival in ledger.poll() if arrival.final]
+
+
+def test_every_generated_final_arrival_keeps_its_fields() -> None:
+    facts: list[tuple[Any, ...]] = []
+
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.cancel(ticket)
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.suspend_ticket(ticket)
+    record = ticket.requests[0]
+    evaluator.steps[int(record.request_id)] = [("fail", 0)]
+    evaluator.available = 1
+    ledger.poll()
+    ledger.cancel(ticket)
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator.ack_failures[1] = 1
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    ledger.poll()
+    ledger.cancel(ticket)
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, max_pending=1)
+    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ticket = ledger._tickets[0]
+    ledger.cancel(ticket)
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator)
+    ledger.issue(
+        EvaluationPlan.of(np.empty(0, dtype=np.int64)),
+        _Candidates([]),
+        owner=_owner(),
+        step=0,
+    )
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, hard_max_fe=0)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = _RefusingSecondSubmit({2})
+    ledger = _ledger(evaluator, max_pending=3)
+    plan = EvaluationPlan(
+        requests=tuple(
+            PlannedEvaluation(candidate_ids=np.array([value], dtype=np.int64))
+            for value in (1, 2, 3)
+        )
+    )
+    with contextlib.suppress(RuntimeError):
+        ledger.issue(plan, _Candidates([1, 2, 3]), owner=_owner(), step=0)
+    facts.extend(_arrival_facts(arrival) for arrival in _final_arrivals(ledger))
+
+    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator.ack_failures[1] = 1
+    ledger = _ledger(evaluator, retry_limit=1, timeout=1.0)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.suspend_ticket(ticket)
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    ledger.poll()
+    ticket.requests[0].handle._submitted_at -= 2.0
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    evaluator = _SilentEvaluator()
+    ledger = _ledger(evaluator, timeout=0.0)
+    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
+
+    assert facts == [
+        (
+            "cancelled",
+            ("Cancelled", "evaluation cancelled"),
+            [],
+            0,
+            True,
+            True,
+            0,
+            2,
+            0,
+            False,
+        ),
+        ("failed", ("Boom", "scripted failure"), [], 0, True, True, 0, 2, 0, False),
+        (
+            "cancelled",
+            ("Cancelled", "evaluation cancelled"),
+            [],
+            0,
+            True,
+            True,
+            0,
+            2,
+            0,
+            False,
+        ),
+        (
+            "cancelled",
+            ("Cancelled", "evaluation cancelled"),
+            [],
+            0,
+            True,
+            False,
+            1,
+            1,
+            0,
+            False,
+        ),
+        ("completed", None, [], 0, True, False, 0, 0, 0, False),
+        (
+            "cancelled",
+            ("BudgetExhausted", "the hard evaluation budget is exhausted"),
+            [],
+            0,
+            True,
+            False,
+            0,
+            0,
+            0,
+            True,
+        ),
+        (
+            "cancelled",
+            ("SubmissionAborted", "submission of the wave was aborted"),
+            [],
+            0,
+            True,
+            True,
+            0,
+            1,
+            0,
+            False,
+        ),
+        (
+            "failed",
+            ("RuntimeError", "the request cannot run"),
+            [],
+            0,
+            True,
+            True,
+            1,
+            2,
+            0,
+            False,
+        ),
+        (
+            "cancelled",
+            ("SubmissionAborted", "the plan was aborted after a submission failed"),
+            [],
+            0,
+            True,
+            False,
+            2,
+            2,
+            0,
+            False,
+        ),
+        ("failed", ("Boom", "scripted failure"), [], 0, True, True, 0, 2, 0, False),
+        (
+            "cancelled",
+            ("Timeout", "evaluation timed out"),
+            [],
+            0,
+            True,
+            True,
+            0,
+            2,
+            0,
+            False,
+        ),
+    ]
+
+
+def test_a_waiting_retry_closes_uncharged_with_the_current_ledger_charge() -> None:
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1, max_pending=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.issue(_ids([9]), _Candidates([9]), owner=_owner(), step=0)
+    evaluator.steps[1] = [("fail", 0)]
+    evaluator.steps[2] = [("silent", 0)] * 50
+    evaluator.available = 1
+    ledger.poll()
+    record = ticket.requests[0]
+    assert record.state is _RequestState.WAITING
+    assert record.attempt == 1
+    ledger.cancel(ticket)
+    arrival = next(item for item in _final_arrivals(ledger) if item.record is record)
+    assert _arrival_facts(arrival) == (
+        "cancelled",
+        ("Cancelled", "evaluation cancelled"),
+        [],
+        0,
+        True,
+        False,
+        3,
+        3,
+        1,
+        False,
+    )
+
+
+def test_a_budget_refused_waiting_retry_is_uncharged_at_the_current_charge() -> None:
+    evaluator = LedgerEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1, hard_max_fe=3)
+    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator.steps[1] = [("fail", 0)]
+    evaluator.available = 5
+    arrivals = _final_arrivals(ledger)
+    arrivals += _final_arrivals(ledger)
+    charged = next(item for item in arrivals if item.budget_exhausted)
+    assert _arrival_facts(charged) == (
+        "cancelled",
+        ("BudgetExhausted", "the hard evaluation budget is exhausted"),
+        [],
+        0,
+        True,
+        False,
+        2,
+        2,
+        1,
+        True,
+    )
+
+
+def test_a_closed_retry_pending_handle_is_returned_to_the_evaluator() -> None:
+    evaluator = _RepeatingEvaluator(_failed_update)
+    evaluator.ack_failures[1] = 1
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    ledger.suspend_ticket(ticket)
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    ledger.poll()
+    record = ticket.requests[0]
+    assert record.handle is not None
+    assert record.state is _RequestState.SETTLED_OPEN
+    ledger.cancel(ticket)
+    assert record.handle is None
+    assert record.state is _RequestState.UNKNOWN
+
+
+def test_release_handles_returns_a_handle_left_by_an_interrupted_stop() -> None:
+    class CancelThenInterrupt(LedgerEvaluator):
+        fired = False
+
+        def cancel(self, handle: Any) -> bool:
+            super().cancel(handle)
+            if not self.fired:
+                self.fired = True
+                raise KeyboardInterrupt
+            return True
+
+    evaluator = CancelThenInterrupt()
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    with pytest.raises(KeyboardInterrupt):
+        ledger.cancel(ticket)
+    assert record.handle is not None
+    ledger.release_handles()
+    assert record.handle is None
+
+
+def test_release_handles_detaches_when_cancel_raises() -> None:
+    class CancelRaisesDetachSucceeds(LedgerEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.detach_calls = 0
+
+        def cancel(self, handle: Any) -> bool:
+            raise RuntimeError("cancel refused")
+
+        def detach(self, handle: Any) -> bool:
+            self.detach_calls += 1
+            return True
+
+    evaluator = CancelRaisesDetachSucceeds()
+    ledger = _ledger(evaluator)
+    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    ledger.release_handles()
+    assert evaluator.detach_calls == 1
+    assert record.handle is None

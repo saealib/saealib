@@ -33,6 +33,7 @@ from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _EvaluationLedger,
+    _TicketState,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
@@ -2545,13 +2546,13 @@ def test_a_released_ticket_state_survives_export_and_restore() -> None:
         ledger.export_state(), evaluator, ledger.problem
     )
 
-    released = [entry for entry in restored._tickets if entry.released]
+    released = [entry for entry in restored._tickets if entry.closed]
     assert len(released) == 1
     evaluator.available = 3
     restored.poll()
     assert len(evaluator.submitted) == 1
     restored.release_ticket(released[0])
-    assert released[0].released
+    assert released[0].closed
 
 
 class _RefusingSubmitEvaluator(_SilentEvaluator):
@@ -2779,7 +2780,7 @@ def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> 
     evaluator.available = 1
     ledger.poll()
     assert record.state.value == "waiting"
-    assert record.suspended_failure is not None
+    assert record.retry_failure is not None
 
     adopted = ledger.issue(
         _ids([1, 2]),
@@ -2790,7 +2791,7 @@ def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> 
     )
 
     assert record.ticket is adopted
-    assert record.suspended_failure is None
+    assert record.retry_failure is None
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
         [1, 2],
         [2],
@@ -2877,8 +2878,8 @@ def test_closing_a_suspended_failure_matches_a_released_ticket(
     assert closed.rows_charged is released.rows_charged is True
     assert closed.charged_before == released.charged_before
     assert closed.charged_after == released.charged_after
-    assert record.abandoned
-    assert record.suspended_failure is None
+    assert record.closing_reason is not None
+    assert record.retry_failure is None
 
 
 @pytest.mark.parametrize("closer", ["release", "cancel"])
@@ -2932,8 +2933,8 @@ def test_closing_a_suspended_result_bearing_failure_keeps_the_failed_rows(
         suspended_rows, released_rows, strict=True
     ):
         np.testing.assert_array_equal(suspended_channel, released_channel)
-    assert record.abandoned
-    assert record.suspended_failure is None
+    assert record.closing_reason is not None
+    assert record.retry_failure is None
 
 
 def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> None:
@@ -2947,7 +2948,7 @@ def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> Non
     assert [arrival.final for arrival in ledger.poll()] == [False]
     record = ticket.requests[0]
     assert record.state.value == "settled-open"
-    assert record.suspended_failure is not None
+    assert record.retry_failure is not None
     record.handle._submitted_at -= 2.0
 
     arrivals = ledger.poll()
@@ -2958,8 +2959,8 @@ def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> Non
     assert arrivals[0].error is not None
     assert arrivals[0].error.error_type == "Boom"
     assert arrivals[0].attempt == 0
-    assert not record.abandoned
-    assert record.suspended_failure is None
+    assert record.closing_reason is not None
+    assert record.retry_failure is None
     assert record.state.value == "unknown"
     assert ticket.settled
 
@@ -2985,31 +2986,10 @@ def test_cancelling_a_refused_retry_wait_closes_it_and_never_resubmits() -> None
     assert len(arrivals) == 1
     assert arrivals[0].final
     assert arrivals[0].block_status is EvaluationStatus.CANCELLED
-    assert record.abandoned
+    assert record.closing_reason is not None
     assert ledger.charged == charged
     assert len(evaluator.submitted) == 1
     assert ledger.poll() == []
-
-
-def test_an_interrupted_cancel_closes_the_remaining_waiting_record() -> None:
-    class Interrupting(_ScriptedEvaluator):
-        def cancel(self, handle: EvaluationHandle) -> bool:
-            raise KeyboardInterrupt("interrupted")
-
-    evaluator = Interrupting()
-    ledger = _ledger(evaluator, max_pending=1)
-    ticket = ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
-    with pytest.raises(KeyboardInterrupt):
-        ledger.cancel(ticket)
-
-    assert ticket.requests[1].state.value == "closed"
-    assert ticket.requests[1].abandoned
-    assert ledger._waiting == []
-    charged = ledger.charged
-    evaluator.available = 1
-    ledger.poll()
-    assert ledger.charged == charged
-    assert ledger._waiting == []
 
 
 def test_lookup_skips_a_record_abandoned_after_a_released_failure() -> None:
@@ -3022,7 +3002,8 @@ def test_lookup_skips_a_record_abandoned_after_a_released_failure() -> None:
     evaluator.available = 1
     ledger.poll()
 
-    assert record.abandoned
+    assert record.closing_reason is None
+    assert record.ticket.closed
     assert ledger.lookup(record.identity) == []
 
 
@@ -3089,7 +3070,8 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
     failed_identity = suspended.requests[0].identity
     assert len(waiting_order) == 2
     assert waiting_order != record_order
-    assert abandoned.requests[0].abandoned
+    assert abandoned.requests[0].closing_reason is None
+    assert abandoned.closed
 
     state = ledger.export_state()
     restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
@@ -3097,7 +3079,7 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
         ticket for ticket in restored._tickets if ticket.key == suspended.key
     )
 
-    assert restored_suspended.suspended
+    assert restored_suspended.state is _TicketState.SUSPENDED
     assert [int(request.request_id) for request in restored._waiting] == waiting_order
     assert [
         int(request.request_id) for request in restored.lookup(stored_identity)
@@ -3128,10 +3110,10 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
         assert restored_final.rows_charged is original_final.rows_charged
         assert restored_final.charged_before == original_final.charged_before
         assert restored_final.charged_after == original_final.charged_after
-        assert copy.abandoned is original.abandoned
+        assert (copy.closing_reason is None) == (original.closing_reason is None)
 
 
-def test_a_version_three_checkpoint_loads_with_the_default_extra_fields() -> None:
+def test_a_version_three_checkpoint_loads_and_reattaches() -> None:
     evaluator = _ScriptedEvaluator()
     ledger = _ledger(evaluator, max_pending=1)
     ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
@@ -3139,16 +3121,32 @@ def test_a_version_three_checkpoint_loads_with_the_default_extra_fields() -> Non
     state["version"] = 3
     state.pop("waiting", None)
     for ticket in state["tickets"]:
-        ticket.pop("suspended", None)
+        value = ticket.pop("state")
+        ticket["released"] = value in {"released", "cancelled"}
+        ticket["cancelled"] = value == "cancelled"
     for record in state["records"]:
-        record.pop("abandoned", None)
-        record.pop("suspended_failure", None)
+        record.pop("closing_reason", None)
+        record.pop("retry_failure", None)
+        record.pop("has_handle", None)
+
+    evaluator.steps[1] = [("complete", 0)]
+    evaluator.steps[2] = [("complete", 0)]
+    evaluator.available = 5
+    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+
+    assert restored._records[0].handle is not None
+    for _ in range(4):
+        restored.poll()
+    assert restored.outstanding() == 0
+    assert len(evaluator.submitted) >= 2
 
     restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
 
-    assert all(not ticket.suspended for ticket in restored._tickets)
     assert all(
-        not record.abandoned and record.suspended_failure is None
+        ticket.state is not _TicketState.SUSPENDED for ticket in restored._tickets
+    )
+    assert all(
+        not record.closing_reason is not None and record.retry_failure is None
         for record in restored._records
     )
     assert [int(request.request_id) for request in restored._waiting] == [

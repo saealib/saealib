@@ -39,6 +39,9 @@ The module is internal to the runtime.
 from __future__ import annotations
 
 import contextlib
+import enum
+import signal
+import threading
 import time
 import uuid
 from collections.abc import Generator, Iterator, Mapping
@@ -116,6 +119,8 @@ from saealib.execution.ledger import (
     _EvaluationLedger,
     _PlanTicket,
     _Request,
+    _RequestState,
+    _TicketState,
 )
 from saealib.execution.observation import (
     OptimizationState,
@@ -334,6 +339,11 @@ class _Runtime:
         self._close_requested = False
         self._guarded = False
         self._fatal: BaseException | None = None
+        self._commit_interrupt = False
+        self._commit_sigint_count = 0
+        self._commit_restore_handler: Any = None
+        self._releasing_handles = False
+        self._closing = False
         self._trial: _Trial | None = None
         self._journal: _TrialJournal | None = None
         self._pending: list[Any] = []
@@ -599,7 +609,7 @@ class _Runtime:
                             self._fatal = error
                             raise error from restore_failure
                         self._raise_rollback_fatal(exc, restore_failure)
-                if self.ledger.fatal:
+                if self._fatal is None and self.ledger.fatal:
                     self._enter_fatal(exc)
                 raise
 
@@ -652,20 +662,8 @@ class _Runtime:
                 return stop.value
 
     def close(self) -> None:
-        """Roll back an open trial, release owned tickets, and drop bindings.
-
-        Every ticket the run owns that still holds a physical handle is
-        released through the ledger, including a settled ticket whose handle is
-        still open.  The run keeps its recorded state; a later `step` raises
-        `ConfigurationError` with the code ``runtime_closed``.
-
-        Raises
-        ------
-        TrialRollbackError
-            When rolling back the open trial failed to restore a managed value.
-            Every handle and binding is released before it is raised.
-        """
-        if self._closed:
+        """Roll back an open trial, release owned tickets, and drop bindings."""
+        if self._closing:
             return
         if self._guarded:
             self._close_requested = True
@@ -674,33 +672,64 @@ class _Runtime:
 
     def _finish_close(self) -> None:
         """Roll back, release every handle, and drop the bindings."""
-        if self._closed:
+        if self._closing:
             return
-        self._closed = True
-        self._close_requested = False
-        self._settling = None
-        failure: BaseException | None = None
-        trial = self._trial
-        if trial is not None:
-            failure = self._rollback(trial)
-        for entry in list(self._plans.values()):
-            if entry.ticket is not None:
-                self._cancel_ticket(entry)
-        with contextlib.suppress(Exception):
+        self._closing = True
+        try:
+            if self._closed:
+                self._restore_commit_handler()
+                self._release_ledger_handles()
+                return
+            self._restore_commit_handler()
+            self._closed = True
+            self._close_requested = False
+            self._settling = None
+            failure: BaseException | None = None
+            first: BaseException | None = None
+            trial = self._trial
+            if trial is not None:
+                failure = self._rollback(trial)
+            for entry in list(self._plans.values()):
+                if entry.ticket is None:
+                    continue
+                try:
+                    self._cancel_ticket(entry)
+                except BaseException as error:
+                    first = first or error
+            try:
+                try:
+                    self._release_ledger_handles()
+                except BaseException as error:
+                    first = first or error
+            finally:
+                self._pending = []
+                self._controllers = []
+                self._controller_step = None
+                self.hooks.journal = None
+                self._journal = None
+                self.store.close()
+            if failure is not None:
+                error = TrialRollbackError(
+                    "the rollback could not restore every managed value",
+                    trial_error=None,
+                )
+                self._fatal = error
+                raise error from failure
+            if first is not None:
+                raise first
+        finally:
+            self._closing = False
+
+    def _release_ledger_handles(self) -> None:
+        """Return the ledger's remaining handles without reentering close."""
+        if self._releasing_handles:
+            return
+        self._releasing_handles = True
+        try:
             self.ledger.release_handles()
-        self._pending = []
-        self._controllers = []
-        self._controller_step = None
-        self.hooks.journal = None
-        self._journal = None
-        self.store.close()
-        if failure is not None:
-            error = TrialRollbackError(
-                "the rollback could not restore every managed value",
-                trial_error=None,
-            )
-            self._fatal = error
-            raise error from failure
+        finally:
+            self._releasing_handles = False
+        self._closing = False
 
     def _closed_error(self) -> ConfigurationError:
         """Return the refusal of a closed run."""
@@ -742,7 +771,21 @@ class _Runtime:
         finally:
             self._guarded = False
             if self._close_requested:
-                self._finish_close()
+                cleanup: BaseException | None = None
+                try:
+                    self._finish_close()
+                except BaseException as error:
+                    cleanup = error
+                if (
+                    failure is not None
+                    and not isinstance(failure, Exception)
+                    and not isinstance(failure, _CloseRequestedError)
+                ):
+                    if cleanup is not None:
+                        raise failure from cleanup
+                    raise failure
+                if cleanup is not None:
+                    raise cleanup
                 if isinstance(failure, TrialRollbackError) and failure is self._fatal:
                     raise failure
                 if failure is None or isinstance(failure, _CloseRequestedError):
@@ -869,9 +912,9 @@ class _Runtime:
         """Return whether a ticket of ``step`` still awaits its final arrival."""
         for key in self._step_plans.get(step, ()):
             entry = self._plans.get(key)
-            if entry is None or entry.ticket is None:
+            if entry is None:
                 continue
-            if not entry.ticket.complete:
+            if any(not ticket.complete for ticket in entry.tickets):
                 return True
         return False
 
@@ -1058,8 +1101,10 @@ class _Runtime:
             memory_created=created,
             arrivals=len(self._arrivals),
         )
-        self._journal = _TrialJournal()
-        self.hooks.journal = self._journal
+        journal = _TrialJournal()
+        self._journal = journal
+        self.hooks.journal = journal
+        trial.journal = journal
         self._trial = trial
         return trial
 
@@ -1162,10 +1207,16 @@ class _Runtime:
         key = self._next_plan_key
         self._next_plan_key += 1
         chunks = trial.memory.chunks
+        snapshot = _copy_collection(candidates)
+        for name in candidates.schema:
+            if name == "id":
+                continue
+            if not candidates._data[name].flags.writeable:
+                snapshot._data[name].setflags(write=False)
         entry = _Plan(
             key=key,
             step=trial.step,
-            candidates=candidates,
+            candidates=snapshot,
             predictions=proposal.predictions,
             plan_state=proposal.plan_state,
             chunks=None if chunks is _UNDECIDED or chunks is None else int(chunks),
@@ -1457,7 +1508,7 @@ class _Runtime:
         return any(
             entry.published
             and bool(entry.records)
-            and not entry.orphan
+            and not self._is_orphan(trial, entry)
             and not entry.ignored
             and entry.key not in finished
             for entry in self._plans.values()
@@ -1502,15 +1553,6 @@ class _Runtime:
             return self._close_refill(trial, release=True)
         self._publish_refill(trial, advance=False, release=True)
         return StepStatus.WAITING
-
-    def _release_failed_step(self, trial: _Trial) -> None:
-        """Release the records a failed attempt of the step left unadopted."""
-        if trial.plan_key is not None or not trial.memory.proposed:
-            return
-        if trial.records_fixed:
-            return
-        trial.records_fixed = True
-        self._release_step_records(trial, closing=True)
 
     def _close_refill(self, trial: _Trial, *, release: bool = False) -> StepStatus:
         """Publish what the closing trial delivered and finish the run."""
@@ -1630,12 +1672,6 @@ class _Runtime:
         if outcome is not None:
             trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
 
-    def _consume_pending(self, trial: _Trial) -> None:
-        """Read the arrivals the ledger holds but has not returned yet."""
-        if not self.ledger.pending_arrivals():
-            return
-        self._incorporate_all(self._poll_arrivals(trial))
-
     def _publish_refill(
         self,
         trial: _Trial,
@@ -1651,59 +1687,16 @@ class _Runtime:
         the ledger publishes.  ``finish_reason`` marks the run finished after
         the publication and before its events are delivered.
         """
-        entry = self._plan_of(trial)
-        self._consume_pending(trial)
-        self._check_close()
-        gen = self.gen
-        decisions = self.decision_count
-        if advance and trial.step >= 1 and entry is not None:
-            gen += entry.generations
-            if entry.plan.requests:
-                decisions += 1
-        elif trial.step >= 1 and entry is None:
-            gen += trial.generations
-        step = trial.step if advance else self.step_index - 1
-        observation = self._observation_for(
-            step=step,
-            gen=gen,
-            fe=self.ledger.charged,
-            decision_count=decisions,
-            population=trial.population,
-            archive=trial.archive,
-            pareto_archive=trial.pareto_archive,
+        publication = self._prepare_refill(
+            trial,
+            advance=advance,
+            release=release,
+            finish_reason=finish_reason,
         )
-        requests, plans = self._refill_payloads(trial)
-        self._check_close()
-        if advance or release:
-            self._release_step_records(trial, closing=not advance)
-            self._check_close()
-        elif not self._proposals_allowed():
-            self._release_failed_step(trial)
-            self._check_close()
-        if trial.stop_reason is not None and self._stop_reason is None:
-            self._stop_reason = trial.stop_reason
-        serial = max(self._consumed_serial, self.ledger.delivered_serial)
-        self.ledger.publish(serial, step=step)
-        if advance and entry is not None:
-            entry.published = True
-        self._swap_published(trial)
-        self.gen = gen
-        self.decision_count = decisions
-        if advance:
-            self.step_index = trial.step + 1
-        self._observation = observation
-        self._end_trial(trial)
-        if advance:
-            self._memory.pop(trial.step, None)
-            self._step_plans.pop(trial.step, None)
-        elif not trial.memory.proposed:
-            self._memory.pop(trial.step, None)
-        self._prune_plans(self.step_index - 1, trial.finished)
-        if advance:
-            self._generation_started.discard(trial.step)
-        if finish_reason is not None:
-            self._mark_finished(finish_reason)
-        self._dispatch_publication(trial.step, requests, plans, advance)
+        self._run_commit(publication)
+        self._dispatch_publication(
+            trial.step, publication.requests or (), publication.plans, advance
+        )
 
     def _prune_plans(self, step: int, finished: set[int]) -> None:
         """Drop the plans of published steps that owe nothing more."""
@@ -1745,12 +1738,6 @@ class _Runtime:
         if trial.orphan_mapping:
             mapping = self._orphan_ids.setdefault(trial.step, {})
             mapping.update(trial.orphan_mapping)
-
-    def _end_trial(self, trial: _Trial) -> None:
-        """Close the trial's journal and drop its working state."""
-        self.hooks.journal = None
-        self._journal = None
-        self._trial = None
 
     # -------------------------------------------------- refill plan facts
 
@@ -1852,30 +1839,23 @@ class _Runtime:
         """Write the values the delivered arrivals establish; return their rows."""
         working = self._working(trial, entry)
         written: set[int] = set()
-        if entry.promotion:
-            return self._write_promotion(trial, entry, working)
-        if self._repeated(entry):
-            written |= self._write_fold(trial, working, entry)
+        if entry.promotion or entry.replicate:
+            for rows in _plan_rows(entry, self._plan_prefix(entry)):
+                written |= self._write_row_set(trial, working, rows)
             return written
+        ordered: list[_Arrival] = []
         for records in entry.request_groups().values():
             record = records[0]
-            for arrival in new:
-                if arrival.record is not record:
-                    continue
-                written |= self._write_arrival(trial, working, arrival)
+            ordered.extend(arrival for arrival in new if arrival.record is record)
+        for rows in _plan_rows(entry, ordered):
+            written |= self._write_row_set(trial, working, rows)
         return written
-
-    def _write_arrival(
-        self, trial: _Trial, working: Population, arrival: _Arrival
-    ) -> set[int]:
-        """Write one arrival's valid rows into the working candidates and archives."""
-        return self._write_row_set(trial, working, _arrival_rows(arrival))
 
     def _write_row_set(
         self,
         trial: _Trial,
         working: Population,
-        rows: tuple[np.ndarray, Any, Any, Any],
+        rows: tuple[Any, ...],
     ) -> set[int]:
         """Write one established row set into the working candidates and archives."""
         ids = np.asarray(rows[0], dtype=np.int64)
@@ -1883,18 +1863,6 @@ class _Runtime:
             return set()
         _write_true_rows(working, trial.archive, trial.pareto_archive, rows)
         return {int(value) for value in ids}
-
-    def _write_fold(self, trial: _Trial, working: Population, entry: _Plan) -> set[int]:
-        """Fold a repeated plan's records once and write the folded rows."""
-        rows = _replicate_rows(entry, self._plan_prefix(entry))
-        return set() if rows is None else self._write_row_set(trial, working, rows)
-
-    def _write_promotion(
-        self, trial: _Trial, entry: _Plan, working: Population
-    ) -> set[int]:
-        """Write a promotion plan's combined values once into both archives."""
-        rows = _promotion_rows(entry, self._plan_prefix(entry))
-        return set() if rows is None else self._write_row_set(trial, working, rows)
 
     def _offspring_values(self, entry: _Plan) -> Any:
         """Return the plan's candidates with the values its arrivals established.
@@ -1905,21 +1873,8 @@ class _Runtime:
         carried.
         """
         offspring = _copy_collection(entry.candidates)
-        prefix = self._plan_prefix(entry)
-        if entry.promotion:
-            rows = _promotion_rows(entry, prefix)
-            if rows is not None:
-                _apply_true_rows(offspring, rows)
-            return offspring
-        if self._repeated(entry):
-            rows = _replicate_rows(entry, prefix)
-            if rows is not None:
-                _apply_true_rows(offspring, rows)
-            return offspring
-        for arrival in prefix:
-            rows = _arrival_rows(arrival)
-            if len(rows[0]):
-                _apply_true_rows(offspring, rows)
+        for rows in _plan_rows(entry, self._plan_prefix(entry)):
+            _apply_true_rows(offspring, rows)
         return offspring
 
     def _plan_results(
@@ -2008,25 +1963,28 @@ class _Runtime:
 
     # ------------------------------------------------------------- orphans
 
+    def _is_orphan(self, trial: _Trial | None, entry: _Plan) -> bool:
+        """Return whether a plan is released, including inside an open trial."""
+        return entry.orphan or (trial is not None and entry.key in trial.orphans)
+
     def _fix_step_records(self, trial: _Trial) -> None:
-        """Fix the step's unadopted records once the trial's plan is complete."""
+        """Stop the submission of the step's unadopted records."""
         if trial.records_fixed:
             return
         trial.records_fixed = True
+        if self.failed_trial_results != "budget":
+            return
         for key in self._step_plans.get(trial.step, ()):
             if trial.plan_key is not None and key == trial.plan_key:
                 continue
             other = self._plans.get(key)
-            if other is None or other.orphan or other.ignored:
+            if other is None or other.ignored or self._is_orphan(trial, other):
                 continue
-            if other.ticket is None or not other.ticket.requests:
+            if not other.records:
                 continue
-            other.orphan = True
-            if self.failed_trial_results == "budget":
-                try:
-                    self.ledger.release_ticket(other.ticket)
-                except Exception:
-                    self._release(other)
+            trial.orphans.add(key)
+            for ticket in other.tickets:
+                self.ledger.suspend_ticket(ticket)
 
     def _step_orphans(self, trial: _Trial, *, released_only: bool = False) -> list[int]:
         """Return the step's released record keys, in plan order."""
@@ -2035,7 +1993,7 @@ class _Runtime:
             if trial.plan_key is not None and key == trial.plan_key:
                 continue
             entry = self._plans.get(key)
-            if entry is None or not entry.orphan:
+            if entry is None or not self._is_orphan(trial, entry):
                 continue
             if released_only and entry.ignored:
                 continue
@@ -2048,7 +2006,16 @@ class _Runtime:
             return True
         for key in self._step_orphans(trial, released_only=True):
             entry = self._plans[key]
-            if not self._final_ready(entry, self._plan_prefix(entry)):
+            finals = {
+                int(arrival.request_id)
+                for arrival in self._plan_prefix(entry)
+                if arrival.final and arrival.record is not None
+            }
+            for record in entry.records:
+                if int(record.request_id) in finals:
+                    continue
+                if _suspended_record(record):
+                    continue
                 return False
         return True
 
@@ -2064,51 +2031,20 @@ class _Runtime:
             keys.append(key)
         return keys
 
-    def _kept_record_keys(self, trial: _Trial, *, closing: bool) -> list[int]:
-        """Return the released records whose delivered rows the step keeps."""
-        if closing:
-            return self._unadopted_keys(trial)
-        return [key for key in self._unadopted_keys(trial) if self._plans[key].orphan]
-
-    def _mark_step_records(self, trial: _Trial, *, closing: bool) -> None:
-        """Mark the step's unadopted records as released, without a call-out.
-
-        An advancing publication leaves a budget-mode record for its later
-        terminal arrival, so it marks nothing there; a closing publication
-        marks the records in both modes.
-        """
-        if self.failed_trial_results == "budget" and not closing:
-            return
-        for key in self._unadopted_keys(trial):
-            self._plans[key].orphan = True
-
-    def _release_step_records(self, trial: _Trial, *, closing: bool) -> None:
-        """Cancel the step's unadopted records, guarding after each call-out.
-
-        An advancing publication keeps a budget-mode record for its later
-        terminal arrival, so it releases nothing there; a closing publication
-        releases the records in both modes.
-        """
-        self._mark_step_records(trial, closing=closing)
-        if self.failed_trial_results == "budget" and not closing:
-            return
-        for key in self._unadopted_keys(trial):
-            self._release(self._plans[key])
-            self._check_close()
-
-    def _keep_released_rows(self, trial: _Trial, *, closing: bool) -> None:
+    def _keep_released_rows(self, trial: _Trial, keys: tuple[int, ...]) -> None:
         """Add the released records' delivered valid rows to the archives.
 
         The rows are taken from the delivery log, so they enter in
         delivery-record order and each one enters once.  A promotion or
         replicate record is folded from every arrival of its records the log
-        holds, including arrivals the trial has not replayed yet.  The target
-        records are enumerated without changing them, so a failed publication
-        leaves them adoptable.
+        holds, including arrivals the trial has not replayed yet.  A replicate
+        record a suspension holds back is folded with the status its closing
+        arrival will carry.  The target records are enumerated without
+        changing them, so a failed publication leaves them adoptable.
         """
         if self.failed_trial_results != "budget":
             return
-        orphans = frozenset(self._kept_record_keys(trial, closing=closing))
+        orphans = frozenset(keys)
         if not orphans:
             return
         replayed = self.ledger.rewind()
@@ -2129,42 +2065,30 @@ class _Runtime:
             record = arrival.record
             if record is not None and record.ticket not in entry.tickets:
                 continue
-            if entry.promotion:
+            if entry.promotion or entry.replicate:
                 if entry.key in folded:
                     continue
                 folded.add(entry.key)
                 prefix = arrival_records.get(entry.key, [])
-                combined = _promotion_rows(entry, prefix)
-                if combined is not None:
-                    ids, f, g, cv = combined
-                    self._keep_rows(
-                        trial,
-                        entry,
-                        _ReleasedRows(ids, f, g, cv, _first_request_id(entry, prefix)),
-                    )
+                final_status = (
+                    self._projected_final_status(entry) if entry.replicate else None
+                )
+                for rows in _plan_rows(entry, prefix, final_status=final_status):
+                    self._keep_rows(trial, entry, rows)
                 continue
-            if self._repeated(entry):
-                if entry.key in folded:
-                    continue
-                folded.add(entry.key)
-                prefix = arrival_records.get(entry.key, [])
-                rows = _replicate_rows(entry, prefix)
-                if rows is not None:
-                    ids, f, g, cv = rows
-                    self._keep_rows(
-                        trial,
-                        entry,
-                        _ReleasedRows(ids, f, g, cv, _first_request_id(entry, prefix)),
-                    )
+            for rows in _plan_rows(entry, [arrival]):
+                self._keep_rows(trial, entry, rows)
+
+    def _projected_final_status(self, entry: _Plan) -> EvaluationStatus | None:
+        """Return the status a suspended replicate record will close with."""
+        if not any(ticket.state is _TicketState.SUSPENDED for ticket in entry.tickets):
+            return None
+        for record in entry.records:
+            if not _suspended_record(record):
                 continue
-            ids, f, g, cv = _arrival_rows(arrival)
-            if not len(ids):
-                continue
-            self._keep_rows(
-                trial,
-                entry,
-                _ReleasedRows(ids, f, g, cv, int(arrival.request_id)),
-            )
+            failure = record.retry_failure
+            return EvaluationStatus.CANCELLED if failure is None else failure.status
+        return None
 
     def _keep_rows(self, trial: _Trial, owner: _Plan, rows: _ReleasedRows) -> None:
         """Append one released record's valid rows under fresh candidate IDs.
@@ -2205,22 +2129,14 @@ class _Runtime:
         for candidate_id, archived_id in zip(ledger_ids, archived, strict=True):
             trial.orphan_mapping[(request_id, int(candidate_id))] = int(archived_id)
 
-    def _drain_step(self, trial: _Trial) -> None:
-        """Return the pending arrivals of the step before publishing."""
-        while self._pending_for_step(trial):
-            arrivals = self.ledger.poll(wait=False)
+    def _take_pending(self, trial: _Trial) -> list[_Arrival]:
+        """Incorporate the arrivals the ledger holds but has not returned yet."""
+        taken: list[_Arrival] = []
+        while self.ledger.pending_arrivals():
+            arrivals = self.ledger.deliver_pending()
+            taken.extend(arrivals)
             self._receive(trial, arrivals)
-
-    def _pending_for_step(self, trial: _Trial) -> bool:
-        """Return whether an arrival of one of the step's tickets is pending."""
-        for key in self._step_plans.get(trial.step, ()):
-            entry = self._plans.get(key)
-            if entry is None:
-                continue
-            for ticket in entry.tickets:
-                if self.ledger.pending_arrivals(ticket):
-                    return True
-        return False
+        return taken
 
     # ----------------------------------------------------------- publication
 
@@ -2231,7 +2147,7 @@ class _Runtime:
         closing: str | None = None,
         finish_reason: str | None = None,
     ) -> None:
-        """Build the observation before any release, then publish the step.
+        """Prepare what a publication reports, then commit the step.
 
         Parameters
         ----------
@@ -2246,10 +2162,32 @@ class _Runtime:
             Reason the run finishes with; the run is marked finished after the
             publication and before its events are delivered.
         """
+        publication = self._prepare_publish(
+            trial, closing=closing, finish_reason=finish_reason
+        )
+        self._run_commit(publication)
+        self._dispatch_publication(
+            trial.step, publication.requests or (), publication.plans, True
+        )
+
+    def _prepare_publish(
+        self,
+        trial: _Trial,
+        *,
+        closing: str | None,
+        finish_reason: str | None,
+    ) -> _Publication:
+        """Do the work of a step publication that a rollback can undo."""
+        self._take_pending(trial)
         entry = self._plan_of(trial)
+        cancel, release, orphans = self._publication_targets(
+            trial, refill=False, advance=True, release=False, closing=closing
+        )
+        mark_published = entry is not None
+        if finish_reason is not None:
+            cancel += self._drop_keys(trial, entry, mark_published, cancel)
         if self.failed_trial_results == "budget":
-            self._drain_step(trial)
-            self._keep_released_rows(trial, closing=closing is not None)
+            self._keep_released_rows(trial, orphans)
         gen = self.gen
         if trial.step >= 1:
             gen += trial.generations if entry is None else entry.generations
@@ -2265,58 +2203,282 @@ class _Runtime:
             archive=trial.archive,
             pareto_archive=trial.pareto_archive,
         )
+        requests, plan = self._publication_payloads(trial, entry, cancel)
         self._check_close()
-        if closing == "partial" and entry is not None:
-            self._release(entry)
-            self._check_close()
-        self._release_step_records(trial, closing=closing is not None)
-        self._drain_step(trial)
-        serial = max(self._consumed_serial, self.ledger.delivered_serial)
-        self._check_close()
-        requests, plan = self._publication_payloads(trial, entry)
-        self.ledger.publish(serial, step=trial.step)
-        if entry is not None:
-            entry.published = True
-        self.population = trial.population
-        self.archive = trial.archive
-        self.pareto_archive = trial.pareto_archive
-        if trial.orphan_mapping:
-            mapping = self._orphan_ids.setdefault(trial.step, {})
-            mapping.update(trial.orphan_mapping)
-        self.gen = gen
-        self.decision_count = decisions
-        self.step_index = trial.step + 1
-        self._observation = observation
-        self.hooks.journal = None
-        self._journal = None
-        self._trial = None
-        self._memory.pop(trial.step, None)
-        self._step_plans.pop(trial.step, None)
-        self._prune_plans(trial.step, trial.finished)
-        self._generation_started.discard(trial.step)
-        if finish_reason is not None:
-            self._mark_finished(finish_reason)
-        self._dispatch_publication(
-            trial.step, requests, () if plan is None else (plan,), True
+        return _Publication(
+            kind=_PublicationKind.ADVANCE,
+            trial=trial,
+            entry=entry,
+            observation=observation,
+            requests=requests,
+            plans=() if plan is None else (plan,),
+            cancel=cancel,
+            release=release,
+            orphans=orphans,
+            step=trial.step,
+            gen=gen,
+            decision_count=decisions,
+            step_index=trial.step + 1,
+            stop_reason=None,
+            finish_reason=finish_reason,
         )
 
+    def _prepare_refill(
+        self,
+        trial: _Trial,
+        *,
+        advance: bool,
+        release: bool,
+        finish_reason: str | None,
+    ) -> _Publication:
+        """Do the work of a refilling publication that a rollback can undo."""
+        self._take_pending(trial)
+        entry = self._plan_of(trial)
+        cancel, released, orphans = self._publication_targets(
+            trial, refill=True, advance=advance, release=release, closing=None
+        )
+        mark_published = advance and entry is not None
+        if finish_reason is not None:
+            cancel += self._drop_keys(trial, entry, mark_published, cancel)
+        gen = self.gen
+        decisions = self.decision_count
+        if advance and trial.step >= 1 and entry is not None:
+            gen += entry.generations
+            if entry.plan.requests:
+                decisions += 1
+        elif trial.step >= 1 and entry is None:
+            gen += trial.generations
+        step = trial.step if advance else self.step_index - 1
+        observation = self._observation_for(
+            step=step,
+            gen=gen,
+            fe=self.ledger.charged,
+            decision_count=decisions,
+            population=trial.population,
+            archive=trial.archive,
+            pareto_archive=trial.pareto_archive,
+        )
+        requests, plans = self._refill_payloads(trial)
+        self._check_close()
+        stop_reason = (
+            trial.stop_reason
+            if trial.stop_reason is not None and self._stop_reason is None
+            else None
+        )
+        return _Publication(
+            kind=(_PublicationKind.ADVANCE if advance else _PublicationKind.DELIVER),
+            trial=trial,
+            entry=entry,
+            observation=observation,
+            requests=requests,
+            plans=plans,
+            cancel=cancel,
+            release=released,
+            orphans=orphans,
+            step=step,
+            gen=gen,
+            decision_count=decisions,
+            step_index=trial.step + 1 if advance else self.step_index,
+            stop_reason=stop_reason,
+            finish_reason=finish_reason,
+        )
+
+    def _drop_keys(
+        self,
+        trial: _Trial,
+        entry: _Plan | None,
+        mark_published: bool,
+        cancel: tuple[int, ...],
+    ) -> tuple[int, ...]:
+        """Return plans the closing publication releases after finishing."""
+        return tuple(
+            key
+            for key, plan in self._plans.items()
+            if not plan.published
+            and not plan.ignored
+            and key not in cancel
+            and not (mark_published and plan is entry)
+        )
+
+    def _publication_targets(
+        self,
+        trial: _Trial,
+        *,
+        refill: bool,
+        advance: bool,
+        release: bool,
+        closing: str | None,
+    ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
+        """Return the plans a publication cancels, releases, and marks orphan."""
+        unadopted = tuple(self._unadopted_keys(trial))
+        if refill:
+            closing_refill = (
+                advance
+                or release
+                or (
+                    not self._proposals_allowed()
+                    and trial.plan_key is None
+                    and trial.memory.proposed
+                )
+            )
+            if closing_refill:
+                return unadopted, (), unadopted
+            return (), (), ()
+        if closing is not None:
+            cancel = unadopted
+            if closing == "partial" and trial.plan_key is not None:
+                cancel = (trial.plan_key, *unadopted)
+            return cancel, (), unadopted
+        if self.failed_trial_results == "budget":
+            orphans = tuple(
+                key
+                for key in self._step_plans.get(trial.step, ())
+                if key in trial.orphans
+            )
+            releasing = tuple(
+                key
+                for key in orphans
+                if any(
+                    ticket.state is _TicketState.SUSPENDED
+                    for ticket in self._plans[key].tickets
+                )
+            )
+            return (), releasing, orphans
+        return unadopted, (), unadopted
+
+    def _run_commit(self, publication: _Publication) -> None:
+        """Commit a publication."""
+        self._commit_publication(publication)
+
+    def _commit_publication(self, publication: _Publication) -> None:
+        """Close the trial and apply the effects a publication cannot undo."""
+        self._commit_interrupt = False
+        self._commit_sigint_count = 0
+        self._commit_restore_handler = None
+        try:
+            try:
+                self._install_commit_handler()
+                self.hooks.journal = None
+                self._journal = None
+                self._trial = None
+                try:
+                    for key in publication.orphans:
+                        entry = self._plans.get(key)
+                        if entry is not None:
+                            entry.orphan = True
+                    for key in publication.cancel:
+                        entry = self._plans.get(key)
+                        if entry is not None:
+                            entry.ignored = True
+                    for key in publication.cancel:
+                        entry = self._plans.get(key)
+                        if entry is None:
+                            continue
+                        for ticket in entry.tickets:
+                            self.ledger.cancel(ticket)
+                    for key in publication.release:
+                        entry = self._plans.get(key)
+                        if entry is None:
+                            continue
+                        for ticket in entry.tickets:
+                            self.ledger.release_ticket(ticket)
+                    arrivals = self._take_pending(publication.trial)
+                    if (
+                        publication.requests is not None
+                        and publication.advances
+                        and not self._refilling(publication.trial.step)
+                    ):
+                        released: list[_Arrival] = []
+                        for arrival in arrivals:
+                            if not arrival.final or arrival.record is None:
+                                continue
+                            owner = self._arrival_plan(arrival)
+                            if owner is None or owner.step != publication.trial.step:
+                                continue
+                            released.append(arrival)
+                        released.sort(key=lambda arrival: arrival.serial)
+                        publication.requests += tuple(
+                            _request_payload(arrival) for arrival in released
+                        )
+                    serial = max(self._consumed_serial, self.ledger.delivered_serial)
+                    self.ledger.publish(serial, step=publication.step)
+                    self._apply_publication(publication)
+                    if publication.finish_reason is not None:
+                        self._mark_finished(publication.finish_reason)
+                except BaseException as error:
+                    self._record_fatal(error)
+                    raise
+            finally:
+                self._restore_commit_handler()
+        except BaseException as error:
+            if self._trial is None:
+                self._record_fatal(error)
+            raise
+        if self._commit_interrupt:
+            raise KeyboardInterrupt
+
+    def _apply_publication(self, publication: _Publication) -> None:
+        """Swap in the published state and clean up after the step."""
+        trial = publication.trial
+        self._swap_published(trial)
+        self.gen = publication.gen
+        self.decision_count = publication.decision_count
+        self.step_index = publication.step_index
+        self._observation = publication.observation
+        if publication.stop_reason is not None and self._stop_reason is None:
+            self._stop_reason = publication.stop_reason
+        if publication.advances and publication.entry is not None:
+            publication.entry.published = True
+        if publication.advances or not trial.memory.proposed:
+            self._memory.pop(trial.step, None)
+        if publication.advances:
+            self._step_plans.pop(trial.step, None)
+        self._prune_plans(publication.step, trial.finished)
+        if publication.advances:
+            self._generation_started.discard(trial.step)
+
+    def _install_commit_handler(self) -> None:
+        """Swap the default SIGINT handler for the commit stage when allowed."""
+        if not (
+            threading.current_thread() is threading.main_thread()
+            and signal.getsignal(signal.SIGINT) is signal.default_int_handler
+        ):
+            return
+        self._commit_restore_handler = signal.getsignal(signal.SIGINT)
+        signal.signal(signal.SIGINT, self._on_commit_sigint)
+
+    def _restore_commit_handler(self) -> None:
+        """Restore the saved SIGINT handler once, keeping it until success."""
+        saved = self._commit_restore_handler
+        if saved is None:
+            return
+        signal.signal(signal.SIGINT, saved)
+        self._commit_restore_handler = None
+
+    def _on_commit_sigint(self, signum: int, frame: Any) -> None:
+        """Remember the first interrupt and raise immediately from the second."""
+        self._commit_interrupt = True
+        self._commit_sigint_count += 1
+        if self._commit_sigint_count >= 2:
+            self._restore_commit_handler()
+            raise KeyboardInterrupt
+
     def _publication_payloads(
-        self, trial: _Trial, entry: _Plan | None
-    ) -> tuple[tuple[tuple[Any, ...], ...], tuple[Any, ...] | None]:
+        self,
+        trial: _Trial,
+        entry: _Plan | None,
+        cancel: tuple[int, ...],
+    ) -> tuple[tuple[tuple[Any, ...], ...] | None, tuple[Any, ...] | None]:
         """Return what the events of a publication report about its trial.
 
-        The delivery log is read before the publication retires it.  A request
-        contributes one entry for its final arrival when that arrival belongs
-        to any plan of the step, in delivery order.  A plan contributes one
-        entry when it was delivered final to the strategy and this publication
-        delivered a final arrival of it; a candidates-only plan and step 0
-        contribute none.
+        A request payload is prepared only when a request handler is present
+        now; a plan payload only when a plan handler is present now.  The
+        delivery log is read before the publication retires it.
         """
-        if not (
-            self._has_handlers(PostEvaluationRequestEvent)
-            or self._has_handlers(PostEvaluationEvent)
-        ):
-            return (), None
+        want_requests = self._has_handlers(PostEvaluationRequestEvent)
+        want_plans = self._has_handlers(PostEvaluationEvent)
+        if not want_requests and not want_plans:
+            return None, None
         final: list[_Arrival] = []
         for arrival in self.ledger.rewind():
             if not arrival.final or arrival.record is None:
@@ -2333,6 +2495,7 @@ class _Runtime:
         if (
             trial.step >= 1
             and entry is not None
+            and entry.key not in cancel
             and entry.ticket is not None
             and entry.plan.requests
             and entry.ticket.complete
@@ -2344,17 +2507,12 @@ class _Runtime:
 
     def _refill_payloads(
         self, trial: _Trial
-    ) -> tuple[tuple[tuple[Any, ...], ...], tuple[tuple[Any, ...], ...]]:
-        """Return what the events of a refilling publication report.
-
-        Each plan the trial delivered final contributes, in delivery order, one
-        request entry per final arrival of its records and one plan entry.
-        """
-        if not trial.delivered_plans or not (
-            self._has_handlers(PostEvaluationRequestEvent)
-            or self._has_handlers(PostEvaluationEvent)
-        ):
-            return (), ()
+    ) -> tuple[tuple[tuple[Any, ...], ...] | None, tuple[tuple[Any, ...], ...]]:
+        """Return what the events of a refilling publication report."""
+        want_requests = self._has_handlers(PostEvaluationRequestEvent)
+        want_plans = self._has_handlers(PostEvaluationEvent)
+        if not trial.delivered_plans or not (want_requests or want_plans):
+            return None, ()
         requests: list[tuple[Any, ...]] = []
         plans: list[tuple[Any, ...]] = []
         for key in trial.delivered_plans:
@@ -2431,7 +2589,7 @@ class _Runtime:
     def _rollback(self, trial: _Trial) -> BaseException | None:
         """Undo what the trial changed and return the first restore failure."""
         failures: list[BaseException] = []
-        journal = self._journal
+        journal = trial.journal
         self.hooks.journal = None
         self._journal = None
         if journal is not None:
@@ -2488,11 +2646,9 @@ class _Runtime:
         self._dispatch(RunEndEvent(ctx=self._observation))
 
     def _drop_attempts(self) -> None:
-        """Release and forget every plan and step the run left behind."""
+        """Forget every plan and step the run left behind."""
         for key in list(self._plans):
             entry = self._plans[key]
-            if not entry.published:
-                self._release(entry)
             for ticket in entry.tickets:
                 self._ticket_plans.pop(id(ticket), None)
         self._plans.clear()
@@ -2547,8 +2703,8 @@ class _Runtime:
         self._fatal = error
         raise error
 
-    def _enter_fatal(self, cause: BaseException) -> NoReturn:
-        """Record the fatal state and raise it."""
+    def _record_fatal(self, cause: BaseException) -> EvaluationFatalError:
+        """Record the fatal state of a run and return its error."""
         error = (
             cause
             if isinstance(cause, EvaluationFatalError)
@@ -2558,6 +2714,13 @@ class _Runtime:
         )
         self._settling = None
         self._fatal = error
+        return error
+
+    def _enter_fatal(self, cause: BaseException) -> NoReturn:
+        """Record the fatal state and raise it."""
+        error = self._record_fatal(cause)
+        if error is cause:
+            raise error
         raise error from cause
 
     def _raise_rollback_fatal(
@@ -2699,6 +2862,7 @@ class _Trial:
     allocator: int
     consumed_serial: int
     memory_created: bool = False
+    journal: Any = None
     arrivals: int = 0
     delivered: dict[int, _Cursor] = field(default_factory=dict)
     populations: dict[int, Population] = field(default_factory=dict)
@@ -2713,6 +2877,40 @@ class _Trial:
     generations: int = 0
     delivered_plans: list[int] = field(default_factory=list)
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
+    orphans: set[int] = field(default_factory=set)
+
+
+class _PublicationKind(enum.Enum):
+    """The operation a publication performs."""
+
+    ADVANCE = "advance"
+    DELIVER = "deliver"
+
+
+@dataclass
+class _Publication:
+    """What a publication decided before its irreversible stage."""
+
+    kind: _PublicationKind
+    trial: _Trial
+    entry: _Plan | None
+    observation: Any
+    requests: tuple[tuple[Any, ...], ...] | None
+    plans: tuple[tuple[Any, ...], ...]
+    cancel: tuple[int, ...]
+    release: tuple[int, ...]
+    orphans: tuple[int, ...]
+    step: int
+    gen: int
+    decision_count: int
+    step_index: int
+    stop_reason: str | None
+    finish_reason: str | None
+
+    @property
+    def advances(self) -> bool:
+        """Return whether this publication advances the step."""
+        return self.kind is _PublicationKind.ADVANCE
 
 
 class _CombinedRequestView:
@@ -2775,6 +2973,19 @@ def _plan_view(ticket: _PlanTicket) -> Any:
             _RequestView(record.candidate_ids, record.request_id)
             for record in ticket.requests
         )
+    )
+
+
+def _suspended_record(record: _Request) -> bool:
+    """Return whether a suspended ticket holds a record that is not final."""
+    ticket = record.ticket
+    if ticket is None or ticket.state is not _TicketState.SUSPENDED:
+        return False
+    if record.state is _RequestState.WAITING:
+        return True
+    return (
+        record.state is _RequestState.SETTLED_OPEN
+        and record.pending_retry_rows is not None
     )
 
 
@@ -2856,6 +3067,35 @@ def _first_request_id(entry: _Plan, arrivals: list[_Arrival]) -> int:
     return int(ticket.requests[0].request_id)
 
 
+def _plan_rows(
+    entry: _Plan,
+    arrivals: list[_Arrival],
+    *,
+    final_status: EvaluationStatus | None = None,
+) -> list[_ReleasedRows]:
+    """Return the row sets one plan's arrivals establish."""
+    if entry.promotion:
+        rows = _promotion_rows(entry, arrivals)
+        if rows is None:
+            return []
+        return [_ReleasedRows(*rows, _first_request_id(entry, arrivals))]
+    if entry.replicate:
+        rows = (
+            _replicate_rows(entry, arrivals)
+            if final_status is None
+            else _replicate_rows(entry, arrivals, final_status=final_status)
+        )
+        if rows is None:
+            return []
+        return [_ReleasedRows(*rows, _first_request_id(entry, arrivals))]
+    result: list[_ReleasedRows] = []
+    for arrival in arrivals:
+        rows = _arrival_rows(arrival)
+        if len(rows[0]):
+            result.append(_ReleasedRows(*rows, int(arrival.request_id)))
+    return result
+
+
 def _replicate_rows(
     entry: _Plan,
     arrivals: list[_Arrival],
@@ -2897,7 +3137,7 @@ def _replicate_rows(
     )
 
 
-def _apply_true_rows(owner: Any, rows: tuple[np.ndarray, Any, Any, Any]) -> None:
+def _apply_true_rows(owner: Any, rows: tuple[Any, ...]) -> None:
     """Write one established row set into the matching rows of *owner*."""
     ids = np.asarray(rows[0], dtype=np.int64)
     result = EvaluationResult(
@@ -2913,7 +3153,7 @@ def _write_true_rows(
     owner: Any,
     archive: Archive,
     pareto_archive: ParetoArchive,
-    rows: tuple[np.ndarray, Any, Any, Any],
+    rows: tuple[Any, ...],
 ) -> None:
     """Write true values into the owner rows and append them to the archives."""
     ids = np.asarray(rows[0], dtype=np.int64)

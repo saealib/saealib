@@ -57,7 +57,6 @@ from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
     _effective_declarations,
     _handler_calls,
-    _handler_function,
     _runtime_set_params,
     diagnostic_for,
     settable_parameters,
@@ -226,7 +225,7 @@ class _CommitPoint:
         self.changes: dict[tuple[Any, ...], _Capture] = {}
         self.unchanged: set[tuple[Any, ...]] = set()
         self.copies: list[tuple[Any, dict[str, Any]]] = []
-        self.decided = False
+        self.controller_step: int | None = runtime._controller_step
         self.streams: Any = None
         self.applied: list[Any] = []
         self.settable: dict[type, Any] = {}
@@ -264,7 +263,6 @@ class _CommitPoint:
                 self._take()
                 if runtime._controllers_due():
                     self.phase = _DECIDING
-                    self.decided = True
                     self._decide()
             else:
                 self.entries = list(entries)
@@ -538,10 +536,10 @@ class _CommitPoint:
             try:
                 with _runtime_set_params(component):
                     component.set_params(**values)
-            except BaseException as error:
-                self.failed_source = self._failure_source(component, values, error)
+            except BaseException:
+                self.failed_source = self._failure_source(component, values)
                 self.group_diagnostic = _group_diagnostic(
-                    type(component), named, error, position
+                    type(component), named, values, position
                 )
                 raise
             self._check_close()
@@ -565,23 +563,12 @@ class _CommitPoint:
                 values[entry.name] = entry.value
         return values
 
-    def _failure_source(
-        self, component: Any, values: dict[str, Any], error: BaseException
-    ) -> str | None:
-        """Return the controller that caused a failing ``set_params`` call."""
-        names = _failing_handler_names(type(component), values, error)
-        if names is not None:
-            sources = {
-                entry.source
-                for entry in self.changes.values()
-                if entry.component is component
-                and entry.name in names
-                and entry.name in values
-            }
-            if len(sources) == 1:
-                return sources.pop()
-            if sources:
-                return None
+    def _failure_source(self, component: Any, values: dict[str, Any]) -> str | None:
+        """Return the controller that caused a failing ``set_params`` call.
+
+        The source is the single source of that component's changes, or
+        ``None`` when the failure has more than one candidate.
+        """
         sources = {
             entry.source
             for entry in self.changes.values()
@@ -622,24 +609,18 @@ class _CommitPoint:
                 failures.append(raised)
         if self.mode == _TRIAL:
             runtime._pending = []
-            if self.decided:
-                runtime._controller_step = None
+            runtime._controller_step = self.controller_step
         else:
             del runtime._pending[self.watermark :]
         runtime.hooks.journal = None
         close = runtime._close_requested or runtime._closed
         if failures:
             if close:
-                closed = TrialRollbackError(
-                    "the rollback could not restore every managed value",
-                    trial_error=None,
-                )
+                closed = _rollback_failure()
                 runtime._fatal = closed
                 raise closed from failures[0]
             runtime._raise_rollback_fatal(error, failures[0])
-        if close:
-            raise error
-        if type(error) is ConfigurationError:
+        if not close and type(error) is ConfigurationError:
             diagnostics = tuple(error.diagnostics)
             if self.group_diagnostic is not None:
                 diagnostics += (self.group_diagnostic,)
@@ -881,45 +862,26 @@ def _unchanged(value: Any, previous: Any) -> bool:
     return value.dtype == previous.dtype and bool(value == previous)
 
 
-def _failing_handler_names(
-    component_type: Any, changes: dict[str, Any], error: BaseException
-) -> tuple[str, ...] | None:
-    """Return the names of the handler that raised, when it can be found."""
-    effective = _effective_declarations(component_type)
-    declared: dict[int, tuple[str, ...]] = {}
-    for declared_in, declaration in _handler_calls(component_type, effective, changes):
-        try:
-            function = _handler_function(declared_in, declaration)
-        except ConfigurationError:
-            continue
-        code = getattr(function, "__code__", None)
-        if code is not None:
-            declared[id(code)] = declaration.names
-    if not declared:
-        return None
-    frames: list[Any] = []
-    trace = error.__traceback__
-    while trace is not None:
-        frames.append(trace.tb_frame.f_code)
-        trace = trace.tb_next
-    for code in reversed(frames):
-        names = declared.get(id(code))
-        if names is not None:
-            return names
-    return None
-
-
 def _group_diagnostic(
     component_type: Any,
     named: frozenset[str],
-    error: BaseException,
+    values: dict[str, Any],
     position: Position,
 ) -> Diagnostic | None:
-    """Return the finding of a handler that saw a partial change set."""
-    names = _failing_handler_names(component_type, dict.fromkeys(named), error)
+    """Return the finding of a handler the change set calls with too few names.
+
+    The handlers are selected from the values the call passes; a handler whose
+    names the caller all named is not a finding, even when one of those names
+    is unchanged and therefore not passed.
+    """
+    effective = _effective_declarations(component_type)
+    names: tuple[str, ...] | None = None
+    for _, declaration in _handler_calls(component_type, effective, values):
+        if all(name in named for name in declaration.names):
+            continue
+        names = declaration.names
+        break
     if names is None:
-        return None
-    if all(name in named for name in names):
         return None
     listed = ", ".join(repr(name) for name in names)
     return Diagnostic(
@@ -934,6 +896,14 @@ def _group_diagnostic(
             f"Pass {listed} together in one set_params(...) call, so the handler "
             "sees the combination the caller intends.",
         ),
+    )
+
+
+def _rollback_failure(trial_error: BaseException | None = None) -> TrialRollbackError:
+    """Return the error of a rollback that could not restore a managed value."""
+    return TrialRollbackError(
+        "the rollback could not restore every managed value",
+        trial_error=trial_error,
     )
 
 

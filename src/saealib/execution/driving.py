@@ -1,14 +1,17 @@
-"""The contract between the runtime and a driven optimization node.
+"""The contracts between the runtime, an optimizer, and a strategy.
 
-A driven run has one root component, an :class:`OptimizationStrategy`, and the
-runtime calls it once per step: ``initialize`` for step 0 and ``propose`` for
-every later step, and ``apply_results`` with what the step's evaluations
-returned.  The node keeps its population and archive in the arguments the
-runtime passes, and returns the candidates it wants evaluated together with the
-plan that selects them.
+A driven run has one root component that carries the *optimization* role: the
+runtime calls it once per step with the working population and archive, and
+reads the two values it derives from its strategy (``completion`` and
+``refill``).  The root manages one optimization.  An *optimizer* holds an *initializer*,
+which produces the candidates of step 0, and a *strategy*, which describes one
+generation's flow: ``propose`` and ``apply_results``.  The optimizer and the
+strategy are ordinary components: they are placed in the component tree, get a
+random stream and a position of their own, and a change to one is applied at the
+commit point like a change to any other component.
 
-The values here are plain frozen data: the runtime reads them and the node
-builds them.  They are internal to the runtime and are not exported from the
+The values here are plain frozen data: the runtime reads them and the components
+build them.  They are internal to the runtime and are not exported from the
 package.
 """
 
@@ -16,10 +19,14 @@ from __future__ import annotations
 
 import enum
 import numbers
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from saealib.component.base import Component
+import numpy as np
+
+from saealib.component.base import Component, _suspended_role_context
+from saealib.component.parameters import updates
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -27,157 +34,22 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
+from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ValidationError
 from saealib.execution.ledger import EvaluationPlan
+from saealib.execution.observation import OptimizationState, _StopPredicate
+from saealib.policies.evaluation import FidelityPromotion
 from saealib.population import Population
 
 __all__ = [
+    "Initializer",
     "OptimizationStrategy",
+    "Optimizer",
     "Progress",
     "Proposal",
     "ProposalResults",
     "StepStatus",
-    "StopRequest",
 ]
-
-
-class OptimizationStrategy(Component):
-    """Base of a driven optimization node.
-
-    A subclass implements the three role methods and declares how it consumes
-    results through :attr:`completion`.
-
-    Attributes
-    ----------
-    completion : str
-        ``"complete_batch"`` when the node wants one ``apply_results`` call per
-        plan, ``"partial_allowed"`` when a single-request plan may be delivered
-        as its rows arrive.
-    refill : bool
-        Whether the node lets an issued plan outlive the step that proposed it
-        and receives its results in a later step, so long as the run limits the
-        submitted requests.  A node that leaves it ``False`` waits for its own
-        plan inside the step.
-    """
-
-    completion: Any = "complete_batch"
-    refill: Any = False
-
-    def initialize(
-        self,
-        population: Population,
-        archive: Any,
-        *,
-        progress: Progress,
-        limit: int | None,
-    ) -> Proposal:
-        """Return the first proposal of a run.
-
-        Parameters
-        ----------
-        population : Population
-            Working population of the step.
-        archive : Archive
-            Working archive of the step.
-        progress : Progress
-            Step counters of the run.
-        limit : int or None
-            Rows the step may add to the evaluation budget, or ``None`` when
-            the run has no hard budget.
-        """
-        raise NotImplementedError
-
-    def propose(
-        self,
-        population: Population,
-        archive: Any,
-        *,
-        progress: Progress,
-        limit: int | None,
-    ) -> Proposal:
-        """Return the proposal of one step.
-
-        Parameters
-        ----------
-        population : Population
-            Working population of the step.
-        archive : Archive
-            Working archive of the step.
-        progress : Progress
-            Step counters of the run.
-        limit : int or None
-            Rows the step may add to the evaluation budget, or ``None`` when
-            the run has no hard budget.
-        """
-        raise NotImplementedError
-
-    def apply_results(
-        self,
-        results: ProposalResults,
-        population: Population,
-        archive: Any,
-        *,
-        progress: Progress,
-    ) -> StopRequest | None:
-        """Consume the evaluated proposal of one step.
-
-        Parameters
-        ----------
-        results : ProposalResults
-            The proposal with the true values that arrived.
-        population : Population
-            Working population of the step.
-        archive : Archive
-            Working archive of the step.
-        progress : Progress
-            Step counters of the run.
-
-        Returns
-        -------
-        StopRequest or None
-            A request to finish the run, or ``None`` to continue.
-        """
-        raise NotImplementedError
-
-
-register_role(
-    OptimizationStrategy,
-    Role(
-        name="optimization",
-        methods=(
-            RoleMethod(
-                name="initialize",
-                parameters=(
-                    ParameterSpec("population"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
-                    ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
-                ),
-                returns="the first Proposal of the run",
-            ),
-            RoleMethod(
-                name="propose",
-                parameters=(
-                    ParameterSpec("population"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
-                    ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
-                ),
-                returns="the Proposal of one step",
-            ),
-            RoleMethod(
-                name="apply_results",
-                parameters=(
-                    ParameterSpec("results"),
-                    ParameterSpec("population"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
-                ),
-                returns="a StopRequest or None",
-            ),
-        ),
-    ),
-)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -191,14 +63,14 @@ class Proposal:
     plan : EvaluationPlan
         Evaluation requests of the step, empty when nothing is evaluated.
     predictions : object
-        Value the node returns unchanged with the results.
+        Value the component returns unchanged with the results.
     plan_state : object
-        Portable plan state the node returns unchanged with the results.
+        Portable plan state the component returns unchanged with the results.
     generations : int
-        Generations the step advances the run by.  A node that runs several
-        generations inside one step reports all of them: a strategy that runs
-        ``gen_ctrl`` surrogate generations and one true generation per step
-        returns ``gen_ctrl + 1``.  Step 0 counts nothing.
+        Generations the step advances the run by.  A component that runs
+        several generations inside one step reports all of them: a strategy
+        that runs ``gen_ctrl`` surrogate generations and one true generation
+        per step returns ``gen_ctrl + 1``.  Step 0 counts nothing.
     """
 
     candidates: Population
@@ -228,7 +100,7 @@ class Progress:
     Attributes
     ----------
     step : int
-        Step number; step 0 runs ``initialize``.
+        Step number; step 0 runs the optimizer's ``initialize``.
     fe : int
         Rows the ledger charged when the step's first attempt began.
     decision_count : int
@@ -273,19 +145,6 @@ class ProposalResults:
     final: bool
 
 
-@dataclass(frozen=True, kw_only=True)
-class StopRequest:
-    """A node's request to finish the run after the current step.
-
-    Attributes
-    ----------
-    reason : str
-        Short reason the run records.
-    """
-
-    reason: str = ""
-
-
 class StepStatus(enum.Enum):
     """Outcome of one :meth:`_Runtime.step` call.
 
@@ -302,3 +161,373 @@ class StepStatus(enum.Enum):
     ADVANCED = "advanced"
     WAITING = "waiting"
     FINISHED = "finished"
+
+
+class OptimizationStrategy(Component):
+    """One generation's flow of a driven run.
+
+    A subclass writes ``propose`` and ``apply_results`` and declares how it
+    consumes results through :attr:`completion` and whether it can let a plan
+    outlive its step through :attr:`supports_async_refill`.
+
+    Attributes
+    ----------
+    completion : str
+        ``"complete_batch"`` when the strategy wants one ``apply_results`` call
+        per plan, ``"partial_allowed"`` when a single-request plan may be
+        delivered as its rows arrive.
+    supports_async_refill : bool
+        Whether the strategy lets an issued plan outlive the step that proposed
+        it and receives its results in a later step.  A run refills only when
+        this is true and it limits the submitted requests; a strategy that
+        leaves it ``False`` waits for its own plan inside the step.
+    """
+
+    completion: Any = "complete_batch"
+    supports_async_refill: Any = False
+
+    def propose(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Progress,
+        limit: int | None,
+    ) -> Proposal:
+        """Return the proposal of one step.
+
+        Parameters
+        ----------
+        population : Population
+            Working population of the step.
+        archive : Archive
+            Working archive of the step.
+        progress : Progress
+            Step counters of the run.
+        limit : int or None
+            Rows the step may add to the evaluation budget, or ``None`` when
+            the run has no hard budget.
+        """
+        raise NotImplementedError
+
+    def apply_results(
+        self,
+        results: ProposalResults,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Progress,
+    ) -> None:
+        """Consume the evaluated proposal of one step.
+
+        Parameters
+        ----------
+        results : ProposalResults
+            The proposal with the true values that arrived.
+        population : Population
+            Working population of the step.
+        archive : Archive
+            Working archive of the step.
+        progress : Progress
+            Step counters of the run.
+        """
+        raise NotImplementedError
+
+
+register_role(
+    OptimizationStrategy,
+    Role(
+        name="strategy",
+        methods=(
+            RoleMethod(
+                name="propose",
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec("archive"),
+                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="the Proposal of one step",
+            ),
+            RoleMethod(
+                name="apply_results",
+                parameters=(
+                    ParameterSpec("results"),
+                    ParameterSpec("population"),
+                    ParameterSpec("archive"),
+                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="nothing",
+            ),
+        ),
+    ),
+)
+
+
+class Initializer(Component):
+    """The candidates of step 0 of a driven run.
+
+    An initializer produces candidate rows only: it evaluates nothing and
+    charges nothing, and the optimizer decides what the run evaluates.
+    """
+
+    def initial_candidates(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Progress,
+        limit: int | None,
+    ) -> Population:
+        """Return the candidate rows the run starts from.
+
+        Parameters
+        ----------
+        population : Population
+            Working population of the step.
+        archive : Archive
+            Working archive of the step.
+        progress : Progress
+            Step counters of the run.
+        limit : int or None
+            Rows the step may add to the evaluation budget, or ``None`` when
+            the run has no hard budget.
+        """
+        raise NotImplementedError
+
+
+register_role(
+    Initializer,
+    Role(
+        name="initialization",
+        methods=(
+            RoleMethod(
+                name="initial_candidates",
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec("archive"),
+                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="the candidate rows of step 0",
+            ),
+        ),
+    ),
+)
+
+
+class Optimizer(Component):
+    """One optimization, managed: the root of a driven run.
+
+    The optimizer holds the initializer that produces the candidates of step 0,
+    the strategy that describes one generation's flow, and the condition the run
+    stops on.  A subclass may replace any of them, or override the four role
+    methods.
+
+    Parameters
+    ----------
+    strategy : OptimizationStrategy
+        Component that describes one generation's flow.
+    initializer : Initializer or None, optional
+        Component that produces the candidates of step 0.  ``None`` starts the
+        run from the population it is given, with nothing to evaluate.
+    termination : TerminationCondition, Termination, callable, or None, optional
+        Condition the run stops on, evaluated once per published observation
+        while the run may still propose.  ``None`` never stops the run.  A
+        change applied at a commit point takes effect from the next observation
+        the run consults, and an unusable value is refused where it is set.
+
+    Attributes
+    ----------
+    completion : str
+        How the run delivers results, read from the strategy.
+    refill : bool
+        Whether the strategy lets a plan outlive its step, read from the
+        strategy; the runtime combines it with its own pending limit.
+    promotion_planner : bool
+        Whether the configuration the optimizer's proposals are built from holds
+        a promotion planner, read from the strategy subtree; the runtime refuses
+        it only for a run that refills.
+
+    Notes
+    -----
+    Step 0 asks the initializer for candidates and evaluates the ones that do
+    not carry an objective value yet in one request.  A candidate that already
+    carries one stays in the proposal uncharged and outside the plan.
+    """
+
+    def __init__(
+        self,
+        strategy: OptimizationStrategy,
+        initializer: Initializer | None = None,
+        termination: Any = None,
+    ) -> None:
+        self.strategy = strategy
+        self.initializer = initializer
+        self.stop_predicate = _StopPredicate(termination)
+        self.termination = termination
+
+    @property
+    def completion(self) -> Any:
+        """Return how the run delivers results, as the strategy declares it."""
+        return self.strategy.completion
+
+    @property
+    def refill(self) -> bool:
+        """Return whether the strategy lets a plan outlive its step."""
+        return bool(self.strategy.supports_async_refill)
+
+    @property
+    def promotion_planner(self) -> bool:
+        """Return whether the proposals are built from a promotion planner."""
+        return _promotion_planner(self.strategy)
+
+    @updates("termination")
+    def _change_termination(self, termination: Any) -> None:
+        """Validate and take one new stop condition."""
+        self.stop_predicate = _StopPredicate(termination)
+        self.termination = termination
+
+    def initialize(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Progress,
+        limit: int | None,
+    ) -> Proposal:
+        """Return the step-0 proposal of the initializer's candidates."""
+        candidates = (
+            population.empty_like()
+            if self.initializer is None
+            else self.initializer.initial_candidates(
+                population, archive, progress=progress, limit=limit
+            )
+        )
+        ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
+        values = np.asarray(candidates.get_array("f")[: len(candidates)])
+        unstored = np.isnan(values).any(axis=tuple(range(1, values.ndim)))
+        plan = EvaluationPlan.of(ids[unstored]) if unstored.any() else EvaluationPlan()
+        return Proposal(candidates=candidates, plan=plan)
+
+    def propose(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Progress,
+        limit: int | None,
+    ) -> Proposal:
+        """Return the strategy's proposal of one step."""
+        return self.strategy.propose(
+            population, archive, progress=progress, limit=limit
+        )
+
+    def apply_results(
+        self,
+        results: ProposalResults,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Progress,
+    ) -> None:
+        """Hand the strategy the results of its proposal."""
+        self.strategy.apply_results(results, population, archive, progress=progress)
+
+    def should_stop(self, observation: OptimizationState) -> bool:
+        """Return whether the termination condition holds on the observation.
+
+        The condition runs with the role context suspended, so a write it makes
+        reaches the commit point like any other external write.
+        """
+        with _suspended_role_context():
+            return self.stop_predicate.holds(observation)
+
+
+OPTIMIZATION_ROLE = Role(
+    name="optimization",
+    methods=(
+        RoleMethod(
+            name="initialize",
+            parameters=(
+                ParameterSpec("population"),
+                ParameterSpec("archive"),
+                ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
+            ),
+            returns="the first Proposal of the run",
+        ),
+        RoleMethod(
+            name="propose",
+            parameters=(
+                ParameterSpec("population"),
+                ParameterSpec("archive"),
+                ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
+            ),
+            returns="the Proposal of one step",
+        ),
+        RoleMethod(
+            name="apply_results",
+            parameters=(
+                ParameterSpec("results"),
+                ParameterSpec("population"),
+                ParameterSpec("archive"),
+                ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+            ),
+            returns="nothing",
+        ),
+        RoleMethod(
+            name="should_stop",
+            parameters=(ParameterSpec("observation"),),
+            returns="whether the run finishes before its next step",
+        ),
+    ),
+)
+
+
+register_role(Optimizer, OPTIMIZATION_ROLE)
+
+
+def _promotion_planner(root: Any) -> bool:
+    """Return whether the configuration below ``root`` holds a promotion planner.
+
+    The walk covers the object fields of the components the proposals are built
+    from, so a planner a stop condition happens to hold is not a refusal.
+    """
+    seen: set[int] = set()
+    queue: list[Any] = [root]
+    while queue and len(seen) <= 10_000:
+        value = queue.pop()
+        if id(value) in seen:
+            continue
+        seen.add(id(value))
+        if isinstance(value, FidelityPromotion):
+            if getattr(value, "next_fidelity", None) is not None:
+                return True
+            continue
+        if isinstance(
+            value,
+            (np.ndarray, str, bytes, int, float, complex, bool, type(None)),
+        ):
+            continue
+        if isinstance(value, Mapping):
+            queue.extend(value.values())
+            continue
+        if isinstance(value, (list, tuple, set, frozenset)):
+            queue.extend(value)
+            continue
+        dictionary, _ = _instance_dictionary(value)
+        if dictionary:
+            queue.extend(dictionary.values())
+        queue.extend(_slot_values(value).values())
+        if not isinstance(value, type):
+            for klass in type(value).__mro__:
+                if klass is object:
+                    continue
+                for attribute in getattr(klass, "__dict__", {}).values():
+                    if isinstance(attribute, FidelityPromotion) and (
+                        getattr(attribute, "next_fidelity", None) is not None
+                    ):
+                        return True
+    return False

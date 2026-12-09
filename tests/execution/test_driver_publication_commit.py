@@ -446,7 +446,7 @@ def test_a_suspended_settled_retry_closes_when_the_evaluator_refuses() -> None:
                 break
         record = runtime.ledger._records[0]
         assert record.state.name == "SETTLED_OPEN"
-        assert record.pending_retry_rows is not None
+        assert not record.final_produced
         node.fail_apply_on.clear()
         assert _settle(runtime) is StepStatus.ADVANCED
         assert record.closing_reason is not None
@@ -489,7 +489,7 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
         ticket = SimpleNamespace(state=_TicketState.SUSPENDED)
         record = SimpleNamespace(
             state=_RequestState.SETTLED_OPEN,
-            pending_retry_rows=np.asarray([0], dtype=np.int64),
+            final_produced=False,
             retry_failure=None,
             ticket=ticket,
         )
@@ -498,7 +498,6 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
         record.retry_failure = SimpleNamespace(status=EvaluationStatus.FAILED)
         assert runtime._projected_final_status(entry) is EvaluationStatus.FAILED
         record.state = _RequestState.WAITING
-        record.pending_retry_rows = None
         assert runtime._projected_final_status(entry) is EvaluationStatus.FAILED
         ticket.state = _TicketState.OPEN
         assert runtime._projected_final_status(entry) is None
@@ -1788,6 +1787,66 @@ def test_a_submit_interrupt_keeps_the_handles_the_wave_started() -> None:
     assert [
         (record.state.value, record.handle is not None) for record in ledger._records
     ] == [("live", True), ("unknown", False), ("closed", False)]
+
+
+def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() -> None:
+    error = KeyboardInterrupt("submit interrupted")
+
+    class InterruptSecondSubmit(ScriptedEvaluator):
+        def submit(self, request: Any, problem: Any) -> Any:
+            if int(request.request_id) == 2:
+                raise error
+            return super().submit(request, problem)
+
+    def plan(node: Any, offspring: Any) -> Any:
+        first, second, third = offspring.get_array("id")[:3]
+        return _ids([first], [second], [third])
+
+    evaluator = InterruptSecondSubmit()
+    runtime = _make(
+        Strategy(n=3, plan_factory=plan, vary=True),
+        evaluator,
+        failed_trial_results="budget",
+        max_pending=3,
+    )
+    events: list[tuple[int, str, list[int]]] = []
+    runtime.callbacks.register(
+        PostEvaluationRequestEvent,
+        lambda event: events.append(
+            (int(event.request_id), event.status.value, event.candidate_ids.tolist())
+        ),
+    )
+    try:
+        caught: BaseException | None = None
+        try:
+            runtime.step()
+        except BaseException as raised:
+            caught = raised
+        assert caught is error
+        assert getattr(caught, "ticket", None) is not None
+        assert [len(entry.records) for entry in runtime.plans] == [3]
+
+        assert _settle(runtime) is StepStatus.ADVANCED
+
+        assert [(ident, status) for ident, status, _ in events] == [
+            (2, "failed"),
+            (3, "cancelled"),
+            (1, "completed"),
+            (4, "completed"),
+            (5, "completed"),
+            (6, "completed"),
+        ]
+        assert [rows for _, _, rows in events] == [[], [], [0], [0], [1], [2]]
+        assert [int(request.request_id) for request in evaluator.submitted] == [
+            1,
+            4,
+            5,
+            6,
+        ]
+        assert runtime.ledger.charged == 5
+        assert _rows(runtime.archive)["id"] == [0, 1, 2, 3]
+    finally:
+        runtime.close()
 
 
 def test_an_interrupt_while_installing_the_handler_keeps_the_in_progress_failure(

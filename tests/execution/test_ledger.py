@@ -33,6 +33,7 @@ from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _EvaluationLedger,
+    _RetryFailure,
     _TicketState,
 )
 from saealib.population.genome import DenseVectorBatch
@@ -1199,7 +1200,7 @@ def test_a_settled_open_request_with_a_pending_retry_emits_a_final_on_timeout() 
     assert [arrival.final for arrival in ledger.poll()] == [False]
     request = ticket.requests[0]
     assert request.state.value == "settled-open"
-    assert request.pending_retry_rows is not None
+    assert not request.final_produced
     request.handle._submitted_at -= 2.0
 
     arrivals = ledger.poll()
@@ -1303,7 +1304,7 @@ def test_cancelling_a_settled_open_request_with_a_pending_retry_emits_a_final() 
         ledger.poll()
     assert [arrival.final for arrival in ledger.poll()] == [False]
     request = ticket.requests[0]
-    assert request.pending_retry_rows is not None
+    assert not request.final_produced
 
     ledger.cancel(ticket)
 
@@ -1726,13 +1727,14 @@ def test_publishing_a_later_step_retires_every_step_below_it() -> None:
     ledger = _ledger(SerialEvaluator())
 
     ledger.publish(0, step=5)
-    assert sorted(ledger._retired_steps) == [0, 1, 2, 3, 4, 5]
     with pytest.raises(ValidationError):
         ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=2)
 
     ledger.publish(0, step=2)
     ledger.publish(0, step=7)
-    assert sorted(ledger._retired_steps) == [0, 1, 2, 3, 4, 5, 6, 7]
+    for step in (0, 5, 6, 7):
+        with pytest.raises(ValidationError):
+            ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=step)
 
 
 def test_a_cancelled_ticket_submits_nothing_more() -> None:
@@ -1830,7 +1832,6 @@ def test_the_exported_retirement_watermark_survives_the_sweep() -> None:
     evaluator.available = 1
     arrivals = ledger.poll()
     ledger.publish(arrivals[-1].serial, step=5)
-    assert ledger._published_steps == set()
 
     state = ledger.export_state()
     restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
@@ -2977,7 +2978,7 @@ def test_cancelling_a_refused_retry_wait_closes_it_and_never_resubmits() -> None
     assert [arrival.final for arrival in ledger.poll()] == [False]
     record = ticket.requests[0]
     assert record.state.value == "settled-open"
-    assert record.pending_retry_rows is not None
+    assert not record.final_produced
     charged = ledger.charged
 
     ledger.cancel(ticket)
@@ -3113,44 +3114,188 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
         assert (copy.closing_reason is None) == (original.closing_reason is None)
 
 
-def test_a_version_three_checkpoint_loads_and_reattaches() -> None:
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1)
-    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+def _version_three_image(ledger: _EvaluationLedger) -> dict[str, Any]:
+    """Return *ledger*'s state in the version 3 field format."""
     state = ledger.export_state()
     state["version"] = 3
     state.pop("waiting", None)
+    mark = state["counters"].pop("published_mark")
+    state["published_steps"] = list(range(mark + 1))
     for ticket in state["tickets"]:
         value = ticket.pop("state")
         ticket["released"] = value in {"released", "cancelled"}
         ticket["cancelled"] = value == "cancelled"
     for record in state["records"]:
         record.pop("closing_reason", None)
-        record.pop("retry_failure", None)
         record.pop("has_handle", None)
+        record.pop("retry_failure")
+        applied = {int(value) for value in record["applied_ids"]}
+        if record["state"] == "settled-open" and not record["final_produced"]:
+            record["pending_retry_rows"] = np.asarray(
+                [int(value) for value in record["rows"] if int(value) not in applied],
+                dtype=np.int64,
+            )
+        else:
+            record["pending_retry_rows"] = None
+    return state
 
-    evaluator.steps[1] = [("complete", 0)]
-    evaluator.steps[2] = [("complete", 0)]
-    evaluator.available = 5
-    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
 
-    assert restored._records[0].handle is not None
-    for _ in range(4):
-        restored.poll()
+def _ledger_with_a_published_retry() -> tuple[_EvaluationLedger, _ScriptedEvaluator]:
+    """Return a ledger that published step 0 and owes a retry at step 1."""
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, max_pending=1, retry_limit=1)
+    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    evaluator.available = 1
+    ledger.publish(ledger.poll()[0].serial, step=0)
+    ledger.issue(_ids([2, 3]), _Candidates([2, 3]), owner=_owner(), step=1)
+    evaluator.steps[2] = [("fail_rows", 1)]
+    evaluator.ack_failures[2] = 1
+    evaluator.available = 1
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    assert [arrival.final for arrival in ledger.poll()] == [False]
+    return ledger, evaluator
+
+
+def test_a_version_three_checkpoint_keeps_its_published_mark_and_pending_retry() -> (
+    None
+):
+    ledger, _ = _ledger_with_a_published_retry()
+    record = ledger._tickets[-1].requests[0]
+    assert record.state.value == "settled-open"
+    assert not record.final_produced
+    assert record.closing_reason is None
+
+    state = _version_three_image(ledger)
+    saved = next(item for item in state["records"] if item["state"] == "settled-open")
+    assert saved["pending_retry_rows"].tolist() == [3]
+
+    restored = _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
+    assert restored._published_mark == 0
+    with pytest.raises(ValidationError, match="already published"):
+        restored.issue(_ids([4]), _Candidates([4]), owner=_owner(), step=0)
+    restored_ticket = restored._tickets[-1]
+    restored_record = restored_ticket.requests[0]
+    assert restored_record.state.value == "settled-open"
+    assert not restored_record.final_produced
+    assert restored_record.handle is not None
+
+    restored.cancel(restored_ticket)
+    closing = next(arrival for arrival in restored.poll() if arrival.final)
+    assert closing.block_status is EvaluationStatus.CANCELLED
+    assert closing.candidate_ids.tolist() == [3]
+    assert closing.block_ids.tolist() == [2]
+    assert closing.size == 0
+    assert closing.rows_charged is True
     assert restored.outstanding() == 0
-    assert len(evaluator.submitted) >= 2
+
+
+def test_a_version_three_record_without_its_retry_rows_is_refused() -> None:
+    ledger, _ = _ledger_with_a_published_retry()
+    state = _version_three_image(ledger)
+    saved = next(item for item in state["records"] if item["state"] == "settled-open")
+    saved.pop("pending_retry_rows")
+
+    with pytest.raises(CheckpointError, match="missing pending_retry_rows"):
+        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
+
+def test_a_version_three_record_that_owns_a_retry_cannot_declare_none() -> None:
+    ledger, _ = _ledger_with_a_published_retry()
+    state = _version_three_image(ledger)
+    saved = next(item for item in state["records"] if item["state"] == "settled-open")
+    saved["pending_retry_rows"] = None
+
+    with pytest.raises(CheckpointError, match="retry rows do not match"):
+        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
+
+def test_a_version_four_record_carries_no_version_three_retry_rows() -> None:
+    ledger, _ = _ledger_with_a_published_retry()
+    state = ledger.export_state()
+    saved = next(item for item in state["records"] if item["state"] == "settled-open")
+    saved["pending_retry_rows"] = np.asarray([3], dtype=np.int64)
+
+    with pytest.raises(CheckpointError, match="a version 4 record carries no"):
+        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
+
+def test_a_version_four_state_does_not_fall_back_to_the_version_three_mark() -> None:
+    ledger, _ = _ledger_with_a_published_retry()
+    state = ledger.export_state()
+    state["counters"]["published_mark"] = None
+    state["published_steps"] = [31]
+
+    with pytest.raises(CheckpointError, match="a version 4 state carries no"):
+        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
+
+def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=0)
+    ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator.available = 1
+    evaluator.ack_failures[1] = 1
+    evaluator.steps[1] = [("fail_rows", 1)]
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    assert [arrival.final for arrival in ledger.poll()] == [True]
+    state = ledger.export_state()
+    record = state["records"][0]
+    assert record["final_produced"] and record["final_delivered"]
+    assert any(item["final"] for item in state["log"])
+    record["final_produced"] = False
+
+    with pytest.raises(CheckpointError, match="final arrival does not match"):
+        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+
+
+def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() -> None:
+    evaluator = _ScriptedEvaluator()
+    evaluator.cancellation = False
+    evaluator.detachment = False
+    ledger = _ledger(evaluator, max_pending=1)
+    ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    evaluator.ack_failures[1] = 1
+    evaluator.available = 2
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    delivered = ledger.poll()
+    ledger.publish(delivered[0].serial, step=0)
+
+    state = ledger.export_state()
+    assert state["log"] == []
+    finished = next(item for item in state["records"] if item["has_handle"])
+    assert finished["final_produced"] and finished["final_delivered"]
 
     restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+    restored_ticket = restored._tickets[0]
+    restored.cancel(restored_ticket)
 
-    assert all(
-        ticket.state is not _TicketState.SUSPENDED for ticket in restored._tickets
+    assert [
+        int(arrival.request_id) for arrival in restored.poll() if arrival.final
+    ] == [int(restored._records[1].request_id)]
+    assert restored_ticket.settled
+    assert restored.outstanding() == 0
+
+
+def test_a_budget_refusal_reports_its_own_reason_over_a_stored_failure() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator, retry_limit=1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    record = ticket.requests[0]
+    record.retry_failure = _RetryFailure(
+        attempt=0,
+        status=EvaluationStatus.FAILED,
+        error=EvaluationErrorInfo("Boom", "the earlier attempt failed"),
     )
-    assert all(
-        not record.closing_reason is not None and record.retry_failure is None
-        for record in restored._records
-    )
-    assert [int(request.request_id) for request in restored._waiting] == [
-        int(request.request_id)
-        for request in ledger._records
-        if request.state.value == "waiting"
-    ]
+
+    ledger._refuse_budget(record)
+
+    closing = ledger.poll()[0]
+    assert closing.block_status is EvaluationStatus.CANCELLED
+    assert closing.error is not None
+    assert closing.error.error_type == "BudgetExhausted"
+    assert closing.rows_charged is False
+    assert record.retry_failure is None

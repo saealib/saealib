@@ -2971,10 +2971,7 @@ def _suspended_record(record: _Request) -> bool:
         return False
     if record.state is _RequestState.WAITING:
         return True
-    return (
-        record.state is _RequestState.SETTLED_OPEN
-        and record.pending_retry_rows is not None
-    )
+    return record.state is _RequestState.SETTLED_OPEN and not record.final_produced
 
 
 def _arrival_update(arrival: _Arrival) -> EvaluationUpdate:

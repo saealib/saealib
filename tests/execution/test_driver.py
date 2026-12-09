@@ -6080,7 +6080,7 @@ def test_a_failing_observation_build_leaves_the_attempt_adoptable(
         assert raised.value is build_failure
         assert runtime.step_index == 0
         assert runtime.open_step is None
-        assert 0 not in runtime.ledger._published_steps
+        assert runtime.ledger._published_mark < 0
         assert first_ticket.state is not _TicketState.CANCELLED
         assert evaluator.cancelled == []
         assert len(runtime.archive) == 0
@@ -6171,7 +6171,7 @@ def test_a_close_during_observation_work_is_honoured_before_publishing(
         assert runtime.closed
         assert runtime.step_index == 0
         assert len(runtime.archive) == 0
-        assert 0 not in runtime.ledger._published_steps
+        assert runtime.ledger._published_mark < 0
         second = _make(runtime.root)
         second.close()
     finally:

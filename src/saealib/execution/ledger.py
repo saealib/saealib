@@ -59,33 +59,9 @@ _TERMINAL_STATUSES = frozenset(
     }
 )
 
-_STATUS_TRANSITIONS = {
-    EvaluationStatus.PENDING: frozenset(
-        {
-            EvaluationStatus.RUNNING,
-            EvaluationStatus.PARTIAL,
-            EvaluationStatus.COMPLETED,
-            EvaluationStatus.FAILED,
-            EvaluationStatus.CANCELLED,
-        }
-    ),
-    EvaluationStatus.RUNNING: frozenset(
-        {
-            EvaluationStatus.PARTIAL,
-            EvaluationStatus.COMPLETED,
-            EvaluationStatus.FAILED,
-            EvaluationStatus.CANCELLED,
-        }
-    ),
-    EvaluationStatus.PARTIAL: frozenset(
-        {
-            EvaluationStatus.PARTIAL,
-            EvaluationStatus.COMPLETED,
-            EvaluationStatus.FAILED,
-            EvaluationStatus.CANCELLED,
-        }
-    ),
-}
+_ACCEPTED_STATUSES = _TERMINAL_STATUSES | frozenset(
+    {EvaluationStatus.RUNNING, EvaluationStatus.PARTIAL}
+)
 
 
 class _RequestState(enum.Enum):
@@ -119,6 +95,19 @@ class _ClosingReason(enum.Enum):
     SUBMISSION_FAILED = "submission-failed"
     TIMEOUT = "timeout"
 
+
+_TICKET_STATES_BY_FLAG = {
+    "cancelled": _TicketState.CANCELLED,
+    "released": _TicketState.RELEASED,
+    "suspended": _TicketState.SUSPENDED,
+}
+
+_EARLIER_ATTEMPT_REASONS = frozenset(
+    {
+        _ClosingReason.CANCELLED_SUBMITTED,
+        _ClosingReason.TIMEOUT,
+    }
+)
 
 _SUBMITTED_REASONS = frozenset(
     {
@@ -280,13 +269,17 @@ def _genome_codec(problem: Any) -> Any:
 
 
 def _genome_digest(genomes: GenomeBatch, codec: Any) -> str | None:
-    """Return the digest of the codec's encoded genomes, or None."""
+    """Return the digest of the codec's encoded genomes, or None.
+
+    ``None`` means the codec does not know these genomes, so the batch has no
+    logical identity to deduplicate on.
+    """
     if codec is None:
         return None
     try:
         payload = codec.encode(genomes)
         encoded = _encode(payload, where="genome payload", error=ValidationError)
-    except Exception:
+    except ValidationError:
         return None
     return _digest(encoded)
 
@@ -299,8 +292,8 @@ def _encode_genomes(genomes: GenomeBatch, codec: Any) -> Any:
         )
     try:
         payload = codec.encode(genomes)
-    except Exception as exc:
-        _checkpoint_error(f"missing_genome_codec: {exc}", exc)
+    except ValidationError as exc:
+        _checkpoint_error(f"the genome codec cannot encode the batch: {exc}", exc)
     return _portable_copy(payload, where="genome payload", error=CheckpointError)
 
 
@@ -675,7 +668,6 @@ class _Request:
     applied_digests: dict[int, str] = field(default_factory=dict)
     handle: EvaluationHandle | None = None
     last_status: EvaluationStatus = EvaluationStatus.PENDING
-    pending_retry_rows: np.ndarray | None = None
     final_produced: bool = False
     final_delivered: bool = False
     next_sequence: int = 0
@@ -877,9 +869,7 @@ class _EvaluationLedger:
         self._delivered_serial = 0
         self._published_serial = 0
         self._plan_serials: dict[tuple[int, str], int] = {}
-        self._published_steps: set[int] = set()
         self._published_mark = -1
-        self._retired_steps: set[int] = set()
         self._records: list[_Request] = []
         self._by_identity: dict[str, list[_Request]] = {}
         self._waiting: list[_Request] = []
@@ -1092,7 +1082,7 @@ class _EvaluationLedger:
         step = int(step)
         if step < 0:
             raise ValidationError("step must be a non-negative integer")
-        if step in self._retired_steps:
+        if step <= self._published_mark:
             raise ValidationError("the step is already published")
         if hold is not None:
             if not isinstance(hold, _BudgetHold) or hold.hold_id not in self._holds:
@@ -1279,9 +1269,9 @@ class _EvaluationLedger:
                 self._close_waiting(request)
                 continue
             if request.state is _RequestState.SETTLED_OPEN:
-                retry = request.pending_retry_rows is not None
+                retry = not request.final_produced
                 if retry:
-                    self._stop_retry(request)
+                    self._close_record(request, _ClosingReason.CANCELLED_SUBMITTED)
                 if walk.attempt(self, request):
                     if not retry:
                         request.state = _RequestState.CLOSED
@@ -1290,13 +1280,7 @@ class _EvaluationLedger:
             if request.state is not _RequestState.LIVE:
                 continue
             if walk.attempt(self, request):
-                request.state = _RequestState.UNKNOWN
-                request.retry_failure = None
-                self._release_request(request)
-                self._apply_arrival(
-                    request,
-                    self._closing_arrival(request, _ClosingReason.CANCELLED_SUBMITTED),
-                )
+                self._close_record(request, _ClosingReason.CANCELLED_SUBMITTED)
         if owner and walk.failure is not None:
             raise walk.failure
 
@@ -1306,11 +1290,8 @@ class _EvaluationLedger:
             return
         if request.state is _RequestState.WAITING:
             self._close_waiting(request)
-        elif (
-            request.state is _RequestState.SETTLED_OPEN
-            and request.pending_retry_rows is not None
-        ):
-            self._stop_retry(request)
+        elif request.state is _RequestState.SETTLED_OPEN and not request.final_produced:
+            self._close_record(request, _ClosingReason.CANCELLED_SUBMITTED)
 
     def release_ticket(self, ticket: _PlanTicket) -> None:
         """Release a ticket, closing and returning each record in order."""
@@ -1355,38 +1336,43 @@ class _EvaluationLedger:
         """Return the serial of the last arrival the ledger delivered."""
         return self._delivered_serial
 
-    def _close_waiting(self, request: _Request) -> None:
-        """Close one waiting record, keeping a stored failure when it has one."""
-        if request.retry_failure is not None:
-            self._close_stored_failure(request)
-        else:
-            self._cancel_waiting(request)
+    def _close_record(
+        self,
+        request: _Request,
+        reason: _ClosingReason,
+        *,
+        error: EvaluationErrorInfo | None = None,
+    ) -> None:
+        """Close one record with the values its stored failure holds.
 
-    def _close_stored_failure(self, request: _Request) -> None:
-        """Close a waiting record with the values of its failed attempt."""
-        if request.retry_failure is None:
-            self._cancel_waiting(request)
-            return
+        A record the ledger closes has no further physical attempt: it stops
+        waiting or reserving, keeps the rows it already applied, and receives
+        the final arrival *reason* produces.  A closing reason of an attempt
+        that reached the evaluator leaves the record ``UNKNOWN``, because the
+        evaluator's state is unknown; any other closes it.
+        """
         self._return_drawn(request)
         self._discard_waiting(request)
-        request.state = _RequestState.UNKNOWN
         self._release_request(request)
+        request.state = (
+            _RequestState.UNKNOWN
+            if reason in _SUBMITTED_REASONS
+            else _RequestState.CLOSED
+        )
         self._apply_arrival(
-            request,
-            self._closing_arrival(request, _ClosingReason.CANCELLED_SUBMITTED),
+            request, self._closing_arrival(request, reason, error=error)
         )
         request.retry_failure = None
 
-    def _stop_retry(self, request: _Request) -> None:
-        """End a settled record whose physical retry must not run."""
-        request.state = _RequestState.UNKNOWN
-        request.pending_retry_rows = None
-        self._release_request(request)
-        self._apply_arrival(
-            request,
-            self._closing_arrival(request, _ClosingReason.CANCELLED_SUBMITTED),
+    def _close_waiting(self, request: _Request) -> None:
+        """Close one waiting record, keeping a stored failure when it has one."""
+        stored = request.retry_failure is not None
+        reason = (
+            _ClosingReason.CANCELLED_SUBMITTED
+            if stored
+            else _ClosingReason.CANCELLED_WAITING
         )
-        request.retry_failure = None
+        self._close_record(request, reason)
 
     def _remaining_rows(self, request: _Request) -> np.ndarray:
         """Return the rows of *request* without an applied value."""
@@ -1397,17 +1383,6 @@ class _EvaluationLedger:
                 if int(candidate_id) not in request.applied_ids
             ],
             dtype=np.int64,
-        )
-
-    def _cancel_waiting(self, request: _Request) -> None:
-        """Close one waiting request uncharged as cancelled."""
-        self._return_drawn(request)
-        self._discard_waiting(request)
-        request.retry_failure = None
-        request.state = _RequestState.CLOSED
-        self._apply_arrival(
-            request,
-            self._closing_arrival(request, _ClosingReason.CANCELLED_WAITING),
         )
 
     def publish(self, serial: int, *, step: int) -> None:
@@ -1426,11 +1401,7 @@ class _EvaluationLedger:
         if serial > self._delivered_serial:
             raise ValidationError("serial must not exceed the delivered serial")
         self._published_serial = max(self._published_serial, serial)
-        if step > self._published_mark:
-            published = range(self._published_mark + 1, step + 1)
-            self._published_steps.update(published)
-            self._retired_steps.update(published)
-            self._published_mark = step
+        self._published_mark = max(self._published_mark, step)
         self._log = [
             arrival for arrival in self._log if arrival.serial > self._published_serial
         ]
@@ -1456,7 +1427,7 @@ class _EvaluationLedger:
             request
             for request in records
             if not request.dropped
-            and request.step not in self._published_steps
+            and request.step > self._published_mark
             and not (request.ticket is not None and request.ticket.closed)
         ]
 
@@ -1504,7 +1475,6 @@ class _EvaluationLedger:
                 {"step": step, "owner": owner, "next": next_serial}
                 for (step, owner), next_serial in self._plan_serials.items()
             ],
-            "published_steps": sorted(self._published_steps),
             "holds": [
                 {
                     "id": int(hold.hold_id),
@@ -1538,9 +1508,55 @@ class _EvaluationLedger:
     def from_state(
         cls, state: Mapping[str, Any], evaluator: Evaluator, problem: Any
     ) -> _EvaluationLedger:
-        """Rebuild a ledger from :meth:`export_state` and reattach its work."""
+        """Rebuild a ledger from :meth:`export_state` and reattach its work.
+
+        Raises
+        ------
+        CheckpointError
+            When the state cannot be interpreted.
+        EvaluationFatalError
+            When the state records a fatal ledger.
+        """
         if not isinstance(state, Mapping):
             _checkpoint_error("evaluation ledger state is malformed")
+        try:
+            ledger, payloads = cls._restored(state, evaluator, problem)
+        except (CheckpointError, EvaluationFatalError):
+            raise
+        except (KeyError, TypeError, ValueError) as exc:
+            _checkpoint_error("evaluation ledger state is malformed", exc)
+        for request, stored in payloads:
+            request.payload = ledger._decode_genomes(stored)
+            request.payload_rows = request.payload.take(request.row_indices)
+        try:
+            reattaching = [
+                (request, ledger._pending_record(request))
+                for request in ledger._records
+                if request.handle_pending
+            ]
+        except (EvaluationProtocolError, ValidationError) as exc:
+            _checkpoint_error("evaluation ledger state is malformed", exc)
+        for request, pending in reattaching:
+            if not evaluator.can_reattach(pending):
+                _checkpoint_error(
+                    f"evaluator cannot reattach request {int(request.request_id)}"
+                )
+            request.handle = evaluator.reattach(pending, problem)
+            request.handle_pending = False
+            ledger._record_event(
+                "reattach",
+                request_id=int(request.request_id),
+                external_id=request.external_id,
+                applied_sequence=int(request.applied_sequence),
+                acknowledged_sequence=int(request.acknowledged_sequence),
+            )
+        return ledger
+
+    @classmethod
+    def _restored(
+        cls, state: Mapping[str, Any], evaluator: Evaluator, problem: Any
+    ) -> tuple[_EvaluationLedger, list[tuple[_Request, Any]]]:
+        """Return the ledger an exported state describes and its genome payloads."""
         version = state.get("version")
         if type(version) is not int or version not in {3, 4}:
             _checkpoint_error("evaluation ledger state is malformed")
@@ -1548,37 +1564,22 @@ class _EvaluationLedger:
         counters = state.get("counters")
         if not isinstance(limits, Mapping) or not isinstance(counters, Mapping):
             _checkpoint_error("evaluation ledger state is malformed")
-        try:
-            if version >= 4:
-                _require_fields(state, ("waiting",), "evaluation ledger state")
+        if version >= 4:
+            _require_fields(state, ("waiting",), "evaluation ledger state")
+            if "published_steps" in state:
+                _checkpoint_error("a version 4 state carries no published_steps")
+            for item in state.get("tickets", ()):
                 _require_fields(
-                    counters, ("published_mark",), "evaluation ledger counters"
+                    item,
+                    ("state", "terminal_on_failure"),
+                    "evaluation ledger ticket",
                 )
-                for item in state.get("tickets", ()):
-                    _require_fields(
-                        item,
-                        ("state", "terminal_on_failure"),
-                        "evaluation ledger ticket",
-                    )
-                for item in state.get("records", ()):
-                    _require_fields(
-                        item,
-                        (
-                            "closing_reason",
-                            "retry_failure",
-                            "result_rows",
-                            "has_handle",
-                        ),
-                        "evaluation ledger record",
-                    )
-                for item in state.get("log", ()):
-                    _require_fields(
-                        item,
-                        ("block_ids", "block_status"),
-                        "evaluation ledger arrival",
-                    )
-        except (KeyError, TypeError, ValueError) as exc:
-            _checkpoint_error("evaluation ledger state is malformed", exc)
+            for item in state.get("log", ()):
+                _require_fields(
+                    item,
+                    ("block_ids", "block_status"),
+                    "evaluation ledger arrival",
+                )
         ledger = cls(
             evaluator,
             problem,
@@ -1601,14 +1602,14 @@ class _EvaluationLedger:
             (int(item["step"]), str(item["owner"])): int(item["next"])
             for item in state.get("plan_serials", [])
         }
-        ledger._published_steps = {
-            int(step) for step in state.get("published_steps", [])
-        }
         mark = counters.get("published_mark")
         ledger._published_mark = (
-            int(mark) if mark is not None else max(ledger._published_steps, default=-1)
+            int(mark)
+            if mark is not None or version >= 4
+            else max(
+                (int(step) for step in state.get("published_steps", [])), default=-1
+            )
         )
-        ledger._retired_steps = set(range(ledger._published_mark + 1))
         for item in state.get("holds", []):
             hold = _BudgetHold(
                 int(item["id"]), int(item["rows"]), limits=bool(item["limits"])
@@ -1621,53 +1622,46 @@ class _EvaluationLedger:
                 str(fatal["error_type"]), str(fatal["message"]), dict(fatal["details"])
             )
             raise EvaluationFatalError(ledger._fatal.message, ledger)
-        try:
-            for item in state.get("tickets", []):
-                step, owner, plan_serial = item["key"]
-                ticket = ledger._ticket_for(
-                    int(step), Position.parse(str(owner)), int(plan_serial)
+        for item in state.get("tickets", []):
+            step, owner, plan_serial = _ticket_key(item)
+            ticket = ledger._ticket_for(step, owner, plan_serial)
+            ticket.state = (
+                _TicketState(item["state"])
+                if version >= 4
+                else next(
+                    (
+                        state
+                        for flag, state in _TICKET_STATES_BY_FLAG.items()
+                        if item.get(flag)
+                    ),
+                    _TicketState.OPEN,
                 )
-                if "state" in item:
-                    ticket.state = _TicketState(item["state"])
-                elif item.get("cancelled"):
-                    ticket.state = _TicketState.CANCELLED
-                elif item.get("released"):
-                    ticket.state = _TicketState.RELEASED
-                elif item.get("suspended"):
-                    ticket.state = _TicketState.SUSPENDED
-                else:
-                    ticket.state = _TicketState.OPEN
-                ticket.terminal_on_failure = bool(
-                    item.get("terminal_on_failure", False)
+            )
+            ticket.terminal_on_failure = bool(item.get("terminal_on_failure", False))
+        payloads: list[tuple[_Request, Any]] = []
+        for item in state["records"]:
+            request = ledger._import_record(_record_image(item, version))
+            ledger._records.append(request)
+            ledger._tickets_by_key[request.ticket.key] = request.ticket
+            if request.identity is not None:
+                ledger._by_identity.setdefault(request.identity, []).append(request)
+            if item["payload"] is not None:
+                payloads.append((request, item["payload"]))
+        for item in state["log"]:
+            ledger._log.append(ledger._import_arrival(item))
+        for ticket in ledger._tickets:
+            ticket.requests.sort(
+                key=lambda request: (request.request_index, request.replicate)
+            )
+        ledger._rebuild_membership()
+        if version >= 4:
+            ledger._restore_waiting_order(state.get("waiting", []))
+        for request in ledger._records:
+            if request.final_produced != request.final_delivered:
+                _checkpoint_error(
+                    "a record's final arrival does not match its production"
                 )
-            for item in state["records"]:
-                request = ledger._import_record(item)
-                ledger._records.append(request)
-                ledger._tickets_by_key[request.ticket.key] = request.ticket
-                if request.identity is not None:
-                    ledger._by_identity.setdefault(request.identity, []).append(request)
-            for item in state["log"]:
-                ledger._log.append(ledger._import_arrival(item))
-            for ticket in ledger._tickets:
-                ticket.requests.sort(
-                    key=lambda request: (request.request_index, request.replicate)
-                )
-            if version < 4:
-                for request in ledger._records:
-                    if request.state in {
-                        _RequestState.LIVE,
-                        _RequestState.SETTLED_OPEN,
-                    }:
-                        request.handle_pending = True
-            ledger._rebuild_membership()
-            if version >= 4:
-                ledger._restore_waiting_order(state.get("waiting", []))
-            ledger._reattach()
-        except CheckpointError:
-            raise
-        except (KeyError, TypeError, ValueError) as exc:
-            _checkpoint_error("evaluation ledger state is malformed", exc)
-        return ledger
+        return ledger, payloads
 
     # ----------------------------------------------------------- validation
 
@@ -1920,11 +1914,7 @@ class _EvaluationLedger:
         if identity is not None:
             self._by_identity.setdefault(identity, []).append(request_record)
         if len(candidate_ids) == 0:
-            request_record.state = _RequestState.CLOSED
-            self._apply_arrival(
-                request_record,
-                self._closing_arrival(request_record, _ClosingReason.EMPTY_REQUEST),
-            )
+            self._close_record(request_record, _ClosingReason.EMPTY_REQUEST)
         else:
             self._waiting.append(request_record)
         return request_record
@@ -2122,15 +2112,8 @@ class _EvaluationLedger:
 
     def _refuse_budget(self, request: _Request) -> None:
         """Record a request the hard budget will not let run."""
-        self._return_drawn(request)
-        self._discard_waiting(request)
-        request.retry_failure = None
         request.budget_exhausted = True
-        request.state = _RequestState.CLOSED
-        self._apply_arrival(
-            request,
-            self._closing_arrival(request, _ClosingReason.BUDGET_EXHAUSTED),
-        )
+        self._close_record(request, _ClosingReason.BUDGET_EXHAUSTED)
 
     def _start(self, request: _Request) -> bool:
         """Submit one physical attempt of *request*; return whether it ran."""
@@ -2173,7 +2156,6 @@ class _EvaluationLedger:
         request.acknowledged_sequence = -1
         request.applied_ids = set()
         request.applied_digests = {}
-        request.pending_retry_rows = None
         if request.drawn_rows:
             request.drawn_rows -= len(rows)
         handle = self.evaluator.submit(definition, self.problem)
@@ -2197,46 +2179,24 @@ class _EvaluationLedger:
                 continue
             outcome = walk.attempt(self, request)
             if outcome:
-                request.state = _RequestState.UNKNOWN
-                request.retry_failure = None
-                self._release_request(request)
-                self._apply_arrival(
-                    request,
-                    self._closing_arrival(
-                        request, _ClosingReason.SUBMISSION_ABORTED_WAVE
-                    ),
-                )
+                self._close_record(request, _ClosingReason.SUBMISSION_ABORTED_WAVE)
             elif outcome is False:
                 self._mark_fatal(exc)
         if failed is not None:
-            failed.state = _RequestState.UNKNOWN
-            failed.retry_failure = None
-            self._discard_waiting(failed)
-            self._apply_arrival(
+            self._close_record(
                 failed,
-                self._closing_arrival(
-                    failed,
-                    _ClosingReason.SUBMISSION_FAILED,
-                    error=EvaluationErrorInfo(type(exc).__name__, str(exc)),
-                ),
+                _ClosingReason.SUBMISSION_FAILED,
+                error=EvaluationErrorInfo(type(exc).__name__, str(exc)),
             )
-            setattr(exc, "ticket", failed.ticket)
+            if isinstance(exc, Exception):
+                setattr(exc, "ticket", failed.ticket)
             ticket = failed.ticket
             for request in tuple(self._waiting):
                 if request.state is not _RequestState.WAITING:
                     continue
                 if request.ticket is not ticket:
                     continue
-                self._discard_waiting(request)
-                self._return_drawn(request)
-                request.state = _RequestState.CLOSED
-                request.retry_failure = None
-                self._apply_arrival(
-                    request,
-                    self._closing_arrival(
-                        request, _ClosingReason.SUBMISSION_ABORTED_PLAN
-                    ),
-                )
+                self._close_record(request, _ClosingReason.SUBMISSION_ABORTED_PLAN)
 
     # --------------------------------------------------------- collecting
 
@@ -2335,23 +2295,17 @@ class _EvaluationLedger:
         request.applied_ids.update(map(int, valid_ids))
         request.result_rows.extend(new_rows)
         terminal = update.status in _TERMINAL_STATUSES
-        remaining: list[int] = []
-        retry_rows: np.ndarray | None = None
+        retries = False
         if terminal:
-            remaining = [
-                int(candidate_id)
-                for candidate_id in request.rows
-                if int(candidate_id) not in request.applied_ids
-            ]
+            remaining = self._remaining_rows(request)
             request.state = _RequestState.SETTLED_OPEN
-            if (
+            retries = (
                 update.status is EvaluationStatus.FAILED
-                and remaining
+                and bool(len(remaining))
                 and request.attempt < self.retry_limit
                 and not request.ticket.closed
-            ):
-                retry_rows = np.asarray(remaining, dtype=np.int64)
-            if retry_rows is not None and not request.ticket.may_submit:
+            )
+            if retries and not request.ticket.may_submit:
                 request.retry_failure = _RetryFailure(
                     attempt=int(request.attempt),
                     status=update.status,
@@ -2365,9 +2319,8 @@ class _EvaluationLedger:
             if int(candidate_id) not in set(map(int, valid_ids))
         ]
         if terminal:
-            invalid_ids.extend(remaining)
-        final = terminal and retry_rows is None
-        request.pending_retry_rows = retry_rows
+            invalid_ids.extend(int(candidate_id) for candidate_id in remaining)
+        final = terminal and not retries
         arrival = self._build_arrival(
             request,
             valid_ids=valid_ids,
@@ -2440,7 +2393,7 @@ class _EvaluationLedger:
             )
         if request.state is not _RequestState.LIVE:
             self._malformed("a terminal evaluation cannot transition")
-        if update.status not in _STATUS_TRANSITIONS[EvaluationStatus.PENDING]:
+        if update.status not in _ACCEPTED_STATUSES:
             self._malformed("invalid evaluation status transition")
 
     def _acknowledge(self, request: _Request, sequence: int) -> None:
@@ -2457,40 +2410,37 @@ class _EvaluationLedger:
         request.state = _RequestState.CLOSED
         self._release_request(request)
         self._drop_handle(request)
-        retry_rows = request.pending_retry_rows
-        request.pending_retry_rows = None
-        if retry_rows is None:
-            request.retry_failure = None
+        if request.final_produced:
             return
         if request.ticket.closed:
-            self._stop_retry(request)
+            self._close_record(request, _ClosingReason.CANCELLED_SUBMITTED)
             return
+        rows = self._remaining_rows(request)
         request.attempt += 1
-        request.rows = retry_rows
+        request.rows = rows
         indices = np.asarray(
             [
                 int(np.flatnonzero(request.candidate_ids == candidate_id)[0])
-                for candidate_id in retry_rows
+                for candidate_id in rows
             ],
             dtype=np.intp,
         )
         request.row_indices = indices
         if request.payload is not None:
             request.payload_rows = request.payload.take(indices)
-        if len(retry_rows) == len(request.candidate_ids):
+        if len(rows) == len(request.candidate_ids):
             request.reserved_cost = request.estimated_cost
         else:
             request.reserved_cost = min(
-                request.estimated_cost, request.unit_cost * len(retry_rows)
+                request.estimated_cost, request.unit_cost * len(rows)
             )
         request.state = _RequestState.WAITING
-        if request not in self._waiting:
-            self._waiting.append(request)
+        self._bind_waiting(request)
 
-    def _time_out(self, request: _Request) -> EvaluationUpdate | None:
+    def _time_out(self, request: _Request) -> None:
         """Recover one timed-out request."""
         if request.handle is None:
-            return None
+            return
         returned, error = self._return_handle(request)
         if not returned and error is None:
             error = EvaluationErrorInfo(
@@ -2498,31 +2448,17 @@ class _EvaluationLedger:
             )
             self._mark_fatal(EvaluationProtocolError(error.message))
             raise EvaluationFatalError(error.message, self) from self._fatal_cause
-        if returned and request.state is _RequestState.SETTLED_OPEN:
-            if request.pending_retry_rows is None:
-                request.state = _RequestState.CLOSED
-                request.retry_failure = None
-                self._release_request(request)
-            else:
-                request.state = _RequestState.UNKNOWN
-                request.pending_retry_rows = None
-                self._release_request(request)
-                self._apply_arrival(
-                    request,
-                    self._closing_arrival(request, _ClosingReason.TIMEOUT),
-                )
-                request.retry_failure = None
-        elif returned:
-            request.state = _RequestState.UNKNOWN
-            request.retry_failure = None
+        if (
+            returned
+            and request.state is _RequestState.SETTLED_OPEN
+            and request.final_produced
+        ):
+            request.state = _RequestState.CLOSED
             self._release_request(request)
-            self._apply_arrival(
-                request,
-                self._closing_arrival(request, _ClosingReason.TIMEOUT),
-            )
+        elif returned:
+            self._close_record(request, _ClosingReason.TIMEOUT)
         if error is not None:
             raise error
-        return None
 
     def _cancel_handle(self, handle: EvaluationHandle) -> bool:
         """Cancel a handle, treating an exception as refusal."""
@@ -2616,7 +2552,7 @@ class _EvaluationLedger:
     ) -> _Arrival:
         """Return the generated final arrival one closing reason produces."""
         request.closing_reason = reason
-        failure = request.retry_failure
+        failure = request.retry_failure if reason in _EARLIER_ATTEMPT_REASONS else None
         attempt: int | None = None
         budget_exhausted = reason is _ClosingReason.BUDGET_EXHAUSTED
         if failure is not None:
@@ -2654,45 +2590,19 @@ class _EvaluationLedger:
         charged_after = request.charged_after if charged else self._charged
         if not charged:
             attempt = request.attempt
-        return self._generated_arrival(
-            request,
-            rows=self._remaining_rows(request),
-            status=status,
-            rows_charged=charged,
-            charged_before=charged_before,
-            charged_after=charged_after,
-            final=True,
-            error=error,
-            budget_exhausted=budget_exhausted,
-            attempt=attempt,
-        )
-
-    def _generated_arrival(
-        self,
-        request: _Request,
-        *,
-        rows: np.ndarray,
-        status: EvaluationStatus,
-        rows_charged: bool,
-        charged_before: int,
-        charged_after: int,
-        final: bool,
-        error: EvaluationErrorInfo | None,
-        budget_exhausted: bool = False,
-        attempt: int | None = None,
-    ) -> _Arrival:
-        """Return an arrival the ledger generates without the evaluator."""
         return self._build_arrival(
             request,
             valid_ids=[],
             valid_values=[],
-            invalid_ids=[int(candidate_id) for candidate_id in rows],
+            invalid_ids=[
+                int(candidate_id) for candidate_id in self._remaining_rows(request)
+            ],
             block_ids=np.asarray(request.result_rows, dtype=np.int64),
             status=status,
-            final=final,
+            final=True,
             charged_before=charged_before,
             charged_after=charged_after,
-            rows_charged=rows_charged,
+            rows_charged=charged,
             budget_exhausted=budget_exhausted,
             error=error,
             sequence=request.next_sequence,
@@ -2828,7 +2738,7 @@ class _EvaluationLedger:
                 continue
             if not request.final_delivered:
                 continue
-            if request.step not in self._published_steps:
+            if request.step > self._published_mark:
                 continue
             if any(
                 arrival.record is request and arrival.serial > self._published_serial
@@ -2836,11 +2746,6 @@ class _EvaluationLedger:
             ):
                 continue
             self._drop(request)
-        retained_steps = {request.step for request in self._records}
-        retained_steps.update(
-            arrival.ticket.step for arrival in self._log if arrival.ticket is not None
-        )
-        self._published_steps.intersection_update(retained_steps)
         for ticket in list(self._tickets):
             if any(not request.dropped for request in ticket.requests):
                 continue
@@ -2905,9 +2810,7 @@ class _EvaluationLedger:
                 [int(sequence), digest]
                 for sequence, digest in sorted(request.applied_digests.items())
             ],
-            "pending_retry_rows": None
-            if request.pending_retry_rows is None
-            else np.array(request.pending_retry_rows, copy=True),
+            "retry_failure": _export_retry_failure(request.retry_failure),
             "final_produced": bool(request.final_produced),
             "final_delivered": bool(request.final_delivered),
             "next_sequence": int(request.next_sequence),
@@ -2917,24 +2820,16 @@ class _EvaluationLedger:
             "closing_reason": None
             if request.closing_reason is None
             else request.closing_reason.value,
-            "retry_failure": _export_retry_failure(request.retry_failure),
             "has_handle": request.handle is not None,
         }
 
     def _import_record(self, raw: Mapping[str, Any]) -> _Request:
         """Rebuild one request from the exported state."""
-        key = tuple(
-            int(value) if index != 1 else str(value)
-            for index, value in enumerate(raw["key"])
-        )
-        step = int(key[0])
-        owner_text = str(key[1])
-        plan_serial = int(key[2])
-        owner = Position.parse(owner_text)
+        step, owner, plan_serial = _ticket_key(raw)
         ticket = self._ticket_for(step, owner, plan_serial)
-        payload = (
-            None if raw["payload"] is None else self._decode_genomes(raw["payload"])
-        )
+        stored = raw["payload"]
+        if stored is not None and not isinstance(stored, Mapping):
+            _checkpoint_error("the genome payload must be a mapping")
         hold_id = raw["hold"]
         hold = None if hold_id is None else self._holds.get(int(hold_id))
         request = _Request(
@@ -2950,7 +2845,7 @@ class _EvaluationLedger:
                 ndim=1,
                 name="candidate_ids",
             ),
-            payload=payload,
+            payload=None,
             fidelity=raw["fidelity"],
             metadata=dict(raw["metadata"]),
             identity=raw["identity"],
@@ -2974,9 +2869,7 @@ class _EvaluationLedger:
                 ndim=1,
                 name="row_indices",
             ),
-            payload_rows=None
-            if payload is None
-            else payload.take(np.asarray(raw["row_indices"], dtype=np.intp)),
+            payload_rows=None,
             reserved_cost=float(raw["reserved_cost"]),
             charged_before=int(raw["charged_before"]),
             charged_after=int(raw["charged_after"]),
@@ -2988,9 +2881,7 @@ class _EvaluationLedger:
                 int(sequence): str(digest)
                 for sequence, digest in raw["applied_digests"]
             },
-            pending_retry_rows=None
-            if raw["pending_retry_rows"] is None
-            else np.asarray(raw["pending_retry_rows"], dtype=np.int64),
+            retry_failure=_import_retry_failure(raw["retry_failure"]),
             final_produced=bool(raw["final_produced"]),
             final_delivered=bool(raw["final_delivered"]),
             next_sequence=int(raw.get("next_sequence", 0)),
@@ -3000,9 +2891,27 @@ class _EvaluationLedger:
             closing_reason=None
             if raw.get("closing_reason") is None
             else _ClosingReason(raw["closing_reason"]),
-            retry_failure=_import_retry_failure(raw.get("retry_failure")),
             handle_pending=bool(raw.get("has_handle", False)),
         )
+        remaining = (
+            self._remaining_rows(request).tolist()
+            if request.state is _RequestState.SETTLED_OPEN
+            and not request.final_produced
+            else None
+        )
+        if request.retry_failure is not None and (
+            request.final_produced or request.ticket.may_submit
+        ):
+            _checkpoint_error(
+                "a record with a stored failure cannot already be final or submit"
+            )
+        if remaining is not None and not remaining:
+            _checkpoint_error("a settled record owes a retry with no rows left")
+        if (
+            raw.get("pending_retry_rows") is not None
+            and [int(value) for value in raw["pending_retry_rows"]] != remaining
+        ):
+            _checkpoint_error("a version 3 record's retry rows do not match its state")
         ticket.requests.append(request)
         return request
 
@@ -3023,14 +2932,18 @@ class _EvaluationLedger:
         return ticket
 
     def _decode_genomes(self, payload: Any) -> GenomeBatch:
-        """Decode one exported genome payload."""
+        """Decode one exported genome payload.
+
+        Whatever the codec raises while reading this payload is what makes the
+        payload malformed, so it is reported as one.
+        """
         if self._genome_codec is None:
             _checkpoint_error(
                 "missing_genome_codec: the problem search space offers no GenomeCodec"
             )
         try:
             return self._genome_codec.decode(payload)
-        except Exception as exc:
+        except ValidationError as exc:
             _checkpoint_error(f"genome payload is malformed: {exc}", exc)
 
     def _rebuild_membership(self) -> None:
@@ -3059,26 +2972,6 @@ class _EvaluationLedger:
         ordered.extend(waiting.values())
         self._waiting = ordered
 
-    def _reattach(self) -> None:
-        """Reattach every record whose handle the evaluator still owns."""
-        for request in list(self._records):
-            if not request.handle_pending:
-                continue
-            pending = self._pending_record(request)
-            if not self.evaluator.can_reattach(pending):
-                _checkpoint_error(
-                    f"evaluator cannot reattach request {int(request.request_id)}"
-                )
-            request.handle = self.evaluator.reattach(pending, self.problem)
-            request.handle_pending = False
-            self._record_event(
-                "reattach",
-                request_id=int(request.request_id),
-                external_id=request.external_id,
-                applied_sequence=int(request.applied_sequence),
-                acknowledged_sequence=int(request.acknowledged_sequence),
-            )
-
     def _import_arrival(self, raw: Mapping[str, Any]) -> _Arrival:
         """Rebuild one delivery-log entry of the exported state."""
         return _import_arrival(self, raw)
@@ -3093,6 +2986,45 @@ class _EvaluationLedger:
             }
         )
         self._events.append(event)
+
+
+def _ticket_key(raw: Mapping[str, Any]) -> tuple[int, Position, int]:
+    """Return the step, owner, and plan serial a portable key names."""
+    step, owner, plan_serial = raw["key"]
+    return int(step), Position.parse(str(owner)), int(plan_serial)
+
+
+def _record_image(raw: Mapping[str, Any], version: int) -> Mapping[str, Any]:
+    """Return one exported record read by its own version's format.
+
+    A version 4 record carries the stored failure and states its retry through
+    the record state, so it has no retry rows of its own; a version 3 record
+    names the rows its retry will submit in ``pending_retry_rows``.  Reading a
+    version keeps to its own keys: the other version's keys are refused, and a
+    version 3 record is read as the current format with no stored failure.
+    """
+    if version >= 4:
+        _require_fields(
+            raw,
+            ("closing_reason", "retry_failure", "result_rows", "has_handle"),
+            "evaluation ledger record",
+        )
+        if "pending_retry_rows" in raw:
+            _checkpoint_error("a version 4 record carries no pending_retry_rows")
+        return raw
+    _require_fields(raw, ("pending_retry_rows",), "evaluation ledger record")
+    if "retry_failure" in raw:
+        _checkpoint_error("a version 3 record carries no stored failure")
+    owes_retry = (
+        raw["state"] == _RequestState.SETTLED_OPEN.value and not raw["final_produced"]
+    )
+    if (raw["pending_retry_rows"] is not None) != owes_retry:
+        _checkpoint_error("a version 3 record's retry rows do not match its state")
+    return {
+        **raw,
+        "retry_failure": None,
+        "has_handle": raw["state"] in {"live", "settled-open"},
+    }
 
 
 def _replace_arrival(arrival: _Arrival, **changes: Any) -> _Arrival:
@@ -3229,9 +3161,7 @@ def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
 
 def _import_arrival(ledger: _EvaluationLedger, raw: Mapping[str, Any]) -> _Arrival:
     """Rebuild one delivery-log entry of the exported state."""
-    step = int(raw["key"][0])
-    owner = Position.parse(str(raw["key"][1]))
-    plan_serial = int(raw["key"][2])
+    step, owner, plan_serial = _ticket_key(raw)
     ticket = ledger._ticket_for(step, owner, plan_serial)
     payload = _import_arrival_payload(raw)
     record = None

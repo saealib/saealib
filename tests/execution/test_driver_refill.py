@@ -1902,7 +1902,6 @@ def test_a_delivery_with_the_gate_closed_publishes_without_advancing() -> None:
         assert runtime.step_index == 4
         assert runtime.open_step is None
         assert runtime.ledger._published_mark == 3
-        assert 4 not in runtime.ledger._retired_steps
         assert 4 not in runtime._memory
         assert [entry["plan"] for entry in node.applied] == [0, 1]
     finally:

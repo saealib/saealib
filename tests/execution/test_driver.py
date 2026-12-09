@@ -5615,6 +5615,84 @@ def test_a_candidate_that_carries_a_value_stays_out_of_the_step_zero_plan() -> N
         runtime.close()
 
 
+def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first() -> (
+    None
+):
+    error = AttributeError("the metadata provider could not inspect its values")
+
+    class Raising(Optimizer):
+        """An optimizer whose promotion planner is declared by a raising property."""
+
+        def __init__(self, strategy: Any) -> None:
+            super().__init__(strategy)
+            self.reads = 0
+
+        @property
+        def promotion_planner(self) -> bool:
+            self.reads += 1
+            raise error
+
+    def refilling_root() -> Raising:
+        strategy = Strategy(n=1)
+        strategy.supports_async_refill = True
+        return Raising(strategy)
+
+    root = refilling_root()
+    with pytest.raises(AttributeError) as raised:
+        _Runtime(root, _problem(), ScriptedEvaluator(), seed=1, max_pending=2)
+    assert raised.value is error
+    assert root.reads == 1
+
+    broken = refilling_root()
+    broken.first = Component()
+    broken.second = broken.first
+    with pytest.raises(ConfigurationError) as refused:
+        _Runtime(broken, _problem(), ScriptedEvaluator(), seed=1, max_pending=2)
+    assert refused.value.code == "duplicate_component_placement"
+    assert broken.reads == 0
+
+
+def test_a_termination_assigned_before_the_run_is_built_decides_the_stop() -> None:
+    calls: list[int] = []
+
+    def stop(observation: Any) -> bool:
+        calls.append(observation.step)
+        return True
+
+    root = Optimizer(Strategy(n=1), Drawing(1))
+    root.termination = stop
+    runtime = _Runtime(root, _problem(), ScriptedEvaluator(), seed=1)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "termination"
+        assert calls == [0]
+    finally:
+        runtime.close()
+
+
+def test_an_empty_initial_candidate_set_without_objective_values_finishes() -> None:
+    class WithoutObjective(Initializer):
+        """Return an empty candidate population that has no objective column."""
+
+        def initial_candidates(self, population, archive, *, progress, limit):
+            attributes = [attr for attr in population.attrs if attr.name != "f"]
+            return Population(attributes, 1, space=population.space)
+
+    runtime = _Runtime(
+        Optimizer(Strategy(n=1), WithoutObjective()),
+        _problem(),
+        ScriptedEvaluator(),
+        seed=1,
+    )
+    try:
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.ledger.charged == 0
+    finally:
+        runtime.close()
+
+
 def test_a_new_stop_condition_applies_from_the_next_observation() -> None:
     calls: list[int] = []
 

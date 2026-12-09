@@ -102,13 +102,6 @@ _TICKET_STATES_BY_FLAG = {
     "suspended": _TicketState.SUSPENDED,
 }
 
-_EARLIER_ATTEMPT_REASONS = frozenset(
-    {
-        _ClosingReason.CANCELLED_SUBMITTED,
-        _ClosingReason.TIMEOUT,
-    }
-)
-
 _SUBMITTED_REASONS = frozenset(
     {
         _ClosingReason.CANCELLED_SUBMITTED,
@@ -1366,13 +1359,12 @@ class _EvaluationLedger:
 
     def _close_waiting(self, request: _Request) -> None:
         """Close one waiting record, keeping a stored failure when it has one."""
-        stored = request.retry_failure is not None
-        reason = (
+        self._close_record(
+            request,
             _ClosingReason.CANCELLED_SUBMITTED
-            if stored
-            else _ClosingReason.CANCELLED_WAITING
+            if request.retry_failure is not None
+            else _ClosingReason.CANCELLED_WAITING,
         )
-        self._close_record(request, reason)
 
     def _remaining_rows(self, request: _Request) -> np.ndarray:
         """Return the rows of *request* without an applied value."""
@@ -1525,16 +1517,20 @@ class _EvaluationLedger:
             raise
         except (KeyError, TypeError, ValueError) as exc:
             _checkpoint_error("evaluation ledger state is malformed", exc)
+        batches: list[tuple[_Request, GenomeBatch]] = []
         for request, stored in payloads:
-            request.payload = ledger._decode_genomes(stored)
-            request.payload_rows = request.payload.take(request.row_indices)
+            batch = ledger._decode_genomes(stored)
+            request.payload = batch
+            batches.append((request, batch))
         try:
+            for request, batch in batches:
+                request.payload_rows = batch.take(request.row_indices)
             reattaching = [
                 (request, ledger._pending_record(request))
                 for request in ledger._records
                 if request.handle_pending
             ]
-        except (EvaluationProtocolError, ValidationError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             _checkpoint_error("evaluation ledger state is malformed", exc)
         for request, pending in reattaching:
             if not evaluator.can_reattach(pending):
@@ -1656,11 +1652,19 @@ class _EvaluationLedger:
         ledger._rebuild_membership()
         if version >= 4:
             ledger._restore_waiting_order(state.get("waiting", []))
+        finished = {
+            int(request.request_id)
+            for request in ledger._records
+            if request.final_produced and request.final_delivered
+        }
         for request in ledger._records:
             if request.final_produced != request.final_delivered:
                 _checkpoint_error(
                     "a record's final arrival does not match its production"
                 )
+        for arrival in ledger._log:
+            if arrival.final and int(arrival.request_id) not in finished:
+                _checkpoint_error("a logged final arrival has no delivered record")
         return ledger, payloads
 
     # ----------------------------------------------------------- validation
@@ -2552,7 +2556,7 @@ class _EvaluationLedger:
     ) -> _Arrival:
         """Return the generated final arrival one closing reason produces."""
         request.closing_reason = reason
-        failure = request.retry_failure if reason in _EARLIER_ATTEMPT_REASONS else None
+        failure = request.retry_failure
         attempt: int | None = None
         budget_exhausted = reason is _ClosingReason.BUDGET_EXHAUSTED
         if failure is not None:

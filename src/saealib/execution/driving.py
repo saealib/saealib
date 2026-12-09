@@ -364,7 +364,7 @@ class Optimizer(Component):
     ) -> None:
         self.strategy = strategy
         self.initializer = initializer
-        self.stop_predicate = _StopPredicate(termination)
+        _StopPredicate(termination)  # refuse a condition the run cannot evaluate
         self.termination = termination
 
     @property
@@ -385,7 +385,7 @@ class Optimizer(Component):
     @updates("termination")
     def _change_termination(self, termination: Any) -> None:
         """Validate and take one new stop condition."""
-        self.stop_predicate = _StopPredicate(termination)
+        _StopPredicate(termination)
         self.termination = termination
 
     def initialize(
@@ -404,6 +404,8 @@ class Optimizer(Component):
                 population, archive, progress=progress, limit=limit
             )
         )
+        if not len(candidates):
+            return Proposal(candidates=candidates)
         ids = np.asarray(candidates.get_array("id")[: len(candidates)], dtype=np.int64)
         values = np.asarray(candidates.get_array("f")[: len(candidates)])
         unstored = np.isnan(values).any(axis=tuple(range(1, values.ndim)))
@@ -441,7 +443,7 @@ class Optimizer(Component):
         reaches the commit point like any other external write.
         """
         with _suspended_role_context():
-            return self.stop_predicate.holds(observation)
+            return _StopPredicate(self.termination).holds(observation)
 
 
 OPTIMIZATION_ROLE = Role(

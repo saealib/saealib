@@ -50,6 +50,7 @@ from saealib.execution.evaluator import EvaluationErrorInfo, EvaluationStatus
 from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
+    _ClosingReason,
     _EvaluationLedger,
     _RequestState,
     _RetryFailure,
@@ -1585,3 +1586,289 @@ def test_release_handles_detaches_when_cancel_raises() -> None:
     ledger.release_handles()
     assert evaluator.detach_calls == 1
     assert record.handle is None
+
+
+def test_cancel_stops_calling_the_evaluator_after_an_interrupt() -> None:
+    class InterruptFirstCancel(LedgerEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[int] = []
+            self.fired = False
+
+        def cancel(self, handle: Any) -> bool:
+            self.calls.append(int(handle.request_id))
+            if not self.fired:
+                self.fired = True
+                raise KeyboardInterrupt("interrupted cancel")
+            return super().cancel(handle)
+
+    evaluator = InterruptFirstCancel()
+    ledger = _ledger(evaluator, max_pending=3)
+    ticket = ledger.issue(
+        _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+    )
+    with pytest.raises(KeyboardInterrupt):
+        ledger.cancel(ticket)
+    assert evaluator.calls == [1]
+    assert [record.handle is not None for record in ticket.requests] == [
+        True,
+        True,
+        True,
+    ]
+    ledger.release_handles()
+    assert evaluator.calls == [1, 1, 2, 3]
+    assert [record.handle for record in ticket.requests] == [None, None, None]
+
+
+def test_a_submission_wave_stops_cancelling_after_an_interrupt() -> None:
+    class RejectThird(LedgerEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[int] = []
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            if int(request.request_id) == 3:
+                raise ValueError("the third request was rejected")
+            return super().submit(request, problem)
+
+        def cancel(self, handle: Any) -> bool:
+            self.calls.append(int(handle.request_id))
+            if int(handle.request_id) == 1:
+                raise KeyboardInterrupt("interrupted cancel")
+            return super().cancel(handle)
+
+    evaluator = RejectThird()
+    ledger = _ledger(evaluator, max_pending=3)
+    with pytest.raises(KeyboardInterrupt):
+        ledger.issue(
+            _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        )
+    assert evaluator.calls == [1]
+    assert [
+        (record.state.value, record.handle is not None) for record in ledger._records
+    ] == [("live", True), ("live", True), ("unknown", False)]
+
+
+def test_a_falsy_interrupt_outlives_a_later_handle_that_returns() -> None:
+    class FalseInterrupt(BaseException):
+        def __bool__(self) -> bool:
+            return False
+
+    error = FalseInterrupt("interrupted cancel")
+
+    class InterruptFirstCancel(LedgerEvaluator):
+        def cancel(self, handle: Any) -> bool:
+            if int(handle.request_id) == 1:
+                raise error
+            return super().cancel(handle)
+
+    evaluator = InterruptFirstCancel()
+    ledger = _ledger(evaluator, max_pending=3)
+    ticket = ledger.issue(
+        _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+    )
+    with pytest.raises(FalseInterrupt) as raised:
+        ledger.release_handles()
+    assert raised.value is error
+    assert ticket.requests[0].handle is not None
+    assert [record.handle is None for record in ticket.requests[1:]] == [True, True]
+
+
+def test_a_zero_candidate_record_closes_through_the_generated_arrival_rule() -> None:
+    ledger = _ledger(LedgerEvaluator())
+    ticket = ledger.issue(
+        EvaluationPlan.of(np.empty(0, dtype=np.int64)),
+        _Candidates([]),
+        owner=_owner(),
+        step=0,
+    )
+    record = ticket.requests[0]
+    assert record.closing_reason is _ClosingReason.EMPTY_REQUEST
+    arrival = ledger.poll()[0]
+    assert arrival.request_id == record.request_id
+    assert arrival.block_status is EvaluationStatus.COMPLETED
+    assert arrival.size == 0
+    assert arrival.rows_charged is False
+    assert arrival.error is None
+    assert arrival.final is True
+
+
+def test_an_interrupt_during_the_handler_restore_keeps_the_in_progress_failure() -> (
+    None
+):
+    runtime = _make(Strategy(n=2))
+    error = SystemExit("stop")
+    marker = KeyboardInterrupt("interrupted restore")
+
+    def failing_publish(*args: Any, **kwargs: Any) -> None:
+        raise error
+
+    restore = runtime._restore_commit_handler
+    fired: list[bool] = []
+
+    def interrupted_restore() -> None:
+        restore()
+        if not fired:
+            fired.append(True)
+            raise marker
+
+    runtime.ledger.publish = failing_publish
+    runtime._restore_commit_handler = interrupted_restore
+    try:
+        caught: BaseException | None = None
+        try:
+            runtime.step()
+        except BaseException as raised:
+            caught = raised
+        assert isinstance(caught, SystemExit)
+        assert caught is error
+        assert caught.__context__ is marker
+        assert runtime.fatal is True
+    finally:
+        runtime._restore_commit_handler = restore
+        runtime.close()
+
+
+def test_a_collect_interrupt_stops_the_poll() -> None:
+    class InterruptFirstCollect(LedgerEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[int] = []
+
+        def collect(self, handle: Any, *, wait: bool = True) -> Any:
+            self.calls.append(int(handle.request_id))
+            raise KeyboardInterrupt("interrupted collect")
+
+    evaluator = InterruptFirstCollect()
+    ledger = _ledger(evaluator, max_pending=3)
+    ticket = ledger.issue(
+        _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+    )
+    evaluator.calls.clear()
+    with pytest.raises(KeyboardInterrupt):
+        ledger.poll()
+    assert evaluator.calls == [1]
+    assert [record.state.value for record in ticket.requests] == [
+        "live",
+        "live",
+        "live",
+    ]
+
+
+def test_a_submit_interrupt_keeps_the_handles_the_wave_started() -> None:
+    error = SystemExit("submit stopped")
+
+    class InterruptSecondSubmit(LedgerEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[tuple[str, int]] = []
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            ident = int(request.request_id)
+            self.calls.append(("submit", ident))
+            if ident == 2:
+                raise error
+            return super().submit(request, problem)
+
+        def cancel(self, handle: Any) -> bool:
+            self.calls.append(("cancel", int(handle.request_id)))
+            return super().cancel(handle)
+
+    evaluator = InterruptSecondSubmit()
+    ledger = _ledger(evaluator, max_pending=3)
+    caught: BaseException | None = None
+    try:
+        ledger.issue(
+            _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
+        )
+    except BaseException as raised:
+        caught = raised
+    assert caught is error
+    assert evaluator.calls == [("submit", 1), ("submit", 2)]
+    assert [
+        (record.state.value, record.handle is not None) for record in ledger._records
+    ] == [("live", True), ("unknown", False), ("closed", False)]
+
+
+def test_an_interrupt_while_installing_the_handler_keeps_the_in_progress_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime = _make(Strategy(n=2))
+    error = SystemExit("SIGTERM after installing the temporary handler")
+    real_signal = signal.signal
+    saved_sigint = signal.getsignal(signal.SIGINT)
+    steps: list[str] = []
+
+    def terminate(signum: int, frame: Any) -> None:
+        raise error
+
+    def install_and_deliver(signum: int, handler: Any) -> Any:
+        result = real_signal(signum, handler)
+        if signum != signal.SIGINT:
+            return result
+        if handler == runtime._on_commit_sigint:
+            steps.append("install")
+            signal.raise_signal(signal.SIGTERM)
+        elif handler is saved_sigint and steps == ["install"]:
+            steps.append("restore")
+            signal.raise_signal(signal.SIGINT)
+        return result
+
+    saved_sigterm = real_signal(signal.SIGTERM, terminate)
+    monkeypatch.setattr(signal, "signal", install_and_deliver)
+    try:
+        caught: BaseException | None = None
+        try:
+            runtime.step()
+        except BaseException as raised:
+            caught = raised
+        assert caught is error
+        assert isinstance(caught.__context__, KeyboardInterrupt)
+        assert steps == ["install", "restore"]
+    finally:
+        real_signal(signal.SIGTERM, saved_sigterm)
+        runtime.close()
+
+
+def test_a_terminal_wave_raises_the_cancellation_interrupt() -> None:
+    marker = KeyboardInterrupt("interrupted cancel")
+
+    class RejectThird(LedgerEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[tuple[str, int]] = []
+
+        def submit(self, request: Any, problem: Any) -> Any:
+            ident = int(request.request_id)
+            self.calls.append(("submit", ident))
+            if ident == 3:
+                raise ValueError("the third request was rejected")
+            return super().submit(request, problem)
+
+        def cancel(self, handle: Any) -> bool:
+            ident = int(handle.request_id)
+            self.calls.append(("cancel", ident))
+            if ident == 1:
+                raise marker
+            return super().cancel(handle)
+
+    evaluator = RejectThird()
+    ledger = _ledger(evaluator, max_pending=3)
+    caught: BaseException | None = None
+    try:
+        ledger.issue(
+            _ids([1], [2], [3]),
+            _Candidates([1, 2, 3]),
+            owner=_owner(),
+            step=0,
+            terminal_on_failure=True,
+        )
+    except BaseException as raised:
+        caught = raised
+    assert caught is marker
+    assert evaluator.calls == [
+        ("submit", 1),
+        ("submit", 2),
+        ("submit", 3),
+        ("cancel", 1),
+    ]

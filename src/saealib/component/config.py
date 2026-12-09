@@ -27,8 +27,7 @@ A configuration is a tree keyed by position.  At capture, every recorded value i
 turned into an immutable `_Value`: a placed component becomes a reference to its
 position, a known value becomes a canonical encoding, and any other value becomes
 opaque.  The encoding compares values by type, never through ``repr``,
-``__hash__``, ``__eq__``, or ``__iter__``, and it treats every type by identity,
-including a normalizer registration.  A float is encoded by ``float.hex``, so
+``__hash__``, ``__eq__``, or ``__iter__``.  A float is encoded by ``float.hex``, so
 ``-0.0`` differs from ``0.0`` and every NaN, whatever its sign or payload, is the
 one value ``nan``.  A dictionary keeps the order of its items in the record and
 the spec, while the digest orders its pairs by the encodings of the key and the
@@ -54,7 +53,7 @@ import hashlib
 import importlib
 import inspect
 import types
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final
@@ -86,7 +85,6 @@ __all__ = [
 
 _CONSTRUCTION_KEY: Final = "__saealib_construction__"
 _NOT_CAPTURED: Final = "configuration_not_captured"
-_NORMALIZERS: list[tuple[type, Callable[[Any], Any]]] = []
 _CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
 _CLASS_MODULE: Final = type.__dict__["__module__"]
 _CLASS_MRO: Final = type.__dict__["__mro__"]
@@ -116,31 +114,6 @@ _VALUE_TAGS: Final = frozenset(
         "tuple",
     }
 )
-
-
-def _register_normalizer(value_type: type, normalizer: Callable[[Any], Any]) -> None:
-    """Register how a value of ``value_type`` is normalized when recorded.
-
-    The normalizer takes the value and returns the value to record in its place.
-    Register a normalizer before the components that take such a value are
-    constructed, because the record is written once, at construction; the
-    fingerprint and the spec export then use the normalized value.  A value of a
-    subclass is normalized as a value of the registered type.
-    """
-    for index, (registered, _) in enumerate(_NORMALIZERS):
-        if registered is value_type:
-            _NORMALIZERS[index] = (value_type, normalizer)
-            return
-    _NORMALIZERS.append((value_type, normalizer))
-
-
-def _normalizer_for(value_type: type) -> Callable[[Any], Any] | None:
-    """Return the normalizer of a type, matched by identity along its MRO."""
-    for declared_in in _mro_of(value_type):
-        for registered, normalizer in _NORMALIZERS:
-            if registered is declared_in:
-                return normalizer
-    return None
 
 
 def _component_type() -> type:
@@ -240,8 +213,8 @@ class _Recorder:
     """One snapshot of one construction argument.
 
     The recorder copies a value and keeps a component by identity.  A built-in
-    list, tuple, or dictionary is rebuilt item by item, so a normalizer or a copy
-    applies at any depth and a cycle is rebuilt as a cycle.
+    list, tuple, or dictionary is rebuilt item by item, so the copying applies at
+    any depth and a cycle is rebuilt as a cycle.
 
     Attributes
     ----------
@@ -258,9 +231,6 @@ class _Recorder:
 
     def value(self, value: Any) -> Any:
         """Return the value to record in place of ``value``."""
-        normalizer = _normalizer_for(type(value))
-        if normalizer is not None:
-            return self.value(normalizer(value))
         if _mro_has(type(value), self._component_type):
             return value
         value_type = type(value)

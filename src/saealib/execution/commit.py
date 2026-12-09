@@ -396,7 +396,7 @@ class _CommitPoint:
             )
 
     def _diagnostic(self, entry: _Capture) -> Diagnostic | None:
-        """Return the finding that refuses one change, or ``None``."""
+        """Return the diagnostic that refuses one change, or ``None``."""
         path = _path_of(entry)
         if entry.value is _DELETED:
             return Diagnostic(
@@ -868,10 +868,10 @@ def _group_diagnostic(
     values: dict[str, Any],
     position: Position,
 ) -> Diagnostic | None:
-    """Return the finding of a handler the change set calls with too few names.
+    """Return the diagnostic for a handler the change set calls with too few names.
 
     The handlers are selected from the values the call passes; a handler whose
-    names the caller all named is not a finding, even when one of those names
+    names the caller all named is not reported, even when one of those names
     is unchanged and therefore not passed.
     """
     effective = _effective_declarations(component_type)

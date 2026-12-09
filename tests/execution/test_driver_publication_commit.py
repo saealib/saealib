@@ -161,18 +161,20 @@ def _prepare_failure(runtime: _Runtime, name: str, failure: str) -> None:
     setattr(runtime, name, failing)
 
 
-def _publish_stop_runtime(partial: bool) -> _Runtime:
-    evaluator = ScriptedEvaluator()
-    node = Strategy(n=2, completion="partial_allowed")
-    node.stop = True
-    if partial:
-        evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    return _make(node, evaluator)
+def _closing_node(node: Strategy) -> Strategy:
+    """Make the next proposal empty, so the run publishes a closing step."""
+    object.__setattr__(node, "n", 0)
+    object.__setattr__(node, "plan_factory", _empty_plan)
+    return node
+
+
+def _publish_closing_runtime() -> _Runtime:
+    return _make(_closing_node(Strategy(n=2, completion="partial_allowed")))
 
 
 def _refill_node() -> Strategy:
     node = Strategy(n=2)
-    node.refill = True
+    node.supports_async_refill = True
     return node
 
 
@@ -182,18 +184,13 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
         runtime = _make(Strategy(n=2))
     elif name == "empty":
         runtime = _make(Strategy(n=0, plan_factory=_empty_plan))
-    elif name == "stop":
-        runtime = _publish_stop_runtime(partial=False)
-    elif name == "partial":
-        runtime = _publish_stop_runtime(partial=True)
     elif name == "refill-advance":
         runtime = _make(_refill_node(), max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
     elif name == "refill-release":
         runtime = _make(_refill_node(), max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.root.n = 0
-        runtime.root.plan_factory = _empty_plan
+        _closing_node(runtime.root.strategy)
     elif name == "refill-wait":
         evaluator = ScriptedEvaluator()
         runtime = _make(_refill_node(), evaluator, max_pending=2)
@@ -201,7 +198,7 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
         evaluator.delays[2] = 20
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.root.stop = True
+        _closing_node(runtime.root.strategy)
         evaluator.delays[2] = 0
         evaluator.delays[3] = 20
     elif name == "refill-close":
@@ -210,16 +207,11 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.delays[2] = 20
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.root.n = 0
-        runtime.root.plan_factory = _empty_plan
+        _closing_node(runtime.root.strategy)
     else:
         raise AssertionError(name)
     counts = _count_calls(runtime)
-    prepare = (
-        "_prepare_publish"
-        if name in {"advance", "empty", "stop", "partial"}
-        else "_prepare_refill"
-    )
+    prepare = "_prepare_publish" if name in {"advance", "empty"} else "_prepare_refill"
     return runtime, prepare, counts
 
 
@@ -228,8 +220,6 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
     [
         "advance",
         "empty",
-        "stop",
-        "partial",
         "refill-advance",
         "refill-release",
         "refill-wait",
@@ -246,7 +236,7 @@ def test_a_first_stage_failure_makes_no_irreversible_call(
         with pytest.raises(RuntimeError, match="first stage failed"):
             runtime.step()
         assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
-        if entry in {"advance", "empty", "stop", "partial"}:
+        if entry in {"advance", "empty"}:
             assert runtime.step_index == 0
     finally:
         runtime.close()
@@ -505,23 +495,6 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
         runtime.close()
 
 
-def test_a_continuation_ticket_counts_as_a_live_record_of_its_step() -> None:
-    runtime = _make(Strategy(n=2))
-    try:
-        complete = SimpleNamespace(complete=True)
-        live = SimpleNamespace(complete=False)
-        entry = SimpleNamespace(tickets=(complete, live))
-        runtime._plans[0] = entry
-        runtime._step_plans[1] = [0]
-        assert runtime._step_records_live(1) is True
-        entry.tickets = (complete, complete)
-        assert runtime._step_records_live(1) is False
-        runtime._plans.pop(0, None)
-        runtime._step_plans.pop(1, None)
-    finally:
-        runtime.close()
-
-
 def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
     evaluator = ScriptedEvaluator()
     node = Strategy(n=2, plan_factory=_promotion_requests)
@@ -543,7 +516,7 @@ def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
         assert entry.ticket.state is _TicketState.SUSPENDED
         assert entry.continuation_ticket.state is _TicketState.SUSPENDED
         assert trial.orphans == {entry.key}
-        runtime._publish(trial, closing="empty")
+        runtime._publish(trial, finish_reason="empty_proposal")
         assert entry.continuation_ticket.closed is True
     finally:
         runtime.close()
@@ -649,7 +622,7 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         node = DistinctPlans(n=2)
         runtime = _make(node, evaluator)
         _failed_attempts(node, runtime, 1)
-        node.stop = True
+        _closing_node(node)
         node.fail_apply_on.clear()
     elif position in {"release", "deliver"}:
         node = DistinctPlans(n=2, completion="partial_allowed")
@@ -668,7 +641,7 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         _fail_step(runtime, node.fail_apply_on[2])
         node.fail_apply_on.clear()
     elif position == "finish":
-        runtime = _publish_stop_runtime(partial=False)
+        runtime = _publish_closing_runtime()
     else:
         runtime = _make(Strategy(n=2))
     events: list[Any] = []
@@ -709,7 +682,7 @@ def test_a_second_sigint_while_stopping_handles_makes_the_run_fatal() -> None:
     node = DistinctPlans(n=2)
     runtime = _make(node, evaluator)
     _failed_attempts(node, runtime, 2)
-    node.stop = True
+    _closing_node(node)
     node.fail_apply_on.clear()
     _signal_inside(runtime, "cancel", times=2)
     try:
@@ -727,7 +700,7 @@ def test_a_custom_handler_interrupt_makes_the_run_fatal() -> None:
     node = DistinctPlans(n=2)
     runtime = _make(node, evaluator)
     _failed_attempts(node, runtime, 3)
-    node.stop = True
+    _closing_node(node)
     node.fail_apply_on.clear()
     saved = signal.getsignal(signal.SIGINT)
     attempts: list[int] = []
@@ -772,7 +745,7 @@ def test_a_base_exception_from_a_closing_call_makes_the_run_fatal() -> None:
     node = DistinctPlans(n=2)
     runtime = _make(node, evaluator)
     _failed_attempts(node, runtime, 1)
-    node.stop = True
+    _closing_node(node)
     node.fail_apply_on.clear()
     events: list[Any] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -846,30 +819,6 @@ def test_a_refill_delivery_failure_makes_no_irreversible_call(
         runtime.close()
 
 
-def test_the_failed_refill_step_cancels_its_unadopted_plans() -> None:
-    evaluator = ScriptedEvaluator()
-    runtime = _make(_refill_node(), evaluator, max_pending=2)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        evaluator.delays[2] = 20
-        assert runtime.step() is StepStatus.ADVANCED
-        entry = runtime.plans[0]
-        step = runtime.step_index
-        trial = runtime._begin(step, runtime._memory.get(step), None, frozen=False)
-        trial.memory.proposed = True
-        runtime._stop_predicate_held = True
-        runtime._step_plans.setdefault(step, []).append(entry.key)
-        cancel, release, orphans = runtime._publication_targets(
-            trial, refill=True, advance=False, release=False, closing=None
-        )
-        assert cancel == (entry.key,)
-        assert release == ()
-        assert orphans == (entry.key,)
-        runtime._step_plans[step].remove(entry.key)
-    finally:
-        runtime.close()
-
-
 @pytest.mark.parametrize("stored_failure", [True, False])
 def test_a_suspended_replicate_orphan_keeps_no_kept_row(
     stored_failure: bool,
@@ -896,8 +845,7 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
         runtime._rollback(runtime._trial)
         for ticket in entry.tickets:
             runtime.ledger.suspend_ticket(ticket)
-        runtime.root.n = 0
-        runtime.root.plan_factory = _empty_plan
+        _closing_node(runtime.root.strategy)
         statuses: list[EvaluationStatus | None] = []
         kept: list[tuple[int, ...]] = []
         original_status = runtime._projected_final_status
@@ -934,7 +882,7 @@ def test_a_second_interrupt_mid_bookkeeping_is_fatal_and_close_returns_handles()
     node = DistinctPlans(n=2)
     runtime = _make(node, evaluator)
     _failed_attempts(node, runtime, 1)
-    node.stop = True
+    _closing_node(node)
     node.fail_apply_on.clear()
     cancel = runtime.ledger.cancel
 
@@ -1116,11 +1064,10 @@ class RetainsProposal(Strategy):
     def _propose(
         self,
         population: Any,
-        archive: Any,
         progress: Any,
         limit: int | None,
     ) -> Any:
-        proposal = super()._propose(population, archive, progress, limit)
+        proposal = super()._propose(population, progress, limit)
         candidates = proposal.candidates
         self.retained.append(candidates)
         self.proposed_x.append(

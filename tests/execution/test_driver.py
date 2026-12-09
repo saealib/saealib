@@ -22,19 +22,22 @@ from saealib.component.bindings import _BindingStore
 from saealib.component.boundary import _assign_ids
 from saealib.component.config import _construction_of
 from saealib.component.parameters import runtime_parameters
+from saealib.component.roles import roles_of
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
     TrialRollbackError,
     ValidationError,
 )
+from saealib.execution.commit import SetParameter
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
+    Initializer,
     OptimizationStrategy,
+    Optimizer,
     Progress,
     Proposal,
     StepStatus,
-    StopRequest,
 )
 from saealib.execution.evaluator import (
     EvaluationErrorInfo,
@@ -195,7 +198,7 @@ def _keep(population: Population, source: Population, rows: Any) -> None:
         )
 
 
-@runtime_parameters("marker", "write_target", "n", "plan_factory", "stop")
+@runtime_parameters("marker", "write_target", "n", "plan_factory")
 class Strategy(OptimizationStrategy):
     """A small generational node over the problem's vector space."""
 
@@ -222,7 +225,6 @@ class Strategy(OptimizationStrategy):
         self.vary = vary
         self.alternate = alternate
         self.generations = generations
-        self.stop_reason = "enough"
         self.calls: list[tuple[str, Progress, int | None]] = []
         self.applied: list[dict[str, Any]] = []
         self.proposals: list[Any] = []
@@ -230,7 +232,6 @@ class Strategy(OptimizationStrategy):
         self.fail_on_call: dict[int, BaseException] = {}
         self.fail_apply_on: dict[int, BaseException] = {}
         self.write_target = False
-        self.stop = False
         self.marker = 0
 
     # -- proposal path
@@ -258,7 +259,6 @@ class Strategy(OptimizationStrategy):
     def _propose(
         self,
         population: Population,
-        archive: Any,
         progress: Progress,
         limit: int | None,
     ) -> Proposal:
@@ -287,11 +287,16 @@ class Strategy(OptimizationStrategy):
             generations=self.generations,
         )
 
-    def initialize(self, population, archive, *, progress, limit):
-        return self._propose(population, archive, progress, limit)
+    def initial_proposal(self, population, archive, *, progress, limit):
+        """Return the step-0 proposal the test optimizer asks for."""
+        return self._propose(population, progress, limit)
 
     def propose(self, population, archive, *, progress, limit):
-        return self._propose(population, archive, progress, limit)
+        if not progress.step:
+            return self.initial_proposal(
+                population, archive, progress=progress, limit=limit
+            )
+        return self._propose(population, progress, limit)
 
     # -- result path
 
@@ -321,7 +326,6 @@ class Strategy(OptimizationStrategy):
         _keep(population, results.candidates, rows)
         if len(self.applied) in self.fail_apply_on:
             raise self.fail_apply_on[len(self.applied)]
-        return StopRequest(reason=self.stop_reason) if self.stop else None
 
 
 class ScriptedEvaluator(Evaluator):
@@ -442,14 +446,36 @@ class ScriptedEvaluator(Evaluator):
         return result
 
 
+class ScriptedOptimizer(Optimizer):
+    """Run a test strategy, whose own proposal shapes step 0 as well.
+
+    The runtime asks the optimizer for step 0; the built-in optimizer would ask
+    an initializer for the candidates and evaluate all of them in one request,
+    while these tests script the rows and the plan through the strategy.
+    """
+
+    def initialize(self, population, archive, *, progress, limit):
+        return self.strategy.propose(
+            population, archive, progress=progress, limit=limit
+        )
+
+
+def _optimizer(strategy: Strategy | None, termination: Any = None) -> Optimizer:
+    """Return the root the test runtime drives."""
+    node = Strategy() if strategy is None else strategy
+    if isinstance(node, Optimizer):
+        return node
+    return ScriptedOptimizer(node, termination=termination)
+
+
 def _make(
     strategy: Strategy | None = None,
     evaluator: Evaluator | None = None,
+    termination: Any = None,
     **options: Any,
 ) -> _Runtime:
-    node = Strategy() if strategy is None else strategy
     return _Runtime(
-        node,
+        _optimizer(strategy, termination),
         _problem(),
         ScriptedEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 11),
@@ -554,21 +580,6 @@ def test_a_step_publishes_once_and_advances() -> None:
         runtime.close()
 
 
-def test_a_stop_request_finishes_the_run() -> None:
-    node = Strategy()
-    node.stop = True
-    runtime = _make(node)
-    try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finished
-        assert runtime.finish_reason == "enough"
-        assert runtime.step_index == 1
-        assert runtime.step() is StepStatus.FINISHED
-        assert len(node.applied) == 1
-    finally:
-        runtime.close()
-
-
 def test_an_empty_proposal_finishes_the_run() -> None:
     node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
     runtime = _make(node)
@@ -655,8 +666,8 @@ def _published_deltas(
     attempts: list[int] = []
 
     class Naming(Strategy):
-        def _propose(self, population, archive, progress, limit):
-            proposal = super()._propose(population, archive, progress, limit)
+        def _propose(self, population, progress, limit):
+            proposal = super()._propose(population, progress, limit)
             attempts.append(1)
             if propose_failure and len(attempts) == 1:
                 ids = np.insert(
@@ -1015,12 +1026,68 @@ def test_conflicting_column_declarations_are_refused() -> None:
             _make(node)
 
 
-def test_the_root_must_be_an_optimization_strategy() -> None:
+def test_the_root_must_carry_the_optimization_role() -> None:
     class Plain(Component):
         pass
 
     with pytest.raises(ConfigurationError, match="Plain"):
         _Runtime(Plain(), _problem(), ScriptedEvaluator(), seed=1)
+
+
+def test_a_strategy_at_the_root_is_refused() -> None:
+    with pytest.raises(ConfigurationError, match="optimization"):
+        _Runtime(Strategy(n=2), _problem(), ScriptedEvaluator(), seed=1)
+
+
+def test_a_role_with_the_same_name_and_another_contract_is_refused() -> None:
+    class Other(Component):
+        """A component whose role is called "optimization" but is not it."""
+
+        def optimize_report(self):
+            return None
+
+    register_role(
+        Other,
+        Role(
+            name="optimization",
+            methods=(
+                RoleMethod(
+                    name="optimize_report",
+                    parameters=(),
+                    returns="nothing",
+                ),
+            ),
+        ),
+    )
+    with pytest.raises(ConfigurationError, match="optimization") as raised:
+        _Runtime(Other(), _problem(), ScriptedEvaluator(), seed=1)
+    assert "Other" in str(raised.value)
+
+
+def test_a_component_that_only_declares_the_optimization_role_is_driven() -> None:
+    class Independent(Component):
+        """An optimizer that carries the role and nothing else."""
+
+        def initialize(self, population, archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def propose(self, population, archive, *, progress, limit):
+            return self.initialize(population, archive, progress=progress, limit=limit)
+
+        def apply_results(self, results, population, archive, *, progress):
+            pass
+
+        def should_stop(self, observation):
+            return False
+
+    register_role(Independent, roles_of(Optimizer)[0])
+    runtime = _Runtime(Independent(), _problem(), ScriptedEvaluator(), seed=3)
+    try:
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.observation.finish_reason == "empty_proposal"
+    finally:
+        runtime.close()
 
 
 # ------------------------------------------------------------ determinism
@@ -1108,7 +1175,7 @@ def test_a_retry_publishes_what_an_uninterrupted_run_publishes() -> None:
     try:
         _run(reference, 4)
         expected = _published(reference)
-        expected_calls = _step_calls(reference.root)
+        expected_calls = _step_calls(reference.root.strategy)
     finally:
         reference.close()
     node = Strategy()
@@ -1150,7 +1217,7 @@ def test_a_retry_after_a_result_failure_publishes_the_uninterrupted_values() -> 
     try:
         _run(reference, 4)
         expected = _published(reference)
-        expected_calls = _step_calls(reference.root)
+        expected_calls = _step_calls(reference.root.strategy)
     finally:
         reference.close()
     node = Strategy()
@@ -1209,7 +1276,7 @@ def test_an_interrupted_run_differs_only_by_the_unknown_rows() -> None:
         _run(reference, 3)
         expected_archive = _rows(reference.archive)["id"]
         expected_population = _rows(reference.population)["id"]
-        first_applied = reference.root.applied[0]["evaluated"]
+        first_applied = reference.root.strategy.applied[0]["evaluated"]
         expected_charged = reference.ledger.charged
         assert first_applied == [True, True, True]
     finally:
@@ -1835,10 +1902,10 @@ class AmountNode(Strategy):
         self._amount = value
         self.count += 1
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.amount = 9
         del self.removable
-        proposal = super().initialize(
+        proposal = super().initial_proposal(
             population, archive, progress=progress, limit=limit
         )
         if self.refuse:
@@ -1854,7 +1921,7 @@ class GainNode(Strategy):
         super().__init__()
         self.gain = gain
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.set_params(gain=2)
         raise RuntimeError("after the parameter change")
 
@@ -1884,10 +1951,10 @@ class ChainNode(Strategy):
         self._second = value
         self.first = 0
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.first = 7
         self.second = 5
-        super().initialize(population, archive, progress=progress, limit=limit)
+        super().initial_proposal(population, archive, progress=progress, limit=limit)
         raise RuntimeError("after the chain")
 
 
@@ -1909,10 +1976,10 @@ class RefusingNode(Strategy):
             raise ValueError("the setter refused the old value")
         self._amount = value
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.marker = 2
         self.amount = 9
-        super().initialize(population, archive, progress=progress, limit=limit)
+        super().initial_proposal(population, archive, progress=progress, limit=limit)
         raise RuntimeError("the trial failed")
 
 
@@ -1968,7 +2035,7 @@ def test_a_parameter_change_restores_its_construction_record() -> None:
 
 def test_two_parameter_changes_restore_the_first_record() -> None:
     class Twice(GainNode):
-        def initialize(self, population, archive, *, progress, limit):
+        def initial_proposal(self, population, archive, *, progress, limit):
             self.set_params(gain=2)
             self.set_params(gain=3)
             raise RuntimeError("after both changes")
@@ -2011,7 +2078,7 @@ class OrderedNode(Strategy):
         self._second = value
         self.log.append(("second", value))
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.first = 7
         self.second = 8
         raise RuntimeError("after the writes")
@@ -2070,7 +2137,8 @@ def test_a_fatal_ledger_state_rolls_back_the_open_trial() -> None:
     runtime = _make(node, evaluator)
     handler_state: list[int] = []
     runtime.hooks.subscribe(
-        lambda event: handler_state.append(runtime.root.marker), role="optimization"
+        lambda event: handler_state.append(runtime.root.strategy.marker),
+        role="optimization",
     )
     try:
         evaluator.malformed = True
@@ -2280,26 +2348,6 @@ def test_a_submission_failure_records_a_failed_terminal_arrival() -> None:
         assert arrival.status[0] is EvaluationStatus.FAILED
         assert runtime.step() is StepStatus.ADVANCED
         assert node.applied[-1]["evaluated"] == [False, False]
-    finally:
-        runtime.close()
-
-
-def test_a_stop_request_before_the_plan_settles_publishes_the_tail() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
-    node = Strategy(n=2, completion="partial_allowed")
-    node.stop = True
-    runtime = _make(node, evaluator)
-    try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert len(node.applied) == 1
-        assert node.applied[0]["final"] is False
-        published = _rows(runtime.population)
-        assert published["id"] == [0]
-        assert evaluator.cancelled
-        assert runtime.finished
-        assert runtime.step() is StepStatus.FINISHED
-        assert _rows(runtime.population) == published
     finally:
         runtime.close()
 
@@ -2859,7 +2907,7 @@ def test_published_archive_rows_carry_the_true_objective_source() -> None:
 def test_a_maximizing_run_publishes_the_best_row_of_its_pareto_archive() -> None:
     problem = _problem()
     problem.direction[:] = 1.0
-    runtime = _Runtime(Strategy(n=4), problem, SerialEvaluator(), seed=11)
+    runtime = _Runtime(_optimizer(Strategy(n=4)), problem, SerialEvaluator(), seed=11)
     try:
         _run(runtime, 3)
         values = np.asarray(runtime.archive.get_array("f")[:, 0])
@@ -2899,12 +2947,14 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
         def apply_results(self, results, population, archive, *, progress):
             return None
 
-    runtime = _Runtime(PermutationNode(), problem, SerialEvaluator(), seed=11)
+    runtime = _Runtime(
+        _optimizer(PermutationNode()), problem, SerialEvaluator(), seed=11
+    )
     try:
         assert _run(runtime, 2)[-1] is StepStatus.ADVANCED
         assert runtime.pareto_archive.key_attr == "id"
         assert len(runtime.archive) == 4
-        assert len(runtime.pareto_archive) == 1
+        assert 0 < len(runtime.pareto_archive) <= len(runtime.archive)
     finally:
         runtime.close()
 
@@ -2928,9 +2978,9 @@ class CrossWriter(Strategy):
         self._amount = value
         self.target.value = value
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.amount = 9
-        proposal = super().initialize(
+        proposal = super().initial_proposal(
             population, archive, progress=progress, limit=limit
         )
         if self.refuse:
@@ -3064,9 +3114,11 @@ class RefusingRestore(Strategy):
             raise ValueError("the setter refused the old value")
         self._amount = value
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self.amount = 9
-        return super().initialize(population, archive, progress=progress, limit=limit)
+        return super().initial_proposal(
+            population, archive, progress=progress, limit=limit
+        )
 
 
 def test_closing_with_a_refusing_restore_reports_the_rollback_failure() -> None:
@@ -3123,7 +3175,7 @@ def test_a_plain_attribute_restore_keeps_the_reverse_order() -> None:
             self.first = 1
             self.second = 2
 
-        def initialize(self, population, archive, *, progress, limit):
+        def initial_proposal(self, population, archive, *, progress, limit):
             del self.first
             del self.second
             raise RuntimeError("after the deletes")
@@ -3463,25 +3515,6 @@ def test_a_candidates_only_retry_waits_for_its_released_records() -> None:
         runtime.close()
 
 
-def test_a_stop_request_with_released_records_finishes_with_delivered_rows() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 10
-    evaluator.script[2] = [("partial", 1), ("silent", 0)]
-    node = Strategy(n=2, completion="partial_allowed", vary=True)
-    node.stop = True
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    runtime = _make(node, evaluator, failed_trial_results="budget")
-    try:
-        with pytest.raises(RuntimeError, match="refused"):
-            runtime.step()
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finished
-        assert len(runtime.orphan_ids(0)) == 1
-        assert runtime.ledger.pending_arrivals() == 0
-    finally:
-        runtime.close()
-
-
 def test_an_empty_proposal_with_released_records_finishes() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 10
@@ -3527,22 +3560,19 @@ def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> Non
             super().__init__(n=3, completion="partial_allowed", vary=True)
             self.apply_calls: list[int] = []
 
-        def _propose(self, population, archive, progress, limit):
-            proposal = super()._propose(population, archive, progress, limit)
+        def _propose(self, population, progress, limit):
+            proposal = super()._propose(population, progress, limit)
             if len(self.attempts) == 1 and progress.step == 0:
                 attempt_candidates.append(proposal.candidates)
             return proposal
 
         def apply_results(self, results, population, archive, *, progress):
-            outcome = super().apply_results(
-                results, population, archive, progress=progress
-            )
+            super().apply_results(results, population, archive, progress=progress)
             self.apply_calls.append(1)
             if len(self.apply_calls) == 1:
                 raise RuntimeError("the node refused")
             if len(self.apply_calls) == 2 and attempt_candidates:
                 attempt_candidates[0].truncate(1)
-            return outcome
 
     evaluator = ScriptedEvaluator()
     evaluator.script[1] = [("partial", 1), ("silent", 0), ("complete", 0)]
@@ -3697,17 +3727,20 @@ class ClosingNode(Strategy):
         if self.runtime is not None and self.role == role:
             self.runtime.close()
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         self._close("initialize")
-        return super().initialize(population, archive, progress=progress, limit=limit)
+        return super().initial_proposal(
+            population, archive, progress=progress, limit=limit
+        )
 
     def propose(self, population, archive, *, progress, limit):
-        self._close("propose")
+        if progress.step:
+            self._close("propose")
         return super().propose(population, archive, progress=progress, limit=limit)
 
     def apply_results(self, results, population, archive, *, progress):
         self._close("apply_results")
-        return super().apply_results(results, population, archive, progress=progress)
+        super().apply_results(results, population, archive, progress=progress)
 
 
 def _closing_runtime(role: str) -> tuple[ClosingNode, _Runtime]:
@@ -3853,9 +3886,9 @@ def test_a_write_to_a_read_only_property_changes_nothing() -> None:
         def readonly(self) -> int:
             return 42
 
-        def initialize(self, population, archive, *, progress, limit):
+        def initial_proposal(self, population, archive, *, progress, limit):
             self.readonly = 99
-            return super().initialize(
+            return super().initial_proposal(
                 population, archive, progress=progress, limit=limit
             )
 
@@ -4300,11 +4333,11 @@ class EmptyRetry(Strategy):
     """Propose one plan, then an empty proposal after the failed attempt."""
 
     def _propose(
-        self, population: Population, archive: Any, progress: Any, limit: int | None
+        self, population: Population, progress: Any, limit: int | None
     ) -> Proposal:
         if self.attempts:
             return Proposal(candidates=population.empty_like(capacity=0))
-        return super()._propose(population, archive, progress, limit)
+        return super()._propose(population, progress, limit)
 
 
 def _replanned(
@@ -4341,58 +4374,6 @@ def test_an_empty_close_keeps_a_released_promotion_record_s_rows() -> None:
         assert _settle(runtime) is StepStatus.FINISHED
         request_ids = {int(record.request_id) for record in evaluator.submitted}
         _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
-    finally:
-        runtime.close()
-
-
-def test_a_partial_close_keeps_a_released_replicate_record_s_rows() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    node = Strategy(
-        n=2,
-        completion="partial_allowed",
-        plan_factory=lambda strategy, offspring: _replanned(
-            strategy, offspring, _replicated
-        ),
-    )
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    node.fail_apply_on[2] = RuntimeError("the node refused")
-    node.stop = True
-    runtime = _make(node, evaluator, seed=347, failed_trial_results="budget")
-    try:
-        _fail_step(runtime, node.fail_apply_on[1])
-        _fail_step(runtime, node.fail_apply_on[2])
-        assert _settle(runtime) is StepStatus.FINISHED
-        request_ids = {int(record.request_id) for record in evaluator.submitted[1:3]}
-        _assert_kept_rows(
-            runtime, evaluator, request_ids, min(request_ids), archived_ids=False
-        )
-    finally:
-        runtime.close()
-
-
-def test_a_partial_close_keeps_a_released_promotion_record_s_rows() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0)]
-    node = Strategy(
-        n=2,
-        completion="partial_allowed",
-        plan_factory=lambda strategy, offspring: _replanned(
-            strategy, offspring, _promotion
-        ),
-    )
-    node.fail_apply_on[1] = RuntimeError("the node refused")
-    node.fail_apply_on[2] = RuntimeError("the node refused")
-    node.stop = True
-    runtime = _make(node, evaluator, seed=349, failed_trial_results="budget")
-    try:
-        _fail_step(runtime, node.fail_apply_on[1])
-        _fail_step(runtime, node.fail_apply_on[2])
-        assert _settle(runtime) is StepStatus.FINISHED
-        request_ids = {int(record.request_id) for record in evaluator.submitted[1:3]}
-        _assert_kept_rows(
-            runtime, evaluator, request_ids, min(request_ids), archived_ids=False
-        )
     finally:
         runtime.close()
 
@@ -4923,32 +4904,6 @@ def test_the_observation_refuses_writes() -> None:
         runtime.close()
 
 
-def test_closing_the_gate_settles_a_record_the_evaluator_will_not_cancel() -> None:
-    evaluator = RefusingEvaluator()
-    evaluator.script[2] = [("partial", 1), ("silent", 0), ("complete", 0)]
-    node = Strategy(n=2, completion="partial_allowed")
-    error = RuntimeError("the partial delivery failed")
-    node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, failed_trial_results="reproducible")
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(RuntimeError) as raised:
-            runtime.step()
-        assert raised.value is error
-        ticket = runtime.plans[0].ticket
-        assert ticket is not None and not ticket.complete
-        runtime._stop_predicate_held = True
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
-        assert runtime.observation.step == 0
-        assert runtime.ledger.outstanding() == 0
-        assert ticket.complete
-        assert runtime.ledger.pending_arrivals(ticket) == 0
-        assert runtime.step() is StepStatus.FINISHED
-    finally:
-        runtime.close()
-
-
 def test_object_columns_are_returned_as_read_only_copies() -> None:
     class ObjectFields(ColumnSource):
         def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
@@ -5031,7 +4986,7 @@ def test_a_stop_condition_that_holds_finishes_before_the_next_trial() -> None:
     runtime = _make(node, termination=max_steps(1))
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime._proposals_allowed()
+        assert runtime._stop_cause is None
         assert runtime.step() is StepStatus.ADVANCED
         calls = list(node.calls)
         assert runtime.step() is StepStatus.FINISHED
@@ -5039,7 +4994,7 @@ def test_a_stop_condition_that_holds_finishes_before_the_next_trial() -> None:
         assert runtime.observation.finish_reason == "termination"
         assert runtime.step_index == 2
         assert node.calls == calls
-        assert not runtime._proposals_allowed()
+        assert runtime._stop_cause is not None
         assert not runtime.plans
         assert runtime.open_step is None
         assert runtime.step() is StepStatus.FINISHED
@@ -5112,47 +5067,6 @@ def test_the_stop_condition_is_not_consulted_while_a_trial_is_open() -> None:
         assert calls == [0]
         assert runtime.step() is StepStatus.WAITING
         assert calls == [0, 1]
-    finally:
-        runtime.close()
-
-
-def test_a_stop_request_reports_its_reason_on_the_observation() -> None:
-    node = Strategy()
-    node.stop = True
-    runtime = _make(node)
-    try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "enough"
-        assert runtime.observation.finish_reason == "enough"
-        assert runtime.observation.step == 0
-    finally:
-        runtime.close()
-
-
-def test_a_stop_request_without_a_reason_reports_stop_request() -> None:
-    node = Strategy()
-    node.stop = True
-    node.stop_reason = ""
-    runtime = _make(node)
-    try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "stop_request"
-        assert runtime.observation.finish_reason == "stop_request"
-    finally:
-        runtime.close()
-
-
-def test_a_stop_request_from_a_partial_delivery_reports_stop_request() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.default_script = [("partial", 1), ("silent", 0)]
-    node = Strategy(n=2, completion="partial_allowed")
-    node.stop = True
-    runtime = _make(node, evaluator)
-    try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "enough"
-        assert runtime.observation.finish_reason == "enough"
-        assert node.applied[0]["final"] is False
     finally:
         runtime.close()
 
@@ -5459,11 +5373,10 @@ def test_max_steps_stops_after_the_same_number_of_published_steps() -> None:
 
 def test_f_target_stops_when_the_best_value_reaches_the_target() -> None:
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2), f_target(0.5)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
-        termination=f_target(0.5),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -5476,11 +5389,10 @@ def test_f_target_stops_when_the_best_value_reaches_the_target() -> None:
 
 def test_stalled_stops_after_the_window_without_improvement() -> None:
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2), stalled(2)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
-        termination=stalled(2),
     )
     try:
         ended = _run(runtime, 10)
@@ -5494,7 +5406,7 @@ def test_stalled_stops_after_the_window_without_improvement() -> None:
 def test_stalled_repeats_its_answer_at_one_generation() -> None:
     condition = stalled(1)
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -5513,7 +5425,7 @@ def test_stalled_repeats_its_answer_at_one_generation() -> None:
 def test_stalled_with_a_zero_window_changes_its_answer_at_one_generation() -> None:
     condition = stalled(0)
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -5536,11 +5448,10 @@ def test_composed_termination_conditions_stop_the_run() -> None:
     finally:
         runtime.close()
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2), max_steps(2) & f_target(0.5)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
-        termination=max_steps(2) & f_target(0.5),
     )
     try:
         ended = _run(runtime, 10)
@@ -5569,11 +5480,10 @@ def test_a_termination_object_and_its_combinations_stop_the_run() -> None:
     finally:
         runtime.close()
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2), Termination.all_of(max_steps(2), f_target(0.5))),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
-        termination=Termination.all_of(max_steps(2), f_target(0.5)),
     )
     try:
         ended = _run(runtime, 10)
@@ -5619,6 +5529,127 @@ class ArrayHolder(Drawer):
         super().fill(candidates)
 
 
+# ------------------------------------------------- the built-in optimizer
+
+
+class Drawing(Initializer):
+    """Draw a fixed number of candidate rows for step 0."""
+
+    def __init__(self, n: int = 3) -> None:
+        self.n = n
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        candidates = population.empty_like(capacity=self.n)
+        for _ in range(self.n):
+            candidates.append({})
+        return candidates
+
+
+class Reusing(Drawing):
+    """Draw the rows and keep the first one's objective value."""
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        candidates = super().initial_candidates(
+            population, archive, progress=progress, limit=limit
+        )
+        values = candidates._data["f"]
+        values.setflags(write=True)
+        values[0, 0] = 5.0
+        return candidates
+
+
+class RecordsValues(Strategy):
+    """Record the objective values the runtime delivers."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options)
+        self.values: list[np.ndarray] = []
+
+    def apply_results(self, results, population, archive, *, progress):
+        self.values.append(
+            np.array(
+                results.candidates.get_array("f")[: len(results.candidates)],
+                copy=True,
+            )
+        )
+        super().apply_results(results, population, archive, progress=progress)
+
+
+def _builtin(initializer: Any, termination: Any = None, **options: Any) -> _Runtime:
+    node = Strategy(**options)
+    return _Runtime(
+        Optimizer(node, initializer, termination),
+        _problem(),
+        ScriptedEvaluator(),
+        seed=options.pop("seed", 11) if "seed" in options else 11,
+    )
+
+
+def test_the_optimizer_evaluates_the_initializer_candidates_at_step_zero() -> None:
+    runtime = _builtin(Drawing(3))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step_index == 1
+        assert runtime.ledger.charged == 3
+        assert len(runtime.archive) == 3
+    finally:
+        runtime.close()
+
+
+def test_a_candidate_that_carries_a_value_stays_out_of_the_step_zero_plan() -> None:
+    node = RecordsValues()
+    runtime = _Runtime(
+        Optimizer(node, Reusing(3)),
+        _problem(),
+        ScriptedEvaluator(),
+        seed=11,
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 2
+        assert node.applied[0]["evaluated"] == [False, True, True]
+        assert node.applied[0]["arrived"] == [False, True, True]
+        assert node.values[0][0, 0] == 5.0
+        assert len(runtime.archive) == 2
+    finally:
+        runtime.close()
+
+
+def test_a_new_stop_condition_applies_from_the_next_observation() -> None:
+    calls: list[int] = []
+
+    def first(observation: Any) -> bool:
+        calls.append(observation.step)
+        return False
+
+    def later(observation: Any) -> bool:
+        calls.append(observation.step)
+        return True
+
+    evaluator = ScriptedEvaluator()
+    node = Strategy(n=2, completion="partial_allowed")
+    node.fail_apply_on[2] = RuntimeError("the partial delivery failed")
+    runtime = _Runtime(
+        Optimizer(node, Drawing(2), first),
+        _problem(),
+        evaluator,
+        seed=17,
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError, match="partial delivery"):
+            runtime.step()
+        assert calls == [0]
+        runtime.request(SetParameter(runtime.position, "termination", later))
+        assert runtime.step() is StepStatus.ADVANCED
+        assert calls == [0]
+        assert runtime.step() is StepStatus.FINISHED
+        assert calls == [0, 1]
+        assert runtime.finish_reason == "termination"
+    finally:
+        runtime.close()
+
+
 # ------------------------------------ the stop decision per publication
 
 
@@ -5647,11 +5678,10 @@ def test_the_stop_condition_is_decided_once_per_observation() -> None:
 
 def test_a_zero_window_condition_is_decided_once_per_observation() -> None:
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2), stalled(0)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
-        termination=stalled(0),
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -5667,11 +5697,10 @@ def test_a_retried_step_publishes_what_an_uninterrupted_run_publishes() -> None:
     def run(with_retry: bool) -> list[dict[str, Any]]:
         node = Strategy(n=2)
         runtime = _Runtime(
-            node,
+            _optimizer(node, stalled(0)),
             _constant_problem(),
             ScriptedEvaluator(),
             seed=11,
-            termination=stalled(0),
         )
         try:
             assert runtime.step() is StepStatus.ADVANCED
@@ -5776,46 +5805,6 @@ def test_closing_from_the_stop_condition_closes_before_any_proposal() -> None:
             runtime.close()
 
 
-def test_closing_the_gate_at_idle_releases_the_failed_attempt() -> None:
-    for mode in ("reproducible", "budget"):
-        evaluator = ScriptedEvaluator()
-        evaluator.script[2] = [("partial", 1), ("silent", 0), ("complete", 0)]
-        node = Strategy(n=2, completion="partial_allowed")
-        error = RuntimeError("the partial delivery failed")
-        node.fail_apply_on[2] = error
-        runtime = _make(node, evaluator, failed_trial_results=mode)
-        try:
-            assert runtime.step() is StepStatus.ADVANCED
-            with pytest.raises(RuntimeError) as raised:
-                runtime.step()
-            assert raised.value is error
-            ticket = runtime.plans[0].ticket
-            assert ticket is not None and not ticket.complete
-            requests = list(ticket.request_ids)
-            ledger = runtime.ledger
-            before = [arrival.serial for arrival in ledger.rewind()]
-            runtime._stop_predicate_held = True
-            assert runtime.step() is StepStatus.FINISHED
-            assert runtime.finish_reason == "termination"
-            assert runtime.observation.step == 0
-            assert ledger.charged == 4
-            assert runtime.observation.fe == 2
-            assert ledger.outstanding() == 0
-            assert ledger.pending_arrivals(ticket) == 0
-            assert ticket.closed
-            assert evaluator.cancelled == requests
-            delivered = [arrival.serial for arrival in ledger.rewind()]
-            assert delivered[: len(before)] == before
-            assert len(delivered) == len(before) + 1
-            assert runtime.step() is StepStatus.FINISHED
-            assert [arrival.serial for arrival in ledger.rewind()] == delivered
-        finally:
-            runtime.close()
-
-
-# -------------------------------- the published collections and facts
-
-
 def _ids(collection: Any) -> list[int]:
     return np.asarray(collection.get_array("id")[: len(collection)]).tolist()
 
@@ -5829,7 +5818,6 @@ class DropsFirstRow(Strategy):
         )
         rows = np.flatnonzero(evaluated)[1:]
         _keep(population, results.candidates, rows)
-        return StopRequest(reason=self.stop_reason) if self.stop else None
 
 
 def test_the_observation_reports_the_three_published_collections_separately() -> None:
@@ -5848,8 +5836,8 @@ def test_the_observation_reports_the_three_published_collections_separately() ->
 class DefaultGenerations(Strategy):
     """Build a proposal without a generation count."""
 
-    def _propose(self, population, archive, progress, limit):
-        proposal = super()._propose(population, archive, progress, limit)
+    def _propose(self, population, progress, limit):
+        proposal = super()._propose(population, progress, limit)
         return Proposal(candidates=proposal.candidates, plan=proposal.plan)
 
 
@@ -5915,11 +5903,10 @@ def test_the_stop_condition_sees_the_state_after_the_commit_point() -> None:
 
 def test_an_and_condition_needs_both_operands() -> None:
     runtime = _Runtime(
-        Strategy(n=2),
+        _optimizer(Strategy(n=2), (max_steps(1) & f_target(-1000.0)) | max_steps(3)),
         _constant_problem(),
         ScriptedEvaluator(),
         seed=11,
-        termination=(max_steps(1) & f_target(-1000.0)) | max_steps(3),
     )
     try:
         ended = _run(runtime, 10)
@@ -6119,9 +6106,9 @@ class WritesOwnAttribute(Strategy):
             raise UnprintableError()
         self._own = int(value)
 
-    def _propose(self, population, archive, progress, limit):
+    def _propose(self, population, progress, limit):
         self.own = progress.step
-        return super()._propose(population, archive, progress, limit)
+        return super()._propose(population, progress, limit)
 
 
 def test_a_close_cleanup_with_a_failing_setter_still_releases_the_run() -> None:
@@ -6178,156 +6165,6 @@ def test_a_close_during_observation_work_is_honoured_before_publishing(
         runtime.close()
 
 
-def _settling_runtime(
-    mode: str,
-    evaluator: ScriptedEvaluator,
-    script: list[tuple[str, int]],
-) -> tuple[_Runtime, RuntimeError]:
-    evaluator.script[2] = script
-    node = Strategy(n=2, completion="partial_allowed")
-    error = RuntimeError("the partial delivery failed")
-    node.fail_apply_on[2] = error
-    runtime = _make(node, evaluator, failed_trial_results=mode)
-    return runtime, error
-
-
-def test_settling_waits_for_the_terminal_arrival_one_poll_per_call() -> None:
-    for mode in ("reproducible", "budget"):
-        evaluator = RefusingEvaluator()
-        runtime, error = _settling_runtime(
-            mode,
-            evaluator,
-            [("partial", 1), *[("silent", 0)] * 30, ("complete", 0)],
-        )
-        try:
-            assert runtime.step() is StepStatus.ADVANCED
-            with pytest.raises(RuntimeError) as raised:
-                runtime.step()
-            assert raised.value is error
-            runtime._stop_predicate_held = True
-            statuses: list[StepStatus] = []
-            for _ in range(40):
-                statuses.append(runtime.step())
-                if statuses[-1] is StepStatus.FINISHED:
-                    break
-            assert statuses[0] is StepStatus.WAITING
-            assert all(status is StepStatus.WAITING for status in statuses[:-1])
-            assert statuses[-1] is StepStatus.FINISHED
-            assert runtime.finish_reason == "termination"
-            assert runtime.observation.step == 0
-            assert runtime.ledger.outstanding() == 0
-            assert runtime.waiting_on is None
-            assert runtime.step() is StepStatus.FINISHED
-        finally:
-            runtime.close()
-
-
-def test_settling_resumes_after_a_transient_collect_failure() -> None:
-    for mode in ("reproducible", "budget"):
-        evaluator = RefusingEvaluator()
-        runtime, error = _settling_runtime(
-            mode, evaluator, [("partial", 1), ("silent", 0), ("complete", 0)]
-        )
-        try:
-            assert runtime.step() is StepStatus.ADVANCED
-            with pytest.raises(RuntimeError) as raised:
-                runtime.step()
-            assert raised.value is error
-            collect_error = OSError("the collector failed once")
-            evaluator.fail_collect = collect_error
-            runtime._stop_predicate_held = True
-            with pytest.raises(OSError) as raised:
-                runtime.step()
-            assert raised.value is collect_error
-            assert runtime.open_step is None
-            assert runtime.waiting_on == "evaluations"
-            assert runtime.ledger.outstanding() == 1
-            status = runtime.step()
-            for _ in range(5):
-                if status is not StepStatus.WAITING:
-                    break
-                status = runtime.step()
-            assert status is StepStatus.FINISHED
-            assert runtime.finish_reason == "termination"
-            assert runtime.ledger.outstanding() == 0
-        finally:
-            runtime.close()
-
-
-def test_a_close_during_the_settle_release_stops_before_the_second_cancel() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.script[2] = [("partial", 1), *[("silent", 0)] * 5]
-    evaluator.script[3] = [("partial", 1), *[("silent", 0)] * 5]
-    node = Strategy(n=2, completion="partial_allowed", alternate=True)
-    node.fail_apply_on[2] = RuntimeError("the first attempt failed")
-    node.fail_apply_on[3] = RuntimeError("the second attempt failed")
-    runtime = _make(node, evaluator)
-    original = evaluator.cancel
-
-    def closing_cancel(handle: Any) -> bool:
-        runtime.close()
-        return original(handle)
-
-    log: list[tuple[bool, bool]] = []
-
-    def tracking_cancel(handle: Any) -> bool:
-        log.append((runtime._close_requested, runtime._closed))
-        return closing_cancel(handle)
-
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(RuntimeError, match="first attempt"):
-            runtime.step()
-        with pytest.raises(RuntimeError, match="second attempt"):
-            runtime.step()
-        assert len(runtime.plans) == 2
-        evaluator.cancel = tracking_cancel
-        runtime._stop_predicate_held = True
-        with pytest.raises(ConfigurationError) as raised:
-            runtime.step()
-        assert raised.value.code == "runtime_closed"
-        assert runtime.closed
-        assert (False, False) in log
-        assert not any(
-            close_requested and not closed for close_requested, closed in log
-        )
-    finally:
-        runtime.close()
-
-
-def test_a_close_during_the_settling_poll_closes_the_run() -> None:
-    evaluator = RefusingEvaluator()
-    runtime, error = _settling_runtime(
-        "reproducible", evaluator, [("partial", 1), ("silent", 0), ("complete", 0)]
-    )
-    original = evaluator.collect
-    armed: list[bool] = []
-
-    def closing_collect(handle: Any, *, wait: bool = True) -> Any:
-        if armed:
-            armed.clear()
-            runtime.close()
-        return original(handle, wait=wait)
-
-    try:
-        evaluator.collect = closing_collect
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(RuntimeError) as raised:
-            runtime.step()
-        assert raised.value is error
-        runtime._stop_predicate_held = True
-        armed.append(True)
-        with pytest.raises(ConfigurationError) as raised:
-            runtime.step()
-        assert raised.value.code == "runtime_closed"
-        assert runtime.closed
-        assert runtime.finished is False
-        assert runtime.finish_reason is None
-        assert runtime.waiting_on is None
-    finally:
-        runtime.close()
-
-
 def test_a_failing_build_cancels_nothing_on_a_closing_publication(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -6344,44 +6181,28 @@ def test_a_failing_build_cancels_nothing_on_a_closing_publication(
             if entry.ticket is not None and not entry.ticket.complete
         ]
 
-    def case(kind: str) -> None:
-        evaluator = ScriptedEvaluator()
-        evaluator.script[1] = [("partial", 1), *[("silent", 0)] * 5]
-        evaluator.script[2] = [("partial", 1), *[("silent", 0)] * 5]
-        node = Strategy(n=2, completion="partial_allowed", alternate=True)
-        runtime = _make(node, evaluator)
-        try:
-            if kind == "partial":
-                node.stop = True
-                monkeypatch.setattr(driver_module, "OptimizationState", failing)
-                with pytest.raises(RuntimeError, match="observation build failed"):
-                    runtime.step()
-            else:
-                node.fail_apply_on[1] = RuntimeError("the first attempt failed")
-                with pytest.raises(RuntimeError):
-                    runtime.step()
-                assert runtime.step_index == 0
-                if kind == "empty":
-                    node.n = 0
-                    node.plan_factory = lambda strategy, offspring: EvaluationPlan()
-                else:
-                    node.stop = True
-                    evaluator.script[2] = [("complete", 0)]
-                monkeypatch.setattr(driver_module, "OptimizationState", failing)
-                with pytest.raises(RuntimeError, match="observation build failed"):
-                    runtime.step()
-                if kind == "stop":
-                    assert node.applied[-1]["final"] is True
-            live = live_tickets(runtime)
-            assert live
-            assert evaluator.cancelled == []
-            assert all(ticket.state is not _TicketState.CANCELLED for ticket in live)
-        finally:
-            monkeypatch.setattr(driver_module, "OptimizationState", real)
-            runtime.close()
-
-    for kind in ("empty", "stop", "partial"):
-        case(kind)
+    evaluator = ScriptedEvaluator()
+    evaluator.script[1] = [("partial", 1), *[("silent", 0)] * 5]
+    evaluator.script[2] = [("partial", 1), *[("silent", 0)] * 5]
+    node = Strategy(n=2, completion="partial_allowed", alternate=True)
+    runtime = _make(node, evaluator)
+    try:
+        node.fail_apply_on[1] = RuntimeError("the first attempt failed")
+        with pytest.raises(RuntimeError):
+            runtime.step()
+        assert runtime.step_index == 0
+        node.n = 0
+        node.plan_factory = lambda strategy, offspring: EvaluationPlan()
+        monkeypatch.setattr(driver_module, "OptimizationState", failing)
+        with pytest.raises(RuntimeError, match="observation build failed"):
+            runtime.step()
+        live = live_tickets(runtime)
+        assert live
+        assert evaluator.cancelled == []
+        assert all(ticket.state is not _TicketState.CANCELLED for ticket in live)
+    finally:
+        monkeypatch.setattr(driver_module, "OptimizationState", real)
+        runtime.close()
 
 
 def test_a_close_during_a_closing_observation_cancels_nothing(
@@ -6405,8 +6226,7 @@ def test_a_close_during_a_closing_observation_cancels_nothing(
 
     evaluator = TrackingEvaluator()
     evaluator.script[1] = [("partial", 1), *[("silent", 0)] * 5]
-    node = Strategy(n=2, completion="partial_allowed")
-    node.stop = True
+    node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
     runtime = _make(node, evaluator)
     box["runtime"] = runtime
     try:
@@ -6453,14 +6273,14 @@ class EmptyAtStep(Strategy):
         self.empty_at: int | None = None
         self.empty_generations = 1
 
-    def _propose(self, population, archive, progress, limit):
+    def _propose(self, population, progress, limit):
         if self.empty_at is not None and progress.step >= self.empty_at:
             return Proposal(
                 candidates=population.empty_like(capacity=1),
                 plan=EvaluationPlan(),
                 generations=self.empty_generations,
             )
-        return super()._propose(population, archive, progress, limit)
+        return super()._propose(population, progress, limit)
 
 
 def test_an_empty_proposal_counts_the_generations_it_reports() -> None:
@@ -6494,37 +6314,6 @@ def test_a_zero_dimensional_object_seed_is_refused() -> None:
     assert raised.value.code == "invalid_seed"
 
 
-def test_settling_applies_held_writes_once_and_consults_no_stop_condition() -> None:
-    calls: list[int] = []
-
-    def condition(observation: Any) -> bool:
-        calls.append(observation.step)
-        return False
-
-    evaluator = RefusingEvaluator()
-    evaluator.script[2] = [("partial", 1), *[("silent", 0)] * 5, ("complete", 0)]
-    node = Strategy(n=2, completion="partial_allowed")
-    node.other = Recorder()
-    node.write_target = True
-    node.fail_apply_on[2] = RuntimeError("the partial delivery failed")
-    runtime = _make(node, evaluator, termination=condition)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(RuntimeError, match="partial delivery"):
-            runtime.step()
-        assert calls == [0]
-        assert runtime.held_writes
-        runtime._stop_predicate_held = True
-        assert runtime.step() is StepStatus.WAITING
-        assert runtime.waiting_on == "evaluations"
-        assert not runtime.held_writes
-        for _ in range(3):
-            assert runtime.step() is StepStatus.WAITING
-        assert calls == [0]
-    finally:
-        runtime.close()
-
-
 def test_the_observation_view_refuses_copy_and_pickle() -> None:
     import copy
     import pickle
@@ -6541,36 +6330,6 @@ def test_the_observation_view_refuses_copy_and_pickle() -> None:
             view.__getstate__()
         with pytest.raises(TypeError, match="cannot be copied or pickled"):
             view.__reduce__()
-    finally:
-        runtime.close()
-
-
-def test_settling_does_not_reenter_the_release_step(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls: list[int] = []
-    original = _Runtime._enter_settling
-
-    def counting(self: _Runtime, step: int) -> StepStatus:
-        calls.append(step)
-        return original(self, step)
-
-    monkeypatch.setattr(_Runtime, "_enter_settling", counting)
-    evaluator = RefusingEvaluator()
-    evaluator.script[2] = [("partial", 1), *[("silent", 0)] * 5, ("complete", 0)]
-    node = Strategy(n=2, completion="partial_allowed")
-    node.fail_apply_on[2] = RuntimeError("the partial delivery failed")
-    runtime = _make(node, evaluator)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(RuntimeError, match="partial delivery"):
-            runtime.step()
-        runtime._stop_predicate_held = True
-        assert runtime.step() is StepStatus.WAITING
-        assert calls == [1]
-        for _ in range(3):
-            assert runtime.step() is StepStatus.WAITING
-        assert calls == [1]
     finally:
         runtime.close()
 

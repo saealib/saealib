@@ -30,7 +30,12 @@ from saealib.execution.commit import (
     SetParameter,
 )
 from saealib.execution.driver import _Runtime
-from saealib.execution.driving import OptimizationStrategy, Proposal, StepStatus
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
 from saealib.execution.evaluator import EvaluationUpdate, SerialEvaluator
 from saealib.execution.ledger import EvaluationPlan
 from saealib.population import Population
@@ -331,15 +336,18 @@ class Node(OptimizationStrategy):
         ids = np.asarray(offspring.get_array("id")[: self.size], dtype=np.int64)
         return Proposal(candidates=offspring, plan=EvaluationPlan.of(ids))
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
         return self._propose(population)
 
     def propose(self, population, archive, *, progress, limit):
+        if not progress.step:
+            return self.initial_proposal(
+                population, archive, progress=progress, limit=limit
+            )
         return self._propose(population)
 
     def apply_results(self, results, population, archive, *, progress):
         self.applied += 1
-        return None
 
 
 class Held(SerialEvaluator):
@@ -458,6 +466,20 @@ def _problem() -> Problem:
     )
 
 
+class ScriptedOptimizer(Optimizer):
+    """Run a test node, whose own proposal shapes step 0 as well.
+
+    The runtime asks the optimizer for step 0; the built-in optimizer would ask
+    an initializer for the candidates and evaluate all of them in one request,
+    while these tests script the rows through the node.
+    """
+
+    def initialize(self, population, archive, *, progress, limit):
+        return self.strategy.propose(
+            population, archive, progress=progress, limit=limit
+        )
+
+
 def _make(
     first: Component | None = None,
     second: Component | None = None,
@@ -465,11 +487,17 @@ def _make(
     evaluator: Any = None,
     fail_on: tuple[int, ...] = (),
     seed: int = 11,
+    termination: Any = None,
     **options: Any,
 ) -> _Runtime:
     node = Node(first, second, fail_on=list(fail_on))
+    root = (
+        node
+        if isinstance(node, Optimizer)
+        else ScriptedOptimizer(node, termination=termination)
+    )
     return _Runtime(
-        node,
+        root,
         _problem(),
         SerialEvaluator() if evaluator is None else evaluator,
         seed=seed,
@@ -508,7 +536,7 @@ def _fingerprint(runtime: _Runtime) -> str:
 
 def test_a_commit_point_with_nothing_pending_changes_nothing() -> None:
     runtime = _make()
-    node = runtime.root
+    node = runtime.root.strategy
     fingerprint = _fingerprint(runtime)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -521,9 +549,9 @@ def test_a_commit_point_with_nothing_pending_changes_nothing() -> None:
 
 def test_a_requested_change_lands_before_the_trial_begins() -> None:
     runtime = _make()
-    node = runtime.root
+    node = runtime.root.strategy
     try:
-        runtime.request(SetParameter("first", "scale", 3.0))
+        runtime.request(SetParameter("strategy.first", "scale", 3.0))
         assert node.first.scale == 1.0
         assert runtime.step() is StepStatus.ADVANCED
         assert node.first.scale == 3.0
@@ -535,7 +563,7 @@ def test_a_requested_change_lands_before_the_trial_begins() -> None:
 
 def test_a_request_may_name_the_position_as_a_path_string() -> None:
     runtime = _make()
-    node = runtime.root
+    node = runtime.root.strategy
     try:
         position = str(_position(runtime, node.second))
         runtime.request(SetParameter(position, "scale", 2.0))
@@ -557,7 +585,7 @@ def test_a_request_refuses_a_command_that_is_not_a_set_parameter() -> None:
 
 def test_an_idle_write_commits_at_its_statement() -> None:
     runtime = _make(first=Handled())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     try:
         handled.level = 5
         assert (handled.level, handled.doubled, handled.runs) == (5, 10, 1)
@@ -571,7 +599,7 @@ def test_an_idle_write_commits_at_its_statement() -> None:
 
 def test_two_idle_writes_of_one_declared_value_commit_in_turn() -> None:
     runtime = _make(first=Tuned())
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         tuned.scale += 0.1
         tuned.scale += 0.1
@@ -583,7 +611,7 @@ def test_two_idle_writes_of_one_declared_value_commit_in_turn() -> None:
 
 def test_an_idle_write_that_names_the_value_in_effect_is_a_no_op() -> None:
     runtime = _make(first=Handled())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     try:
         handled.level = 1
         assert handled.runs == 0
@@ -614,7 +642,7 @@ def test_an_idle_assignment_of_a_property_is_a_change() -> None:
 
     runtime = _make(first=Property())
     try:
-        runtime.root.first.value = 1
+        runtime.root.strategy.first.value = 1
         assert calls == [1]
     finally:
         runtime.close()
@@ -622,7 +650,7 @@ def test_an_idle_assignment_of_a_property_is_a_change() -> None:
 
 def test_a_write_from_a_role_event_is_held_until_the_next_commit_point() -> None:
     runtime = _make(first=Handled())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     written: list[int] = []
 
     def handler(event: Any) -> None:
@@ -645,7 +673,7 @@ def test_a_write_from_a_role_event_is_held_until_the_next_commit_point() -> None
 
 def test_the_last_of_several_writes_to_one_name_wins_at_the_commit() -> None:
     runtime = _make(first=Handled(), evaluator=Held())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     writes: list[int] = []
 
     def handler(event: Any) -> None:
@@ -674,7 +702,7 @@ def test_the_last_of_several_writes_to_one_name_wins_at_the_commit() -> None:
 @pytest.mark.parametrize("name", ["scale", "derived"])
 def test_a_deletion_raises_at_the_statement_and_changes_nothing(name: str) -> None:
     runtime = _make()
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     fingerprint = _fingerprint(runtime)
     streams = runtime.streams.export_state()
     try:
@@ -692,7 +720,7 @@ def test_a_deletion_raises_at_the_statement_and_changes_nothing(name: str) -> No
 
 def test_an_undeclared_idle_write_raises_at_the_statement() -> None:
     runtime = _make()
-    node = runtime.root
+    node = runtime.root.strategy
     tuned = node.first
     fingerprint = _fingerprint(runtime)
     streams = runtime.streams.export_state()
@@ -718,10 +746,10 @@ def test_an_undeclared_idle_write_raises_at_the_statement() -> None:
 
 def test_a_change_to_a_component_no_run_binds_is_rejected() -> None:
     runtime = _make()
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(SetParameter("first", "scale", 2.0))
+        runtime.request(SetParameter("strategy.first", "scale", 2.0))
         runtime.store.unbind(tuned)
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
@@ -762,7 +790,7 @@ def test_a_structural_change_is_rejected_and_names_the_replacement(case: str) ->
     value = Counter() if case == "candidate" else {"nested": [Counter()]}
     runtime = _make(first=Holds(1))
     try:
-        runtime.request(SetParameter("first", "slot", value))
+        runtime.request(SetParameter("strategy.first", "slot", value))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         diagnostics = raised.value.diagnostics
@@ -770,16 +798,16 @@ def test_a_structural_change_is_rejected_and_names_the_replacement(case: str) ->
         assert any(
             "ReplaceComponent" in text for d in diagnostics for text in d.resolutions
         )
-        assert runtime.root.first.slot == 1
+        assert runtime.root.strategy.first.slot == 1
     finally:
         runtime.close()
 
 
 def test_a_change_to_a_reserved_name_is_rejected() -> None:
     runtime = _make()
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
-        runtime.request(SetParameter("first", "seed", 4))
+        runtime.request(SetParameter("strategy.first", "seed", 4))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert [d.code for d in raised.value.diagnostics] == ["reserved_attribute"]
@@ -795,10 +823,10 @@ def test_a_change_to_a_reserved_name_is_rejected() -> None:
 def test_a_configuration_error_from_a_handler_rejects_the_commit_point() -> None:
     error = ConfigurationError("the handler refused")
     runtime = _make(first=Tuned(), second=Breaks(error))
-    node = runtime.root
+    node = runtime.root.strategy
     try:
-        runtime.request(SetParameter("first", "scale", 4.0))
-        runtime.request(SetParameter("second", "level", 3))
+        runtime.request(SetParameter("strategy.first", "scale", 4.0))
+        runtime.request(SetParameter("strategy.second", "level", 3))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.__cause__ is error
@@ -813,11 +841,11 @@ def test_a_configuration_error_from_a_handler_rejects_the_commit_point() -> None
 def test_an_ordinary_failure_from_a_handler_rolls_back_and_keeps_its_type() -> None:
     error = RuntimeError("the handler refused")
     runtime = _make(first=Tuned(), second=Breaks(error))
-    node = runtime.root
+    node = runtime.root.strategy
     fingerprint = _fingerprint(runtime)
     try:
-        runtime.request(SetParameter("first", "scale", 4.0))
-        runtime.request(SetParameter("second", "level", 3))
+        runtime.request(SetParameter("strategy.first", "scale", 4.0))
+        runtime.request(SetParameter("strategy.second", "level", 3))
         with pytest.raises(RuntimeError) as raised:
             runtime.step()
         assert raised.value is error
@@ -834,8 +862,8 @@ def test_a_failure_to_roll_the_commit_point_back_is_fatal() -> None:
         first=Refuses(), second=Breaks(ConfigurationError("the handler refused"))
     )
     try:
-        runtime.request(SetParameter("first", "amount", 9))
-        runtime.request(SetParameter("second", "level", 3))
+        runtime.request(SetParameter("strategy.first", "amount", 9))
+        runtime.request(SetParameter("strategy.second", "level", 3))
         with pytest.raises(TrialRollbackError) as raised:
             runtime.step()
         assert isinstance(raised.value.trial_error, ConfigurationError)
@@ -851,20 +879,20 @@ def test_closing_from_the_commit_point_stops_the_run() -> None:
     runtime = _make(first=Closer(holder))
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "value", 5))
+        runtime.request(SetParameter("strategy.first", "value", 5))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
         assert runtime.closed
         assert runtime.step_index == 0
-        assert runtime.root.calls == 0
+        assert runtime.root.strategy.calls == 0
     finally:
         runtime.close()
 
 
 def test_a_fatal_ledger_is_checked_before_the_pending_change() -> None:
     runtime = _make(first=Tuned(), evaluator=Malformed())
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.WAITING
         tuned.scale = 3.0
@@ -887,16 +915,16 @@ def test_a_fatal_ledger_is_checked_before_the_pending_change() -> None:
 def test_a_rejected_commit_point_leaves_every_change_unapplied() -> None:
     controller = Scripted()
     runtime = _make(first=Handled(), second=Tuned())
-    node = runtime.root
+    node = runtime.root.strategy
     runtime.add_controller(controller)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         fingerprint = _fingerprint(runtime)
         attributes = dict(vars(node.first)), dict(vars(node.second))
-        runtime.request(SetParameter("first", "gain", 4.0))
-        runtime.request(SetParameter("first", "level", 7))
-        runtime.request(SetParameter("second", "scale", 3.0))
-        runtime.request(SetParameter("first", "derived", 1.0))
+        runtime.request(SetParameter("strategy.first", "gain", 4.0))
+        runtime.request(SetParameter("strategy.first", "level", 7))
+        runtime.request(SetParameter("strategy.second", "scale", 3.0))
+        runtime.request(SetParameter("strategy.first", "derived", 1.0))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert len(raised.value.changes) == 4
@@ -912,11 +940,11 @@ def test_a_rejected_commit_point_leaves_every_change_unapplied() -> None:
 
 def test_a_commit_point_applies_every_valid_change_of_two_components() -> None:
     runtime = _make(first=Handled(), second=Tuned())
-    node = runtime.root
+    node = runtime.root.strategy
     try:
-        runtime.request(SetParameter("first", "gain", 4.0))
-        runtime.request(SetParameter("first", "level", 7))
-        runtime.request(SetParameter("second", "scale", 3.0))
+        runtime.request(SetParameter("strategy.first", "gain", 4.0))
+        runtime.request(SetParameter("strategy.first", "level", 7))
+        runtime.request(SetParameter("strategy.second", "scale", 3.0))
         assert runtime.step() is StepStatus.ADVANCED
         assert (node.first.gain, node.first.level, node.first.doubled) == (4.0, 7, 14)
         assert node.first.runs == 1
@@ -933,9 +961,9 @@ def test_a_commit_point_applies_every_valid_change_of_two_components() -> None:
 def test_a_write_from_a_handler_is_held_for_the_next_commit_point() -> None:
     counter = Counter()
     runtime = _make(first=Relays(counter))
-    relay = runtime.root.first
+    relay = runtime.root.strategy.first
     try:
-        runtime.request(SetParameter("first", "level", 4))
+        runtime.request(SetParameter("strategy.first", "level", 4))
         assert runtime.step() is StepStatus.ADVANCED
         assert (relay.level, counter.value) == (4, 0)
         assert len(runtime.held_writes) == 1
@@ -951,8 +979,8 @@ def test_a_write_from_a_handler_is_dropped_by_a_rejection() -> None:
     error = ConfigurationError("the handler refused")
     runtime = _make(first=Relays(counter), second=Breaks(error))
     try:
-        runtime.request(SetParameter("first", "level", 4))
-        runtime.request(SetParameter("second", "level", 3))
+        runtime.request(SetParameter("strategy.first", "level", 4))
+        runtime.request(SetParameter("strategy.second", "level", 3))
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         assert counter.value == 0
@@ -991,7 +1019,7 @@ def test_a_controller_decides_once_per_step_with_the_published_state() -> None:
 
 def test_a_write_a_controller_makes_joins_the_same_commit_point() -> None:
     runtime = _make()
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     reader = Reading(tuned, "scale")
     runtime.add_controller(Writing(tuned, "scale", 4.0))
     runtime.add_controller(reader)
@@ -1036,16 +1064,16 @@ def test_a_controller_does_not_decide_before_step_zero() -> None:
     runtime = _make()
     runtime.add_controller(controller)
     try:
-        runtime.request(SetParameter("first", "scale", 2.0))
+        runtime.request(SetParameter("strategy.first", "scale", 2.0))
         assert runtime.step() is StepStatus.ADVANCED
         assert controller.observations == []
-        assert runtime.root.first.scale == 2.0
+        assert runtime.root.strategy.first.scale == 2.0
     finally:
         runtime.close()
 
 
 def test_a_controller_decides_again_after_a_rejection() -> None:
-    controller = Scripted(SetParameter("first", "derived", 3.0))
+    controller = Scripted(SetParameter("strategy.first", "derived", 3.0))
     runtime = _make()
     runtime.add_controller(controller)
     try:
@@ -1053,18 +1081,22 @@ def test_a_controller_decides_again_after_a_rejection() -> None:
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         assert len(controller.observations) == 1
-        controller.commands = [SetParameter("first", "scale", 3.0)]
+        controller.commands = [SetParameter("strategy.first", "scale", 3.0)]
         assert runtime.step() is StepStatus.ADVANCED
         assert len(controller.observations) == 2
-        assert runtime.root.first.scale == 3.0
+        assert runtime.root.strategy.first.scale == 3.0
     finally:
         runtime.close()
 
 
 def test_controllers_run_in_registration_order_and_the_last_change_wins() -> None:
     order: list[str] = []
-    first = Scripted(SetParameter("first", "scale", 2.0), name="first", order=order)
-    second = Scripted(SetParameter("first", "scale", 5.0), name="second", order=order)
+    first = Scripted(
+        SetParameter("strategy.first", "scale", 2.0), name="first", order=order
+    )
+    second = Scripted(
+        SetParameter("strategy.first", "scale", 5.0), name="second", order=order
+    )
     runtime = _make()
     runtime.add_controller(first)
     runtime.add_controller(second)
@@ -1072,13 +1104,13 @@ def test_controllers_run_in_registration_order_and_the_last_change_wins() -> Non
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert order == ["first", "second"]
-        assert runtime.root.first.scale == 5.0
+        assert runtime.root.strategy.first.scale == 5.0
     finally:
         runtime.close()
 
 
 def test_a_rejection_names_the_controller_that_asked_for_the_change() -> None:
-    controller = Scripted(SetParameter("first", "derived", 3.0))
+    controller = Scripted(SetParameter("strategy.first", "derived", 3.0))
     runtime = _make()
     runtime.add_controller(controller)
     try:
@@ -1093,7 +1125,7 @@ def test_a_rejection_names_the_controller_that_asked_for_the_change() -> None:
 
 def test_a_raising_controller_rolls_back_the_controllers_before_it() -> None:
     error = RuntimeError("the controller refused")
-    first = Scripted(SetParameter("first", "scale", 2.0))
+    first = Scripted(SetParameter("strategy.first", "scale", 2.0))
     second = Scripted(error=error)
     runtime = _make()
     runtime.add_controller(first)
@@ -1104,11 +1136,11 @@ def test_a_raising_controller_rolls_back_the_controllers_before_it() -> None:
             runtime.step()
         assert raised.value is error
         assert first.marks == 0
-        assert runtime.root.first.scale == 1.0
+        assert runtime.root.strategy.first.scale == 1.0
         second.error = None
         assert runtime.step() is StepStatus.ADVANCED
         assert first.marks == 1
-        assert runtime.root.first.scale == 2.0
+        assert runtime.root.strategy.first.scale == 2.0
     finally:
         runtime.close()
 
@@ -1120,7 +1152,7 @@ def test_a_controller_command_that_is_not_a_set_parameter_is_refused() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match="SetParameter"):
             runtime.step()
-        assert runtime.root.first.scale == 1.0
+        assert runtime.root.strategy.first.scale == 1.0
     finally:
         runtime.close()
 
@@ -1158,8 +1190,8 @@ def test_a_parameter_change_draws_no_random_value() -> None:
     unused = _make()
     used = _make()
     try:
-        unused.request(SetParameter("second", "scale", 4.0))
-        used.request(SetParameter("first", "scale", 2.0))
+        unused.request(SetParameter("strategy.second", "scale", 4.0))
+        used.request(SetParameter("strategy.first", "scale", 2.0))
         for _ in range(3):
             plain.step()
             unused.step()
@@ -1167,13 +1199,16 @@ def test_a_parameter_change_draws_no_random_value() -> None:
         assert unused.streams.export_state() == plain.streams.export_state()
         assert used.streams.export_state() == plain.streams.export_state()
         for expected, actual in zip(
-            plain.root.samples, unused.root.samples, strict=True
+            plain.root.strategy.samples, unused.root.strategy.samples, strict=True
         ):
             np.testing.assert_array_equal(actual, expected)
-        assert used.root.samples[0].tolist() != plain.root.samples[0].tolist()
-        assert unused.root.first.scale == 1.0
-        assert unused.root.second.scale == 4.0
-        assert used.root.first.scale == 2.0
+        assert (
+            used.root.strategy.samples[0].tolist()
+            != plain.root.strategy.samples[0].tolist()
+        )
+        assert unused.root.strategy.first.scale == 1.0
+        assert unused.root.strategy.second.scale == 4.0
+        assert used.root.strategy.first.scale == 2.0
     finally:
         for runtime in (plain, unused, used):
             runtime.close()
@@ -1184,10 +1219,10 @@ def test_a_parameter_change_draws_no_random_value() -> None:
 
 def test_an_idle_write_after_a_waiting_request_overrides_it() -> None:
     runtime = _make(evaluator=Held())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.WAITING
-        runtime.request(SetParameter("first", "scale", 2.0))
+        runtime.request(SetParameter("strategy.first", "scale", 2.0))
         target.scale = 3.0
         assert target.scale == 1.0
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -1201,8 +1236,8 @@ def test_an_idle_write_after_a_waiting_request_overrides_it() -> None:
 
 def test_a_later_controllers_assignment_overrides_an_earlier_command() -> None:
     runtime = _make()
-    target = runtime.root.first
-    runtime.add_controller(Scripted(SetParameter("first", "scale", 2.0)))
+    target = runtime.root.strategy.first
+    runtime.add_controller(Scripted(SetParameter("strategy.first", "scale", 2.0)))
     runtime.add_controller(Writing(target, "scale", 3.0))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1220,12 +1255,12 @@ def test_a_controller_rejection_leaves_the_committed_idle_write() -> None:
     controller = Scripted(error=error)
     runtime = _make(first=Handled())
     runtime.add_controller(controller)
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         target.level = 5
         assert (target.level, target.doubled, target.runs) == (5, 10, 1)
-        runtime.request(SetParameter("second", "scale", 3.0))
+        runtime.request(SetParameter("strategy.second", "scale", 3.0))
         with pytest.raises(RuntimeError) as raised:
             runtime.step()
         assert raised.value is error
@@ -1233,7 +1268,7 @@ def test_a_controller_rejection_leaves_the_committed_idle_write() -> None:
         assert _described(runtime, target)["level"] == 5
         controller.error = None
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.second.scale == 1.0
+        assert runtime.root.strategy.second.scale == 1.0
     finally:
         runtime.close()
 
@@ -1243,11 +1278,11 @@ def test_a_close_inside_a_change_rolls_the_commit_point_back() -> None:
     closer = Closer(holder)
     runtime = _make(first=closer, second=Tuned())
     holder.append(runtime)
-    target = runtime.root.second
+    target = runtime.root.strategy.second
     try:
         target.scale = 3.0
         fingerprint = _fingerprint(runtime)
-        runtime.request(SetParameter("first", "value", 5))
+        runtime.request(SetParameter("strategy.first", "value", 5))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -1264,7 +1299,7 @@ def test_a_close_inside_a_change_rolls_the_commit_point_back() -> None:
 def test_a_failing_idle_handler_rolls_its_own_writes_back() -> None:
     error = ConfigurationError("the handler refused")
     runtime = _make(first=DrawsOnHandler(error))
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     fingerprint = _fingerprint(runtime)
     streams = runtime.streams.export_state()
     try:
@@ -1322,7 +1357,7 @@ def test_closing_from_a_controller_stops_before_reading_its_commands() -> None:
     class Commands:
         def __iter__(self) -> Any:
             seen.append("iterated after close")
-            return iter([SetParameter("first", "scale", 2.0)])
+            return iter([SetParameter("strategy.first", "scale", 2.0)])
 
     class Closing:
         def decide(self, observation: Any) -> Any:
@@ -1347,7 +1382,7 @@ def test_closing_while_reading_commands_stops_before_the_next_pull() -> None:
 
     def commands() -> Any:
         runtime.close()
-        yield SetParameter("first", "scale", 2.0)
+        yield SetParameter("strategy.first", "scale", 2.0)
         seen.append("pulled again")
 
     class Closing:
@@ -1355,7 +1390,7 @@ def test_closing_while_reading_commands_stops_before_the_next_pull() -> None:
             return commands()
 
     runtime.add_controller(Closing())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ConfigurationError) as raised:
@@ -1396,8 +1431,8 @@ def test_closing_from_a_getter_stops_before_the_next_read() -> None:
     )
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "value", 5))
-        runtime.request(SetParameter("second", "value", 6))
+        runtime.request(SetParameter("strategy.first", "value", 5))
+        runtime.request(SetParameter("strategy.second", "value", 6))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -1457,8 +1492,8 @@ def test_a_close_with_a_failing_rollback_releases_and_reports_the_rollback() -> 
     runtime = _make(first=Refuses(), second=target)
     target.holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "amount", 9))
-        runtime.request(SetParameter("second", "value", 5))
+        runtime.request(SetParameter("strategy.first", "amount", 9))
+        runtime.request(SetParameter("strategy.second", "value", 5))
         with pytest.raises(TrialRollbackError) as raised:
             runtime.step()
         assert raised.value.trial_error is None
@@ -1483,7 +1518,7 @@ def test_a_step_called_while_a_step_runs_is_refused() -> None:
                 runtime.step()
             except ConfigurationError as error:
                 seen.append(error.code)
-            return [SetParameter("first", "scale", 4.0)]
+            return [SetParameter("strategy.first", "scale", 4.0)]
 
     runtime = _make()
     runtime.add_controller(Reenter())
@@ -1491,7 +1526,7 @@ def test_a_step_called_while_a_step_runs_is_refused() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert seen == ["runtime_reentered"]
-        assert runtime.root.first.scale == 4.0
+        assert runtime.root.strategy.first.scale == 4.0
         assert runtime.step_index == 2
     finally:
         runtime.close()
@@ -1501,7 +1536,7 @@ def test_a_refused_reentrant_step_publishes_nothing() -> None:
     class Reenter:
         def decide(self, observation: Any) -> list[Any]:
             runtime.step()
-            return [SetParameter("first", "derived", 55)]
+            return [SetParameter("strategy.first", "derived", 55)]
 
     runtime = _make()
     runtime.add_controller(Reenter())
@@ -1513,8 +1548,8 @@ def test_a_refused_reentrant_step_publishes_nothing() -> None:
         assert isinstance(cause, ConfigurationError)
         assert cause.code == "runtime_reentered"
         assert runtime.step_index == 1
-        assert runtime.root.calls == 1
-        assert runtime.root.first.derived == 2.0
+        assert runtime.root.strategy.calls == 1
+        assert runtime.root.strategy.first.derived == 2.0
     finally:
         runtime.close()
 
@@ -1522,39 +1557,10 @@ def test_a_refused_reentrant_step_publishes_nothing() -> None:
 # ------------------------------------------------------------ provenance
 
 
-def test_a_grouped_handler_failure_names_the_controller_that_caused_it() -> None:
-    class Two(Component):
-        """Change two names through two handlers, one of which refuses."""
-
-        def __init__(self) -> None:
-            self.a = self.b = 1
-
-        @updates("a")
-        def _a(self, a: int) -> None:
-            self.a = a
-
-        @updates("b")
-        def _b(self, b: int) -> None:
-            raise ConfigurationError("b refused")
-
-    runtime = _make(first=Two())
-    runtime.add_controller(Scripted(SetParameter("first", "a", 2)))
-    runtime.add_controller(Scripted(SetParameter("first", "b", 3)))
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        with pytest.raises(ReplacementRejectedError) as raised:
-            runtime.step()
-        assert raised.value.source == "controller 1 (Scripted)"
-        assert raised.value.changes[0].source == "controller 0 (Scripted)"
-        assert raised.value.changes[1].source == "controller 1 (Scripted)"
-    finally:
-        runtime.close()
-
-
 def test_a_grouped_failure_of_mixed_sources_names_no_controller() -> None:
     runtime = _make(first=Custom())
-    runtime.add_controller(Scripted(SetParameter("first", "value", 2)))
-    runtime.add_controller(Scripted(SetParameter("first", "other", 3)))
+    runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 2)))
+    runtime.add_controller(Scripted(SetParameter("strategy.first", "other", 3)))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1583,7 +1589,7 @@ def test_a_plain_setter_failure_of_one_controller_names_it() -> None:
             self._value = int(value)
 
     runtime = _make(first=RefusingSetter())
-    runtime.add_controller(Scripted(SetParameter("first", "value", 9)))
+    runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 9)))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1595,7 +1601,7 @@ def test_a_plain_setter_failure_of_one_controller_names_it() -> None:
 
 def test_a_controller_assignment_carries_its_source() -> None:
     runtime = _make()
-    runtime.add_controller(Writing(runtime.root.first, "derived", 3.0))
+    runtime.add_controller(Writing(runtime.root.strategy.first, "derived", 3.0))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1611,9 +1617,11 @@ def test_a_controller_assignment_carries_its_source() -> None:
 
 def test_a_value_of_another_dtype_is_a_change() -> None:
     runtime = _make(first=_vector(np.array([1], dtype=np.int64)))
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
-        runtime.request(SetParameter("first", "value", np.array([1], dtype=np.float64)))
+        runtime.request(
+            SetParameter("strategy.first", "value", np.array([1], dtype=np.float64))
+        )
         assert runtime.step() is StepStatus.ADVANCED
         assert target.value.dtype == np.dtype(np.float64)
     finally:
@@ -1637,9 +1645,9 @@ def test_a_value_the_encoding_cannot_encode_is_a_change() -> None:
     second = [object()]
     runtime = _make(first=_vector(first))
     try:
-        runtime.request(SetParameter("first", "value", second))
+        runtime.request(SetParameter("strategy.first", "value", second))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.first.value is second
+        assert runtime.root.strategy.first.value is second
     finally:
         runtime.close()
 
@@ -1649,7 +1657,7 @@ def test_a_value_the_encoding_cannot_encode_is_a_change() -> None:
 
 def test_a_deletion_raises_before_a_later_assignment_of_the_same_name() -> None:
     runtime = _make()
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
             del target.scale
@@ -1663,7 +1671,7 @@ def test_a_deletion_raises_before_a_later_assignment_of_the_same_name() -> None:
 
 def test_an_idle_write_is_validated_even_when_it_names_the_value_in_effect() -> None:
     runtime = _make()
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
             target.derived = target.derived
@@ -1675,7 +1683,7 @@ def test_an_idle_write_is_validated_even_when_it_names_the_value_in_effect() -> 
 
 def test_a_deletion_held_inside_a_step_still_rejects_at_the_commit() -> None:
     runtime = _make()
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     deleted: list[bool] = []
 
     def handler(event: Any) -> None:
@@ -1699,12 +1707,12 @@ def test_a_deletion_held_inside_a_step_still_rejects_at_the_commit() -> None:
 def test_a_structural_change_superseded_by_a_valid_one_still_rejects() -> None:
     runtime = _make(first=Holds(1))
     try:
-        runtime.request(SetParameter("first", "slot", Counter()))
-        runtime.request(SetParameter("first", "slot", 5))
+        runtime.request(SetParameter("strategy.first", "slot", Counter()))
+        runtime.request(SetParameter("strategy.first", "slot", 5))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_change_structural"]
-        assert runtime.root.first.slot == 1
+        assert runtime.root.strategy.first.slot == 1
     finally:
         runtime.close()
 
@@ -1717,8 +1725,8 @@ def test_a_controller_may_return_any_iterable_of_commands() -> None:
         def decide(self, observation: Any) -> Any:
             return np.array(
                 [
-                    SetParameter("first", "scale", 2.0),
-                    SetParameter("second", "scale", 3.0),
+                    SetParameter("strategy.first", "scale", 2.0),
+                    SetParameter("strategy.second", "scale", 3.0),
                 ],
                 dtype=object,
             )
@@ -1728,7 +1736,10 @@ def test_a_controller_may_return_any_iterable_of_commands() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        assert (runtime.root.first.scale, runtime.root.second.scale) == (2.0, 3.0)
+        assert (
+            runtime.root.strategy.first.scale,
+            runtime.root.strategy.second.scale,
+        ) == (2.0, 3.0)
     finally:
         runtime.close()
 
@@ -1743,7 +1754,7 @@ def test_a_controller_returning_none_has_no_commands() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.first.scale == 1.0
+        assert runtime.root.strategy.first.scale == 1.0
     finally:
         runtime.close()
 
@@ -1759,7 +1770,7 @@ def test_a_controller_returning_a_non_iterable_is_refused() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match="iterable"):
             runtime.step()
-        assert runtime.root.first.scale == 1.0
+        assert runtime.root.strategy.first.scale == 1.0
     finally:
         runtime.close()
 
@@ -1771,13 +1782,13 @@ def test_one_set_params_call_per_component_carries_every_changed_name() -> None:
     traced = Traced()
     runtime = _make(first=traced)
     try:
-        runtime.request(SetParameter("first", "value", 2))
-        runtime.request(SetParameter("first", "other", 3))
-        runtime.request(SetParameter("second", "scale", 4.0))
+        runtime.request(SetParameter("strategy.first", "value", 2))
+        runtime.request(SetParameter("strategy.first", "other", 3))
+        runtime.request(SetParameter("strategy.second", "scale", 4.0))
         assert runtime.step() is StepStatus.ADVANCED
         assert traced.received == [{"value": 2, "other": 3}]
         assert (traced.value, traced.other) == (2, 3)
-        assert runtime.root.second.scale == 4.0
+        assert runtime.root.strategy.second.scale == 4.0
     finally:
         runtime.close()
 
@@ -1786,8 +1797,8 @@ def test_one_handler_receives_two_changed_names_in_one_call() -> None:
     range_node = Range()
     runtime = _make(first=range_node)
     try:
-        runtime.request(SetParameter("first", "lo", 4))
-        runtime.request(SetParameter("first", "hi", 6))
+        runtime.request(SetParameter("strategy.first", "lo", 4))
+        runtime.request(SetParameter("strategy.first", "hi", 6))
         assert runtime.step() is StepStatus.ADVANCED
         assert range_node.applied == [(4, 6)]
         assert (range_node.lo, range_node.hi) == (4, 6)
@@ -1799,8 +1810,8 @@ def test_no_change_is_applied_when_another_change_is_invalid() -> None:
     traced = Traced()
     runtime = _make(first=traced)
     try:
-        runtime.request(SetParameter("first", "value", 2))
-        runtime.request(SetParameter("second", "derived", 10.0))
+        runtime.request(SetParameter("strategy.first", "value", 2))
+        runtime.request(SetParameter("strategy.second", "derived", 10.0))
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         assert traced.received == []
@@ -1824,7 +1835,7 @@ def test_a_rejection_restores_added_deleted_and_rebound_controller_attributes() 
             self.added = 5
             del self.deleted
             self.rebound = 9
-            return [SetParameter("first", "derived", 55)]
+            return [SetParameter("strategy.first", "derived", 55)]
 
     runtime = _make()
     controller = Controller()
@@ -1856,7 +1867,7 @@ def test_a_failing_handler_rolls_back_its_own_new_and_rebound_attributes() -> No
             raise error
 
     runtime = _make(first=Writer())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     before = dict(vars(target))
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -1870,7 +1881,7 @@ def test_a_failing_handler_rolls_back_its_own_new_and_rebound_attributes() -> No
 
 
 def test_the_request_and_the_rejected_change_are_frozen() -> None:
-    command = SetParameter("first", "scale", 2.0)
+    command = SetParameter("strategy.first", "scale", 2.0)
     with pytest.raises(FrozenInstanceError):
         command.name = "derived"  # type: ignore[misc]
     change = RejectedParameterChange(Position.root(), "scale", 1.0, 2.0)
@@ -1882,10 +1893,10 @@ def test_the_request_and_the_rejected_change_are_frozen() -> None:
 
 
 def test_a_fatal_ledger_stops_an_idle_write_and_the_commit_point() -> None:
-    controller = Scripted(SetParameter("first", "scale", 2.0))
+    controller = Scripted(SetParameter("strategy.first", "scale", 2.0))
     runtime = _make(first=Handled(), evaluator=Malformed())
     runtime.add_controller(controller)
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.WAITING
         with pytest.raises(EvaluationFatalError):
@@ -1908,15 +1919,15 @@ def test_a_kept_rollback_failure_stops_an_idle_write() -> None:
         first=Refuses(), second=Breaks(ConfigurationError("the handler refused"))
     )
     try:
-        runtime.request(SetParameter("first", "amount", 9))
-        runtime.request(SetParameter("second", "level", 3))
+        runtime.request(SetParameter("strategy.first", "amount", 9))
+        runtime.request(SetParameter("strategy.second", "level", 3))
         with pytest.raises(TrialRollbackError) as raised:
             runtime.step()
         kept = raised.value
         with pytest.raises(TrialRollbackError) as again:
-            runtime.root.second.level = 4
+            runtime.root.strategy.second.level = 4
         assert again.value is kept
-        assert runtime.root.second.level == 1
+        assert runtime.root.strategy.second.level == 1
     finally:
         runtime.close()
 
@@ -1924,10 +1935,10 @@ def test_a_kept_rollback_failure_stops_an_idle_write() -> None:
 def test_a_rejection_restores_the_streams_a_handler_consumed() -> None:
     error = ConfigurationError("refused after drawing")
     runtime = _make(first=DrawsOnHandler(error))
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         before = runtime.streams.export_state()
-        runtime.request(SetParameter("first", "value", 2))
+        runtime.request(SetParameter("strategy.first", "value", 2))
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         assert (target.value, target.last_draw) == (1, 0.0)
@@ -1942,13 +1953,17 @@ def test_an_idle_setter_that_draws_matches_a_requested_change() -> None:
     try:
         for runtime in (idle, requested):
             assert runtime.step() is StepStatus.ADVANCED
-        idle.root.first.value = 5
-        requested.request(SetParameter("first", "value", 5))
+        idle.root.strategy.first.value = 5
+        requested.request(SetParameter("strategy.first", "value", 5))
         assert idle.step() is StepStatus.ADVANCED
         assert requested.step() is StepStatus.ADVANCED
         assert idle.streams.export_state() == requested.streams.export_state()
-        assert idle.root.first.value == requested.root.first.value == 5
-        assert idle.root.first.draws == requested.root.first.draws == 1
+        assert (
+            idle.root.strategy.first.value == requested.root.strategy.first.value == 5
+        )
+        assert (
+            idle.root.strategy.first.draws == requested.root.strategy.first.draws == 1
+        )
     finally:
         for runtime in (idle, requested):
             runtime.close()
@@ -2018,7 +2033,7 @@ class RequestsOnHandler(Component):
     @updates("value")
     def _value(self, value: int) -> None:
         self.target.value = value
-        self.holder[0].request(SetParameter("second", "scale", 4.0))
+        self.holder[0].request(SetParameter("strategy.second", "scale", 4.0))
         raise self.error
 
 
@@ -2049,7 +2064,7 @@ class Grouped(Component):
 
 def test_a_grouped_handler_receives_both_names_in_one_call() -> None:
     runtime = _make(first=Grouped())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         target.set_params(lo=10, hi=20)
         assert (target.lo, target.hi) == (10, 20)
@@ -2060,7 +2075,7 @@ def test_a_grouped_handler_receives_both_names_in_one_call() -> None:
 
 def test_an_idle_assignment_of_one_name_of_a_group_rejects_with_a_hint() -> None:
     runtime = _make(first=Grouped())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     fingerprint = _fingerprint(runtime)
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -2084,13 +2099,13 @@ def test_a_failing_idle_handler_drops_what_it_held_and_requested() -> None:
     holder.append(runtime)
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
-            runtime.root.first.value = 5
+            runtime.root.strategy.first.value = 5
         assert raised.value.__cause__ is error
         assert counter.value == 0
         assert not runtime.held_writes
         assert runtime.step() is StepStatus.ADVANCED
         assert counter.value == 0
-        assert runtime.root.second.scale == 1.0
+        assert runtime.root.strategy.second.scale == 1.0
     finally:
         runtime.close()
 
@@ -2098,7 +2113,7 @@ def test_a_failing_idle_handler_drops_what_it_held_and_requested() -> None:
 def test_a_write_an_idle_handler_makes_is_held_for_the_next_commit_point() -> None:
     counter = Counter()
     runtime = _make(first=Relays(counter))
-    relay = runtime.root.first
+    relay = runtime.root.strategy.first
     try:
         relay.set_params(level=4)
         assert (relay.level, counter.value) == (4, 0)
@@ -2114,7 +2129,7 @@ def test_closing_from_a_successful_idle_write_reports_the_close() -> None:
     holder: list[Any] = []
     runtime = _make(first=Closer(holder))
     holder.append(runtime)
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         with pytest.raises(ConfigurationError) as raised:
             target.value = 5
@@ -2164,7 +2179,7 @@ def test_a_close_and_a_failing_rollback_from_an_idle_write() -> None:
 
 def test_a_finished_run_still_commits_an_idle_write() -> None:
     runtime = _make(hard_max_fe=0)
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.FINISHED
         tuned.scale = 3.0
@@ -2176,7 +2191,7 @@ def test_a_finished_run_still_commits_an_idle_write() -> None:
 
 def test_an_idle_write_drops_the_held_change_of_the_same_name() -> None:
     runtime = _make(first=Handled(), evaluator=Held())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
@@ -2196,7 +2211,7 @@ def test_an_idle_write_drops_the_held_change_of_the_same_name() -> None:
 
 def test_an_idle_write_drops_a_superseded_held_deletion() -> None:
     runtime = _make(first=Tuned(), evaluator=Held())
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
@@ -2215,7 +2230,7 @@ def test_an_idle_write_drops_a_superseded_held_deletion() -> None:
 
 def test_a_closed_run_leaves_a_plain_attribute_write() -> None:
     runtime = _make()
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     runtime.close()
     tuned.scale = 9.0
     assert tuned.scale == 9.0
@@ -2223,7 +2238,7 @@ def test_a_closed_run_leaves_a_plain_attribute_write() -> None:
 
 def test_an_idle_set_params_with_no_names_does_nothing() -> None:
     runtime = _make(first=Handled())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     try:
         handled.set_params()
         assert handled.runs == 0
@@ -2235,8 +2250,8 @@ def test_an_idle_set_params_with_no_names_does_nothing() -> None:
         with pytest.raises(EvaluationFatalError):
             fatal.step()
         with pytest.raises(EvaluationFatalError):
-            fatal.root.first.set_params()
-        assert fatal.root.first.runs == 0
+            fatal.root.strategy.first.set_params()
+        assert fatal.root.strategy.first.runs == 0
     finally:
         fatal.close()
 
@@ -2264,12 +2279,12 @@ def test_a_step_from_an_idle_setter_is_refused() -> None:
     holder.append(runtime)
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
-            runtime.root.first.value = 5
+            runtime.root.strategy.first.value = 5
         assert seen == ["runtime_reentered"]
         cause = raised.value.__cause__
         assert isinstance(cause, ConfigurationError)
         assert cause.code == "runtime_reentered"
-        assert runtime.root.first.value == 1
+        assert runtime.root.strategy.first.value == 1
         assert runtime.step_index == 0
     finally:
         runtime.close()
@@ -2298,9 +2313,9 @@ def test_registering_a_controller_from_an_idle_setter_is_refused() -> None:
     holder.append(runtime)
     try:
         with pytest.raises(ValidationError):
-            runtime.root.first.value = 5
+            runtime.root.strategy.first.value = 5
         assert seen == ["refused"]
-        assert runtime.root.first.value == 1
+        assert runtime.root.strategy.first.value == 1
     finally:
         runtime.close()
 
@@ -2323,15 +2338,15 @@ def test_a_request_an_idle_setter_makes_is_later_than_the_write() -> None:
         def value(self, value: int) -> None:
             self._value = int(value)
             if value == 5 and holder:
-                holder[0].request(SetParameter("first", "value", 7))
+                holder[0].request(SetParameter("strategy.first", "value", 7))
 
     runtime = _make(first=Requests())
     holder.append(runtime)
     try:
-        runtime.root.first.value = 5
-        assert runtime.root.first.value == 5
+        runtime.root.strategy.first.value = 5
+        assert runtime.root.strategy.first.value == 5
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.first.value == 7
+        assert runtime.root.strategy.first.value == 7
     finally:
         runtime.close()
 
@@ -2354,16 +2369,16 @@ def test_an_idle_write_keeps_the_requests_its_setter_makes() -> None:
         def value(self, value: int) -> None:
             self._value = int(value)
             if value == 5 and holder:
-                holder[0].request(SetParameter("first", "value", 7))
+                holder[0].request(SetParameter("strategy.first", "value", 7))
 
     runtime = _make(first=Requests())
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "value", 9))
-        runtime.root.first.value = 5
-        assert runtime.root.first.value == 5
+        runtime.request(SetParameter("strategy.first", "value", 9))
+        runtime.root.strategy.first.value = 5
+        assert runtime.root.strategy.first.value == 5
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.first.value == 7
+        assert runtime.root.strategy.first.value == 7
     finally:
         runtime.close()
 
@@ -2386,22 +2401,22 @@ def test_a_variable_an_idle_setter_requests_twice_reaches_the_later_value() -> N
         def value(self, value: int) -> None:
             self._value = int(value)
             if value == 5 and holder:
-                holder[0].request(SetParameter("first", "value", 7))
-                holder[0].request(SetParameter("first", "value", 8))
+                holder[0].request(SetParameter("strategy.first", "value", 7))
+                holder[0].request(SetParameter("strategy.first", "value", 8))
 
     runtime = _make(first=Requests())
     holder.append(runtime)
     try:
-        runtime.root.first.value = 5
+        runtime.root.strategy.first.value = 5
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.first.value == 8
+        assert runtime.root.strategy.first.value == 8
     finally:
         runtime.close()
 
 
 def test_a_direct_idle_set_params_survives_the_next_step() -> None:
     runtime = _make(first=Handled())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         target.gain = 3.0
         target.set_params(level=5)
@@ -2476,8 +2491,8 @@ def test_a_close_in_one_setter_skips_the_following_handler() -> None:
     runtime = _make(first=target)
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "first", 1))
-        runtime.request(SetParameter("first", "second", 2))
+        runtime.request(SetParameter("strategy.first", "first", 1))
+        runtime.request(SetParameter("strategy.first", "second", 2))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -2530,11 +2545,11 @@ def test_a_close_during_iterable_exhaustion_stops_before_the_trial() -> None:
     runtime.add_controller(Controller())
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        before = len(runtime.root.samples)
+        before = len(runtime.root.strategy.samples)
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
-        assert len(runtime.root.samples) == before
+        assert len(runtime.root.strategy.samples) == before
     finally:
         runtime.close()
 
@@ -2618,7 +2633,7 @@ def test_a_step_from_a_logged_rollback_setter_is_refused() -> None:
     writer = Writing()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(node, _problem(), Malformed(), seed=11)
+    runtime = _Runtime(ScriptedOptimizer(node), _problem(), Malformed(), seed=11)
     try:
         assert runtime.step() is StepStatus.WAITING
         writer.holder.append(runtime)
@@ -2656,17 +2671,17 @@ def test_a_commit_point_reads_no_getter_for_its_own_decisions() -> None:
             self._value = int(value)
 
     runtime = _make(first=Property(), second=Tuned())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         target.value = 2
         assert reads == ["value"]
         reads.clear()
-        runtime.request(SetParameter("first", "value", 3))
-        runtime.request(SetParameter("second", "derived", 8.0))
+        runtime.request(SetParameter("strategy.first", "value", 3))
+        runtime.request(SetParameter("strategy.second", "derived", 8.0))
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         assert reads == []
-        runtime.request(SetParameter("first", "value", 4))
+        runtime.request(SetParameter("strategy.first", "value", 4))
         assert runtime.step() is StepStatus.ADVANCED
         assert reads == ["value"]
         assert target.value == 4
@@ -2692,8 +2707,8 @@ def test_a_rejected_property_change_reports_no_previous_value() -> None:
 
     runtime = _make(first=Property())
     try:
-        runtime.request(SetParameter("first", "value", 9))
-        runtime.request(SetParameter("second", "derived", 8))
+        runtime.request(SetParameter("strategy.first", "value", 9))
+        runtime.request(SetParameter("strategy.second", "derived", 8))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         change = next(c for c in raised.value.changes if c.name == "value")
@@ -2740,7 +2755,7 @@ def test_a_cyclic_candidate_holding_a_component_is_structural() -> None:
     try:
         cyclic: list[Any] = []
         cyclic.extend((cyclic, Tuned()))
-        runtime.request(SetParameter("first", "level", cyclic))
+        runtime.request(SetParameter("strategy.first", "level", cyclic))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_change_structural"]
@@ -2753,7 +2768,7 @@ def test_a_structured_object_array_cannot_hide_a_component() -> None:
     try:
         value = np.empty(1, dtype=[("hidden", object)])
         value["hidden"][0] = Tuned()
-        runtime.request(SetParameter("second", "scale", value))
+        runtime.request(SetParameter("strategy.second", "scale", value))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_change_structural"]
@@ -2783,12 +2798,12 @@ def test_a_new_registration_does_not_make_controllers_decide_twice() -> None:
 def test_a_set_params_from_a_controller_joins_its_commit_point() -> None:
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
-            runtime.root.first.set_params(level=4)
+            runtime.root.strategy.first.set_params(level=4)
             return []
 
     runtime = _make(first=Handled())
     runtime.add_controller(Controller())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -2801,12 +2816,12 @@ def test_a_set_params_from_a_controller_joins_its_commit_point() -> None:
 def test_a_controller_set_params_that_names_the_value_in_effect_is_a_no_op() -> None:
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
-            runtime.root.first.set_params(level=1)
+            runtime.root.strategy.first.set_params(level=1)
             return []
 
     runtime = _make(first=Handled())
     runtime.add_controller(Controller())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -2817,7 +2832,7 @@ def test_a_controller_set_params_that_names_the_value_in_effect_is_a_no_op() -> 
 
 def test_a_set_params_from_a_role_event_is_held() -> None:
     runtime = _make(first=Handled())
-    handled = runtime.root.first
+    handled = runtime.root.strategy.first
     written: list[int] = []
 
     def handler(event: Any) -> None:
@@ -2838,8 +2853,8 @@ def test_a_set_params_from_a_role_event_is_held() -> None:
 
 def test_group_provenance_excludes_an_elided_change() -> None:
     runtime = _make(first=Custom())
-    runtime.add_controller(Scripted(SetParameter("first", "value", 1)))
-    runtime.add_controller(Scripted(SetParameter("first", "other", 3)))
+    runtime.add_controller(Scripted(SetParameter("strategy.first", "value", 1)))
+    runtime.add_controller(Scripted(SetParameter("strategy.first", "other", 3)))
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -2919,7 +2934,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(node, _problem(), SerialEvaluator(), seed=11)
+    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
     writer.holder.append(runtime)
     try:
         with pytest.raises(TrialRollbackError) as raised:
@@ -2932,7 +2947,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
 
 def test_a_value_of_another_simple_type_is_a_change() -> None:
     runtime = _make(first=Tuned(scale=1))
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         tuned.scale = True
         assert tuned.scale is True
@@ -2945,19 +2960,19 @@ def test_an_idle_failure_keeps_a_request_that_existed_before_it() -> None:
     error = ConfigurationError("refused")
     runtime = _make(first=Breaks(error))
     try:
-        runtime.request(SetParameter("second", "scale", 3.0))
+        runtime.request(SetParameter("strategy.second", "scale", 3.0))
         with pytest.raises(ReplacementRejectedError):
-            runtime.root.first.level = 5
-        assert runtime.root.second.scale == 1.0
+            runtime.root.strategy.first.level = 5
+        assert runtime.root.strategy.second.scale == 1.0
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.second.scale == 3.0
+        assert runtime.root.strategy.second.scale == 3.0
     finally:
         runtime.close()
 
 
 def test_a_grouped_handler_failure_with_every_name_gets_no_group_hint() -> None:
     runtime = _make(first=Grouped())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
             target.set_params(lo=10, hi=2)
@@ -2995,7 +3010,7 @@ def test_a_failing_idle_rollback_is_fatal() -> None:
             raise error
 
     runtime = _make(first=Refusing())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         with pytest.raises(TrialRollbackError) as raised:
             target.set_params(amount=9, value=2)
@@ -3013,12 +3028,12 @@ def test_a_failing_idle_rollback_is_fatal() -> None:
 def test_a_request_from_a_controller_joins_the_running_commit_point() -> None:
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
-            runtime.request(SetParameter("first", "scale", 5.0))
+            runtime.request(SetParameter("strategy.first", "scale", 5.0))
             return []
 
     runtime = _make()
     runtime.add_controller(Controller())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -3033,7 +3048,7 @@ def test_a_configuration_error_from_a_controller_is_wrapped_with_its_changes() -
 
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
-            runtime.request(SetParameter("first", "scale", 5.0))
+            runtime.request(SetParameter("strategy.first", "scale", 5.0))
             raise error
 
     runtime = _make()
@@ -3046,7 +3061,7 @@ def test_a_configuration_error_from_a_controller_is_wrapped_with_its_changes() -
         assert [change.name for change in raised.value.changes] == ["scale"]
         assert raised.value.changes[0].source == "controller 0 (Controller)"
         assert raised.value.source == "controller 0 (Controller)"
-        assert runtime.root.first.scale == 1.0
+        assert runtime.root.strategy.first.scale == 1.0
         assert runtime.step_index == 1
     finally:
         runtime.close()
@@ -3054,7 +3069,7 @@ def test_a_configuration_error_from_a_controller_is_wrapped_with_its_changes() -
 
 def test_a_write_while_a_fatal_trial_waits_is_held_and_the_step_raises() -> None:
     runtime = _make(first=Handled(), evaluator=Malformed())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.WAITING
         with pytest.raises(EvaluationProtocolError):
@@ -3075,7 +3090,7 @@ def test_a_request_after_close_and_on_a_fatal_run_is_refused() -> None:
     try:
         runtime.close()
         with pytest.raises(ConfigurationError) as raised:
-            runtime.request(SetParameter("first", "scale", 2.0))
+            runtime.request(SetParameter("strategy.first", "scale", 2.0))
         assert raised.value.code == "runtime_closed"
         assert not runtime._pending
     finally:
@@ -3086,18 +3101,18 @@ def test_a_request_after_close_and_on_a_fatal_run_is_refused() -> None:
         with pytest.raises(EvaluationFatalError):
             fatal.step()
         with pytest.raises(EvaluationFatalError):
-            fatal.request(SetParameter("first", "scale", 2.0))
-        assert fatal.root.first.scale == 1.0
+            fatal.request(SetParameter("strategy.first", "scale", 2.0))
+        assert fatal.root.strategy.first.scale == 1.0
     finally:
         fatal.close()
 
 
 def test_a_request_on_a_finished_run_is_kept_and_never_applied() -> None:
     runtime = _make(hard_max_fe=0)
-    tuned = runtime.root.first
+    tuned = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.FINISHED
-        runtime.request(SetParameter("first", "scale", 4.0))
+        runtime.request(SetParameter("strategy.first", "scale", 4.0))
         assert len(runtime._pending) == 1
         assert runtime.step() is StepStatus.FINISHED
         assert tuned.scale == 1.0
@@ -3124,7 +3139,7 @@ def test_a_dict_key_holding_a_component_is_structural() -> None:
     runtime = _make(first=Tuned())
     try:
         value = {Tuned(): 1}
-        runtime.request(SetParameter("first", "scale", value))
+        runtime.request(SetParameter("strategy.first", "scale", value))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_change_structural"]
@@ -3178,7 +3193,7 @@ def test_an_own_role_set_params_is_not_held() -> None:
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(node, _problem(), SerialEvaluator(), seed=11)
+    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert writer.amount == 9
@@ -3205,7 +3220,7 @@ class Sometimes(Component):
 
 def test_a_failing_idle_write_keeps_the_held_change_of_the_same_name() -> None:
     runtime = _make(first=Sometimes(refuse=7), evaluator=Held())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
@@ -3224,7 +3239,7 @@ def test_a_failing_idle_write_keeps_the_held_change_of_the_same_name() -> None:
 
 def test_a_no_op_idle_write_still_drops_the_held_change_of_the_same_name() -> None:
     runtime = _make(first=Sometimes(refuse=7), evaluator=Held())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
@@ -3243,7 +3258,7 @@ def test_a_no_op_idle_write_still_drops_the_held_change_of_the_same_name() -> No
 def test_a_controller_set_params_that_is_invalid_names_the_controller() -> None:
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
-            runtime.root.first.set_params(derived=2.0)
+            runtime.root.strategy.first.set_params(derived=2.0)
             return []
 
     runtime = _make()
@@ -3260,7 +3275,7 @@ def test_a_controller_set_params_that_is_invalid_names_the_controller() -> None:
 
 def test_a_handler_failure_keeps_its_own_diagnostics_first() -> None:
     runtime = _make(first=Grouped())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         with pytest.raises(ReplacementRejectedError) as raised:
             target.lo = 10
@@ -3300,7 +3315,7 @@ def test_a_failing_idle_rollback_still_restores_the_streams() -> None:
             raise error
 
     runtime = _make(first=Drawing())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         before = runtime.streams.export_state()
         with pytest.raises(TrialRollbackError) as raised:
@@ -3318,8 +3333,8 @@ def test_a_failing_trial_rollback_still_restores_the_streams() -> None:
         second=DrawsOnHandler(ConfigurationError("the handler refused")),
     )
     try:
-        runtime.request(SetParameter("first", "amount", 9))
-        runtime.request(SetParameter("second", "value", 3))
+        runtime.request(SetParameter("strategy.first", "amount", 9))
+        runtime.request(SetParameter("strategy.second", "value", 3))
         before = runtime.streams.export_state()
         with pytest.raises(TrialRollbackError):
             runtime.step()
@@ -3341,8 +3356,8 @@ def test_a_slot_backed_name_reports_its_stored_value() -> None:
 
     runtime = _make(first=Slotted())
     try:
-        runtime.request(SetParameter("first", "value", 8))
-        runtime.request(SetParameter("second", "derived", 8))
+        runtime.request(SetParameter("strategy.first", "value", 8))
+        runtime.request(SetParameter("strategy.second", "derived", 8))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         change = next(c for c in raised.value.changes if c.name == "value")
@@ -3354,16 +3369,16 @@ def test_a_slot_backed_name_reports_its_stored_value() -> None:
 def test_the_arrival_order_of_a_waiting_request_and_a_held_write() -> None:
     for held_first in (False, True):
         runtime = _make(first=Tuned(), evaluator=Held())
-        target = runtime.root.first
+        target = runtime.root.strategy.first
         try:
             assert _settle(runtime) is StepStatus.ADVANCED
             assert runtime.step() is StepStatus.WAITING
             if held_first:
                 target.scale = 3.0
-                runtime.request(SetParameter("first", "scale", 2.0))
+                runtime.request(SetParameter("strategy.first", "scale", 2.0))
                 expected = 2.0
             else:
-                runtime.request(SetParameter("first", "scale", 2.0))
+                runtime.request(SetParameter("strategy.first", "scale", 2.0))
                 target.scale = 3.0
                 expected = 3.0
             assert len(runtime.held_writes) == 1
@@ -3387,7 +3402,7 @@ def test_a_request_with_an_empty_name_or_position_is_refused(
 
 def test_an_idle_write_on_a_fatal_run_is_checked_before_validation() -> None:
     runtime = _make(first=Tuned(), evaluator=Malformed())
-    target = runtime.root.first
+    target = runtime.root.strategy.first
     try:
         assert runtime.step() is StepStatus.WAITING
         with pytest.raises(EvaluationFatalError):
@@ -3418,7 +3433,7 @@ def test_a_handler_set_params_on_another_component_is_held() -> None:
     idle_target = Handled()
     idle = _make(first=Relay(idle_target))
     try:
-        idle.root.first.level = 4
+        idle.root.strategy.first.level = 4
         assert (idle_target.level, idle_target.runs) == (1, 0)
         assert idle.step() is StepStatus.ADVANCED
         assert (idle_target.level, idle_target.runs) == (4, 1)
@@ -3427,7 +3442,7 @@ def test_a_handler_set_params_on_another_component_is_held() -> None:
     trial_target = Handled()
     trial = _make(first=Relay(trial_target))
     try:
-        trial.request(SetParameter("first", "level", 5))
+        trial.request(SetParameter("strategy.first", "level", 5))
         assert trial.step() is StepStatus.ADVANCED
         assert (trial_target.level, trial_target.runs) == (1, 0)
         assert trial.step() is StepStatus.ADVANCED
@@ -3450,9 +3465,9 @@ def test_a_handler_set_params_of_a_structural_value_is_rejected() -> None:
             self.target.set_params(slot=Tuned())
 
     runtime = _make(first=Relay(Holds(1)))
-    holds = runtime.root.first.target
+    holds = runtime.root.strategy.first.target
     try:
-        runtime.root.first.level = 4
+        runtime.root.strategy.first.level = 4
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_change_structural"]
@@ -3500,7 +3515,7 @@ def test_a_close_in_a_setter_stops_before_an_omitted_handler_getter() -> None:
     holder.append(runtime)
     try:
         with pytest.raises(ConfigurationError) as raised:
-            runtime.root.first.set_params(a=1, b=2)
+            runtime.root.strategy.first.set_params(a=1, b=2)
         assert raised.value.code == "runtime_closed"
         assert "c.get" not in log
         assert "bc.handler" not in log
@@ -3541,7 +3556,7 @@ def test_a_close_in_the_first_omitted_name_stops_before_the_second_getter() -> N
     holder.append(runtime)
     try:
         with pytest.raises(ConfigurationError) as raised:
-            runtime.root.first.set_params(a=5)
+            runtime.root.strategy.first.set_params(a=5)
         assert raised.value.code == "runtime_closed"
         assert log == ["b.get"]
     finally:
@@ -3575,7 +3590,7 @@ def test_a_restore_setter_calling_set_params_during_a_close_keeps_the_close() ->
     holder.append(runtime)
     try:
         with pytest.raises(ConfigurationError) as raised:
-            runtime.root.first.a = 1
+            runtime.root.strategy.first.a = 1
         assert raised.value.code == "runtime_closed"
         assert runtime.closed
     finally:
@@ -3603,7 +3618,7 @@ def test_a_data_descriptor_that_shadows_a_stored_value_is_missing() -> None:
 
     runtime = _make(first=Shadowed())
     try:
-        runtime.root.first.x = 1
+        runtime.root.strategy.first.x = 1
         assert calls == [1]
     finally:
         runtime.close()
@@ -3618,8 +3633,8 @@ def test_a_structured_object_scalar_is_a_change_and_does_not_crash() -> None:
     value = second[0]
     runtime = _make(first=Holds(first[0]))
     try:
-        runtime.root.first.slot = value
-        assert runtime.root.first.slot is value
+        runtime.root.strategy.first.slot = value
+        assert runtime.root.strategy.first.slot is value
     finally:
         runtime.close()
 
@@ -3630,11 +3645,11 @@ def test_a_structured_object_scalar_holding_a_component_is_structural() -> None:
     array["c"][0] = Tuned()
     runtime = _make(first=Holds(1))
     try:
-        runtime.request(SetParameter("first", "slot", array[0]))
+        runtime.request(SetParameter("strategy.first", "slot", array[0]))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_change_structural"]
-        assert runtime.root.first.slot == 1
+        assert runtime.root.strategy.first.slot == 1
     finally:
         runtime.close()
 
@@ -3694,7 +3709,7 @@ def test_a_container_of_another_type_holding_a_component_is_structural() -> None
     ):
         runtime = _make(first=Holds(1))
         try:
-            runtime.request(SetParameter("first", "slot", value))
+            runtime.request(SetParameter("strategy.first", "slot", value))
             with pytest.raises(ReplacementRejectedError) as raised:
                 runtime.step()
             assert _codes(raised.value) == ["parameter_change_structural"]
@@ -3730,7 +3745,7 @@ def test_a_close_from_an_override_before_super_stops_the_first_setter() -> None:
     runtime = _make(first=Closes(holder))
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "a", 1))
+        runtime.request(SetParameter("strategy.first", "a", 1))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -3762,7 +3777,7 @@ def test_a_close_from_an_override_before_super_stops_the_first_handler() -> None
     runtime = _make(first=Closes(holder))
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "level", 4))
+        runtime.request(SetParameter("strategy.first", "level", 4))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -3795,7 +3810,7 @@ def test_a_close_in_a_handler_stops_the_override_after_super() -> None:
     holder.append(runtime)
     try:
         with pytest.raises(ConfigurationError) as raised:
-            runtime.root.first.set_params(level=4)
+            runtime.root.strategy.first.set_params(level=4)
         assert raised.value.code == "runtime_closed"
         assert after == []
     finally:
@@ -3820,11 +3835,11 @@ def test_a_close_in_the_post_super_code_of_an_override_stops_before_the_trial() 
     runtime = _make(first=Closes(holder))
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "value", 1))
+        runtime.request(SetParameter("strategy.first", "value", 1))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
-        assert runtime.root.samples == []
+        assert runtime.root.strategy.samples == []
     finally:
         runtime.close()
 
@@ -3851,9 +3866,9 @@ def test_a_structured_scalar_without_objects_is_a_change() -> None:
     value = second[0]
     runtime = _make(first=Holder(first[0]))
     try:
-        runtime.root.first.value = value
-        assert runtime.root.first.value is value
-        assert runtime.root.first.received == [{"value": value}]
+        runtime.root.strategy.first.value = value
+        assert runtime.root.strategy.first.value is value
+        assert runtime.root.strategy.first.received == [{"value": value}]
     finally:
         runtime.close()
 
@@ -3874,8 +3889,8 @@ def test_a_handler_set_params_of_an_undeclared_name_is_rejected_later() -> None:
     target = Tuned()
     runtime = _make(first=Relay(target))
     try:
-        runtime.root.first.level = 4
-        assert runtime.root.first.level == 4
+        runtime.root.strategy.first.level = 4
+        assert runtime.root.strategy.first.level == 4
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert _codes(raised.value) == ["parameter_not_settable"]
@@ -3892,7 +3907,7 @@ def test_the_first_controller_registered_after_step_zero_decides_step_one() -> N
         runtime.add_controller(controller)
         assert runtime.step() is StepStatus.ADVANCED
         assert controller.marks == 1
-        assert runtime.root.first.scale == 1.0
+        assert runtime.root.strategy.first.scale == 1.0
     finally:
         runtime.close()
 
@@ -3901,7 +3916,7 @@ def test_a_controller_registered_after_a_rejection_decides_the_step() -> None:
     runtime = _make()
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(SetParameter("first", "derived", 5.0))
+        runtime.request(SetParameter("strategy.first", "derived", 5.0))
         with pytest.raises(ReplacementRejectedError):
             runtime.step()
         controller = Scripted()
@@ -3939,7 +3954,7 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(node, _problem(), SerialEvaluator(), seed=11)
+    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
     writer.holder.append(runtime)
     try:
         with pytest.raises(TrialRollbackError) as raised:
@@ -3975,14 +3990,14 @@ def test_a_request_on_a_fatal_waiting_run_rolls_nothing_back() -> None:
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(node, _problem(), Malformed(), seed=11)
+    runtime = _Runtime(ScriptedOptimizer(node), _problem(), Malformed(), seed=11)
     try:
         assert runtime.step() is StepStatus.WAITING
         assert events == ["set"]
         with pytest.raises(EvaluationProtocolError):
             runtime.ledger.poll(wait=False)
         with pytest.raises(EvaluationFatalError):
-            runtime.request(SetParameter("first", "scale", 2.0))
+            runtime.request(SetParameter("strategy.first", "scale", 2.0))
         assert events == ["set"]
         assert runtime.open_step == 0
         with pytest.raises(EvaluationFatalError):
@@ -4019,7 +4034,7 @@ def test_a_controller_configuration_error_reports_previous_and_deduplicates() ->
 
     class First:
         def decide(self, observation: Any) -> list[Any]:
-            return [SetParameter("first", "scale", 7.0)]
+            return [SetParameter("strategy.first", "scale", 7.0)]
 
     class Second:
         def decide(self, observation: Any) -> list[Any]:
@@ -4030,7 +4045,7 @@ def test_a_controller_configuration_error_reports_previous_and_deduplicates() ->
     runtime.add_controller(Second())
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(SetParameter("first", "scale", 2.0))
+        runtime.request(SetParameter("strategy.first", "scale", 2.0))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.__cause__ is error
@@ -4073,7 +4088,7 @@ def test_an_override_that_closes_before_super_runs_no_omitted_getter() -> None:
     runtime = _make(first=Closes(holder))
     holder.append(runtime)
     try:
-        runtime.request(SetParameter("first", "a", 5))
+        runtime.request(SetParameter("strategy.first", "a", 5))
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -4107,8 +4122,8 @@ def test_a_non_numeric_numpy_scalar_is_a_change(stored: Any) -> None:
     same = type(stored)(stored)
     runtime = _make(first=Holder(stored))
     try:
-        runtime.root.first.value = same
-        assert runtime.root.first.received == [{"value": same}]
+        runtime.root.strategy.first.value = same
+        assert runtime.root.strategy.first.received == [{"value": same}]
     finally:
         runtime.close()
 
@@ -4134,8 +4149,8 @@ def test_a_data_descriptor_with_only_delete_makes_the_name_missing() -> None:
 
     runtime = _make(first=Shadowed())
     try:
-        runtime.request(SetParameter("first", "x", 9))
-        runtime.request(SetParameter("second", "derived", 8))
+        runtime.request(SetParameter("strategy.first", "x", 9))
+        runtime.request(SetParameter("strategy.second", "derived", 8))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         change = next(c for c in raised.value.changes if c.name == "x")

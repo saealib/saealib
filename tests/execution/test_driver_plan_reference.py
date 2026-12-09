@@ -136,7 +136,7 @@ class ScriptedNode(Node):
 
     def __init__(self, script: Script, calls: list[int]) -> None:
         super().__init__(n=script.n, completion=script.completion)
-        self.refill = script.refill
+        self.supports_async_refill = script.refill
         self.script = script
         self.calls = calls
         self.plan_factory = self._plan

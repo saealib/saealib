@@ -30,10 +30,10 @@ from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
+    Optimizer,
     Progress,
     Proposal,
     StepStatus,
-    StopRequest,
 )
 from saealib.execution.evaluator import (
     EvaluationErrorInfo,
@@ -142,11 +142,11 @@ def _replicated_plan(ids: np.ndarray, *, replicates: int = 2) -> EvaluationPlan:
     )
 
 
-@runtime_parameters("fail_on_propose", "fail_on_apply", "stop_on_apply")
+@runtime_parameters("fail_on_propose", "fail_on_apply")
 class Node(OptimizationStrategy):
     """A small node that draws one candidate batch per step."""
 
-    refill = True
+    supports_async_refill = True
 
     def __init__(
         self,
@@ -162,7 +162,6 @@ class Node(OptimizationStrategy):
         self.proposed: list[int] = []
         self.fail_on_propose: dict[int, BaseException] = {}
         self.fail_on_apply: dict[int, BaseException] = {}
-        self.stop_on_apply: int | None = None
         self.log: list[tuple[str, int, int]] = []
         self.progress_seen: list[tuple[int, int, int]] = []
         self.generator = Drawer()
@@ -198,10 +197,15 @@ class Node(OptimizationStrategy):
             plan_state={"step": progress.step, "limit": limit},
         )
 
-    def initialize(self, population, archive, *, progress, limit):
+    def initial_proposal(self, population, archive, *, progress, limit):
+        """Return the step-0 proposal the test optimizer asks for."""
         return self._proposal(population, progress, limit)
 
     def propose(self, population, archive, *, progress, limit):
+        if not progress.step:
+            return self.initial_proposal(
+                population, archive, progress=progress, limit=limit
+            )
         return self._proposal(population, progress, limit)
 
     def apply_results(self, results, population, archive, *, progress):
@@ -228,9 +232,6 @@ class Node(OptimizationStrategy):
         label = results.predictions
         self.log.append(("deliver", -1 if label is None else int(label), progress.step))
         _keep(population, results.candidates, np.flatnonzero(arrived))
-        if self.stop_on_apply == len(self.applied):
-            return StopRequest(reason="enough")
-        return None
 
 
 class PollEvaluator(Evaluator):
@@ -361,9 +362,33 @@ class PollEvaluator(Evaluator):
         return result
 
 
-def _make(node: Node, evaluator: Evaluator | None = None, **options: Any) -> _Runtime:
+class ScriptedOptimizer(Optimizer):
+    """Run a test strategy, whose own proposal shapes step 0 as well.
+
+    The runtime asks the optimizer for step 0; the built-in optimizer would ask
+    an initializer for the candidates and evaluate all of them in one request,
+    while these tests script the rows and the plan through the strategy.
+    """
+
+    def initialize(self, population, archive, *, progress, limit):
+        return self.strategy.propose(
+            population, archive, progress=progress, limit=limit
+        )
+
+
+def _make(
+    node: Node,
+    evaluator: Evaluator | None = None,
+    termination: Any = None,
+    **options: Any,
+) -> _Runtime:
+    root = (
+        node
+        if isinstance(node, Optimizer)
+        else ScriptedOptimizer(node, termination=termination)
+    )
     return _Runtime(
-        node,
+        root,
         _problem(),
         PollEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 13),
@@ -551,55 +576,37 @@ def test_a_refilling_trial_waits_when_a_poll_brings_nothing() -> None:
         runtime.close()
 
 
-def test_a_stop_request_from_a_delivery_stops_proposing_and_drains() -> None:
-    node = Node(n=1)
-    node.stop_on_apply = 2
-    runtime = _make(node, PollEvaluator(delay=1), max_pending=2)
-    try:
-        _step_until(runtime, StepStatus.FINISHED)
-        assert node.proposed == [0, 1, 2]
-        assert [(entry["plan"], entry["final"]) for entry in node.applied] == [
-            (0, True),
-            (1, True),
-            (2, True),
-        ]
-        assert node.applied[1]["step"] == 3
-        assert node.applied[2]["step"] == 3
-        assert runtime.finish_reason == "enough"
-        assert runtime.ledger.outstanding() == 0
-        assert runtime.ledger.rewind() == []
-    finally:
-        runtime.close()
-
-
 def test_a_closed_gate_publishes_what_the_closing_trial_delivered() -> None:
     node = Node(n=1)
-    node.stop_on_apply = 1
-    runtime = _make(node, PollEvaluator(delay=0), max_pending=1)
+    evaluator = PollEvaluator(delay=0)
+    runtime = _make(node, evaluator, max_pending=2, hard_max_fe=2)
     try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "enough"
+        assert runtime.step() is StepStatus.ADVANCED
+        evaluator.hold[2] = 3
+        assert runtime.step() is StepStatus.ADVANCED
         assert _rows(runtime.population)["id"] == [0]
-        assert runtime.decision_count == 0
+        assert runtime.ledger.outstanding() == 1
+        status = StepStatus.WAITING
+        for _ in range(20):
+            before = _rows(runtime.population)
+            status = runtime.step()
+            if status is StepStatus.FINISHED:
+                break
+        assert status is StepStatus.FINISHED
+        assert runtime.finish_reason == "hard_max_fe"
+        assert _rows(runtime.population)["id"] == before["id"] + [1]
         assert runtime.ledger.rewind() == []
         assert runtime.ledger.outstanding() == 0
-        assert len(node.applied) == 1
+        assert [entry["plan"] for entry in node.applied] == [0, 1]
     finally:
         runtime.close()
 
 
 def test_a_rollback_keeps_the_carried_arrivals_of_a_published_plan() -> None:
-    class Stopper(Node):
-        def apply_results(self, results, population, archive, *, progress):
-            super().apply_results(results, population, archive, progress=progress)
-            if progress.step == 4:
-                return StopRequest(reason="enough")
-            return None
-
     def run(inject: bool) -> tuple[str | None, int, dict[str, Any]]:
-        node = Stopper(n=2)
+        node = Node(n=2)
         evaluator = PollEvaluator(delay=0)
-        runtime = _make(node, evaluator, max_pending=3)
+        runtime = _make(node, evaluator, max_pending=3, hard_max_fe=8)
         held = injected = False
         try:
             for _ in range(80):
@@ -627,7 +634,7 @@ def test_a_rollback_keeps_the_carried_arrivals_of_a_published_plan() -> None:
 
     reason, _count, published = run(False)
     failed_reason, _failed_count, failed = run(True)
-    assert reason == failed_reason == "enough"
+    assert reason == failed_reason == "hard_max_fe"
     assert published["population"] == failed["population"]
     assert published["archive"] == failed["archive"]
     assert published["decision_count"] == failed["decision_count"]
@@ -814,7 +821,7 @@ def test_a_refilling_run_keeps_the_outstanding_requests_within_capacity() -> Non
 
 def test_a_step_without_the_refill_declaration_waits_for_its_own_plan() -> None:
     class Waiting(Node):
-        refill = False
+        supports_async_refill = False
 
     node = Waiting(n=1)
     runtime = _make(node, PollEvaluator(delay=2), max_pending=2)
@@ -837,7 +844,7 @@ def test_a_step_without_the_refill_declaration_waits_for_its_own_plan() -> None:
 
 def test_a_non_refilling_run_leaves_nothing_outstanding_at_every_publication() -> None:
     class Waiting(Node):
-        refill = False
+        supports_async_refill = False
 
     node = Waiting(n=1, completion="partial_allowed")
     runtime = _make(node, PollEvaluator(delay=0), max_pending=2)
@@ -874,7 +881,7 @@ def _two_request_view(requests: list[EvaluationRequest]) -> Any:
 class Promoting(Node):
     """A node that asks for a fidelity promotion from step 1 on."""
 
-    refill = False
+    supports_async_refill = False
 
     def __init__(self, *, n: int = 2, promotion_count: int | None = 1) -> None:
         super().__init__(
@@ -1064,7 +1071,7 @@ def test_a_retry_adopts_the_continuation_request_without_resubmitting() -> None:
 
 def test_a_promotion_plan_is_never_split() -> None:
     node = Promoting(n=3, promotion_count=2)
-    node.refill = False
+    node.supports_async_refill = False
     node.plan_factory = lambda ids, progress: (
         _promotion_plan(ids, progress, promotion_count=2)
         if progress.step == 1
@@ -1290,35 +1297,6 @@ def test_a_multi_request_plan_refuses_a_replicated_request() -> None:
         runtime.close()
 
 
-def test_the_finish_reason_is_the_first_stop_the_run_recorded() -> None:
-    class Stopper(Node):
-        def apply_results(self, results, population, archive, *, progress):
-            super().apply_results(results, population, archive, progress=progress)
-            if results.predictions == 2:
-                return StopRequest(reason="first")
-            if results.predictions == 1:
-                return StopRequest(reason="second")
-            return None
-
-    node = Stopper(n=1)
-    evaluator = PollEvaluator(delay=1)
-    runtime = _make(node, evaluator, max_pending=2)
-    held = False
-    try:
-        status = runtime.step()
-        for _ in range(40):
-            if not held and len(evaluator.submitted) >= 2:
-                evaluator.hold[int(evaluator.submitted[1].request_id)] = 5
-                held = True
-            if status is StepStatus.FINISHED:
-                break
-            status = runtime.step()
-        assert status is StepStatus.FINISHED
-        assert runtime.finish_reason == "first"
-    finally:
-        runtime.close()
-
-
 def test_finishing_leaves_no_plan_or_step_behind() -> None:
     release = False
 
@@ -1341,104 +1319,25 @@ def test_finishing_leaves_no_plan_or_step_behind() -> None:
         ),
     )
     evaluator = Holding(delay=0)
-    runtime = _make(node, evaluator, max_pending=3)
+    target = [0]
+    runtime = _make(
+        node,
+        evaluator,
+        max_pending=3,
+        termination=lambda observation: len(node.applied) >= target[0] > 0,
+    )
     try:
         _to_step(runtime, 2)
         with pytest.raises(ValueError):
             runtime.step()
         release = True
-        node.stop_on_apply = len(node.applied) + 1
-        status = runtime.step()
-        assert status is StepStatus.FINISHED
-        assert runtime.finish_reason == "enough"
+        target[0] = len(node.applied) + 1
+        assert _step_until(runtime, StepStatus.FINISHED)[-1] is StepStatus.FINISHED
+        assert runtime.finish_reason == "termination"
         assert runtime.plans == ()
         assert runtime._step_plans == {}
         assert runtime._memory == {}
         assert runtime._arrivals == []
-    finally:
-        runtime.close()
-
-
-def test_a_candidates_only_stop_with_nothing_outstanding_finishes() -> None:
-    class Stopper(Node):
-        def apply_results(self, results, population, archive, *, progress):
-            super().apply_results(results, population, archive, progress=progress)
-            if progress.step == 1:
-                return StopRequest(reason="from_candidates")
-            return None
-
-    class Candidates(Node):
-        def propose(self, population, archive, *, progress, limit):
-            proposal = self._proposal(population, progress, limit)
-            if progress.step == 1:
-                return Proposal(candidates=proposal.candidates)
-            return proposal
-
-    class Root(Candidates, Stopper):
-        pass
-
-    node = Root(n=1)
-    runtime = _make(node, PollEvaluator(delay=0), max_pending=2)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        decisions = runtime.decision_count
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.step_index == 2
-        assert runtime.decision_count == decisions
-        assert runtime.finish_reason == "from_candidates"
-    finally:
-        runtime.close()
-
-
-def test_a_candidates_only_stop_with_an_outstanding_plan_advances() -> None:
-    class Root(Node):
-        def propose(self, population, archive, *, progress, limit):
-            proposal = self._proposal(population, progress, limit)
-            if progress.step == 2:
-                return Proposal(candidates=proposal.candidates)
-            return proposal
-
-        def apply_results(self, results, population, archive, *, progress):
-            super().apply_results(results, population, archive, progress=progress)
-            if progress.step == 2:
-                return StopRequest(reason="from_candidates")
-            return None
-
-    node = Root(n=1)
-    evaluator = PollEvaluator(delay=0)
-    runtime = _make(node, evaluator, max_pending=2)
-    held = False
-    try:
-        status = runtime.step()
-        advanced_at: list[tuple[int, StepStatus, int]] = []
-        for _ in range(30):
-            if not held and len(evaluator.submitted) >= 2:
-                evaluator.hold[int(evaluator.submitted[1].request_id)] = 4
-                held = True
-            if status is StepStatus.FINISHED:
-                break
-            delivered = len(
-                [
-                    entry
-                    for entry in node.applied
-                    if entry["step"] == 2 and not entry["evaluated"]
-                ]
-            )
-            status = runtime.step()
-            if delivered != len(
-                [
-                    entry
-                    for entry in node.applied
-                    if entry["step"] == 2 and not entry["evaluated"]
-                ]
-            ):
-                advanced_at.append((delivered, status, runtime.step_index))
-        assert status is StepStatus.FINISHED
-        assert advanced_at
-        assert advanced_at[0][1] is StepStatus.ADVANCED
-        assert advanced_at[0][2] == 3
-        assert runtime.finish_reason == "from_candidates"
-        assert runtime.ledger.outstanding() == 0
     finally:
         runtime.close()
 
@@ -1460,7 +1359,7 @@ def test_a_promotion_retry_submits_the_high_request_once() -> None:
             else EvaluationPlan.of(ids[:1])
         ),
     )
-    node.refill = False
+    node.supports_async_refill = False
     evaluator = Eval(delay=0)
     evaluator.script[2] = ["partial", "complete"]
     runtime = _make(node, evaluator, max_pending=1)
@@ -1606,7 +1505,7 @@ def test_a_deferred_submit_reaches_the_commit_point() -> None:
             else EvaluationPlan.of(ids[:1])
         ),
     )
-    node.refill = False
+    node.supports_async_refill = False
     runtime = _make(node, Eval(delay=0), max_pending=1)
     try:
         _to_step(runtime, 1)
@@ -1656,7 +1555,10 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
     class Root(Node):
         def apply_results(self, results, population, archive, *, progress):
             observations.append(
-                (results.predictions, archive.get_array("id")[: len(archive)].tolist())
+                (
+                    results.predictions,
+                    archive.get_array("id")[: len(archive)].tolist(),
+                )
             )
             return super().apply_results(
                 results, population, archive, progress=progress
@@ -1859,9 +1761,8 @@ def test_two_failures_in_a_row_replay_the_poll_groups() -> None:
 
 
 class _Gate(Node):
-    """A node that stops on one plan and refuses another once."""
+    """A node that refuses one plan once, with a stop that closes the gate."""
 
-    stop_plan: int | None = None
     raise_plan: int | None = None
 
     def __init__(self) -> None:
@@ -1870,28 +1771,29 @@ class _Gate(Node):
 
     def apply_results(self, results, population, archive, *, progress):
         super().apply_results(results, population, archive, progress=progress)
-        if results.predictions == self.stop_plan:
-            return StopRequest(reason="stop-a")
         if results.predictions == self.raise_plan:
             self.refusals.append(1)
             if len(self.refusals) == 1:
                 raise RuntimeError("b refused")
-        return None
 
 
-def _gate_run(holds: dict[int, int], stop_plan: int, raise_plan: int | None = None):
+def _gate_run(holds: dict[int, int], stop_step: int, raise_plan: int | None = None):
     node = _Gate()
-    node.stop_plan = stop_plan
     node.raise_plan = raise_plan
     evaluator = PollEvaluator(delay=0)
     for request_id, polls in holds.items():
         evaluator.hold[request_id] = polls
-    runtime = _make(node, evaluator, max_pending=3)
+    runtime = _make(
+        node,
+        evaluator,
+        max_pending=3,
+        termination=lambda observation: observation.step >= stop_step,
+    )
     return node, evaluator, runtime
 
 
 def test_a_delivery_with_the_gate_closed_publishes_without_advancing() -> None:
-    node, _, runtime = _gate_run({2: 3, 3: 6, 4: 99}, 1)
+    node, _, runtime = _gate_run({2: 3, 3: 6, 4: 99}, 3)
     try:
         for _ in range(4):
             assert runtime.step() is StepStatus.ADVANCED
@@ -1909,7 +1811,7 @@ def test_a_delivery_with_the_gate_closed_publishes_without_advancing() -> None:
 
 
 def test_a_stop_does_not_block_a_delivery_already_due() -> None:
-    node, _, runtime = _gate_run({2: 3, 3: 3, 4: 99}, 1)
+    node, _, runtime = _gate_run({2: 3, 3: 3, 4: 99}, 3)
     try:
         for _ in range(4):
             assert runtime.step() is StepStatus.ADVANCED
@@ -1924,40 +1826,40 @@ def test_a_stop_does_not_block_a_delivery_already_due() -> None:
         runtime.close()
 
 
-def test_a_rollback_forgets_the_stop_of_its_trial() -> None:
-    node, evaluator, runtime = _gate_run({2: 3, 3: 3, 4: 99}, 1, 2)
+def test_a_rollback_forgets_the_stop_of_its_trial(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = driver_module.OptimizationState
+    failing = [False]
+
+    def building(**kwargs: Any) -> Any:
+        if failing[0]:
+            failing[0] = False
+            raise RuntimeError("the observation build failed")
+        return real(**kwargs)
+
+    monkeypatch.setattr(driver_module, "OptimizationState", building)
+    node = Node(n=1)
+    runtime = _make(node, PollEvaluator(delay=0), max_pending=1, hard_max_fe=1)
     try:
-        for _ in range(4):
-            assert runtime.step() is StepStatus.ADVANCED
-        refused = False
-        for _ in range(6):
-            try:
-                runtime.step()
-            except RuntimeError as error:
-                assert "refused" in str(error)
-                refused = True
-                break
-        assert refused
-        assert runtime._stop_reason is None
+        assert runtime.step() is StepStatus.ADVANCED
+        failing[0] = True
+        with pytest.raises(RuntimeError, match="observation build failed"):
+            runtime.step()
+        assert runtime._stop_cause is None
         assert runtime.finish_reason is None
         assert runtime.open_step is None
-        evaluator.hold[4] = 0
-        status = runtime.step()
-        for _ in range(6):
-            if status is StepStatus.FINISHED:
-                break
-            status = runtime.step()
-        assert status is StepStatus.FINISHED
-        assert runtime.finish_reason == "stop-a"
-        assert len(node.refusals) == 2
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "hard_max_fe"
     finally:
+        monkeypatch.setattr(driver_module, "OptimizationState", real)
         runtime.close()
 
 
 def test_a_refilling_run_cannot_keep_the_rows_of_a_failed_trial() -> None:
     with pytest.raises(ConfigurationError, match="failed_trial_results"):
         _Runtime(
-            Node(n=1),
+            ScriptedOptimizer(Node(n=1)),
             _problem(),
             PollEvaluator(),
             max_pending=2,
@@ -2114,9 +2016,10 @@ def test_a_closing_step_releases_the_records_a_failed_attempt_left() -> None:
         with pytest.raises(ValueError):
             runtime.step()
         release = True
-        node.stop_on_apply = len(node.applied) + 1
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "enough"
+        object.__setattr__(node, "n", 0)
+        object.__setattr__(node, "plan_factory", lambda ids, progress: EvaluationPlan())
+        assert _step_until(runtime, StepStatus.FINISHED)[-1] is StepStatus.FINISHED
+        assert runtime.finish_reason == "empty_proposal"
         assert evaluator.cancelled
         assert runtime.ledger.outstanding() == 0
         assert runtime.ledger.rewind() == []
@@ -2223,10 +2126,14 @@ def test_a_repeated_plan_refills_after_a_silent_poll() -> None:
 
 def test_a_stop_keeps_delivering_a_plan_that_is_still_outstanding() -> None:
     node = Node(n=1)
-    node.stop_on_apply = 2
     evaluator = PollEvaluator(delay=1)
     evaluator.hold = {3: 4}
-    runtime = _make(node, evaluator, max_pending=2)
+    runtime = _make(
+        node,
+        evaluator,
+        max_pending=2,
+        termination=lambda observation: len(node.applied) >= 2,
+    )
     try:
         statuses = []
         for _ in range(40):
@@ -2241,7 +2148,7 @@ def test_a_stop_keeps_delivering_a_plan_that_is_still_outstanding() -> None:
         assert node.applied[0]["plan"] == 0
         stops = [entry for entry in node.applied if entry["plan"] == 1]
         assert stops[0]["step"] == 3
-        assert runtime.finish_reason == "enough"
+        assert runtime.finish_reason == "termination"
         assert runtime.ledger.rewind() == []
     finally:
         runtime.close()
@@ -2571,6 +2478,10 @@ def test_a_failed_step_delivers_nothing_before_its_retry_adopts_it() -> None:
 def test_an_empty_refill_proposal_finishes_in_the_same_call() -> None:
     class Empty(Node):
         def propose(self, population, archive, *, progress, limit):
+            if not progress.step:
+                return super().propose(
+                    population, archive, progress=progress, limit=limit
+                )
             return Proposal(candidates=population.empty_like())
 
     node = Empty(n=1)
@@ -2677,9 +2588,13 @@ def test_a_single_trial_budget_run_prunes_the_released_plan_after_publication() 
 def test_publications_leave_no_arrival_unread_in_failed_and_closing_trials() -> None:
     node = Node(n=1)
     node.fail_on_propose = {3: ValueError("the third proposal failed")}
-    runtime = _make(node, PollEvaluator(delay=0), max_pending=2)
+    runtime = _make(
+        node,
+        PollEvaluator(delay=0),
+        max_pending=2,
+        termination=lambda observation: len(node.applied) >= 3,
+    )
     try:
-        stopped = False
         for _ in range(60):
             try:
                 status = runtime.step()
@@ -2688,13 +2603,52 @@ def test_publications_leave_no_arrival_unread_in_failed_and_closing_trials() -> 
             if runtime.open_step is None:
                 assert runtime.ledger.rewind() == []
                 assert runtime.ledger.pending_arrivals() == 0
-            if not stopped and len(node.applied) >= 2:
-                node.stop_on_apply = len(node.applied) + 1
-                stopped = True
             if status is StepStatus.FINISHED:
                 break
-        assert runtime.finish_reason == "enough"
+        assert runtime.finish_reason == "termination"
         assert runtime.ledger.rewind() == []
+    finally:
+        runtime.close()
+
+
+def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
+    node = Node(n=1)
+    runtime = _make(
+        node,
+        PollEvaluator(delay=2),
+        max_pending=1,
+        termination=lambda observation: observation.step >= 1,
+    )
+    error = RuntimeError("terminal plan observer")
+    delivered: list[tuple[int, str | None, bool]] = []
+    ended: list[str | None] = []
+
+    def plan(event: Any) -> None:
+        delivered.append((event.ctx.step, event.ctx.finish_reason, runtime.finished))
+        raise error
+
+    runtime.callbacks.register(PostEvaluationEvent, plan)
+    runtime.callbacks.register(
+        RunEndEvent, lambda event: ended.append(event.ctx.finish_reason)
+    )
+    try:
+        raised_error: RuntimeError | None = None
+        for _ in range(30):
+            try:
+                status = runtime.step()
+            except RuntimeError as raised:
+                raised_error = raised
+                break
+            assert status is not StepStatus.FINISHED
+        assert raised_error is error
+        assert delivered == [(1, "termination", True)]
+        assert ended == []
+        assert runtime.finished is True
+        assert runtime.finish_reason == "termination"
+        applied = len(node.applied)
+        assert runtime.step() is StepStatus.FINISHED
+        assert ended == ["termination"]
+        assert len(node.applied) == applied
     finally:
         runtime.close()
 
@@ -2862,6 +2816,10 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
 def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
     class EmptyAfterInitialization(Node):
         def propose(self, population, archive, *, progress, limit):
+            if not progress.step:
+                return super().propose(
+                    population, archive, progress=progress, limit=limit
+                )
             return Proposal(candidates=population.empty_like(), generations=7)
 
     runtime = _make(
@@ -2931,33 +2889,33 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
 
 def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
     node = Node(n=1)
-    node.stop_on_apply = 2
-    late: list[int] = []
+    calls: list[tuple[int, int]] = []
 
     def condition(observation: Any) -> bool:
-        if len(node.applied) >= 2:
-            late.append(observation.step)
-        return False
+        calls.append((observation.step, len(node.applied)))
+        return observation.step >= 2
 
     class Staggered(PollEvaluator):
         def submit(self, request: EvaluationRequest, problem: Problem) -> Any:
             handle = super().submit(request, problem)
-            self.waiting[int(request.request_id)] = 3 * len(self.submitted)
+            self.waiting[int(request.request_id)] = 2 + 4 * len(self.submitted)
             return handle
 
-    runtime = _make(node, Staggered(), max_pending=3, termination=condition)
+    runtime = _make(node, Staggered(delay=0), max_pending=3, termination=condition)
     try:
         statuses = _step_until(runtime, StepStatus.FINISHED, cap=200)
 
         assert statuses[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "enough"
-        assert late == []
+        assert runtime.finish_reason == "termination"
+        assert calls == [(0, 1), (1, 1), (2, 1)]
+        assert len(node.applied) == 3
+        assert calls[-1][1] < len(node.applied)
     finally:
         runtime.close()
 
 
 @pytest.mark.parametrize("hard_max_fe", [None, 3])
-def test_a_retry_after_a_stopped_attempt_failed_adopts_its_plan_without_charging_again(
+def test_a_retry_before_the_stop_adopts_its_plan_without_charging_again(
     monkeypatch: pytest.MonkeyPatch, hard_max_fe: int | None
 ) -> None:
     real = driver_module.OptimizationState
@@ -2968,18 +2926,6 @@ def test_a_retry_after_a_stopped_attempt_failed_adopts_its_plan_without_charging
             failing[0] = False
             raise RuntimeError("observation build")
         return real(**kwargs)
-
-    stop_once = [True]
-
-    class StopOnce(Node):
-        def apply_results(self, results, population, archive, *, progress):
-            outcome = super().apply_results(
-                results, population, archive, progress=progress
-            )
-            if progress.step == 2 and results.plan_state["step"] == 1 and stop_once[0]:
-                stop_once[0] = False
-                return StopRequest(reason="enough")
-            return outcome
 
     class Delayed(PollEvaluator):
         def __init__(self) -> None:
@@ -2992,8 +2938,14 @@ def test_a_retry_after_a_stopped_attempt_failed_adopts_its_plan_without_charging
             return super().submit(request, problem)
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
-    node = StopOnce(n=1)
-    runtime = _make(node, Delayed(), max_pending=4, hard_max_fe=hard_max_fe)
+    node = Node(n=1)
+    runtime = _make(
+        node,
+        Delayed(),
+        max_pending=4,
+        hard_max_fe=hard_max_fe,
+        termination=lambda observation: observation.step >= 2,
+    )
     try:
         _step_until(runtime, StepStatus.ADVANCED)
         _step_until(runtime, StepStatus.ADVANCED)
@@ -3050,7 +3002,7 @@ def test_close_cancels_the_continuation_ticket_of_a_later_plan() -> None:
         return _promotion_plan(ids, progress)
 
     node = Node(n=2, plan_factory=plan)
-    node.refill = False
+    node.supports_async_refill = False
     runtime = _make(node, InterruptFirstCancel(delay=0), max_pending=4)
     try:
         _to_step(runtime, 1)

@@ -13,7 +13,7 @@ from test_driver import (
     ScriptedEvaluator,
     Strategy,
     _fail_step,
-    _make,
+    _optimizer,
     _problem,
     _promotion_requests,
     _published,
@@ -21,6 +21,7 @@ from test_driver import (
     _settle,
     _two_requests,
 )
+from test_driver import _make as _plain_make
 from test_driver_refill import Node as RefillNode
 from test_driver_refill import PollEvaluator
 
@@ -45,7 +46,7 @@ from saealib.component import (
 from saealib.exceptions import ConfigurationError, EvaluationFatalError
 from saealib.execution.commit import _CloseRequestedError
 from saealib.execution.driver import _Runtime
-from saealib.execution.driving import Proposal, StepStatus, StopRequest
+from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.evaluator import EvaluationStatus, EvaluationUpdate
 from saealib.execution.events import (
     CollectionView,
@@ -123,20 +124,20 @@ def probe_translation() -> Any:
         unregister_role_event("event_probe", "touch", "after")
 
 
+def _make(node: Any = None, evaluator: Any = None, **options: Any) -> Any:
+    """Build a run that stops once the node's ``stop_at`` step is published."""
+    stop_at = getattr(node, "stop_at", None)
+    if stop_at is not None and "termination" not in options:
+        options["termination"] = lambda observation: observation.step >= stop_at
+    return _plain_make(node, evaluator, **options)
+
+
 class BoundedStrategy(Strategy):
-    """A strategy that requests a stop when its step number is reached."""
+    """A strategy whose run stops once its ``stop_at`` step is published."""
 
     def __init__(self, stop_at: int = 2, **options: Any) -> None:
         super().__init__(**options)
         self.stop_at = stop_at
-
-    def apply_results(
-        self, results: Any, population: Any, archive: Any, *, progress: Any
-    ) -> Any:
-        outcome = super().apply_results(results, population, archive, progress=progress)
-        if progress.step >= self.stop_at:
-            return StopRequest(reason="enough")
-        return outcome
 
 
 class ProbedStrategy(BoundedStrategy):
@@ -149,11 +150,10 @@ class ProbedStrategy(BoundedStrategy):
     def _propose(
         self,
         population: Any,
-        archive: Any,
         progress: Any,
         limit: int | None,
     ) -> Proposal:
-        proposal = super()._propose(population, archive, progress, limit)
+        proposal = super()._propose(population, progress, limit)
         self.probe.touch(progress.step)
         self.probe.inspect(proposal.candidates)
         return proposal
@@ -503,22 +503,6 @@ def test_a_failed_block_without_results_reports_no_rows() -> None:
     assert len(event.candidate_ids) == 0
 
 
-def test_a_generated_empty_cancellation_reports_cancelled() -> None:
-    node = BoundedStrategy(n=4, stop_at=1, completion="partial_allowed")
-    evaluator = ScriptedEvaluator()
-    runtime = _make(node, evaluator)
-    seen: list[PostEvaluationRequestEvent] = []
-    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
-
-    assert _settle(runtime) is StepStatus.ADVANCED
-    evaluator.default_script = [("partial", 4), ("silent", 0)]
-    assert _settle(runtime) is StepStatus.FINISHED
-
-    assert evaluator.cancelled
-    assert seen[-1].size == 4
-    assert seen[-1].status is EvaluationStatus.CANCELLED
-
-
 def test_a_generated_empty_completion_reports_completed() -> None:
     node = Strategy(
         plan_factory=lambda _, __: EvaluationPlan.of(np.empty(0, dtype=np.int64))
@@ -731,6 +715,7 @@ def test_a_run_end_failure_leaves_the_run_finished() -> None:
     runtime.callbacks.register(RunEndEvent, _raise_once_handler(error))
     runtime.callbacks.register(RunEndEvent, lambda event: seen.append(2))
 
+    assert runtime.step() is StepStatus.ADVANCED
     with pytest.raises(RuntimeError) as info:
         runtime.step()
 
@@ -748,52 +733,6 @@ def _raise_once_handler(error: BaseException) -> Any:
         raise error
 
     return handler
-
-
-def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
-    node = BoundedStrategy(stop_at=1)
-    runtime = _make(node)
-    error = RuntimeError("plan observer")
-    end: list[int] = []
-    runtime.callbacks.register(RunEndEvent, lambda event: end.append(event.ctx.step))
-    _raise_once(runtime, PostEvaluationEvent, error)
-    assert runtime.step() is StepStatus.ADVANCED
-
-    with pytest.raises(RuntimeError) as info:
-        runtime.step()
-
-    assert info.value is error
-    assert runtime.finished is True
-    assert runtime.finish_reason == "enough"
-    assert runtime.step_index == 2
-    assert end == []
-    calls = len(node.applied)
-
-    assert runtime.step() is StepStatus.FINISHED
-    assert end == [1]
-    assert len(node.applied) == calls
-
-
-def test_a_generation_failure_after_a_terminal_publication_keeps_finished() -> None:
-    node = BoundedStrategy(stop_at=1)
-    runtime = _make(node)
-    error = RuntimeError("generation observer")
-    end: list[int] = []
-    runtime.callbacks.register(RunEndEvent, lambda event: end.append(event.ctx.step))
-    _raise_once(runtime, GenerationEndEvent, error)
-    assert runtime.step() is StepStatus.ADVANCED
-
-    with pytest.raises(RuntimeError) as info:
-        runtime.step()
-
-    assert info.value is error
-    assert runtime.finished is True
-    assert runtime.finish_reason == "enough"
-    assert runtime.step_index == 2
-    assert end == []
-
-    assert runtime.step() is StepStatus.FINISHED
-    assert end == [1]
 
 
 def test_a_generation_failure_after_an_empty_proposal_keeps_finished() -> None:
@@ -832,24 +771,24 @@ _LIFECYCLE = (
 @pytest.mark.parametrize(
     ("event_type", "preliminary", "expected"),
     [
-        (RunStartEvent, False, (0, 0)),
-        (GenerationStartEvent, True, (1, 1)),
-        (PostEvaluationRequestEvent, False, (1, 1)),
-        (PostEvaluationEvent, True, (2, 2)),
-        (GenerationEndEvent, True, (2, 2)),
-        (RunEndEvent, True, (2, 2)),
+        (RunStartEvent, 0, (0, 0)),
+        (GenerationStartEvent, 1, (1, 1)),
+        (PostEvaluationRequestEvent, 0, (1, 1)),
+        (PostEvaluationEvent, 1, (2, 2)),
+        (GenerationEndEvent, 1, (2, 2)),
+        (RunEndEvent, 2, (2, 2)),
     ],
 )
 def test_closing_from_each_lifecycle_event_stops_later_call_outs(
     monkeypatch: pytest.MonkeyPatch,
     event_type: type,
-    preliminary: bool,
+    preliminary: int,
     expected: tuple[int, int],
 ) -> None:
     node = BoundedStrategy(stop_at=1)
     node.probe = Probe()
     runtime = _make(node)
-    if preliminary:
+    for _ in range(preliminary):
         assert runtime.step() is StepStatus.ADVANCED
     state = {"closed": False}
     later: list[str] = []
@@ -1350,7 +1289,9 @@ def test_an_observation_failure_happens_before_publication(
             return outcome
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
-    runtime = _Runtime(ArmAfterResults(), _problem(), ScriptedEvaluator(), seed=11)
+    runtime = _Runtime(
+        _optimizer(ArmAfterResults()), _problem(), ScriptedEvaluator(), seed=11
+    )
     initial = runtime.allocator.next_value
 
     with pytest.raises(RuntimeError) as info:
@@ -1423,23 +1364,6 @@ def test_a_failing_request_event_handler_makes_the_run_fatal() -> None:
     assert again.value is info.value
 
 
-def test_a_cancelled_partial_delivery_reports_no_plan_event() -> None:
-    evaluator = ScriptedEvaluator()
-    evaluator.default_script = [("partial", 1), ("silent", 0), ("complete", 0)]
-    node = BoundedStrategy(stop_at=1, completion="partial_allowed")
-    runtime = _make(node, evaluator)
-    plans: list[PostEvaluationEvent] = []
-    requests: list[PostEvaluationRequestEvent] = []
-    runtime.callbacks.register(PostEvaluationEvent, plans.append)
-    runtime.callbacks.register(PostEvaluationRequestEvent, requests.append)
-    assert _settle(runtime) is StepStatus.ADVANCED
-
-    assert _settle(runtime) is StepStatus.FINISHED
-
-    assert requests[-1].status is EvaluationStatus.CANCELLED
-    assert plans == []
-
-
 def test_run_start_reaches_a_supplied_callback_manager() -> None:
     from saealib.callback import CallbackManager
 
@@ -1483,7 +1407,7 @@ def test_close_from_an_observation_build_stops_before_publication(
             holder[0].close()
         return real(**kwargs)
 
-    runtime = _Runtime(Strategy(), _problem(), ScriptedEvaluator(), seed=11)
+    runtime = _Runtime(_optimizer(Strategy()), _problem(), ScriptedEvaluator(), seed=11)
     holder.append(runtime)
     monkeypatch.setattr(driver_module, "OptimizationState", closing)
 
@@ -1595,7 +1519,7 @@ def test_initial_observation_failure_releases_the_binding(
     root = Strategy()
     monkeypatch.setattr(driver_module, "OptimizationState", failing)
     with pytest.raises(RuntimeError):
-        _Runtime(root, _problem(), ScriptedEvaluator(), seed=1)
+        _Runtime(_optimizer(root), _problem(), ScriptedEvaluator(), seed=1)
     monkeypatch.setattr(driver_module, "OptimizationState", real)
 
     assert _make(root).step() is StepStatus.ADVANCED
@@ -1630,22 +1554,6 @@ def test_request_result_rows_accumulate_over_partial_blocks() -> None:
     (event,) = seen
     assert event.size == 4
     assert event.candidate_ids.tolist() == [0, 1, 2, 3]
-
-
-def test_a_cancel_after_a_partial_result_reports_only_the_result_row() -> None:
-    node = BoundedStrategy(n=4, stop_at=1, completion="partial_allowed")
-    evaluator = ScriptedEvaluator()
-    runtime = _make(node, evaluator)
-    seen: list[PostEvaluationRequestEvent] = []
-    runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
-    assert _settle(runtime) is StepStatus.ADVANCED
-    evaluator.default_script = [("partial", 1), ("silent", 0)]
-
-    assert _settle(runtime) is StepStatus.FINISHED
-
-    assert seen[-1].status is EvaluationStatus.CANCELLED
-    assert seen[-1].size == 1
-    assert len(seen[-1].candidate_ids) == 1
 
 
 def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
@@ -1721,9 +1629,9 @@ def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
 def test_a_plan_event_keeps_all_proposal_candidates() -> None:
     class SupersetStrategy(Strategy):
         def _propose(
-            self, population: Any, archive: Any, progress: Any, limit: int | None
+            self, population: Any, progress: Any, limit: int | None
         ) -> Proposal:
-            proposal = super()._propose(population, archive, progress, limit)
+            proposal = super()._propose(population, progress, limit)
             ids = proposal.candidates.get_array("id")[:2]
             return Proposal(
                 candidates=proposal.candidates,
@@ -1749,6 +1657,7 @@ def test_terminal_publication_writes_are_never_applied() -> None:
         node.target.value = 7
 
     runtime.callbacks.register(RunEndEvent, handler)
+    assert runtime.step() is StepStatus.ADVANCED
     assert runtime.step() is StepStatus.ADVANCED
     assert runtime.step() is StepStatus.FINISHED
     assert runtime.step() is StepStatus.FINISHED
@@ -2200,10 +2109,8 @@ class Editing(_Editing, Strategy):
         self.proposed_candidates: list[Any] = []
         self._init_editing()
 
-    def _propose(
-        self, population: Any, archive: Any, progress: Any, limit: int | None
-    ) -> Proposal:
-        proposal = super()._propose(population, archive, progress, limit)
+    def _propose(self, population: Any, progress: Any, limit: int | None) -> Proposal:
+        proposal = super()._propose(population, progress, limit)
         self.proposed_candidates.append(proposal.candidates)
         return proposal
 
@@ -2282,7 +2189,7 @@ def _constrained_runtime(
 ) -> _Runtime:
     """Return a runtime over the problem carrying one inequality constraint."""
     return _Runtime(
-        node,
+        _optimizer(node),
         _constrained_problem(),
         ScriptedEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 23),

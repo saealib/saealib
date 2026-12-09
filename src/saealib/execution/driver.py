@@ -44,7 +44,7 @@ import signal
 import threading
 import time
 import uuid
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn, cast
 
@@ -72,7 +72,7 @@ from saealib.component.boundary import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
+from saealib.component.tree import build_tree
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -88,18 +88,19 @@ from saealib.execution.commit import (
     _CloseRequestedError,
     _CommitPoint,
     _drop_superseded,
+    _rollback_failure,
     _run_commit_point,
     _run_idle_commit_point,
 )
 from saealib.execution.component_streams import _bind_tree
 from saealib.execution.continuation import fidelity_continuation
 from saealib.execution.driving import (
-    OptimizationStrategy,
+    OPTIMIZATION_ROLE,
+    Optimizer,
     Progress,
     Proposal,
     ProposalResults,
     StepStatus,
-    StopRequest,
 )
 from saealib.execution.evaluator import (
     EvaluationResult,
@@ -125,7 +126,6 @@ from saealib.execution.ledger import (
 )
 from saealib.execution.observation import (
     OptimizationState,
-    _StopPredicate,
     immutable_seed,
     problem_facts,
 )
@@ -133,7 +133,6 @@ from saealib.execution.random_streams import _RandomStreams
 from saealib.execution.transition_evaluation import apply_true_rows, rows_for
 from saealib.identity import IDAllocator
 from saealib.policies.evaluation import (
-    FidelityPromotion,
     _aggregate_repeated_updates,
     _combine_plan_updates,
 )
@@ -148,7 +147,6 @@ _ROLE = "optimization"
 _CLOSED = "runtime_closed"
 _REENTERED = "runtime_reentered"
 _COMPLETION_MODES = frozenset({"complete_batch", "partial_allowed"})
-_SETTLE_PAUSE = 0.001
 _RESULT_MODES = frozenset({"reproducible", "budget"})
 _INITIAL_CAPACITY = 64
 _UNDECIDED: Any = object()
@@ -163,53 +161,13 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
     )
 
 
-def _promotion_planner(root: Any) -> bool:
-    """Return whether the root's object fields hold a promotion planner."""
-    seen: set[int] = set()
-    queue: list[Any] = [root]
-    while queue and len(seen) <= 10_000:
-        value = queue.pop()
-        if id(value) in seen:
-            continue
-        seen.add(id(value))
-        if isinstance(value, FidelityPromotion):
-            if getattr(value, "next_fidelity", None) is not None:
-                return True
-            continue
-        if isinstance(
-            value,
-            (np.ndarray, str, bytes, int, float, complex, bool, type(None)),
-        ):
-            continue
-        if isinstance(value, Mapping):
-            queue.extend(value.values())
-            continue
-        if isinstance(value, (list, tuple, set, frozenset)):
-            queue.extend(value)
-            continue
-        dictionary, _ = _instance_dictionary(value)
-        if dictionary:
-            queue.extend(dictionary.values())
-        queue.extend(_slot_values(value).values())
-        if not isinstance(value, type):
-            for klass in type(value).__mro__:
-                if klass is object:
-                    continue
-                for attribute in getattr(klass, "__dict__", {}).values():
-                    if isinstance(attribute, FidelityPromotion) and (
-                        getattr(attribute, "next_fidelity", None) is not None
-                    ):
-                        return True
-    return False
-
-
 class _Runtime:
     """Drive one optimization node over a component tree.
 
     Parameters
     ----------
-    root : OptimizationStrategy
-        Node the runtime calls; it must be an `OptimizationStrategy`.
+    root : Optimizer
+        Component the runtime calls; it must carry the ``"optimization"`` role.
     problem : Problem
         Problem the run evaluates.
     evaluator : Evaluator
@@ -238,9 +196,6 @@ class _Runtime:
         ``"budget"`` waits for those records inside the step, keeps their
         delivered rows in the step's archives under fresh candidate IDs, and
         never delivers them to the population or to ``apply_results``.
-    termination : TerminationCondition, Termination, callable, or None, optional
-        Condition the run stops on, evaluated once per published observation
-        while no trial is open.  ``None`` never stops the run.
     trace : bool, optional
         Whether the role boundary keeps a trace of every call.
     callbacks : CallbackManager, optional
@@ -249,14 +204,14 @@ class _Runtime:
     Raises
     ------
     ConfigurationError
-        If ``root`` is not an `OptimizationStrategy`.
+        If ``root`` does not carry the ``"optimization"`` role.
     ValidationError
-        If a mode, a ledger option, or the termination condition is invalid.
+        If a mode or a ledger option is invalid.
     """
 
     def __init__(
         self,
-        root: OptimizationStrategy,
+        root: Optimizer,
         problem: Any,
         evaluator: Any,
         *,
@@ -269,14 +224,13 @@ class _Runtime:
         timeout: float | None = None,
         retry_limit: int = 0,
         failed_trial_results: str = "reproducible",
-        termination: Any = None,
         trace: bool = False,
         callbacks: CallbackManager | None = None,
     ) -> None:
-        if not isinstance(root, OptimizationStrategy):
+        if not any(role is OPTIMIZATION_ROLE for role in roles_of(type(root))):
             raise ConfigurationError(
-                "a driven run needs an OptimizationStrategy at its root, not "
-                f"{type(root).__name__}"
+                f"a driven run needs a root component with the {_ROLE!r} role, "
+                f"not {type(root).__name__}"
             )
         completion = getattr(root, "completion", "complete_batch")
         if completion not in _COMPLETION_MODES:
@@ -300,24 +254,24 @@ class _Runtime:
                 "a refilling root and completion='partial_allowed' cannot be "
                 "combined: a refilling run delivers complete batches only"
             )
+        if refilling and getattr(root, "promotion_planner", False):
+            raise ConfigurationError(
+                "a refilling root and an evaluation planner that builds "
+                "fidelity_promotion plans cannot be combined"
+            )
         self.root = root
         self.problem = problem
         self.evaluator = evaluator
         self.callbacks = CallbackManager() if callbacks is None else callbacks
+        self.refill = refilling
         self._started = False
         self._generation_started: set[int] = set()
         self._run_end_pending = False
         self.completion = completion
         self.failed_trial_results = failed_trial_results
-        self.termination = termination
         self.data: dict[str, Any] = {}
         self.position = Position.root()
         self.tree = build_tree(root)
-        if refilling and _promotion_planner(root):
-            raise ConfigurationError(
-                "a refilling root and an evaluation planner that builds "
-                "fidelity_promotion plans cannot be combined"
-            )
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)
         self._facts = problem_facts(problem)
@@ -327,7 +281,7 @@ class _Runtime:
         self.ledger = _EvaluationLedger(
             evaluator,
             problem,
-            namespace=_fresh_namespace() if namespace is None else namespace,
+            namespace=(f"run-{uuid.uuid4().hex}" if namespace is None else namespace),
             max_pending=max_pending,
             max_reserved_fe=max_reserved_fe,
             max_reserved_cost=max_reserved_cost,
@@ -340,10 +294,7 @@ class _Runtime:
         self.decision_count = 0
         self.configuration_version = 0
         self.finish_reason: str | None = None
-        self.refill = bool(getattr(root, "refill", False)) and (
-            self.ledger.max_pending is not None
-        )
-        self._stop_reason: str | None = None
+        self._stop_cause: str | None = None
         self._finished = False
         self._closed = False
         self._close_requested = False
@@ -369,11 +320,8 @@ class _Runtime:
         self._arrivals: list[_Arrival] = []
         self._seen: set[int] = set()
         self._continuation_state: dict[int, tuple[str, _PlanTicket]] = {}
-        self._stop_predicate = _StopPredicate(termination)
-        self._stop_predicate_held = False
         self._stop_checked: OptimizationState | None = None
         self._stop_result = False
-        self._settling: int | None = None
         try:
             _bind_tree(
                 self.store,
@@ -457,14 +405,12 @@ class _Runtime:
         Returns
         -------
         str or None
-            ``"evaluations"`` while the open trial waits for its own plan, while
-            a refilling run has a published plan still to deliver, and while the
-            run settles the records of a stopped step; ``"orphans"`` when the
-            open trial's own plan is complete and only the released records of
-            a budget-mode step are outstanding; ``None`` otherwise.
+            ``"evaluations"`` while the open trial waits for its own plan or
+            while a refilling run has a published plan still to deliver;
+            ``"orphans"`` when the open trial's own plan is complete and only
+            the released records of a budget-mode step are outstanding;
+            ``None`` otherwise.
         """
-        if self._settling is not None:
-            return "evaluations"
         trial = self._trial
         if self.refill and self._outstanding(trial):
             return "evaluations"
@@ -611,10 +557,7 @@ class _Runtime:
                         if self._close_requested or isinstance(
                             exc, _CloseRequestedError
                         ):
-                            error = TrialRollbackError(
-                                "the rollback could not restore every managed value",
-                                trial_error=None,
-                            )
+                            error = _rollback_failure()
                             self._fatal = error
                             raise error from restore_failure
                         self._raise_rollback_fatal(exc, restore_failure)
@@ -691,7 +634,6 @@ class _Runtime:
                 self._restore_commit_handler()
                 self._closed = True
                 self._close_requested = False
-                self._settling = None
                 trial = self._trial
                 failure: BaseException | None = None
                 if trial is not None:
@@ -700,10 +642,7 @@ class _Runtime:
                     self._cancel_ticket(entry, walk)
                 self.ledger.release_handles(walk=walk)
                 if failure is not None:
-                    error = TrialRollbackError(
-                        "the rollback could not restore every managed value",
-                        trial_error=None,
-                    )
+                    error = _rollback_failure()
                     self._fatal = error
                     raise error from failure
             finally:
@@ -763,7 +702,7 @@ class _Runtime:
                 finally:
                     if failure is not None and _interrupt_outranks(failure):
                         raise failure
-                if isinstance(failure, TrialRollbackError) and failure is self._fatal:
+                if isinstance(failure, TrialRollbackError) and (failure is self._fatal):
                     raise failure
                 if failure is None or isinstance(failure, _CloseRequestedError):
                     raise self._closed_error() from None
@@ -780,23 +719,20 @@ class _Runtime:
 
     def _open_trial(self) -> StepStatus | None:
         """Run the commit point and begin, propose, and issue one trial."""
-        if self._settling is not None:
-            return self._poll_settling()
         step = self.step_index
         self._commit_point()
-        if step >= 1 and self._proposals_allowed() and self._stop_holds():
-            self._hold_stop_predicate()
-        if step >= 1 and not self._proposals_allowed() and not self.refill:
-            if self._attempt_records(step):
-                return self._enter_settling(step)
+        if step >= 1 and self._stop_holds():
+            self._stop_cause = "termination"
+        if step >= 1 and self._stop_cause is not None and not self.refill:
             return self._finish("termination")
         if self._refilling(step):
-            if self._proposals_allowed():
+            if self._stop_cause is None:
                 self._generation_start(step)
             return self._open_refill_trial(step)
         memory = self._memory.get(step)
         limit = memory.limit if memory is not None else self._limit()
         if limit == 0:
+            self._stop_cause = "hard_max_fe"
             return self._finish("hard_max_fe")
         self._generation_start(step)
         trial = self._begin(step, memory, limit)
@@ -804,7 +740,8 @@ class _Runtime:
         self._check_close()
         entry = self._plan_of(trial)
         if entry is None:
-            self._publish(trial, closing="empty", finish_reason="empty_proposal")
+            self._stop_cause = "empty_proposal"
+            self._publish(trial, finish_reason="empty_proposal")
             return self._finish("empty_proposal")
         if entry.plan.requests:
             self._issue(trial, entry)
@@ -814,86 +751,21 @@ class _Runtime:
     def _stop_holds(self) -> bool:
         """Return whether the run stops on its current observation.
 
-        The condition is evaluated once per published observation: the first
-        call after a publication decides, later calls at the same observation
-        reuse the answer, and a condition that raised remembers nothing.
+        The condition is evaluated once per published observation and not at
+        all once a stop cause is decided: the first call after a publication
+        decides, later calls at the same observation reuse the answer, and a
+        condition that raised remembers nothing.
         """
+        if self._stop_cause is not None:
+            return False
         observation = self._observation
         if self._stop_checked is observation:
             return self._stop_result
-        result = self._stop_predicate.holds(observation)
+        result = self.root.should_stop(observation)
         self._check_close()
         self._stop_checked = observation
         self._stop_result = result
         return result
-
-    def _hold_stop_predicate(self) -> None:
-        """Close the proposal gate because the stop condition holds."""
-        self._stop_predicate_held = True
-        if self._stop_reason is None:
-            self._stop_reason = "termination"
-
-    def _attempt_records(self, step: int) -> bool:
-        """Return whether a record of an attempt of ``step`` is unsettled."""
-        return self._step_records_live(step)
-
-    def _enter_settling(self, step: int) -> StepStatus:
-        """Release the failed attempt's records and settle them.
-
-        The run reaches this only when the proposal gate closes while records
-        of an attempt of the step are still unsettled, so no trial can be
-        opened to settle them.  The step publishes no state, so the delivered
-        rows of the released records are not kept, while the rows the ledger
-        charged stay charged.
-        """
-        for key in self._step_plans.get(step, ()):
-            entry = self._plans.get(key)
-            if entry is None or entry.ignored:
-                continue
-            entry.orphan = True
-            self._release(entry)
-            self._check_close()
-        self._settling = step
-        return self._poll_settling()
-
-    def _poll_settling(self) -> StepStatus:
-        """Poll the released records of the settling step once.
-
-        The stop predicate and the commit point do not run while the runtime
-        settles; a poll failure or an interruption leaves every arrival pending
-        and the next call resumes here.
-        """
-        step = self._settling
-        assert step is not None
-        try:
-            arrivals = self.ledger.poll(wait=False)
-        except BaseException as exc:
-            if self.ledger.fatal:
-                raise
-            raise _PollFailureError(exc) from exc
-        for arrival in arrivals:
-            self._consumed_serial = max(self._consumed_serial, arrival.serial)
-            if self._arrival_plan(arrival) is not None:
-                self._incorporate(arrival)
-        self._check_close()
-        if self._step_records_live(step) or self.ledger.outstanding():
-            try:
-                time.sleep(_SETTLE_PAUSE)
-            except BaseException as exc:
-                raise _PollFailureError(exc) from exc
-            return StepStatus.WAITING
-        self._settling = None
-        return self._finish("termination")
-
-    def _step_records_live(self, step: int) -> bool:
-        """Return whether a ticket of ``step`` still awaits its final arrival."""
-        for key in self._step_plans.get(step, ()):
-            entry = self._plans.get(key)
-            if entry is None:
-                continue
-            if any(not ticket.complete for ticket in entry.tickets):
-                return True
-        return False
 
     def _commit_point(self) -> None:
         """Validate and apply every pending parameter change as one unit.
@@ -1075,6 +947,7 @@ class _Runtime:
             streams=self.streams.snapshot(),
             allocator=self.allocator.next_value,
             consumed_serial=self._consumed_serial,
+            stop_cause=self._stop_cause,
             memory_created=created,
             arrivals=len(self._arrivals),
         )
@@ -1086,7 +959,7 @@ class _Runtime:
         return trial
 
     def _propose(self, trial: _Trial) -> None:
-        """Call the root node for the trial's proposal and check it."""
+        """Call the root for the trial's proposal and check it."""
         memory = trial.memory
         if memory.limit is _UNDECIDED:
             memory.limit = self._limit()
@@ -1288,7 +1161,7 @@ class _Runtime:
                         return status
                     continue
             if trial.rounds:
-                brought = self._collect_round(trial, trial.rounds.pop(0))
+                brought = self._receive(trial, trial.rounds.pop(0))
             else:
                 try:
                     arrivals = self.ledger.poll(wait=False)
@@ -1332,7 +1205,7 @@ class _Runtime:
             self.completion == "partial_allowed"
             and len(entry.request_groups()) == 1
             and not entry.promotion
-            and not self._repeated(entry)
+            and not entry.replicate
         )
 
     def _poll_failure(
@@ -1373,33 +1246,22 @@ class _Runtime:
         self._refresh_plan_views()
         return brought
 
-    def _collect_round(self, trial: _Trial, arrivals: list[_Arrival]) -> bool:
-        """Incorporate one replayed poll's arrivals."""
-        return self._receive(trial, arrivals)
-
     def _own_complete(self, trial: _Trial, entry: _Plan) -> bool:
         """Return whether every arrival the plan needs was incorporated."""
         return self._final_ready(entry, self._plan_prefix(entry))
 
-    def _apply(self, trial: _Trial, results: ProposalResults) -> StopRequest | None:
-        """Call the root's ``apply_results`` once and check what it returns."""
-        outcome = self.root.apply_results(
+    def _apply(self, trial: _Trial, results: ProposalResults) -> None:
+        """Call the root's ``apply_results`` once."""
+        self.root.apply_results(
             results,
             trial.population,
             trial.archive,
             progress=trial.progress,
         )
         self._check_close()
-        if outcome is not None and not isinstance(outcome, StopRequest):
-            raise ValidationError(
-                f"the root component returned {type(outcome).__name__} from role "
-                f"{_ROLE!r} method 'apply_results'; it must return a StopRequest "
-                "or None"
-            )
-        return outcome
 
     def _deliver(self, trial: _Trial, entry: _Plan) -> StepStatus | None:
-        """Call ``apply_results`` and publish the step when it is final."""
+        """Deliver what arrived of the plan and publish the step when it is final."""
         prefix = self._plan_prefix(entry)
         cursor = trial.delivered.setdefault(entry.key, _Cursor())
         new = prefix[cursor.arrivals :]
@@ -1410,20 +1272,12 @@ class _Runtime:
         results = self._plan_results(trial, entry, written, cursor.rows, final)
         trial.arrived = set(written)
         self._refresh_plan_views()
-        outcome = self._apply(trial, results)
-        if final:
-            trial.finished.add(entry.key)
-        if outcome is not None:
-            trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
-            reason = outcome.reason or "stop_request"
-            self._publish(
-                trial, closing="stop" if final else "partial", finish_reason=reason
-            )
-            return self._finish(reason)
-        if final:
-            self._publish(trial)
-            return StepStatus.ADVANCED
-        return None
+        self._apply(trial, results)
+        if not final:
+            return None
+        trial.finished.add(entry.key)
+        self._publish(trial)
+        return StepStatus.ADVANCED
 
     # -------------------------------------------------------------- refill
 
@@ -1442,7 +1296,7 @@ class _Runtime:
             self._check_close()
             brought, delivered = self._refill_round(trial)
             self._check_close()
-            if not self._proposals_allowed() and not self._outstanding(trial):
+            if self._stop_cause is not None and not self._outstanding(trial):
                 return self._close_refill(trial)
             if self._may_propose(trial):
                 return self._refill_propose(trial)
@@ -1457,20 +1311,9 @@ class _Runtime:
                 raise _PollFailureError(exc) from exc
             return StepStatus.WAITING
 
-    def _proposals_allowed(self) -> bool:
-        """Return whether a trial may call ``propose``.
-
-        The gate closes for good on the first stop of the run: the stop
-        condition, a stop request, an empty proposal, or an exhausted budget.
-        """
-        if self._stop_predicate_held or self._stop_reason is not None:
-            return False
-        trial = self._trial
-        return trial is None or trial.stop_reason is None
-
     def _may_propose(self, trial: _Trial) -> bool:
         """Return whether this trial proposes the step's plan."""
-        if not self._proposals_allowed():
+        if self._stop_cause is not None:
             return False
         if trial.memory.proposed:
             return True
@@ -1500,27 +1343,18 @@ class _Runtime:
         if not memory.proposed and memory.limit is _UNDECIDED:
             memory.limit = self._limit()
         if not memory.proposed and memory.limit == 0:
-            trial.stop_reason = trial.stop_reason or "hard_max_fe"
+            self._stop_cause = "hard_max_fe"
             return self._close_or_wait(trial)
         self._propose(trial)
         self._check_close()
         entry = self._plan_of(trial)
         if entry is None:
-            trial.stop_reason = trial.stop_reason or "empty_proposal"
+            self._stop_cause = "empty_proposal"
             return self._close_or_wait(trial)
         if not entry.plan.requests:
-            if not len(entry.candidates):
-                trial.stop_reason = trial.stop_reason or "empty_proposal"
-                return self._close_or_wait(trial)
             self._deliver_proposal(trial, entry)
             self._check_close()
-            stopped = trial.stop_reason is not None and not self._outstanding(trial)
-            reason = trial.stop_reason or "stop_request"
-            self._publish_refill(
-                trial, advance=True, finish_reason=reason if stopped else None
-            )
-            if stopped:
-                return self._finish(reason)
+            self._publish_refill(trial, advance=True)
             return StepStatus.ADVANCED
         self._issue(trial, entry)
         self._check_close()
@@ -1536,11 +1370,10 @@ class _Runtime:
 
     def _close_refill(self, trial: _Trial, *, release: bool = False) -> StepStatus:
         """Publish what the closing trial delivered and finish the run."""
-        reason = trial.stop_reason or "stop_request"
-        self._publish_refill(
-            trial, advance=False, release=release, finish_reason=reason
-        )
-        return self._finish(reason)
+        cause = self._stop_cause
+        assert cause is not None
+        self._publish_refill(trial, advance=False, release=release, finish_reason=cause)
+        return self._finish(cause)
 
     def _refill_round(self, trial: _Trial) -> tuple[bool, bool]:
         """Incorporate the replayed polls and one new poll, delivering what is due."""
@@ -1638,21 +1471,17 @@ class _Runtime:
         cursor.rows |= written
         results = self._plan_results(trial, entry, written, cursor.rows)
         trial.arrived = set(written)
-        outcome = self._apply(trial, results)
+        self._apply(trial, results)
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
-        if outcome is not None:
-            trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
         """Deliver a proposal that has candidates but nothing to evaluate."""
         cursor = trial.delivered.setdefault(entry.key, _Cursor())
         results = self._plan_results(trial, entry, set(), cursor.rows, True)
         trial.arrived = set()
-        outcome = self._apply(trial, results)
+        self._apply(trial, results)
         trial.finished.add(entry.key)
-        if outcome is not None:
-            trial.stop_reason = trial.stop_reason or outcome.reason or "stop_request"
 
     def _publish_refill(
         self,
@@ -1675,7 +1504,7 @@ class _Runtime:
             release=release,
             finish_reason=finish_reason,
         )
-        self._run_commit(publication)
+        self._commit_publication(publication)
         self._dispatch_publication(
             trial.step, publication.requests or (), publication.plans, advance
         )
@@ -1749,10 +1578,6 @@ class _Runtime:
         for arrival in arrivals:
             recorded = self._incorporate(arrival) or recorded
         return recorded
-
-    def _repeated(self, entry: _Plan) -> bool:
-        """Return whether a plan carries more than one record per request."""
-        return entry.replicate
 
     def _note_continuation(self, arrival: _Arrival) -> None:
         """Keep the terminal state of a failed continuation outside rollback."""
@@ -1843,7 +1668,13 @@ class _Runtime:
         ids = np.asarray(rows[0], dtype=np.int64)
         if not len(ids):
             return set()
-        _write_true_rows(working, trial.archive, trial.pareto_archive, rows)
+        _apply_true_rows(working, rows)
+        append_archive_rows(
+            trial.archive,
+            trial.pareto_archive,
+            working,
+            rows_for(working, ids),
+        )
         return {int(value) for value in ids}
 
     def _offspring_values(self, entry: _Plan) -> Any:
@@ -2126,7 +1957,6 @@ class _Runtime:
         self,
         trial: _Trial,
         *,
-        closing: str | None = None,
         finish_reason: str | None = None,
     ) -> None:
         """Prepare what a publication reports, then commit the step.
@@ -2135,19 +1965,14 @@ class _Runtime:
         ----------
         trial : _Trial
             Working state of the step.
-        closing : str or None
-            ``None`` for a step that advances, ``"empty"`` for an empty
-            proposal, ``"stop"`` for a final stop request, and ``"partial"``
-            for a non-final one.  A closing publication releases the step's own
-            plan and every unadopted record, in both failure modes.
         finish_reason : str or None
             Reason the run finishes with; the run is marked finished after the
-            publication and before its events are delivered.
+            publication and before its events are delivered.  A publication
+            that carries one closes the step and releases every plan the step
+            left behind.
         """
-        publication = self._prepare_publish(
-            trial, closing=closing, finish_reason=finish_reason
-        )
-        self._run_commit(publication)
+        publication = self._prepare_publish(trial, finish_reason=finish_reason)
+        self._commit_publication(publication)
         self._dispatch_publication(
             trial.step, publication.requests or (), publication.plans, True
         )
@@ -2156,18 +1981,31 @@ class _Runtime:
         self,
         trial: _Trial,
         *,
-        closing: str | None,
         finish_reason: str | None,
     ) -> _Publication:
         """Do the work of a step publication that a rollback can undo."""
         self._take_pending(trial)
         entry = self._plan_of(trial)
-        cancel, release, orphans = self._publication_targets(
-            trial, refill=False, advance=True, release=False, closing=closing
-        )
-        mark_published = entry is not None
+        if finish_reason is not None or self.failed_trial_results != "budget":
+            cancel = tuple(self._unadopted_keys(trial))
+            release, orphans = (), cancel
+        else:
+            orphans = tuple(
+                key
+                for key in self._step_plans.get(trial.step, ())
+                if key in trial.orphans
+            )
+            release = tuple(
+                key
+                for key in orphans
+                if any(
+                    ticket.state is _TicketState.SUSPENDED
+                    for ticket in self._plans[key].tickets
+                )
+            )
+            cancel = ()
         if finish_reason is not None:
-            cancel += self._drop_keys(trial, entry, mark_published, cancel)
+            cancel += self._drop_keys(cancel)
         if self.failed_trial_results == "budget":
             self._keep_released_rows(trial, orphans)
         gen = self.gen
@@ -2201,7 +2039,6 @@ class _Runtime:
             gen=gen,
             decision_count=decisions,
             step_index=trial.step + 1,
-            stop_reason=None,
             finish_reason=finish_reason,
         )
 
@@ -2216,12 +2053,13 @@ class _Runtime:
         """Do the work of a refilling publication that a rollback can undo."""
         self._take_pending(trial)
         entry = self._plan_of(trial)
-        cancel, released, orphans = self._publication_targets(
-            trial, refill=True, advance=advance, release=release, closing=None
-        )
-        mark_published = advance and entry is not None
+        if advance or release:
+            unadopted = tuple(self._unadopted_keys(trial))
+            cancel, orphans = unadopted, unadopted
+        else:
+            cancel, orphans = (), ()
         if finish_reason is not None:
-            cancel += self._drop_keys(trial, entry, mark_published, cancel)
+            cancel += self._drop_keys(cancel)
         gen = self.gen
         decisions = self.decision_count
         if advance and trial.step >= 1 and entry is not None:
@@ -2242,11 +2080,6 @@ class _Runtime:
         )
         requests, plans = self._refill_payloads(trial)
         self._check_close()
-        stop_reason = (
-            trial.stop_reason
-            if trial.stop_reason is not None and self._stop_reason is None
-            else None
-        )
         return _Publication(
             kind=(_PublicationKind.ADVANCE if advance else _PublicationKind.DELIVER),
             trial=trial,
@@ -2255,82 +2088,22 @@ class _Runtime:
             requests=requests,
             plans=plans,
             cancel=cancel,
-            release=released,
+            release=(),
             orphans=orphans,
             step=step,
             gen=gen,
             decision_count=decisions,
             step_index=trial.step + 1 if advance else self.step_index,
-            stop_reason=stop_reason,
             finish_reason=finish_reason,
         )
 
-    def _drop_keys(
-        self,
-        trial: _Trial,
-        entry: _Plan | None,
-        mark_published: bool,
-        cancel: tuple[int, ...],
-    ) -> tuple[int, ...]:
-        """Return plans the closing publication releases after finishing."""
+    def _drop_keys(self, cancel: tuple[int, ...]) -> tuple[int, ...]:
+        """Return the unpublished plans a closing publication also cancels."""
         return tuple(
             key
             for key, plan in self._plans.items()
-            if not plan.published
-            and not plan.ignored
-            and key not in cancel
-            and not (mark_published and plan is entry)
+            if not plan.published and not plan.ignored and key not in cancel
         )
-
-    def _publication_targets(
-        self,
-        trial: _Trial,
-        *,
-        refill: bool,
-        advance: bool,
-        release: bool,
-        closing: str | None,
-    ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
-        """Return the plans a publication cancels, releases, and marks orphan."""
-        unadopted = tuple(self._unadopted_keys(trial))
-        if refill:
-            closing_refill = (
-                advance
-                or release
-                or (
-                    not self._proposals_allowed()
-                    and trial.plan_key is None
-                    and trial.memory.proposed
-                )
-            )
-            if closing_refill:
-                return unadopted, (), unadopted
-            return (), (), ()
-        if closing is not None:
-            cancel = unadopted
-            if closing == "partial" and trial.plan_key is not None:
-                cancel = (trial.plan_key, *unadopted)
-            return cancel, (), unadopted
-        if self.failed_trial_results == "budget":
-            orphans = tuple(
-                key
-                for key in self._step_plans.get(trial.step, ())
-                if key in trial.orphans
-            )
-            releasing = tuple(
-                key
-                for key in orphans
-                if any(
-                    ticket.state is _TicketState.SUSPENDED
-                    for ticket in self._plans[key].tickets
-                )
-            )
-            return (), releasing, orphans
-        return unadopted, (), unadopted
-
-    def _run_commit(self, publication: _Publication) -> None:
-        """Commit a publication."""
-        self._commit_publication(publication)
 
     def _commit_publication(self, publication: _Publication) -> None:
         """Close the trial and apply the effects a publication cannot undo."""
@@ -2413,8 +2186,6 @@ class _Runtime:
         self.decision_count = publication.decision_count
         self.step_index = publication.step_index
         self._observation = publication.observation
-        if publication.stop_reason is not None and self._stop_reason is None:
-            self._stop_reason = publication.stop_reason
         if publication.advances and publication.entry is not None:
             publication.entry.published = True
         if publication.advances or not trial.memory.proposed:
@@ -2559,11 +2330,6 @@ class _Runtime:
         if advanced and step >= 1:
             self._dispatch(GenerationEndEvent(ctx=self._observation))
 
-    def _release(self, entry: _Plan) -> None:
-        """Cancel a plan where the evaluator allows and ignore its later work."""
-        entry.ignored = True
-        self._cancel_ticket(entry)
-
     def _cancel_ticket(self, entry: _Plan, walk: _HandleWalk | None = None) -> None:
         """Release one plan's handles where the evaluator allows."""
         for ticket in entry.tickets:
@@ -2601,11 +2367,12 @@ class _Runtime:
         if trial.memory_created and not trial.memory.proposed:
             self._memory.pop(trial.step, None)
         self._consumed_serial = trial.consumed_serial
+        self._stop_cause = trial.stop_cause
         self._trial = None
         return failures[0] if failures else None
 
     def _finish(self, reason: str) -> StepStatus:
-        """Mark the run finished, notify the observers, and return its status."""
+        """Mark the run finished with the cause it decided and return its status."""
         self._mark_finished(reason)
         self._dispatch_run_end()
         return StepStatus.FINISHED
@@ -2613,15 +2380,14 @@ class _Runtime:
     def _mark_finished(self, reason: str) -> None:
         """Record the terminal transition before any observer is notified.
 
-        The run-level latch wins over the reason the closing trial reports, so
-        the first stop of a run is the finish reason wherever the finish is
-        reached from.  The last observation is replaced by one carrying the
-        finish reason.
+        The caller passes the cause it decided, so an earlier stop of the run
+        stays the finish reason wherever the finish is reached from.  The last
+        observation is replaced by one carrying that reason.
         """
         if self._finished:
             return
         self._finished = True
-        self.finish_reason = self._stop_reason or reason
+        self.finish_reason = reason
         self._observation = self._observation._with_finish_reason(self.finish_reason)
         self._run_end_pending = True
         self._drop_attempts()
@@ -2687,7 +2453,6 @@ class _Runtime:
         if restore_failure is not None:
             self._raise_rollback_fatal(error or restore_failure, restore_failure)
         assert error is not None
-        self._settling = None
         self._fatal = error
         raise error
 
@@ -2700,7 +2465,6 @@ class _Runtime:
                 f"the run failed with {type(cause).__name__}", self.ledger
             )
         )
-        self._settling = None
         self._fatal = error
         return error
 
@@ -2715,10 +2479,7 @@ class _Runtime:
         self, trial_error: BaseException, restore_failure: BaseException
     ) -> NoReturn:
         """Record a failed rollback and raise it with both errors chained."""
-        error = TrialRollbackError(
-            "the rollback could not restore every managed value",
-            trial_error=trial_error,
-        )
+        error = _rollback_failure(trial_error)
         self._fatal = error
         raise error from restore_failure
 
@@ -2849,6 +2610,7 @@ class _Trial:
     streams: Any
     allocator: int
     consumed_serial: int
+    stop_cause: str | None = None
     memory_created: bool = False
     journal: Any = None
     arrivals: int = 0
@@ -2861,7 +2623,6 @@ class _Trial:
     evaluated: set[int] = field(default_factory=set)
     arrived: set[int] = field(default_factory=set)
     records_fixed: bool = False
-    stop_reason: str | None = None
     generations: int = 0
     delivered_plans: list[int] = field(default_factory=list)
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
@@ -2892,7 +2653,6 @@ class _Publication:
     gen: int
     decision_count: int
     step_index: int
-    stop_reason: str | None
     finish_reason: str | None
 
     @property
@@ -3134,18 +2894,6 @@ def _apply_true_rows(owner: Any, rows: tuple[Any, ...]) -> None:
     apply_true_rows(owner, ids, result)
 
 
-def _write_true_rows(
-    owner: Any,
-    archive: Archive,
-    pareto_archive: ParetoArchive,
-    rows: tuple[Any, ...],
-) -> None:
-    """Write true values into the owner rows and append them to the archives."""
-    ids = np.asarray(rows[0], dtype=np.int64)
-    _apply_true_rows(owner, rows)
-    append_archive_rows(archive, pareto_archive, owner, rows_for(owner, ids))
-
-
 def _split_plan(plan: EvaluationPlan, chunks: int) -> EvaluationPlan:
     """Split a single-request plan into ``chunks`` requests over its rows."""
     if (
@@ -3219,7 +2967,11 @@ def _copy_collection(source: Any) -> Any:
             source,
             source.attrs,
             capacity,
-            genomes=_genome_template(source),
+            genomes=(
+                None
+                if isinstance(source.genomes, DenseVectorBatch)
+                else source.genomes.take([])
+            ),
             dense=getattr(source, "_dense_numeric_view", None),
             stored_options=source,
         )
@@ -3227,13 +2979,6 @@ def _copy_collection(source: Any) -> Any:
         copied = source.empty_like(capacity=capacity)
     copied._extend_internal(source, preserve_ids=True)
     return copied
-
-
-def _genome_template(source: Any) -> Any:
-    """Return the empty genome batch a copy of ``source`` is built with."""
-    if isinstance(source.genomes, DenseVectorBatch):
-        return None
-    return source.genomes.take([])
 
 
 def _new_pareto_archive(
@@ -3394,8 +3139,3 @@ def _plan_status(arrivals: list[_Arrival]) -> EvaluationStatus:
     if all(status is EvaluationStatus.COMPLETED for status in statuses):
         return EvaluationStatus.COMPLETED
     return statuses[-1]
-
-
-def _fresh_namespace() -> str:
-    """Return the external-ID namespace of a fresh run."""
-    return f"run-{uuid.uuid4().hex}"

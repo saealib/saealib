@@ -91,6 +91,9 @@ _DELETION = "parameter_change_deletion"
 _RESERVED = "reserved_attribute"
 _GROUP_INCOMPLETE = "parameter_group_incomplete"
 
+_ARCHIVE_TARGET = "archive"
+_POPULATION_TARGET = "population"
+
 _SIMPLE_TYPES = (bool, int, float, str)
 
 _SLOT_NAMES: WeakKeyDictionary[type, tuple[str, ...]] = WeakKeyDictionary()
@@ -148,6 +151,45 @@ class SetParameter:
             object.__setattr__(self, "parsed", self.position)
         if not isinstance(self.name, str) or not self.name:
             raise ValidationError("SetParameter needs a non-empty parameter name")
+
+
+@dataclass(frozen=True)
+class _AppendEvaluatedRows:
+    """One request that adds rows already carrying their values to the run.
+
+    The run assigns the candidate IDs of the rows, records them in the node's
+    collections, and neither evaluates nor charges them; the algorithm is not
+    told about them.  The values are validated against the problem when the
+    request is made.
+
+    Attributes
+    ----------
+    genomes : GenomeBatch
+        Genomes of the rows, one genome per row.
+    f : array-like
+        Objective values, shape ``(n_rows, n_obj)``.
+    g : array-like or None
+        Constraint values, shape ``(n_rows, n_constraints)``; required when the
+        problem is constrained and omitted when it is not.
+    cv : array-like or None
+        Constraint violations, shape ``(n_rows,)``; required when the problem is
+        constrained and omitted when it is not.
+    target : str
+        ``"archive"`` records the rows in the archives only, ``"population"``
+        records them in the archives and appends them to the population.
+    """
+
+    genomes: Any
+    f: Any
+    g: Any = None
+    cv: Any = None
+    target: str = _ARCHIVE_TARGET
+
+    def __post_init__(self) -> None:
+        if self.target not in (_ARCHIVE_TARGET, _POPULATION_TARGET):
+            raise ValidationError(
+                f"a row request targets 'archive' or 'population', not {self.target!r}"
+            )
 
 
 @dataclass(frozen=True)

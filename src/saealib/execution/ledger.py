@@ -1643,8 +1643,11 @@ class _EvaluationLedger:
                 ledger._by_identity.setdefault(request.identity, []).append(request)
             if item["payload"] is not None:
                 payloads.append((request, item["payload"]))
+        records_by_id = {
+            int(request.request_id): request for request in ledger._records
+        }
         for item in state["log"]:
-            ledger._log.append(ledger._import_arrival(item))
+            ledger._log.append(_import_arrival(ledger, item, records_by_id))
         for ticket in ledger._tickets:
             ticket.requests.sort(
                 key=lambda request: (request.request_index, request.replicate)
@@ -1652,18 +1655,14 @@ class _EvaluationLedger:
         ledger._rebuild_membership()
         if version >= 4:
             ledger._restore_waiting_order(state.get("waiting", []))
-        finished = {
-            int(request.request_id)
-            for request in ledger._records
-            if request.final_produced and request.final_delivered
-        }
         for request in ledger._records:
             if request.final_produced != request.final_delivered:
                 _checkpoint_error(
                     "a record's final arrival does not match its production"
                 )
         for arrival in ledger._log:
-            if arrival.final and int(arrival.request_id) not in finished:
+            record = records_by_id.get(int(arrival.request_id))
+            if arrival.final and (record is None or not record.final_delivered):
                 _checkpoint_error("a logged final arrival has no delivered record")
         return ledger, payloads
 
@@ -2976,10 +2975,6 @@ class _EvaluationLedger:
         ordered.extend(waiting.values())
         self._waiting = ordered
 
-    def _import_arrival(self, raw: Mapping[str, Any]) -> _Arrival:
-        """Rebuild one delivery-log entry of the exported state."""
-        return _import_arrival(self, raw)
-
     def _record_event(self, kind: str, **details: Any) -> None:
         """Append one portable audit event."""
         event: dict[str, Any] = {"type": kind}
@@ -3163,18 +3158,19 @@ def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _import_arrival(ledger: _EvaluationLedger, raw: Mapping[str, Any]) -> _Arrival:
-    """Rebuild one delivery-log entry of the exported state."""
+def _import_arrival(
+    ledger: _EvaluationLedger,
+    raw: Mapping[str, Any],
+    records: Mapping[int, _Request],
+) -> _Arrival:
+    """Rebuild one delivery-log entry and attach the record it names.
+
+    An arrival names its record by request ID, which adoption leaves unchanged;
+    it keeps the ticket it was delivered under even when that record has moved
+    to another ticket.
+    """
     step, owner, plan_serial = _ticket_key(raw)
     ticket = ledger._ticket_for(step, owner, plan_serial)
     payload = _import_arrival_payload(raw)
-    record = None
-    for request in ledger._records:
-        if (
-            request.ticket is ticket
-            and request.request_index == payload["request_index"]
-            and request.replicate == payload["replicate"]
-        ):
-            record = request
-            break
+    record = records.get(int(payload["request_id"]))
     return _Arrival(ticket=ticket, record=record, **payload)

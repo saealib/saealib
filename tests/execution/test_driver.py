@@ -447,6 +447,21 @@ class ScriptedEvaluator(Evaluator):
         return result
 
 
+class _InterruptingCancel(ScriptedEvaluator):
+    """Interrupt the first cancel and answer every later one."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.delays[1] = 20
+        self.interrupted = False
+
+    def cancel(self, handle: EvaluationHandle) -> bool:
+        if not self.interrupted:
+            self.interrupted = True
+            raise KeyboardInterrupt("the backend stopped inside the cancel")
+        return super().cancel(handle)
+
+
 class ScriptedOptimizer(Optimizer):
     """Run a test strategy, whose own proposal shapes step 0 as well.
 
@@ -3219,6 +3234,38 @@ def test_closing_with_a_refusing_restore_reports_the_rollback_failure() -> None:
             runtime.step()
         assert later.value.code == "runtime_closed"
     finally:
+        runtime.close()
+
+
+def test_a_close_reports_its_rollback_failure_over_a_cleanup_interrupt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evaluator = _InterruptingCancel()
+    runtime = _make(Strategy(n=1), evaluator)
+    fault = RuntimeError("the streams could not be restored")
+
+    def failing_restore(streams: Any, state: Any) -> None:
+        raise fault
+
+    assert runtime.step() is StepStatus.WAITING
+    monkeypatch.setattr(type(runtime.streams), "restore", failing_restore)
+    try:
+        caught: BaseException | None = None
+        try:
+            runtime.close()
+        except BaseException as raised:
+            caught = raised
+        assert isinstance(caught, TrialRollbackError)
+        assert caught is runtime._fatal
+        assert caught.__cause__ is fault
+        assert caught.trial_error is None
+        assert any("KeyboardInterrupt" in note for note in caught.__notes__)
+        assert runtime.closed
+        assert evaluator.cancelled == []
+        runtime.close()
+        assert evaluator.cancelled == [1]
+    finally:
+        monkeypatch.undo()
         runtime.close()
 
 

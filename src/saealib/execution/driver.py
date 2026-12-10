@@ -663,10 +663,18 @@ class _Runtime:
         self._finish_close()
 
     def _finish_close(self) -> None:
-        """Roll back an open trial, release every handle, and drop the bindings."""
+        """Roll back an open trial, release every handle, and drop the bindings.
+
+        A rollback that cannot restore every managed value is reported even
+        when the cleanup that follows is interrupted: that error carries the
+        restore failure as its cause and notes the interrupt, whose remaining
+        handles a later close reclaims.  Without a rollback failure the saved
+        interrupt is raised as the same object.
+        """
         if self._closing:
             return
         walk: _HandleWalk | None = None
+        rollback_error: TrialRollbackError | None = None
         try:
             self._closing = True
             walk = _HandleWalk(keep_going=True)
@@ -682,9 +690,9 @@ class _Runtime:
                     self._cancel_ticket(entry, walk)
                 self.ledger.release_handles(walk=walk)
                 if failure is not None:
-                    error = _rollback_failure()
-                    self._fatal = error
-                    raise error from failure
+                    rollback_error = _rollback_failure()
+                    self._fatal = rollback_error
+                    raise rollback_error from failure
             finally:
                 self._pending = []
                 self._rows = []
@@ -696,7 +704,12 @@ class _Runtime:
         finally:
             self._closing = False
             if walk is not None and walk.failure is not None:
-                raise walk.failure
+                if rollback_error is None:
+                    raise walk.failure
+                rollback_error.add_note(
+                    f"the close was interrupted by {type(walk.failure).__name__}"
+                )
+                raise rollback_error
 
     def _closed_error(self) -> ConfigurationError:
         """Return the refusal of a closed run."""

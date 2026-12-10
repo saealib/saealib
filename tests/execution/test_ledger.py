@@ -2220,6 +2220,54 @@ def test_a_restored_log_matches_the_original_rewind() -> None:
     assert [arrival.poll_index for arrival in restored_before] == [
         arrival.poll_index for arrival in uninterrupted_before
     ]
+    for arrival in restored_after:
+        assert arrival.record is not None
+        assert int(arrival.record.request_id) == int(arrival.request_id)
+
+
+def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
+    evaluator = _ScriptedEvaluator()
+    ledger = _ledger(evaluator)
+    plan = _ids([1, 2])
+    candidates = _Candidates([1, 2])
+    original = ledger.issue(plan, candidates, owner=_owner(), step=0)
+    evaluator.available = 1
+    (delivered,) = ledger.poll()
+    assert delivered.final
+    adopted = ledger.issue(
+        plan, candidates, owner=_owner(), step=0, adopt=original.requests[0]
+    )
+    assert delivered.record is adopted.requests[0]
+
+    restored = _EvaluationLedger.from_state(
+        ledger.export_state(), evaluator, _problem()
+    )
+    (logged,) = restored.rewind()
+    assert logged.record is not None
+    assert int(logged.record.request_id) == int(logged.request_id)
+    assert logged.ticket is not logged.record.ticket
+
+    def log_and_records(image: dict[str, Any]) -> tuple[list[Any], list[Any]]:
+        records = [
+            (item["request_id"], item["key"], item["state"], item["final_delivered"])
+            for item in image["records"]
+        ]
+        return records, [
+            (item["request_id"], item["key"], item["final"], item["serial"])
+            for item in image["log"]
+        ]
+
+    ledger.publish(0, step=0)
+    restored.publish(0, step=0)
+    original_image = ledger.export_state()
+    restored_image = restored.export_state()
+    assert log_and_records(restored_image) == log_and_records(original_image)
+
+    again = _EvaluationLedger.from_state(restored_image, evaluator, _problem())
+    (logged_again,) = again.rewind()
+    assert int(logged_again.request_id) == int(delivered.request_id)
+    assert logged_again.record is not None
+    assert int(logged_again.record.request_id) == int(logged_again.request_id)
 
 
 def test_the_ledger_module_imports_no_runtime_state() -> None:

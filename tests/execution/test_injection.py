@@ -30,6 +30,7 @@ from saealib.exceptions import (
 from saealib.execution.commit import SetParameter, _AppendEvaluatedRows
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
+    Initializer,
     OptimizationStrategy,
     Optimizer,
     Proposal,
@@ -37,6 +38,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.evaluator import EvaluationUpdate, SerialEvaluator
 from saealib.execution.ledger import EvaluationPlan
+from saealib.identity import PopulationAttribute
 from saealib.population import Population
 from saealib.population.genome import (
     DenseVectorBatch,
@@ -363,7 +365,9 @@ def test_a_population_row_request_appends_the_rows_under_allocated_ids() -> None
         runtime.close()
 
 
-def test_a_row_request_made_while_a_step_runs_lands_at_the_next_commit_point() -> None:
+def test_a_row_request_made_while_a_step_runs_lands_in_the_next_trial_publication() -> (
+    None
+):
     runtime = _make(evaluator=Holding())
     injected = [-999.0, -998.0]
     try:
@@ -456,31 +460,105 @@ def test_a_row_request_owns_the_values_and_genomes_it_was_given() -> None:
 
 
 def test_a_row_request_without_rows_changes_nothing() -> None:
+    asked = _two_steps_with_a_row_request(0)
+    plain = _two_steps_with_a_row_request(None)
+    assert asked == plain
+
+
+def _two_steps_with_a_row_request(rows: int | None) -> dict[str, Any]:
+    """Drive two steps and report what a row request of ``rows`` rows changed.
+
+    ``None`` makes no request.  The report holds the sizes of the intake calls
+    the second step makes, the next candidate ID, the charge, the row queue, and
+    the published collections.
+    """
     runtime = _make()
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        allocated = runtime.allocator.next_value
-        archived = _values(runtime.published.archive, "id")
-        runtime.request(
-            _AppendEvaluatedRows(
-                DenseVectorBatch(np.empty((0, 2))),
-                np.empty((0, 1)),
-                target="population",
+        if rows is not None:
+            runtime.request(
+                _AppendEvaluatedRows(
+                    DenseVectorBatch(np.empty((rows, 2))),
+                    np.empty((rows, 1)),
+                    target="population",
+                )
             )
-        )
-        seen: list[int] = []
+        sizes: list[int] = []
         intake = driver._intake
 
-        def observe(*args: Any, **kwargs: Any) -> None:
-            seen.append(runtime.allocator.next_value)
-            intake(*args, **kwargs)
+        def record(owner: Any, chosen: Any, *args: Any, **kwargs: Any) -> None:
+            sizes.append(len(chosen))
+            intake(owner, chosen, *args, **kwargs)
 
-        with patch.object(driver, "_intake", observe):
+        with patch.object(driver, "_intake", record):
             assert runtime.step() is StepStatus.ADVANCED
-        assert seen[0] == allocated
-        assert set(archived) <= set(_values(runtime.published.archive, "id"))
-        assert _count_values(_values(runtime.published.archive, "f"), [-999.0]) == 0
-        assert not runtime._rows
+        observation = runtime.observation
+        return {
+            "intake": sizes,
+            "next_id": runtime.allocator.next_value,
+            "charged": runtime.ledger.charged,
+            "queued": list(runtime._rows),
+            "population_id": _values(observation.population, "id"),
+            "population_f": _values(observation.population, "f"),
+            "archive_id": _values(observation.archive, "id"),
+            "pareto_archive_id": _values(observation.pareto_archive, "id"),
+        }
+    finally:
+        runtime.close()
+
+
+def _initializer_row(problem: Problem) -> _Runtime:
+    """Return a run whose initializer proposes one row that already carries a value.
+
+    The row population carries an ID and an objective value only, so it declares
+    no constraint column whatever the problem constrains.
+    """
+
+    class InitialRows(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            rows = Population(
+                [
+                    PopulationAttribute("id", np.int64, default=-1),
+                    PopulationAttribute("f", float, (1,)),
+                ],
+                1,
+                genomes=DenseVectorBatch(np.empty((0, 2))),
+                dense_numeric_view=population.space.services.require(
+                    "DenseNumericView"
+                ),
+            )
+            rows.append({"x": np.array([1.0, 1.0]), "f": np.array([-99.0])})
+            return rows
+
+    class Strategy(OptimizationStrategy):
+        def apply_results(self, results, population, archive, *, progress):
+            return None
+
+    return _Runtime(Optimizer(Strategy(), InitialRows()), problem, SerialEvaluator())
+
+
+def test_an_initializer_row_without_constraint_columns_reaches_both_archives() -> None:
+    runtime = _initializer_row(_problem())
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.ledger.charged == 0
+        for collection in (
+            runtime.observation.archive,
+            runtime.observation.pareto_archive,
+        ):
+            assert _values(collection, "f") == [[-99.0]]
+            assert _values(collection, "cv") == [0.0]
+    finally:
+        runtime.close()
+
+
+def test_a_constrained_archive_needs_the_constraint_values_of_an_intake_row() -> None:
+    runtime = _initializer_row(_constrained_problem())
+    try:
+        with pytest.raises(ValidationError, match="'g' and 'cv'"):
+            runtime.step()
+        assert runtime.ledger.charged == 0
+        assert not len(runtime.observation.archive)
     finally:
         runtime.close()
 
@@ -715,6 +793,62 @@ def test_a_refill_retry_reapplies_the_rows_the_failed_trial_took() -> None:
         runtime.close()
 
 
+class EmptyAtTwo(refill.Node):
+    """A refilling node that proposes nothing at step 2."""
+
+    def propose(self, population, archive, *, progress, limit):
+        if progress.step == 2:
+            return Proposal(candidates=population.empty_like())
+        return super().propose(population, archive, progress=progress, limit=limit)
+
+
+def test_a_request_queued_after_a_refill_publication_lands_in_the_next_trial() -> None:
+    evaluator = refill.PollEvaluator(delay=0)
+    runtime = refill._make(EmptyAtTwo(), evaluator, max_pending=2)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.ADVANCED
+        pending = int(evaluator.submitted[-1].request_id)
+        evaluator.hold[pending] = 100
+        assert runtime.step() is StepStatus.WAITING
+        assert runtime.open_step is None
+        assert runtime.step_index == 2
+        assert runtime.waiting_on == "evaluations"
+        runtime.request(_command(target="population"))
+        evaluator.hold[pending] = 0
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "empty_proposal"
+        assert not runtime._rows
+        assert (
+            _count_values(_values(runtime.observation.population, "f"), [-999.0]) == 1
+        )
+        assert _count_values(_values(runtime.observation.archive, "f"), [-999.0]) == 1
+    finally:
+        runtime.close()
+
+
+def test_a_trial_failing_before_its_registration_leaves_no_row_range() -> None:
+    runtime = _make()
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        error = RuntimeError("collection copy failed")
+        with (
+            patch.object(driver, "_copy_collection", side_effect=error),
+            pytest.raises(RuntimeError) as raised,
+        ):
+            runtime.step()
+        assert raised.value is error
+        assert runtime.open_step is None
+        runtime.request(_command(target="population"))
+        assert runtime.step() is StepStatus.ADVANCED
+        assert not runtime._rows
+        assert (
+            _count_values(_values(runtime.observation.population, "f"), [-999.0]) == 1
+        )
+    finally:
+        runtime.close()
+
+
 def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
     calls: list[str] = []
     problem = _problem()
@@ -926,6 +1060,7 @@ def test_a_controller_cannot_request_rows_while_it_decides() -> None:
             runtime.step()
         assert "cannot add rows" in str(raised.value)
         assert "_AppendEvaluatedRows" not in str(raised.value)
+        assert not runtime._rows
         assert _values(runtime.published.archive, "f") == archived
         requester.command = None
         assert runtime.step() is StepStatus.ADVANCED
@@ -966,6 +1101,7 @@ def test_a_row_request_is_refused_on_a_closed_and_on_a_fatal_run() -> None:
         with pytest.raises(EvaluationFatalError):
             fatal.request(_command())
         assert not fatal._pending
+        assert not fatal._rows
     finally:
         fatal.close()
 
@@ -1050,10 +1186,12 @@ def test_a_misshaped_row_request_is_refused_when_it_is_made(
         assert runtime.step() is StepStatus.ADVANCED
         archived = _values(runtime.published.archive, "f")
         allocated = runtime.allocator.next_value
+        queued = list(runtime._rows)
         command = _AppendEvaluatedRows(**build(runtime.problem))
         with pytest.raises(ValidationError, match=match):
             runtime.request(command)
         assert not runtime._pending
+        assert runtime._rows == queued
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.allocator.next_value > allocated
         assert _count_values(_values(runtime.published.archive, "f"), [-999.0]) == 0
@@ -1090,9 +1228,11 @@ def test_a_constrained_problem_needs_its_constraint_values(
 ) -> None:
     runtime = _make(_constrained_problem())
     try:
+        queued = list(runtime._rows)
         with pytest.raises(ValidationError, match=match):
             runtime.request(_AppendEvaluatedRows(**values))
         assert not runtime._pending
+        assert runtime._rows == queued
     finally:
         runtime.close()
 
@@ -1123,12 +1263,14 @@ def test_a_constrained_row_request_records_the_constraint_values() -> None:
 def test_a_permutation_batch_of_the_wrong_shape_is_refused() -> None:
     runtime = _make(_permutation_problem())
     try:
+        queued = list(runtime._rows)
         batch = PermutationBatch(np.array([[0, 1, 2]]))
         with pytest.raises(ValidationError, match="expected length"):
             runtime.request(
                 _AppendEvaluatedRows(batch, np.full((len(batch), 1), -999.0))
             )
         assert not runtime._pending
+        assert runtime._rows == queued
         assert runtime.allocator.next_value == 0
     finally:
         runtime.close()
@@ -1137,20 +1279,22 @@ def test_a_permutation_batch_of_the_wrong_shape_is_refused() -> None:
 def test_a_batch_the_problem_space_marks_invalid_is_refused() -> None:
     sequences = _make(_sequence_problem())
     try:
+        queued = list(sequences._rows)
         with pytest.raises(ValidationError, match="problem space accepts"):
             sequences.request(
                 _AppendEvaluatedRows(
                     VariableLengthBatch([("A",)]), np.array([[-999.0]])
                 )
             )
-        assert not sequences._rows
+        assert sequences._rows == queued
     finally:
         sequences.close()
     runtime = _make()
     try:
+        queued = list(runtime._rows)
         with pytest.raises(ValidationError, match="problem space accepts"):
             runtime.request(_AppendEvaluatedRows(_genomes([50.0, 50.0]), [[-999.0]]))
-        assert not runtime._rows
+        assert runtime._rows == queued
     finally:
         runtime.close()
 

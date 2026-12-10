@@ -891,14 +891,15 @@ class _Runtime:
         open trial is rolled back by the next `step`, inside its guard.
 
         A row request is detached, converted, and validated when it is made,
-        and it then waits in the run's row queue until a trial begins.  A fresh
-        trial fixes the head of the queue it takes before it calls anything and
-        takes all of it; a retry of a step takes exactly what that step's first
-        trial took, so it allocates the same candidate IDs and its plan matches
-        the one the ledger can adopt.  Entries queued after a trial began wait
-        for a later trial, the trial's publication retires exactly the range it
-        took, and a run that finishes without beginning a trial never applies
-        them.
+        and it then waits in the run's row queue until a trial begins.  A
+        request without rows changes no collection, so it is validated and not
+        queued.  A fresh trial fixes the head of the queue it takes before it
+        calls anything and takes all of it; a retry of a step takes exactly what
+        that step's first trial took, so it allocates the same candidate IDs and
+        its plan matches the one the ledger can adopt.  Entries queued after a
+        trial began wait for a later trial, the trial's publication retires
+        exactly the range it took, and a run that finishes without beginning a
+        trial never applies them.
         """
         if not isinstance(command, (SetParameter, _AppendEvaluatedRows)):
             raise ValidationError(
@@ -908,7 +909,8 @@ class _Runtime:
         if isinstance(command, _AppendEvaluatedRows):
             rows = _owned_rows_request(self, command)
             self._refuse_unusable_request()
-            self._rows.append(rows)
+            if len(rows.genomes):
+                self._rows.append(rows)
             return
         commit = self._commit
         if commit is not None:
@@ -988,11 +990,14 @@ class _Runtime:
         The head of the row queue this trial takes is fixed before any callout:
         a fresh trial takes every entry queued now, and a retry takes the number
         that step's first trial took, so it allocates the same candidate IDs and
-        its plan matches the one the ledger can adopt.  The rows enter the
-        trial's copies through the run's allocator and `_intake`, the trial's
-        rollback discards them and rewinds their IDs, and its publication retires
-        exactly the range it took.  With an empty head the trial runs no row
-        work, so a run without row requests calls no user code here.
+        its plan matches the one the ledger can adopt.  The count joins the step
+        memory only once the trial is registered, so an attempt that fails before
+        that leaves none behind and its next attempt takes the head again.  The
+        rows enter the trial's copies through the run's allocator and `_intake`,
+        the trial's rollback discards them and rewinds their IDs, and its
+        publication retires exactly the range it took.  With an empty head the
+        trial runs no row work, so a run without row requests calls no user code
+        here.
         """
         created = memory is None
         if created:
@@ -1005,8 +1010,8 @@ class _Runtime:
                 ),
                 limit=limit if frozen else _UNDECIDED,
             )
-            memory.rows = len(self._rows)
             self._memory[step] = memory
+        rows = len(self._rows) if memory.rows is None else memory.rows
         published = self.published
         trial = _Trial(
             step=step,
@@ -1037,8 +1042,9 @@ class _Runtime:
         self.hooks.journal = journal
         trial.journal = journal
         self._trial = trial
-        if memory.rows:
-            trial.rows = _append_evaluated_rows(self, trial, memory.rows)
+        memory.rows = rows
+        if rows:
+            _append_evaluated_rows(self, trial, rows)
             self._check_close()
             self._check_fatal()
         return trial
@@ -2279,8 +2285,9 @@ class _Runtime:
         self.decision_count = publication.decision_count
         self.step_index = publication.step_index
         self._observation = publication.observation
-        if trial.rows:
-            del self._rows[: trial.rows]
+        if trial.memory.rows:
+            del self._rows[: trial.memory.rows]
+        trial.memory.rows = None
         if publication.advances and publication.entry is not None:
             publication.entry.published = True
         if publication.advances or not trial.memory.proposed:
@@ -2633,7 +2640,7 @@ class _StepMemory:
     limit: Any
     chunks: Any = _UNDECIDED
     proposed: bool = False
-    rows: int = 0
+    rows: int | None = None
 
 
 @dataclass
@@ -2723,7 +2730,6 @@ class _Trial:
     memory_created: bool = False
     journal: Any = None
     arrivals: int = 0
-    rows: int = 0
     delivered: dict[int, _Cursor] = field(default_factory=dict)
     populations: dict[int, Population] = field(default_factory=dict)
     finished: set[int] = field(default_factory=set)
@@ -3214,7 +3220,7 @@ def _rows_value(value: Any, shape: tuple[int, ...], name: str) -> Any:
     return array
 
 
-def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> int:
+def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> None:
     """Record the first ``count`` queued rows in one trial's working collections.
 
     The range is fixed by the caller before it runs any callout, so a request
@@ -3222,11 +3228,6 @@ def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> int:
     candidate ID of the run's allocator and enters through `_intake`, which
     records it without evaluating or charging it.  The trial is the unit of the
     change: its rollback discards these rows, and its publication retires them.
-
-    Returns
-    -------
-    int
-        Number of row requests the trial took, which a publication retires.
     """
     requests = runtime._rows[:count]
     for request in requests:
@@ -3250,7 +3251,6 @@ def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> int:
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
         )
-    return len(requests)
 
 
 def _empty_collections(

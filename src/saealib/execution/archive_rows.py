@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from saealib.core.contracts.observation import TRUE
+from saealib.exceptions import ValidationError
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
@@ -30,7 +31,10 @@ def append_archive_rows(
 
     Every row is one dictionary built from the row's genome, objectives,
     constraint values, violation, ``x`` column when the owner has one, and
-    candidate ID when the owner has one.  The row is added to the archive
+    candidate ID when the owner has one.  A row of an unconstrained problem
+    carries no constraint columns, and its entry then holds zero-width ``g`` and
+    zero ``cv``; a target that declares constraints needs the values the row
+    holds.  The row is added to the archive
     through the archive's duplicate policy; the Pareto archive receives it only
     when it does not carry that candidate ID yet, so an already archived
     candidate keeps its recorded objective values.
@@ -55,17 +59,55 @@ def append_archive_rows(
     names = tuple(columns) if columns is not None else None
     main = _extra_columns(archive, owner, names)
     pareto = _extra_columns(pareto_archive, owner, names)
+    main_constraints = _copies_constraints(archive, owner)
+    pareto_constraints = _copies_constraints(pareto_archive, owner)
     main_source = OBJECTIVE_SOURCE_COLUMN in archive.schema
     pareto_source = OBJECTIVE_SOURCE_COLUMN in pareto_archive.schema
     for row in rows:
         individual = owner[int(row)]
-        archive.add(_row_entry(main, main_source, owner, int(row), individual, has_id))
+        archive.add(
+            _row_entry(
+                main,
+                main_source,
+                owner,
+                int(row),
+                individual,
+                has_id,
+                main_constraints,
+            )
+        )
         if not has_id or int(individual.id) not in set(
             map(int, pareto_archive.get_array("id"))
         ):
             pareto_archive.add(
-                _row_entry(pareto, pareto_source, owner, int(row), individual, has_id)
+                _row_entry(
+                    pareto,
+                    pareto_source,
+                    owner,
+                    int(row),
+                    individual,
+                    has_id,
+                    pareto_constraints,
+                )
             )
+
+
+def _copies_constraints(target: Any, owner: Any) -> bool:
+    """Return whether the entries of ``owner`` rows carry their constraint values.
+
+    An unconstrained problem leaves ``g`` and ``cv`` out of its rows, and its
+    archive declares a zero-width ``g``; the entry then holds zero-width ``g``
+    and zero ``cv``.  A target that declares constraints needs the values, so a
+    row without them is refused.
+    """
+    if "g" in owner.schema and "cv" in owner.schema:
+        return True
+    declared = target.schema.get("g")
+    if declared is not None and int(np.prod(declared.shape)):
+        raise ValidationError(
+            "the rows of a constrained archive need their 'g' and 'cv' values"
+        )
+    return False
 
 
 def _extra_columns(
@@ -87,18 +129,25 @@ def _row_entry(
     row: int,
     individual: Any,
     has_id: bool,
+    has_constraints: bool,
 ) -> dict[str, Any]:
     """Return one archive row for ``owner``'s candidate row.
 
     The entry carries the objective channels, the violation, the genome, the
     ``x`` column, and the candidate ID of the row, plus every column
-    ``extras`` names, so a retained row keeps the value it holds.
+    ``extras`` names, so a retained row keeps the value it holds.  The
+    constraint values come from the row when ``has_constraints`` says so and are
+    zero otherwise.
     """
     entry: dict[str, Any] = {name: np.asarray(values[row]) for name, values in extras}
     entry["genome"] = individual.genome
     entry["f"] = individual.f
-    entry["g"] = individual.g
-    entry["cv"] = float(individual.cv)
+    if has_constraints:
+        entry["g"] = individual.g
+        entry["cv"] = float(individual.cv)
+    else:
+        entry["g"] = np.zeros((0,))
+        entry["cv"] = 0.0
     if "x" in owner.schema:
         entry["x"] = individual.x
     if has_id:

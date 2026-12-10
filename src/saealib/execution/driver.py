@@ -33,6 +33,17 @@ point validates the changes the run held -- those writes and the
 one unit, so a change either lands with its handlers and its construction
 record or leaves the run as it was at the step it was about to begin.
 
+A row request is judged, validated, and detached from the caller's objects when
+it is made, and it then waits in the run's row queue.  A trial fixes the head of
+that queue before it calls anything: a fresh trial takes every entry queued now,
+and a retry takes exactly the number that step's first trial took, so it
+allocates the same candidate IDs and its plan matches the one the ledger can
+adopt.  The rows enter the trial's working collections with the run's allocator,
+a rollback of the trial discards them and rewinds their IDs, its publication
+retires exactly the range it took, entries queued after a trial began wait for a
+later trial, and a run that finishes without beginning a trial never applies
+them.
+
 The module is internal to the runtime.
 """
 
@@ -80,7 +91,10 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import (
+    _DECIDING,
+    _POPULATION_TARGET,
     SetParameter,
+    _AppendEvaluatedRows,
     _capture_name,
     _capture_request,
     _capture_write,
@@ -320,6 +334,8 @@ class _Runtime:
         self._trial: _Trial | None = None
         self._journal: _TrialJournal | None = None
         self._pending: list[Any] = []
+        # Row requests wait here until a trial takes them into its collections.
+        self._rows: list[_AppendEvaluatedRows] = []
         self._controllers: list[Any] = []
         self._controller_step: int | None = None
         self._commit: _CommitPoint | None = None
@@ -671,6 +687,7 @@ class _Runtime:
                     raise error from failure
             finally:
                 self._pending = []
+                self._rows = []
                 self._controllers = []
                 self._controller_step = None
                 self.hooks.journal = None
@@ -847,13 +864,17 @@ class _Runtime:
 
         Parameters
         ----------
-        command : SetParameter
-            Change the next commit point validates and applies.
+        command : SetParameter or _AppendEvaluatedRows
+            Change the next commit point validates and applies, or rows that
+            already carry their values and join the next trial.
 
         Raises
         ------
         ValidationError
-            If ``command`` is not a `SetParameter`.
+            If ``command`` is neither a `SetParameter` nor an
+            ``_AppendEvaluatedRows``, if the rows of a row request are missing,
+            misshaped, not numeric, or not accepted by the problem's space, or
+            if a controller asks for rows while it decides.
         ConfigurationError
             If the run is closed (``runtime_closed``).
         BaseException
@@ -861,29 +882,53 @@ class _Runtime:
 
         Notes
         -----
-        A request made while a step runs is taken by that step: inside a
-        controller's ``decide`` it joins the running commit point with the
-        controller as its source, and anywhere else in the guarded region it is
-        held for the next commit point.  A request on a finished run is kept and
-        never applied, because no commit point follows.  A request on a fatal
-        run raises the fatal error and runs no rollback of its own: an open
-        trial is rolled back by the next `step`, inside its guard.
+        A parameter change made while a step runs is taken by that step:
+        inside a controller's ``decide`` it joins the running commit point with
+        the controller as its source, and anywhere else in the guarded region
+        it is held for the next commit point.  A change on a finished run is
+        kept and never applied, because no commit point follows.  A change on a
+        fatal run raises the fatal error and runs no rollback of its own: an
+        open trial is rolled back by the next `step`, inside its guard.
+
+        A row request is detached, converted, and validated when it is made,
+        and it then waits in the run's row queue until a trial begins.  A fresh
+        trial fixes the head of the queue it takes before it calls anything and
+        takes all of it; a retry of a step takes exactly what that step's first
+        trial took, so it allocates the same candidate IDs and its plan matches
+        the one the ledger can adopt.  Entries queued after a trial began wait
+        for a later trial, the trial's publication retires exactly the range it
+        took, and a run that finishes without beginning a trial never applies
+        them.
         """
-        if not isinstance(command, SetParameter):
+        if not isinstance(command, (SetParameter, _AppendEvaluatedRows)):
             raise ValidationError(
                 f"a run accepts SetParameter requests, not {type(command).__name__}"
             )
+        self._refuse_unusable_request()
+        if isinstance(command, _AppendEvaluatedRows):
+            rows = _owned_rows_request(self, command)
+            self._refuse_unusable_request()
+            self._rows.append(rows)
+            return
+        commit = self._commit
+        if commit is not None:
+            commit.request_command(command, self._commit_source())
+            return
+        self._pending.append(_capture_request(self, command))
+
+    def _refuse_unusable_request(self) -> None:
+        """Refuse a request the run cannot take, without touching an open trial.
+
+        The stored fatal error and the ledger's fatal state are raised as they
+        are; restoring an open trial is the driving guard's work, not the
+        request's.
+        """
         if self._closed:
             raise self._closed_error()
         if self._fatal is not None:
             raise self._fatal
         if self.ledger.fatal:
             self.ledger._ensure_not_fatal()
-        commit = self._commit
-        if commit is not None:
-            commit.request_command(command, self._commit_source())
-            return
-        self._pending.append(_capture_request(self, command))
 
     def _commit_source(self) -> str | None:
         """Return the controller a running commit point attributes to."""
@@ -938,7 +983,17 @@ class _Runtime:
         *,
         frozen: bool = True,
     ) -> _Trial:
-        """Create the working state of one trial."""
+        """Create the working state of one trial and take the queued rows into it.
+
+        The head of the row queue this trial takes is fixed before any callout:
+        a fresh trial takes every entry queued now, and a retry takes the number
+        that step's first trial took, so it allocates the same candidate IDs and
+        its plan matches the one the ledger can adopt.  The rows enter the
+        trial's copies through the run's allocator and `_intake`, the trial's
+        rollback discards them and rewinds their IDs, and its publication retires
+        exactly the range it took.  With an empty head the trial runs no row
+        work, so a run without row requests calls no user code here.
+        """
         created = memory is None
         if created:
             memory = _StepMemory(
@@ -950,6 +1005,7 @@ class _Runtime:
                 ),
                 limit=limit if frozen else _UNDECIDED,
             )
+            memory.rows = len(self._rows)
             self._memory[step] = memory
         published = self.published
         trial = _Trial(
@@ -981,6 +1037,10 @@ class _Runtime:
         self.hooks.journal = journal
         trial.journal = journal
         self._trial = trial
+        if memory.rows:
+            trial.rows = _append_evaluated_rows(self, trial, memory.rows)
+            self._check_close()
+            self._check_fatal()
         return trial
 
     def _propose(self, trial: _Trial) -> None:
@@ -2219,6 +2279,8 @@ class _Runtime:
         self.decision_count = publication.decision_count
         self.step_index = publication.step_index
         self._observation = publication.observation
+        if trial.rows:
+            del self._rows[: trial.rows]
         if publication.advances and publication.entry is not None:
             publication.entry.published = True
         if publication.advances or not trial.memory.proposed:
@@ -2571,6 +2633,7 @@ class _StepMemory:
     limit: Any
     chunks: Any = _UNDECIDED
     proposed: bool = False
+    rows: int = 0
 
 
 @dataclass
@@ -2660,6 +2723,7 @@ class _Trial:
     memory_created: bool = False
     journal: Any = None
     arrivals: int = 0
+    rows: int = 0
     delivered: dict[int, _Cursor] = field(default_factory=dict)
     populations: dict[int, Population] = field(default_factory=dict)
     finished: set[int] = field(default_factory=set)
@@ -3064,6 +3128,129 @@ def _new_pareto_archive(
     archive = ParetoArchive(attributes, capacity, **options)
     archive.constraints = list(owner.constraints) if owner.constraints else None
     return archive
+
+
+def _owned_rows_request(runtime: Any, command: Any) -> Any:
+    """Return the row request the run holds for the next trial.
+
+    The request is refused when a controller asks for it while it decides, and
+    when the problem's space does not accept the genome batch: the space's own
+    ``validate`` call decides the whole batch, so a batch of another
+    representation, of the wrong shape, or of invalid rows is refused here.  The
+    snapshot is taken first -- the genomes are detached from the caller's batch
+    and the values are copied into arrays -- and the detached batch is the one
+    validated and queued, so the bytes the space accepted are the bytes the run
+    stores even when converting the values calls back into user code.
+
+    Parameters
+    ----------
+    runtime : _Runtime
+        Run the request is made on.
+    command : _AppendEvaluatedRows
+        Request the caller built.
+
+    Returns
+    -------
+    _AppendEvaluatedRows
+        Request holding the accepted values and the detached genomes.
+
+    Raises
+    ------
+    ValidationError
+        If a controller asks for rows, if the problem's space refuses the
+        batch, or if a value is missing, misshaped, not numeric, or not a
+        number, or if constraint values are given for an unconstrained problem.
+    """
+    commit = runtime._commit
+    if commit is not None and commit.phase == _DECIDING:
+        raise ValidationError(
+            f"{commit.controller_source} cannot add rows: a controller changes "
+            "components and parameters only"
+        )
+    problem = runtime.problem
+    rows = len(command.genomes)
+    genomes = command.genomes.take(np.arange(rows, dtype=np.intp))
+    f = _rows_value(command.f, (rows, problem.n_obj), "f")
+    if problem.n_constraints:
+        g = _rows_value(command.g, (rows, problem.n_constraints), "g")
+        cv = _rows_value(command.cv, (rows,), "cv")
+    elif command.g is not None or command.cv is not None:
+        raise ValidationError(
+            "a row request on an unconstrained problem carries no constraint "
+            "values; leave 'g' and 'cv' empty"
+        )
+    else:
+        g = np.zeros((rows, 0))
+        cv = np.zeros(rows)
+    result = problem.space.validate(genomes)
+    if not result.valid:
+        reasons = "; ".join(result.errors) or "one or more rows are invalid"
+        raise ValidationError(
+            f"a row request needs genomes the problem space accepts: {reasons}"
+        )
+    return _AppendEvaluatedRows(
+        genomes=genomes,
+        f=f,
+        g=g,
+        cv=cv,
+        target=command.target,
+    )
+
+
+def _rows_value(value: Any, shape: tuple[int, ...], name: str) -> Any:
+    """Return one value array of a row request, owned and refused unless it fits."""
+    if value is None:
+        raise ValidationError(f"a row request needs {name!r} values of shape {shape}")
+    try:
+        array = np.array(value, dtype=np.float64, copy=True)
+    except (TypeError, ValueError) as error:
+        raise ValidationError(f"a row request needs numeric {name!r} values") from error
+    if array.shape != shape:
+        raise ValidationError(
+            f"a row request needs {name!r} values of shape {shape}, not {array.shape}"
+        )
+    if np.isnan(array).any():
+        raise ValidationError(f"a row request needs {name!r} values that are not NaN")
+    return array
+
+
+def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> int:
+    """Record the first ``count`` queued rows in one trial's working collections.
+
+    The range is fixed by the caller before it runs any callout, so a request
+    queued from inside the intake waits for a later trial.  Each row takes a
+    candidate ID of the run's allocator and enters through `_intake`, which
+    records it without evaluating or charging it.  The trial is the unit of the
+    change: its rollback discards these rows, and its publication retires them.
+
+    Returns
+    -------
+    int
+        Number of row requests the trial took, which a publication retires.
+    """
+    requests = runtime._rows[:count]
+    for request in requests:
+        rows = len(request.genomes)
+        ids = runtime.allocator.allocate(rows)
+        owner = trial.population.empty_like(capacity=rows)
+        owner._extend_internal(
+            {"id": ids, "genomes": request.genomes}, preserve_ids=True
+        )
+        apply_true_rows(
+            owner,
+            ids,
+            EvaluationResult(request.f, request.g, request.cv, candidate_ids=ids),
+        )
+        _intake(
+            owner,
+            np.arange(rows, dtype=np.intp),
+            trial.archive,
+            trial.pareto_archive,
+            population=(
+                trial.population if request.target == _POPULATION_TARGET else None
+            ),
+        )
+    return len(requests)
 
 
 def _empty_collections(

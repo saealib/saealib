@@ -702,31 +702,69 @@ class _RandomStreams:
                 self._apply(snapshot)
             raise
 
-    def _advance(
+    def _prepare_entering(
         self,
         entering: Iterable[Position],
         seeds: Mapping[Position, _Seed | None],
-    ) -> dict[Position, np.random.Generator]:
-        """Re-key the entering positions and return their new generators.
+    ) -> tuple[dict[Position, int], dict[Position, np.random.Generator]]:
+        """Derive the generators the entering positions are bound with.
 
-        Each listed position advances its replacement number once, and its
-        generator is derived from the number table with every entering ancestor
-        already advanced and the prepared seed.  A default seed removes an
-        explicit seed of the position; positions not listed keep their
-        generators.
+        Each listed position advances its replacement number once in a local
+        copy of the number table, and its generator is derived from that copy
+        with every entering ancestor already advanced and the prepared seed.
+        The table itself is unchanged, so a caller can hand the generator to
+        user code before the commit point publishes and then register the same
+        object with :meth:`_commit_entering`.
+
+        Parameters
+        ----------
+        entering : iterable of Position
+            Positions that receive a different component instance.
+        seeds : mapping of Position to int, tuple of int, or None
+            Normalized seed of every entering position; ``None`` is the
+            derived default.
+
+        Returns
+        -------
+        numbers : dict
+            Replacement number of every entering position, as derived.
+        generators : dict
+            New generator of every entering position.
         """
-        result: dict[Position, np.random.Generator] = {}
+        numbers = dict(self._numbers)
+        generators: dict[Position, np.random.Generator] = {}
         for position in sorted(entering):
-            self._numbers[position] = self._numbers.get(position, 0) + 1
+            numbers[position] = numbers.get(position, 0) + 1
+            generators[position] = _derive_stream(
+                self._entropy, position, seeds[position], numbers
+            )
+        return (
+            {position: numbers[position] for position in generators},
+            generators,
+        )
+
+    def _commit_entering(
+        self,
+        seeds: Mapping[Position, _Seed | None],
+        numbers: Mapping[Position, int],
+        generators: Mapping[Position, np.random.Generator],
+    ) -> None:
+        """Bind the prepared generators of the entering positions.
+
+        The prepared generators name the positions to commit.  A default seed
+        removes an explicit seed of the position; positions without a prepared
+        generator keep theirs.  The numbers and generators come from
+        :meth:`_prepare_entering`, so a draw a transition made on a prepared
+        generator is kept.
+        """
+        for position in sorted(generators):
+            self._numbers[position] = numbers[position]
+            self._generators[position] = generators[position]
             seed = seeds[position]
-            generator = _derive_stream(self._entropy, position, seed, self._numbers)
-            self._generators[position] = generator
             if seed is None:
                 self._explicit_seeds.pop(position, None)
             else:
                 self._explicit_seeds[position] = seed
-            result[position] = generator
-        return result
 
     def export_state(self) -> dict[str, Any]:
         """Return the table as Python primitives.

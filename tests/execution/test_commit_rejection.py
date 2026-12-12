@@ -364,7 +364,7 @@ def test_a_keyboard_interrupt_inside_the_publication_is_fatal_without_event() ->
     try:
         runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(runtime.streams, "_advance", interrupt)
+            patch.setattr(runtime.streams, "_commit_entering", interrupt)
             with pytest.raises(KeyboardInterrupt):
                 runtime.step()
         assert runtime.fatal

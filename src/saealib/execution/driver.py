@@ -101,6 +101,7 @@ from saealib.execution.commit import (
     SetParameter,
     _accept_command,
     _AppendEvaluatedRows,
+    _AppendUnevaluatedRows,
     _CloseRequestedError,
     _CommitPoint,
     _exact_text,
@@ -344,8 +345,9 @@ class _Runtime:
         self._journal: _TrialJournal | None = None
         self._records = _RecordStore()
         self._declared_names: dict[Position, frozenset[str]] = {}
-        # Row requests wait here until a trial takes them into its collections.
-        self._rows: list[_AppendEvaluatedRows] = []
+        # Row requests wait here until a trial takes them into its collections;
+        # an entry is either evaluated already or still waiting for its values.
+        self._rows: list[Any] = []
         self._controllers: list[Any] = []
         self._controller_step: int | None = None
         self._commit: _CommitPoint | None = None
@@ -841,10 +843,16 @@ class _Runtime:
         """Validate and apply every pending parameter change as one unit.
 
         The no-work check runs here, so a trial that begins with nothing to
-        decide pays one list test and one flag test and never enters the commit
-        point.
+        decide, no unevaluated row request, and nothing to evaluate pays a few
+        list and flag tests and never enters the commit point.
         """
-        if not self._records and not self._controllers_due():
+        if (
+            not self._records
+            and not self._controllers_due()
+            and not any(
+                isinstance(request, _AppendUnevaluatedRows) for request in self._rows
+            )
+        ):
             return
         _run_commit_point(self)
 
@@ -866,17 +874,20 @@ class _Runtime:
 
         Parameters
         ----------
-        command : SetParameter, ReplaceComponent, or _AppendEvaluatedRows
-            Change the next commit point validates and applies, or rows that
-            already carry their values and join the next trial.
+        command : SetParameter, ReplaceComponent, _AppendEvaluatedRows, or
+            _AppendUnevaluatedRows
+            Change the next commit point validates and applies, rows that
+            already carry their values and join the next trial, or rows the
+            commit point evaluates before they join it.
 
         Raises
         ------
         ValidationError
             If ``command`` is none of the accepted commands, if the rows of a
             row request are missing, misshaped, not numeric, or not accepted by
-            the problem's space, or if a controller asks for rows while it
-            decides.
+            the problem's space, if the values of an evaluated-row request are
+            missing, misshaped, or NaN, or if a controller asks for rows while
+            it decides.
         ConfigurationError
             If the run is closed (``runtime_closed``), if a `ReplaceComponent`
             names the root or a position that is not a place, if a
@@ -901,22 +912,33 @@ class _Runtime:
         and it then waits in the run's row queue until a trial begins.  A
         request without rows changes no collection, so it is validated and not
         queued.  A fresh trial fixes the head of the queue it takes before it
-        calls anything and takes all of it; a retry of a step takes exactly what
-        that step's first trial took, so it allocates the same candidate IDs and
-        its plan matches the one the ledger can adopt.  Entries queued after a
+        calls anything: it takes the evaluated entries up to the first one that
+        still needs its values, and a retry of a step takes exactly what that
+        step's first trial took, so it allocates the same candidate IDs and its
+        plan matches the one the ledger can adopt.  Entries queued after a
         trial began wait for a later trial, the trial's publication retires
         exactly the range it took, and a run that finishes without beginning a
-        trial never applies them.
+        trial never applies them.  An unevaluated request is evaluated by the
+        commit point at the start of a trial, which charges its rows to the
+        budget and turns it into an evaluated entry with the IDs it allocated;
+        the rows that come back with true values join the trial, and the rows
+        that fail or never complete are dropped.
         """
         if not isinstance(
-            command, (SetParameter, ReplaceComponent, _AppendEvaluatedRows)
+            command,
+            (
+                SetParameter,
+                ReplaceComponent,
+                _AppendEvaluatedRows,
+                _AppendUnevaluatedRows,
+            ),
         ):
             raise ValidationError(
                 f"a run accepts SetParameter and ReplaceComponent requests, not "
                 f"{type(command).__name__}"
             )
         self._refuse_unusable_request()
-        if isinstance(command, _AppendEvaluatedRows):
+        if isinstance(command, (_AppendEvaluatedRows, _AppendUnevaluatedRows)):
             rows = _owned_rows_request(self, command)
             self._refuse_unusable_request()
             if len(rows.genomes):
@@ -1081,9 +1103,10 @@ class _Runtime:
         """Create the working state of one trial and take the queued rows into it.
 
         The head of the row queue this trial takes is fixed before any callout:
-        a fresh trial takes every entry queued now, and a retry takes the number
-        that step's first trial took, so it allocates the same candidate IDs and
-        its plan matches the one the ledger can adopt.  The count joins the step
+        a fresh trial takes the evaluated entries at the head, up to the first
+        entry that still needs its values, and a retry takes the number that
+        step's first trial took, so it allocates the same candidate IDs and its
+        plan matches the one the ledger can adopt.  The count joins the step
         memory only once the trial is registered, so an attempt that fails before
         that leaves none behind and its next attempt takes the head again.  The
         rows enter the trial's copies through the run's allocator and `_intake`,
@@ -1104,7 +1127,7 @@ class _Runtime:
                 limit=limit if frozen else _UNDECIDED,
             )
             self._memory[step] = memory
-        rows = len(self._rows) if memory.rows is None else memory.rows
+        rows = _queued_row_count(self) if memory.rows is None else memory.rows
         published = self.published
         trial = _Trial(
             step=step,
@@ -3226,33 +3249,35 @@ def _new_pareto_archive(
 def _owned_rows_request(runtime: Any, command: Any) -> Any:
     """Return the row request the run holds for the next trial.
 
-    The request is refused when a controller asks for it while it decides, and
-    when the problem's space does not accept the genome batch: the space's own
-    ``validate`` call decides the whole batch, so a batch of another
-    representation, of the wrong shape, or of invalid rows is refused here.  The
-    snapshot is taken first -- the genomes are detached from the caller's batch
-    and the values are copied into arrays -- and the detached batch is the one
-    validated and queued, so the bytes the space accepted are the bytes the run
-    stores even when converting the values calls back into user code.
+    The acceptance is one for both kinds of row request, in the order the
+    evaluated-row request always used: the genomes are detached from the
+    caller's batch, the values are copied into arrays when the command carries
+    them, and the detached batch is validated by the problem's space.  The space
+    therefore never sees a request whose values are missing, and the bytes the
+    space accepted are the bytes the run stores even when converting the values
+    calls back into user code.  A request is refused when a controller asks for
+    it while it decides.
 
     Parameters
     ----------
     runtime : _Runtime
         Run the request is made on.
-    command : _AppendEvaluatedRows
+    command : _AppendEvaluatedRows or _AppendUnevaluatedRows
         Request the caller built.
 
     Returns
     -------
-    _AppendEvaluatedRows
-        Request holding the accepted values and the detached genomes.
+    _AppendEvaluatedRows or _AppendUnevaluatedRows
+        Request holding the accepted values and the detached genomes, of the
+        kind the caller built.
 
     Raises
     ------
     ValidationError
         If a controller asks for rows, if the problem's space refuses the
-        batch, or if a value is missing, misshaped, not numeric, or not a
-        number, or if constraint values are given for an unconstrained problem.
+        batch, or if a value of an evaluated-row request is missing, misshaped,
+        not numeric, or not a number, or if constraint values are given for an
+        unconstrained problem.
     """
     commit = runtime._commit
     if commit is not None and commit.controller_source is not None:
@@ -3263,24 +3288,31 @@ def _owned_rows_request(runtime: Any, command: Any) -> Any:
     problem = runtime.problem
     rows = len(command.genomes)
     genomes = command.genomes.take(np.arange(rows, dtype=np.intp))
-    f = _rows_value(command.f, (rows, problem.n_obj), "f")
-    if problem.n_constraints:
-        g = _rows_value(command.g, (rows, problem.n_constraints), "g")
-        cv = _rows_value(command.cv, (rows,), "cv")
-    elif command.g is not None or command.cv is not None:
-        raise ValidationError(
-            "a row request on an unconstrained problem carries no constraint "
-            "values; leave 'g' and 'cv' empty"
-        )
+    if isinstance(command, _AppendUnevaluatedRows):
+        values = None
     else:
-        g = np.zeros((rows, 0))
-        cv = np.zeros(rows)
+        f = _rows_value(command.f, (rows, problem.n_obj), "f")
+        if problem.n_constraints:
+            g = _rows_value(command.g, (rows, problem.n_constraints), "g")
+            cv = _rows_value(command.cv, (rows,), "cv")
+        elif command.g is not None or command.cv is not None:
+            raise ValidationError(
+                "a row request on an unconstrained problem carries no constraint "
+                "values; leave 'g' and 'cv' empty"
+            )
+        else:
+            g = np.zeros((rows, 0))
+            cv = np.zeros(rows)
+        values = (f, g, cv)
     result = problem.space.validate(genomes)
     if not result.valid:
         reasons = "; ".join(result.errors) or "one or more rows are invalid"
         raise ValidationError(
             f"a row request needs genomes the problem space accepts: {reasons}"
         )
+    if values is None:
+        return _AppendUnevaluatedRows(genomes=genomes, target=command.target)
+    f, g, cv = values
     return _AppendEvaluatedRows(
         genomes=genomes,
         f=f,
@@ -3307,19 +3339,37 @@ def _rows_value(value: Any, shape: tuple[int, ...], name: str) -> Any:
     return array
 
 
+def _queued_row_count(runtime: Any) -> int:
+    """Return how many queue entries a fresh trial takes.
+
+    A trial takes the evaluated entries at the head of the queue and stops at
+    the first entry that still needs its values, so an entry the commit point
+    held back keeps the request order of everything behind it.
+    """
+    count = 0
+    for request in runtime._rows:
+        if isinstance(request, _AppendUnevaluatedRows):
+            break
+        count += 1
+    return count
+
+
 def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> None:
     """Record the first ``count`` queued rows in one trial's working collections.
 
     The range is fixed by the caller before it runs any callout, so a request
-    queued from inside the intake waits for a later trial.  Each row takes a
-    candidate ID of the run's allocator and enters through `_intake`, which
-    records it without evaluating or charging it.  The trial is the unit of the
-    change: its rollback discards these rows, and its publication retires them.
+    queued from inside the intake waits for a later trial.  A row takes the
+    candidate ID the entry carries when it already has one, and an ID of the
+    run's allocator otherwise; it enters through `_intake`, which records it
+    without evaluating or charging it.  The trial is the unit of the change: its
+    rollback discards these rows, and its publication retires them.
     """
     requests = runtime._rows[:count]
     for request in requests:
         rows = len(request.genomes)
-        ids = runtime.allocator.allocate(rows)
+        ids = request.candidate_ids
+        if ids is None:
+            ids = runtime.allocator.allocate(rows)
         owner = trial.population.empty_like(capacity=rows)
         owner._extend_internal(
             {"id": ids, "genomes": request.genomes}, preserve_ids=True

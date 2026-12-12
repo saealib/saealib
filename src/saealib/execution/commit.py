@@ -1247,10 +1247,6 @@ class _CommitPoint:
                 self._reject_with_source(
                     position, f"{position} is bound to another run"
                 )
-        if runtime.streams._stage_open:
-            raise ConfigurationError(
-                "a replacement attempt is open on the run's stream table"
-            )
 
     # ------------------------------------------------------------- publication
 

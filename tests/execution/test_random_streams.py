@@ -6,7 +6,6 @@ import json
 import os
 import subprocess
 import sys
-from typing import Any
 
 import numpy as np
 import pytest
@@ -66,12 +65,6 @@ def _algorithm() -> Position:
 
 def _surrogate() -> Position:
     return Position().child_attribute("surrogate")
-
-
-def _numbers(table: _RandomStreams) -> dict[str, int]:
-    return {
-        entry["position"]: entry["number"] for entry in table.export_state()["streams"]
-    }
 
 
 def _number_source(numbers):
@@ -238,93 +231,6 @@ def test_two_generators_with_one_key_are_separate_but_identical() -> None:
     assert not np.array_equal(first.random(4), first_draws)
 
 
-def test_commit_advances_only_the_listed_position() -> None:
-    table = _RandomStreams(seed=31)
-    twin = _RandomStreams(seed=31)
-    root = Position.root()
-    replaced = _algorithm()
-    descendant = replaced.child_attribute("crossover")
-    sibling = _surrogate()
-    twin.stream(replaced)
-    generators = {
-        position: table.stream(position)
-        for position in (root, replaced, descendant, sibling)
-    }
-    twin_sibling = twin.stream(sibling)
-    generators[sibling].random(2)
-    twin_sibling.random(2)
-    staged = table.stage([replaced])
-    provisional = staged.stream(replaced)
-    provisional_descendant = staged.stream(descendant)
-    assert provisional is not generators[replaced]
-    assert provisional_descendant is not generators[descendant]
-    assert staged.stream(sibling) is generators[sibling]
-    assert staged.stream(root) is generators[root]
-    assert table.stream(replaced) is generators[replaced]
-    staged.commit()
-    assert table.stream(replaced) is provisional
-    assert table.stream(descendant) is provisional_descendant
-    assert table.stream(sibling) is generators[sibling]
-    assert table.stream(root) is generators[root]
-    np.testing.assert_array_equal(generators[sibling].random(3), twin_sibling.random(3))
-    numbers = _numbers(table)
-    assert numbers[str(replaced)] == 1
-    assert numbers[str(descendant)] == 0
-    assert numbers[str(root)] == 0
-
-
-def test_discard_rolls_back_draws_and_export_in_place() -> None:
-    table = _RandomStreams(seed=32)
-    twin = _RandomStreams(seed=32)
-    replaced = _algorithm()
-    sibling = _surrogate()
-    held = table.stream(sibling)
-    original = table.stream(replaced)
-    twin_held = twin.stream(sibling)
-    twin.stream(replaced)
-    before = table.export_state()
-    staged = table.stage([replaced])
-    provisional = staged.stream(replaced)
-    held.random(4)
-    provisional.random(3)
-    staged.discard()
-    assert table.export_state() == before
-    assert table.stream(replaced) is original
-    assert table.stream(replaced) is not provisional
-    np.testing.assert_array_equal(held.random(5), twin_held.random(5))
-
-
-def test_discard_restores_numbers_and_explicit_seeds() -> None:
-    table = _RandomStreams(seed=33)
-    replaced = _algorithm()
-    seeded_position = _surrogate()
-    seeded = table.stream(seeded_position, explicit_seed=5)
-    before = table.export_state()
-    staged = table.stage([replaced])
-    staged.stream(replaced).random(2)
-    assert staged.stream(seeded_position, explicit_seed=5) is seeded
-    staged.discard()
-    assert table.export_state() == before
-    assert table.stream(seeded_position, explicit_seed=5) is seeded
-    assert _numbers(table).get(str(replaced), 0) == 0
-
-
-def test_two_committed_stages_reach_number_two_and_a_new_stream() -> None:
-    table = _RandomStreams(seed=34)
-    position = _algorithm()
-    draws_at_zero = table.stream(position).random(3)
-    first = table.stage([position, position])
-    draws_at_one = first.stream(position).random(3)
-    first.commit()
-    assert _numbers(table)[str(position)] == 1
-    second = table.stage([position])
-    draws_at_two = second.stream(position).random(3)
-    second.commit()
-    assert _numbers(table)[str(position)] == 2
-    assert not np.array_equal(draws_at_zero, draws_at_two)
-    assert not np.array_equal(draws_at_one, draws_at_two)
-
-
 def test_an_explicit_seed_gives_the_same_stream_at_any_position_and_entropy() -> None:
     first = _RandomStreams(seed=41)
     second = _RandomStreams(seed=None)
@@ -334,26 +240,6 @@ def test_an_explicit_seed_gives_the_same_stream_at_any_position_and_entropy() ->
         first.stream(one, explicit_seed=5).random(5),
         second.stream(other, explicit_seed=5).random(5),
     )
-
-
-def test_an_explicit_seed_changes_only_through_a_replacement() -> None:
-    table = _RandomStreams(seed=42)
-    position = _algorithm()
-    table.stream(position, explicit_seed=7)
-    with pytest.raises(ConfigurationError) as changed:
-        table.stream(position, explicit_seed=8)
-    assert changed.value.code == "explicit_seed_changed"
-    with pytest.raises(ConfigurationError) as dropped:
-        table.stream(position)
-    assert dropped.value.code == "explicit_seed_changed"
-    derived = _surrogate()
-    table.stream(derived)
-    with pytest.raises(ConfigurationError) as added:
-        table.stream(derived, explicit_seed=9)
-    assert added.value.code == "explicit_seed_changed"
-    table.stage([position]).commit()
-    replacement = table.stream(position, explicit_seed=8)
-    assert replacement is table.stream(position, explicit_seed=8)
 
 
 def test_the_exported_state_holds_only_primitives_and_round_trips_through_json() -> (
@@ -561,18 +447,6 @@ def test_an_unsupported_explicit_seed_is_refused(seed: object) -> None:
     assert error.value.code == "invalid_seed"
 
 
-def test_a_staged_explicit_seed_follows_the_shared_seed_rule() -> None:
-    table = _RandomStreams(seed=74)
-    position = _algorithm()
-    staged = table.stage([position])
-    generator = staged.stream(position, explicit_seed=[1, 2])
-    assert staged.stream(position, explicit_seed=(1, 2)) is generator
-    with pytest.raises(ConfigurationError) as changed:
-        staged.stream(position, explicit_seed=[2, 1])
-    assert changed.value.code == "explicit_seed_changed"
-    staged.discard()
-
-
 def test_integral_and_sequence_seeds_are_normalised() -> None:
     position = _algorithm()
     integral = _RandomStreams(seed=np.int64(5))
@@ -636,274 +510,31 @@ def test_an_external_seed_is_an_unsigned_32_bit_integer() -> None:
     assert all(0 <= value < 2**32 for value in values)
 
 
-def test_export_and_new_streams_are_refused_while_an_attempt_is_open() -> None:
-    table = _RandomStreams(seed=76)
-    replaced = _algorithm()
-    sibling = _surrogate()
-    table.stream(replaced)
-    held = table.stream(sibling)
-    new_position = Position().child_attribute("population")
-    staged = table.stage([replaced])
-    with pytest.raises(ConfigurationError) as exported:
-        table.export_state()
-    assert exported.value.code == "random_streams_stage_open"
-    with pytest.raises(ConfigurationError) as table_stream:
-        table.stream(new_position)
-    assert table_stream.value.code == "random_streams_stage_open"
-    with pytest.raises(ConfigurationError) as staged_stream:
-        staged.stream(new_position)
-    assert staged_stream.value.code == "random_streams_stage_open"
-    assert table.stream(sibling) is held
-    assert staged.stream(sibling) is held
-    staged.discard()
-    assert table.stream(new_position) is not None
-
-
-def test_another_attempt_is_refused_while_one_is_open() -> None:
-    table = _RandomStreams(seed=77)
-    position = _algorithm()
-    staged = table.stage([position])
-    with pytest.raises(ConfigurationError) as second:
-        table.stage([position])
-    assert second.value.code == "random_streams_stage_open"
-    staged.discard()
-
-
-def test_a_finished_attempt_cannot_be_used_again() -> None:
-    table = _RandomStreams(seed=78)
-    position = _algorithm()
-    staged = table.stage([position])
-    staged.discard()
-    with pytest.raises(ConfigurationError) as reused:
-        staged.stream(position)
-    assert reused.value.code == "random_streams_stage_closed"
-    with pytest.raises(ConfigurationError) as committed:
-        staged.commit()
-    assert committed.value.code == "random_streams_stage_closed"
-
-
-def test_a_new_unaffected_key_is_refused_and_available_after_finishing() -> None:
-    for finish in ("discard", "commit"):
-        table = _RandomStreams(seed=79)
-        replaced = _algorithm()
-        new_position = Position().child_attribute("population")
-        staged = table.stage([replaced])
-        with pytest.raises(ConfigurationError) as refused:
-            staged.stream(new_position)
-        assert refused.value.code == "random_streams_stage_open"
-        getattr(staged, finish)()
-        created = table.stream(new_position)
-        assert created is table.stream(new_position)
-
-
-def test_the_table_side_never_creates_a_key_during_an_attempt() -> None:
-    for finish in ("commit", "discard"):
-        table = _RandomStreams(seed=87)
-        ancestor = _algorithm()
-        descendant = ancestor.child_attribute("mutation")
-        staged = table.stage([ancestor])
-        with pytest.raises(ConfigurationError) as error:
-            table.stream(descendant)
-        assert error.value.code == "random_streams_stage_open"
-        with pytest.raises(ConfigurationError) as seeded:
-            table.stream(descendant, explicit_seed=9)
-        assert seeded.value.code == "random_streams_stage_open"
-        assert table.record()["explicit_seeds"] == []
-        getattr(staged, finish)()
-        assert all(
-            entry["position"] != str(descendant)
-            for entry in table.export_state()["streams"]
-        )
-
-
-def test_replacing_an_ancestor_keeps_or_drops_a_descendant_explicit_seed() -> None:
-    for finish in ("commit", "discard"):
-        table = _RandomStreams(seed=88)
-        ancestor = _algorithm()
-        descendant = ancestor.child_attribute("crossover")
-        seeded = table.stream(descendant, explicit_seed=5)
-        staged = table.stage([ancestor])
-        staged.stream(ancestor)
-        getattr(staged, finish)()
-        if finish == "discard":
-            assert table.stream(descendant, explicit_seed=5) is seeded
-            with pytest.raises(ConfigurationError) as dropped:
-                table.stream(descendant)
-            assert dropped.value.code == "explicit_seed_changed"
-        else:
-            created = table.stream(descendant)
-            assert created is not seeded
-            assert table.record()["explicit_seeds"] == []
-
-
-def test_a_committed_affected_key_replaces_the_old_generator() -> None:
-    table = _RandomStreams(seed=80)
-    replaced = _algorithm()
-    original = table.stream(replaced)
-    staged = table.stage([replaced])
-    provisional = staged.stream(replaced)
-    staged.commit()
-    assert provisional is not original
-    assert table.stream(replaced) is provisional
-
-
-def test_commit_keeps_the_consumed_state_of_a_provisional_stream() -> None:
-    table = _RandomStreams(seed=63)
-    root = Position.root()
-    staged = table.stage([root])
-    provisional = staged.stream(root)
-    reference = _derive_generator(
-        table.entropy, _stream_key((), root, _number_source({((), root): 1}))
-    )
-    for _ in range(4):
-        provisional.random()
-        reference.random()
-    staged.commit()
-    assert table.stream(root) is provisional
-    np.testing.assert_array_equal(provisional.random(5), reference.random(5))
-
-
-def test_commit_keeps_draws_on_existing_generators() -> None:
-    table = _RandomStreams(seed=64)
-    replaced = _algorithm()
-    sibling = _surrogate()
-    held = table.stream(sibling)
-    held.random(3)
-    staged = table.stage([replaced])
-    staged.stream(replaced)
-    staged.commit()
-    resumed = _RandomStreams.from_state(table.export_state())
-    np.testing.assert_array_equal(held.random(4), resumed.stream(sibling).random(4))
-
-
-def test_a_replaced_iterable_cannot_open_another_attempt() -> None:
-    table = _RandomStreams(seed=81)
-    left = Position().child_attribute("left")
-    right = Position().child_attribute("right")
-
-    def replaced():
-        table.stage([left])
-        yield right
-
-    with pytest.raises(ConfigurationError) as error:
-        table.stage(replaced())
-    assert error.value.code == "random_streams_stage_open"
-    assert table.export_state()["streams"] == []
-
-
-def test_staging_is_exclusive_while_the_replaced_iterable_is_consumed() -> None:
-    table = _RandomStreams(seed=82)
-    left = Position().child_attribute("left")
-    right = Position().child_attribute("right")
-    observed: list[tuple[str, str]] = []
-
-    def entries():
-        actions = (
-            ("stage", lambda: table.stage([left])),
-            ("export", table.export_state),
-            ("stream", lambda: table.stream(Position().child_attribute("new"))),
-        )
-        for name, action in actions:
-            try:
-                action()
-            except ConfigurationError as error:
-                observed.append((name, error.code))
-        yield right
-
-    staged = table.stage(entries())
-    assert [code for _, code in observed] == ["random_streams_stage_open"] * 3
-    staged.commit()
-    assert _numbers(table) == {str(right): 1}
-
-
-def test_every_operation_is_refused_with_the_stage_open_code() -> None:
-    table = _RandomStreams(seed=90)
-    position = _algorithm()
-    snapshot = table.snapshot()
-    new_position = Position().child_attribute("population")
-    staged = table.stage([position])
-    actions = (
-        lambda: table.stage([position]),
-        table.export_state,
-        table.snapshot,
-        lambda: table.restore(snapshot),
-        lambda: staged.stream(new_position),
-        lambda: table.stream(new_position),
-    )
-    for action in actions:
-        with pytest.raises(ConfigurationError) as info:
-            action()
-        assert info.value.code == "random_streams_stage_open"
-    staged.discard()
-
-
-def test_another_attempt_is_refused_while_the_table_state_is_captured(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    table = _RandomStreams(seed=91)
-    outer = _algorithm()
-    inner = _surrogate()
-    outcomes: list[str] = []
-    capture = _RandomStreams._capture
-
-    def reentering_capture(self: _RandomStreams) -> Any:
-        if not outcomes:
-            outcomes.append("reentering")
-            try:
-                self.stage([inner])
-            except ConfigurationError as error:
-                outcomes.append(error.code)
-            else:
-                outcomes.append("accepted")
-        return capture(self)
-
-    monkeypatch.setattr(_RandomStreams, "_capture", reentering_capture)
-    staged = table.stage([outer])
-    assert outcomes == ["reentering", "random_streams_stage_open"]
-    staged.commit()
-    assert _numbers(table) == {str(outer): 1}
-
-
-def test_a_failing_replaced_iterable_leaves_the_table_unchanged() -> None:
-    table = _RandomStreams(seed=83)
-    position = _algorithm()
-    held = table.stream(_surrogate())
-    before = table.export_state()
-    twin = _RandomStreams(seed=83)
-    twin.stream(_algorithm())
-    twin_held = twin.stream(_surrogate())
-
-    def entries():
-        held.random(3)
-        yield position
-        raise RuntimeError("stop")
-
-    with pytest.raises(RuntimeError):
-        table.stage(entries())
-    assert table.export_state() == before
-    np.testing.assert_array_equal(held.random(4), twin_held.random(4))
-    staged = table.stage([position])
-    staged.commit()
-    assert _numbers(table)[str(position)] == 1
-
-
 def test_a_position_subclass_is_refused() -> None:
     class DerivedPosition(Position):
         pass
 
     table = _RandomStreams(seed=84)
-    position = _algorithm()
-    with pytest.raises(ConfigurationError) as table_error:
+    with pytest.raises(ConfigurationError) as error:
         table.stream(DerivedPosition())
-    assert table_error.value.code == "invalid_stream_position"
-    staged = table.stage([position])
-    with pytest.raises(ConfigurationError) as staged_error:
-        staged.stream(DerivedPosition())
-    assert staged_error.value.code == "invalid_stream_position"
-    staged.discard()
-    with pytest.raises(ConfigurationError) as stage_error:
-        table.stage([DerivedPosition()])
-    assert stage_error.value.code == "invalid_stream_position"
+    assert error.value.code == "invalid_stream_position"
+
+
+def test_an_explicit_seed_is_fixed_for_its_position() -> None:
+    table = _RandomStreams(seed=42)
+    position = _algorithm()
+    table.stream(position, explicit_seed=7)
+    with pytest.raises(ConfigurationError) as changed:
+        table.stream(position, explicit_seed=8)
+    assert changed.value.code == "explicit_seed_changed"
+    with pytest.raises(ConfigurationError) as dropped:
+        table.stream(position)
+    assert dropped.value.code == "explicit_seed_changed"
+    derived = _surrogate()
+    table.stream(derived)
+    with pytest.raises(ConfigurationError) as added:
+        table.stream(derived, explicit_seed=9)
+    assert added.value.code == "explicit_seed_changed"
 
 
 def test_large_integers_travel_as_decimal_text() -> None:
@@ -973,59 +604,19 @@ def test_a_seeded_operation_sequence_stays_equal_to_its_exported_state() -> None
     for _ in range(2000):
         table = _RandomStreams(seed=int(chooser.integers(0, 2**32)))
         held: list[np.random.Generator] = []
-        staged = None
-        before = None
         for _ in range(int(chooser.integers(3, 9))):
-            choice = int(chooser.integers(0, 8))
+            choice = int(chooser.integers(0, 4))
             position = positions[int(chooser.integers(0, len(positions)))]
             seed = seed_choices[int(chooser.integers(0, len(seed_choices)))]
-            if staged is None:
-                if choice == 0:
-                    try:
-                        held.append(table.stream(position, explicit_seed=seed))
-                    except ConfigurationError as error:
-                        assert error.code == "explicit_seed_changed"
-                elif choice == 1 and held:
-                    held[int(chooser.integers(0, len(held)))].random(1)
-                elif choice in (2, 3):
-                    before = table.export_state()
-                    targets = [position]
-                    if choice == 3:
-                        targets.append(
-                            positions[int(chooser.integers(0, len(positions)))]
-                        )
-                    staged = table.stage(targets)
-                else:
-                    _assert_matches_exported_state(table)
+            if choice == 0:
+                try:
+                    held.append(table.stream(position, explicit_seed=seed))
+                except ConfigurationError as error:
+                    assert error.code == "explicit_seed_changed"
+            elif choice == 1 and held:
+                held[int(chooser.integers(0, len(held)))].random(1)
             else:
-                if choice == 0:
-                    try:
-                        held.append(staged.stream(position, explicit_seed=seed))
-                    except ConfigurationError as error:
-                        assert error.code in {
-                            "random_streams_stage_open",
-                            "explicit_seed_changed",
-                        }
-                elif choice == 1 and held:
-                    held[int(chooser.integers(0, len(held)))].random(1)
-                elif choice == 2:
-                    try:
-                        held.append(table.stream(position, explicit_seed=seed))
-                    except ConfigurationError as error:
-                        assert error.code in {
-                            "random_streams_stage_open",
-                            "explicit_seed_changed",
-                        }
-                elif choice == 3:
-                    staged.commit()
-                    staged = None
-                else:
-                    staged.discard()
-                    assert table.export_state() == before
-                    staged = None
-        if staged is not None:
-            staged.discard()
-            assert table.export_state() == before
+                _assert_matches_exported_state(table)
         _assert_matches_exported_state(table)
 
 
@@ -1036,8 +627,6 @@ def test_a_seeded_operation_sequence_stays_equal_to_its_exported_state() -> None
         "invalid_seed",
         "invalid_stream_position",
         "explicit_seed_changed",
-        "random_streams_stage_closed",
-        "random_streams_stage_open",
         "random_streams_state_mismatch",
         "unsupported_derivation_version",
         "random_stream_spawned",

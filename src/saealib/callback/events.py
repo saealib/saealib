@@ -202,7 +202,7 @@ class PostSurrogateFitEvent(Event):
 
 @dataclass(frozen=True, kw_only=True)
 class ConfigurationChange:
-    """One place a published configuration replaced.
+    """One slot or place a published configuration replaced.
 
     Attributes
     ----------
@@ -215,12 +215,13 @@ class ConfigurationChange:
         Component the slot holds in the published version, or the value a place
         record wrote.
     source : str or None
-        Where the write came from, using the optimizer's origin vocabulary
-        (for example ``"setter"`` or ``"direct assignment"``), or ``None``
+        Where the write came from: an origin of the optimizer's origin
+        vocabulary such as ``"setter"`` or ``"direct assignment"`` for a
+        binding slot, the controller that asked for a place change, or ``None``
         when no origin was recorded.
     position : Position or None
         Typed absolute position a place record replaced; ``None`` for a binding
-        slot of a structured publication.
+        slot of a compiled publication.
     """
 
     slot: str
@@ -232,38 +233,51 @@ class ConfigurationChange:
 
 @dataclass
 class ConfigurationCommittedEvent(Event):
-    """Fired once per published binding version, after publication.
+    """Fired once per publication that raises the binding version.
 
     A commit point that leaves the configuration unchanged publishes nothing
     and fires nothing, so an ordinary run produces no event however many
     times it enters a commit point.
 
-    The event is dispatched to the callback manager of the published
-    configuration, which is the one in effect from this point: a handler that
-    the replacement registered on its own manager observes the configuration
-    that now runs, and a manager the replacement replaced does not receive the
-    event.
+    Both runtimes fire it after their publication completed; the receiver
+    differs:
+
+    - The optimizer environment dispatches it to the callback manager of the
+      published configuration, which is the one in effect from this point: a
+      handler that the replacement registered on its own manager observes the
+      configuration that now runs, and a manager the replacement replaced does
+      not receive the event.
+    - A driven run's commit point dispatches it to the run's callback manager.
+      The commit point reports each evaluation request it issued before it
+      reports the publication, so a handler of both sees every
+      ``PostEvaluationRequestEvent`` of that commit point before its
+      ``ConfigurationCommittedEvent``.  A commit point whose only work was
+      evaluating rows, or applying parameter values, does not raise the binding
+      version and fires no event.
 
     The event is an observer notification sent after the publication completed.
     A handler that raises propagates to the caller, but it cannot veto the
     publication: the new binding version, the published snapshot, the bound
-    slots, and the run state's binding version all keep describing the new
+    slots, and the binding version the run keeps all describe the new
     configuration.
 
-    Supported: every publication, on synchronous and asynchronous structured
-    flows and on sequential plans, with one entry per replaced binding slot.
+    Supported: every publication, on synchronous and asynchronous flows and on
+    sequential and structured plans.
     Extensible toward: parameter changes, which the event does not carry.
     Out of scope: a History channel for configuration changes.
 
     Attributes
     ----------
     version : int
-        Binding version the publication created; equal to the run state's
-        ``_binding_version`` after the publication.
+        Binding version the publication created.  The optimizer environment
+        records the same value on the run state as ``_binding_version``; a
+        driven run counts the commit points that raised the version.
     changes : tuple of ConfigurationChange
-        Replaced binding slots in ``BINDING_SLOTS`` order.  Empty when the
-        publication replaced no slot, for example when a part inside a
-        published component changed in place.
+        Slots the publication replaced.  The optimizer environment reports the
+        binding slots in ``BINDING_SLOTS`` order, and reports nothing when the
+        publication replaced no binding slot, for example when a part inside a
+        published component changed in place; a driven run reports each applied
+        place record in arrival order.
     """
 
     version: int
@@ -300,22 +314,24 @@ class PostEvaluationRequestEvent(Event):
     :class:`PostEvaluationEvent` aggregates for its plan.  It fires on every
     evaluation path:
 
-    - the initial evaluation of an initializer, with ``request_id = -1``
-      because no planner issued it;
+    - the initial evaluation of an initializer, with the request ID the
+      reporting runtime gives it (see ``request_id``);
     - ``TrueEvaluationStage`` in a classic ``Pipeline``;
     - the synchronous plan's evaluation and acknowledgment stages, including
       the remaining requests of a multi-request plan;
     - the asynchronous scheduler's commit of a request;
     - an evaluation a transition requested at a component replacement's commit
-      point, with ``origin_kind = 1``.
-
-    With no handler registered the dispatch costs one dictionary lookup, so the
-    event is emitted whether or not anybody listens.
+      point, with ``origin_kind = 1``;
+    - the evaluation of rows that a row request added without values, with
+      ``origin_kind = 2``.
 
     Attributes
     ----------
     request_id : numpy.int64 or None
-        Evaluation request the event reports; ``-1`` for an initial evaluation.
+        Evaluation request the event reports.  The optimizer environment's
+        initializer reports ``-1`` because no planner issued its initial
+        evaluation; a driven run reports the ledger's request ID, also for
+        step 0.
     candidate_ids : numpy.ndarray or None
         Candidate IDs whose results this request counted.
     size : int
@@ -323,10 +339,11 @@ class PostEvaluationRequestEvent(Event):
     status : EvaluationStatus or None
         Status the request was confirmed with.
     origin_kind : int
-        Who requested the evaluation: ``0`` for a request of the flow and
-        ``1`` for a request of a transition; ``-1`` when an in-memory
-        origin record is unavailable after a resume from a portable
-        checkpoint.
+        Who requested the evaluation: ``0`` for a request of the flow, ``1``
+        for a request of a transition at a commit point, and ``2`` for a
+        request that evaluates the rows a row request added without values;
+        ``-1`` when an in-memory origin record is unavailable after a resume
+        from a portable checkpoint.
     """
 
     request_id: np.int64 | None = None

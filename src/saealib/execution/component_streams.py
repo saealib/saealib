@@ -1,10 +1,9 @@
 """Binding a component tree to the random streams of a run.
 
 `_bind_tree` gives every component of a tree the generator of its position from
-a run's stream table, so each component draws from a stream of its own and a
-replaced subtree can be bound through an open replacement attempt on that table.
-A caller that holds only a subtree names the absolute position of its root in
-the run, and may bind a subset of its positions.
+a run's stream table, so each component draws from a stream of its own.  A
+caller that holds only a subtree names the absolute position of its root in the
+run, and may bind a subset of its positions.
 
 `_standalone` supplies the same objects to a component that no run owns: it
 builds the tree below the component, binds it to fresh streams for the duration
@@ -109,9 +108,7 @@ def _bind_tree(
     tree : ComponentTree
         Tree to bind, iterated in canonical position order.
     streams : _StreamSource
-        Stream table of the run, or an open replacement attempt on it.  A
-        re-keyed absolute position of an attempt gives its provisional
-        generator.
+        Stream table of the run.
     problem : object
         Problem the run evaluates.
     at : Position, optional

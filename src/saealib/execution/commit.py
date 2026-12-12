@@ -45,7 +45,11 @@ from weakref import WeakKeyDictionary
 
 import numpy as np
 
-from saealib.callback import ConfigurationChange, ConfigurationCommittedEvent
+from saealib.callback import (
+    ConfigurationChange,
+    ConfigurationCommittedEvent,
+    PostEvaluationRequestEvent,
+)
 from saealib.component.bindings import (
     MISSING,
     _binding_of,
@@ -77,6 +81,19 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.random_streams import _normalize_seed
+from saealib.execution.transition import (
+    _ADD,
+    EvaluateRequest,
+    EvaluationOutcome,
+    StagedColumns,
+    Transition,
+    TransitionContext,
+    _added_names,
+    _evaluate_request,
+    _rebuild_values,
+    _stage_at,
+)
+from saealib.population.population import _same_column_spec
 
 _VALUE = "value"
 _PLACE = "place"
@@ -149,12 +166,17 @@ class ReplaceComponent:
     value : object
         Value the position takes: a component, ``None``, or a built-in
         container of them.
+    transition : Transition or None
+        Transition the commit point runs once the change is applied.  It runs
+        after the new structure and values are in effect and receives the
+        position, the published value it replaced, and the staged collections.
     parsed : Position
         Position the change names, parsed once when the change is built.
     """
 
     position: Position | str
     value: Any = None
+    transition: Any = None
     parsed: Position = field(init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -163,6 +185,11 @@ class ReplaceComponent:
         object.__setattr__(
             self, "parsed", _position_of(self.position, "ReplaceComponent")
         )
+        if self.transition is not None and not isinstance(self.transition, Transition):
+            raise ValidationError(
+                "a transition must be a Transition, not "
+                f"{type(self.transition).__name__}"
+            )
 
 
 @dataclass(frozen=True)
@@ -247,6 +274,7 @@ class _Record:
     component: Any = None
     name: str | None = None
     source: str | None = None
+    transition: Any = None
 
     def key(self) -> tuple[Any, ...]:
         """Return the key the record deduplicates under."""
@@ -373,6 +401,17 @@ class _CommitPoint:
         self.finished: list[list[Any]] = []
         self.current: list[Any] | None = None
         self.controller_source: str | None = None
+        self.observation = runtime.observation
+        self.charged_before = runtime.ledger.charged
+        self.values: dict[str, Any] = {}
+        self.tickets: list[Any] = []
+        self.outgoing: dict[tuple[Any, ...], Any] = {}
+        self.numbers: dict[Any, int] = {}
+        self.generators: dict[Any, Any] = {}
+        self.staged: dict[str, StagedColumns] = {}
+        self.generator: Any = None
+        self.generator_position: Position | None = None
+        self.hold: Any = None
 
     # ---------------------------------------------------------------- driving
 
@@ -389,7 +428,11 @@ class _CommitPoint:
                 self._check_structure()
                 if not self._prepare_entering():
                     return
+                self.numbers, self.generators = runtime.streams._prepare_entering(
+                    self.entering, self.seeds
+                )
                 self._apply_values()
+                self._run_transitions()
                 self._declare_facts()
             except BaseException as error:
                 self._abort(error)
@@ -414,6 +457,7 @@ class _CommitPoint:
                     gc.enable()
         finally:
             runtime._commit = None
+        self._dispatch_requests()
         if version:
             self._dispatch()
 
@@ -570,6 +614,11 @@ class _CommitPoint:
         runtime = self.runtime
         root = runtime.tree.root
         for record in self.places:
+            if record.transition is None:
+                continue
+            _failure, place = _walk(root, record.position)
+            self.outgoing[record.key()] = MISSING if place is None else place[4]
+        for record in self.places:
             _failure, place = _walk(root, record.position)
             if place is None:
                 _reject(
@@ -659,7 +708,7 @@ class _CommitPoint:
         positions = [diagnostic.path, *diagnostic.related]
         matches = [
             record.source
-            for record, _previous, _current in self.events
+            for record, _before, _written in self.events
             if record.position in positions
         ]
         return matches[0] if len(matches) == 1 else None
@@ -707,6 +756,85 @@ class _CommitPoint:
                     error.source = sources.pop()
                 raise
 
+    # --------------------------------------------------------- transitions
+
+    def _run_transitions(self) -> None:
+        """Run the transition of every applied record, in arrival order."""
+        records = [
+            record
+            for record, _before, _written in self.events
+            if record.transition is not None
+        ]
+        if not records:
+            return
+        published = self.runtime.published
+        staged = {
+            slot: StagedColumns(getattr(published, slot))
+            for slot in ("population", "archive", "pareto_archive")
+        }
+        for record in records:
+            _stage_at(staged, record.position)
+            component = self.applied_tree.get(record.position)
+            context = TransitionContext(
+                observation=self.observation,
+                problem=self.runtime.problem,
+                position=record.position,
+                outgoing=self.outgoing.get(record.key(), MISSING),
+                incoming=record.value,
+                rng=(
+                    self.generators.get(record.position)
+                    if component is record.value
+                    else None
+                ),
+                population=staged["population"],
+                archive=staged["archive"],
+                pareto_archive=staged["pareto_archive"],
+            )
+            self._drive_transition(record, context)
+        self.staged = staged
+
+    def _drive_transition(self, record: _Record, context: TransitionContext) -> None:
+        """Run one transition's generator to its end, answering its requests."""
+        transition = record.transition
+
+        def start() -> Any:
+            steps = transition.apply(context)
+            return iter(()) if steps is None else iter(steps)
+
+        iterator = self._user_call(record.position, start, starts_value=not self.after)
+        self.generator = iterator
+        self.generator_position = record.position
+        sender = getattr(iterator, "send", None)
+        outcome: EvaluationOutcome | None = None
+        while True:
+
+            def advance() -> Any:
+                try:
+                    return sender(outcome) if sender is not None else next(iterator)
+                except StopIteration:
+                    return _END
+
+            value = self._user_call(record.position, advance)
+            if value is _END:
+                break
+            if not isinstance(value, EvaluateRequest):
+                error = ConfigurationError(
+                    f"Transition {type(transition).__name__} yielded {value!r}; a "
+                    "transition may yield only an EvaluateRequest"
+                )
+                raise _RejectionError(record.position, error) from error
+            try:
+                outcome = _evaluate_request(
+                    self.runtime,
+                    record.position,
+                    value,
+                    self.values,
+                    self.tickets,
+                )
+            except ValidationError as error:
+                raise _RejectionError(record.position, error) from error
+        self.generator = None
+
     # ------------------------------------------------- declarations and facts
 
     def _declare_facts(self) -> None:
@@ -727,12 +855,16 @@ class _CommitPoint:
         declared: dict[Position, frozenset[str]],
         first: dict[str, Position],
     ) -> None:
-        """Prepare a copy of every collection whose schema changes."""
+        """Prepare the collections this commit point publishes.
+
+        The staged operations of every transition are applied first, in the
+        order they were recorded, to a copy of the base collection; the
+        declarations of the new tree are merged into the result with
+        :meth:`_merge_declarations`.
+        """
         from saealib.execution.driver import _copy_collection
-        from saealib.population.population import _same_column_spec
 
         runtime = self.runtime
-        published = runtime.published
         declared_now = (
             frozenset().union(*declared.values()) if declared else frozenset()
         )
@@ -741,52 +873,121 @@ class _CommitPoint:
             position = runtime.tree.position_of(component)
             declared_before |= runtime._declared_names.get(position, frozenset())
         leaving = declared_before - declared_now
+        charged = runtime.ledger.charged > self.charged_before
         replaced: dict[str, Any] = {}
         for slot in ("population", "archive", "pareto_archive"):
-            collection = getattr(published, slot)
-            protected = collection._reserved_columns() | {"x"}
-            add: list[Any] = []
-            for attribute in attributes:
-                name = attribute.name
-                declared_at = first.get(name)
-                existing = collection.schema.get(name)
-                if existing is not None and declared_at is not None:
-                    same = self._user_call(
-                        declared_at,
-                        lambda existing=existing, attribute=attribute: (
-                            _same_column_spec(existing, attribute)
+            base = self.values[slot] if charged else getattr(runtime.published, slot)
+            staged = self.staged.get(slot)
+            operations = () if staged is None else staged._operations
+            copy = None
+            if operations:
+                copy = _copy_collection(base)
+                self._apply_staged_operations(operations, copy, declared_now)
+            schema = dict(base.schema) if copy is None else copy.schema
+            add, drop = self._merge_declarations(
+                attributes,
+                first,
+                base,
+                schema,
+                leaving,
+                frozenset() if staged is None else _added_names(staged),
+            )
+            if add or drop:
+                if copy is None:
+                    copy = _copy_collection(base)
+                for attribute in add:
+                    self._user_call(
+                        first[attribute.name],
+                        lambda attribute=attribute, copy=copy: copy.add_columns(
+                            [attribute]
                         ),
                     )
-                    if not same:
-                        message = (
-                            f"the declaration of {name!r} conflicts with the "
-                            f"published column: {existing} vs {attribute}"
-                        )
-                        error = _config_error(declared_at, message, _DECLARATION)
-                        raise _RejectionError(
-                            declared_at, error, diagnostic=error.diagnostics[0]
-                        )
-                elif name not in protected:
-                    add.append(attribute)
-            drop = [
-                name
-                for name in sorted(leaving - protected)
-                if name in collection.schema
-            ]
-            if not add and not drop:
-                continue
-            copy = _copy_collection(collection)
-            for attribute in add:
-                self._user_call(
-                    first[attribute.name],
-                    lambda attribute=attribute, copy=copy: copy.add_columns(
-                        [attribute]
+                if drop:
+                    copy.drop_columns(drop)
+            if copy is not None:
+                base_schema = base.schema
+                dropped = any(
+                    kind is not _ADD and any(name in base_schema for name in payload)
+                    for kind, payload, _position in operations
+                )
+                if not dropped and set(copy.schema) == set(base_schema):
+                    copy = None
+            if copy is not None:
+                replaced[slot] = copy
+        if charged:
+            for slot in ("population", "archive", "pareto_archive"):
+                replaced.setdefault(slot, self.values[slot])
+        self.collections = replaced
+
+    def _apply_staged_operations(
+        self, operations: Any, copy: Any, declared_now: frozenset[str]
+    ) -> None:
+        """Apply the staged column operations to the copy, in order.
+
+        Each operation goes through the collection's own ``add_columns`` and
+        ``drop_columns`` validation.  A refused operation, and a drop of a
+        column the new tree declares, reject the change at the position of the
+        record whose transition staged it.
+        """
+        for kind, payload, position in operations:
+            where = position or Position.root()
+            try:
+                if kind is _ADD:
+                    copy.add_columns(payload)
+                    continue
+                declared = [name for name in payload if name in declared_now]
+                if declared:
+                    raise ConfigurationError(
+                        "the transition dropped column(s) the new tree "
+                        f"declares: {', '.join(repr(name) for name in declared)}"
+                    )
+                copy.drop_columns(payload)
+            except (ValidationError, ConfigurationError) as cause:
+                error = _config_error(where, str(cause), _DECLARATION)
+                raise _RejectionError(
+                    where, error, diagnostic=error.diagnostics[0]
+                ) from cause
+
+    def _merge_declarations(
+        self,
+        attributes: list[Any],
+        first: dict[str, Position],
+        base: Any,
+        schema: dict[str, Any],
+        leaving: set[str],
+        staged_added: frozenset[str],
+    ) -> tuple[list[Any], list[str]]:
+        """Return the columns to add and the leaving columns to drop."""
+        protected = base._reserved_columns() | {"x"}
+        add: list[Any] = []
+        for attribute in attributes:
+            name = attribute.name
+            declared_at = first.get(name)
+            existing = schema.get(name)
+            if existing is not None and declared_at is not None:
+                same = self._user_call(
+                    declared_at,
+                    lambda existing=existing, attribute=attribute: (
+                        _same_column_spec(existing, attribute)
                     ),
                 )
-            if drop:
-                copy.drop_columns(drop)
-            replaced[slot] = copy
-        self.collections = replaced
+                if not same:
+                    message = (
+                        f"the declaration of {name!r} conflicts with the "
+                        f"published column: {existing} vs {attribute}"
+                    )
+                    error = _config_error(declared_at, message, _DECLARATION)
+                    raise _RejectionError(
+                        declared_at, error, diagnostic=error.diagnostics[0]
+                    )
+            elif name not in protected:
+                add.append(attribute)
+        drop = [
+            name
+            for name in sorted(leaving - protected)
+            if name in schema and name not in staged_added
+        ]
+        return add, drop
 
     def _read_facts(self) -> None:
         """Read the root facts, validate them, and compare them to the published."""
@@ -883,11 +1084,15 @@ class _CommitPoint:
         published_tree = runtime.tree
         published = runtime.published
         old_bindings = [_binding_of(component) for component in published_tree.values()]
-        generators = runtime.streams._advance(self.entering, self.seeds)
+        runtime.streams._commit_entering(self.seeds, self.numbers, self.generators)
         for component in self.leaving:
             runtime.store.unbind(component)
         for position in sorted(self.entering):
-            runtime._bind(self.applied_tree[position], position, generators[position])
+            runtime._bind(
+                self.applied_tree[position],
+                position,
+                self.generators[position],
+            )
         self.keep = (
             published_tree,
             old_bindings,
@@ -905,11 +1110,12 @@ class _CommitPoint:
         runtime.configuration_version += int(version)
         runtime.completion = self.completion
         runtime.refill = self.refilling
+        charged = runtime.ledger.charged > self.charged_before
         if version or self.collections or self.facts_changed:
             runtime._observation = runtime._observation_for(
                 step=runtime.observation.step,
                 gen=runtime.observation.gen,
-                fe=runtime.observation.fe,
+                fe=(runtime.ledger.charged if charged else runtime.observation.fe),
                 decision_count=runtime.observation.decision_count,
                 population=published.population,
                 archive=published.archive,
@@ -939,6 +1145,32 @@ class _CommitPoint:
             )
         )
 
+    def _dispatch_requests(self) -> None:
+        """Dispatch one request event per evaluated physical request, in order."""
+        runtime = self.runtime
+        for payload in _request_payloads(self.tickets):
+            runtime._dispatch(_request_event(runtime.observation, payload))
+
+    def _warn_requests(self) -> None:
+        """Report the request events of a stopped commit point.
+
+        A handler that asks the run to close stops the remaining notifications,
+        because close stops all user code.
+        """
+        runtime = self.runtime
+        for payload in _request_payloads(self.tickets):
+            if runtime._close_requested or runtime._closed:
+                return
+            try:
+                runtime._deliver_event(_request_event(runtime.observation, payload))
+            except Exception as error:
+                warnings.warn(
+                    f"an evaluation request handler raised {type(error).__name__} "
+                    "while the commit point stopped",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+
     # ---------------------------------------------------------------- rejection
 
     def _abort(self, error: BaseException) -> None:
@@ -947,16 +1179,17 @@ class _CommitPoint:
         self._exit_check()
         rejected = error if isinstance(error, _RejectionError) else None
         if self.after:
+            secondary = self._cleanup(error)
             if rejected is None:
                 if isinstance(error, _CloseRequestedError) or (
                     runtime._close_requested or runtime._closed
                 ):
-                    raise error
+                    _raise(error, secondary)
                 runtime._record_fatal(error)
-                raise error
+                _raise(error, secondary)
             rejection = self._rejection(rejected)
             runtime._fatal = rejection
-            raise rejection from rejected.cause
+            _raise(rejection, secondary or rejected.cause)
         self._undo(error)
         if rejected is None:
             raise error
@@ -971,6 +1204,103 @@ class _CommitPoint:
             self._consume()
             return
         raise self._rejection(rejected) from rejected.cause
+
+    def _cleanup(self, error: BaseException) -> BaseException | None:
+        """Release the evaluations of a failed commit point.
+
+        The own tickets are cancelled and what already arrived is applied to the
+        values copies, which are then published alone; the active generator is
+        closed whether or not anything was charged; the budget hold is released
+        after the publication.  A ledger that already broke is not called: only
+        what its tickets received is used.  The request events are still
+        reported when the run was not asked to close.
+
+        Returns
+        -------
+        BaseException or None
+            The first failure the cleanup met besides ``error``.
+        """
+        runtime = self.runtime
+        ledger = runtime.ledger
+        secondary: BaseException | None = None
+
+        def attempt(action: Callable[[], None]) -> None:
+            nonlocal secondary
+            try:
+                action()
+            except BaseException as extra:
+                if extra is error:
+                    return
+                if secondary is None:
+                    secondary = (
+                        extra.cause if isinstance(extra, _RejectionError) else extra
+                    )
+
+        charged = ledger.charged > self.charged_before
+        try:
+            if not ledger.fatal:
+                attempt(self._release_tickets)
+                if charged:
+                    attempt(
+                        lambda: self.values.update(
+                            _rebuild_values(runtime, self.tickets)
+                        )
+                    )
+            generator = self.generator
+            self.generator = None
+            if generator is not None:
+                position = self.generator_position or Position.root()
+                attempt(lambda: self._user_call(position, generator.close))
+            if charged:
+                attempt(self._publish_values)
+        finally:
+            hold = self.hold
+            self.hold = None
+            if hold is not None and not ledger.fatal:
+                attempt(lambda: ledger.release(hold))
+        if not (runtime._close_requested or runtime._closed):
+            attempt(self._warn_requests)
+        return secondary
+
+    def _release_tickets(self) -> None:
+        """Cancel the own unfinished tickets and take what already arrived."""
+        ledger = self.runtime.ledger
+        failure: BaseException | None = None
+        for ticket in self.tickets:
+            if ticket.complete:
+                continue
+            try:
+                ledger.cancel(ticket)
+            except BaseException as error:
+                if failure is None:
+                    failure = error
+        try:
+            ledger.deliver_pending()
+        except BaseException as error:
+            if failure is None:
+                failure = error
+        if failure is not None:
+            raise failure
+
+    def _publish_values(self) -> None:
+        """Publish the values copies of a commit point that charged."""
+        runtime = self.runtime
+        values = self.values
+        runtime._published[runtime.position] = replace(
+            runtime.published,
+            population=values["population"],
+            archive=values["archive"],
+            pareto_archive=values["pareto_archive"],
+        )
+        runtime._observation = runtime._observation_for(
+            step=runtime.observation.step,
+            gen=runtime.observation.gen,
+            fe=runtime.ledger.charged,
+            decision_count=runtime.observation.decision_count,
+            population=values["population"],
+            archive=values["archive"],
+            pareto_archive=values["pareto_archive"],
+        )
 
     def _rejection(self, error: _RejectionError) -> ReplacementRejectedError:
         """Build the rejection of one refused change."""
@@ -1115,7 +1445,9 @@ def _accept_command(
         return _value_record(
             runtime, position, component, command.name, command.value, source
         )
-    return _place_record(runtime, command.parsed, command.value, source, earlier)
+    return _place_record(
+        runtime, command.parsed, command.value, source, earlier, command.transition
+    )
 
 
 def _record_pending(
@@ -1196,6 +1528,7 @@ def _place_record(
     value: Any,
     source: str | None,
     earlier: Callable[[], list[Position]],
+    transition: Any = None,
 ) -> _Record:
     """Return a place record, or refuse the change it asks for."""
     if not position.parts:
@@ -1216,7 +1549,7 @@ def _place_record(
             f"{position} is not a place of the current tree",
             _PLACEMENT,
         )
-    return _Record(_PLACE, position, value, source=source)
+    return _Record(_PLACE, position, value, source=source, transition=transition)
 
 
 def _structural(runtime: Any, position: Position, name: str, value: Any) -> bool:
@@ -1595,6 +1928,39 @@ def _rollback_failure(
     )
 
 
+def _raise(error: BaseException, cause: BaseException | None) -> NoReturn:
+    """Raise ``error``, chaining the first secondary failure when there is one."""
+    if cause is None:
+        raise error
+    raise error from cause
+
+
 def _run_commit_point(runtime: Any) -> None:
     """Run the commit point at the start of one trial."""
     _CommitPoint(runtime).run()
+
+
+def _request_payloads(tickets: list[Any]) -> list[tuple[Any, ...]]:
+    """Return one request event payload per final arrival, in issue order."""
+    from saealib.execution.driver import _request_payload
+
+    payloads: list[tuple[Any, ...]] = []
+    for ticket in tickets:
+        final = sorted(
+            (arrival for arrival in ticket.arrivals if arrival.final),
+            key=lambda arrival: (arrival.request_index, arrival.serial),
+        )
+        payloads.extend(_request_payload(arrival) for arrival in final)
+    return payloads
+
+
+def _request_event(observation: Any, payload: tuple[Any, ...]) -> Any:
+    """Return the request event of one payload on a commit point's path."""
+    return PostEvaluationRequestEvent(
+        ctx=observation,
+        request_id=payload[0],
+        candidate_ids=payload[1],
+        size=payload[2],
+        status=payload[3],
+        origin_kind=1,
+    )

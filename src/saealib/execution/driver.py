@@ -501,6 +501,21 @@ class _Runtime:
             Event to deliver.
         """
         self._check_close()
+        self._deliver_event(event)
+        self._check_close()
+
+    def _deliver_event(self, event: Any) -> None:
+        """Deliver one callback event without a close check.
+
+        A caller that reports an event after the run already decided to stop
+        uses this path, so the notification still runs and no further user code
+        is started from it.
+
+        Parameters
+        ----------
+        event : Event
+            Event to deliver.
+        """
         if not self.callbacks.handlers.get(type(event)):
             return
         token = _ACTIVE_INVOCATION.set(None)
@@ -509,7 +524,6 @@ class _Runtime:
                 self.callbacks.dispatch(event)
         finally:
             _ACTIVE_INVOCATION.reset(token)
-        self._check_close()
 
     def _on_role_call(self, event: Any) -> None:
         """Translate one role call into the callback event it publishes.

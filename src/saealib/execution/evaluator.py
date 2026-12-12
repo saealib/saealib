@@ -50,6 +50,9 @@ ORIGIN_KIND_FLOW = 0
 #: Evaluation requested by a transition at a commit point.
 ORIGIN_KIND_TRANSITION = 1
 
+#: Evaluation requested for the rows of a row request that carry no values yet.
+ORIGIN_KIND_APPENDED_ROWS = 2
+
 
 def request_origin_kind(request: EvaluationRequest) -> int:
     """Return who requested the evaluation of *request*.
@@ -57,12 +60,15 @@ def request_origin_kind(request: EvaluationRequest) -> int:
     Parameters
     ----------
     request : EvaluationRequest
-        Request whose metadata carries the origin.
+        Request whose metadata carries the origin; an arrival of the ledger's
+        delivery log carries the same metadata under the same attribute.
 
     Returns
     -------
     int
-        ``0`` for a request of the flow, ``1`` for a request of a transition.
+        ``0`` for a request of the flow, ``1`` for a request of a transition,
+        and ``2`` for a request that evaluates the rows a row request added
+        without values.
     """
     value = request.metadata.get(ORIGIN_KIND_METADATA, ORIGIN_KIND_FLOW)
     if isinstance(value, bool):

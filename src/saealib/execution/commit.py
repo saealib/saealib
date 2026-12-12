@@ -31,6 +31,12 @@ fact getter that changes arbitrary state is not restored either, because the
 commit point promises only that it puts back the raw writes it made to instance
 dictionaries.  The commit point uses no trial journal, copies no controller
 attributes, and snapshots no stream.
+
+A row request that carries no values is evaluated at the commit point, after the
+transitions and before the declarations, while no flow evaluation is
+outstanding.  The commit point charges the request's rows to the budget and
+records the rows that come back with true values as an evaluated-row request;
+no row reaches a collection before its evaluation completed.
 """
 
 from __future__ import annotations
@@ -74,11 +80,17 @@ from saealib.component.tree import (
 )
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import (
+    BudgetExhaustedError,
     ConfigurationError,
     EvaluationFatalError,
     ReplacementRejectedError,
     TrialRollbackError,
     ValidationError,
+)
+from saealib.execution.evaluator import (
+    ORIGIN_KIND_APPENDED_ROWS,
+    ORIGIN_KIND_METADATA,
+    request_origin_kind,
 )
 from saealib.execution.random_streams import _normalize_seed
 from saealib.execution.transition import (
@@ -90,9 +102,13 @@ from saealib.execution.transition import (
     TransitionContext,
     _added_names,
     _evaluate_request,
+    _issue_and_wait,
+    _outcome,
     _rebuild_values,
+    _split_request,
     _stage_at,
 )
+from saealib.execution.transition_evaluation import rows_for
 from saealib.population.population import _same_column_spec
 
 _VALUE = "value"
@@ -112,6 +128,14 @@ _POPULATION_TARGET = "population"
 _SLOT_NAMES: WeakKeyDictionary[type, tuple[str, ...]] = WeakKeyDictionary()
 
 _END: Any = object()
+
+
+def _row_target(target: str) -> None:
+    """Refuse a row request target other than the two collections name."""
+    if target not in (_ARCHIVE_TARGET, _POPULATION_TARGET):
+        raise ValidationError(
+            f"a row request targets 'archive' or 'population', not {target!r}"
+        )
 
 
 def _value_key(component: Any, name: str) -> tuple[Any, ...]:
@@ -216,6 +240,9 @@ class _AppendEvaluatedRows:
     target : str
         ``"archive"`` records the rows in the archives only, ``"population"``
         records them in the archives and appends them to the population.
+    candidate_ids : array-like or None
+        Candidate IDs the commit point allocated for these rows, or ``None`` for
+        a request that takes its IDs when a trial records it.
     """
 
     genomes: Any
@@ -223,12 +250,38 @@ class _AppendEvaluatedRows:
     g: Any = None
     cv: Any = None
     target: str = _ARCHIVE_TARGET
+    candidate_ids: Any = None
 
     def __post_init__(self) -> None:
-        if self.target not in (_ARCHIVE_TARGET, _POPULATION_TARGET):
-            raise ValidationError(
-                f"a row request targets 'archive' or 'population', not {self.target!r}"
-            )
+        _row_target(self.target)
+
+
+@dataclass(frozen=True)
+class _AppendUnevaluatedRows:
+    """One request that adds rows without values and has them evaluated.
+
+    The run evaluates the rows with the evaluator at the next commit point that
+    runs while no flow evaluation is outstanding, charges them to the budget,
+    and records the rows that come back with true values in the node's
+    collections as an evaluated-row request would.  The rows that fail or never
+    complete are dropped.  The genomes are validated against the problem's space
+    when the request is made, and the algorithm is not told about the rows.
+
+    Attributes
+    ----------
+    genomes : GenomeBatch
+        Genomes of the rows, one genome per row.
+    target : str
+        ``"archive"`` records the evaluated rows in the archives only,
+        ``"population"`` records them in the archives and appends them to the
+        population.
+    """
+
+    genomes: Any
+    target: str = _ARCHIVE_TARGET
+
+    def __post_init__(self) -> None:
+        _row_target(self.target)
 
 
 @dataclass(frozen=True)
@@ -426,14 +479,23 @@ class _CommitPoint:
                     return
                 self._apply_structure()
                 self._check_structure()
-                if not self._prepare_entering():
-                    return
-                self.numbers, self.generators = runtime.streams._prepare_entering(
-                    self.entering, self.seeds
-                )
-                self._apply_values()
-                self._run_transitions()
-                self._declare_facts()
+                configured = self._prepare_entering()
+                if configured:
+                    self.numbers, self.generators = runtime.streams._prepare_entering(
+                        self.entering, self.seeds
+                    )
+                    self._apply_values()
+                    self._run_transitions()
+                else:
+                    if not self._row_work():
+                        return
+                    self.applied_tree = runtime.tree
+                    self.declared = runtime._declared_names
+                    self.completion = runtime.completion
+                    self.refilling = runtime.refill
+                self._evaluate_rows()
+                if configured:
+                    self._declare_facts()
             except BaseException as error:
                 self._abort(error)
                 return
@@ -603,6 +665,8 @@ class _CommitPoint:
         if self.places:
             return True
         if any(group[2] for group in self.value_groups.values()):
+            return True
+        if self._row_work():
             return True
         self._consume()
         return False
@@ -835,6 +899,118 @@ class _CommitPoint:
                 raise _RejectionError(record.position, error) from error
         self.generator = None
 
+    # ------------------------------------------------------------------ rows
+
+    def _row_work(self) -> bool:
+        """Return whether this commit point evaluates an unevaluated row request.
+
+        A flow evaluation in flight holds the whole queue back, as it holds a
+        place record back.
+        """
+        if self.in_flight:
+            return False
+        return any(
+            isinstance(entry, _AppendUnevaluatedRows) for entry in self.runtime._rows
+        )
+
+    def _evaluate_rows(self) -> None:
+        """Evaluate the queued rows without values, in request order.
+
+        The range is the queue prefix fixed before the first callout, so an
+        unevaluated request made while the commit point evaluates its rows waits
+        for a later commit point.  A replaced entry keeps its place and a
+        removed one does not skip the next entry.
+        """
+        runtime = self.runtime
+        if self.in_flight:
+            return
+        end = len(runtime._rows)
+        index = 0
+        while index < end:
+            entry = runtime._rows[index]
+            if not isinstance(entry, _AppendUnevaluatedRows):
+                index += 1
+                continue
+            evaluated = self._evaluate_entry(entry)
+            if evaluated is None:
+                del runtime._rows[index]
+                end -= 1
+            else:
+                runtime._rows[index] = evaluated
+                index += 1
+
+    def _evaluate_entry(self, entry: _AppendUnevaluatedRows) -> Any:
+        """Evaluate one unevaluated row request and return its evaluated entry.
+
+        The budget hold is taken before anything is allocated or built, so a
+        request the hard budget refuses changes no allocator state.  The rows
+        go into a standalone population, because no collection holds them yet;
+        only the rows that come back with true values become the evaluated
+        entry, and the others are dropped with one warning.
+        """
+        runtime = self.runtime
+        ledger = runtime.ledger
+        rows = len(entry.genomes)
+        try:
+            hold = ledger.hold_budget(rows)
+        except BudgetExhaustedError:
+            warnings.warn(
+                f"a row request of {rows} rows needs more than the remaining "
+                f"evaluation budget of {runtime._limit()} rows; it is dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            return None
+        self.hold = hold
+        ids = runtime.allocator.allocate(rows)
+        owner = runtime.published.population.empty_like(capacity=rows)
+        owner._extend_internal({"id": ids, "genomes": entry.genomes}, preserve_ids=True)
+        plan = _split_request(
+            runtime,
+            ids,
+            {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
+        )
+        self.after = True
+        _issue_and_wait(
+            runtime,
+            plan,
+            owner,
+            owner=runtime.position,
+            hold=hold,
+            tickets=self.tickets,
+            apply=lambda arrival: self._apply_rows(owner, arrival),
+        )
+        ledger.release(hold)
+        self.hold = None
+        outcome = _outcome(owner, ids)
+        kept = outcome.candidate_ids
+        dropped = rows - len(kept)
+        if dropped:
+            warnings.warn(
+                f"{dropped} of {rows} rows of a row request did not complete "
+                "and are dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        if not len(kept):
+            return None
+        return _AppendEvaluatedRows(
+            genomes=owner.genomes.take(rows_for(owner, kept)),
+            f=outcome.f,
+            g=outcome.g,
+            cv=outcome.cv,
+            target=entry.target,
+            candidate_ids=kept,
+        )
+
+    def _apply_rows(self, owner: Any, arrival: Any) -> None:
+        """Write the valid rows of one own arrival into the standalone rows."""
+        from saealib.execution.driver import _apply_true_rows, _arrival_rows
+
+        rows = _arrival_rows(arrival)
+        if len(rows[0]):
+            _apply_true_rows(owner, rows)
+
     # ------------------------------------------------- declarations and facts
 
     def _declare_facts(self) -> None:
@@ -873,10 +1049,10 @@ class _CommitPoint:
             position = runtime.tree.position_of(component)
             declared_before |= runtime._declared_names.get(position, frozenset())
         leaving = declared_before - declared_now
-        charged = runtime.ledger.charged > self.charged_before
+        copies = bool(self.values)
         replaced: dict[str, Any] = {}
         for slot in ("population", "archive", "pareto_archive"):
-            base = self.values[slot] if charged else getattr(runtime.published, slot)
+            base = self.values[slot] if copies else getattr(runtime.published, slot)
             staged = self.staged.get(slot)
             operations = () if staged is None else staged._operations
             copy = None
@@ -914,7 +1090,7 @@ class _CommitPoint:
                     copy = None
             if copy is not None:
                 replaced[slot] = copy
-        if charged:
+        if copies:
             for slot in ("population", "archive", "pareto_archive"):
                 replaced.setdefault(slot, self.values[slot])
         self.collections = replaced
@@ -1105,13 +1281,13 @@ class _CommitPoint:
             published = replace(published, **self.collections)
         runtime._published[runtime.position] = published
         runtime.tree = self.applied_tree
-        runtime._declared_names = self.declared
         version = _mapping_changed(published_tree, self.applied_tree)
+        runtime._declared_names = self.declared
         runtime.configuration_version += int(version)
         runtime.completion = self.completion
         runtime.refill = self.refilling
         charged = runtime.ledger.charged > self.charged_before
-        if version or self.collections or self.facts_changed:
+        if version or self.collections or self.facts_changed or charged:
             runtime._observation = runtime._observation_for(
                 step=runtime.observation.step,
                 gen=runtime.observation.gen,
@@ -1148,8 +1324,8 @@ class _CommitPoint:
     def _dispatch_requests(self) -> None:
         """Dispatch one request event per evaluated physical request, in order."""
         runtime = self.runtime
-        for payload in _request_payloads(self.tickets):
-            runtime._dispatch(_request_event(runtime.observation, payload))
+        for payload, origin in _request_payloads(self.tickets):
+            runtime._dispatch(_request_event(runtime.observation, payload, origin))
 
     def _warn_requests(self) -> None:
         """Report the request events of a stopped commit point.
@@ -1158,11 +1334,13 @@ class _CommitPoint:
         because close stops all user code.
         """
         runtime = self.runtime
-        for payload in _request_payloads(self.tickets):
+        for payload, origin in _request_payloads(self.tickets):
             if runtime._close_requested or runtime._closed:
                 return
             try:
-                runtime._deliver_event(_request_event(runtime.observation, payload))
+                runtime._deliver_event(
+                    _request_event(runtime.observation, payload, origin)
+                )
             except Exception as error:
                 warnings.warn(
                     f"an evaluation request handler raised {type(error).__name__} "
@@ -1191,8 +1369,9 @@ class _CommitPoint:
             runtime._fatal = rejection
             _raise(rejection, secondary or rejected.cause)
         self._undo(error)
+        secondary = self._release_hold()
         if rejected is None:
-            raise error
+            _raise(error, secondary)
         if runtime.on_rejection != "stop":
             warnings.warn(
                 f"{rejected.position}: {type(rejected.cause).__name__} refused a "
@@ -1203,7 +1382,26 @@ class _CommitPoint:
             )
             self._consume()
             return
-        raise self._rejection(rejected) from rejected.cause
+        _raise(self._rejection(rejected), secondary or rejected.cause)
+
+    def _release_hold(self) -> BaseException | None:
+        """Release the hold of a commit point that failed before the change.
+
+        Returns
+        -------
+        BaseException or None
+            The failure of the release, when it had one; the caller raises the
+            original failure as the one that wins.
+        """
+        hold = self.hold
+        self.hold = None
+        if hold is None or self.runtime.ledger.fatal:
+            return None
+        try:
+            self.runtime.ledger.release(hold)
+        except BaseException as error:
+            return error
+        return None
 
     def _cleanup(self, error: BaseException) -> BaseException | None:
         """Release the evaluations of a failed commit point.
@@ -1237,10 +1435,11 @@ class _CommitPoint:
                     )
 
         charged = ledger.charged > self.charged_before
+        copies = bool(self.values)
         try:
             if not ledger.fatal:
                 attempt(self._release_tickets)
-                if charged:
+                if copies:
                     attempt(
                         lambda: self.values.update(
                             _rebuild_values(runtime, self.tickets)
@@ -1251,7 +1450,7 @@ class _CommitPoint:
             if generator is not None:
                 position = self.generator_position or Position.root()
                 attempt(lambda: self._user_call(position, generator.close))
-            if charged:
+            if copies or charged:
                 attempt(self._publish_values)
         finally:
             hold = self.hold
@@ -1283,23 +1482,30 @@ class _CommitPoint:
             raise failure
 
     def _publish_values(self) -> None:
-        """Publish the values copies of a commit point that charged."""
+        """Publish the values copies of a commit point that charged evaluations.
+
+        A commit point whose only work was evaluating appended rows has no
+        values copies: it publishes the charge alone, with the collections it
+        already published.
+        """
         runtime = self.runtime
         values = self.values
-        runtime._published[runtime.position] = replace(
-            runtime.published,
-            population=values["population"],
-            archive=values["archive"],
-            pareto_archive=values["pareto_archive"],
-        )
+        if values:
+            runtime._published[runtime.position] = replace(
+                runtime.published,
+                population=values["population"],
+                archive=values["archive"],
+                pareto_archive=values["pareto_archive"],
+            )
+        published = runtime.published
         runtime._observation = runtime._observation_for(
             step=runtime.observation.step,
             gen=runtime.observation.gen,
             fe=runtime.ledger.charged,
             decision_count=runtime.observation.decision_count,
-            population=values["population"],
-            archive=values["archive"],
-            pareto_archive=values["pareto_archive"],
+            population=published.population,
+            archive=published.archive,
+            pareto_archive=published.pareto_archive,
         )
 
     def _rejection(self, error: _RejectionError) -> ReplacementRejectedError:
@@ -1941,7 +2147,7 @@ def _run_commit_point(runtime: Any) -> None:
 
 
 def _request_payloads(tickets: list[Any]) -> list[tuple[Any, ...]]:
-    """Return one request event payload per final arrival, in issue order."""
+    """Return one request event payload and origin per final arrival, in order."""
     from saealib.execution.driver import _request_payload
 
     payloads: list[tuple[Any, ...]] = []
@@ -1950,11 +2156,14 @@ def _request_payloads(tickets: list[Any]) -> list[tuple[Any, ...]]:
             (arrival for arrival in ticket.arrivals if arrival.final),
             key=lambda arrival: (arrival.request_index, arrival.serial),
         )
-        payloads.extend(_request_payload(arrival) for arrival in final)
+        payloads.extend(
+            (_request_payload(arrival), request_origin_kind(arrival))
+            for arrival in final
+        )
     return payloads
 
 
-def _request_event(observation: Any, payload: tuple[Any, ...]) -> Any:
+def _request_event(observation: Any, payload: tuple[Any, ...], origin: int) -> Any:
     """Return the request event of one payload on a commit point's path."""
     return PostEvaluationRequestEvent(
         ctx=observation,
@@ -1962,5 +2171,5 @@ def _request_event(observation: Any, payload: tuple[Any, ...]) -> Any:
         candidate_ids=payload[1],
         size=payload[2],
         status=payload[3],
-        origin_kind=1,
+        origin_kind=origin,
     )

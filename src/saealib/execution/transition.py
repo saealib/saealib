@@ -36,7 +36,13 @@ from saealib.exceptions import (
     EvaluationFatalError,
     ValidationError,
 )
-from saealib.execution.evaluator import EvaluationStatus
+from saealib.execution.evaluator import (
+    ORIGIN_KIND_APPENDED_ROWS,
+    ORIGIN_KIND_METADATA,
+    ORIGIN_KIND_TRANSITION,
+    EvaluationStatus,
+    request_origin_kind,
+)
 from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.transition_evaluation import rows_for
 from saealib.identity import PopulationAttribute
@@ -606,6 +612,80 @@ def _failed(arrival: Any) -> bool:
     )
 
 
+def _issue_and_wait(
+    runtime: Any,
+    plan: Any,
+    candidates: Any,
+    *,
+    owner: Position,
+    hold: Any,
+    tickets: list[Any],
+    apply: Callable[[Any], None],
+) -> None:
+    """Issue one plan and apply the arrivals of its own ticket as they come.
+
+    The ticket is appended to *tickets* in issue order, also when the issue
+    raises after registering it.  The run's close condition is checked around
+    every non-blocking poll, so a stop request reaches the commit point while it
+    waits, and every arrival the ledger returns advances the consumed serial.
+    Only the arrivals of this ticket reach *apply*, which decides what a failed
+    one means and where the established values go; other tickets' arrivals stay
+    in the ledger's log for the next trial's replay.  The hold is released by the
+    caller.
+
+    Parameters
+    ----------
+    runtime : _Runtime
+        Run the commit point belongs to.
+    plan : EvaluationPlan
+        Physical requests to issue, already split.
+    candidates : object
+        Candidate population holding the rows' IDs and genomes.
+    owner : Position
+        Position the ticket belongs to; the ticket is issued for the run's
+        current step.
+    hold : _BudgetHold
+        Budget rows reserved for the plan.
+    tickets : list
+        Tickets this commit point issued, in issue order.
+    apply : callable
+        Called with each own arrival, in arrival order.
+
+    Raises
+    ------
+    BaseException
+        Whatever the ledger, the evaluator, the run's close condition, or
+        *apply* raises.
+    """
+    ledger = runtime.ledger
+    try:
+        ticket = ledger.issue(
+            plan,
+            candidates,
+            owner=owner,
+            step=runtime.step_index,
+            hold=hold,
+            terminal_on_failure=True,
+        )
+    except BaseException as error:
+        ticket = getattr(error, "ticket", None)
+        if ticket is not None:
+            tickets.append(ticket)
+        raise
+    tickets.append(ticket)
+    while not ticket.complete:
+        runtime._check_close()
+        arrivals = ledger.poll(wait=False)
+        runtime._check_close()
+        for arrival in arrivals:
+            runtime._consumed_serial = max(runtime._consumed_serial, arrival.serial)
+            if arrival.ticket is not ticket:
+                continue
+            apply(arrival)
+        if not arrivals:
+            time.sleep(0.001)
+
+
 def _evaluate_request(
     runtime: Any,
     position: Position,
@@ -666,38 +746,27 @@ def _evaluate_request(
     runtime._commit.hold = hold
     if not values:
         _copy_values(runtime, values)
-    try:
-        ticket = ledger.issue(
-            _split_request(runtime, remaining, request.metadata),
-            values["population"],
-            owner=position,
-            step=runtime.step_index,
-            hold=hold,
-            terminal_on_failure=True,
-        )
-    except BaseException as error:
-        ticket = getattr(error, "ticket", None)
-        if ticket is not None:
-            tickets.append(ticket)
-        raise
-    tickets.append(ticket)
-    while not ticket.complete:
-        runtime._check_close()
-        arrivals = ledger.poll(wait=False)
-        runtime._check_close()
-        failure = False
-        for arrival in arrivals:
-            runtime._consumed_serial = max(runtime._consumed_serial, arrival.serial)
-            if arrival.ticket is not ticket:
-                continue
-            _apply_arrival(values, arrival)
-            failure = _failed(arrival) or failure
-        if failure:
+
+    def apply(arrival: Any) -> None:
+        _apply_arrival(values, arrival)
+        if _failed(arrival):
             raise EvaluationFatalError(
                 "a transition evaluation request did not complete", ledger
             )
-        if not arrivals:
-            time.sleep(0.001)
+
+    metadata = {
+        **request.metadata,
+        ORIGIN_KIND_METADATA: ORIGIN_KIND_TRANSITION,
+    }
+    _issue_and_wait(
+        runtime,
+        _split_request(runtime, remaining, metadata),
+        values["population"],
+        owner=position,
+        hold=hold,
+        tickets=tickets,
+        apply=apply,
+    )
     outcome = _outcome(values["population"], remaining)
     ledger.release(hold)
     runtime._commit.hold = None
@@ -719,11 +788,14 @@ def _rebuild_values(runtime: Any, tickets: Iterable[Any]) -> dict[str, Any]:
     -------
     dict
         Population, archive, and Pareto archive carrying every confirmed row of
-        those arrivals.
+        those arrivals.  Arrivals of a row request the commit point evaluated
+        are left out: the rows never belong to the published collections.
     """
     values: dict[str, Any] = {}
     _copy_values(runtime, values)
     for ticket in tickets:
         for arrival in ticket.arrivals:
+            if request_origin_kind(arrival) == ORIGIN_KIND_APPENDED_ROWS:
+                continue
             _apply_arrival(values, arrival)
     return values

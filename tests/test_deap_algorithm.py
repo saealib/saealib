@@ -14,6 +14,7 @@ from _algorithm_boundary import ask as algorithm_ask  # noqa: E402
 from _algorithm_boundary import tell as algorithm_tell  # noqa: E402
 from deap import cma  # noqa: E402
 
+from saealib import Optimizer  # noqa: E402
 from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
 from saealib.comparators import SingleObjectiveComparator  # noqa: E402
 from saealib.context import OptimizationState  # noqa: E402
@@ -150,3 +151,58 @@ def test_missing_deap_has_install_command(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(builtins, "__import__", blocked)
     with pytest.raises(ImportError, match=r"pip install.*deap"):
         DeapGenerateUpdateAlgorithm(cast(Any, object()))
+
+
+def _constrained_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.array([np.sum(np.asarray(x) ** 2)]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+        constraints=[lambda x: float(np.sum(np.asarray(x))) - 0.5],
+    )
+
+
+def _multi_objective_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.asarray(x),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+
+
+@pytest.mark.parametrize(
+    "problem", [_constrained_problem(), _multi_objective_problem()]
+)
+def test_an_unsupported_deap_problem_is_refused_by_the_declaration(problem: Problem):
+    algo = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8)
+    )
+    with pytest.raises(ConfigurationError):
+        algo.get_required_attrs(problem)
+    assert algo._fitness_class is None
+
+
+def test_the_deap_fitness_type_is_created_on_the_ask_path():
+    problem = _problem()
+    algo = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8)
+    )
+    state = _state(algo, problem, 3)
+    assert algo._fitness_class is None
+    algorithm_ask(algo, state, _Provider())
+    assert algo._fitness_class is not None
+
+
+def test_an_unsupported_deap_problem_is_refused_at_run_initialization():
+    problem = _constrained_problem()
+    optimizer = Optimizer(problem, seed=1).set_algorithm(
+        DeapGenerateUpdateAlgorithm(cma.Strategy([0.0] * problem.dim, 1.0, lambda_=6))
+    )
+    with pytest.raises(ConfigurationError, match="unconstrained"):
+        optimizer.run()

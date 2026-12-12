@@ -3839,12 +3839,11 @@ class _OptimizerEnvironment:
         self._child_seed_owed = False
         self._active_memento = None
         if report and type(error) is ConfigurationError:
-            origin = {} if source is None else {"source": source}
             raise ReplacementRejectedError(
                 changes,
                 diagnostics,
                 version=self.active_version,
-                **origin,
+                source=source,
             ) from error
         raise error
 

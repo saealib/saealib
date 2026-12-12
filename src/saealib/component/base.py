@@ -9,15 +9,24 @@ name of the construction record described further down.
     Read-only facts that a run binds to the component through the store the run
     owns.  Reading them on a component that no run has bound raises
     :class:`~saealib.exceptions.ConfigurationError`.  Assigning or deleting them
-    is rejected, and so is declaring them in a component class.
+    is rejected, and so is declaring them in a component class.  While the run
+    reads a component's column declaration, reading either name raises the same
+    error: a declaration reads the configuration and receives the problem as its
+    argument.
+``pending``
+    The view that holds a change for the run's next commit point.  On a
+    component a run binds, ``component.pending.name = value`` and
+    ``del component.pending.name`` change or cancel that name; reading it
+    returns the held change or the current value.  On a component no run binds,
+    the view performs an ordinary attribute operation.
 ``seed``
     The explicit seed an author may set; the class default is ``None``.
 
 A write that reaches a bound component from outside the component's own role
-execution becomes an external write the run is told about, and the run decides
-whether to execute it at once or to hold it for a commit point.  Writes that
-bypass ``__setattr__`` and ``__delattr__``, such as writing into ``__dict__``
-directly, are not reported.
+execution is refused, and the message names the pending form: the change is made
+through the view, and the run applies it at the next commit point.  These hooks
+are bypassed by ``object.__setattr__`` and direct writes into ``__dict__``, and
+by work an overridden ``set_params`` does before ``super()``.
 
 The metaclass also records the arguments of a construction.  It snapshots the
 call against the signature of ``__init__`` before ``__init__`` runs, and keeps the
@@ -45,6 +54,7 @@ a write pays the lookups and nothing else outside a trial.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 from abc import ABCMeta
 from collections.abc import Callable
@@ -65,6 +75,7 @@ from saealib.component.config import (
     _record_construction,
     _snapshot_arguments,
 )
+from saealib.component.pending import _PendingView
 from saealib.component.roles import (
     _bind_component_base,
     _check_class_roles,
@@ -102,7 +113,30 @@ def _refuse_construction_declaration(message: str) -> NoReturn:
     )
 
 
+_DECLARING: Final[contextvars.ContextVar[Any]] = contextvars.ContextVar(
+    "saealib_component_declaration", default=None
+)
+
+
+@contextlib.contextmanager
+def _declaration_at(position: Any) -> Any:
+    """Declare the position whose column declaration is running."""
+    token = _DECLARING.set(position)
+    try:
+        yield
+    finally:
+        _DECLARING.reset(token)
+
+
 def _reserved_value(component: Component, name: str) -> Any:
+    position = _DECLARING.get()
+    if position is not None:
+        raise ConfigurationError(
+            f"{type(component).__name__} reads {name!r} while it declares its "
+            f"columns at {position}; a declaration reads the configuration and "
+            "receives the problem as its argument, so use that argument",
+            code="declaration_reads_bound_name",
+        )
     binding = _binding_of(component)
     if binding is None:
         raise ConfigurationError(
@@ -129,9 +163,27 @@ def _reserved_property(name: str, doc: str) -> property:
     return property(get, set_, delete, doc=doc)
 
 
+def _pending_property() -> property:
+    """Build the read-only property of the pending view."""
+
+    def get(component: Component) -> Any:
+        return _PendingView(component)
+
+    def set_(component: Component, value: Any) -> NoReturn:
+        _refuse_reserved("assign", component, "pending")
+
+    def delete(component: Component) -> NoReturn:
+        _refuse_reserved("delete", component, "pending")
+
+    return property(
+        get, set_, delete, doc="View of the changes held for the next commit point."
+    )
+
+
 _RESERVED_DESCRIPTORS: Final = {
     "problem": _reserved_property("problem", "Problem the run evaluates."),
     "rng": _reserved_property("rng", "Random stream the run bound to this component."),
+    "pending": _pending_property(),
 }
 _RESERVED_NAMES: Final = frozenset(_RESERVED_DESCRIPTORS)
 
@@ -335,6 +387,7 @@ class Component(metaclass=ComponentMeta):
     problem: Any = _RESERVED_DESCRIPTORS["problem"]
 
     seed: Any = None
+    pending: Any = _RESERVED_DESCRIPTORS["pending"]
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _RESERVED_NAMES:

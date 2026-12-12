@@ -463,8 +463,8 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
         record = runtime.plans[0].ticket.requests[0]
         assert record.closing_reason is None
         assert record.ticket.state is _TicketState.SUSPENDED
-        node.n = 0
-        node.plan_factory = _empty_plan
+        node.pending.n = 0
+        node.pending.plan_factory = _empty_plan
         node.fail_apply_on.clear()
         assert runtime.step() is StepStatus.FINISHED
         assert record.closing_reason is not None

@@ -26,6 +26,7 @@ from saealib.component.roles import roles_of
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
+    ReplacementRejectedError,
     TrialRollbackError,
     ValidationError,
 )
@@ -269,10 +270,10 @@ class Strategy(OptimizationStrategy):
         attempt = self.attempts.count(progress.step)
         call = len(self.attempts)
         if self.write_target:
-            self.target.value = 1
-            self.target.value = 2
+            self.target.pending.value = 1
+            self.target.pending.value = 2
             assert self.other is not None
-            self.other.value = 3
+            self.other.pending.value = 3
         if call in self.fail_on_call:
             self.marker = progress.step
             self.rng.normal(size=3)
@@ -591,7 +592,7 @@ def test_a_step_publishes_once_and_advances() -> None:
         assert runtime.step_index == 2
         assert runtime.decision_count == 1
         assert len(runtime.published.population) == 8
-        assert not runtime.held_writes
+        assert not runtime._records
     finally:
         runtime.close()
 
@@ -811,28 +812,28 @@ def test_an_unsettled_trial_waits_and_the_next_call_continues_it() -> None:
         runtime.close()
 
 
-def test_waiting_holds_external_writes_for_the_next_commit_point() -> None:
+def test_a_pending_write_waits_until_the_open_trial_finishes() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.delays[1] = 3
     node = Strategy()
     runtime = _make(node, evaluator)
     try:
         assert runtime.step() is StepStatus.WAITING
-        node.marker = 7
+        node.pending.marker = 7
         assert node.marker == 0
-        assert len(runtime.held_writes) == 1
+        assert len(runtime._records.take()) == 1
         status = runtime.step()
         for _ in range(20):
             if status is not StepStatus.WAITING:
                 break
             assert node.marker == 0
-            assert len(runtime.held_writes) == 1
+            assert len(runtime._records.take()) == 1
             status = runtime.step()
         assert status is StepStatus.ADVANCED
         assert node.marker == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert node.marker == 7
-        assert not runtime.held_writes
+        assert not runtime._records
     finally:
         runtime.close()
 
@@ -868,7 +869,7 @@ def test_a_child_failure_rolls_back_the_trial() -> None:
     try:
         before = _roles(runtime)
         streams = runtime.streams.export_state()
-        child.refuse = True
+        child.pending.refuse = True
         with pytest.raises(RuntimeError, match="the child refused"):
             runtime.step()
         assert runtime.step_index == 0
@@ -879,7 +880,7 @@ def test_a_child_failure_rolls_back_the_trial() -> None:
         assert child_records[-1][2] == "failed"
         assert len(_roles(runtime)) > len(before)
         assert child.calls == 0
-        child.refuse = False
+        child.pending.refuse = False
         assert runtime.step() is StepStatus.ADVANCED
         assert child.calls == 1
     finally:
@@ -914,7 +915,7 @@ def test_a_duplicate_candidate_id_rolls_back_the_trial() -> None:
         assert runtime.streams.export_state() == streams
         assert runtime.ledger.charged == 0
         assert runtime.open_step is None
-        node.refuse = False
+        node.pending.refuse = False
         assert runtime.step() is StepStatus.ADVANCED
     finally:
         runtime.close()
@@ -1268,10 +1269,10 @@ def test_a_retry_after_a_child_failure_publishes_the_uninterrupted_values() -> N
     runtime = _make(node, seed=43)
     child = node.children[0]
     try:
-        child.refuse = True
+        child.pending.refuse = True
         with pytest.raises(RuntimeError, match="the child refused"):
             runtime.step()
-        child.refuse = False
+        child.pending.refuse = False
         _run(runtime, 3)
         assert _published(runtime) == expected
     finally:
@@ -1707,18 +1708,23 @@ def test_a_retry_reuses_the_split_of_its_first_attempt() -> None:
 # ---------------------------------------------------------- external writes
 
 
-def test_an_external_write_applies_at_once_when_no_trial_is_open() -> None:
+def test_an_external_write_between_steps_is_refused_and_names_pending() -> None:
     node = Strategy()
     runtime = _make(node)
     try:
-        node.target.value = 4
-        assert node.target.value == 4
-        assert node.target.log == [4]
+        with pytest.raises(ConfigurationError, match="pending"):
+            node.target.value = 4
+        assert node.target.value == 0
+        assert node.target.log == []
+        node.target.pending.value = 4
+        assert node.target.value == 0
+        assert runtime.step() is StepStatus.ADVANCED
+        assert (node.target.value, node.target.log) == (4, [4])
     finally:
         runtime.close()
 
 
-def test_held_writes_apply_once_per_component_and_name_at_the_commit() -> None:
+def test_pending_writes_apply_once_per_component_and_name_at_the_commit() -> None:
     first = Recorder()
     second = Recorder()
     node = Strategy(target=first)
@@ -1729,21 +1735,21 @@ def test_held_writes_apply_once_per_component_and_name_at_the_commit() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert first.log == []
         assert second.log == []
-        assert len(runtime.held_writes) == 3
+        assert len(runtime._records.take()) == 2
         assert runtime.step() is StepStatus.ADVANCED
         assert first.log == [2]
         assert second.log == [3]
-        assert len(runtime.held_writes) == 3
-        node.write_target = False
+        assert len(runtime._records.take()) == 2
+        node.pending.write_target = False
         assert runtime.step() is StepStatus.ADVANCED
         assert first.log == [2, 2]
         assert second.log == [3, 3]
-        assert not runtime.held_writes
+        assert not runtime._records
     finally:
         runtime.close()
 
 
-def test_held_writes_survive_a_rollback() -> None:
+def test_pending_writes_survive_a_trial_failure() -> None:
     first = Recorder()
     second = Recorder()
     node = Strategy(target=first)
@@ -1755,16 +1761,16 @@ def test_held_writes_survive_a_rollback() -> None:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         assert first.log == []
-        assert len(runtime.held_writes) == 3
+        assert len(runtime._records.take()) == 2
         assert runtime.step() is StepStatus.ADVANCED
         assert first.log == [2]
         assert second.log == [3]
-        assert len(runtime.held_writes) == 3
-        node.write_target = False
+        assert len(runtime._records.take()) == 2
+        node.pending.write_target = False
         assert runtime.step() is StepStatus.ADVANCED
         assert first.log == [2, 2]
         assert second.log == [3, 3]
-        assert not runtime.held_writes
+        assert not runtime._records
     finally:
         runtime.close()
 
@@ -1874,7 +1880,7 @@ def test_charges_are_equal_in_both_failure_modes() -> None:
     assert charges[0] == charges[1]
 
 
-def test_a_failing_commit_point_drops_every_pending_write_and_runs_no_trial() -> None:
+def test_a_failing_value_change_stops_and_keeps_the_records() -> None:
     first = Recorder(refuse=1)
     second = Recorder()
     node = Strategy(target=first)
@@ -1884,15 +1890,17 @@ def test_a_failing_commit_point_drops_every_pending_write_and_runs_no_trial() ->
     try:
         assert runtime.step() is StepStatus.ADVANCED
         calls = len(node.calls)
-        with pytest.raises(RuntimeError, match="refused"):
+        with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
+        assert isinstance(raised.value.__cause__, RuntimeError)
+        assert raised.value.recoverable is False
+        assert runtime.fatal
         assert len(node.calls) == calls
         assert runtime.step_index == 1
-        assert (first.value, second.value) == (0, 0)
-        assert not runtime.held_writes
-        node.write_target = False
-        assert runtime.step() is StepStatus.ADVANCED
-        assert (first.value, second.value) == (0, 0)
+        assert (first.value, second.value) == (0, 3)
+        assert runtime._records
+        with pytest.raises(ReplacementRejectedError):
+            runtime.step()
     finally:
         runtime.close()
 
@@ -2076,7 +2084,7 @@ def test_a_role_restores_a_deleted_attribute() -> None:
         assert node.removable == "stored"
         assert node.amount == 1
         assert node.count == 0
-        node.refuse = False
+        node.pending.refuse = False
         assert runtime.step() is StepStatus.ADVANCED
     finally:
         runtime.close()
@@ -2248,7 +2256,7 @@ def test_a_handler_failure_during_a_delivery_rolls_back_the_trial() -> None:
     def handler(event: Any) -> None:
         if event.method == "apply_results" and event.phase == "after" and not fired:
             fired.append(event.phase)
-            node.marker = 3
+            node.pending.marker = 3
             raise error
 
     runtime.hooks.subscribe(handler, role="optimization")
@@ -2446,9 +2454,9 @@ def test_closing_a_running_trial_rolls_it_back_and_rejects_later_calls() -> None
     node = Strategy()
     runtime = _make(node, evaluator)
     assert runtime.step() is StepStatus.WAITING
-    node.marker = 4
+    node.pending.marker = 4
     assert node.marker == 0
-    assert len(runtime.held_writes) == 1
+    assert len(runtime._records.take()) == 1
     runtime.close()
     assert runtime.closed
     assert node.marker == 0
@@ -3072,7 +3080,7 @@ class CrossWriter(Strategy):
     @amount.setter
     def amount(self, value: int) -> None:
         self._amount = value
-        self.target.value = value
+        self.target.pending.value = value
 
     def initial_proposal(self, population, archive, *, progress, limit):
         self.amount = 9
@@ -3084,7 +3092,7 @@ class CrossWriter(Strategy):
         return proposal
 
 
-def test_a_restore_setter_writes_through_the_external_write_handler() -> None:
+def test_a_restore_setter_holds_the_pending_change() -> None:
     node = CrossWriter()
     runtime = _make(node)
     try:
@@ -3092,11 +3100,11 @@ def test_a_restore_setter_writes_through_the_external_write_handler() -> None:
             runtime.step()
         assert node.amount == 1
         assert node.target.value == 0
-        assert [write.value for write in runtime.held_writes] == [9, 1]
-        node.refuse = False
+        assert [record.value for record in runtime._records.take()] == [1]
+        node.pending.refuse = False
         assert runtime.step() is StepStatus.ADVANCED
         assert node.target.value == 1
-        assert [write.value for write in runtime.held_writes] == [9]
+        assert [record.value for record in runtime._records.take()] == [9]
     finally:
         runtime.close()
 
@@ -3281,9 +3289,9 @@ def test_close_rolls_back_the_open_trial() -> None:
         assert node.amount == 9
         assert node.count == 1
         assert runtime.allocator.next_value > 0
-        node.marker = 7
+        node.pending.marker = 7
         assert node.marker == 0
-        assert len(runtime.held_writes) == 1
+        assert len(runtime._records.take()) == 1
         runtime.close()
         assert node.amount == 1
         assert node.count == 0
@@ -3652,8 +3660,8 @@ def test_an_empty_proposal_with_released_records_finishes() -> None:
     try:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
-        node.n = 0
-        node.plan_factory = lambda strategy, offspring: EvaluationPlan()
+        node.pending.n = 0
+        node.pending.plan_factory = lambda strategy, offspring: EvaluationPlan()
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.finish_reason == "empty_proposal"
         assert len(runtime.orphan_ids(0)) == 1
@@ -3876,7 +3884,7 @@ class ClosingNode(Strategy):
 def _closing_runtime(role: str) -> tuple[ClosingNode, _Runtime]:
     node = ClosingNode(role=role)
     runtime = _make(node)
-    node.runtime = runtime
+    vars(node)["runtime"] = runtime
     return node, runtime
 
 
@@ -3942,10 +3950,10 @@ def test_closing_from_the_commit_point_stops_the_remaining_writes() -> None:
     node.other = Recorder()
     node.write_target = True
     runtime = _make(node)
-    target.runtime = runtime
+    vars(target)["runtime"] = runtime
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert len(runtime.held_writes) == 3
+        assert len(runtime._records.take()) == 2
         with pytest.raises(ConfigurationError) as raised:
             runtime.step()
         assert raised.value.code == "runtime_closed"
@@ -6299,7 +6307,7 @@ def _facts(observation: Any) -> dict[str, Any]:
 def test_a_failed_trial_repeats_the_values_of_an_uninterrupted_run() -> None:
     def run(with_retry: bool) -> list[dict[str, Any]]:
         node = Strategy(n=3, generations=3, children=2)
-        node.generator = ArrayHolder()
+        node.pending.generator = ArrayHolder()
         error = RuntimeError("the node refused")
         if with_retry:
             node.fail_apply_on[2] = error
@@ -6542,8 +6550,8 @@ def test_a_failing_build_cancels_nothing_on_a_closing_publication(
         with pytest.raises(RuntimeError):
             runtime.step()
         assert runtime.step_index == 0
-        node.n = 0
-        node.plan_factory = lambda strategy, offspring: EvaluationPlan()
+        node.pending.n = 0
+        node.pending.plan_factory = lambda strategy, offspring: EvaluationPlan()
         monkeypatch.setattr(driver_module, "OptimizationState", failing)
         with pytest.raises(RuntimeError, match="observation build failed"):
             runtime.step()
@@ -6647,8 +6655,8 @@ def test_an_empty_proposal_counts_the_generations_it_reports() -> None:
     finally:
         runtime.close()
     node = EmptyAtStep(n=2, generations=0)
-    node.empty_at = 1
-    node.empty_generations = 0
+    node.pending.empty_at = 1
+    node.pending.empty_generations = 0
     runtime = _make(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -6708,16 +6716,16 @@ def test_a_budget_retry_after_a_failed_build_still_releases_the_record(
         assert ticket is not None
         assert entry.orphan is False
         assert ticket.closed is False
-        node.n = 0
-        node.plan_factory = lambda strategy, offspring: EvaluationPlan()
+        node.pending.n = 0
+        node.pending.plan_factory = lambda strategy, offspring: EvaluationPlan()
         monkeypatch.setattr(driver_module, "OptimizationState", failing)
         with pytest.raises(RuntimeError, match="observation build failed"):
             runtime.step()
         assert entry.orphan is False
         assert ticket.closed is False
         assert runtime.step_index == 0
-        node.n = 2
-        node.plan_factory = None
+        node.pending.n = 2
+        node.pending.plan_factory = None
         monkeypatch.setattr(driver_module, "OptimizationState", real)
         status = runtime.step()
         for _ in range(5):
@@ -7014,5 +7022,49 @@ def test_a_collect_interrupt_is_classified_before_its_ticket(
         assert runtime.step_index == 1
         assert node.attempts == [0]
         assert runtime.ledger.charged == 2
+    finally:
+        runtime.close()
+
+
+def test_a_step_from_a_logged_rollback_setter_is_refused() -> None:
+    from test_commit import Malformed
+
+    from saealib.exceptions import EvaluationProtocolError
+
+    class Writing(Drawer):
+        """Write its own property from its role, and call step() when restored."""
+
+        def __init__(self) -> None:
+            self._value = 0
+            self.holder: list[Any] = []
+
+        @property
+        def value(self) -> int:
+            return self._value
+
+        @value.setter
+        def value(self, value: int) -> None:
+            self._value = int(value)
+            if self.holder:
+                self.holder[0].step()
+
+        def fill(self, candidates: Population) -> None:
+            self.value = 7
+            super().fill(candidates)
+
+    writer = Writing()
+    node = Strategy()
+    node.generator = writer
+    runtime = _Runtime(ScriptedOptimizer(node), _problem(), Malformed(), seed=11)
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        writer.holder.append(runtime)
+        with pytest.raises(EvaluationProtocolError):
+            runtime.ledger.poll(wait=False)
+        with pytest.raises(TrialRollbackError) as raised:
+            runtime.step()
+        cause = raised.value.__cause__
+        assert isinstance(cause, ConfigurationError)
+        assert cause.code == "runtime_reentered"
     finally:
         runtime.close()

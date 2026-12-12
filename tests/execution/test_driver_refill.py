@@ -686,7 +686,7 @@ def test_a_delivery_failure_restores_every_outstanding_plan_and_its_rows() -> No
         before = snapshot()
         before_rows = _published(runtime)
         error = RuntimeError("the delivery refused")
-        node.fail_on_apply = {2: error}
+        node.pending.fail_on_apply = {2: error}
         with pytest.raises(RuntimeError) as raised:
             for _ in range(10):
                 runtime.step()
@@ -695,7 +695,7 @@ def test_a_delivery_failure_restores_every_outstanding_plan_and_its_rows() -> No
         assert snapshot() == before
         assert _published(runtime) == before_rows
         assert runtime.ledger.rewind()
-        node.fail_on_apply = {}
+        node.pending.fail_on_apply = {}
         _to_step(runtime, 4)
         assert _published(runtime) == expected
         assert [(entry["plan"], entry["final"]) for entry in node.applied] == (
@@ -1051,13 +1051,13 @@ def test_a_retry_adopts_the_continuation_request_without_resubmitting() -> None:
     runtime = _make(node, evaluator, seed=41)
     try:
         error = RuntimeError("the delivery refused")
-        node.fail_on_apply = {2: error}
+        node.pending.fail_on_apply = {2: error}
         with pytest.raises(RuntimeError) as raised:
             for _ in range(10):
                 runtime.step()
         assert raised.value is error
         assert len(evaluator.submitted) == 3
-        node.fail_on_apply = {}
+        node.pending.fail_on_apply = {}
         _to_step(runtime, 2)
         assert len(evaluator.submitted) == 3
         _, highs = _promotions(evaluator)
@@ -1736,7 +1736,7 @@ class _OneShot(Node):
 
 def _replay_twice(shots: dict[int, BaseException]) -> tuple[dict[str, Any], list[Any]]:
     node = _OneShot(n=3, completion="partial_allowed")
-    node.shots = dict(shots)
+    node.pending.shots = dict(shots)
     evaluator = PollEvaluator(delay=0)
     evaluator.default_script = ["partial", "silent", "complete"]
     runtime = _make(node, evaluator, seed=5)
@@ -1795,7 +1795,7 @@ class _Gate(Node):
 
 def _gate_run(holds: dict[int, int], stop_step: int, raise_plan: int | None = None):
     node = _Gate()
-    node.raise_plan = raise_plan
+    node.pending.raise_plan = raise_plan
     evaluator = PollEvaluator(delay=0)
     for request_id, polls in holds.items():
         evaluator.hold[request_id] = polls
@@ -2050,7 +2050,7 @@ def test_a_refill_declaration_without_a_pending_limit_waits_like_one_trial() -> 
     node = Node(n=1)
     runtime = _make(node, PollEvaluator(delay=2))
     try:
-        assert not runtime.refill
+        assert not runtime._refilling_run
         _step_until(runtime, StepStatus.ADVANCED)
         assert runtime.step_index == 1
         assert runtime.step() is StepStatus.WAITING
@@ -2064,7 +2064,7 @@ def test_a_refill_declaration_without_a_pending_limit_waits_like_one_trial() -> 
         runtime.close()
 
 
-def test_an_external_write_waits_for_the_next_trial_after_a_refill_wait() -> None:
+def test_a_pending_write_waits_for_the_next_trial_after_a_refill_wait() -> None:
     node = Node(n=1)
     runtime = _make(node, PollEvaluator(delay=2), max_pending=1)
     try:
@@ -2072,8 +2072,8 @@ def test_an_external_write_waits_for_the_next_trial_after_a_refill_wait() -> Non
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
         assert runtime.open_step is not None
-        node.recorder.value = 7
-        assert runtime.held_writes
+        node.recorder.pending.value = 7
+        assert runtime._records
         assert node.recorder.value == 0
         for _ in range(20):
             if runtime.open_step is None:
@@ -2240,13 +2240,13 @@ def test_a_rollback_restores_the_undelivered_arrivals_of_a_plan() -> None:
             runtime.step()
         assert plan.arrivals
         error = RuntimeError("the delivery refused")
-        node.fail_on_apply = {len(node.applied) + 1: error}
+        node.pending.fail_on_apply = {len(node.applied) + 1: error}
         with pytest.raises(RuntimeError) as raised:
             for _ in range(20):
                 runtime.step()
         assert raised.value is error
         assert plan.arrivals
-        node.fail_on_apply = {}
+        node.pending.fail_on_apply = {}
         for _ in range(30):
             if [entry for entry in node.applied if entry["plan"] == 1]:
                 break
@@ -2267,13 +2267,13 @@ def test_a_rollback_restores_the_fold_of_a_repeated_plan() -> None:
         assert plan.replicate
         error = RuntimeError("the delivery refused")
         archived = _rows(runtime.published.archive)["id"]
-        node.fail_on_apply = {2: error}
+        node.pending.fail_on_apply = {2: error}
         with pytest.raises(RuntimeError) as raised:
             for _ in range(20):
                 runtime.step()
         assert raised.value is error
         assert _rows(runtime.published.archive)["id"] == archived
-        node.fail_on_apply = {}
+        node.pending.fail_on_apply = {}
         for _ in range(30):
             if [entry for entry in node.applied if entry["plan"] == 1]:
                 break

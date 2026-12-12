@@ -96,8 +96,9 @@ def _bind_tree(
     positions: Iterable[Position] | None = None,
     on_external_write: Callable[[_ExternalWrite], None] | None = None,
     notify_previous: bool = True,
-    on_set_params: Callable[[Component, Mapping[str, Any]], bool] | None = None,
+    on_set_params: Callable[[Component, Mapping[str, Any]], None] | None = None,
     on_set_params_check: Callable[[], None] | None = None,
+    on_pending: object | None = None,
 ) -> None:
     """Bind components of ``tree`` to the stream of their absolute position.
 
@@ -130,6 +131,9 @@ def _bind_tree(
     on_set_params_check : callable, optional
         Check hook of ``Component.set_params``, as accepted by
         `_BindingStore.bind`.
+    on_pending : object, optional
+        Holder the ``pending`` view of a bound component asks for the run's
+        held records, as accepted by `_BindingStore.bind`.
 
     Raises
     ------
@@ -182,6 +186,7 @@ def _bind_tree(
                 notify_previous=notify_previous,
                 on_set_params=on_set_params,
                 on_set_params_check=on_set_params_check,
+                pending=on_pending,
             )
     finally:
         if collecting:

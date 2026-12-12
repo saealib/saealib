@@ -202,26 +202,32 @@ class PostSurrogateFitEvent(Event):
 
 @dataclass(frozen=True, kw_only=True)
 class ConfigurationChange:
-    """One binding slot a published configuration replaced.
+    """One place a published configuration replaced.
 
     Attributes
     ----------
     slot : str
-        Binding slot whose component changed.
+        Binding slot whose component changed, or the text form of ``position``.
     previous : object or None
-        Component the slot held in the previously published version.
+        Component the slot held in the previously published version, or the
+        value a place record replaced when it was applied.
     current : object or None
-        Component the slot holds in the published version.
+        Component the slot holds in the published version, or the value a place
+        record wrote.
     source : str or None
         Where the write came from, using the optimizer's origin vocabulary
         (for example ``"setter"`` or ``"direct assignment"``), or ``None``
         when no origin was recorded.
+    position : Position or None
+        Typed absolute position a place record replaced; ``None`` for a binding
+        slot of a structured publication.
     """
 
     slot: str
     previous: object | None
     current: object | None
     source: str | None = None
+    position: Any = None
 
 
 @dataclass

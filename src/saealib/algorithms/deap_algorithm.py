@@ -92,7 +92,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             assumptions=AssumptionSet({"state.checkpointable": False}),
         )
 
-    def _ensure_setup(self, problem: Problem) -> None:
+    def _check_problem(self, problem: Problem) -> None:
         if problem.n_constraints:
             raise ConfigurationError(
                 "DeapGenerateUpdateAlgorithm supports unconstrained problems only"
@@ -101,6 +101,9 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             raise ConfigurationError(
                 "DeapGenerateUpdateAlgorithm supports single-objective problems only"
             )
+
+    def _ensure_setup(self, problem: Problem) -> None:
+        self._check_problem(problem)
         if self._fitness_class is None:
             from deap import base
 
@@ -117,8 +120,13 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         return individual
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Return the ask-order tracking attribute required by the adapter."""
-        self._ensure_setup(problem)
+        """Return the ask-order tracking attribute required by the adapter.
+
+        The declaration checks that the problem is unconstrained and
+        single-objective; the fitness and individual types are created when the
+        algorithm first asks for candidates.
+        """
+        self._check_problem(problem)
         return [PopulationAttribute("deap_idx", np.int64, (), default=-1)]
 
     def _replacement_transition(self) -> Any:

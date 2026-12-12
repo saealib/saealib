@@ -87,12 +87,14 @@ class RejectedChange:
 
 
 class ReplacementRejectedError(ConfigurationError):
-    """A commit point refused a replacement and restored the published one.
+    """A commit point refused a replacement.
 
-    The optimizer holds the configuration it last published, and the binding
-    version and configuration counter keep the values they had when that
-    configuration was published, so a resumed run publishes nothing for the
-    rejected change.
+    When ``recoverable`` is true the commit point restored the published
+    configuration, and the binding version and configuration counter keep the
+    values they had when that configuration was published, so a resumed run
+    publishes nothing for the rejected change.  A false value means the change
+    was already part of the configuration when it was refused; the run keeps the
+    written values and stops.
 
     Attributes
     ----------
@@ -112,6 +114,11 @@ class ReplacementRejectedError(ConfigurationError):
         The controller that produced the rejected command, as its registration
         index and class name, or ``None`` when the change came from a setter or
         a direct assignment.
+    recoverable : bool
+        Whether the run is still usable.  ``True`` (the default) means the
+        refusal came before the change and the published configuration is in
+        effect; ``False`` means it came after the change and the run has
+        stopped.
     """
 
     def __init__(
@@ -121,11 +128,13 @@ class ReplacementRejectedError(ConfigurationError):
         *,
         version: int,
         source: str | None = None,
+        recoverable: bool = True,
     ) -> None:
         collected = tuple(diagnostics)
         self.changes = tuple(changes)
         self.version = version
         self.source = source
+        self.recoverable = recoverable
         message = "Component replacement rejected at the commit point"
         if source is not None:
             message += f" (requested by {source})"

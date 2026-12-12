@@ -27,7 +27,11 @@ from saealib.exceptions import (
     ReplacementRejectedError,
     ValidationError,
 )
-from saealib.execution.commit import SetParameter, _AppendEvaluatedRows
+from saealib.execution.commit import (
+    ReplaceComponent,
+    SetParameter,
+    _AppendEvaluatedRows,
+)
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     Initializer,
@@ -259,6 +263,7 @@ def _make(
     *,
     evaluator: Any = None,
     hard_max_fe: int | None = None,
+    on_rejection: str = "continue",
 ) -> _Runtime:
     return _Runtime(
         ScriptedOptimizer(Node()),
@@ -266,6 +271,7 @@ def _make(
         SerialEvaluator() if evaluator is None else evaluator,
         seed=11,
         hard_max_fe=hard_max_fe,
+        on_rejection=on_rejection,
     )
 
 
@@ -608,21 +614,25 @@ def test_a_trial_interrupted_while_recording_the_rows_rolls_it_back() -> None:
 
 
 def test_a_refused_commit_point_keeps_the_collections_and_the_allocator() -> None:
-    runtime = _make()
+    runtime = _make(on_rejection="stop")
+    node = runtime.root.strategy
     try:
         assert runtime.step() is StepStatus.ADVANCED
         published = runtime.published
         allocated = runtime.allocator.next_value
         archived = _values(runtime.published.archive, "f")
         runtime.request(_command())
-        runtime.request(SetParameter("nowhere", "scale", 2.0))
-        with pytest.raises(ReplacementRejectedError):
+        runtime.request(ReplaceComponent("strategy.generator", node.first))
+        with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
+        assert raised.value.recoverable is True
         assert runtime.published is published
         assert runtime.allocator.next_value == allocated
-        assert not runtime._pending
+        assert runtime._records
         assert len(runtime._rows) == 1
         assert _count_values(_values(runtime.published.archive, "f"), [-999.0]) == 0
+        del node.pending.generator
+        assert not runtime._records
         assert runtime.step() is StepStatus.ADVANCED
         assert _count_values(_values(runtime.published.archive, "f"), [-999.0]) == 1
         assert archived[0] in _values(runtime.published.archive, "f")
@@ -631,7 +641,7 @@ def test_a_refused_commit_point_keeps_the_collections_and_the_allocator() -> Non
         runtime.close()
 
 
-def test_a_trial_rejected_after_a_charged_failure_keeps_the_queued_rows() -> None:
+def test_a_held_place_record_does_not_block_the_queued_rows_of_a_retry() -> None:
     evaluator = Recording()
     node = FailOnce()
     runtime = _Runtime(
@@ -648,13 +658,13 @@ def test_a_trial_rejected_after_a_charged_failure_keeps_the_queued_rows() -> Non
             runtime.step()
         submitted = deepcopy(evaluator.submitted)
         runtime.request(_command())
-        runtime.request(SetParameter("nowhere", "scale", 2.0))
-        with pytest.raises(ReplacementRejectedError):
-            runtime.step()
-        assert len(runtime._rows) == 1
+        runtime.request(ReplaceComponent("strategy.generator", node.first))
         assert runtime.step() is StepStatus.ADVANCED
         assert evaluator.submitted == submitted
-        assert _count_values(_values(runtime.observation.archive, "f"), [-999.0]) == 0
+        assert runtime._records
+        assert len(runtime._rows) == 1
+        del node.pending.generator
+        assert not runtime._records
         assert runtime.step() is StepStatus.ADVANCED
         assert _count_values(_values(runtime.observation.archive, "f"), [-999.0]) == 1
     finally:
@@ -1074,8 +1084,10 @@ def test_a_command_that_is_not_a_request_keeps_the_base_message() -> None:
     try:
         with pytest.raises(ValidationError) as raised:
             runtime.request(4)
-        assert str(raised.value) == "a run accepts SetParameter requests, not int"
-        assert not runtime._pending
+        assert str(raised.value) == (
+            "a run accepts SetParameter and ReplaceComponent requests, not int"
+        )
+        assert not runtime._records
     finally:
         runtime.close()
 
@@ -1090,7 +1102,7 @@ def test_a_row_request_is_refused_on_a_closed_and_on_a_fatal_run() -> None:
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(_command())
         assert raised.value.code == "runtime_closed"
-        assert not runtime._pending
+        assert not runtime._records
     finally:
         runtime.close()
     fatal = _make(evaluator=Malformed())
@@ -1100,7 +1112,7 @@ def test_a_row_request_is_refused_on_a_closed_and_on_a_fatal_run() -> None:
             fatal.ledger.poll(wait=False)
         with pytest.raises(EvaluationFatalError):
             fatal.request(_command())
-        assert not fatal._pending
+        assert not fatal._records
         assert not fatal._rows
     finally:
         fatal.close()
@@ -1190,7 +1202,7 @@ def test_a_misshaped_row_request_is_refused_when_it_is_made(
         command = _AppendEvaluatedRows(**build(runtime.problem))
         with pytest.raises(ValidationError, match=match):
             runtime.request(command)
-        assert not runtime._pending
+        assert not runtime._records
         assert runtime._rows == queued
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.allocator.next_value > allocated
@@ -1231,7 +1243,7 @@ def test_a_constrained_problem_needs_its_constraint_values(
         queued = list(runtime._rows)
         with pytest.raises(ValidationError, match=match):
             runtime.request(_AppendEvaluatedRows(**values))
-        assert not runtime._pending
+        assert not runtime._records
         assert runtime._rows == queued
     finally:
         runtime.close()
@@ -1269,7 +1281,7 @@ def test_a_permutation_batch_of_the_wrong_shape_is_refused() -> None:
             runtime.request(
                 _AppendEvaluatedRows(batch, np.full((len(batch), 1), -999.0))
             )
-        assert not runtime._pending
+        assert not runtime._records
         assert runtime._rows == queued
         assert runtime.allocator.next_value == 0
     finally:

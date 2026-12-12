@@ -725,20 +725,6 @@ for _stream_name, _stream_description, _stream_resolution in (
         "position, and keep requesting the same seed otherwise.",
     ),
     (
-        "random_streams_stage_closed",
-        "A finished replacement attempt was used again.",
-        "Finish a replacement attempt once and create a new one for the next "
-        "replacement.",
-    ),
-    (
-        "random_streams_stage_open",
-        "A replacement attempt is open, so another attempt cannot start, "
-        "stream state cannot be exported, and a new unaffected stream cannot "
-        "be created.",
-        "Commit or discard the replacement attempt before exporting stream "
-        "state or creating a stream that the attempt does not re-key.",
-    ),
-    (
         "random_streams_state_mismatch",
         "An exported stream entry cannot be read as stream state.",
         "Resume from a stream state written by this library version.",
@@ -764,5 +750,61 @@ for _stream_name, _stream_description, _stream_resolution in (
             description=_stream_description,
             severity=Severity.ERROR,
             resolution=_stream_resolution,
+        ),
+    )
+
+for _runtime_name, _runtime_description in (
+    (
+        "component_placement_changed",
+        "A place change does not fit the component tree, or the placement "
+        "changed while the commit point applied its records.",
+    ),
+    (
+        "column_declaration_failed",
+        "A staged column change is refused, or a column declaration conflicts "
+        "with the published column.",
+    ),
+    (
+        "root_facts_changed",
+        "The completion or refill facts of the root are invalid, or change "
+        "while work is in flight.",
+    ),
+    (
+        "parameter_change_refused",
+        "A parameter change failed without a positioned diagnostic of its own.",
+    ),
+    (
+        "parameter_target_unplaced",
+        "A parameter change names a component that the run's tree does not place.",
+    ),
+    (
+        "parameter_target_unbound",
+        "A parameter change names a component that no run binds.",
+    ),
+    (
+        "parameter_change_structural",
+        "A parameter change would replace a component held at the name instead "
+        "of setting a value.",
+    ),
+    (
+        "commit_point_no_write",
+        "A change was attempted while a commit point applied its own records.",
+    ),
+    (
+        "component_write_needs_pending",
+        "A bound component was written outside its pending view.",
+    ),
+    ("runtime_closed", "A call was made on a run that is closed."),
+    (
+        "runtime_reentered",
+        "A call-out of a guarded run region tried to start another guarded region.",
+    ),
+):
+    DIAGNOSTIC_CODES.register(
+        _runtime_name,
+        DiagnosticCodeDescriptor(
+            name=_runtime_name,
+            description=_runtime_description,
+            severity=Severity.ERROR,
         ),
     )

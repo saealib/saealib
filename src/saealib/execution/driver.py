@@ -247,7 +247,8 @@ class _Runtime:
         delivered rows in the step's archives under fresh candidate IDs, and
         never delivers them to the population or to ``apply_results``.
     trace : bool, optional
-        Whether the role boundary keeps a trace of every call.
+        Whether the role boundary keeps a trace of every call.  The trace is
+        append-only: a rolled-back trial leaves the records it wrote in place.
     callbacks : CallbackManager, optional
         Manager that receives the run's events; a fresh one when omitted.
 

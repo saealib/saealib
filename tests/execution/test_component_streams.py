@@ -317,30 +317,6 @@ def test_a_failed_binding_keeps_the_bindings_and_writes_of_the_same_store() -> N
     assert root.first.label == "changed"
 
 
-def test_binding_through_an_open_attempt_uses_the_provisional_generator() -> None:
-    root = Pair()
-    store = _store()
-    streams = _RandomStreams(seed=31)
-    _bind_tree(store, build_tree(root), streams, object())
-
-    second = Position().child_attribute("second")
-    first = Position().child_attribute("first")
-    replaced_stream = streams.stream(second)
-
-    root.second = Leaf("replacement")
-    staged = streams.stage([second])
-    try:
-        _bind_tree(store, build_tree(root), staged, object())
-        assert root.second.rng is staged.stream(second)
-        assert root.second.rng is not replaced_stream
-        assert root.first.rng is streams.stream(first)
-    finally:
-        staged.commit()
-
-    assert root.second.rng is streams.stream(second)
-    assert streams.stream(second) is not replaced_stream
-
-
 def test_a_finalizer_of_a_replaced_binding_runs_after_the_bind_loop() -> None:
     first, second = Leaf("first"), Leaf("second")
     store, foreign = _store(), _store()
@@ -428,20 +404,13 @@ def test_the_collector_is_enabled_again_when_a_bind_raises(
     assert gc.isenabled()
 
 
-def test_a_subtree_bound_at_its_absolute_position_gets_the_provisional_streams() -> (
-    None
-):
+def test_a_subtree_bound_at_its_absolute_position_uses_its_stream() -> None:
     branch = Position.parse("branch")
     leaf = Position.parse("branch.leaf")
     streams = _RandomStreams(seed=23)
-    staged = streams.stage([branch])
-    try:
-        candidate = Branch(Leaf("leaf"))
-        _bind_tree(_store(), build_tree(candidate), staged, object(), at=branch)
-        assert candidate.rng is staged.stream(branch)
-        assert candidate.leaf.rng is staged.stream(leaf)
-    finally:
-        staged.commit()
+    candidate = Branch(Leaf("leaf"))
+
+    _bind_tree(_store(), build_tree(candidate), streams, object(), at=branch)
 
     assert candidate.rng is streams.stream(branch)
     assert candidate.leaf.rng is streams.stream(leaf)
@@ -467,25 +436,20 @@ def test_binding_only_the_new_components_keeps_an_unchanged_binding() -> None:
     branch = Position.parse("branch")
 
     replacement = Branch(reused)
-    staged = streams.stage([branch])
-    try:
-        _bind_tree(
-            store,
-            build_tree(replacement),
-            staged,
-            problem,
-            at=branch,
-            positions=[Position.root()],
-        )
-        assert replacement.rng is staged.stream(branch)
-        assert reused.rng is unchanged_stream
-        held.pending[0].apply()
-        held.pending[1].apply()
-        assert other.label == "held"
-        assert reused.label == "held_reused"
-    finally:
-        staged.discard()
-
+    _bind_tree(
+        store,
+        build_tree(replacement),
+        streams,
+        problem,
+        at=branch,
+        positions=[Position.root()],
+    )
+    assert replacement.rng is streams.stream(branch)
+    assert reused.rng is unchanged_stream
+    held.pending[0].apply()
+    held.pending[1].apply()
+    assert other.label == "held"
+    assert reused.label == "held_reused"
     assert reused.rng is unchanged_stream
 
 

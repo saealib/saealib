@@ -18,7 +18,10 @@ from test_driver import (
 )
 
 from saealib import Termination
-from saealib.callback import PostEvaluationRequestEvent
+from saealib.callback import (
+    ConfigurationCommittedEvent,
+    PostEvaluationRequestEvent,
+)
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
@@ -484,5 +487,33 @@ def test_a_value_only_commit_point_keeps_the_evaluation_count_of_the_publication
         assert "probe_score" in runtime.published.population.schema
         assert runtime.observation.fe == published_fe
         assert runtime.ledger.charged > published_fe
+    finally:
+        runtime.close()
+
+
+def test_a_commit_point_reports_its_requests_before_the_configuration() -> None:
+    runtime = _make(Strategy(n=6))
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        ids = _predicted(runtime)
+        seen: list[Any] = []
+        runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
+        runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
+        replacement = _Component()
+        runtime.request(ReplaceComponent("strategy.target", replacement, Derived(ids)))
+        runtime._commit_point()
+        assert [type(event) for event in seen] == [
+            PostEvaluationRequestEvent,
+            PostEvaluationRequestEvent,
+            ConfigurationCommittedEvent,
+        ]
+        assert [event.origin_kind for event in seen[:-1]] == [1, 1]
+        assert [event.candidate_ids.tolist() for event in seen[:-1]] == [
+            ids[:3].tolist(),
+            ids[3:].tolist(),
+        ]
+        committed = seen[-1]
+        assert committed.version == runtime.configuration_version
+        assert [change.current for change in committed.changes] == [replacement]
     finally:
         runtime.close()

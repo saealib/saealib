@@ -9,9 +9,8 @@ generator, which makes the derivation reproducible across processes.
 
 `_RandomStreams` owns the streams of one run.  It creates a generator on first
 request, so the order in which components ask for their streams does not matter,
-and it prepares a replacement attempt with `_RandomStreams.stage`; the caller
-commits the attempt once it knows which positions received a different instance.
-A rejected attempt rolls the streams back to the moment `stage` was called.
+and it derives the generator of an entering position locally before the commit
+point publishes it.
 
 An explicit per-component seed is the second source of a stream.  Such a stream
 depends on the seed alone, so the same explicit seed at two positions gives
@@ -52,8 +51,6 @@ _INVALID_BRANCH_ID: Final = "invalid_branch_id"
 _INVALID_SEED: Final = "invalid_seed"
 _INVALID_STREAM_POSITION: Final = "invalid_stream_position"
 _EXPLICIT_SEED_CHANGED: Final = "explicit_seed_changed"
-_STAGE_CLOSED: Final = "random_streams_stage_closed"
-_STAGE_OPEN: Final = "random_streams_stage_open"
 _STATE_MISMATCH: Final = "random_streams_state_mismatch"
 _UNSUPPORTED_DERIVATION_VERSION: Final = "unsupported_derivation_version"
 _STREAM_SPAWNED: Final = "random_stream_spawned"
@@ -576,22 +573,12 @@ class _RandomStreams:
 
     Notes
     -----
-    A replacement attempt is prepared by `stage` and finished exactly once with
-    either `_StagedStreams.commit` or `_StagedStreams.discard`.  A discarded
-    attempt rolls the table back to the moment `stage` was called: every held
-    generator keeps its object and gets its recorded state back, and numbers
-    and explicit seeds return to their earlier values.  A committed attempt
-    keeps the draws made on existing generators and publishes the provisional
-    generators of the replaced positions.
-
-    While an attempt is open, a new stream that the attempt does not re-key
-    cannot be created, and stream state cannot be exported.  A table belongs to
-    one run and is driven from one thread; it is not thread-safe.
+    A table belongs to one run and is driven from one thread; it is not
+    thread-safe.
 
     The generators of a table do not support ``Generator.spawn``: the spawn
     lineage is not part of a stream state, so `export_state` refuses a table
-    whose generators spawned children.  A spawn during a discarded attempt is
-    not undone by the rollback.
+    whose generators spawned children.
     """
 
     def __init__(self, seed: _SeedInput | None = None) -> None:
@@ -602,7 +589,6 @@ class _RandomStreams:
         self._numbers: dict[Position, int] = {}
         self._generators: dict[Position, np.random.Generator] = {}
         self._explicit_seeds: dict[Position, _Seed] = {}
-        self._stage_open = False
 
     @property
     def entropy(self) -> _Seed:
@@ -641,17 +627,11 @@ class _RandomStreams:
         ConfigurationError
             If the key already has an explicit seed different from the
             requested one, if the request adds or drops an explicit seed of an
-            existing key (``explicit_seed_changed``), or if the position is
-            new while a replacement attempt is open
-            (``random_streams_stage_open``).
+            existing key (``explicit_seed_changed``).
         """
         key = _position_of(position)
         seed = None if explicit_seed is None else _normalize_seed(explicit_seed)
         generator = self._generators.get(key)
-        if generator is None:
-            self._require_available(
-                "A new stream cannot be created while a replacement attempt is open"
-            )
         _check_explicit_seed(key, seed, self._explicit_seeds, self._generators)
         if generator is None:
             generator = _derive_stream(self._entropy, key, seed, self._numbers)
@@ -659,48 +639,6 @@ class _RandomStreams:
             if seed is not None:
                 self._explicit_seeds[key] = seed
         return generator
-
-    def stage(self, replaced: Iterable[Position]) -> _StagedStreams:
-        """Prepare a replacement attempt for the listed positions.
-
-        Parameters
-        ----------
-        replaced : iterable of Position
-            Positions that received a different instance.  Each listed position
-            advances its replacement number by one in the staged view, and a
-            position listed twice advances once.
-
-        Returns
-        -------
-        _StagedStreams
-            The staged view.  Finish it with ``commit()`` or ``discard()``.
-
-        Raises
-        ------
-        ConfigurationError
-            If another attempt is open (``random_streams_stage_open``), or if a
-            position is not a Position (``invalid_stream_position``).
-        """
-        self._require_available(
-            "A replacement attempt is already open on these streams"
-        )
-        self._stage_open = True
-        snapshot: _Snapshot | None = None
-        try:
-            snapshot = self._capture()
-            keys = tuple(_position_of(entry) for entry in replaced)
-            bumped: dict[Position, int] = {}
-            for key in keys:
-                if key not in bumped:
-                    bumped[key] = self._numbers.get(key, 0) + 1
-            numbers = dict(self._numbers)
-            numbers.update(bumped)
-            return _StagedStreams(self, numbers, bumped, snapshot)
-        except BaseException:
-            self._stage_open = False
-            if snapshot is not None:
-                self._apply(snapshot)
-            raise
 
     def _prepare_entering(
         self,
@@ -781,10 +719,8 @@ class _RandomStreams:
         Raises
         ------
         ConfigurationError
-            If an attempt is open (``random_streams_stage_open``) or a held
-            generator spawned child streams (``random_stream_spawned``).
+            If a held generator spawned child streams (``random_stream_spawned``).
         """
-        self._require_available("A replacement attempt is open on these streams")
         for generator in self._generators.values():
             seed_seq = cast(Any, generator.bit_generator.seed_seq)
             if seed_seq.n_children_spawned > 0:
@@ -892,13 +828,7 @@ class _RandomStreams:
         _Snapshot
             Replacement numbers, explicit seeds, and the generator object and
             state of every stream the table holds.
-
-        Raises
-        ------
-        ConfigurationError
-            If a replacement attempt is open (``random_streams_stage_open``).
         """
-        self._require_available("A replacement attempt is open on these streams")
         return self._capture()
 
     def restore(self, snapshot: _Snapshot) -> None:
@@ -911,19 +841,8 @@ class _RandomStreams:
         ----------
         snapshot : _Snapshot
             State returned by `snapshot`.
-
-        Raises
-        ------
-        ConfigurationError
-            If a replacement attempt is open (``random_streams_stage_open``).
         """
-        self._require_available("A replacement attempt is open on these streams")
         self._apply(snapshot)
-
-    def _require_available(self, message: str) -> None:
-        """Refuse an operation that needs the table outside a replacement attempt."""
-        if self._stage_open:
-            raise ConfigurationError(message, code=_STAGE_OPEN)
 
     def _ordered_positions(
         self, positions: Iterable[Position] | None = None
@@ -955,134 +874,3 @@ class _RandomStreams:
         for position, (generator, state) in snapshot.generators.items():
             generator.bit_generator.state = state
             self._generators[position] = generator
-
-
-class _StagedStreams:
-    """A replacement attempt prepared on one stream table.
-
-    The attempt fixes the positions it re-keys and their replacement numbers
-    when it is built, and it creates the provisional generator of a position
-    when that position is first requested.  `commit` publishes the numbers and
-    the provisional generators; `discard` drops them and rolls the table back to
-    the snapshot taken when the attempt started.  Either finish may be called
-    once.
-    """
-
-    def __init__(
-        self,
-        table: _RandomStreams,
-        numbers: dict[Position, int],
-        bumped: dict[Position, int],
-        snapshot: _Snapshot,
-    ) -> None:
-        self._table = table
-        self._numbers = numbers
-        self._bumped = bumped
-        self._snapshot = snapshot
-        self._generators: dict[Position, np.random.Generator] = {}
-        self._explicit_seeds: dict[Position, _Seed] = {}
-        self._closed = False
-
-    def stream(
-        self,
-        position: Position,
-        *,
-        explicit_seed: _SeedInput | None = None,
-    ) -> np.random.Generator:
-        """Return the provisional or the existing stream of one position.
-
-        Parameters
-        ----------
-        position : Position
-            Position of the stream.
-        explicit_seed : int, sequence of int, or None, optional
-            Seed of a provisional stream accepted by the shared seed rule.  A
-            replacement re-keys the position, so the staged view accepts a seed
-            that differs from the table's.
-
-        Returns
-        -------
-        numpy.random.Generator
-            A fresh provisional generator when the position is re-keyed by the
-            attempt, and the table's generator otherwise.
-
-        Raises
-        ------
-        ConfigurationError
-            If the attempt is finished (``random_streams_stage_closed``), if
-            the position is new and not re-keyed by the attempt, which the
-            table refuses with ``random_streams_stage_open``, or if the
-            provisional stream already has another explicit seed
-            (``explicit_seed_changed``).
-        """
-        self._require_open()
-        key = _position_of(position)
-        seed = None if explicit_seed is None else _normalize_seed(explicit_seed)
-        if not self.rekeys(key):
-            return self._table.stream(position, explicit_seed=explicit_seed)
-        _check_explicit_seed(key, seed, self._explicit_seeds, self._generators)
-        generator = self._generators.get(key)
-        if generator is None:
-            generator = _derive_stream(self._table.entropy, key, seed, self._numbers)
-            self._generators[key] = generator
-            if seed is not None:
-                self._explicit_seeds[key] = seed
-        return generator
-
-    def rekeys(self, position: Position) -> bool:
-        """Return whether the attempt re-keys one position."""
-        return any(prefix in self._bumped for prefix in _prefixes(position))
-
-    def commit(self) -> None:
-        """Publish the candidate numbers and the provisional generators."""
-        self._require_open()
-        self._closed = True
-        table = self._table
-        table._stage_open = False
-        table._numbers = dict(self._numbers)
-        affected = {
-            position
-            for position in (
-                set(table._generators)
-                | set(table._explicit_seeds)
-                | set(self._generators)
-            )
-            if self.rekeys(position)
-        }
-        for position in affected:
-            generator = self._generators.get(position)
-            if generator is None:
-                table._generators.pop(position, None)
-                table._explicit_seeds.pop(position, None)
-            else:
-                table._generators[position] = generator
-                seed = self._explicit_seeds.get(position)
-                if seed is None:
-                    table._explicit_seeds.pop(position, None)
-                else:
-                    table._explicit_seeds[position] = seed
-        self._generators = {}
-        self._explicit_seeds = {}
-
-    def discard(self) -> None:
-        """Drop the attempt and roll the table back to the captured state.
-
-        Every generator the table held before the attempt keeps its object and
-        gets its captured state back; numbers and explicit seeds return to
-        their captured values, and streams created during the attempt are
-        detached.
-        """
-        self._require_open()
-        self._closed = True
-        self._table._stage_open = False
-        self._table._apply(self._snapshot)
-        self._generators = {}
-        self._explicit_seeds = {}
-
-    def _require_open(self) -> None:
-        """Refuse to use a finished attempt."""
-        if self._closed:
-            raise ConfigurationError(
-                "A replacement attempt was already finished",
-                code=_STAGE_CLOSED,
-            )

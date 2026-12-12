@@ -43,6 +43,7 @@ from saealib.component import (
     RoleMethod,
     register_role,
 )
+from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, EvaluationFatalError
 from saealib.execution.commit import _CloseRequestedError
 from saealib.execution.driver import _Runtime
@@ -275,7 +276,7 @@ def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
     def handler(event: RunStartEvent) -> None:
         calls.append(1)
         if len(calls) == 1:
-            node.target.value = 7
+            node.target.pending.value = 7
             raise error
 
     runtime.callbacks.register(RunStartEvent, handler)
@@ -285,13 +286,13 @@ def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
 
     assert info.value is error
     assert node.target.value == 0
-    assert len(runtime.held_writes) == 1
+    assert len(runtime._records.take()) == 1
     assert runtime.step_index == 0
 
     assert runtime.step() is StepStatus.ADVANCED
 
     assert node.target.value == 7
-    assert runtime.held_writes == ()
+    assert not runtime._records
     assert len(calls) == 2
 
 
@@ -314,7 +315,7 @@ def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
     seen: list[tuple[int, int, int]] = []
 
     def handler(event: GenerationStartEvent) -> None:
-        seen.append((event.ctx.step, node.target.value, len(runtime.held_writes)))
+        seen.append((event.ctx.step, node.target.value, len(runtime._records.take())))
 
     runtime.callbacks.register(GenerationStartEvent, handler)
 
@@ -352,7 +353,7 @@ def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None
             calls.append(1)
             seen.append(node.target.value)
             if len(calls) == 1:
-                node.target.value = 9
+                node.target.pending.value = 9
                 raise error
 
     runtime.callbacks.register(GenerationStartEvent, handler)
@@ -363,12 +364,12 @@ def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None
 
     assert info.value is error
     assert node.target.value == 0
-    assert len(runtime.held_writes) == 1
+    assert len(runtime._records.take()) == 1
     assert runtime.open_step is None
 
     assert runtime.step() is StepStatus.ADVANCED
     assert node.target.value == 9
-    assert runtime.held_writes == ()
+    assert not runtime._records
     assert seen == [0, 9]
 
 
@@ -1124,6 +1125,7 @@ def test_a_role_entered_from_a_runtime_handler_is_an_independent_boundary() -> N
 def test_a_runtime_handler_write_to_a_calling_role_component_is_external() -> None:
     inner = _make()
 
+    @runtime_parameters("value")
     class WritingProbe(Probe):
         def __init__(self) -> None:
             self._value = 0
@@ -1142,12 +1144,14 @@ def test_a_runtime_handler_write_to_a_calling_role_component_is_external() -> No
 
     probe = WritingProbe()
     outer = _make(ProbedStrategy(probe, stop_at=1))
-    inner.callbacks.register(RunStartEvent, lambda event: setattr(probe, "value", 5))
+    inner.callbacks.register(
+        RunStartEvent, lambda event: setattr(probe.pending, "value", 5)
+    )
 
     assert outer.step() is StepStatus.ADVANCED
 
     assert probe.value == 0
-    assert len(outer.held_writes) == 1
+    assert len(outer._records.take()) == 1
 
 
 def test_dispatch_delivers_a_configuration_event() -> None:
@@ -1253,13 +1257,13 @@ def test_a_handler_write_during_a_publication_waits_for_the_commit_point() -> No
 
     def handler(event: PostEvaluationRequestEvent) -> None:
         if event.ctx.step == 0:
-            node.target.value = 9
+            node.target.pending.value = 9
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     runtime.step()
 
     assert node.target.log == []
-    assert len(runtime.held_writes) == 1
+    assert len(runtime._records.take()) == 1
 
     runtime.step()
 
@@ -1654,7 +1658,7 @@ def test_terminal_publication_writes_are_never_applied() -> None:
     runtime = _make(node)
 
     def handler(event: RunEndEvent) -> None:
-        node.target.value = 7
+        node.target.pending.value = 7
 
     runtime.callbacks.register(RunEndEvent, handler)
     assert runtime.step() is StepStatus.ADVANCED
@@ -1663,12 +1667,12 @@ def test_terminal_publication_writes_are_never_applied() -> None:
     assert runtime.step() is StepStatus.FINISHED
 
     assert node.target.value == 0
-    assert len(runtime.held_writes) == 1
+    assert len(runtime._records.take()) == 1
 
     runtime.close()
 
     assert node.target.value == 0
-    assert runtime.held_writes == ()
+    assert not runtime._records
 
 
 def test_a_generation_start_write_waits_for_the_next_commit() -> None:
@@ -1677,14 +1681,14 @@ def test_a_generation_start_write_waits_for_the_next_commit() -> None:
 
     def handler(event: GenerationStartEvent) -> None:
         if event.ctx.step == 0:
-            node.target.value = 9
+            node.target.pending.value = 9
 
     runtime.callbacks.register(GenerationStartEvent, handler)
     assert runtime.step() is StepStatus.ADVANCED
     assert runtime.step() is StepStatus.ADVANCED
 
     assert node.target.value == 0
-    assert len(runtime.held_writes) == 1
+    assert len(runtime._records.take()) == 1
 
     assert runtime.step() is StepStatus.ADVANCED
     assert node.target.value == 9

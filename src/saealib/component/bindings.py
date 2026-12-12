@@ -90,8 +90,9 @@ class _Binding:
     position: Position | None
     hooks: _RoleHooks | None
     notify_previous: bool = True
-    on_set_params: Callable[[Component, Mapping[str, Any]], bool] | None = None
+    on_set_params: Callable[[Component, Mapping[str, Any]], None] | None = None
     on_set_params_check: Callable[[], None] | None = None
+    pending: Any = None
 
 
 class _AppliedFrame:
@@ -113,13 +114,19 @@ class _AppliedFrame:
         self.component = None
 
 
-def _data_descriptor(component: Component, name: str) -> Any:
-    """Return the class data descriptor the write to ``name`` calls, if any."""
+def _data_descriptor(component: Component, name: str, *, deleting: bool = False) -> Any:
+    """Return the class data descriptor the write to ``name`` calls, if any.
+
+    ``deleting`` also treats a descriptor that only declares ``__delete__`` as
+    a data descriptor, which is the question the place rule asks.
+    """
     for klass in type(component).__mro__:
         descriptor = klass.__dict__.get(name, MISSING)
         if descriptor is MISSING:
             continue
         if hasattr(type(descriptor), "__set__"):
+            return descriptor
+        if deleting and hasattr(type(descriptor), "__delete__"):
             return descriptor
         return MISSING
     return MISSING
@@ -394,8 +401,9 @@ class _BindingStore:
         problem: Any,
         on_external_write: Callable[[_ExternalWrite], None] | None = None,
         notify_previous: bool = True,
-        on_set_params: Callable[[Component, Mapping[str, Any]], bool] | None = None,
+        on_set_params: Callable[[Component, Mapping[str, Any]], None] | None = None,
         on_set_params_check: Callable[[], None] | None = None,
+        pending: Any = None,
     ) -> None:
         """Bind ``component`` to the objects of a run.
 
@@ -424,6 +432,9 @@ class _BindingStore:
             cases it records the change only after the write succeeded.  A held
             operation is refused once this binding ends.  Without a callable,
             every write is executed at once.
+        pending : object, optional
+            Holder the ``pending`` view asks for the run's held records; a
+            binding without one gives the view ordinary attribute access.
         """
         key = id(component)
         if _bound_elsewhere(self, component):
@@ -439,6 +450,7 @@ class _BindingStore:
             notify_previous=notify_previous,
             on_set_params=on_set_params,
             on_set_params_check=on_set_params_check,
+            pending=pending,
         )
         self._watches[key] = weakref.ref(
             component, _component_collected(key, self._ref)

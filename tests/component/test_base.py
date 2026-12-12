@@ -243,7 +243,7 @@ def test_reading_a_reserved_name_on_an_unbound_component_raises_the_unbound_code
     assert "standalone call" in str(info.value)
 
 
-@pytest.mark.parametrize("name", ["rng", "problem"])
+@pytest.mark.parametrize("name", ["rng", "problem", "pending"])
 def test_assigning_a_reserved_name_on_an_instance_raises_the_reserved_code(
     name: str,
 ) -> None:
@@ -256,7 +256,7 @@ def test_assigning_a_reserved_name_on_an_instance_raises_the_reserved_code(
     assert "Recording" in str(info.value)
 
 
-@pytest.mark.parametrize("name", ["rng", "problem"])
+@pytest.mark.parametrize("name", ["rng", "problem", "pending"])
 def test_deleting_a_reserved_name_on_an_instance_raises_the_reserved_code(
     name: str,
 ) -> None:
@@ -290,7 +290,7 @@ _DECLARATIONS: list[Any] = [
 ]
 
 
-@pytest.mark.parametrize("name", ["rng", "problem"])
+@pytest.mark.parametrize("name", ["rng", "problem", "pending"])
 @pytest.mark.parametrize("declaration", _DECLARATIONS)
 def test_declaring_a_reserved_name_in_a_class_body_is_rejected(
     name: str, declaration: Any
@@ -304,7 +304,7 @@ def test_declaring_a_reserved_name_in_a_class_body_is_rejected(
     assert info.value.code == "reserved_attribute"
 
 
-@pytest.mark.parametrize("name", ["rng", "problem"])
+@pytest.mark.parametrize("name", ["rng", "problem", "pending"])
 def test_redeclaring_the_base_reserved_descriptor_is_rejected(name: str) -> None:
     with pytest.raises(
         ConfigurationError,
@@ -1145,3 +1145,15 @@ def test_an_ended_role_frame_does_not_keep_the_component_alive() -> None:
 
     assert copied is not None
     assert component_ref() is None
+
+
+def test_the_pending_view_is_reserved_and_returns_a_view() -> None:
+    component = Recording()
+    view = component.pending
+    assert type(view).__name__ == "_PendingView"
+    with pytest.raises(ConfigurationError) as assigned:
+        component.pending = object()
+    with pytest.raises(ConfigurationError) as deleted:
+        del component.pending
+    assert assigned.value.code == "reserved_attribute"
+    assert deleted.value.code == "reserved_attribute"

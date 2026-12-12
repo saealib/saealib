@@ -20,18 +20,18 @@ allocator, and the working collections.  Charges, ledger records, and external
 IDs stay, so a retried step reuses the evaluations its failed attempt started
 instead of evaluating them again.
 
-A change to a bound component is held for the next commit point while the run
-is busy -- a `step` is running, an idle commit point is running, or a trial is
-open -- and otherwise it is applied at once as a commit point of its own, so
-the assignment returns with the value in effect or raises from the assignment
-statement.  A `step` that returns ``WAITING`` with a trial open
-(`open_step is not None`) has held its writes; a ``WAITING`` return of a step
-that published nothing (no trial open) left no write pending, because every
-write outside a busy run applies at once.  Before a trial begins, the commit
-point validates the changes the run held -- those writes and the
-`SetParameter` requests callers and controllers queue -- and applies them as
-one unit, so a change either lands with its handlers and its construction
-record or leaves the run as it was at the step it was about to begin.
+A change to a bound component is made through its `pending` view and waits for
+the next commit point; a direct assignment, a deletion, or a `set_params` call
+from outside the component's own role is refused at the statement.  A `step`
+that returns ``WAITING`` with a trial open (`open_step is not None`) can still
+hold pending records for the next commit point.  Before a trial begins, the
+commit point validates the records the run holds -- the pending writes, the
+`SetParameter` and `ReplaceComponent` requests callers and controllers queue,
+and the controller commands of the step -- and applies them as one unit, so a
+change either lands with its handlers and its construction record or the run
+keeps the configuration it published.  A rejected change either warns and
+leaves the published configuration in effect or stops the run, as the run's
+``on_rejection`` setting says.
 
 A row request is judged, validated, and detached from the caller's objects when
 it is made, and it then waits in the run's row queue.  A trial fixes the head of
@@ -70,8 +70,13 @@ from saealib.callback import (
     RunEndEvent,
     RunStartEvent,
 )
-from saealib.component.base import _suspended_role_context, _write_is_internal
+from saealib.component.base import (
+    _declaration_at,
+    _suspended_role_context,
+    _write_is_internal,
+)
 from saealib.component.bindings import (
+    _binding_of,
     _BindingStore,
     _ExternalWrite,
     _TrialJournal,
@@ -91,19 +96,20 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import (
-    _DECIDING,
     _POPULATION_TARGET,
+    ReplaceComponent,
     SetParameter,
+    _accept_command,
     _AppendEvaluatedRows,
-    _capture_name,
-    _capture_request,
-    _capture_write,
     _CloseRequestedError,
     _CommitPoint,
-    _drop_superseded,
+    _exact_text,
+    _place_key,
+    _record_pending,
+    _RecordStore,
     _rollback_failure,
     _run_commit_point,
-    _run_idle_commit_point,
+    _value_key,
 )
 from saealib.execution.component_streams import _bind_tree
 from saealib.execution.continuation import fidelity_continuation
@@ -155,6 +161,7 @@ from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
+    _same_column_spec,
 )
 
 _ROLE = "optimization"
@@ -162,8 +169,15 @@ _CLOSED = "runtime_closed"
 _REENTERED = "runtime_reentered"
 _COMPLETION_MODES = frozenset({"complete_batch", "partial_allowed"})
 _RESULT_MODES = frozenset({"reproducible", "budget"})
+_ON_REJECTION = frozenset({"continue", "stop"})
 _INITIAL_CAPACITY = 64
 _UNDECIDED: Any = object()
+_ITERATION_END: Any = object()
+
+
+def _refill_planner_conflict(root: Any) -> bool:
+    """Return whether a refilling root holds a promotion planner."""
+    return _declares(root, "promotion_planner") and bool(root.promotion_planner)
 
 
 def _declares(root: Any, name: str) -> bool:
@@ -180,6 +194,19 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
         and not isinstance(in_progress, Exception)
         and not isinstance(in_progress, _CloseRequestedError)
     )
+
+
+def _pending_error(component: Any, names: tuple[str, ...]) -> ConfigurationError:
+    """Return the refusal of a bound write outside the pending view."""
+    inside = type(component).__name__
+    forms = ", ".join(f"{inside}.pending.{_exact_text(name)}" for name in names)
+    if not names:
+        forms = f"{inside}.pending"
+    message = (
+        f"{inside} is bound to a run, so it changes only through its pending "
+        f"view: use {forms}; the run applies the change at the next commit point"
+    )
+    return ConfigurationError(message, code="component_write_needs_pending")
 
 
 class _Runtime:
@@ -246,6 +273,7 @@ class _Runtime:
         timeout: float | None = None,
         retry_limit: int = 0,
         failed_trial_results: str = "reproducible",
+        on_rejection: str = "continue",
         trace: bool = False,
         callbacks: CallbackManager | None = None,
     ) -> None:
@@ -254,33 +282,17 @@ class _Runtime:
                 f"a driven run needs a root component with the {_ROLE!r} role, "
                 f"not {type(root).__name__}"
             )
-        completion = getattr(root, "completion", "complete_batch")
-        if completion not in _COMPLETION_MODES:
-            raise ValidationError(
-                f"completion must be one of {sorted(_COMPLETION_MODES)}, not "
-                f"{completion!r}"
-            )
-        if failed_trial_results not in _RESULT_MODES:
-            raise ValidationError(
-                f"failed_trial_results must be one of {sorted(_RESULT_MODES)}, "
-                f"not {failed_trial_results!r}"
-            )
-        refilling = bool(getattr(root, "refill", False)) and max_pending is not None
-        if refilling and failed_trial_results == "budget":
-            raise ConfigurationError(
-                "a refilling root and failed_trial_results='budget' cannot be "
-                "combined: an orphan would outlive its step"
-            )
-        if refilling and completion == "partial_allowed":
-            raise ConfigurationError(
-                "a refilling root and completion='partial_allowed' cannot be "
-                "combined: a refilling run delivers complete batches only"
-            )
+        completion, refill, failure = _mode_facts(
+            root, max_pending, failed_trial_results
+        )
+        if failure is not None:
+            raise failure
+        refilling = bool(refill) and max_pending is not None
         self.root = root
         self.problem = problem
         self.evaluator = evaluator
         self.callbacks = CallbackManager() if callbacks is None else callbacks
-        self.refill = refilling
+        self.refill = refill
         self._started = False
         self._generation_started: set[int] = set()
         self._run_end_pending = False
@@ -290,15 +302,12 @@ class _Runtime:
         self.position = Position.root()
         self._published: dict[Position, _PublishedCollections] = {}
         self.tree = build_tree(root)
-        if (
-            refilling
-            and _declares(root, "promotion_planner")
-            and root.promotion_planner
-        ):
+        if refilling and _refill_planner_conflict(root):
             raise ConfigurationError(
                 "a refilling root and an evaluation planner that builds "
                 "fidelity_promotion plans cannot be combined"
             )
+        self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)
         self._facts = problem_facts(problem)
@@ -333,7 +342,8 @@ class _Runtime:
         self._closing = False
         self._trial: _Trial | None = None
         self._journal: _TrialJournal | None = None
-        self._pending: list[Any] = []
+        self._records = _RecordStore()
+        self._declared_names: dict[Position, frozenset[str]] = {}
         # Row requests wait here until a trial takes them into its collections.
         self._rows: list[_AppendEvaluatedRows] = []
         self._controllers: list[Any] = []
@@ -361,8 +371,10 @@ class _Runtime:
                 notify_previous=False,
                 on_set_params=self._on_set_params,
                 on_set_params_check=self._check_close,
+                on_pending=self,
             )
-            attributes = _columns(problem, self.tree)
+            attributes, declared, _first = _columns(problem, self.tree)
+            self._declared_names = declared
             population, archive, pareto_archive = _empty_collections(
                 problem, attributes, self.streams.stream(self.position)
             )
@@ -383,6 +395,10 @@ class _Runtime:
             )
             for role in role_event_roles():
                 self.hooks.subscribe(self._on_role_call, role=role)
+            if type(on_rejection) is not str or on_rejection not in _ON_REJECTION:
+                raise ValidationError(
+                    f"on_rejection must be 'continue' or 'stop', not {on_rejection!r}"
+                )
         except BaseException:
             self.store.close()
             raise
@@ -408,20 +424,6 @@ class _Runtime:
     def open_step(self) -> int | None:
         """Return the step whose trial is open, or ``None``."""
         return None if self._trial is None else self._trial.step
-
-    @property
-    def held_writes(self) -> tuple[_ExternalWrite, ...]:
-        """Return the external writes the run holds for the next commit point.
-
-        A write is held when it reached a bound component while the run was
-        busy: a `step` ran, an idle commit point ran, or a trial was open.  A
-        write outside a busy run applies at once and is never held.
-        """
-        return tuple(
-            capture.write
-            for capture in self._pending
-            if capture.held and capture.write is not None
-        )
 
     @property
     def plans(self) -> tuple[_Plan, ...]:
@@ -452,7 +454,7 @@ class _Runtime:
             ``None`` otherwise.
         """
         trial = self._trial
-        if self.refill and self._outstanding(trial):
+        if self._refilling_run and self._outstanding(trial):
             return "evaluations"
         if trial is None:
             return None
@@ -694,7 +696,7 @@ class _Runtime:
                     self._fatal = rollback_error
                     raise rollback_error from failure
             finally:
-                self._pending = []
+                self._records.clear()
                 self._rows = []
                 self._controllers = []
                 self._controller_step = None
@@ -732,7 +734,7 @@ class _Runtime:
 
     @contextlib.contextmanager
     def _guard(self) -> Iterator[None]:
-        """Guard one region of the run: a step or one idle commit point.
+        """Guard one region of the run: one step.
 
         The reentry check of the caller runs before the guard is entered.  A
         ``close`` inside the region only marks the run; at the exit the cleanup
@@ -763,13 +765,13 @@ class _Runtime:
                 raise self._closed_error() from failure
 
     def _check_fatal(self) -> None:
-        """Refuse an idle change on a run that is fatal or broken."""
+        """Refuse a change on a run that is fatal or broken."""
         if self._fatal is not None:
             raise self._fatal
         if self.ledger.fatal:
             self._raise_ledger_fatal()
 
-    # ------------------------------------------------------------- idle state
+    # ---------------------------------------------------------- run lifecycle
 
     def _open_trial(self) -> StepStatus | None:
         """Run the commit point and begin, propose, and issue one trial."""
@@ -777,7 +779,7 @@ class _Runtime:
         self._commit_point()
         if step >= 1 and self._stop_holds():
             self._stop_cause = "termination"
-        if step >= 1 and self._stop_cause is not None and not self.refill:
+        if step >= 1 and self._stop_cause is not None and not self._refilling(step):
             return self._finish("termination")
         if self._refilling(step):
             if self._stop_cause is None:
@@ -828,7 +830,7 @@ class _Runtime:
         decide pays one list test and one flag test and never enters the commit
         point.
         """
-        if not self._pending and not self._controllers_due():
+        if not self._records and not self._controllers_due():
             return
         _run_commit_point(self)
 
@@ -840,67 +842,45 @@ class _Runtime:
             and self._controller_step != self.step_index
         )
 
-    def _idle_commit(self, entries: list[Any]) -> None:
-        """Validate and apply one idle change set as one commit point."""
-        with self._guard():
-            self._check_fatal()
-            if not entries:
-                return
-            watermark = len(self._pending)
-            _run_idle_commit_point(self, entries, watermark)
-            _drop_superseded(self._pending, entries, watermark)
-
-    def _on_set_params(self, component: Any, changes: Any) -> bool:
-        """Take a ``set_params`` call the component's own role did not make."""
-        if _write_is_internal(component):
-            return False
-        commit = self._commit
-        if commit is not None:
-            commit.set_params_change(component, changes)
-            return True
-        if self._guarded or self._trial is not None:
-            for name, value in changes.items():
-                self._pending.append(
-                    _capture_name(self, component, name, value, held=True)
-                )
-            return True
-        self._idle_commit(
-            [
-                _capture_name(self, component, name, value)
-                for name, value in changes.items()
-            ]
-        )
-        return True
+    def _on_set_params(self, component: Any, changes: Any) -> None:
+        """Refuse a ``set_params`` call the component's own role did not make."""
+        if not _write_is_internal(component):
+            raise _pending_error(component, tuple(changes))
 
     def request(self, command: Any) -> None:
         """Queue one change for the next commit point.
 
         Parameters
         ----------
-        command : SetParameter or _AppendEvaluatedRows
+        command : SetParameter, ReplaceComponent, or _AppendEvaluatedRows
             Change the next commit point validates and applies, or rows that
             already carry their values and join the next trial.
 
         Raises
         ------
         ValidationError
-            If ``command`` is neither a `SetParameter` nor an
-            ``_AppendEvaluatedRows``, if the rows of a row request are missing,
-            misshaped, not numeric, or not accepted by the problem's space, or
-            if a controller asks for rows while it decides.
+            If ``command`` is none of the accepted commands, if the rows of a
+            row request are missing, misshaped, not numeric, or not accepted by
+            the problem's space, or if a controller asks for rows while it
+            decides.
         ConfigurationError
-            If the run is closed (``runtime_closed``).
+            If the run is closed (``runtime_closed``), if a `ReplaceComponent`
+            names the root or a position that is not a place, if a
+            `SetParameter` names an unplaced or unbound target, a reserved name,
+            an undeclared name, or a structural value, or if the request is
+            made while a commit point applies its records and is outside a
+            controller's consultation (``commit_point_no_write``).
         BaseException
             The fatal error of a broken run, when the run is fatal.
 
         Notes
         -----
-        A parameter change made while a step runs is taken by that step:
-        inside a controller's ``decide`` it joins the running commit point with
-        the controller as its source, and anywhere else in the guarded region
-        it is held for the next commit point.  A change on a finished run is
-        kept and never applied, because no commit point follows.  A change on a
-        fatal run raises the fatal error and runs no rollback of its own: an
+        A parameter or place change made while a step runs is taken by that
+        step: inside a controller's ``decide`` it joins the running commit point
+        with the controller as its source, and anywhere else in the guarded
+        region it is held for the next commit point.  A change on a finished run
+        is kept and never applied, because no commit point follows.  A change on
+        a fatal run raises the fatal error and runs no rollback of its own: an
         open trial is rolled back by the next `step`, inside its guard.
 
         A row request is detached, converted, and validated when it is made,
@@ -914,9 +894,12 @@ class _Runtime:
         exactly the range it took, and a run that finishes without beginning a
         trial never applies them.
         """
-        if not isinstance(command, (SetParameter, _AppendEvaluatedRows)):
+        if not isinstance(
+            command, (SetParameter, ReplaceComponent, _AppendEvaluatedRows)
+        ):
             raise ValidationError(
-                f"a run accepts SetParameter requests, not {type(command).__name__}"
+                f"a run accepts SetParameter and ReplaceComponent requests, not "
+                f"{type(command).__name__}"
             )
         self._refuse_unusable_request()
         if isinstance(command, _AppendEvaluatedRows):
@@ -925,11 +908,13 @@ class _Runtime:
             if len(rows.genomes):
                 self._rows.append(rows)
             return
+        self._refuse_commit_window()
+        record = _accept_command(self, command, self._commit_source(), self._earlier)
         commit = self._commit
         if commit is not None:
-            commit.request_command(command, self._commit_source())
+            commit.add_command(record)
             return
-        self._pending.append(_capture_request(self, command))
+        self._records.put(record)
 
     def _refuse_unusable_request(self) -> None:
         """Refuse a request the run cannot take, without touching an open trial.
@@ -950,6 +935,87 @@ class _Runtime:
         commit = self._commit
         return None if commit is None else commit.controller_source
 
+    def _refuse_commit_window(self) -> None:
+        """Refuse a held change while a commit point applies its records."""
+        commit = self._commit
+        if commit is not None and commit.controller_source is None:
+            raise ConfigurationError(
+                "a commit point is applying its records; a pending change is "
+                "taken at the next commit point",
+                code="commit_point_no_write",
+            )
+
+    def _earlier(self) -> list[Position]:
+        """Return the accepted place positions an acceptance may rely on."""
+        commit = self._commit
+        if commit is None:
+            return list(self._records.places())
+        return commit.earlier()
+
+    def read_pending(self, component: Any, name: str) -> Any:
+        """Return the held value of one name, or the component's current value."""
+        name = _exact_text(name)
+        commit = self._commit
+        key = _value_key(component, name)
+        record = commit.lookup(key) if commit is not None else self._records.get(key)
+        if record is None and name.isidentifier():
+            binding = _binding_of(component)
+            position = None if binding is None else binding.position
+            if position is not None:
+                place = _place_key(position.child_attribute(name))
+                record = (
+                    commit.lookup(place)
+                    if commit is not None
+                    else self._records.get(place)
+                )
+        if record is None:
+            return getattr(component, name)
+        return record.value
+
+    def write_pending(self, component: Any, name: str, value: Any) -> None:
+        """Hold one value or place change for the next commit point."""
+        self._refuse_unusable_request()
+        self._refuse_commit_window()
+        record = _record_pending(self, component, name, value, self._commit_source())
+        commit = self._commit
+        if commit is not None:
+            commit.add_command(record)
+            return
+        self._records.put(record)
+
+    def cancel_pending(self, component: Any, name: str) -> None:
+        """Cancel the held change of one name, or do nothing."""
+        self._refuse_unusable_request()
+        self._refuse_commit_window()
+        name = _exact_text(name)
+        keys = [_value_key(component, name)]
+        if name.isidentifier():
+            binding = _binding_of(component)
+            position = None if binding is None else binding.position
+            if position is not None:
+                keys.append(_place_key(position.child_attribute(name)))
+        commit = self._commit
+        if commit is not None:
+            for key in keys:
+                commit.add_cancel(key)
+            return
+        for key in keys:
+            self._records.pop(key)
+
+    def _bind(self, component: Any, position: Position, generator: Any) -> None:
+        """Bind one entering component to the prepared objects of this run."""
+        self.store.bind(
+            component,
+            position=position,
+            rng=generator,
+            problem=self.problem,
+            on_external_write=self._on_external_write,
+            notify_previous=False,
+            on_set_params=self._on_set_params,
+            on_set_params_check=self._check_close,
+            pending=self,
+        )
+
     def add_controller(self, controller: Any) -> None:
         """Register one controller the commit point consults once per step.
 
@@ -963,8 +1029,8 @@ class _Runtime:
         Raises
         ------
         ValidationError
-            If a step or an idle commit point is running, a trial is open, or
-            ``controller`` has no callable ``decide``.
+            If a step is running, a trial is open, or ``controller`` has no
+            callable ``decide``.
         ConfigurationError
             If the run is closed (``runtime_closed``).
         """
@@ -1387,9 +1453,14 @@ class _Runtime:
 
     # -------------------------------------------------------------- refill
 
+    @property
+    def _refilling_run(self) -> bool:
+        """Return whether the run refills with its pending limit."""
+        return bool(self.refill) and self.ledger.max_pending is not None
+
     def _refilling(self, step: int) -> bool:
         """Return whether a trial of *step* refills instead of waiting."""
-        return self.refill and step >= 1
+        return self._refilling_run and step >= 1
 
     def _open_refill_trial(self, step: int) -> StepStatus:
         """Begin a trial of a refilling run and deliver, propose, and publish."""
@@ -1423,6 +1494,8 @@ class _Runtime:
             return False
         if trial.memory.proposed:
             return True
+        if self._records.holds_places() and self._outstanding(None):
+            return False
         return self._refill_capacity() >= 1
 
     def _refill_capacity(self) -> int:
@@ -2601,21 +2674,8 @@ class _Runtime:
     # ------------------------------------------------------------ external
 
     def _on_external_write(self, operation: _ExternalWrite) -> None:
-        """Hold an external write, hand it to the commit point, or commit it.
-
-        While the run is busy -- a step is running, an idle commit point is
-        running, or a trial is open -- the write is held for the next commit
-        point.  Otherwise the write becomes a commit point of its own, which
-        applies it before the assignment returns or raises from it.
-        """
-        commit = self._commit
-        if commit is not None:
-            commit.external_write(operation)
-            return
-        if self._guarded or self._trial is not None:
-            self._pending.append(_capture_write(self, operation, held=True))
-            return
-        self._idle_commit([_capture_write(self, operation)])
+        """Refuse a write outside a role; a change goes through ``pending``."""
+        raise _pending_error(operation.component, (operation.name,))
 
 
 class _PollFailureError(Exception):
@@ -3181,7 +3241,7 @@ def _owned_rows_request(runtime: Any, command: Any) -> Any:
         number, or if constraint values are given for an unconstrained problem.
     """
     commit = runtime._commit
-    if commit is not None and commit.phase == _DECIDING:
+    if commit is not None and commit.controller_source is not None:
         raise ValidationError(
             f"{commit.controller_source} cannot add rows: a controller changes "
             "components and parameters only"
@@ -3296,8 +3356,112 @@ def _empty_collections(
     return population, archive, pareto_archive
 
 
-def _columns(problem: Any, tree: Any) -> list[PopulationAttribute]:
-    """Return the columns the run's population and archives carry."""
+def _mode_facts(
+    root: Any,
+    max_pending: int | None,
+    failed_trial_results: str,
+    call: Any = None,
+) -> tuple[Any, Any, BaseException | None]:
+    """Read and validate the root's ``completion`` and ``refill`` facts.
+
+    Parameters
+    ----------
+    root : Any
+        Root component of the run.
+    max_pending : int or None
+        Pending limit the run was built with; without one, ``refill`` is off.
+    failed_trial_results : str
+        Result mode the run was built with.
+    call : callable, optional
+        Wrapper of every getter and user-defined comparison, called as
+        ``call(position, fn)``.  Without one, the calls run directly.
+
+    Returns
+    -------
+    completion : Any
+        Value the root's ``completion`` getter returned.
+    refill : Any
+        Value the root's ``refill`` getter returned.
+    failure : ValidationError or ConfigurationError or None
+        The first invalid fact or combination, when one is invalid.
+    """
+
+    def read(fn: Any) -> Any:
+        return fn() if call is None else call(Position.root(), fn)
+
+    completion = read(lambda: getattr(root, "completion", "complete_batch"))
+    failure = read(lambda: _mode_failure(completion, failed_trial_results))
+    if failure is not None:
+        return completion, False, failure
+    refill = read(lambda: getattr(root, "refill", False))
+    failure = read(
+        lambda: _combination_failure(
+            completion,
+            bool(refill) and max_pending is not None,
+            failed_trial_results,
+        )
+    )
+    return completion, refill, failure
+
+
+def _mode_failure(completion: Any, failed_trial_results: str) -> BaseException | None:
+    """Return the error of an invalid completion or result mode."""
+    if completion not in _COMPLETION_MODES:
+        return ValidationError(
+            f"completion must be one of {sorted(_COMPLETION_MODES)}, not {completion!r}"
+        )
+    if failed_trial_results not in _RESULT_MODES:
+        return ValidationError(
+            f"failed_trial_results must be one of {sorted(_RESULT_MODES)}, "
+            f"not {failed_trial_results!r}"
+        )
+    return None
+
+
+def _combination_failure(
+    completion: Any, refilling: bool, failed_trial_results: str
+) -> BaseException | None:
+    """Return the error of a combination of facts the run cannot hold."""
+    if refilling and failed_trial_results == "budget":
+        return ConfigurationError(
+            "a refilling root and failed_trial_results='budget' cannot be "
+            "combined: an orphan would outlive its step"
+        )
+    if refilling and completion == "partial_allowed":
+        return ConfigurationError(
+            "a refilling root and completion='partial_allowed' cannot be "
+            "combined: a refilling run delivers complete batches only"
+        )
+    return None
+
+
+def _columns(
+    problem: Any, tree: Any, *, call: Any = None
+) -> tuple[
+    list[PopulationAttribute], dict[Position, frozenset[str]], dict[str, Position]
+]:
+    """Return the run's columns and where each position declares them.
+
+    Parameters
+    ----------
+    problem : Any
+        Problem passed to every declaration.
+    tree : ComponentTree
+        Tree whose components declare the columns, iterated in canonical order.
+    call : callable, optional
+        Wrapper of every declaration call and every element of its iteration,
+        called as ``call(position, fn)``.  It also makes the declaration's
+        exception a positioned rejection.  Without one, the calls run directly.
+
+    Returns
+    -------
+    attributes : list of PopulationAttribute
+        The columns, in the order the walk first declares them.
+    declared : dict
+        The declared names of every position, as a frozenset, keyed by position.
+    first : dict
+        The first declaring position of every declared name.
+    """
     attributes = [
         PopulationAttribute("f", float, (problem.n_obj,), default=np.nan),
         PopulationAttribute("g", float, (problem.n_constraints,), default=0.0),
@@ -3308,42 +3472,65 @@ def _columns(problem: Any, tree: Any) -> list[PopulationAttribute]:
         ),
     ]
     by_name = {attribute.name: attribute for attribute in attributes}
+    declared: dict[Position, frozenset[str]] = {}
+    first: dict[str, Position] = {}
     for position in sorted(tree):
         component = tree[position]
         for role in roles_of(type(component)):
             if role.method("get_required_attrs") is None:
                 continue
-            for attribute in getattr(component, "get_required_attrs")(problem):
-                existing = by_name.get(attribute.name)
-                if existing is None:
-                    attributes.append(attribute)
-                    by_name[attribute.name] = attribute
-                    continue
-                if not _same_column(existing, attribute):
-                    raise ConfigurationError(
-                        "conflicting column declarations for "
-                        f"{attribute.name!r} at {position}: {existing} vs "
-                        f"{attribute}"
+            names: list[str] = []
+            with _declaration_at(position):
+                declared_value = _invoke(
+                    call,
+                    position,
+                    lambda component=component: component.get_required_attrs(problem),
+                )
+                iterator = _invoke(call, position, lambda: iter(declared_value))
+                while True:
+                    attribute = _invoke(
+                        call, position, lambda: next(iterator, _ITERATION_END)
                     )
-    return attributes
+                    if attribute is _ITERATION_END:
+                        break
+                    name = attribute.name
+                    names.append(name)
+                    first.setdefault(name, position)
+                    existing = by_name.get(name)
+                    if existing is None:
+                        attributes.append(attribute)
+                        by_name[name] = attribute
+                        continue
+                    same = _invoke(
+                        call,
+                        position,
+                        lambda existing=existing, attribute=attribute: (
+                            _same_column_spec(existing, attribute)
+                        ),
+                    )
+                    if same:
+                        continue
+
+                    def conflict(
+                        name: str = name,
+                        existing: Any = existing,
+                        attribute: Any = attribute,
+                    ) -> NoReturn:
+                        raise ConfigurationError(
+                            "conflicting column declarations for "
+                            f"{name!r} at {position}: {existing} vs {attribute}"
+                        )
+
+                    _invoke(call, position, conflict)
+            declared[position] = frozenset(names)
+    return attributes, declared, first
 
 
-def _same_column(left: PopulationAttribute, right: PopulationAttribute) -> bool:
-    """Return whether two column declarations produce equal storage."""
-    if np.dtype(left.dtype) != np.dtype(right.dtype):
-        return False
-    if tuple(left.shape) != tuple(right.shape):
-        return False
-    try:
-        return bool(
-            np.array_equal(
-                np.asarray(left.default),
-                np.asarray(right.default),
-                equal_nan=True,
-            )
-        )
-    except TypeError:
-        return bool(left.default == right.default)
+def _invoke(call: Any, position: Position, fn: Any) -> Any:
+    """Call one user operation directly, or through the commit point's wrapper."""
+    if call is None:
+        return fn()
+    return call(position, fn)
 
 
 def _request_payload(arrival: _Arrival) -> tuple[Any, ...]:

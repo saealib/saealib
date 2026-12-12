@@ -702,6 +702,32 @@ class _RandomStreams:
                 self._apply(snapshot)
             raise
 
+    def _advance(
+        self,
+        entering: Iterable[Position],
+        seeds: Mapping[Position, _Seed | None],
+    ) -> dict[Position, np.random.Generator]:
+        """Re-key the entering positions and return their new generators.
+
+        Each listed position advances its replacement number once, and its
+        generator is derived from the number table with every entering ancestor
+        already advanced and the prepared seed.  A default seed removes an
+        explicit seed of the position; positions not listed keep their
+        generators.
+        """
+        result: dict[Position, np.random.Generator] = {}
+        for position in sorted(entering):
+            self._numbers[position] = self._numbers.get(position, 0) + 1
+            seed = seeds[position]
+            generator = _derive_stream(self._entropy, position, seed, self._numbers)
+            self._generators[position] = generator
+            if seed is None:
+                self._explicit_seeds.pop(position, None)
+            else:
+                self._explicit_seeds[position] = seed
+            result[position] = generator
+        return result
+
     def export_state(self) -> dict[str, Any]:
         """Return the table as Python primitives.
 

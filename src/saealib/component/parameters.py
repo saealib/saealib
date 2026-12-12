@@ -92,7 +92,7 @@ __all__ = [
 
 _NOT_SETTABLE: Final = "parameter_not_settable"
 _RESERVED_PARAMETER_NAMES: Final = frozenset(
-    {"problem", "rng", "seed", _CONSTRUCTION_KEY}
+    {"problem", "rng", "seed", "pending", _CONSTRUCTION_KEY}
 )
 _VARIADIC_KINDS: Final = (
     inspect.Parameter.VAR_POSITIONAL,
@@ -667,9 +667,8 @@ def _set_parameters(component: Component, changes: Mapping[str, Any]) -> None:
         binding is not None
         and binding.on_set_params is not None
         and id(component) not in _RUNTIME_CALL.get()
-        and binding.on_set_params(component, changes)
     ):
-        return
+        binding.on_set_params(component, changes)
     check = None if binding is None else binding.on_set_params_check
 
     def checked() -> None:

@@ -16,8 +16,14 @@ can receive the receiver by position, keeps every role parameter in the same
 position and under the same name, accepts by keyword every role parameter a
 caller may pass by keyword, and does not make an optional role parameter
 required.  An override may add only parameters with defaults and trailing
-``*args`` or ``**kwargs``; it may not absorb a named role parameter into a
-variadic parameter.  A role method cannot default a parameter to a `Population`.
+``*args`` or ``**kwargs``; it may not absorb a role parameter into a variadic
+parameter, except that ``**kwargs`` may take a keyword-only role parameter with
+a default that the override does not name.  The receiver may not be a
+positional-or-keyword parameter of that name, since the keyword would then pass
+it twice; a positional-only receiver of that name is accepted, and a variadic
+receiver of that name is refused, since a variadic parameter never stands for a
+named role parameter.
+A role method cannot default a parameter to a `Population`.
 Methods that are not role methods are free.  Two roles in one class lineage may
 not define the same role name or the same method name.
 
@@ -552,7 +558,7 @@ def _effective_method(cls: type, role: Role, method: RoleMethod) -> _Resolution:
                 "does not accept a receiver by position",
                 _ROLE_SIGNATURE_MISMATCH,
             )
-        return _Resolution(definer, parameters[1:], None, _ROLE_SIGNATURE_MISMATCH)
+        return _Resolution(definer, parameters, None, _ROLE_SIGNATURE_MISMATCH)
     return _Resolution(
         None,
         None,
@@ -612,19 +618,43 @@ def _population_default(function: types.FunctionType) -> str | None:
 def _mismatch(
     role_method_definition: RoleMethod, actual: tuple[_ActualParameter, ...]
 ) -> str | None:
+    receiver = actual[0]
+    actual = actual[1:]
     actual_by_name = {parameter.name: parameter for parameter in actual}
+    if receiver.kind is ParameterKind.VAR_POSITIONAL:
+        actual_by_name[receiver.name] = receiver
     role_names = set(role_method_definition.parameter_names)
+    var_keyword = any(
+        parameter.kind is ParameterKind.VAR_KEYWORD for parameter in actual
+    )
     for role_parameter in role_method_definition.parameters:
         parameter = actual_by_name.get(role_parameter.name)
         if parameter is None:
+            if (
+                var_keyword
+                and role_parameter.kind is ParameterKind.KEYWORD_ONLY
+                and role_parameter.has_default
+            ):
+                if (
+                    receiver.kind is ParameterKind.POSITIONAL_OR_KEYWORD
+                    and receiver.name == role_parameter.name
+                ):
+                    return (
+                        f"does not accept parameter {role_parameter.name!r} through "
+                        "**kwargs; the receiver is named the same, so the keyword "
+                        "would pass it twice"
+                    )
+                continue
             return (
                 f"does not accept parameter {role_parameter.name!r}; a role "
-                "parameter is not renamed, removed, or absorbed by *args or **kwargs"
+                "parameter is not renamed or removed, and only a keyword-only "
+                "parameter with a default is absorbed by **kwargs"
             )
         if parameter.kind in _VARIADIC_KINDS:
             return (
                 f"does not accept parameter {role_parameter.name!r} by itself; "
-                "a role parameter is not absorbed by *args or **kwargs"
+                "only a keyword-only parameter with a default is absorbed by "
+                "**kwargs"
             )
         if role_parameter.kind is ParameterKind.POSITIONAL_ONLY:
             if parameter.kind not in _POSITIONAL_KINDS:

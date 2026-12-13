@@ -252,6 +252,112 @@ def test_an_override_that_absorbs_a_keyword_role_parameter_is_rejected() -> None
     assert info.value.code == "role_signature_mismatch"
 
 
+def test_an_override_may_absorb_a_keyword_only_role_parameter_with_a_default() -> None:
+    class Fitter(Component):
+        def fit(self, data, *, weight=None):
+            return data
+
+    role = _role(
+        "fitter",
+        _method(
+            "fit",
+            ParameterSpec("data"),
+            ParameterSpec("weight", kind=ParameterKind.KEYWORD_ONLY, default=None),
+        ),
+    )
+    register_role(Fitter, role)
+
+    class Absorbed(Fitter):
+        def fit(self, data, **options):
+            return data, options
+
+    assert roles_of(Absorbed) == (role,)
+    fitter = Absorbed()
+
+    assert fitter.fit(1) == (1, {})
+    assert fitter.fit(2, weight=3.0) == (2, {"weight": 3.0})
+
+
+def test_an_override_with_var_keyword_cannot_absorb_a_required_parameter() -> None:
+    class Fitter(Component):
+        def fit(self, data, *, weight=None):
+            return data
+
+    register_role(
+        Fitter,
+        _role(
+            "fitter",
+            _method(
+                "fit",
+                ParameterSpec("data"),
+                ParameterSpec("weight", kind=ParameterKind.KEYWORD_ONLY, default=None),
+            ),
+        ),
+    )
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Absorbed(Fitter):
+            def fit(self, **options):
+                return options
+
+    assert info.value.code == "role_signature_mismatch"
+    assert "'data'" in str(info.value)
+
+
+def test_a_receiver_named_after_an_absorbed_role_parameter_is_rejected() -> None:
+    class Fitter(Component):
+        def fit(self, *, weight=None):
+            return weight
+
+    register_role(
+        Fitter,
+        _role(
+            "fitter",
+            _method(
+                "fit",
+                ParameterSpec("weight", kind=ParameterKind.KEYWORD_ONLY, default=None),
+            ),
+        ),
+    )
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Collides(Fitter):
+            def fit(weight, **options):  # noqa: N805
+                return options
+
+    assert info.value.code == "role_signature_mismatch"
+    assert "'weight'" in str(info.value)
+    assert "receiver" in str(info.value)
+
+
+def test_a_variadic_receiver_named_after_a_role_parameter_is_rejected() -> None:
+    class Fitter(Component):
+        def fit(self, *, weight=None):
+            return weight
+
+    register_role(
+        Fitter,
+        _role(
+            "fitter",
+            _method(
+                "fit",
+                ParameterSpec("weight", kind=ParameterKind.KEYWORD_ONLY, default=None),
+            ),
+        ),
+    )
+
+    with pytest.raises(ConfigurationError) as info:
+
+        class Collides(Fitter):
+            def fit(*weight, **options):
+                return options
+
+    assert info.value.code == "role_signature_mismatch"
+    assert "'weight'" in str(info.value)
+
+
 def test_an_override_that_renames_a_role_parameter_is_rejected() -> None:
     class Fitter(Component):
         def fit(self, data, model=None):

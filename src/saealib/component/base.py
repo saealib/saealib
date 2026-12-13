@@ -59,6 +59,8 @@ import contextvars
 from abc import ABCMeta
 from collections.abc import Callable
 from functools import cached_property
+from inspect import Signature, getattr_static, signature
+from types import MethodType
 from typing import Any, Final, NoReturn, cast
 
 from saealib.component.bindings import (
@@ -295,8 +297,42 @@ def _handler_marker(value: Any) -> _HandlerDeclaration | None:
 _VALIDATE_COMPONENT_DECLARATIONS: Callable[[Any], None] | None = None
 
 
+class _ConstructorSignature:
+    """Signature of the call that constructs a component class.
+
+    A non-data descriptor, so a class that carries its own ``__signature__``
+    shadows it, and one may be assigned after the class is created.  It reports
+    nothing where the class does not describe its own construction: on an
+    unbound access, and on a class whose metaclass declares ``__call__``.  A
+    static or class constructor is read as the class supplies it; an ordinary
+    one is bound to the class, so the receiver drops out whatever its name.  A
+    class that keeps ``object``'s constructor declares its arguments on
+    ``__new__``, a class that keeps both reports an empty signature, and a
+    constructor that cannot be read reports nothing either.
+    """
+
+    def __get__(self, cls: type | None, owner: type | None = None) -> Signature | None:
+        if cls is None:
+            return None
+        if getattr_static(type(cls), "__call__") is not ComponentMeta.__call__:
+            return None
+        try:
+            constructor = cls.__init__
+            if isinstance(getattr_static(cls, "__init__"), (staticmethod, classmethod)):
+                return signature(constructor)
+            if constructor is object.__init__:
+                constructor = cls.__new__
+                if constructor is object.__new__:
+                    return Signature()
+            return signature(MethodType(constructor, cls))
+        except (TypeError, ValueError):
+            return None
+
+
 class ComponentMeta(ABCMeta):
     """Metaclass of a component: no class may declare a reserved name."""
+
+    __signature__ = _ConstructorSignature()
 
     def __call__(*args: Any, **kwargs: Any) -> Any:
         """Construct a component and record the arguments of its construction."""

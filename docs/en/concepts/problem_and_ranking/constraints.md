@@ -24,8 +24,9 @@ Generation end -> [on_generation_end(gen, population)]
 Only `compute_cv` is abstract; every other hook has a default implementation.
 A custom `ConstraintHandler` only needs to override the hooks it needs.
 
-**`repair(x, constraints, lb, ub, **kwargs)`**: Called after crossover and mutation, before evaluation.
+**`repair(x, constraints, lb, ub)`**: Called after crossover and mutation, before evaluation.
 The default is `np.clip(x, lb, ub)` — simply clipping to the bounds.
+An override may add trailing keyword arguments of its own; the base accepts none.
 
 **`compute_cv(constraints, x, g)`** (abstract): Aggregates the set of constraints into a single `cv` value.
 

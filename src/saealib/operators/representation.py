@@ -10,6 +10,7 @@ import numpy as np
 
 from saealib.core.contracts import ComponentContract, Fixed
 from saealib.exceptions import ValidationError
+from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
 from saealib.population.genome import (
@@ -72,8 +73,9 @@ class OrderCrossover(Crossover):
             super().contract(), "permutation", requires_bounds=False
         )
 
-    def crossover_batch(self, parents_batch, bounds=None, rng=np.random.default_rng()):
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
         """Apply order crossover to a batch of parent permutations."""
+        rng = _operator_rng(self, rng)
         as_batch = isinstance(parents_batch, PermutationBatch)
         if as_batch:
             parents = parents_batch.array
@@ -109,9 +111,7 @@ class OrderCrossover(Crossover):
             return PermutationBatch(children.reshape(-1, length), length=length)
         return children
 
-    def apply(
-        self, parents: GenomeBatch, rng=np.random.default_rng()
-    ) -> PermutationBatch:
+    def apply(self, parents: GenomeBatch, rng=None) -> PermutationBatch:
         """Apply OX to consecutive parent pairs and return a permutation batch."""
         return self.crossover_batch(parents, rng=rng)
 
@@ -130,10 +130,9 @@ class SwapMutation(Mutation):
             super().contract(), "permutation", requires_bounds=False
         )
 
-    def mutate_batch(
-        self, candidates_batch, mutate_range=None, rng=np.random.default_rng()
-    ):
+    def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
         """Mutate a batch of permutations by swapping positions."""
+        rng = _operator_rng(self, rng)
         as_batch = isinstance(candidates_batch, PermutationBatch)
         values = (
             candidates_batch.array.copy()
@@ -155,9 +154,7 @@ class SwapMutation(Mutation):
             else values
         )
 
-    def apply(
-        self, candidates: GenomeBatch, rng=np.random.default_rng()
-    ) -> PermutationBatch:
+    def apply(self, candidates: GenomeBatch, rng=None) -> PermutationBatch:
         """Mutate candidate genomes and return permutation sequences."""
         return self.mutate_batch(candidates, rng=rng)
 
@@ -190,10 +187,9 @@ class SequenceMutation(Mutation):
             super().contract(), "sequence", requires_bounds=False
         )
 
-    def mutate_batch(
-        self, candidates_batch, mutate_range=None, rng=np.random.default_rng()
-    ):
+    def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
         """Apply a random sequence mutation to each selected row."""
+        rng = _operator_rng(self, rng)
         as_batch = isinstance(candidates_batch, VariableLengthBatch)
         if not as_batch:
             raise ValidationError("SequenceMutation requires VariableLengthBatch")
@@ -233,8 +229,6 @@ class SequenceMutation(Mutation):
                 del row[int(rng.integers(len(row)))]
         return VariableLengthBatch(rows)
 
-    def apply(
-        self, candidates: GenomeBatch, rng=np.random.default_rng()
-    ) -> VariableLengthBatch:
+    def apply(self, candidates: GenomeBatch, rng=None) -> VariableLengthBatch:
         """Mutate candidate genomes and return variable-length sequences."""
         return self.mutate_batch(candidates, rng=rng)

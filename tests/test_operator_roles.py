@@ -1,0 +1,372 @@
+"""The roles the operator and selection bases carry, and what a call may read.
+
+An operator draws from the generator a run bound to it unless the caller passes
+one, so an unbound call that is given no generator raises ``component_unbound``
+instead of drawing from a generator created at definition time.
+"""
+
+from __future__ import annotations
+
+import copy
+import pickle
+
+import numpy as np
+import pytest
+
+from saealib import GA
+from saealib.comparators import SingleObjectiveComparator
+from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component.parameters import settable_parameters
+from saealib.component.position import Position
+from saealib.component.roles import ParameterKind, role_method, roles_of
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.operators import (
+    Crossover,
+    CrossoverSBX,
+    DeapCrossover,
+    DeapMutation,
+    DuplicateElimination,
+    LinearRankSelection,
+    Mutation,
+    MutationUniform,
+    ParentSelection,
+    PymooCrossover,
+    PymooMutation,
+    SequentialSelection,
+    SurvivorSelection,
+    TournamentSelection,
+    TruncationSelection,
+)
+from saealib.population import Population, PopulationAttribute
+from saealib.registry import to_spec
+
+BOUNDS = (np.full(3, -2.0), np.full(3, 2.0))
+PARENTS = np.array(
+    [
+        [[0.1, 0.2, 0.3], [0.3, 0.1, 0.5]],
+        [[0.4, 0.5, 0.2], [0.2, 0.7, 0.1]],
+    ]
+)
+CANDIDATES = np.array([[0.1, 0.2, 0.3], [0.3, 0.1, 0.5]])
+
+
+def _pool() -> Population:
+    attributes = [
+        PopulationAttribute("x", np.float64, (3,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("cv", np.float64, ()),
+        PopulationAttribute("id", np.int64, (), -1),
+    ]
+    pool = Population(attributes, init_capacity=6)
+    pool._extend_internal(
+        {
+            "x": np.arange(18, dtype=float).reshape(6, 3),
+            "f": np.zeros((6, 1)),
+            "cv": np.zeros(6),
+            "id": np.arange(6, dtype=np.int64),
+        },
+        preserve_ids=True,
+    )
+    return pool
+
+
+def _comparator() -> SingleObjectiveComparator:
+    return SingleObjectiveComparator(direction=np.array([-1.0]))
+
+
+def test_each_operator_base_carries_its_role() -> None:
+    roles = {
+        Crossover: ("crossover", ("crossover_batch", "crossover")),
+        Mutation: ("mutation", ("mutate_batch", "mutate")),
+        ParentSelection: ("parent_selection", ("select",)),
+        SurvivorSelection: ("survivor_selection", ("select",)),
+        DuplicateElimination: ("duplicate_elimination", ("find_duplicates",)),
+    }
+    for base, (name, methods) in roles.items():
+        carried = roles_of(base)
+        assert [role.name for role in carried] == [name]
+        assert [method.name for method in carried[0].methods] == list(methods)
+    assert roles_of(SequentialSelection)[0].name == "parent_selection"
+    assert roles_of(TruncationSelection)[0].name == "survivor_selection"
+
+
+def test_the_rng_parameter_has_no_definition_time_generator() -> None:
+    for base, method_name in (
+        (Crossover, "crossover"),
+        (Crossover, "crossover_batch"),
+        (Mutation, "mutate"),
+        (Mutation, "mutate_batch"),
+        (ParentSelection, "select"),
+        (SurvivorSelection, "select"),
+    ):
+        definition = role_method(base, method_name)
+        assert definition is not None
+        parameters = {parameter.name: parameter for parameter in definition.parameters}
+        assert parameters["rng"].default is None
+        assert parameters["rng"].kind is ParameterKind.POSITIONAL_OR_KEYWORD
+    assert role_method(Crossover, "crossover_batch").parameter_names == (
+        "parents_batch",
+        "bounds",
+        "rng",
+    )
+    assert role_method(Mutation, "mutate").parameter_names == (
+        "p",
+        "mutate_range",
+        "rng",
+    )
+    assert role_method(DuplicateElimination, "find_duplicates").parameter_names == (
+        "off_x",
+        "pop_x",
+    )
+
+
+def test_the_selection_roles_borrow_a_keyword_only_comparator() -> None:
+    for base, population_name in (
+        (ParentSelection, "population"),
+        (SurvivorSelection, "pool"),
+    ):
+        definition = role_method(base, "select")
+        assert definition is not None
+        parameters = {parameter.name: parameter for parameter in definition.parameters}
+        assert parameters["comparator"].kind is ParameterKind.KEYWORD_ONLY
+        assert not parameters["comparator"].has_default
+        assert definition.parameter_names[0] == population_name
+
+
+def test_an_unbound_operator_without_a_generator_raises() -> None:
+    with pytest.raises(ConfigurationError) as batch:
+        MutationUniform(prob=0.8).mutate_batch(CANDIDATES, BOUNDS)
+    assert batch.value.code == "component_unbound"
+    with pytest.raises(ConfigurationError) as single:
+        CrossoverSBX(prob=0.9, eta=20.0).crossover(PARENTS[0], BOUNDS)
+    assert single.value.code == "component_unbound"
+
+
+def test_a_selection_and_a_duplicate_filter_work_unbound() -> None:
+    pool = _pool()
+    comparator = _comparator()
+    sequential = SequentialSelection().select(pool, 2, 2, comparator=comparator)
+    assert sequential.shape == (2, 2)
+    truncated = TruncationSelection().select(pool, 3, comparator=comparator)
+    assert truncated.shape == (3,)
+    mask = DuplicateElimination().find_duplicates(np.zeros((1, 3)), np.ones((1, 3)))
+    assert mask.tolist() == [False]
+
+
+def test_an_explicit_generator_replaces_the_bound_one() -> None:
+    store = _BindingStore()
+    operator = MutationUniform(prob=0.8, prob_var=0.4)
+    bound = np.random.default_rng(11)
+    store.bind(operator, position=Position.root(), rng=bound, problem=object())
+    try:
+        before = copy.deepcopy(bound.bit_generator.state)
+        result = operator.mutate_batch(CANDIDATES, BOUNDS, rng=np.random.default_rng(7))
+        expected = MutationUniform(prob=0.8, prob_var=0.4).mutate_batch(
+            CANDIDATES, BOUNDS, rng=np.random.default_rng(7)
+        )
+        np.testing.assert_array_equal(result, expected)
+        assert bound.bit_generator.state == before
+    finally:
+        store.close()
+
+
+def test_an_override_that_keeps_a_default_generator_is_accepted() -> None:
+    class OwnDefaultCrossover(Crossover):
+        def crossover_batch(
+            self, parents_batch, bounds=None, rng=np.random.default_rng(7)
+        ):
+            return rng.random(np.shape(parents_batch))
+
+    result = OwnDefaultCrossover().crossover_batch(PARENTS)
+    np.testing.assert_array_equal(
+        result, np.random.default_rng(7).random(PARENTS.shape)
+    )
+
+
+def test_a_renamed_role_parameter_is_refused() -> None:
+    with pytest.raises(ConfigurationError) as refused:
+
+        class Renamed(Crossover):
+            def crossover_batch(self, parents, bounds=None, rng=None):
+                return parents
+
+    assert refused.value.code == "role_signature_mismatch"
+    assert "Renamed.crossover_batch" in str(refused.value)
+
+
+def _problem():
+    from saealib import Problem
+
+    return Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=[-1],
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+
+
+def test_one_operator_instance_at_two_positions_of_one_configuration_runs() -> None:
+    from saealib import DirectStrategy, LHSInitializer, Optimizer, Termination, max_gen
+
+    crossover = CrossoverSBX(prob=0.9, eta=20.0)
+    mutation = MutationUniform(prob=0.8, prob_var=0.3)
+    algorithm = GA(
+        crossover,
+        mutation,
+        SequentialSelection(),
+        TruncationSelection(),
+        integer_crossover=crossover,
+        integer_mutation=mutation,
+    )
+    optimizer = (
+        Optimizer(_problem(), seed=3)
+        .set_algorithm(algorithm)
+        .set_initializer(LHSInitializer(n_init_population=6, n_init_archive=8))
+        .set_strategy(DirectStrategy())
+        .set_termination(Termination(max_gen(2)))
+    )
+    state = optimizer.run()
+    assert state.gen >= 1
+    assert optimizer.algorithm.integer_crossover is crossover
+    assert optimizer.algorithm.integer_mutation is mutation
+    assert _binding_of(crossover) is None
+    assert _binding_of(mutation) is None
+
+
+def _spec_or_error(operator):
+    """Return the registry spec of an operator, or the refusal it reports."""
+    try:
+        return to_spec(operator)
+    except ValidationError as error:
+        return ("refused", str(error))
+
+
+def test_an_operator_copy_pickles_and_serializes() -> None:
+    pymoo_crossover = pytest.importorskip("pymoo.operators.crossover.sbx")
+    pymoo_mutation = pytest.importorskip("pymoo.operators.mutation.pm")
+    deap_tools = pytest.importorskip("deap.tools")
+    operators = [
+        CrossoverSBX(prob=0.9, eta=20.0),
+        MutationUniform(prob=0.8, prob_var=0.3),
+        TruncationSelection(randomize_ties=True),
+        DuplicateElimination(),
+        PymooCrossover(pymoo_crossover.SBX(prob=0.9, eta=20)),
+        PymooMutation(pymoo_mutation.PM(eta=20), prob=0.8),
+        DeapCrossover(deap_tools.cxBlend, prob=0.9),
+        DeapMutation(deap_tools.mutGaussian, prob=0.8),
+    ]
+    for operator in operators:
+        spec = _spec_or_error(operator)
+        for clone in (
+            copy.copy(operator),
+            copy.deepcopy(operator),
+            pickle.loads(pickle.dumps(operator)),
+        ):
+            assert _spec_or_error(clone) == spec
+            assert _binding_of(clone) is None
+
+
+def test_crossover_prob_is_the_declared_runtime_parameter() -> None:
+    assert dict(settable_parameters(CrossoverSBX)) == {"prob": None}
+    assert dict(settable_parameters(MutationUniform)) == {}
+    operator = CrossoverSBX(prob=0.9, eta=20.0)
+    operator.set_params(prob=0.2)
+    assert operator.prob == 0.2
+    with pytest.raises(ConfigurationError) as refused:
+        operator.set_params(eta=10.0)
+    assert refused.value.code == "parameter_not_settable"
+
+
+def test_a_plain_assignment_to_an_unbound_operator_takes_effect_at_once() -> None:
+    operator = MutationUniform(prob=0.8)
+    operator.prob_var = 0.4
+    assert operator.prob_var == 0.4
+    operator.prob = 0.5
+    assert operator.prob == 0.5
+    for name in ("rng", "problem", "pending"):
+        with pytest.raises(ConfigurationError) as refused:
+            setattr(operator, name, object())
+        assert refused.value.code == "reserved_attribute"
+
+
+def test_with_post_returns_a_copy_that_still_draws() -> None:
+    operator = CrossoverSBX(prob=1.0, eta=20.0)
+    hooked = operator.with_post(
+        lambda offspring, parents, rng, ctx=None: offspring + 1.0
+    )
+    assert hooked is not operator
+    assert hooked.post_crossover is not operator.post_crossover
+    plain = operator.crossover_batch(PARENTS, BOUNDS, rng=np.random.default_rng(5))
+    copied = hooked.crossover_batch(PARENTS, BOUNDS, rng=np.random.default_rng(5))
+    np.testing.assert_array_equal(copied, plain)
+    shifted = hooked.post_crossover(plain[0], PARENTS[0], np.random.default_rng(0))
+    np.testing.assert_array_equal(shifted, plain[0] + 1.0)
+
+
+def _state(generator: np.random.Generator) -> dict:
+    """Return the generator state, so an assertion cannot compare objects."""
+    return copy.deepcopy(generator.bit_generator.state)
+
+
+def _tie_pool() -> Population:
+    """A pool whose three middle rows tie, so a truncation shuffle decides."""
+    pool = _pool()
+    pool.update_array("f", np.array([[0.0], [1.0], [1.0], [1.0], [2.0], [3.0]]))
+    return pool
+
+
+def _select(selection, pool, **arguments):
+    """Call a selection with the arguments its role declares."""
+    if isinstance(selection, SurvivorSelection):
+        return selection.select(pool, 3, comparator=_comparator(), **arguments)
+    return selection.select(pool, 3, 2, comparator=_comparator(), **arguments)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        pytest.param(lambda: TournamentSelection(2), id="tournament"),
+        pytest.param(LinearRankSelection, id="linear-rank"),
+        pytest.param(lambda: TruncationSelection(randomize_ties=True), id="truncation"),
+    ],
+)
+def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
+    pool = _tie_pool()
+    initial = _state(np.random.default_rng(23))
+    reference = np.random.default_rng(23)
+    expected_first = _select(factory(), pool, rng=reference)
+    expected_second = _select(factory(), pool, rng=reference)
+    assert _state(reference) != initial
+    assert not np.array_equal(expected_first, expected_second)
+
+    selection = factory()
+    bound = np.random.default_rng(23)
+    store = _BindingStore()
+    store.bind(selection, position=Position.root(), rng=bound, problem=object())
+    try:
+        first = _select(selection, pool)
+        assert _state(bound) != initial
+        second = _select(selection, pool, rng=None)
+        np.testing.assert_array_equal(first, expected_first)
+        np.testing.assert_array_equal(second, expected_second)
+        assert _state(bound) == _state(reference)
+
+        held = _state(bound)
+        explicit_initial = _state(np.random.default_rng(5))
+        explicit = np.random.default_rng(5)
+        reference_explicit = np.random.default_rng(5)
+        expected_explicit = _select(factory(), pool, rng=reference_explicit)
+        assert _state(reference_explicit) != explicit_initial
+        np.testing.assert_array_equal(
+            _select(selection, pool, rng=explicit), expected_explicit
+        )
+        assert _state(explicit) == _state(reference_explicit)
+        assert _state(bound) == held
+    finally:
+        store.close()
+
+    if isinstance(selection, TruncationSelection):
+        unshuffled = _comparator().rank_population(pool)[:3]
+        assert not np.array_equal(expected_first, unshuffled)

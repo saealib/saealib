@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -11,6 +11,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 from typing_extensions import Self
 
+from saealib.component.base import Component
+from saealib.component.parameters import runtime_parameters
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -22,13 +30,15 @@ from saealib.core.contracts import (
     ServiceRequirement,
     Var,
 )
+from saealib.operators._rng import _operator_rng
 from saealib.registry import register
 
 if TYPE_CHECKING:
     from saealib.core.state import ExecutionContext
 
 
-class Crossover(ABC):
+@runtime_parameters("prob")
+class Crossover(Component):
     """Base class for crossover operators.
 
     Attributes
@@ -42,7 +52,7 @@ class Crossover(ABC):
         Subclasses may override this class attribute if they produce a
         different number of offspring.
     prob : float
-        Individual-level crossover probability.
+        Individual-level crossover probability; settable during a run.
     """
 
     n_parents: int = 2
@@ -91,7 +101,7 @@ class Crossover(ABC):
         self,
         parent: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute crossover for one parent group.
@@ -114,8 +124,9 @@ class Crossover(ABC):
             Parent individuals. shape = (n_parents, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds for each variable. ``None`` means unbounded.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -129,7 +140,7 @@ class Crossover(ABC):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute crossover on a batch of parent pairs at once.
@@ -147,8 +158,9 @@ class Crossover(ABC):
             ``parent``).
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds for each variable. ``None`` means unbounded.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -263,6 +275,36 @@ class Crossover(ABC):
         return new
 
 
+register_role(
+    Crossover,
+    Role(
+        name="crossover",
+        methods=(
+            RoleMethod(
+                name="crossover_batch",
+                parameters=(
+                    ParameterSpec("parents_batch"),
+                    ParameterSpec("bounds", default=None),
+                    ParameterSpec("rng", default=None),
+                ),
+                returns=(
+                    "the offspring of every parent group, one row per child per group"
+                ),
+            ),
+            RoleMethod(
+                name="crossover",
+                parameters=(
+                    ParameterSpec("parent"),
+                    ParameterSpec("bounds", default=None),
+                    ParameterSpec("rng", default=None),
+                ),
+                returns="the offspring of one parent group",
+            ),
+        ),
+    ),
+)
+
+
 @register()
 class CrossoverBLXAlpha(Crossover):
     """
@@ -312,7 +354,7 @@ class CrossoverBLXAlpha(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute BLX-alpha crossover on a batch of parent pairs at once.
@@ -325,8 +367,9 @@ class CrossoverBLXAlpha(Crossover):
             Batch of parent pairs. shape = (n_pair, 2, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Ignored; BLX-alpha is inherently unbounded.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -342,6 +385,7 @@ class CrossoverBLXAlpha(Crossover):
         ``rng.uniform(size=(n_pair, dim))`` for the whole batch has a
         different draw order from looping ``rng.uniform(size=dim)``.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape
@@ -430,7 +474,7 @@ class CrossoverSBX(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute SBX crossover on a batch of parent pairs at once.
@@ -445,8 +489,9 @@ class CrossoverSBX(Crossover):
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds. When provided and finite, the bounded
             SBX variant is applied.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -462,6 +507,7 @@ class CrossoverSBX(Crossover):
         whole batch has a different draw order from interleaving those phases
         one pair at a time.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         dim = p1.shape[1]
@@ -561,7 +607,7 @@ class CrossoverUniform(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute uniform crossover on a batch of parent pairs at once.
@@ -574,8 +620,9 @@ class CrossoverUniform(Crossover):
             Batch of parent pairs. shape = (n_pair, 2, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Ignored.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -591,6 +638,7 @@ class CrossoverUniform(Crossover):
         ``rng.random(size=(n_pair, dim))`` for the whole batch has a
         different draw order from looping ``rng.random(dim)``.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape
@@ -626,7 +674,7 @@ class CrossoverOnePoint(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute one-point crossover on a batch of parent pairs at once.
@@ -641,8 +689,9 @@ class CrossoverOnePoint(Crossover):
             Batch of parent pairs. shape = (n_pair, 2, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Ignored.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -657,6 +706,7 @@ class CrossoverOnePoint(Crossover):
         row reproduces the corresponding result from that loop with an
         identically seeded ``rng``.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape
@@ -695,7 +745,7 @@ class CrossoverTwoPoint(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute two-point crossover on a batch of parent pairs at once.
@@ -721,8 +771,9 @@ class CrossoverTwoPoint(Crossover):
             Batch of parent pairs. shape = (n_pair, 2, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Ignored.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -737,6 +788,7 @@ class CrossoverTwoPoint(Crossover):
         corresponding result from that loop with an identically seeded
         ``rng``.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape
@@ -832,7 +884,7 @@ class CrossoverIntegerSBX(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute integer SBX crossover on a batch of parent pairs at once.
@@ -847,8 +899,9 @@ class CrossoverIntegerSBX(Crossover):
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds. When provided and finite, the bounded
             SBX variant is applied before rounding.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -864,6 +917,7 @@ class CrossoverIntegerSBX(Crossover):
         whole batch has a different draw order from interleaving those phases
         one pair at a time.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape
@@ -979,7 +1033,7 @@ class CrossoverCategorical(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute categorical crossover on a batch of parent pairs at once.
@@ -992,8 +1046,9 @@ class CrossoverCategorical(Crossover):
             Batch of parent pairs. shape = (n_pair, 2, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Ignored.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -1009,6 +1064,7 @@ class CrossoverCategorical(Crossover):
         ``rng.random(size=(n_pair, dim))`` for the whole batch has a
         different draw order from looping ``rng.random(dim)``.
         """
+        rng = _operator_rng(self, rng)
         p1 = parents_batch[:, 0, :]
         p2 = parents_batch[:, 1, :]
         n_pair, dim = p1.shape

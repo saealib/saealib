@@ -62,7 +62,7 @@ flowchart TD
 | 役割 | saealibでの実装 | 対応ステップ |
 |---|---|---|
 | 探索アルゴリズム本体 | `GA`（`ask()`で交叉と突然変異、`tell()`で$R_t=P_t\cup Q_t$の結合と生存選択を実行） | L1-2, L7 |
-| 親選択 | `TournamentSelection(tournament_size=2)`（`ctx.comparator.compare_population`で勝者を決定） | L1, L7 |
+| 親選択 | `TournamentSelection(tournament_size=2)`（借用した`comparator.compare_population`で勝者を決定） | L1, L7 |
 | 交叉 | `CrossoverSBX(prob=0.9, eta=20.0)` | L1, L7 |
 | 突然変異 | `MutationPolynomial(eta=20.0)` | L1, L7 |
 | 非優越ソート＋混雑度距離 | `NSGA2Comparator`（`sort_population`が内部で`non_dominated_sort`と`crowding_distance_all_fronts`を呼ぶ） | L3-6 |

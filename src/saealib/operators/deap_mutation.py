@@ -11,6 +11,7 @@ import numpy as np
 from saealib.core.contracts import ComponentContract
 from saealib.exceptions import ValidationError
 from saealib.operators._deap_rng import seeded_global_random
+from saealib.operators._rng import _operator_rng
 from saealib.operators.mutation import Mutation
 
 
@@ -68,7 +69,7 @@ class DeapMutation(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """Apply the DEAP callable to each row selected by ``prob``.
 
@@ -78,14 +79,16 @@ class DeapMutation(Mutation):
             Candidate individuals with shape ``(n, dim)``.
         mutate_range : tuple
             Accepted for the base interface and intentionally unused.
-        rng : numpy.random.Generator, optional
-            Source of gate draws and the bridged DEAP seed.
+        rng : numpy.random.Generator or None, optional
+            Source of gate draws and the bridged DEAP seed. ``None`` uses the
+            generator the run bound to the operator.
 
         Returns
         -------
         numpy.ndarray
             Mutated candidates with shape ``(n, dim)``.
         """
+        rng = _operator_rng(self, rng)
         try:
             candidates = np.asarray(candidates_batch, dtype=float)
         except (TypeError, ValueError) as exc:

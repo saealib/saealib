@@ -37,15 +37,13 @@ Obtain framework contracts from `saealib.core`; do not treat implementation modu
 To implement custom search or prediction, implement the relevant domain component and register it through `Optimizer.set_*()`.
 To change only part of an existing component, use the following lightweight extension mechanisms.
 
-## Context-dependent hooks
+## Selection hooks
 
-The context-dependent public hooks share one argument rule: a trailing, keyword-only, required `ctx` annotated `OptimizationState | None`.
-`ParentSelection.select`, `SurvivorSelection.select`, `EvaluationPlanner.plan`, `FeedbackBuilder.build`, `TrainingSet.build`, `AcquisitionFunction.prepare`/`evaluate`, and `SurrogateManager.fit`/`predict` all follow it.
-Calls that pass `ctx` positionally or omit it raise `TypeError`; pass it by keyword instead.
-Custom overrides declare `ctx` the same way.
+Both selections take a trailing, keyword-only, required `comparator` they borrow for comparison, and an `rng` that defaults to the generator the run bound to the selection.
+`ParentSelection.select` and `SurvivorSelection.select` follow that rule; custom overrides declare it the same way.
 
 ```python
-from saealib import OptimizationState, ParentSelection
+from saealib import Comparator, ParentSelection
 
 
 selection.select(
@@ -53,7 +51,7 @@ selection.select(
     n_pair=4,
     n_parents=2,
     rng=rng,
-    ctx=state,
+    comparator=state.comparator,
 )
 
 
@@ -63,15 +61,32 @@ class MySelection(ParentSelection):
         population,
         n_pair,
         n_parents,
-        rng=np.random.default_rng(),
+        rng=None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ):
         ...
 ```
 
-Selection needs comparison and randomness, so every concrete built-in selection raises `ValidationError` for `ctx=None`.
-Standalone calls made outside a run pass `ctx=None` explicitly; the other families keep their own required-context rejections.
+A standalone call passes its own `rng`.
+`SequentialSelection` performs no comparison and draws nothing; it accepts both arguments and ignores them.
+
+## Context-dependent hooks
+
+The context-dependent public hooks share one argument rule: a trailing, keyword-only, required `ctx` annotated `OptimizationState | None`.
+`EvaluationPlanner.plan`, `FeedbackBuilder.build`, `TrainingSet.build`, `AcquisitionFunction.prepare`/`evaluate`, and `SurrogateManager.fit`/`predict` all follow it.
+Calls that pass `ctx` positionally or omit it raise `TypeError`; pass it by keyword instead.
+Custom overrides declare `ctx` the same way.
+
+```python
+from saealib import OptimizationState, EvaluationPlanner
+
+
+class MyPlanner(EvaluationPlanner):
+    def plan(self, candidates, prediction, archive, population, *, ctx: OptimizationState | None):
+        ...
+```
+
 Hooks that stay pure computation — `Surrogate.fit`/`predict`, crossover/mutation bodies, `Comparator`, `Decomposition`, `Variable` — take no `ctx`.
 
 ```{note}

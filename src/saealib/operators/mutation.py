@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -11,6 +11,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 from typing_extensions import Self
 
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -22,13 +29,14 @@ from saealib.core.contracts import (
     ServiceRequirement,
     Var,
 )
+from saealib.operators._rng import _operator_rng
 from saealib.registry import register
 
 if TYPE_CHECKING:
     from saealib.core.state import ExecutionContext
 
 
-class Mutation(ABC):
+class Mutation(Component):
     """Base class for mutation operators.
 
     Attributes
@@ -84,7 +92,7 @@ class Mutation(ABC):
         self,
         p: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute mutation for one candidate.
@@ -107,8 +115,9 @@ class Mutation(ABC):
             Parent individual. shape = (dim,)
         mutate_range : tuple
             Tuple of (lower_bound, upper_bound) for mutation.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -124,7 +133,7 @@ class Mutation(ABC):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute mutation on a batch of candidates at once.
@@ -140,8 +149,9 @@ class Mutation(ABC):
             Batch of candidate individuals. shape = (n, dim)
         mutate_range : tuple
             Tuple of (lower_bound, upper_bound) for mutation.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -256,6 +266,34 @@ class Mutation(ABC):
         return new
 
 
+register_role(
+    Mutation,
+    Role(
+        name="mutation",
+        methods=(
+            RoleMethod(
+                name="mutate_batch",
+                parameters=(
+                    ParameterSpec("candidates_batch"),
+                    ParameterSpec("mutate_range"),
+                    ParameterSpec("rng", default=None),
+                ),
+                returns="the mutated candidates, one row per candidate",
+            ),
+            RoleMethod(
+                name="mutate",
+                parameters=(
+                    ParameterSpec("p"),
+                    ParameterSpec("mutate_range"),
+                    ParameterSpec("rng", default=None),
+                ),
+                returns="the mutated candidate",
+            ),
+        ),
+    ),
+)
+
+
 @register()
 class MutationUniform(Mutation):
     """
@@ -320,7 +358,7 @@ class MutationUniform(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute uniform mutation on a batch of candidates at once.
@@ -351,8 +389,9 @@ class MutationUniform(Mutation):
             Batch of candidate individuals. shape = (n, dim)
         mutate_range : tuple
             Tuple of (lower_bound, upper_bound) for mutation.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -379,6 +418,7 @@ class MutationUniform(Mutation):
         The output is always ``float64`` (via the internal ``dtype=float``
         cast), regardless of the input array's dtype.
         """
+        rng = _operator_rng(self, rng)
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n, dim = candidates_batch.shape
         p_var = self.prob_var if self.prob_var is not None else min(0.5, 1.0 / dim)
@@ -484,7 +524,7 @@ class MutationPolynomial(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute polynomial mutation on a batch of candidates at once.
@@ -518,8 +558,9 @@ class MutationPolynomial(Mutation):
             Batch of candidate individuals. shape = (n, dim)
         mutate_range : tuple
             Tuple of (lower_bound, upper_bound) for mutation.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -543,6 +584,7 @@ class MutationPolynomial(Mutation):
         The output is always ``float64`` (via the internal ``dtype=float``
         cast), regardless of the input array's dtype.
         """
+        rng = _operator_rng(self, rng)
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n, dim = candidates_batch.shape
         p_var = self.prob_var if self.prob_var is not None else min(0.5, 1.0 / dim)
@@ -655,7 +697,7 @@ class MutationGaussian(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute Gaussian mutation on a batch of candidates at once.
@@ -687,8 +729,9 @@ class MutationGaussian(Mutation):
             uniformity with the ``Mutation`` ABC and the other
             ``mutate_batch`` overrides, but **unused**. This operator adds
             unbounded Gaussian noise with no clipping to ``[lb, ub]``.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -712,6 +755,7 @@ class MutationGaussian(Mutation):
         The output is always ``float64`` (via the internal ``dtype=float``
         cast), regardless of the input array's dtype.
         """
+        rng = _operator_rng(self, rng)
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n, dim = candidates_batch.shape
         p_var = self.prob_var if self.prob_var is not None else min(0.5, 1.0 / dim)
@@ -745,7 +789,7 @@ class _MutationDiscreteUniform(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute discrete uniform mutation on a batch of candidates at once.
@@ -776,8 +820,9 @@ class _MutationDiscreteUniform(Mutation):
             Batch of candidate individuals. shape = (n, dim)
         mutate_range : tuple
             Tuple of (lower_bound, upper_bound) arrays.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
 
         Returns
         -------
@@ -801,6 +846,7 @@ class _MutationDiscreteUniform(Mutation):
         The output is always ``float64`` (via the internal ``dtype=float``
         cast), regardless of the input array's dtype.
         """
+        rng = _operator_rng(self, rng)
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n, dim = candidates_batch.shape
         p_var = self.prob_var if self.prob_var is not None else min(0.5, 1.0 / dim)

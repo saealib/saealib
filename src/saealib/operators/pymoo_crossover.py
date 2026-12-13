@@ -8,6 +8,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from saealib.core.contracts import ComponentContract, ServiceRequirement
+from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
 
 
@@ -146,7 +147,7 @@ class PymooCrossover(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute crossover on a batch of parent pairs via a single pymoo call.
@@ -160,8 +161,9 @@ class PymooCrossover(Crossover):
             Batch of parent groups. shape = (n_pair, n_parents, dim)
         bounds : tuple of (np.ndarray, np.ndarray) or None
             Lower and upper bounds for each variable.
-        rng : np.random.Generator, optional
-            Forwarded to the wrapped operator as ``random_state``.
+        rng : np.random.Generator or None, optional
+            Forwarded to the wrapped operator as ``random_state``. ``None``
+            forwards the generator the run bound to the operator.
 
         Returns
         -------
@@ -177,6 +179,7 @@ class PymooCrossover(Crossover):
         each random phase across the whole batch, whereas single-pair calls
         interleave phases per row.
         """
+        rng = _operator_rng(self, rng)
         problem = self._pymoo_problem(parents_batch.shape[-1], bounds)
         # saealib's (n_pair, n_parents, dim) vs. pymoo's own
         # (n_parents, n_matings, dim) convention: swap the first two axes

@@ -6,6 +6,7 @@ from typing import Protocol
 
 import numpy as np
 
+from saealib.operators._rng import _operator_rng
 from saealib.operators.mutation import Mutation
 
 
@@ -83,7 +84,7 @@ class PymooMutation(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """
         Execute mutation on a batch of candidates via a single pymoo call.
@@ -103,8 +104,9 @@ class PymooMutation(Mutation):
             Batch of candidate individuals. shape = (n, dim)
         mutate_range : tuple
             Tuple of (lower_bound, upper_bound) for mutation.
-        rng : np.random.Generator, optional
-            Forwarded to the wrapped operator as ``random_state``.
+        rng : np.random.Generator or None, optional
+            Forwarded to the wrapped operator as ``random_state``. ``None``
+            forwards the generator the run bound to the operator.
 
         Returns
         -------
@@ -120,6 +122,7 @@ class PymooMutation(Mutation):
         phase across the whole gated batch, whereas single-row calls
         interleave phases per row.
         """
+        rng = _operator_rng(self, rng)
         candidates_batch = np.asarray(candidates_batch, dtype=float)
         n = candidates_batch.shape[0]
         gate = rng.random(n) < self.prob

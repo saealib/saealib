@@ -343,10 +343,6 @@ def test_seeded_creation_is_allowed_at_a_scan_seed_site():
             ("acquisition/batch.py", "_normal_draws", "runtime-creation")
         ] = 1
         assert guard.unexpected() == []
-        guard._records[
-            ("operators/crossover.py", "Crossover.crossover", "runtime-creation")
-        ] = 1
-        assert guard.unexpected() == []
     finally:
         _restore_records(before)
 

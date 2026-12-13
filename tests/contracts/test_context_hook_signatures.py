@@ -1,8 +1,7 @@
 """Signature contract for the context-dependent public hooks.
 
 Every context-dependent hook accepts a trailing, keyword-only, required
-``ctx`` annotated ``OptimizationState | None``. Selection implementations
-reject ``ctx=None`` with ``ValidationError``; training-set classes that need
+``ctx`` annotated ``OptimizationState | None``.  Training-set classes that need
 a comparator keep their explicit ``requires ctx`` rejections.
 """
 
@@ -75,12 +74,6 @@ from saealib.surrogate.training_set import (
 
 # (hook owner class, hook method name) pairs for every built-in override.
 HOOK_OWNERS: list[tuple[type, str]] = [
-    (ParentSelection, "select"),
-    (TournamentSelection, "select"),
-    (SequentialSelection, "select"),
-    (LinearRankSelection, "select"),
-    (SurvivorSelection, "select"),
-    (TruncationSelection, "select"),
     (EvaluationPlanner, "plan"),
     (EvaluateAll, "plan"),
     (TopKEvaluation, "plan"),
@@ -164,6 +157,16 @@ def _call_dynamic(fn, *args, **kwargs):
 def test_target_hooks_reject_omitted_and_positional_ctx():
     pop = cast(Population, object())
     arc = cast(Archive, object())
+    with pytest.raises(TypeError):
+        _call_dynamic(EvaluateAll().plan, pop, None, pop)
+    with pytest.raises(TypeError):
+        _call_dynamic(MixedFeedback().build, pop, None, None, [], pop)
+    with pytest.raises(TypeError):
+        _call_dynamic(ArchiveObjectiveSet().build, arc, None, arc)
+
+
+def test_selections_take_a_required_keyword_only_comparator():
+    pop = cast(Population, object())
     truncation = TruncationSelection()
     with pytest.raises(TypeError):
         _call_dynamic(TournamentSelection(2).select, pop, 1, 1)
@@ -175,24 +178,19 @@ def test_target_hooks_reject_omitted_and_positional_ctx():
         _call_dynamic(truncation.select, pop, 1)
     with pytest.raises(TypeError):
         _call_dynamic(truncation.select, pop, pop, 1)
-    with pytest.raises(TypeError):
-        _call_dynamic(EvaluateAll().plan, pop, None, pop)
-    with pytest.raises(TypeError):
-        _call_dynamic(MixedFeedback().build, pop, None, None, [], pop)
-    with pytest.raises(TypeError):
-        _call_dynamic(ArchiveObjectiveSet().build, arc, None, arc)
-
-
-def test_concrete_selections_reject_none_ctx():
-    population = object()
-    with pytest.raises(ValidationError, match="TournamentSelection requires ctx"):
-        _call_dynamic(TournamentSelection(2).select, population, 1, 1, ctx=None)
-    with pytest.raises(ValidationError, match="SequentialSelection requires ctx"):
-        _call_dynamic(SequentialSelection().select, population, 1, 1, ctx=None)
-    with pytest.raises(ValidationError, match="LinearRankSelection requires ctx"):
-        _call_dynamic(LinearRankSelection().select, population, 1, 1, ctx=None)
-    with pytest.raises(ValidationError, match="TruncationSelection requires ctx"):
-        _call_dynamic(TruncationSelection().select, population, 1, ctx=None)
+    for owner in (
+        ParentSelection,
+        TournamentSelection,
+        SequentialSelection,
+        LinearRankSelection,
+        SurvivorSelection,
+        TruncationSelection,
+    ):
+        signature = inspect.signature(owner.select)
+        comparator = signature.parameters["comparator"]
+        assert comparator.kind is inspect.Parameter.KEYWORD_ONLY
+        assert comparator.default is inspect.Parameter.empty
+        assert "ctx" not in signature.parameters
 
 
 def test_training_sets_keep_their_required_ctx_rejections():

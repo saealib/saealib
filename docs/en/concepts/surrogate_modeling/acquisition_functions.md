@@ -6,11 +6,12 @@ page_type: concept
 # AcquisitionFunction
 
 `SurrogatePredictStage` passes a [Surrogate](surrogate.md)'s predictions to `AcquisitionStage`, which delegates scalar scoring to `AcquisitionFunction`.
-`AcquisitionFunction` receives candidates, predictions, the archive, context, and prepared data, but it does not know the Surrogate's internal implementation or the algorithm that produced the predictions.
+`AcquisitionFunction` receives candidates, predictions, the archive, the decision's counters, and prepared data, but it does not know the Surrogate's internal implementation or the algorithm that produced the predictions.
 
 ## AcquisitionFunction's role
 
-`AcquisitionFunction` requires `evaluate(candidates_x, prediction, archive, *, prepared=..., ctx) -> AcquisitionResult`.
+`AcquisitionFunction` requires `prepare(archive, rng=None, *, progress)` and `evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`.
+`progress` is the counters of the decision being made (step, evaluations, decision count, generation), and `rng` is the generator the run bound to the component when the caller passes none.
 For pointwise criteria, the `PointwiseAcquisition` convenience base class splits this into two methods.
 
 **`compute_reference(archive, rng=None) -> Any`**: On `PointwiseAcquisition`, computes a reference value used for scoring (such as the current best value) from the archive.
@@ -19,7 +20,7 @@ An acquisition function that doesn't use a reference value may return `None`.
 **`score(prediction, reference, rng=None) -> np.ndarray`**: On `PointwiseAcquisition`, computes a score from `SurrogatePrediction` and the reference value.
 As with saealib's overall convention, a higher score is better.
 
-`compute_reference()` receives no `ctx`, so a subclass that needs runtime state (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `ctx.decision_count`) overrides `prepare(archive, *, ctx)` directly instead; whatever it returns still flows into `score()` as `reference`.
+`compute_reference()` receives no `progress`, so a subclass that needs the decision's counters (such as `LowerConfidenceBound`'s optional `beta_schedule`, which reads `progress.decision_count`) overrides `prepare(archive, rng=None, *, progress)` directly instead; whatever it returns still flows into `score()` as `reference`.
 
 The class attribute `requires_uncertainty: bool` indicates whether this acquisition function needs `SurrogatePrediction.std` (uncertainty).
 `direction_sensitive: bool` (default `True`) indicates whether `Optimizer` automatically injects `problem.direction` into this acquisition function at the start of a run.

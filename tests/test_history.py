@@ -44,6 +44,7 @@ from saealib.execution import (
     Evaluator,
     SerialEvaluator,
 )
+from saealib.execution.driving import Progress
 from saealib.execution.history import (
     History,
     record_decision,
@@ -145,9 +146,10 @@ class _NoScoresAcquisition(AcquisitionFunction):
         candidates_x: np.ndarray,
         prediction: SurrogatePrediction | None,
         archive: Archive,
+        rng: np.random.Generator | None = None,
         *,
         prepared: Any = None,
-        ctx: OptimizationState | None,
+        progress: Progress,
     ) -> AcquisitionResult:
         return AcquisitionResult(scores=None)
 

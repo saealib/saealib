@@ -249,14 +249,33 @@ class _RecordingFeedback(TrueOnlyFeedback):
         super().__init__()
         self.calls: list[tuple[int, ...]] = []
 
-    def build(self, *args: Any, **kwargs: Any) -> Any:
-        candidates = args[0]
+    def build(
+        self,
+        candidates,
+        prediction,
+        evaluation,
+        evaluated_indices,
+        problem=None,
+        *,
+        population,
+        comparator,
+        **kwargs: Any,
+    ) -> Any:
         try:
             ids = tuple(int(value) for value in candidates.get_array("id"))
         except Exception:
             ids = ()
         self.calls.append(ids)
-        return super().build(*args, **kwargs)
+        return super().build(
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
+            **kwargs,
+        )
 
 
 def _build_optimizer(algorithm: Any, seed: int = 7):

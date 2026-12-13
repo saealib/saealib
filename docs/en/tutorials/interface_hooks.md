@@ -45,7 +45,9 @@ For post-processing after a Surrogate fit, pass `fn(train_x, train_y, ctx) -> No
 See the [Surrogate concept](../concepts/surrogate_modeling/surrogate.md) for the contract used by this Hook.
 
 The selections take a trailing, keyword-only, required `comparator` they borrow, and an `rng` that defaults to the generator the run bound to them.
-The context-dependent component hooks themselves — `EvaluationPlanner.plan`, `FeedbackBuilder.build`, `TrainingSet.build`, `AcquisitionFunction.prepare`/`evaluate`, and `SurrogateManager.fit`/`predict` — share one argument rule: a trailing, keyword-only, required `ctx` annotated `OptimizationState | None`.
+The acquisition functions take an `rng` that defaults to the generator the run bound to them and a keyword-only, required `progress` carrying the counters of the decision being made.
+The feedback builders borrow the population and comparator of the run as keyword-only, required arguments and read the objective count from the problem they are given or from the problem the run bound to them.
+The context-dependent component hooks that remain — `EvaluationPlanner.plan`, `TrainingSet.build`, and `SurrogateManager.fit`/`predict` — share one argument rule: a trailing, keyword-only, required `ctx` annotated `OptimizationState | None`.
 See [Extension guidelines](../concepts/extension_guidelines.md) for the rule and how custom implementations declare it.
 
 ## Replace an execution unit with a Stage

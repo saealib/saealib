@@ -14,9 +14,18 @@ from saealib.acquisition.base import (
 )
 from saealib.acquisition.batch import BatchExpectedImprovement
 from saealib.exceptions import ValidationError
+from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+
+
+def _acquisition_arguments():
+    """Return the generator and counters an unbound acquisition call takes."""
+    return {
+        "rng": np.random.default_rng(0),
+        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
+    }
 
 
 def _archive() -> Archive:
@@ -62,16 +71,16 @@ def test_pointwise_empty_batch_is_owned_float64_and_does_not_prepare() -> None:
             super().__init__()
             self.prepares = 0
 
-        def prepare(self, archive, *, ctx):
+        def prepare(self, archive, rng=None, *, progress):
             self.prepares += 1
-            return super().prepare(archive, ctx=ctx)
+            return super().prepare(archive, rng, progress=progress)
 
     acq = Counting()
     result = acq.evaluate(
         np.empty((0, 1)),
         SurrogatePrediction.objective(np.empty((0, 1))),
         _archive(),
-        ctx=None,
+        **_acquisition_arguments(),
     )
     assert result.scores is not None
     assert result.scores.shape == (0,)
@@ -85,7 +94,7 @@ def test_composite_rejects_missing_channel_before_combining() -> None:
     )
     pred = SurrogatePrediction.objective(np.zeros((2, 1)))
     with pytest.raises(ValidationError, match="missing configured channel"):
-        acq.evaluate(np.zeros((2, 1)), pred, _archive(), ctx=None)
+        acq.evaluate(np.zeros((2, 1)), pred, _archive(), **_acquisition_arguments())
 
 
 def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
@@ -100,13 +109,13 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
     candidates = np.zeros((2, 1), dtype=np.float64)
     archive = _archive()
     with pytest.raises(TypeError, match="requires a prediction"):
-        pointwise.evaluate(candidates, None, archive, ctx=None)
+        pointwise.evaluate(candidates, None, archive, **_acquisition_arguments())
     with pytest.raises(ValidationError, match="returned shape"):
         pointwise.evaluate(
             candidates,
             SurrogatePrediction.objective(np.zeros((2, 1))),
             archive,
-            ctx=None,
+            **_acquisition_arguments(),
         )
 
     class NoScores(AcquisitionFunction):
@@ -115,9 +124,10 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
             candidates_x: np.ndarray,
             prediction: Any,
             archive: Any,
+            rng: Any = None,
             *,
             prepared: Any = None,
-            ctx: Any,
+            progress: Any,
         ) -> AcquisitionResult:
             return AcquisitionResult(scores=None)
 
@@ -127,9 +137,10 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
             candidates_x: np.ndarray,
             prediction: Any,
             archive: Any,
+            rng: Any = None,
             *,
             prepared: Any = None,
-            ctx: Any,
+            progress: Any,
         ) -> AcquisitionResult:
             return AcquisitionResult(scores=np.zeros(len(candidates_x) - 1))
 
@@ -137,15 +148,15 @@ def test_pointwise_and_composite_validate_prediction_and_score_shapes() -> None:
     with pytest.raises(ValidationError, match="returned no scores"):
         CompositeAcquisition(
             {"objective": NoScores()}, lambda values: values[0]
-        ).evaluate(candidates, prediction, archive, ctx=None)
+        ).evaluate(candidates, prediction, archive, **_acquisition_arguments())
     with pytest.raises(ValidationError, match="returned scores of shape"):
         CompositeAcquisition(
             {"objective": BadCombiner()}, lambda values: values[0]
-        ).evaluate(candidates, prediction, archive, ctx=None)
+        ).evaluate(candidates, prediction, archive, **_acquisition_arguments())
     with pytest.raises(TypeError, match="requires a prediction"):
         CompositeAcquisition(
             {"objective": MeanPrediction()}, lambda values: values[0]
-        ).evaluate(candidates, None, archive, ctx=None)
+        ).evaluate(candidates, None, archive, **_acquisition_arguments())
 
 
 def test_composite_rejects_empty_and_invalid_combined_scores() -> None:
@@ -158,7 +169,7 @@ def test_composite_rejects_empty_and_invalid_combined_scores() -> None:
         {"objective": MeanPrediction()}, lambda values: np.zeros(1)
     )
     with pytest.raises(ValidationError, match="combine_fn returned shape"):
-        acq.evaluate(candidates, prediction, _archive(), ctx=None)
+        acq.evaluate(candidates, prediction, _archive(), **_acquisition_arguments())
 
 
 def test_batch_expected_improvement_validates_joint_prediction_contract() -> None:
@@ -171,14 +182,14 @@ def test_batch_expected_improvement_validates_joint_prediction_contract() -> Non
             candidates,
             SurrogatePrediction.objective(np.zeros((2, 2)), np.ones((2, 2))),
             archive,
-            ctx=None,
+            **_acquisition_arguments(),
         )
     with pytest.raises(ValidationError, match="requires uncertainty"):
         BatchExpectedImprovement(n_draws=2).evaluate(
             candidates,
             SurrogatePrediction.objective(np.zeros((2, 1))),
             archive,
-            ctx=None,
+            **_acquisition_arguments(),
         )
     with pytest.raises(ValidationError, match="covariance"):
         BatchExpectedImprovement(n_draws=2).evaluate(
@@ -191,7 +202,7 @@ def test_batch_expected_improvement_validates_joint_prediction_contract() -> Non
                 }
             ),
             archive,
-            ctx=None,
+            **_acquisition_arguments(),
         )
 
 

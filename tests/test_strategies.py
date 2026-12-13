@@ -120,7 +120,16 @@ def _make_ga() -> GA:
 class _LinspaceAcquisition(AcquisitionFunction):
     """Descending linspace scores for the strategy selection test."""
 
-    def evaluate(self, candidates_x, prediction, archive, *, prepared=_UNSET, ctx):
+    def evaluate(
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=_UNSET,
+        progress,
+    ):
         n = len(candidates_x)
         return AcquisitionResult(scores=np.linspace(1.0, 0.0, n))
 

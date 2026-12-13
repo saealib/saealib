@@ -90,6 +90,7 @@ from saealib.core.state import (
     RUNTIME_GENERATION,
     RUNTIME_REQUEST_ID_ALLOCATOR,
     RUNTIME_RNG,
+    RUNTIME_STEP,
     SCORES,
     SURROGATES_PREDICTIONS,
     USER_DATA,
@@ -101,6 +102,7 @@ from saealib.core.state import (
 from saealib.core.state.context import RuntimeContext
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.execution.archive_rows import append_archive_rows
+from saealib.execution.driving import Progress
 from saealib.execution.evaluator import (
     ORIGIN_KIND_FLOW,
     EvaluationResult,
@@ -1141,6 +1143,8 @@ class AcquisitionStage(Stage):
                 RUNTIME_GENERATION,
                 RUNTIME_DECISION_COUNT,
                 RUNTIME_RNG,
+                RUNTIME_STEP,
+                EVALUATIONS_COUNT,
             ),
             writes=(SCORES, ACQUISITION_RESULT),
             components=(("_acquisition", self._acquisition),),
@@ -1217,9 +1221,15 @@ class AcquisitionStage(Stage):
                 archive.value_version,
                 archive.structure_version,
             )
+            progress = Progress(
+                step=state.get_state(RUNTIME_STEP),
+                fe=state.get_state(EVALUATIONS_COUNT),
+                decision_count=state.decision_count,
+                gen=state.gen,
+            )
             if key != self._prepared_cache_key:
                 self._prepared_cache_value = self._acquisition.prepare(
-                    archive, ctx=state
+                    archive, rng=state.rng, progress=progress
                 )
                 self._prepared_cache_key = key
             prepared = self._prepared_cache_value
@@ -1232,8 +1242,9 @@ class AcquisitionStage(Stage):
                 ),
                 state.predictions,
                 archive,
+                rng=state.rng,
                 prepared=prepared,
-                ctx=state,
+                progress=progress,
             )
             scores = (
                 None
@@ -2959,6 +2970,7 @@ class FeedbackStage(Stage):
                 SURROGATES_PREDICTIONS,
                 EVALUATIONS_PLAN,
                 EVALUATIONS_PLAN_STATE,
+                POPULATIONS_MAIN,
             ),
             writes=(PROPOSALS_OFFSPRING, FEEDBACK_RESULT),
             components=(("_builder", self._builder),),
@@ -3029,7 +3041,9 @@ class FeedbackStage(Stage):
             state.predictions,
             evaluation,
             state.evaluation_new_ids,
-            ctx=state,
+            state.problem,
+            population=state.population,
+            comparator=state.comparator,
         )
         if len(result.candidate_ids) == 0:
             return state.replace(feedback_result=result)

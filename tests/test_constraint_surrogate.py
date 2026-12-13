@@ -27,6 +27,7 @@ from saealib import (
     max_fe,
     product_combine,
 )
+from saealib.execution.driving import Progress
 from saealib.surrogate import SklearnGPRSurrogate
 from saealib.surrogate.training_set import ArchiveObjectiveSet, ConstraintObjectiveSet
 
@@ -36,6 +37,14 @@ from saealib.surrogate.training_set import ArchiveObjectiveSet, ConstraintObject
 
 _DIM = 13
 _N_CONSTRAINTS = 9
+
+
+def _acquisition_arguments():
+    """Return the generator and counters an unbound acquisition call takes."""
+    return {
+        "rng": np.random.default_rng(0),
+        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
+    }
 
 
 def _g01_obj(x: np.ndarray) -> np.ndarray:
@@ -278,7 +287,9 @@ class TestConstraintSurrogate2D:
 
         candidates = np.vstack([inside, outside])
         prediction = pof_mgr.predict(candidates, archive, ctx=None)
-        scores = pof_acq.evaluate(candidates, prediction, archive, ctx=None).scores
+        scores = pof_acq.evaluate(
+            candidates, prediction, archive, **_acquisition_arguments()
+        ).scores
         assert scores is not None
 
         pof_inside = scores[: len(inside)]

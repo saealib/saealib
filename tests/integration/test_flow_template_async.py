@@ -128,9 +128,29 @@ class _CountingFeedback(TrueOnlyFeedback):
         super().__init__()
         self.calls = 0
 
-    def build(self, *args: Any, **kwargs: Any) -> Any:
+    def build(
+        self,
+        candidates,
+        prediction,
+        evaluation,
+        evaluated_indices,
+        problem=None,
+        *,
+        population,
+        comparator,
+        **kwargs: Any,
+    ) -> Any:
         self.calls += 1
-        return super().build(*args, **kwargs)
+        return super().build(
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
+            **kwargs,
+        )
 
 
 class _MarkerStage(Stage):

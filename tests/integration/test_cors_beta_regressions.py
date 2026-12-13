@@ -32,12 +32,26 @@ from saealib.acquisition.mean import CORSDistance
 from saealib.callback import AcquisitionEndEvent
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
+from saealib.execution.driving import Progress
 from saealib.policies.evaluation import TopKEvaluation
 from saealib.problem import Problem
 from saealib.strategies.ps import PreSelectionStrategy
 
 SEARCH_PATTERN = (0.9, 0.4, 0.0)
 DIM = 2
+
+
+def _acquisition_arguments(state):
+    """Return the generator and counters of the state a call runs against."""
+    return {
+        "rng": state.rng,
+        "progress": Progress(
+            step=state.step,
+            fe=state.fe,
+            decision_count=state.decision_count,
+            gen=state.gen,
+        ),
+    }
 
 
 class _RecordingCORSDistance(CORSDistance):
@@ -47,8 +61,8 @@ class _RecordingCORSDistance(CORSDistance):
         super().__init__(*args, **kwargs)
         self.records: list[float] = []
 
-    def prepare(self, archive, *, ctx):
-        reference = super().prepare(archive, ctx=ctx)
+    def prepare(self, archive, rng=None, *, progress):
+        reference = super().prepare(archive, rng, progress=progress)
         self.records.append(reference.beta)
         return reference
 
@@ -164,6 +178,8 @@ def test_cors_beta_phase_survives_checkpoint_restore(tmp_path):
 
     assert restored.decision_count == saved.decision_count == 2
     assert (
-        resumed_acquisition.prepare(restored.archive, ctx=restored).beta
+        resumed_acquisition.prepare(
+            restored.archive, **_acquisition_arguments(restored)
+        ).beta
         == SEARCH_PATTERN[2]
     )

@@ -74,7 +74,7 @@ A standalone call passes its own `rng`.
 ## Context-dependent hooks
 
 The context-dependent public hooks share one argument rule: a trailing, keyword-only, required `ctx` annotated `OptimizationState | None`.
-`EvaluationPlanner.plan`, `FeedbackBuilder.build`, `TrainingSet.build`, `AcquisitionFunction.prepare`/`evaluate`, and `SurrogateManager.fit`/`predict` all follow it.
+`EvaluationPlanner.plan`, `TrainingSet.build`, and `SurrogateManager.fit`/`predict` follow it.
 Calls that pass `ctx` positionally or omit it raise `TypeError`; pass it by keyword instead.
 Custom overrides declare `ctx` the same way.
 

@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from saealib.acquisition import MeanPrediction
+from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import GlobalSurrogateManager
@@ -29,6 +30,14 @@ from saealib.surrogate.sklearn_surrogate import SklearnRFRSurrogate, SklearnSVMS
 # ---------------------------------------------------------------------------
 DIM = 2
 N_SAMPLES = 20
+
+
+def _acquisition_arguments():
+    """Return the generator and counters an unbound acquisition call takes."""
+    return {
+        "rng": np.random.default_rng(0),
+        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
+    }
 
 
 @pytest.fixture
@@ -224,7 +233,7 @@ class TestPerObjectiveSurrogateIntegration:
         manager = GlobalSurrogateManager(s)
         prediction = manager.predict(candidates, archive_2obj, ctx=None)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_2obj, ctx=None
+            candidates, prediction, archive_2obj, **_acquisition_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)

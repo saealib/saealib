@@ -12,10 +12,11 @@ import numpy as np
 from saealib.acquisition.base import PointwiseAcquisition, direction_to_minimize_sign
 from saealib.acquisition.kernels import lower_confidence_bound_kernel
 from saealib.exceptions import ValidationError
+from saealib.operators._rng import _operator_rng
 from saealib.surrogate.prediction import SurrogatePrediction
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.driving import Progress
     from saealib.population import Archive
 
 
@@ -46,7 +47,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
     beta_schedule : callable or None
         Optional ``beta_t`` schedule ``schedule(t) -> float`` (``kappa``
         corresponds to ``sqrt(beta_t)`` in the cited bound). When set,
-        ``t = ctx.decision_count + 1`` -- the number of genuinely new
+        ``t = progress.decision_count + 1`` -- the number of genuinely new
         evaluation plans the runtime has confirmed so far (synchronous or
         async), plus one for the decision about to be made -- and
         ``kappa_t = sqrt(schedule(t))`` replaces the fixed ``kappa``. This
@@ -89,13 +90,19 @@ class LowerConfidenceBound(PointwiseAcquisition):
         """LowerConfidenceBound uses no reference value; always returns None."""
         return None
 
-    def prepare(self, archive: Archive, *, ctx: OptimizationState | None) -> Any:
+    def prepare(
+        self,
+        archive: Archive,
+        rng: np.random.Generator | None = None,
+        *,
+        progress: Progress,
+    ) -> Any:
         """
         Resolve the ``beta_schedule``-driven ``kappa`` for this decision, if set.
 
         Overrides :meth:`PointwiseAcquisition.prepare` (rather than only
         ``compute_reference()``) because resolving ``beta_schedule`` needs
-        ``ctx.decision_count``, which ``compute_reference()`` has no access
+        ``progress.decision_count``, which ``compute_reference()`` has no access
         to. When ``beta_schedule`` is ``None``, delegates to
         ``compute_reference()`` unchanged.
 
@@ -108,22 +115,11 @@ class LowerConfidenceBound(PointwiseAcquisition):
         Raises
         ------
         ValidationError
-            If ``beta_schedule`` is set but ``ctx`` is ``None`` (``t`` has no
-            source). Call via ``evaluate()`` with a real ``ctx``, not
-            ``score()`` directly.
             If ``beta_schedule`` returns a non-finite or negative value.
         """
         if self.beta_schedule is None:
-            return self.compute_reference(
-                archive, rng=ctx.rng if ctx is not None else None
-            )
-        if ctx is None:
-            raise ValidationError(
-                "LowerConfidenceBound.beta_schedule requires ctx.decision_count; "
-                "call evaluate() with a real OptimizationState, not score() "
-                "directly with no ctx."
-            )
-        t = ctx.decision_count + 1
+            return self.compute_reference(archive, rng=_operator_rng(self, rng))
+        t = progress.decision_count + 1
         beta = self.beta_schedule(t)
         if not math.isfinite(beta) or beta < 0:
             raise ValidationError(
@@ -175,7 +171,7 @@ class LowerConfidenceBound(PointwiseAcquisition):
                 raise ValidationError(
                     "LowerConfidenceBound.beta_schedule is set but score() was "
                     "called without a prepare()-resolved reference; call "
-                    "evaluate() with a real ctx, not score() directly."
+                    "evaluate() with a prepared reference, not score() directly."
                 )
             kappa = reference
         else:

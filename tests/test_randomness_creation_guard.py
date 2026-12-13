@@ -336,12 +336,14 @@ def test_sklearn_random_state_construction_is_not_wrapped():
         _restore_records(before)
 
 
-def test_seeded_creation_is_allowed_at_a_scan_seed_site():
+def test_seeded_creation_is_allowed_at_a_scan_seed_site(monkeypatch):
     before = _records_scope()
+    scan_site = ("probe/sample.py", "build", "literal-seed")
+    monkeypatch.setattr(
+        guard, "_allowlist", lambda: {scan_site: SimpleNamespace(count=1)}
+    )
     try:
-        guard._records[
-            ("acquisition/batch.py", "_normal_draws", "runtime-creation")
-        ] = 1
+        guard._records[("probe/sample.py", "build", "runtime-creation")] = 1
         assert guard.unexpected() == []
     finally:
         _restore_records(before)

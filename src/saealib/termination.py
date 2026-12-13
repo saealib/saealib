@@ -9,9 +9,16 @@ from __future__ import annotations
 
 import operator
 from collections.abc import Callable
-from functools import partial, reduce
+from functools import reduce
 from typing import TYPE_CHECKING
+from typing import Any as _Any
 
+from saealib.component.base import Component as _Component
+from saealib.component.parameters import runtime_parameters as _runtime_parameters
+from saealib.component.roles import ParameterSpec as _ParameterSpec
+from saealib.component.roles import Role as _Role
+from saealib.component.roles import RoleMethod as _RoleMethod
+from saealib.component.roles import register_role as _register_role
 from saealib.core.contracts import ComponentContract, StateContract
 from saealib.core.state import (
     ARCHIVES_MAIN,
@@ -32,8 +39,31 @@ if TYPE_CHECKING:
 #: :class:`TerminationCondition` is, and wrapped automatically when composed.
 ConditionFunc = Callable[["OptimizationState"], bool]
 
+_TERMINATION_ROLE = _Role(
+    name="termination",
+    methods=(
+        _RoleMethod(
+            name="is_terminated",
+            parameters=(_ParameterSpec("state"),),
+            returns="whether the run should stop",
+        ),
+    ),
+)
 
-class TerminationCondition:
+
+def _fe_reached(ctx: OptimizationState, value: int) -> bool:
+    return ctx.fe >= value
+
+
+def _gen_reached(ctx: OptimizationState, value: int) -> bool:
+    return ctx.gen >= value
+
+
+def _steps_reached(ctx: OptimizationState, value: int) -> bool:
+    return ctx.step >= value
+
+
+class TerminationCondition(_Component):
     """
     Composable termination condition.
 
@@ -48,6 +78,11 @@ class TerminationCondition:
     wrapped automatically. Reflected operators (``__ror__`` / ``__rand__``)
     let a plain callable appear on the left-hand side as well.
 
+    Every condition is a component: the built-in factories return conditions
+    that hold their threshold as a runtime parameter, and the operator results
+    hold their operands as child components. A run places them in its component
+    tree and evaluates them through :meth:`is_terminated`.
+
     Parameters
     ----------
     func : Callable[[OptimizationState], bool]
@@ -57,6 +92,8 @@ class TerminationCondition:
         Defaults to ``func.__qualname__`` when available.
     doc : str, optional
         Docstring for the wrapped condition. Defaults to ``func.__doc__``.
+    spec : dict, optional
+        Recorded registry spec of the wrapped condition, when a factory built it.
 
     Raises
     ------
@@ -90,9 +127,9 @@ class TerminationCondition:
         if resolved_doc is not None:
             self.__doc__ = resolved_doc
         # Registry.to_spec() reads this instead of reflecting the constructor
-        # (``func`` is a closure/partial and cannot be serialized generically).
-        # ``None`` for compositions (|, &, ~) and raw callables not built via
-        # a registered factory (max_fe, max_gen, f_target, stalled).
+        # (``func`` is an arbitrary callable and cannot be serialized
+        # generically). A factory-built condition overrides it with a property
+        # derived from its threshold attributes.
         self._registry_spec = spec
 
     @staticmethod
@@ -102,18 +139,18 @@ class TerminationCondition:
         return TerminationCondition(cond)
 
     def __call__(self, ctx: OptimizationState) -> bool:
-        """Evaluate the wrapped condition against ``ctx``."""
-        return bool(self._func(ctx))
+        """Evaluate the condition against ``ctx``."""
+        return bool(self.is_terminated(ctx))
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        """Return whether the wrapped callable asks the run to stop."""
+        return bool(self._func(state))
 
     def __or__(
         self, other: ConditionFunc | TerminationCondition
     ) -> TerminationCondition:
         """Compose with OR: terminate when either condition is met."""
-        other = self._coerce(other)
-        return TerminationCondition(
-            lambda ctx: self(ctx) or other(ctx),
-            name=f"({self.__qualname__} | {other.__qualname__})",
-        )
+        return _OrCondition(self, self._coerce(other))
 
     def __ror__(
         self, other: ConditionFunc | TerminationCondition
@@ -125,11 +162,7 @@ class TerminationCondition:
         self, other: ConditionFunc | TerminationCondition
     ) -> TerminationCondition:
         """Compose with AND: terminate when both conditions are met."""
-        other = self._coerce(other)
-        return TerminationCondition(
-            lambda ctx: self(ctx) and other(ctx),
-            name=f"({self.__qualname__} & {other.__qualname__})",
-        )
+        return _AndCondition(self, self._coerce(other))
 
     def __rand__(
         self, other: ConditionFunc | TerminationCondition
@@ -139,18 +172,123 @@ class TerminationCondition:
 
     def __invert__(self) -> TerminationCondition:
         """Negate the condition with NOT."""
-        return TerminationCondition(
-            lambda ctx: not self(ctx),
-            name=f"~{self.__qualname__}",
-        )
+        return _NotCondition(self)
 
     def __repr__(self) -> str:
         """Return a readable representation including the condition name."""
         return f"TerminationCondition({self.__qualname__})"
 
 
+_register_role(TerminationCondition, _TERMINATION_ROLE)
+
+
+@_runtime_parameters("value")
+class _MaxFe(TerminationCondition):
+    """Stop when the evaluation count reaches ``value``."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+        self.__qualname__ = f"max_fe({value})"
+        self.__doc__ = f"Terminate when fe >= {value}."
+
+    @property
+    def _registry_spec(self) -> dict[str, _Any]:
+        return {"type": "max_fe", "params": {"value": self.value}}
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        return bool(_fe_reached(state, self.value))
+
+
+@_runtime_parameters("value")
+class _MaxGen(TerminationCondition):
+    """Stop when the generation count reaches ``value``."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+        self.__qualname__ = f"max_gen({value})"
+        self.__doc__ = f"Terminate when gen >= {value}."
+
+    @property
+    def _registry_spec(self) -> dict[str, _Any]:
+        return {"type": "max_gen", "params": {"value": self.value}}
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        return bool(_gen_reached(state, self.value))
+
+
+@_runtime_parameters("value")
+class _MaxSteps(TerminationCondition):
+    """Stop when the completed flow count reaches ``value``."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+        self.__qualname__ = f"max_steps({value})"
+        self.__doc__ = f"Terminate when step >= {value}."
+
+    @property
+    def _registry_spec(self) -> dict[str, _Any]:
+        return {"type": "max_steps", "params": {"value": self.value}}
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        return bool(_steps_reached(state, self.value))
+
+
+@_runtime_parameters("value")
+class _FTarget(TerminationCondition):
+    """Stop when the best objective in the archive reaches ``value``."""
+
+    def __init__(self, value: float) -> None:
+        self.value = value
+        self.__qualname__ = f"f_target({value})"
+        self.__doc__ = f"Terminate when the best objective reaches {value}."
+
+    @property
+    def _registry_spec(self) -> dict[str, _Any]:
+        return {"type": "f_target", "params": {"value": self.value}}
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        f = state.archive.get("f")
+        if f is None or len(f) == 0:
+            return False
+        direction = state.direction
+        # Work in score space (higher is better) so a single comparison covers
+        # both minimization and maximization.
+        best_score = float((f @ direction).max())
+        return bool(best_score >= self.value * float(direction[0]))
+
+
+@_runtime_parameters("window", "tol")
+class _Stalled(TerminationCondition):
+    """Stop after ``window`` generations without an improvement above ``tol``."""
+
+    def __init__(self, window: int, tol: float = 1e-8) -> None:
+        self.window = window
+        self.tol = tol
+        self._best: float | None = None
+        self._stall_gen: int | None = None
+        self.__qualname__ = f"stalled({window})"
+        self.__doc__ = f"Terminate after {window} generations without improvement."
+
+    @property
+    def _registry_spec(self) -> dict[str, _Any]:
+        return {"type": "stalled", "params": {"window": self.window, "tol": self.tol}}
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        f = state.archive.get("f")
+        if f is None or len(f) == 0:
+            return False
+        best_score = float((f @ state.direction).max())
+        if self._best is None or best_score > self._best + self.tol:
+            self._best = best_score
+            self._stall_gen = state.gen
+            return False
+        stall_gen = self._stall_gen
+        assert stall_gen is not None
+        return bool((state.gen - stall_gen) >= self.window)
+
+
 @register()
-class Termination:
+class Termination(_Component):
     """
     Termination class to determine when to stop the optimization process.
 
@@ -158,6 +296,9 @@ class Termination:
     an ``OptimizationState`` and returns ``True`` when the process
     should terminate. The optimization stops when **any** condition
     evaluates to ``True``.
+
+    The conditions are the component's children, in the order they were given;
+    the run evaluates them left to right and stops at the first one that holds.
 
     Parameters
     ----------
@@ -195,20 +336,16 @@ class Termination:
                     "Termination condition must be callable, "
                     f"got {type(cond).__name__}."
                 )
-        # Kept alongside the composed condition below so Registry.to_spec()
-        # can serialize each original condition (see TerminationCondition.spec).
+        # The only place the children are stored, so Registry.to_spec() can
+        # serialize each original condition and the tree places them once.
         self.conditions: tuple[TerminationCondition, ...] = tuple(
             TerminationCondition._coerce(cond) for cond in conditions
         )
-        # Combine all conditions with OR into a single composed
-        # ``TerminationCondition``, which is the sole source of truth used by
-        # ``is_terminated``.
-        self._condition: TerminationCondition = reduce(operator.or_, self.conditions)
 
     @property
     def condition(self) -> TerminationCondition:
         """Return the composed termination condition (read-only)."""
-        return self._condition
+        return reduce(_OrCondition, self.conditions)
 
     def contract(self) -> ComponentContract:
         """Return the termination contract inferred from registered conditions."""
@@ -228,7 +365,7 @@ class Termination:
         reads: list = []
         reads_enumerable = True
         for condition in self.conditions:
-            spec = condition._registry_spec
+            spec = getattr(condition, "_registry_spec", None)
             condition_reads = (
                 state_keys.get(spec.get("type")) if isinstance(spec, dict) else None
             )
@@ -308,36 +445,83 @@ class Termination:
         """
         return cls(~TerminationCondition._coerce(condition))
 
-    def is_terminated(self, ctx: OptimizationState) -> bool:
+    def is_terminated(self, state: OptimizationState) -> bool:
         """
-        Check if the composed termination condition is met.
+        Check if any of the conditions is met.
 
         Parameters
         ----------
-        ctx : OptimizationState
+        state : OptimizationState
             The current optimization context.
 
         Returns
         -------
         bool
-            True if the termination condition is met, False otherwise.
+            True if a condition is met, False otherwise.
         """
-        return self._condition(ctx)
+        # A generator expression would turn a StopIteration raised by a
+        # condition into RuntimeError.
+        for condition in self.conditions:  # noqa: SIM110
+            if condition(state):
+                return True
+        return False
+
+    def __setstate__(self, state: _Any) -> None:
+        """Restore the conditions a saved termination carries."""
+        attributes, slots = state if isinstance(state, tuple) else (state, None)
+        if attributes and "_condition" in attributes:
+            attributes = dict(attributes)
+            condition = attributes.pop("_condition")
+            attributes.setdefault("conditions", (condition,))
+        if attributes:
+            self.__dict__.update(attributes)
+        for name, value in (slots or {}).items():
+            setattr(self, name, value)
+
+
+_register_role(Termination, _TERMINATION_ROLE)
+
+
+class _OrCondition(TerminationCondition):
+    """Stop when either operand stops."""
+
+    def __init__(self, left: TerminationCondition, right: TerminationCondition) -> None:
+        self.left = left
+        self.right = right
+        self.__qualname__ = f"({left.__qualname__} | {right.__qualname__})"
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        if self.left(state):
+            return True
+        return bool(self.right(state))
+
+
+class _AndCondition(TerminationCondition):
+    """Stop when both operands stop."""
+
+    def __init__(self, left: TerminationCondition, right: TerminationCondition) -> None:
+        self.left = left
+        self.right = right
+        self.__qualname__ = f"({left.__qualname__} & {right.__qualname__})"
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        if not self.left(state):
+            return False
+        return bool(self.right(state))
+
+
+class _NotCondition(TerminationCondition):
+    """Stop when the operand does not stop."""
+
+    def __init__(self, child: TerminationCondition) -> None:
+        self.child = child
+        self.__qualname__ = f"~{child.__qualname__}"
+
+    def is_terminated(self, state: OptimizationState) -> bool:
+        return not self.child(state)
 
 
 # Built-in termination condition factories
-
-
-def _fe_reached(ctx: OptimizationState, value: int) -> bool:
-    return ctx.fe >= value
-
-
-def _gen_reached(ctx: OptimizationState, value: int) -> bool:
-    return ctx.gen >= value
-
-
-def _steps_reached(ctx: OptimizationState, value: int) -> bool:
-    return ctx.step >= value
 
 
 @register()
@@ -360,12 +544,7 @@ def max_fe(value: int) -> TerminationCondition:
     >>> termination = Termination(max_fe(2000))
     >>> condition = max_fe(2000) & max_gen(100)
     """
-    return TerminationCondition(
-        partial(_fe_reached, value=value),
-        name=f"max_fe({value})",
-        doc=f"Terminate when fe >= {value}.",
-        spec={"type": "max_fe", "params": {"value": value}},
-    )
+    return _MaxFe(value)
 
 
 @register()
@@ -388,12 +567,7 @@ def max_gen(value: int) -> TerminationCondition:
     >>> termination = Termination(max_gen(100))
     >>> condition = max_gen(100) | max_fe(2000)
     """
-    return TerminationCondition(
-        partial(_gen_reached, value=value),
-        name=f"max_gen({value})",
-        doc=f"Terminate when gen >= {value}.",
-        spec={"type": "max_gen", "params": {"value": value}},
-    )
+    return _MaxGen(value)
 
 
 @register()
@@ -410,12 +584,7 @@ def max_steps(value: int) -> TerminationCondition:
     TerminationCondition
         A composable condition that returns True when ``ctx.step >= value``.
     """
-    return TerminationCondition(
-        partial(_steps_reached, value=value),
-        name=f"max_steps({value})",
-        doc=f"Terminate when step >= {value}.",
-        spec={"type": "max_steps", "params": {"value": value}},
-    )
+    return _MaxSteps(value)
 
 
 @register()
@@ -444,23 +613,7 @@ def f_target(value: float) -> TerminationCondition:
     --------
     >>> termination = Termination(max_fe(2000), f_target(1e-6))
     """
-
-    def _condition(ctx: OptimizationState) -> bool:
-        f = ctx.archive.get("f")
-        if f is None or len(f) == 0:
-            return False
-        direction = ctx.direction
-        # Work in score space (higher is better) so a single comparison covers
-        # both minimization and maximization.
-        best_score = float((f @ direction).max())
-        return best_score >= value * float(direction[0])
-
-    return TerminationCondition(
-        _condition,
-        name=f"f_target({value})",
-        doc=f"Terminate when the best objective reaches {value}.",
-        spec={"type": "f_target", "params": {"value": value}},
-    )
+    return _FTarget(value)
 
 
 @register()
@@ -490,24 +643,4 @@ def stalled(window: int, tol: float = 1e-8) -> TerminationCondition:
     --------
     >>> termination = Termination(max_fe(2000), stalled(20))
     """
-    state: dict[str, float | None] = {"best": None, "stall_gen": None}
-
-    def _condition(ctx: OptimizationState) -> bool:
-        f = ctx.archive.get("f")
-        if f is None or len(f) == 0:
-            return False
-        best_score = float((f @ ctx.direction).max())
-        if state["best"] is None or best_score > state["best"] + tol:
-            state["best"] = best_score
-            state["stall_gen"] = ctx.gen
-            return False
-        stall_gen = state["stall_gen"]
-        assert stall_gen is not None
-        return (ctx.gen - stall_gen) >= window
-
-    return TerminationCondition(
-        _condition,
-        name=f"stalled({window})",
-        doc=f"Terminate after {window} generations without improvement.",
-        spec={"type": "stalled", "params": {"window": window, "tol": tol}},
-    )
+    return _Stalled(window, tol)

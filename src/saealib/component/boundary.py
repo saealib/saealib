@@ -14,7 +14,9 @@ keeps one.  A call whose arguments do not bind and whose input populations have
 unassigned rows assigns nothing: the boundary lets the plain function report the
 ``TypeError``, so the message does not depend on whether anyone subscribed, and
 records the failed call when a trace is on.  A binding without hooks is the
-run's default: the role context and nothing else.  A call is passed through
+run's default: the role context and nothing else.  A component no run has bound
+runs its own method directly, without a role frame or a record, so a plain call
+of a standalone component stays short.  A call is passed through
 without a boundary only when the nearest active frame is the same component and
 the same role method, which is what a ``super()`` call and a self-recursive call
 see.  A call that returns to the same component through another component is a
@@ -252,7 +254,10 @@ def _make_wrapper(contract: _Contract) -> Any:
 
     @wraps(contract.function)
     def wrapper(self: Any, /, *args: Any, **kwargs: Any) -> Any:
-        return _invoke(contract, self, args, kwargs)
+        binding = _binding_of(self)
+        if binding is None:
+            return contract.function(self, *args, **kwargs)
+        return _invoke(contract, binding, self, args, kwargs)
 
     return wrapper
 
@@ -368,14 +373,12 @@ _ACTIVE_INVOCATION: Final[ContextVar[_Invocation | None]] = ContextVar(
 
 def _invoke(
     contract: _Contract,
+    binding: _Binding,
     component: Component,
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
 ) -> Any:
-    """Run one role-method call of a component through the boundary."""
-    binding = _binding_of(component)
-    if binding is None:
-        return contract.function(component, *args, **kwargs)
+    """Run one role-method call of a bound component through the boundary."""
     frame = _ACTIVE_ROLE.get()
     if frame is not None and frame.owns(component) and frame.method == contract.method:
         return contract.function(component, *args, **kwargs)

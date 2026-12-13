@@ -8,15 +8,20 @@ Tests cover:
 - Custom callable conditions
 """
 
+import copy
+import operator
+import pickle
 from types import SimpleNamespace
 from typing import cast
 
 import numpy as np
 import pytest
 
+from saealib.component.parameters import settable_parameters
+from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.context import OptimizationState
 from saealib.core.state import RUNTIME_STEP
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import build, get, to_spec
 from saealib.termination import (
     Termination,
@@ -351,6 +356,248 @@ class TestTerminationConditionOperators:
 
 
 # ===========================================================================
+# Component role and parameters
+# ===========================================================================
+def test_both_bases_carry_the_same_termination_role() -> None:
+    for base in (Termination, TerminationCondition):
+        carried = roles_of(base)
+        assert [role.name for role in carried] == ["termination"]
+        assert [method.name for method in carried[0].methods] == ["is_terminated"]
+    assert roles_of(Termination)[0] is roles_of(TerminationCondition)[0]
+
+
+def test_every_condition_carries_the_termination_role() -> None:
+    for condition in (
+        max_fe(1),
+        max_gen(1),
+        max_steps(1),
+        f_target(0.5),
+        stalled(1),
+        max_fe(1) | max_gen(1),
+        max_fe(1) & max_gen(1),
+        ~max_gen(1),
+    ):
+        assert [role.name for role in roles_of(type(condition))] == ["termination"]
+
+
+def test_the_role_takes_one_positional_state_parameter() -> None:
+    for cls in (Termination, TerminationCondition):
+        method = role_method(cls, "is_terminated")
+        assert method is not None
+        assert method.parameter_names == ("state",)
+        for parameter in method.parameters:
+            assert parameter.kind is ParameterKind.POSITIONAL_OR_KEYWORD
+            assert not parameter.has_default
+
+
+def test_the_role_accepts_the_state_by_name() -> None:
+    assert Termination(max_fe(10)).is_terminated(state=_make_ctx(fe=10)) is True
+
+
+@pytest.mark.parametrize(
+    ("condition", "names"),
+    [
+        (max_fe(1), {"value"}),
+        (max_gen(1), {"value"}),
+        (max_steps(1), {"value"}),
+        (f_target(0.5), {"value"}),
+        (stalled(1), {"window", "tol"}),
+    ],
+)
+def test_a_leaf_declares_only_its_thresholds(condition, names) -> None:
+    assert set(settable_parameters(type(condition))) == names
+
+
+def test_only_the_leaves_declare_runtime_parameters() -> None:
+    assert dict(settable_parameters(TerminationCondition)) == {}
+    assert dict(settable_parameters(Termination)) == {}
+    assert dict(settable_parameters(type(max_fe(1) & max_gen(1)))) == {}
+    assert dict(settable_parameters(type(max_fe(1) | max_gen(1)))) == {}
+    assert dict(settable_parameters(type(~max_gen(1)))) == {}
+
+
+def test_the_stalled_history_is_not_a_runtime_parameter() -> None:
+    condition = stalled(5)
+    with pytest.raises(ConfigurationError) as refused:
+        condition.set_params(_best=1.0)
+    assert refused.value.code == "parameter_not_settable"
+
+
+# ===========================================================================
+# Copies and pickles
+# ===========================================================================
+def test_a_deepcopy_of_a_stalled_condition_keeps_its_own_history() -> None:
+    condition = stalled(2)
+    assert condition(_make_obj_ctx([1.0], gen=0)) is False
+    duplicate = copy.deepcopy(condition)
+    assert duplicate(_make_obj_ctx([0.5], gen=3)) is False
+    assert condition(_make_obj_ctx([1.0], gen=2)) is True
+    assert duplicate(_make_obj_ctx([0.5], gen=5)) is True
+    assert condition(_make_obj_ctx([0.5], gen=4)) is False
+    assert duplicate(_make_obj_ctx([1.0], gen=5)) is True
+
+
+def test_a_shallow_copy_of_a_termination_shares_its_children() -> None:
+    condition = max_fe(100) | stalled(3)
+    termination = Termination(condition)
+    shallow = copy.copy(termination)
+    assert shallow.conditions[0] is condition
+    assert shallow.conditions[0].left is condition.left
+    assert shallow.is_terminated(_make_ctx(fe=100)) is True
+
+
+@pytest.mark.parametrize(
+    "combine",
+    [
+        pytest.param(operator.or_, id="or"),
+        pytest.param(operator.and_, id="and"),
+    ],
+)
+def test_a_deepcopy_of_a_termination_duplicates_its_conditions(combine) -> None:
+    condition = combine(max_fe(100), stalled(2))
+    duplicate = copy.deepcopy(Termination(condition))
+    copied = duplicate.conditions[0]
+    assert copied is not condition
+    assert copied.left is not condition.left
+    assert copied.right is not condition.right
+    assert copied.right(_make_obj_ctx([1.0], gen=0)) is False
+    assert condition.right(_make_obj_ctx([1.0], gen=4)) is False
+    assert copied.right(_make_obj_ctx([1.0], gen=2)) is True
+
+
+def test_a_deepcopy_of_a_not_condition_duplicates_its_child() -> None:
+    child = stalled(2)
+    duplicate = copy.deepcopy(Termination(~child))
+    copied = duplicate.conditions[0].child
+    assert copied is not child
+    assert copied(_make_obj_ctx([1.0], gen=0)) is False
+    assert child(_make_obj_ctx([1.0], gen=4)) is False
+    assert copied(_make_obj_ctx([1.0], gen=2)) is True
+
+
+def _gen_two(ctx) -> bool:
+    return ctx.gen >= 2
+
+
+def test_a_pickle_with_both_saved_attributes_keeps_the_conditions() -> None:
+    termination = Termination(max_gen(2))
+    termination.__dict__["_condition"] = max_gen(5)
+    restored = pickle.loads(pickle.dumps(termination))
+    assert "_condition" not in vars(restored)
+    assert len(restored.conditions) == 1
+    assert restored.is_terminated(_make_ctx(gen=1)) is False
+    assert restored.is_terminated(_make_ctx(gen=2)) is True
+
+
+def test_a_pickle_with_only_the_composed_condition_decides_through_it() -> None:
+    saved = Termination.__new__(Termination)
+    saved.__dict__.update({"_condition": TerminationCondition(_gen_two)})
+    restored = pickle.loads(pickle.dumps(saved))
+    assert "_condition" not in vars(restored)
+    assert len(restored.conditions) == 1
+    assert restored.is_terminated(_make_ctx(gen=1)) is False
+    assert restored.is_terminated(_make_ctx(gen=2)) is True
+
+
+class _LabelledTermination(Termination):
+    __slots__ = ("label",)
+
+    def __init__(self, label: str) -> None:
+        super().__init__(max_gen(2))
+        self.label = label
+
+
+class _OwnTermination(Termination):
+    def __init__(self, label: str) -> None:
+        self.label = label
+
+    def is_terminated(self, state) -> bool:
+        return state.gen >= 2
+
+
+@pytest.mark.parametrize("kind", [_LabelledTermination, _OwnTermination])
+@pytest.mark.parametrize(
+    "restore",
+    [lambda t: pickle.loads(pickle.dumps(t)), copy.copy, copy.deepcopy],
+)
+def test_a_subclass_with_its_own_state_restores(kind, restore) -> None:
+    restored = restore(kind("x"))
+    assert restored.label == "x"
+    assert restored.is_terminated(_make_ctx(gen=1)) is False
+    assert restored.is_terminated(_make_ctx(gen=2)) is True
+
+
+def test_a_pickled_f_target_decides_on_both_sides() -> None:
+    restored = pickle.loads(pickle.dumps(f_target(0.5)))
+    assert restored(_make_obj_ctx([0.25], weight=-1.0)) is True
+    assert restored(_make_obj_ctx([0.75], weight=-1.0)) is False
+    assert restored(_make_obj_ctx([0.75], weight=1.0)) is True
+    assert restored(_make_obj_ctx([0.25], weight=1.0)) is False
+
+
+def test_a_pickled_stalled_condition_keeps_its_history() -> None:
+    condition = stalled(2)
+    assert condition(_make_obj_ctx([1.0], gen=1)) is False
+    restored = pickle.loads(pickle.dumps(condition))
+    assert restored(_make_obj_ctx([1.0], gen=3)) is True
+    assert condition(_make_obj_ctx([1.0], gen=3)) is True
+
+
+def test_condition_builds_a_new_left_associated_view_on_each_read() -> None:
+    termination = Termination(max_fe(100), max_gen(50), max_steps(10))
+    first = termination.condition
+    second = termination.condition
+    assert first is not second
+    assert first.left.left is termination.conditions[0]
+    assert first.left.right is termination.conditions[1]
+    assert first.right is termination.conditions[2]
+    for fe, gen, step in ((0, 0, 0), (0, 50, 0), (0, 0, 10), (100, 0, 0)):
+        ctx = _make_ctx(fe=fe, gen=gen, step=step)
+        assert first(ctx) is termination.is_terminated(ctx)
+
+
+def test_passing_several_conditions_does_not_consult_an_or_override() -> None:
+    calls: list[str] = []
+
+    class Swapped(TerminationCondition):
+        def __or__(self, other):
+            return TerminationCondition(lambda ctx: calls.append("override") or False)
+
+    left = Swapped(lambda ctx: calls.append("left") or True)
+    right = TerminationCondition(lambda ctx: calls.append("right") or False)
+    termination = Termination(left, right)
+    assert termination.is_terminated(_make_ctx()) is True
+    assert calls == ["left"]
+    assert termination.condition(_make_ctx()) is True
+    assert calls == ["left", "left"]
+    calls.clear()
+    assert Termination(left | right).is_terminated(_make_ctx()) is False
+    assert calls == ["override"]
+
+
+def test_a_stop_iteration_from_a_predicate_propagates() -> None:
+    error = StopIteration("predicate exhausted")
+
+    def exhausted(ctx):
+        raise error
+
+    for termination in (
+        Termination(exhausted),
+        Termination(~TerminationCondition(exhausted)),
+    ):
+        with pytest.raises(StopIteration) as raised:
+            termination.is_terminated(_make_ctx())
+        assert raised.value is error
+
+
+def test_a_pickled_composition_keeps_its_decision() -> None:
+    condition = stalled(0)
+    assert condition(_make_obj_ctx([1.0], gen=0)) is False
+    restored = pickle.loads(pickle.dumps(condition | max_fe(100)))
+    assert restored(_make_obj_ctx([1.0], gen=0)) is True
+
+
+# ===========================================================================
 # Termination classmethod Tests (any_of / all_of / not_)
 # ===========================================================================
 class TestTerminationClassMethods:
@@ -483,10 +730,77 @@ class TestRegistryIntegration:
         assert isinstance(rebuilt, TerminationCondition)
         assert rebuilt.__qualname__ == cond.__qualname__
 
-    def test_composed_condition_has_no_spec(self) -> None:
-        composed = max_fe(100) | max_gen(50)
+    @pytest.mark.parametrize(
+        ("factory", "params", "expected"),
+        [
+            (max_fe, {"value": 100}, {"type": "max_fe", "params": {"value": 100}}),
+            (max_gen, {"value": 50}, {"type": "max_gen", "params": {"value": 50}}),
+            (max_steps, {"value": 7}, {"type": "max_steps", "params": {"value": 7}}),
+            (
+                f_target,
+                {"value": 1e-6},
+                {"type": "f_target", "params": {"value": 1e-6}},
+            ),
+            (
+                stalled,
+                {"window": 5, "tol": 0.25},
+                {"type": "stalled", "params": {"window": 5, "tol": 0.25}},
+            ),
+        ],
+    )
+    def test_a_leaf_spec_names_its_factory_and_thresholds(
+        self, factory, params, expected
+    ) -> None:
+        assert to_spec(factory(**params)) == expected
+
+    @pytest.mark.parametrize(
+        ("factory", "params", "change", "expected"),
+        [
+            (max_fe, {"value": 100}, {"value": 200}, {"value": 200}),
+            (max_gen, {"value": 50}, {"value": 10}, {"value": 10}),
+            (max_steps, {"value": 7}, {"value": 3}, {"value": 3}),
+            (f_target, {"value": 1e-6}, {"value": 0.5}, {"value": 0.5}),
+            (
+                stalled,
+                {"window": 5, "tol": 0.25},
+                {"window": 2, "tol": 1e-4},
+                {"window": 2, "tol": 1e-4},
+            ),
+        ],
+    )
+    def test_a_leaf_spec_follows_a_threshold_change(
+        self, factory, params, change, expected
+    ) -> None:
+        condition = factory(**params)
+        condition.set_params(**change)
+        assert to_spec(condition)["params"] == expected
+
+    @pytest.mark.parametrize(
+        "composed",
+        [
+            max_fe(100) | max_gen(50),
+            max_fe(100) & ~max_gen(50),
+            ~(max_fe(100) | max_gen(50)),
+        ],
+        ids=["or", "and-not", "not-or"],
+    )
+    def test_a_combination_round_trips_through_its_spec(self, composed) -> None:
+        rebuilt = build(to_spec(composed))
+        assert isinstance(rebuilt, TerminationCondition)
+        assert rebuilt.__qualname__ == composed.__qualname__
+        for fe, gen in ((0, 0), (100, 0), (0, 50), (100, 50)):
+            assert rebuilt(_make_ctx(fe=fe, gen=gen)) is composed(
+                _make_ctx(fe=fe, gen=gen)
+            )
+
+    def test_a_combination_with_a_shared_operand_has_no_spec(self) -> None:
+        condition = stalled(0)
+        with pytest.raises(ValidationError, match="shares an object"):
+            to_spec(condition | condition)
+
+    def test_a_combination_with_a_plain_callable_has_no_spec(self) -> None:
         with pytest.raises(ValidationError):
-            to_spec(composed)
+            to_spec(max_fe(100) | (lambda ctx: ctx.gen >= 5))
 
     def test_raw_lambda_condition_has_no_spec(self) -> None:
         cond = TerminationCondition(lambda ctx: ctx.fe >= 10)
@@ -525,9 +839,11 @@ class TestRegistryIntegration:
         with pytest.raises(ValidationError):
             to_spec(t)
 
-    def test_all_of_composition_is_not_serializable(self) -> None:
-        """all_of() collapses conditions into one AND-composed condition
-        before storing it — that composed condition carries no spec."""
-        t = Termination.all_of(max_fe(100), max_gen(50))
-        with pytest.raises(ValidationError):
-            to_spec(t)
+    def test_all_of_composition_round_trips(self) -> None:
+        termination = Termination.all_of(max_fe(100), max_gen(50))
+        rebuilt = build(to_spec(termination))
+        assert isinstance(rebuilt, Termination)
+        assert rebuilt.is_terminated(_make_ctx(fe=100, gen=10)) is False
+        assert rebuilt.is_terminated(_make_ctx(fe=100, gen=50)) is True
+        restored = pickle.loads(pickle.dumps(termination))
+        assert restored.is_terminated(_make_ctx(fe=100, gen=50)) is True

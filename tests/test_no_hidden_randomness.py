@@ -402,6 +402,16 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
     ),
     (
         "execution/initializer.py",
+        "_lhs_samples",
+        "runtime-creation",
+    ): _AllowlistEntry(
+        1,
+        "the sampler builds its sequence generator from the integer seed drawn "
+        "from the position's stream",
+        runtime_only=True,
+    ),
+    (
+        "execution/initializer.py",
         "RandomInitializer.initialize",
         "runtime-creation",
     ): _AllowlistEntry(
@@ -416,6 +426,16 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
     ): _AllowlistEntry(
         1,
         "initializer builds the run's generator from the provider or its seed",
+        runtime_only=True,
+    ),
+    (
+        "execution/initializer.py",
+        "_sobol_samples",
+        "runtime-creation",
+    ): _AllowlistEntry(
+        1,
+        "the sampler builds its sequence generator from the integer seed drawn "
+        "from the position's stream",
         runtime_only=True,
     ),
     (

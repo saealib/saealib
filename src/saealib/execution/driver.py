@@ -76,6 +76,7 @@ from saealib.component.base import (
     _write_is_internal,
 )
 from saealib.component.bindings import (
+    _already_bound,
     _binding_of,
     _BindingStore,
     _ExternalWrite,
@@ -303,6 +304,10 @@ class _Runtime:
         self.data: dict[str, Any] = {}
         self.position = Position.root()
         self._published: dict[Position, _PublishedCollections] = {}
+        if isinstance(root, Optimizer):
+            if _binding_of(root) is not None:
+                raise _already_bound(root, self.position)
+            root._prepare_comparator(problem)
         self.tree = build_tree(root)
         if refilling and _refill_planner_conflict(root):
             raise ConfigurationError(

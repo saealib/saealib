@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pickle
 from typing import Any, cast
 
 import numpy as np
@@ -16,8 +17,11 @@ from saealib import (
     Termination,
     TruncationSelection,
     max_gen,
+    registry,
 )
 from saealib.comparators import Comparator, SPEA2Comparator
+from saealib.component.base import Component
+from saealib.component.roles import roles_of
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import (
@@ -370,3 +374,63 @@ def test_spea2_fitness_is_nan_on_new_population_rows_until_prepared():
 
     comparator.prepare_population(ctx.population)
     assert np.all(np.isfinite(ctx.population.get_array("spea2_fitness")))
+
+
+def test_a_class_derived_from_the_public_base_initializes_through_the_provider(
+    problem, provider
+):
+    class Fixed(Initializer):
+        def initialize(self, provider, problem):
+            return "prepared"
+
+    fixed = Fixed()
+
+    assert not isinstance(fixed, Component)
+    assert roles_of(type(fixed)) == ()
+    assert fixed.initialize(cast(Any, provider), problem) == "prepared"
+
+
+@pytest.mark.parametrize(
+    "initializer",
+    [
+        RandomInitializer(N_ARCHIVE, N_POP, seed=0),
+        SobolInitializer(N_ARCHIVE, N_POP, seed=0),
+        LHSInitializer(N_ARCHIVE, N_POP, seed=0),
+        GenomeInitializer(N_ARCHIVE, N_POP, seed=0),
+    ],
+    ids=["random", "sobol", "lhs", "genome"],
+)
+def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializer):
+    spec = registry.to_spec(initializer)
+    rebuilt = registry.build(spec)
+
+    assert type(rebuilt) is type(initializer)
+    assert (rebuilt.n_init_archive, rebuilt.n_init_population, rebuilt.seed) == (
+        N_ARCHIVE,
+        N_POP,
+        0,
+    )
+    payload = pickle.dumps(initializer)
+    restored = pickle.loads(payload)
+    assert b"saealib.execution.initializer" in payload
+    assert type(initializer).__name__.encode() in payload
+    assert type(restored) is type(initializer)
+    assert (restored.n_init_archive, restored.n_init_population, restored.seed) == (
+        N_ARCHIVE,
+        N_POP,
+        0,
+    )
+
+
+def test_a_public_initializer_subclass_keeps_its_own_helper_method_names(
+    problem, provider
+):
+    class UserSampler(RandomInitializer):
+        def _sample(self, lower, upper):
+            return (lower + upper) / 2.0
+
+    ctx = UserSampler(N_ARCHIVE, N_POP, seed=0).initialize(cast(Any, provider), problem)
+
+    assert len(ctx.archive) == N_ARCHIVE
+    assert len(ctx.population) == N_POP
+    assert ctx.fe == N_ARCHIVE

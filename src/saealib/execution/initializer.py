@@ -42,6 +42,7 @@ from saealib.core.state import (
     RUNTIME_STEP,
 )
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.driving import Initializer as _DrivenInitializer
 from saealib.execution.evaluator import ORIGIN_KIND_FLOW, EvaluationStatus
 from saealib.execution.history import (
     History,
@@ -325,7 +326,97 @@ class Initializer(ABC):
         pass
 
 
-class GenomeInitializer(Initializer):
+_MAX_QMC_SEED = int(np.iinfo(np.int64).max)
+
+
+def _qmc_seed(rng: np.random.Generator) -> int:
+    """Return one integer seed for a quasi-random sequence from ``rng``."""
+    return int(rng.integers(_MAX_QMC_SEED, dtype=np.int64))
+
+
+def _candidate_count(initializer: Any, limit: int | None) -> int:
+    """Return how many candidates one driven step may draw, or refuse the step.
+
+    Raises
+    ------
+    ValidationError
+        If the remaining budget cannot hold the configured initial population.
+        Nothing is drawn and nothing is issued then.
+    """
+    count = (
+        initializer.n_init_archive
+        if limit is None
+        else min(initializer.n_init_archive, limit)
+    )
+    if count < initializer.n_init_population:
+        raise ValidationError(
+            f"{type(initializer).__name__} needs "
+            f"{initializer.n_init_population} candidates and the evaluation "
+            f"budget leaves room for {count}"
+        )
+    return count
+
+
+def _lhs_samples(problem: Problem, source: Any, count: int) -> np.ndarray:
+    """Return ``count`` Latin-hypercube samples scaled to the bounds."""
+    bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
+    lb, ub = bounds_srv.bounds
+    samples = scipy.stats.qmc.LatinHypercube(d=problem.dim, rng=source).random(count)
+    return scipy.stats.qmc.scale(samples, lb, ub)
+
+
+def _uniform_samples(
+    problem: Problem, rng: np.random.Generator, count: int
+) -> np.ndarray:
+    """Return ``count`` uniform random samples within the bounds."""
+    bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
+    lb, ub = bounds_srv.bounds
+    return rng.uniform(lb, ub, size=(count, problem.dim))
+
+
+def _sobol_samples(problem: Problem, source: Any, count: int) -> np.ndarray:
+    """Return ``count`` scrambled Sobol samples scaled to the bounds."""
+    bounds_srv = cast(BoundsService, problem.space.services.require("BoundsService"))
+    lb, ub = bounds_srv.bounds
+    samples = scipy.stats.qmc.Sobol(d=problem.dim, scramble=True, seed=source).random(
+        count
+    )
+    return scipy.stats.qmc.scale(samples, lb, ub)
+
+
+def _sampled_genomes(problem: Problem, rng: np.random.Generator, count: int) -> Any:
+    """Return ``count`` genome rows sampled from the problem's space."""
+    genomes = problem.space.sample(count, rng)
+    validation = problem.space.validate(genomes)
+    if not validation.valid:
+        raise ValidationError(
+            "SearchSpace.sample returned invalid genomes: "
+            + "; ".join(validation.errors)
+        )
+    return genomes
+
+
+class _BuiltinInitializer(Initializer, _DrivenInitializer):
+    """A built-in sampler that both initializer entries draw from.
+
+    The public runtime calls :meth:`initialize`, which evaluates and archives
+    the initial rows; a driven run calls :meth:`initial_candidates`, which
+    returns the rows unevaluated and leaves the evaluation to the run.  Both
+    entries call the same module-level sampler with the rows they need.
+
+    Notes
+    -----
+    A run binds ``problem``, ``rng``, and ``pending`` to a component, so a
+    subclass of a built-in sampler reserves those names; a class that derives
+    from the public :class:`Initializer` base directly keeps the plain
+    abstract base class.
+    """
+
+    n_init_archive: int
+    n_init_population: int
+
+
+class GenomeInitializer(_BuiltinInitializer):
     """Initialize a population by sampling the problem's ``SearchSpace``."""
 
     def __init__(
@@ -349,6 +440,23 @@ class GenomeInitializer(Initializer):
             PopulationAttribute("id", np.int64, (), default=-1),
         ]
         return _merge_required_attrs(attrs, problem, provider)
+
+    def initial_candidates(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+    ) -> Population:
+        """Return the sampled genomes a driven run starts from."""
+        count = _candidate_count(self, limit)
+        candidates = population.empty_like(capacity=count)
+        if count:
+            genomes = _sampled_genomes(self.problem, self.rng, count)
+            for i in range(count):
+                candidates.append({"genome": genomes.take([i])})
+        return candidates
 
     def initialize(
         self, provider: ComponentProvider, problem: Problem
@@ -381,13 +489,7 @@ class GenomeInitializer(Initializer):
             problem, provider, archive, pareto_archive, population, rng, attrs=attrs
         )
 
-        genomes = problem.space.sample(self.n_init_archive, rng)
-        validation = problem.space.validate(genomes)
-        if not validation.valid:
-            raise ValidationError(
-                "SearchSpace.sample returned invalid genomes: "
-                + "; ".join(validation.errors)
-            )
+        genomes = _sampled_genomes(problem, rng, self.n_init_archive)
         result = provider.evaluator.evaluate_batch(genomes, problem)
         ids = ctx.candidate_id_allocator.allocate(self.n_init_archive)
 
@@ -418,7 +520,7 @@ class GenomeInitializer(Initializer):
         return ctx
 
 
-class LHSInitializer(Initializer):
+class LHSInitializer(_BuiltinInitializer):
     """
     Latin Hypercube Sampling Initializer.
 
@@ -479,6 +581,22 @@ class LHSInitializer(Initializer):
             },
         )
 
+    def initial_candidates(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+    ) -> Population:
+        """Return the Latin-hypercube samples a driven run starts from."""
+        count = _candidate_count(self, limit)
+        candidates = population.empty_like(capacity=count)
+        if count:
+            source = _qmc_seed(self.rng)
+            candidates.extend({"x": _lhs_samples(self.problem, source, count)})
+        return candidates
+
     def initialize(
         self, provider: ComponentProvider, problem: Problem
     ) -> OptimizationState:
@@ -523,14 +641,7 @@ class LHSInitializer(Initializer):
             problem, provider, archive, pareto_archive, population, rng, attrs=attrs
         )
 
-        bounds_srv = cast(
-            BoundsService, problem.space.services.require("BoundsService")
-        )
-        lb, ub = bounds_srv.bounds
-        archive_x = scipy.stats.qmc.LatinHypercube(d=problem.dim, rng=rng).random(
-            self.n_init_archive
-        )
-        archive_x = scipy.stats.qmc.scale(archive_x, lb, ub)
+        archive_x = _lhs_samples(problem, rng, self.n_init_archive)
 
         provider.dispatch(InitialEvaluationStartEvent(ctx=ctx, candidates_x=archive_x))
 
@@ -568,7 +679,7 @@ class LHSInitializer(Initializer):
         return ctx
 
 
-class RandomInitializer(Initializer):
+class RandomInitializer(_BuiltinInitializer):
     """
     Random uniform sampling initializer.
 
@@ -629,6 +740,21 @@ class RandomInitializer(Initializer):
             },
         )
 
+    def initial_candidates(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+    ) -> Population:
+        """Return the uniform random samples a driven run starts from."""
+        count = _candidate_count(self, limit)
+        candidates = population.empty_like(capacity=count)
+        if count:
+            candidates.extend({"x": _uniform_samples(self.problem, self.rng, count)})
+        return candidates
+
     def initialize(
         self, provider: ComponentProvider, problem: Problem
     ) -> OptimizationState:
@@ -673,11 +799,7 @@ class RandomInitializer(Initializer):
             problem, provider, archive, pareto_archive, population, rng, attrs=attrs
         )
 
-        bounds_srv = cast(
-            BoundsService, problem.space.services.require("BoundsService")
-        )
-        lb, ub = bounds_srv.bounds
-        archive_x = rng.uniform(lb, ub, size=(self.n_init_archive, problem.dim))
+        archive_x = _uniform_samples(problem, rng, self.n_init_archive)
 
         provider.dispatch(InitialEvaluationStartEvent(ctx=ctx, candidates_x=archive_x))
 
@@ -715,7 +837,7 @@ class RandomInitializer(Initializer):
         return ctx
 
 
-class SobolInitializer(Initializer):
+class SobolInitializer(_BuiltinInitializer):
     """
     Sobol quasi-random sequence initializer.
 
@@ -776,6 +898,22 @@ class SobolInitializer(Initializer):
             },
         )
 
+    def initial_candidates(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+    ) -> Population:
+        """Return the scrambled Sobol samples a driven run starts from."""
+        count = _candidate_count(self, limit)
+        candidates = population.empty_like(capacity=count)
+        if count:
+            source = _qmc_seed(self.rng)
+            candidates.extend({"x": _sobol_samples(self.problem, source, count)})
+        return candidates
+
     def initialize(
         self, provider: ComponentProvider, problem: Problem
     ) -> OptimizationState:
@@ -820,14 +958,7 @@ class SobolInitializer(Initializer):
             problem, provider, archive, pareto_archive, population, rng, attrs=attrs
         )
 
-        bounds_srv = cast(
-            BoundsService, problem.space.services.require("BoundsService")
-        )
-        lb, ub = bounds_srv.bounds
-        archive_x = scipy.stats.qmc.Sobol(
-            d=problem.dim, scramble=True, seed=rng
-        ).random(self.n_init_archive)
-        archive_x = scipy.stats.qmc.scale(archive_x, lb, ub)
+        archive_x = _sobol_samples(problem, rng, self.n_init_archive)
 
         provider.dispatch(InitialEvaluationStartEvent(ctx=ctx, candidates_x=archive_x))
 

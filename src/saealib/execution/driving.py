@@ -25,10 +25,12 @@ import enum
 import numbers
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from saealib.comparators import Comparator
+from saealib.comparators._component import _comparator_component
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.parameters import updates
 from saealib.component.roles import (
@@ -41,10 +43,14 @@ from saealib.component.roles import (
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ValidationError
 from saealib.execution.archive_rows import append_archive_rows
+from saealib.execution.bindings import _default_comparator
 from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.policies.evaluation import FidelityPromotion
 from saealib.population import Population
+
+if TYPE_CHECKING:
+    from saealib.problem import Problem
 
 __all__ = [
     "Initializer",
@@ -341,6 +347,13 @@ class Optimizer(Component):
         while the run may still propose.  ``None`` never stops the run.  A
         change applied at a commit point takes effect from the next observation
         the run consults, and an unusable value is refused where it is set.
+    comparator : Comparator or None, optional
+        Comparator the run ranks the initial archive with.  The runtime places
+        it at this node's ``comparator`` position before the first step; a
+        comparator that names no direction takes the problem's direction in
+        the run's copy.  ``None`` chooses one from the problem's objective
+        count, direction, and tolerances, and a run of another problem chooses
+        again.
 
     Attributes
     ----------
@@ -353,13 +366,19 @@ class Optimizer(Component):
         Whether the configuration the optimizer's proposals are built from holds
         a promotion planner, read from the strategy subtree; the runtime refuses
         it only for a run that refills.
+    comparator : Component or None
+        Comparison component the runtime placed for this run, or ``None`` until
+        a run prepared one.
 
     Notes
     -----
     Step 0 asks the initializer for candidates and evaluates the ones that do
     not carry an objective value yet in one request.  A candidate that already
     carries one stays in the proposal uncharged and outside the plan, and it is
-    recorded in the archives the step is given through `_intake`.
+    recorded in the archives the step is given through `_intake`.  The final
+    delivery of the step ranks the working archive through the comparator and
+    replaces the working population with the head of that order; a strategy
+    receives results from the first generation on.
 
     The runtime holds the collections this node publishes and passes the trial's
     working copies to the role methods; the optimizer itself keeps no
@@ -371,11 +390,15 @@ class Optimizer(Component):
         strategy: OptimizationStrategy,
         initializer: Initializer | None = None,
         termination: Any = None,
+        *,
+        comparator: Comparator | None = None,
     ) -> None:
         self.strategy = strategy
         self.initializer = initializer
         _StopPredicate(termination)  # refuse a condition the run cannot evaluate
         self.termination = termination
+        self.comparator: Any = None
+        self._requested_comparator: Comparator | None = comparator
 
     @property
     def completion(self) -> Any:
@@ -397,6 +420,21 @@ class Optimizer(Component):
         """Validate and take one new stop condition."""
         _StopPredicate(termination)
         self.termination = termination
+
+    def _prepare_comparator(self, problem: Problem) -> None:
+        """Place the comparison component this run ranks its archive with.
+
+        The runtime calls this once, before it builds the component tree, so
+        the component joins the run's columns and streams.  An explicit
+        comparator wins and enters the run as a copy, so a later change to the
+        caller's object does not reach the run; without one the objective
+        count, direction, and tolerances of the problem choose the comparator,
+        and a later run of another problem chooses again.
+        """
+        requested = self._requested_comparator
+        if requested is None:
+            requested = cast(Comparator, _default_comparator(problem))
+        self.comparator = _comparator_component(requested, problem)
 
     def initialize(
         self,
@@ -461,12 +499,25 @@ class Optimizer(Component):
         *,
         progress: Progress,
     ) -> None:
-        """Hand the strategy the results of its proposal.
+        """Consume the delivery of one step of the run.
 
-        The strategy consumes the population and the archive; the Pareto archive
-        belongs to this node and is not passed on.
+        A delivery of step 0 belongs to this node: its final delivery ranks the
+        working archive and adopts the head of that order, while a partial one
+        only accumulates.  Every later step hands the results to the strategy;
+        the Pareto archive belongs to this node and is not passed on.
         """
-        self.strategy.apply_results(results, population, archive, progress=progress)
+        if progress.step >= 1:
+            self.strategy.apply_results(results, population, archive, progress=progress)
+            return
+        if not results.final or not len(archive):
+            return
+        _refuse_unrankable(archive)
+        order = self.comparator.rank_population(archive)
+        _refuse_incomplete_order(order, len(archive))
+        archive.reorder(order)
+        count = getattr(self.initializer, "n_init_population", len(archive))
+        population.clear()
+        population._extend_internal(archive[:count], preserve_ids=True)
 
     def should_stop(self, observation: OptimizationState) -> bool:
         """Return whether the termination condition holds on the observation.
@@ -524,6 +575,48 @@ OPTIMIZATION_ROLE = Role(
 
 
 register_role(Optimizer, OPTIMIZATION_ROLE)
+
+
+def _refuse_unrankable(archive: Any) -> None:
+    """Refuse rows the comparison cannot order: a missing value in ``f`` or ``cv``.
+
+    Raises
+    ------
+    ValidationError
+        If any row of the working archive carries a NaN objective value or a
+        NaN constraint violation.
+    """
+    if (
+        np.isnan(archive.get_array("f")).any()
+        or np.isnan(archive.get_array("cv")).any()
+    ):
+        raise ValidationError(
+            "the working archive at step 0 holds a row whose objective value or "
+            "constraint violation is not a number, so the comparison cannot "
+            "order it"
+        )
+
+
+def _refuse_incomplete_order(order: Any, rows: int) -> None:
+    """Refuse an order that is not a full permutation of the ``rows`` row indices.
+
+    Raises
+    ------
+    ValidationError
+        If the value is not a one-dimensional integer array holding every row
+        index once, in its own dtype.
+    """
+    if (
+        not isinstance(order, np.ndarray)
+        or order.dtype.kind not in "iu"
+        or order.ndim != 1
+        or not np.array_equal(np.sort(order), np.arange(rows))
+    ):
+        raise ValidationError(
+            "the comparator must return a full permutation of the "
+            f"{rows} archive rows as a one-dimensional integer array, and its "
+            "value is not one"
+        )
 
 
 def _intake(

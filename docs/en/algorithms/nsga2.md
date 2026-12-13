@@ -64,7 +64,7 @@ flowchart TD
 | Role | saealib implementation | Corresponding step |
 |---|---|---|
 | Search algorithm | `GA` (`ask()` performs crossover and mutation; `tell()` performs combining $R_t=P_t\cup Q_t$ and survivor selection) | L1-2, L7 |
-| Parent selection | `TournamentSelection(tournament_size=2)` (the winner is decided via `ctx.comparator.compare_population`) | L1, L7 |
+| Parent selection | `TournamentSelection(tournament_size=2)` (the winner is decided via the borrowed `comparator.compare_population`) | L1, L7 |
 | Crossover | `CrossoverSBX(prob=0.9, eta=20.0)` | L1, L7 |
 | Mutation | `MutationPolynomial(eta=20.0)` | L1, L7 |
 | Non-dominated sorting + crowding distance | `NSGA2Comparator` (`sort_population` internally calls `non_dominated_sort` and `crowding_distance_all_fronts`) | L3-6 |

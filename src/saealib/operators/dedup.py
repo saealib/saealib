@@ -6,6 +6,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -18,7 +25,7 @@ from saealib.core.contracts import (
 
 
 @dataclass
-class DuplicateElimination:
+class DuplicateElimination(Component):
     """Filter offspring that duplicate any member of the current population.
 
     Parameters
@@ -100,3 +107,18 @@ class DuplicateElimination:
             axis=2,
         )
         return np.any(close, axis=1)
+
+
+register_role(
+    DuplicateElimination,
+    Role(
+        name="duplicate_elimination",
+        methods=(
+            RoleMethod(
+                name="find_duplicates",
+                parameters=(ParameterSpec("off_x"), ParameterSpec("pop_x")),
+                returns="a boolean mask of the offspring that duplicate the population",
+            ),
+        ),
+    ),
+)

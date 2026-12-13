@@ -9,6 +9,7 @@ import numpy as np
 
 from saealib.exceptions import ValidationError
 from saealib.operators._deap_rng import seeded_global_random
+from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
 
 
@@ -58,7 +59,7 @@ class DeapCrossover(Crossover):
         self,
         parents_batch: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
         """Apply the DEAP callable once to each pair in ``parents_batch``.
 
@@ -68,14 +69,16 @@ class DeapCrossover(Crossover):
             Parent pairs with shape ``(n_pair, 2, dim)``.
         bounds : tuple of numpy.ndarray or None, optional
             Accepted for the base interface and intentionally unused.
-        rng : numpy.random.Generator, optional
-            Source of the bridged DEAP seed.
+        rng : numpy.random.Generator or None, optional
+            Source of the bridged DEAP seed. ``None`` uses the generator the
+            run bound to the operator.
 
         Returns
         -------
         numpy.ndarray
             Offspring with shape ``(n_pair, 2, dim)``.
         """
+        rng = _operator_rng(self, rng)
         try:
             parents = np.asarray(parents_batch, dtype=float)
         except (TypeError, ValueError) as exc:

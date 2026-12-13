@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -20,15 +28,15 @@ from saealib.core.contracts import (
     Var,
 )
 from saealib.core.state import RUNTIME_RNG
-from saealib.exceptions import ValidationError
+from saealib.operators._rng import _operator_rng
 from saealib.population import Population
 from saealib.registry import register
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.comparators import Comparator
 
 
-class ParentSelection(ABC):
+class ParentSelection(Component):
     """Base class for parent selection operators."""
 
     def contract(self) -> ComponentContract:
@@ -66,9 +74,9 @@ class ParentSelection(ABC):
         population: Population,
         n_pair: int,
         n_parents: int,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ) -> np.ndarray:
         """
         Select parents for reproduction.
@@ -81,25 +89,39 @@ class ParentSelection(ABC):
             Number of pairs to select.
         n_parents : int
             Number of parents per pair.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
-        ctx : OptimizationState or None
-            Optimization context, providing the comparator and runtime
-            random generator. Selection requires comparison and randomness,
-            so every concrete implementation raises ValidationError when
-            ``ctx`` is ``None``.
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
+        comparator : Comparator
+            Comparator the selection compares candidates with.
 
         Returns
         -------
         np.ndarray
             Selected parent indices. shape = (n_pair, n_parents)
-
-        Raises
-        ------
-        ValidationError
-            If ``ctx`` is ``None``.
         """
         pass
+
+
+register_role(
+    ParentSelection,
+    Role(
+        name="parent_selection",
+        methods=(
+            RoleMethod(
+                name="select",
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec("n_pair"),
+                    ParameterSpec("n_parents"),
+                    ParameterSpec("rng", default=None),
+                    ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="the indices of the selected parent groups",
+            ),
+        ),
+    ),
+)
 
 
 class TournamentSelection(ParentSelection):
@@ -148,9 +170,9 @@ class TournamentSelection(ParentSelection):
         population: Population,
         n_pair: int,
         n_parents: int,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ) -> np.ndarray:
         """
         Execute tournament selection.
@@ -163,26 +185,20 @@ class TournamentSelection(ParentSelection):
             Number of pairs to select.
         n_parents : int
             Number of parents per pair.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
-        ctx : OptimizationState or None
-            Optimization context, providing the comparator and runtime
-            random generator.
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
+        comparator : Comparator
+            Comparator the selection compares candidates with.
 
         Returns
         -------
         np.ndarray
             Selected parent indices. shape = (n_pair, n_parents)
-
-        Raises
-        ------
-        ValidationError
-            If ``ctx`` is ``None``.
         """
-        if ctx is None:
-            raise ValidationError("TournamentSelection requires ctx.")
+        rng = _operator_rng(self, rng)
         n_pop = len(population)
-        cmp = ctx.comparator
+        cmp = comparator
         selected_idx = np.zeros((n_pair, n_parents), dtype=int)
         for i in range(n_pair):
             for j in range(n_parents):
@@ -216,9 +232,9 @@ class SequentialSelection(ParentSelection):
         population: Population,
         n_pair: int,
         n_parents: int,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ) -> np.ndarray:
         """
         Execute sequential selection.
@@ -233,24 +249,18 @@ class SequentialSelection(ParentSelection):
             Number of pairs to select.
         n_parents : int
             Number of parents per pair.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
-        ctx : OptimizationState or None
-            Optimization context. Required even though sequential selection
-            performs no comparison.
+        rng : np.random.Generator or None, optional
+            Random number generator, unused; sequential selection draws
+            nothing.
+        comparator : Comparator
+            Comparator of the run, unused; sequential selection performs no
+            comparison.
 
         Returns
         -------
         np.ndarray
             Selected parent indices. shape = (n_pair, n_parents)
-
-        Raises
-        ------
-        ValidationError
-            If ``ctx`` is ``None``.
         """
-        if ctx is None:
-            raise ValidationError("SequentialSelection requires ctx.")
         selected_idx = np.zeros((n_pair, n_parents), dtype=int)
         i_grid, j_grid = np.meshgrid(
             np.arange(n_pair), np.arange(n_parents), indexing="ij"
@@ -298,9 +308,9 @@ class LinearRankSelection(ParentSelection):
         population: Population,
         n_pair: int,
         n_parents: int,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ) -> np.ndarray:
         """
         Execute linear rank selection.
@@ -313,26 +323,20 @@ class LinearRankSelection(ParentSelection):
             Number of pairs to select.
         n_parents : int
             Number of parents per pair.
-        rng : np.random.Generator, optional
-            Random number generator, by default np.random.default_rng()
-        ctx : OptimizationState or None
-            Optimization context, providing the comparator and runtime
-            random generator.
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
+        comparator : Comparator
+            Comparator the selection ranks candidates with.
 
         Returns
         -------
         np.ndarray
             Selected parent indices. shape = (n_pair, n_parents)
-
-        Raises
-        ------
-        ValidationError
-            If ``ctx`` is ``None``.
         """
-        if ctx is None:
-            raise ValidationError("LinearRankSelection requires ctx.")
+        rng = _operator_rng(self, rng)
         n_pop = len(population)
-        sorted_idx = ctx.comparator.sort_population(population)
+        sorted_idx = comparator.sort_population(population)
         weights = np.arange(n_pop, 0, -1, dtype=float)
         probs = weights / weights.sum()
         rank_probs = np.empty(n_pop)
@@ -341,7 +345,7 @@ class LinearRankSelection(ParentSelection):
         return chosen.reshape(n_pair, n_parents)
 
 
-class SurvivorSelection(ABC):
+class SurvivorSelection(Component):
     """Base class for survivor selection operators."""
 
     def contract(self) -> ComponentContract:
@@ -374,8 +378,9 @@ class SurvivorSelection(ABC):
         self,
         pool: Population,
         n_survivors: int,
+        rng: np.random.Generator | None = None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ) -> np.ndarray:
         """
         Select survivors from the selection pool.
@@ -390,23 +395,38 @@ class SurvivorSelection(ABC):
             Selection pool to choose survivors from.
         n_survivors : int
             Number of survivors to select.
-        ctx : OptimizationState or None
-            Optimization context, providing the comparator and runtime
-            random generator. Selection requires comparison and randomness,
-            so every concrete implementation raises ValidationError when
-            ``ctx`` is ``None``.
+        rng : np.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the operator.
+        comparator : Comparator
+            Comparator the selection ranks candidates with.
 
         Returns
         -------
         np.ndarray
             Indices of selected survivors in the pool.
-
-        Raises
-        ------
-        ValidationError
-            If ``ctx`` is ``None``.
         """
         pass
+
+
+register_role(
+    SurvivorSelection,
+    Role(
+        name="survivor_selection",
+        methods=(
+            RoleMethod(
+                name="select",
+                parameters=(
+                    ParameterSpec("pool"),
+                    ParameterSpec("n_survivors"),
+                    ParameterSpec("rng", default=None),
+                    ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="the indices of the selected survivors",
+            ),
+        ),
+    ),
+)
 
 
 @register()
@@ -467,8 +487,9 @@ class TruncationSelection(SurvivorSelection):
         self,
         pool: Population,
         n_survivors: int,
+        rng: np.random.Generator | None = None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ) -> np.ndarray:
         """
         Select survivors by truncating the sorted pool.
@@ -479,23 +500,18 @@ class TruncationSelection(SurvivorSelection):
             Selection pool to choose survivors from.
         n_survivors : int
             Number of survivors to select.
-        ctx : OptimizationState or None
-            Optimization context, providing the comparator and runtime
-            random generator.
+        rng : np.random.Generator or None, optional
+            Random number generator, read only when the order of individuals
+            tied at the truncation boundary is randomized.
+        comparator : Comparator
+            Comparator the selection ranks candidates with.
 
         Returns
         -------
         np.ndarray
             Indices of selected survivors in the pool.
-
-        Raises
-        ------
-        ValidationError
-            If ``ctx`` is ``None``.
         """
-        if ctx is None:
-            raise ValidationError("TruncationSelection requires ctx.")
-        cmp = ctx.comparator
+        cmp = comparator
         sorted_idx = cmp.rank_population(pool)
         if not self.randomize_ties or n_survivors >= len(sorted_idx):
             return sorted_idx[:n_survivors]
@@ -516,7 +532,7 @@ class TruncationSelection(SurvivorSelection):
             return sorted_idx[:n_survivors]
 
         tie_block = sorted_idx[lo:hi].copy()
-        ctx.rng.shuffle(tie_block)
+        _operator_rng(self, rng).shuffle(tie_block)
         result = sorted_idx.copy()
         result[lo:hi] = tie_block
         return result[:n_survivors]

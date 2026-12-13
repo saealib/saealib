@@ -458,7 +458,7 @@ class GA(AskTellAlgorithm):
                 n_pair=n_pair,
                 n_parents=self.crossover.n_parents,
                 rng=ctx.rng,
-                ctx=selection_ctx,
+                comparator=selection_ctx.comparator,
             )
             % popsize
         )
@@ -730,7 +730,7 @@ class GA(AskTellAlgorithm):
                 n_pair=n_pair,
                 n_parents=self.crossover.n_parents,
                 rng=ctx.rng,
-                ctx=algorithm_state(ctx),
+                comparator=algorithm_state(ctx).comparator,
             )
             % popsize
         )
@@ -770,8 +770,12 @@ class GA(AskTellAlgorithm):
         pool._extend_internal(population, preserve_ids=True)
         pool._extend_internal(offspring, preserve_ids=True)
 
+        survivor_state = algorithm_state(ctx)
         survivor_idx = self.survivor_selection.select(
-            pool, popsize, ctx=algorithm_state(ctx)
+            pool,
+            popsize,
+            rng=survivor_state.rng,
+            comparator=survivor_state.comparator,
         )
 
         if not population._replace_from_population(

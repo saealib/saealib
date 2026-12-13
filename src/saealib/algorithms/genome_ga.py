@@ -141,7 +141,7 @@ class GenomeGA(AskTellAlgorithm):
             n_pair=n_pair,
             n_parents=self.n_parents,
             rng=ctx.rng,
-            ctx=selection_ctx,
+            comparator=selection_ctx.comparator,
         )
         parents = ctx.population.genomes.take(np.asarray(parent_indices).reshape(-1))
         offspring = _crossover_genomes(
@@ -187,8 +187,12 @@ class GenomeGA(AskTellAlgorithm):
         pool = population.empty_like(capacity=len(population) + len(offspring))
         pool._extend_internal(population, preserve_ids=True)
         pool._extend_internal(offspring, preserve_ids=True)
+        survivor_state = algorithm_state(ctx)
         survivor_idx = self.survivor_selection.select(
-            pool, len(population), ctx=algorithm_state(ctx)
+            pool,
+            len(population),
+            rng=survivor_state.rng,
+            comparator=survivor_state.comparator,
         )
         if not population._replace_from_population(
             pool, survivor_idx, preserve_ids=True

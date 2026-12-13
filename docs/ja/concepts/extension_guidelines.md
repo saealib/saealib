@@ -33,12 +33,12 @@ import経路の規則は [Canonical Imports](../api/imports.md) にまとめて�
 
 `Algorithm`、`OptimizationStrategy`、`Surrogate`、`AcquisitionFunction`、`SurrogateManager`には、それぞれ差し替え可能な契約があります。 独自の探索や予測を実装するときは、対象のドメインコンポーネントを実装して `Optimizer.set_*()` から登録します。 既存コンポーネントの一部だけを変更する場合は、次の軽量な拡張手段を使えます。
 
-## 文脈依存フック
+## 選択のフック
 
-文脈依存の公開フックは、末尾のキーワード専用・必須引数 `ctx`（型は `OptimizationState | None`）という共通の引数規則に従います。 `ParentSelection.select`、`SurvivorSelection.select`、`EvaluationPlanner.plan`、`FeedbackBuilder.build`、`TrainingSet.build`、`AcquisitionFunction.prepare`/`evaluate`、`SurrogateManager.fit`/`predict`が対象です。 `ctx`を位置引数で渡したり省略したりする呼び出しは `TypeError` になるため、キーワード引数で渡してください。 独自オーバーライドも同じ形で `ctx` を宣言します。
+両方の選択は、比較のために借用する末尾のキーワード専用・必須引数 `comparator` と、runがその選択に束縛した生成器を既定値とする `rng` を受け取ります。 `ParentSelection.select` と `SurvivorSelection.select` がこの規則に従い、独自オーバーライドも同じ形で宣言します。
 
 ```python
-from saealib import OptimizationState, ParentSelection
+from saealib import Comparator, ParentSelection
 
 
 selection.select(
@@ -46,7 +46,7 @@ selection.select(
     n_pair=4,
     n_parents=2,
     rng=rng,
-    ctx=state,
+    comparator=state.comparator,
 )
 
 
@@ -56,14 +56,29 @@ class MySelection(ParentSelection):
         population,
         n_pair,
         n_parents,
-        rng=np.random.default_rng(),
+        rng=None,
         *,
-        ctx: OptimizationState | None,
+        comparator: Comparator,
     ):
         ...
 ```
 
-Selectionは比較と乱数を必要とするため、組み込み実装は `ctx=None` に対して `ValidationError` を送出します。 実行の外から単独で呼ぶときは `ctx=None` を明示的に渡し、他のファミリーはそれぞれが必要とする文脈の拒否動作を保ちます。 純粋な計算にとどまるフック（`Surrogate.fit`/`predict`、交叉・突然変異の本体、`Comparator`、`Decomposition`、`Variable`）は `ctx` を受け取りません。
+実行の外から単独で呼ぶときは自前の `rng` を渡します。 `SequentialSelection` は比較も乱数消費も行わず、受け取った両方の引数を無視します。
+
+## 文脈依存フック
+
+文脈依存の公開フックは、末尾のキーワード専用・必須引数 `ctx`（型は `OptimizationState | None`）という共通の引数規則に従います。 `EvaluationPlanner.plan`、`FeedbackBuilder.build`、`TrainingSet.build`、`AcquisitionFunction.prepare`/`evaluate`、`SurrogateManager.fit`/`predict`が対象です。 `ctx`を位置引数で渡したり省略したりする呼び出しは `TypeError` になるため、キーワード引数で渡してください。 独自オーバーライドも同じ形で `ctx` を宣言します。
+
+```python
+from saealib import OptimizationState, EvaluationPlanner
+
+
+class MyPlanner(EvaluationPlanner):
+    def plan(self, candidates, prediction, archive, population, *, ctx: OptimizationState | None):
+        ...
+```
+
+純粋な計算にとどまるフック（`Surrogate.fit`/`predict`、交叉・突然変異の本体、`Comparator`、`Decomposition`、`Variable`）は `ctx` を受け取りません。
 
 ```{note}
 コンポーネントに `OptimizationState` 全体を渡すのはフルコンテキストの退避路です。 独自コンポーネントは `ctx` を無視しても最小限の宣言で動作します。

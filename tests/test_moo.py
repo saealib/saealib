@@ -2112,7 +2112,9 @@ class TestSPEA2Comparator:
         expected = comp.sort_population(expected_pool)[:3]
 
         selection_ctx = _selection_state(pool, comp)
-        selected = TruncationSelection().select(pool, 3, ctx=selection_ctx)
+        selected = TruncationSelection().select(
+            pool, 3, rng=selection_ctx.rng, comparator=selection_ctx.comparator
+        )
 
         np.testing.assert_array_equal(selected, expected)
         np.testing.assert_allclose(pool.get_array("spea2_fitness"), expected_fitness)
@@ -2127,7 +2129,9 @@ class TestSPEA2Comparator:
         expected = comp.sort_population(expected_pool)[:3]
 
         selection_ctx = _selection_state(pool, comp)
-        selected = TruncationSelection().select(pool, 3, ctx=selection_ctx)
+        selected = TruncationSelection().select(
+            pool, 3, rng=selection_ctx.rng, comparator=selection_ctx.comparator
+        )
 
         np.testing.assert_array_equal(selected, expected)
         np.testing.assert_allclose(comp._compute_fitness(pool), expected_fitness)

@@ -9,7 +9,7 @@ page_type: concept
 
 ## SurvivorSelectionの役割
 
-`SurvivorSelection`が実装を要求するメソッドは`select(pool, n_survivors, *, ctx) -> np.ndarray`の1つだけです。 [ParentSelection](parent_selection.md)と同様に、`ctx`は末尾のキーワード専用・必須引数（型は`OptimizationState | None`）で、Selectionは`ctx=None`を`ValidationError`で拒否します。 `pool`は、親個体群と子個体群など`Algorithm`側が構築した統合済みの`Population`で、その中から生き残る`n_survivors`件のインデックスを返します。
+`SurvivorSelection`が実装を要求するメソッドは`select(pool, n_survivors, rng=None, *, comparator) -> np.ndarray`の1つだけです。 [ParentSelection](parent_selection.md)と同様に、`comparator`は末尾のキーワード専用・必須引数で選択が借用するだけの値であり、`rng`の既定値`None`はrunがその選択に束縛した生成器を使います。 `pool`は、親個体群と子個体群など`Algorithm`側が構築した統合済みの`Population`で、その中から生き残る`n_survivors`件のインデックスを返します。
 
 $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu,\lambda)$方式（子だけのプールから選ぶ）かは、`pool`に何を含めるかという`Algorithm`側の構築方法で決まります。 `SurvivorSelection`のインターフェース自体はどちらの方式かを区別しません。
 
@@ -17,9 +17,9 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 
 | クラス | パラメータ | 特徴 |
 |---|---|---|
-| `TruncationSelection` | `randomize_ties=False` | 打ち切り選択：`ctx.comparator.rank_population(pool)`でランク付けし、上位`n_survivors`個体を採用 |
+| `TruncationSelection` | `randomize_ties=False` | 打ち切り選択：`comparator.rank_population(pool)`でランク付けし、上位`n_survivors`個体を採用 |
 
-`randomize_ties=True`を設定すると、打ち切り境界でタイになった個体（`compare_population`が`0`を返す場合）を、打ち切る前にシャッフルします。 既定の`False`では、`rank_population`が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは`ctx.rng`を消費するため、`randomize_ties=True`の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。
+`randomize_ties=True`を設定すると、打ち切り境界でタイになった個体（`compare_population`が`0`を返す場合）を、打ち切る前にシャッフルします。 既定の`False`では、`rank_population`が返す順序をそのまま使う決定的な打ち切りになります。 このタイブレークは`rng`を消費するため、`randomize_ties=True`の使用はチェックポイント再開時の乱数状態にも影響することに注意してください。
 
 `TruncationSelection`は`@register()`済みです。
 
@@ -29,17 +29,25 @@ $(\mu+\lambda)$方式（親と子を合わせたプールから選ぶ）か$(\mu
 
 ```python
 import numpy as np
-from saealib import OptimizationState, SurvivorSelection
+from saealib import Comparator, SurvivorSelection
 
 
 class ElitistSurvivorSelection(SurvivorSelection):
     """Always keeps the single best individual, choosing the rest at random."""
 
-    def select(self, pool, n_survivors, *, ctx: OptimizationState | None):
-        sorted_idx = ctx.comparator.rank_population(pool)
+    def select(
+        self,
+        pool,
+        n_survivors,
+        rng: np.random.Generator | None = None,
+        *,
+        comparator: Comparator,
+    ):
+        rng = self.rng if rng is None else rng
+        sorted_idx = comparator.rank_population(pool)
         best = sorted_idx[:1]
         rest_pool = sorted_idx[1:]
-        rest = ctx.rng.choice(rest_pool, size=n_survivors - 1, replace=False)
+        rest = rng.choice(rest_pool, size=n_survivors - 1, replace=False)
         return np.concatenate([best, rest])
 ```
 

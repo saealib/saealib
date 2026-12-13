@@ -10,8 +10,8 @@ To change the generational-replacement scheme, you only need to swap out this `S
 
 ## SurvivorSelection's role
 
-`SurvivorSelection` requires only one method, `select(pool, n_survivors, *, ctx) -> np.ndarray`, to be implemented.
-As with [ParentSelection](parent_selection.md), `ctx` is a trailing, keyword-only, required argument annotated `OptimizationState | None`, and selection rejects `ctx=None` with `ValidationError`.
+`SurvivorSelection` requires only one method, `select(pool, n_survivors, rng=None, *, comparator) -> np.ndarray`, to be implemented.
+As with [ParentSelection](parent_selection.md), `comparator` is a trailing, keyword-only, required argument the selection borrows, and `rng` defaults to the generator the run bound to the selection.
 `pool` is a combined `Population` built by `Algorithm` — for example, the parent and offspring populations together — and it returns the indices of the `n_survivors` individuals that survive from it.
 
 Whether it's a $(\mu+\lambda)$ scheme (selecting from a pool of parents and offspring combined) or a $(\mu,\lambda)$ scheme (selecting from a pool of offspring only) is determined by how `Algorithm` builds `pool` — that is, what it includes.
@@ -21,11 +21,11 @@ Whether it's a $(\mu+\lambda)$ scheme (selecting from a pool of parents and offs
 
 | Class | Parameters | Characteristics |
 |---|---|---|
-| `TruncationSelection` | `randomize_ties=False` | Truncation selection: ranks via `ctx.comparator.rank_population(pool)` and takes the top `n_survivors` |
+| `TruncationSelection` | `randomize_ties=False` | Truncation selection: ranks via `comparator.rank_population(pool)` and takes the top `n_survivors` |
 
 Setting `randomize_ties=True` shuffles individuals tied at the truncation boundary (where `compare_population` returns `0`) before truncating.
 With the default `False`, it's a deterministic truncation that uses the order returned by `rank_population` as-is.
-Because this tie-breaking consumes `ctx.rng`, note that using `randomize_ties=True` also affects the random state at checkpoint resumption.
+Because this tie-breaking consumes `rng`, note that using `randomize_ties=True` also affects the random state at checkpoint resumption.
 
 `TruncationSelection` is `@register()`ed.
 
@@ -36,17 +36,25 @@ The following example is a survivor selection that always keeps the single best 
 
 ```python
 import numpy as np
-from saealib import OptimizationState, SurvivorSelection
+from saealib import Comparator, SurvivorSelection
 
 
 class ElitistSurvivorSelection(SurvivorSelection):
     """Always keeps the single best individual, choosing the rest at random."""
 
-    def select(self, pool, n_survivors, *, ctx: OptimizationState | None):
-        sorted_idx = ctx.comparator.rank_population(pool)
+    def select(
+        self,
+        pool,
+        n_survivors,
+        rng: np.random.Generator | None = None,
+        *,
+        comparator: Comparator,
+    ):
+        rng = self.rng if rng is None else rng
+        sorted_idx = comparator.rank_population(pool)
         best = sorted_idx[:1]
         rest_pool = sorted_idx[1:]
-        rest = ctx.rng.choice(rest_pool, size=n_survivors - 1, replace=False)
+        rest = rng.choice(rest_pool, size=n_survivors - 1, replace=False)
         return np.concatenate([best, rest])
 ```
 

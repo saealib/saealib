@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from saealib._deprecation import _stacklevel_outside_package, warn_deprecated
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -250,7 +257,7 @@ def _feasible_rows(
     return cv <= 0.0
 
 
-class ConstraintHandler(ABC):
+class ConstraintHandler(Component):
     """
     Pluggable constraint-processing strategy.
 
@@ -281,7 +288,6 @@ class ConstraintHandler(ABC):
         constraints: list[InequalityConstraint],
         lb: np.ndarray,
         ub: np.ndarray,
-        **kwargs,
     ) -> np.ndarray:
         """
         Repair a design vector before evaluation.
@@ -304,9 +310,6 @@ class ConstraintHandler(ABC):
             Lower bounds. shape = (dim, )
         ub : np.ndarray
             Upper bounds. shape = (dim, )
-        **kwargs
-            Reserved for future use (e.g. parent solution for reflection
-            repair).
 
         Returns
         -------
@@ -398,6 +401,53 @@ class ConstraintHandler(ABC):
         population : Population
             The current population.
         """
+
+
+register_role(
+    ConstraintHandler,
+    Role(
+        name="constraint_handler",
+        methods=(
+            RoleMethod(
+                name="repair",
+                parameters=(
+                    ParameterSpec("x"),
+                    ParameterSpec("constraints"),
+                    ParameterSpec("lb"),
+                    ParameterSpec("ub"),
+                ),
+                returns="the repaired design vector",
+            ),
+            RoleMethod(
+                name="compute_cv",
+                parameters=(
+                    ParameterSpec("constraints"),
+                    ParameterSpec("x"),
+                    ParameterSpec("g"),
+                ),
+                returns="the aggregate constraint violation",
+            ),
+            RoleMethod(
+                name="augment_objective",
+                parameters=(
+                    ParameterSpec("f"),
+                    ParameterSpec("constraints"),
+                    ParameterSpec("x"),
+                    ParameterSpec("g"),
+                ),
+                returns="the objective values after the transformation",
+            ),
+            RoleMethod(
+                name="on_generation_end",
+                parameters=(
+                    ParameterSpec("gen"),
+                    ParameterSpec("population"),
+                ),
+                returns="nothing; the handler updates its own state",
+            ),
+        ),
+    ),
+)
 
 
 class StaticToleranceHandler(ConstraintHandler):

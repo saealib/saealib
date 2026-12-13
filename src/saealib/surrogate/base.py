@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import copy
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -26,7 +33,7 @@ if TYPE_CHECKING:
     from saealib.context import OptimizationState
 
 
-class Surrogate(ABC):
+class Surrogate(Component):
     """Base class for surrogate models."""
 
     # GP implementation will override this with True.
@@ -170,6 +177,29 @@ class Surrogate(ABC):
         return new
 
 
+register_role(
+    Surrogate,
+    Role(
+        name="surrogate",
+        methods=(
+            RoleMethod(
+                name="fit",
+                parameters=(
+                    ParameterSpec("train_x"),
+                    ParameterSpec("train_y"),
+                ),
+                returns="nothing; the model is fitted in place",
+            ),
+            RoleMethod(
+                name="predict",
+                parameters=(ParameterSpec("test_x"),),
+                returns="one prediction per test row",
+            ),
+        ),
+    ),
+)
+
+
 class RegressionSurrogate(Surrogate):
     """Marker base class for absolute-fitness (regression) surrogates.
 
@@ -207,3 +237,18 @@ class ComparisonSurrogate(Surrogate):
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         """Delegate to ``predict_proba``."""
         return self.predict_proba(test_x)
+
+
+register_role(
+    ComparisonSurrogate,
+    Role(
+        name="comparison_surrogate",
+        methods=(
+            RoleMethod(
+                name="predict_proba",
+                parameters=(ParameterSpec("test_x"),),
+                returns="one win probability per test row",
+            ),
+        ),
+    ),
+)

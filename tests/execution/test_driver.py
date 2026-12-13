@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 import saealib.execution.driver as driver_module
+from saealib.comparators import SingleObjectiveComparator
 from saealib.component import (
     Component,
     ParameterSpec,
@@ -475,6 +476,9 @@ class ScriptedOptimizer(Optimizer):
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        self.strategy.apply_results(results, population, archive, progress=progress)
 
 
 def _optimizer(strategy: Strategy | None, termination: Any = None) -> Optimizer:
@@ -1807,15 +1811,15 @@ def test_the_initialization_step_is_charged_and_shows_in_the_next_progress() -> 
 
 def test_a_failed_initialization_retries_the_same_step() -> None:
     node = RecordsValues()
-    node.fail_apply_on[1] = RuntimeError("the node refused")
+    attempts: list[dict[str, Any]] = []
     runtime = _Runtime(
-        Optimizer(node, ReusingBest(2)),
+        Optimizer(node, ReusingBest(2), comparator=RefusingRank(attempts)),
         _problem(),
         ScriptedEvaluator(),
         seed=131,
     )
     try:
-        with pytest.raises(RuntimeError, match="refused"):
+        with pytest.raises(RuntimeError, match="comparison refused"):
             runtime.step()
         assert runtime.step_index == 0
         assert runtime.ledger.charged == 1
@@ -1823,15 +1827,14 @@ def test_a_failed_initialization_retries_the_same_step() -> None:
         assert len(runtime.published.pareto_archive) == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step_index == 1
-        assert node.applied[0] == node.applied[1]
-        assert node.applied[1]["evaluated"] == [False, True]
-        carried = node.applied[1]["ids"][0]
-        assert len(runtime.published.population) == 1
+        assert len(attempts) == 2
+        assert attempts[1] == attempts[0]
         assert runtime.ledger.charged == 1
         archived = _rows(runtime.published.archive)
         assert len(archived["id"]) == 2
-        assert archived["id"].count(carried) == 1
-        assert archived["f"][archived["id"].index(carried)] == [-1.0e6]
+        assert archived["f"][0] == [-1.0e6]
+        assert _rows(runtime.published.population)["id"] == archived["id"]
+        carried = archived["id"][archived["f"].index([-1.0e6])]
         pareto = _rows(runtime.published.pareto_archive)
         assert pareto["id"] == [carried]
         assert pareto["f"] == [[-1.0e6]]
@@ -5680,6 +5683,9 @@ class Drawing(Initializer):
         candidates = population.empty_like(capacity=self.n)
         for _ in range(self.n):
             candidates.append({})
+        candidates.update_array(
+            "x", np.asarray([[float(i), 0.0] for i in range(self.n)])
+        )
         return candidates
 
 
@@ -5749,6 +5755,26 @@ class DuplicateGenome(Initializer):
 UNPLANNED_VALUE = -2.0e6
 
 
+class RefusingRank(SingleObjectiveComparator):
+    """Record each ranking's rows, refuse the first, keep the arrival order."""
+
+    def __init__(self, attempts: list[dict[str, Any]]) -> None:
+        super().__init__(direction=-1.0)
+        self.attempts = attempts
+
+    def sort_population(self, population: Population) -> np.ndarray:
+        size = len(population)
+        self.attempts.append(
+            {
+                "id": np.asarray(population.get_array("id")[:size]).tolist(),
+                "f": np.asarray(population.get_array("f")[:size]).tolist(),
+            }
+        )
+        if len(self.attempts) == 1:
+            raise RuntimeError("the comparison refused")
+        return np.arange(size)
+
+
 class UnplannedValue(Strategy):
     """Keep the first row out of the plan and give it the shared constant.
 
@@ -5800,12 +5826,12 @@ def test_a_candidate_that_carries_a_value_stays_out_of_the_step_zero_plan() -> N
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 2
-        assert node.applied[0]["evaluated"] == [False, True, True]
-        assert node.applied[0]["arrived"] == [False, True, True]
-        assert node.values[0][0, 0] == 5.0
+        assert node.applied == []
+        assert node.values == []
         archived = _rows(runtime.published.archive)
         assert len(archived["id"]) == 3
         assert [value for value in archived["f"] if value == [5.0]] == [[5.0]]
+        assert _rows(runtime.published.population)["id"] == archived["id"]
     finally:
         runtime.close()
 
@@ -5823,19 +5849,18 @@ def test_the_intake_records_a_carried_step_zero_row_and_no_later_unplanned_row()
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 2
-        assert node.applied[0]["evaluated"] == [False, True, True]
-        carried = node.applied[0]["ids"][0]
         archived = _rows(runtime.published.archive)
         assert len(archived["id"]) == 3
         values = dict(zip(archived["id"], archived["f"], strict=True))
+        carried = archived["id"][archived["f"].index([-1.0e6])]
         assert values[carried] == [-1.0e6]
         pareto = _rows(runtime.published.pareto_archive)
         assert pareto["id"] == [carried]
         assert pareto["f"] == [[-1.0e6]]
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 4
-        assert node.applied[1]["evaluated"] == [False, True, True]
-        unplanned = node.applied[1]["ids"][0]
+        assert node.applied[0]["evaluated"] == [False, True, True]
+        unplanned = node.applied[0]["ids"][0]
         for collection in (
             runtime.published.archive,
             runtime.published.pareto_archive,
@@ -5985,7 +6010,7 @@ def test_a_new_stop_condition_applies_from_the_next_observation() -> None:
 
     evaluator = ScriptedEvaluator()
     node = Strategy(n=2, completion="partial_allowed")
-    node.fail_apply_on[2] = RuntimeError("the partial delivery failed")
+    node.fail_apply_on[1] = RuntimeError("the partial delivery failed")
     runtime = _Runtime(
         Optimizer(node, Drawing(2), first),
         _problem(),

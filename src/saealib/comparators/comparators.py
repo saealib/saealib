@@ -38,6 +38,8 @@ def _array_key(arr: np.ndarray | None) -> bytes | None:
 
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from saealib.population import Population
     from saealib.problem import Problem
 
@@ -1462,6 +1464,98 @@ def _niche_count_select(
     return np.array(selected, dtype=int)
 
 
+def _ranked_nsga3(
+    comparator: NSGA3Comparator,
+    population: Population,
+    cache_key: tuple,
+    generator: Callable[[], np.random.Generator],
+) -> np.ndarray:
+    """Return the NSGA-III order of ``population`` for ``comparator``.
+
+    Parameters
+    ----------
+    comparator : NSGA3Comparator
+        Comparison settings the order is computed with.
+    population : Population
+        The population to sort.
+    cache_key : tuple
+        Key the order is cached under in the population.
+    generator : callable
+        Returns the generator that breaks a niche tie.  It is called only when
+        a feasible front is ranked, so a set without one leaves the generator
+        alone.
+
+    Returns
+    -------
+    np.ndarray
+        Sorted population indices.
+    """
+    cached = population.get_cache(cache_key)
+    if cached is not None:
+        return cached
+
+    f = population.get_array("f")
+    cv = population.get_array("cv")
+    feasible = np.where(cv <= comparator.eps_cv)[0]
+    infeasible = np.where(cv > comparator.eps_cv)[0]
+
+    sorted_feasible: list[int] = []
+    if len(feasible):
+        f_feasible = f[feasible]
+        n_feasible = len(feasible)
+        _ranks, fronts = comparator._sorter(
+            f_feasible,
+            direction=comparator.direction,
+            dominator=comparator._dominator,
+        )
+        assoc_full = np.full(n_feasible, -1, dtype=int)
+        dist_full = np.full(n_feasible, np.inf)
+        niche_count = np.zeros(len(comparator._reference_points), dtype=int)
+
+        # Deb & Jain (2014) normalizes over S_t = F_1 union
+        # ... union F_l, the fronts accumulated up to and including the
+        # last one needed to reach the target population size, not over
+        # the full combined population R_t. This generalizes NSGA-III's
+        # single-boundary-front selection to every front (see the class
+        # docstring), so each front is, in turn, treated as if it were that
+        # boundary front l: S_t is the union of fronts processed so far,
+        # recomputed fresh at every step.
+        s_t_local: list[int] = []
+        for front_list in fronts:
+            front_local = np.array(front_list, dtype=int)
+            s_t_local.extend(front_local.tolist())
+            s_idx = np.array(s_t_local, dtype=int)
+
+            f_norm, _, _ = _normalize_objectives(
+                f_feasible[s_idx], comparator.direction
+            )
+            assoc_s, dist_s = _associate_to_reference_points(
+                f_norm, comparator._reference_points
+            )
+            assoc_full[s_idx] = assoc_s
+            dist_full[s_idx] = dist_s
+
+            ordered = _niche_count_select(
+                front_local,
+                assoc_full,
+                dist_full,
+                niche_count,
+                len(front_local),
+                generator(),
+            )
+            sorted_feasible.extend(feasible[ordered].tolist())
+
+    sorted_infeasible: np.ndarray = np.empty(0, int)
+    if len(infeasible):
+        sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
+
+    result = np.concatenate(
+        [np.array(sorted_feasible, dtype=int), sorted_infeasible]
+    ).astype(int)
+    population.set_cache(cache_key, result)
+    return result
+
+
 class NSGA3Comparator(ParetoComparator):
     """
     Comparator for many-objective optimization via NSGA-III style ranking.
@@ -1582,67 +1676,9 @@ class NSGA3Comparator(ParetoComparator):
 
     def sort_population(self, population: Population) -> np.ndarray:
         """Sort by Pareto front rank then NSGA-III niche preservation."""
-        _cache_key = ("pareto_sort", self._criterion_key())
-        cached = population.get_cache(_cache_key)
-        if cached is not None:
-            return cached
-
-        f = population.get_array("f")
-        cv = population.get_array("cv")
-        feasible = np.where(cv <= self.eps_cv)[0]
-        infeasible = np.where(cv > self.eps_cv)[0]
-
-        sorted_feasible: list[int] = []
-        if len(feasible):
-            f_feasible = f[feasible]
-            n_feasible = len(feasible)
-            _ranks, fronts = self._sorter(
-                f_feasible, direction=self.direction, dominator=self._dominator
-            )
-            assoc_full = np.full(n_feasible, -1, dtype=int)
-            dist_full = np.full(n_feasible, np.inf)
-            niche_count = np.zeros(len(self._reference_points), dtype=int)
-
-            # Deb & Jain (2014) normalizes over S_t = F_1 union
-            # ... union F_l, the fronts accumulated up to and including the
-            # last one needed to reach the target population size, not over
-            # the full combined population R_t. This class already
-            # generalizes NSGA-III's single-boundary-front selection to
-            # every front (see class docstring), so each front is, in turn,
-            # treated as if it were that boundary front l: S_t is the union
-            # of fronts processed so far, recomputed fresh at every step.
-            s_t_local: list[int] = []
-            for front_list in fronts:
-                front_local = np.array(front_list, dtype=int)
-                s_t_local.extend(front_local.tolist())
-                s_idx = np.array(s_t_local, dtype=int)
-
-                f_norm, _, _ = _normalize_objectives(f_feasible[s_idx], self.direction)
-                assoc_s, dist_s = _associate_to_reference_points(
-                    f_norm, self._reference_points
-                )
-                assoc_full[s_idx] = assoc_s
-                dist_full[s_idx] = dist_s
-
-                ordered = _niche_count_select(
-                    front_local,
-                    assoc_full,
-                    dist_full,
-                    niche_count,
-                    len(front_local),
-                    self.rng,
-                )
-                sorted_feasible.extend(feasible[ordered].tolist())
-
-        sorted_infeasible: np.ndarray = np.empty(0, int)
-        if len(infeasible):
-            sorted_infeasible = infeasible[np.argsort(cv[infeasible])]
-
-        result = np.concatenate(
-            [np.array(sorted_feasible, dtype=int), sorted_infeasible]
-        ).astype(int)
-        population.set_cache(_cache_key, result)
-        return result
+        return _ranked_nsga3(
+            self, population, ("pareto_sort", self._criterion_key()), lambda: self.rng
+        )
 
     def _criterion_key(self) -> tuple:
         return (

@@ -375,6 +375,9 @@ class ScriptedOptimizer(Optimizer):
             population, archive, progress=progress, limit=limit
         )
 
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        self.strategy.apply_results(results, population, archive, progress=progress)
+
 
 def _make(
     node: Node,

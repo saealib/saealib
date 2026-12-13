@@ -250,7 +250,13 @@ def test_comparator_worst_fallback_population_read_is_observed_and_declared() ->
     candidates = _incomplete_candidates(state)
     with instrumented_component("builder.build", recorder):
         result = builder.build(
-            candidates, None, None, np.array([], dtype=np.int64), ctx=state
+            candidates,
+            None,
+            None,
+            np.array([], dtype=np.int64),
+            problem=state.problem,
+            population=state.population,
+            comparator=state.comparator,
         )
 
     assert np.all(np.isfinite(np.asarray(result.f)))

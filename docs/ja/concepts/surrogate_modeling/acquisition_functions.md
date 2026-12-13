@@ -6,11 +6,12 @@ page_type: concept
 # AcquisitionFunction
 
 `SurrogatePredictStage`は[Surrogate](surrogate.md)の予測を`AcquisitionStage`へ渡し、スカラー化を`AcquisitionFunction`へ委譲します。
-`AcquisitionFunction`は候補、予測、アーカイブ、コンテキスト、準備済みデータを受け取りますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。
+`AcquisitionFunction`は候補、予測、アーカイブ、その判断のカウンター、準備済みデータを受け取りますが、Surrogateの内部実装や予測を生成したアルゴリズムは知りません。
 
 ## AcquisitionFunctionの役割
 
-`AcquisitionFunction`が実装するメソッドは`evaluate(candidates_x, prediction, archive, *, prepared=..., ctx) -> AcquisitionResult`です。
+`AcquisitionFunction`が実装するメソッドは`prepare(archive, rng=None, *, progress)`と`evaluate(candidates_x, prediction, archive, rng=None, *, prepared=..., progress) -> AcquisitionResult`です。
+`progress`はその判断のカウンター（step、評価回数、決定回数、世代）で、`rng`は呼び出し元が渡さないときrunがそのコンポーネントに束縛した生成器です。
 点ごとの基準には、便利な基底クラス`PointwiseAcquisition`がこの処理を2つのメソッドに分けます。
 
 **`compute_reference(archive, rng=None) -> Any`**：`PointwiseAcquisition`で、スコアリングに使う参照値（現在の最良値など）をアーカイブから計算します。
@@ -19,7 +20,7 @@ page_type: concept
 **`score(prediction, reference, rng=None) -> np.ndarray`**：`PointwiseAcquisition`で、`SurrogatePrediction`と参照値からスコアを計算します。
 saealib全体の規約どおり、スコアは高いほど良いです。
 
-`compute_reference()`は`ctx`を受け取らないため、実行時状態が必要なサブクラス（`ctx.decision_count`を読む`LowerConfidenceBound`の `beta_schedule`など）は代わりに`prepare(archive, *, ctx)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
+`compute_reference()`は`progress`を受け取らないため、その判断のカウンターが必要なサブクラス（`progress.decision_count`を読む`LowerConfidenceBound`の `beta_schedule`など）は代わりに`prepare(archive, rng=None, *, progress)`を直接オーバーライドします。その戻り値は`reference`として`score()`にそのまま渡されます。
 
 クラス属性`requires_uncertainty: bool`は、この獲得関数が`SurrogatePrediction.std`（不確実性）を必要とするかを示します。
 `direction_sensitive: bool`（既定`True`）は、`Optimizer`が実行開始時に`problem.direction`をこの獲得関数へ自動注入する対象かどうかを示します。

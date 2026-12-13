@@ -11,20 +11,6 @@ from typing import cast
 import pytest
 
 import saealib
-from saealib.acquisition.archive_based import (
-    InverseDensityAcquisition,
-    MaximinDistanceAcquisition,
-    NoveltyAcquisition,
-)
-from saealib.acquisition.base import (
-    AcquisitionFunction,
-    CompositeAcquisition,
-    PointwiseAcquisition,
-)
-from saealib.acquisition.batch import BatchExpectedImprovement
-from saealib.acquisition.lcb import LowerConfidenceBound
-from saealib.acquisition.mean import CORSDistance
-from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.exceptions import ValidationError
 from saealib.operators.selection import (
     LinearRankSelection,
@@ -42,14 +28,6 @@ from saealib.policies.evaluation import (
     RatioEvaluation,
     RepeatedEvaluation,
     TopKEvaluation,
-)
-from saealib.policies.feedback import (
-    ComparatorWorstFallback,
-    FeedbackBuilder,
-    MixedFeedback,
-    NoFeedback,
-    PredictedFeedback,
-    TrueOnlyFeedback,
 )
 from saealib.population import Archive, Population
 from saealib.surrogate.manager import (
@@ -81,12 +59,6 @@ HOOK_OWNERS: list[tuple[type, str]] = [
     (RepeatedEvaluation, "plan"),
     (FidelityEvaluation, "plan"),
     (FidelityPromotion, "plan"),
-    (FeedbackBuilder, "build"),
-    (TrueOnlyFeedback, "build"),
-    (PredictedFeedback, "build"),
-    (MixedFeedback, "build"),
-    (NoFeedback, "build"),
-    (ComparatorWorstFallback, "build"),
     (TrainingSet, "build"),
     (ArchiveObjectiveSet, "build"),
     (KNNObjectiveSet, "build"),
@@ -97,19 +69,6 @@ HOOK_OWNERS: list[tuple[type, str]] = [
     (LevelBasedSet, "build"),
     (PairwiseComparisonSet, "build"),
     (ReferencePointComparisonSet, "build"),
-    (AcquisitionFunction, "prepare"),
-    (PointwiseAcquisition, "prepare"),
-    (CompositeAcquisition, "prepare"),
-    (CORSDistance, "prepare"),
-    (LowerConfidenceBound, "prepare"),
-    (AcquisitionFunction, "evaluate"),
-    (PointwiseAcquisition, "evaluate"),
-    (CompositeAcquisition, "evaluate"),
-    (NoveltyAcquisition, "evaluate"),
-    (InverseDensityAcquisition, "evaluate"),
-    (MaximinDistanceAcquisition, "evaluate"),
-    (WinRateAcquisition, "evaluate"),
-    (BatchExpectedImprovement, "evaluate"),
     (SurrogateManager, "fit"),
     (GlobalSurrogateManager, "fit"),
     (LocalSurrogateManager, "fit"),
@@ -159,8 +118,6 @@ def test_target_hooks_reject_omitted_and_positional_ctx():
     arc = cast(Archive, object())
     with pytest.raises(TypeError):
         _call_dynamic(EvaluateAll().plan, pop, None, pop)
-    with pytest.raises(TypeError):
-        _call_dynamic(MixedFeedback().build, pop, None, None, [], pop)
     with pytest.raises(TypeError):
         _call_dynamic(ArchiveObjectiveSet().build, arc, None, arc)
 

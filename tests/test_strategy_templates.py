@@ -359,10 +359,26 @@ class _RecordingFeedback(MixedFeedback):
         super().__init__()
         self.calls = 0
 
-    def build(self, candidates, prediction, evaluation, evaluated_indices, *, ctx):
+    def build(
+        self,
+        candidates,
+        prediction,
+        evaluation,
+        evaluated_indices,
+        problem=None,
+        *,
+        population,
+        comparator,
+    ):
         self.calls += 1
         return super().build(
-            candidates, prediction, evaluation, evaluated_indices, ctx=ctx
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
         )
 
 

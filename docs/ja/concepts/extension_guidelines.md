@@ -67,7 +67,7 @@ class MySelection(ParentSelection):
 
 ## 文脈依存フック
 
-文脈依存の公開フックは、末尾のキーワード専用・必須引数 `ctx`（型は `OptimizationState | None`）という共通の引数規則に従います。 `EvaluationPlanner.plan`、`FeedbackBuilder.build`、`TrainingSet.build`、`AcquisitionFunction.prepare`/`evaluate`、`SurrogateManager.fit`/`predict`が対象です。 `ctx`を位置引数で渡したり省略したりする呼び出しは `TypeError` になるため、キーワード引数で渡してください。 独自オーバーライドも同じ形で `ctx` を宣言します。
+文脈依存の公開フックは、末尾のキーワード専用・必須引数 `ctx`（型は `OptimizationState | None`）という共通の引数規則に従います。 `EvaluationPlanner.plan`、`TrainingSet.build`、`SurrogateManager.fit`/`predict`が対象です。 `ctx`を位置引数で渡したり省略したりする呼び出しは `TypeError` になるため、キーワード引数で渡してください。 独自オーバーライドも同じ形で `ctx` を宣言します。
 
 ```python
 from saealib import OptimizationState, EvaluationPlanner

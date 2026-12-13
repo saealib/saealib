@@ -15,13 +15,14 @@ from saealib.acquisition.base import (
 from saealib.core.contracts import ComponentContract, StateContract
 from saealib.core.state import RUNTIME_RNG
 from saealib.exceptions import ValidationError
+from saealib.operators._rng import _operator_rng
 from saealib.registry import register
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.driving import Progress
 
 
-def _normal_draws(prediction, ctx, n_draws: int) -> np.ndarray:
+def _normal_draws(prediction, rng: np.random.Generator, n_draws: int) -> np.ndarray:
     channel = prediction.channels["objective"]
     mean = channel.value
     if mean.shape[1] != 1:
@@ -35,7 +36,6 @@ def _normal_draws(prediction, ctx, n_draws: int) -> np.ndarray:
     covariance = np.asarray(covariance, dtype=np.float64)
     if covariance.shape != (len(mean), len(mean)):
         raise ValidationError("joint covariance must have shape (n, n)")
-    rng = ctx.rng if ctx is not None else np.random.default_rng(0)
     return rng.multivariate_normal(mean[:, 0], covariance, size=n_draws)
 
 
@@ -101,14 +101,15 @@ class BatchExpectedImprovement(AcquisitionFunction):
         candidates_x,
         prediction,
         archive,
+        rng: np.random.Generator | None = None,
         *,
         prepared=None,
-        ctx: OptimizationState | None,
+        progress: Progress,
     ):
         """Return greedy qEI marginal scores from joint normal draws."""
         if prediction is None:
             raise ValidationError("qEI requires a prediction")
-        draws = _normal_draws(prediction, ctx, self.n_draws)
+        draws = _normal_draws(prediction, _operator_rng(self, rng), self.n_draws)
         direction = float(
             np.asarray(direction_to_minimize_sign(self.direction)).reshape(-1)[0]
         )

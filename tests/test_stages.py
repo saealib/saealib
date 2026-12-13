@@ -347,13 +347,22 @@ class _SpyAcquisition:
         self.prepare_calls = 0
         self.evaluate_calls = 0
 
-    def prepare(self, archive, *, ctx):
+    def prepare(self, archive, rng=None, *, progress):
         self.prepare_calls += 1
-        if ctx is not None:
-            ctx.rng.random()  # consume rng so empty-input non-consumption is checkable
+        if rng is not None:
+            rng.random()  # consume rng so empty-input non-consumption is checkable
         return "prepared"
 
-    def evaluate(self, candidates_x, prediction, archive, *, prepared=None, ctx):
+    def evaluate(
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=None,
+        progress,
+    ):
         self.evaluate_calls += 1
         assert prepared == "prepared"
         n = len(candidates_x)

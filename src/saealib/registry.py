@@ -51,6 +51,7 @@ from typing import Any, Protocol, TypeVar
 
 import numpy as np
 
+from saealib.component.base import _RESERVED_DESCRIPTORS
 from saealib.exceptions import ValidationError
 
 _REGISTRY: dict[str, Any] = {}
@@ -347,6 +348,11 @@ def _constructor_value(
         if value is not _MISSING:
             return value
 
+    if (
+        name in _RESERVED_DESCRIPTORS
+        and inspect.getattr_static(obj, name, _MISSING) is _RESERVED_DESCRIPTORS[name]
+    ):
+        return _MISSING
     try:
         return getattr(obj, name)
     except AttributeError:

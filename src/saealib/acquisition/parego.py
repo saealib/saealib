@@ -114,7 +114,7 @@ class ParEGOAcquisition(PointwiseAcquisition):
         archive : Archive
             Archive of evaluated solutions.
         rng : np.random.Generator or None, optional
-            Random number generator.  When provided (e.g. ``ctx.rng``), it is
+            Random number generator.  When provided (e.g. by the run), it is
             used instead of the instance-level ``_rng`` so all randomness flows
             through the master RNG.
 

@@ -322,14 +322,6 @@ _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
 
 _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
     (
-        "acquisition/batch.py",
-        "_normal_draws",
-        "literal-seed",
-    ): _AllowlistEntry(
-        1,
-        "fallback fixes the generator seed when no execution context is passed",
-    ),
-    (
         "acquisition/ehvi.py",
         "EHVIAcquisition.__init__",
         "unseeded-generator",

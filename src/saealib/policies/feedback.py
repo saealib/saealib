@@ -1,14 +1,21 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cache
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib.context import OptimizationState
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -45,7 +52,9 @@ from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.registry import register
 
 if TYPE_CHECKING:
+    from saealib.comparators import Comparator
     from saealib.population import Population
+    from saealib.problem import Problem
 
 
 @dataclass(frozen=True)
@@ -767,7 +776,7 @@ def _empty(n_obj: int) -> FeedbackResult:
     )
 
 
-class FeedbackBuilder(ABC):
+class FeedbackBuilder(Component):
     """Build algorithm feedback from true and predicted values."""
 
     selection_policy = DEFAULT_SELECTION_POLICY
@@ -825,10 +834,60 @@ class FeedbackBuilder(ABC):
         prediction,
         evaluation,
         evaluated_indices,
+        problem: Problem | None = None,
         *,
-        ctx: OptimizationState | None,
+        population: Population,
+        comparator: Comparator,
     ):
         """Return feedback aligned to candidate IDs."""
+
+
+register_role(
+    FeedbackBuilder,
+    Role(
+        name="feedback",
+        methods=(
+            RoleMethod(
+                name="build",
+                parameters=(
+                    ParameterSpec("candidates"),
+                    ParameterSpec("prediction"),
+                    ParameterSpec("evaluation"),
+                    ParameterSpec("evaluated_indices"),
+                    ParameterSpec("problem", default=None),
+                    ParameterSpec("population", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="feedback aligned to the candidate IDs",
+            ),
+        ),
+    ),
+)
+
+
+def _builder_problem(builder: FeedbackBuilder, problem: Problem | None) -> Problem:
+    """Return the problem a builder call reads its objective count from.
+
+    Parameters
+    ----------
+    builder : FeedbackBuilder
+        Builder whose bound ``problem`` a run supplies.
+    problem : Problem or None
+        Problem the caller passed, or ``None`` to read the problem the run
+        bound to the builder.
+
+    Returns
+    -------
+    Problem
+        The problem to read ``n_obj`` from.
+
+    Raises
+    ------
+    ConfigurationError
+        If no problem is passed and no run bound the builder; the code is
+        ``component_unbound``.
+    """
+    return builder.problem if problem is None else problem
 
 
 @register()
@@ -844,13 +903,15 @@ class TrueOnlyFeedback(FeedbackBuilder):
         prediction,
         evaluation,
         evaluated_indices,
+        problem: Problem | None = None,
         *,
-        ctx: OptimizationState | None,
+        population: Population,
+        comparator: Comparator,
     ):
         """Build true-only feedback."""
-        ctx = cast(OptimizationState, ctx)
+        n_obj = _builder_problem(self, problem).n_obj
         if evaluation is None or evaluation.candidate_ids is None:
-            return _empty(ctx.n_obj)
+            return _empty(n_obj)
         if isinstance(evaluation, ObservationBatch):
             evaluation = ObservationBatch(
                 schema=evaluation.schema,
@@ -862,7 +923,7 @@ class TrueOnlyFeedback(FeedbackBuilder):
             evaluation,
             self.selection_policy,
             self.fallback_policy,
-            ctx.n_obj,
+            n_obj,
             constraint_count=evaluation.g.shape[1]
             if isinstance(evaluation, EvaluationResult)
             else len(evaluation.schema.indices(CONSTRAINT)),
@@ -908,8 +969,10 @@ class PredictedFeedback(FeedbackBuilder):
         prediction,
         evaluation,
         evaluated_indices,
+        problem: Problem | None = None,
         *,
-        ctx: OptimizationState | None,
+        population: Population,
+        comparator: Comparator,
     ):
         """Build predicted feedback."""
         if prediction is None or "objective" not in prediction.channels:
@@ -943,11 +1006,12 @@ class MixedFeedback(FeedbackBuilder):
         prediction,
         evaluation,
         evaluated_indices,
+        problem: Problem | None = None,
         *,
-        ctx: OptimizationState | None,
+        population: Population,
+        comparator: Comparator,
     ):
         """Build mixed feedback."""
-        ctx = cast(OptimizationState, ctx)
         if (
             isinstance(evaluation, EvaluationResult)
             and evaluation.candidate_ids is None
@@ -960,13 +1024,17 @@ class MixedFeedback(FeedbackBuilder):
             if isinstance(evaluation, ObservationBatch):
                 n_obj = len(evaluation.schema.indices(OBJECTIVE))
             else:
-                n_obj = evaluation.f.shape[1] if evaluation is not None else ctx.n_obj
+                n_obj = (
+                    evaluation.f.shape[1]
+                    if evaluation is not None
+                    else _builder_problem(self, problem).n_obj
+                )
         else:
             n_obj = predicted.value.shape[1]
         if (
             predicted is not None
             and evaluation is None
-            and predicted.value.shape[1] != ctx.n_obj
+            and predicted.value.shape[1] != _builder_problem(self, problem).n_obj
         ):
             raise ValidationError(
                 "prediction objective shape does not match candidates"
@@ -1018,12 +1086,13 @@ class NoFeedback(FeedbackBuilder):
         prediction,
         evaluation,
         evaluated_indices,
+        problem: Problem | None = None,
         *,
-        ctx: OptimizationState | None,
+        population: Population,
+        comparator: Comparator,
     ):
         """Build empty feedback."""
-        ctx = cast(OptimizationState, ctx)
-        return _empty(ctx.n_obj)
+        return _empty(_builder_problem(self, problem).n_obj)
 
 
 @register()
@@ -1086,13 +1155,20 @@ class ComparatorWorstFallback(FeedbackBuilder):
         prediction,
         evaluation,
         evaluated_indices,
+        problem: Problem | None = None,
         *,
-        ctx: OptimizationState | None,
+        population: Population,
+        comparator: Comparator,
     ):
         """Build feedback and replace missing rows."""
-        ctx = cast(OptimizationState, ctx)
         result = self.inner.build(
-            candidates, prediction, evaluation, evaluated_indices, ctx=ctx
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
         )
         if len(result.candidate_ids) == 0:
             return result
@@ -1101,9 +1177,9 @@ class ComparatorWorstFallback(FeedbackBuilder):
         )
         if len(missing) == 0:
             return result
-        order = ctx.comparator.sort_population(ctx.population)
+        order = comparator.sort_population(population)
         fallback = np.array(
-            ctx.population.get_array("f")[order[-1]], dtype=np.float64, copy=True
+            population.get_array("f")[order[-1]], dtype=np.float64, copy=True
         )
         f = np.array(result.f, copy=True)
         f[missing] = fallback

@@ -1491,7 +1491,9 @@ class AsyncEvaluationScheduler:
             or state.predictions,
             evaluation,
             update.candidate_ids,
-            ctx=state,
+            state.problem,
+            population=state.population,
+            comparator=state.comparator,
         )
         if len(result.candidate_ids):
             rows = self._rows(state, result.candidate_ids, int(update.request_id))
@@ -1726,7 +1728,9 @@ class AsyncEvaluationScheduler:
                 pending.prediction or state.predictions,
                 update.result,
                 update.candidate_ids,
-                ctx=state,
+                state.problem,
+                population=state.population,
+                comparator=state.comparator,
             )
             proposal_id = self._proposal_id(state, int(update.request_id))
             feedback = _feedback_batch_from_result(

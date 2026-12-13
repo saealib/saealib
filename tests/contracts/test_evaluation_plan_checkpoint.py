@@ -61,7 +61,16 @@ def test_multi_request_plan_round_trip(tmp_path):
 
 
 class _ArtifactAcquisition(AcquisitionFunction):
-    def evaluate(self, candidates_x, prediction, archive, *, prepared=None, ctx):
+    def evaluate(
+        self,
+        candidates_x,
+        prediction,
+        archive,
+        rng=None,
+        *,
+        prepared=None,
+        progress,
+    ):
         return AcquisitionResult(
             scores=np.array([0.25, 0.75], dtype=np.float64),
             artifacts={"candidate_order": candidates_x[:, 0].copy()},

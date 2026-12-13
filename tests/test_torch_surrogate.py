@@ -17,6 +17,7 @@ import torch
 import torch.nn as nn
 
 from saealib.acquisition import MeanPrediction
+from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -27,6 +28,14 @@ from saealib.surrogate.torch_surrogate import TorchSurrogate
 # ---------------------------------------------------------------------------
 DIM = 2
 N_SAMPLES = 20
+
+
+def _acquisition_arguments():
+    """Return the generator and counters an unbound acquisition call takes."""
+    return {
+        "rng": np.random.default_rng(0),
+        "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
+    }
 
 
 def _make_model_1obj() -> nn.Module:
@@ -181,7 +190,7 @@ class TestTorchSurrogateIntegration:
         manager = GlobalSurrogateManager(s)
         prediction = manager.predict(candidates, archive_1obj, ctx=None)
         scores = acquisition.evaluate(
-            candidates, prediction, archive_1obj, ctx=None
+            candidates, prediction, archive_1obj, **_acquisition_arguments()
         ).scores
         assert scores is not None
         assert scores.shape == (len(candidates),)

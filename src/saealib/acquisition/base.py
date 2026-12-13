@@ -7,13 +7,21 @@ functions used in surrogate-assisted optimization.
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -24,9 +32,10 @@ from saealib.core.contracts import (
     ServiceRequirement,
 )
 from saealib.exceptions import ValidationError
+from saealib.operators._rng import _operator_rng
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.driving import Progress
     from saealib.population import Archive
     from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -80,7 +89,7 @@ class AcquisitionResult:
     artifacts: dict[str, Any] = field(default_factory=dict)
 
 
-class AcquisitionFunction(ABC):
+class AcquisitionFunction(Component):
     """
     Abstract base class for acquisition functions (infill criteria).
 
@@ -125,7 +134,13 @@ class AcquisitionFunction(ABC):
             },
         )
 
-    def prepare(self, archive: Archive, *, ctx: OptimizationState | None) -> Any:
+    def prepare(
+        self,
+        archive: Archive,
+        rng: np.random.Generator | None = None,
+        *,
+        progress: Progress,
+    ) -> Any:
         """
         Compute a generation-scoped reference value shared across ``evaluate()`` calls.
 
@@ -137,8 +152,11 @@ class AcquisitionFunction(ABC):
         ----------
         archive : Archive
             Archive of evaluated solutions.
-        ctx : OptimizationState or None
-            Optimization state, used here only for ``ctx.rng``.
+        rng : numpy.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the component.
+        progress : Progress
+            Counters of the decision being made.
 
         Returns
         -------
@@ -153,9 +171,10 @@ class AcquisitionFunction(ABC):
         candidates_x: np.ndarray,
         prediction: SurrogatePrediction | None,
         archive: Archive,
+        rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        ctx: OptimizationState | None,
+        progress: Progress,
     ) -> AcquisitionResult:
         """
         Compute acquisition scores for a set of candidates.
@@ -169,14 +188,17 @@ class AcquisitionFunction(ABC):
             archive-only acquisition that needs no prediction.
         archive : Archive
             Archive of evaluated solutions.
-        ctx : OptimizationState or None
-            Optimization state, used here only for ``ctx.rng``.
+        rng : numpy.random.Generator or None, optional
+            Random number generator. ``None`` draws from the generator the
+            run bound to the component.
         prepared : Any, optional
             A previously computed reference value, as returned by
             ``prepare()``. The default sentinel ``_UNSET`` means "compute
-            it now via ``prepare(archive, ctx=ctx)``"; an explicit ``None``
-            is a valid prepared value in its own right and skips
-            ``prepare()``.
+            it now via ``prepare(archive, rng=rng, progress=progress)``"; an
+            explicit ``None`` is a valid prepared value in its own right and
+            skips ``prepare()``.
+        progress : Progress
+            Counters of the decision being made.
 
         Returns
         -------
@@ -185,6 +207,39 @@ class AcquisitionFunction(ABC):
             is better.
         """
         ...
+
+
+register_role(
+    AcquisitionFunction,
+    Role(
+        name="acquisition",
+        methods=(
+            RoleMethod(
+                name="prepare",
+                parameters=(
+                    ParameterSpec("archive"),
+                    ParameterSpec("rng", default=None),
+                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="a reference value passed to evaluate",
+            ),
+            RoleMethod(
+                name="evaluate",
+                parameters=(
+                    ParameterSpec("candidates_x"),
+                    ParameterSpec("prediction"),
+                    ParameterSpec("archive"),
+                    ParameterSpec("rng", default=None),
+                    ParameterSpec(
+                        "prepared", kind=ParameterKind.KEYWORD_ONLY, default=None
+                    ),
+                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="one acquisition score per candidate",
+            ),
+        ),
+    ),
+)
 
 
 class PointwiseAcquisition(AcquisitionFunction):
@@ -229,10 +284,12 @@ class PointwiseAcquisition(AcquisitionFunction):
         ----------
         archive : Archive
             Archive of evaluated solutions.
-        rng : np.random.Generator or None, optional
-            Random number generator from ``ctx.rng``.  Implementations that
-            require randomness should prefer this over a stored ``_rng`` so
-            that all randomness flows through the single master RNG.
+        rng : numpy.random.Generator or None, optional
+            Random number generator. ``prepare()`` passes the generator it
+            resolved; a direct call follows the implementation's own fallback.
+            Implementations that require randomness should prefer this over a
+            stored ``_rng`` so that all randomness flows through the single
+            master RNG.
 
         Returns
         -------
@@ -258,8 +315,9 @@ class PointwiseAcquisition(AcquisitionFunction):
             Predictions from a surrogate model.
         reference : Any
             Reference value produced by ``compute_reference``.
-        rng : np.random.Generator or None, optional
-            Random number generator from ``ctx.rng``.
+        rng : numpy.random.Generator or None, optional
+            Random number generator. ``evaluate()`` passes the generator it
+            resolved; a direct call follows the implementation's own fallback.
 
         Returns
         -------
@@ -269,19 +327,25 @@ class PointwiseAcquisition(AcquisitionFunction):
         """
         ...
 
-    def prepare(self, archive: Archive, *, ctx: OptimizationState | None) -> Any:
-        """Delegate to ``compute_reference(archive, rng=ctx.rng if ctx else None)``."""
-        rng = ctx.rng if ctx is not None else None
-        return self.compute_reference(archive, rng=rng)
+    def prepare(
+        self,
+        archive: Archive,
+        rng: np.random.Generator | None = None,
+        *,
+        progress: Progress,
+    ) -> Any:
+        """Delegate to ``compute_reference(archive, rng=rng)``."""
+        return self.compute_reference(archive, rng=_operator_rng(self, rng))
 
     def evaluate(
         self,
         candidates_x: np.ndarray,
         prediction: SurrogatePrediction | None,
         archive: Archive,
+        rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        ctx: OptimizationState | None,
+        progress: Progress,
     ) -> AcquisitionResult:
         """
         Reject ``prediction is None``, resolve the reference, then ``score()``.
@@ -294,8 +358,12 @@ class PointwiseAcquisition(AcquisitionFunction):
             return AcquisitionResult(scores=np.empty(0, dtype=np.float64))
         if prediction is None:
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
-        reference = self.prepare(archive, ctx=ctx) if prepared is _UNSET else prepared
-        rng = ctx.rng if ctx is not None else None
+        rng = _operator_rng(self, rng)
+        reference = (
+            self.prepare(archive, rng=rng, progress=progress)
+            if prepared is _UNSET
+            else prepared
+        )
         scores = self.score(prediction, reference, rng=rng)
         scores = np.array(scores, dtype=np.float64, order="C", copy=True)
         if scores.shape != (len(candidates_x),):
@@ -346,10 +414,16 @@ class CompositeAcquisition(AcquisitionFunction):
         self.acquisitions = acquisitions
         self.combine_fn = combine_fn
 
-    def prepare(self, archive: Archive, *, ctx: OptimizationState | None) -> Any:
+    def prepare(
+        self,
+        archive: Archive,
+        rng: np.random.Generator | None = None,
+        *,
+        progress: Progress,
+    ) -> Any:
         """Prepare every child acquisition; returns ``{name: child_prepared}``."""
         return {
-            name: acq.prepare(archive, ctx=ctx)
+            name: acq.prepare(archive, rng=rng, progress=progress)
             for name, acq in self.acquisitions.items()
         }
 
@@ -358,9 +432,10 @@ class CompositeAcquisition(AcquisitionFunction):
         candidates_x: np.ndarray,
         prediction: SurrogatePrediction | None,
         archive: Archive,
+        rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        ctx: OptimizationState | None,
+        progress: Progress,
     ) -> AcquisitionResult:
         """
         Evaluate every configured child acquisition, then ``combine_fn`` the scores.
@@ -383,7 +458,9 @@ class CompositeAcquisition(AcquisitionFunction):
             raise TypeError(f"{type(self).__name__} requires a prediction, got None")
         n = len(candidates_x)
         prepared_map = (
-            self.prepare(archive, ctx=ctx) if prepared is _UNSET else prepared
+            self.prepare(archive, rng=rng, progress=progress)
+            if prepared is _UNSET
+            else prepared
         )
         score_list: list[np.ndarray] = []
         for name, acq in self.acquisitions.items():
@@ -399,8 +476,9 @@ class CompositeAcquisition(AcquisitionFunction):
                 candidates_x,
                 projected,
                 archive,
+                rng=rng,
                 prepared=child_prepared,
-                ctx=ctx,
+                progress=progress,
             )
             if result.scores is None:
                 raise ValidationError(

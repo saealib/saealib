@@ -16,7 +16,7 @@ from saealib.core.contracts import ComponentContract
 from saealib.registry import register
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.driving import Progress
     from saealib.population import Archive
     from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -64,9 +64,10 @@ class WinRateAcquisition(AcquisitionFunction):
         candidates_x: np.ndarray,
         prediction: SurrogatePrediction | None,
         archive: Archive,
+        rng: np.random.Generator | None = None,
         *,
         prepared: Any = _UNSET,
-        ctx: OptimizationState | None,
+        progress: Progress,
     ) -> AcquisitionResult:
         """
         Read the ``"win_rate"`` channel's value as the score.

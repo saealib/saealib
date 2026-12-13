@@ -1,0 +1,364 @@
+"""The role the acquisition base carries, and what a call may read.
+
+An acquisition takes the reference it borrows from the archive, the run's
+generator and the counters of the decision as arguments.  A call that is given
+no generator draws from the generator a run bound to the component, so an
+unbound acquisition called without one raises ``component_unbound`` instead of
+drawing from a generator created at definition time.
+"""
+
+from __future__ import annotations
+
+import copy
+import pickle
+
+import numpy as np
+import pytest
+
+from saealib.acquisition.archive_based import (
+    InverseDensityAcquisition,
+    MaximinDistanceAcquisition,
+    NoveltyAcquisition,
+)
+from saealib.acquisition.base import (
+    AcquisitionFunction,
+    CompositeAcquisition,
+    PointwiseAcquisition,
+)
+from saealib.acquisition.batch import BatchExpectedImprovement
+from saealib.acquisition.ehvi import EHVIAcquisition
+from saealib.acquisition.ei import ExpectedImprovement
+from saealib.acquisition.lcb import LowerConfidenceBound
+from saealib.acquisition.mean import CORSDistance, MeanPrediction
+from saealib.acquisition.parego import ParEGOAcquisition
+from saealib.acquisition.pof import ProbabilityOfFeasibility, ProductOfFeasibility
+from saealib.acquisition.smsego import SMSEGOAcquisition
+from saealib.acquisition.uncertainty import MaxUncertainty
+from saealib.acquisition.winrate import WinRateAcquisition
+from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component.position import Position
+from saealib.component.roles import ParameterKind, role_method, roles_of
+from saealib.exceptions import ConfigurationError
+from saealib.execution.driving import Progress
+from saealib.population import Archive, PopulationAttribute
+from saealib.registry import build, to_spec
+from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+
+CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
+
+
+def _archive(n_obj: int = 1) -> Archive:
+    attributes = [
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (n_obj,)),
+    ]
+    archive = Archive(attributes, init_capacity=8)
+    for row in range(3):
+        archive.add(
+            x=np.array([0.05 * row, -0.05 * row]),
+            f=np.array([float(row)] * n_obj),
+        )
+    return archive
+
+
+def _prediction(n_obj: int = 1, std: bool = False) -> SurrogatePrediction:
+    value = np.linspace(0.5, 1.5, len(CANDIDATES) * n_obj).reshape(
+        len(CANDIDATES), n_obj
+    )
+    return SurrogatePrediction.objective(
+        value=value,
+        std=np.full_like(value, 0.25) if std else None,
+        x=CANDIDATES,
+    )
+
+
+def _progress(decision_count: int = 0) -> Progress:
+    return Progress(step=0, fe=0, decision_count=decision_count, gen=0)
+
+
+def _state(generator: np.random.Generator) -> dict:
+    """Return the generator state, so an assertion cannot compare objects."""
+    return copy.deepcopy(generator.bit_generator.state)
+
+
+def _first_score(scores: list[np.ndarray]) -> np.ndarray:
+    return scores[0]
+
+
+def _concrete_acquisitions() -> list:
+    return [
+        NoveltyAcquisition(k=2),
+        InverseDensityAcquisition(),
+        MaximinDistanceAcquisition(),
+        MeanPrediction(),
+        MaxUncertainty(),
+        ExpectedImprovement(),
+        LowerConfidenceBound(kappa=1.5),
+        CORSDistance(delta=1.0),
+        ProbabilityOfFeasibility(),
+        ProductOfFeasibility(),
+        SMSEGOAcquisition(),
+        WinRateAcquisition(),
+        BatchExpectedImprovement(n_draws=8),
+        EHVIAcquisition(n_samples=8),
+        EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+        ParEGOAcquisition(alpha=0.1),
+        ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+        CompositeAcquisition({"objective": MeanPrediction()}, _first_score),
+    ]
+
+
+def test_the_acquisition_base_carries_its_role() -> None:
+    carried = roles_of(AcquisitionFunction)
+    assert [role.name for role in carried] == ["acquisition"]
+    assert [method.name for method in carried[0].methods] == ["prepare", "evaluate"]
+    assert roles_of(PointwiseAcquisition)[0].name == "acquisition"
+    assert roles_of(CompositeAcquisition)[0].name == "acquisition"
+    assert roles_of(EHVIAcquisition)[0].name == "acquisition"
+
+
+def test_the_role_parameters_are_the_borrowed_values() -> None:
+    prepare = role_method(AcquisitionFunction, "prepare")
+    evaluate = role_method(AcquisitionFunction, "evaluate")
+    assert prepare is not None and evaluate is not None
+    assert prepare.parameter_names == ("archive", "rng", "progress")
+    assert evaluate.parameter_names == (
+        "candidates_x",
+        "prediction",
+        "archive",
+        "rng",
+        "prepared",
+        "progress",
+    )
+    parameters = {parameter.name: parameter for parameter in prepare.parameters}
+    assert parameters["rng"].kind is ParameterKind.POSITIONAL_OR_KEYWORD
+    assert parameters["rng"].default is None
+    assert parameters["progress"].kind is ParameterKind.KEYWORD_ONLY
+    assert not parameters["progress"].has_default
+    parameters = {parameter.name: parameter for parameter in evaluate.parameters}
+    assert parameters["prepared"].kind is ParameterKind.KEYWORD_ONLY
+    assert parameters["prepared"].has_default
+    assert parameters["progress"].kind is ParameterKind.KEYWORD_ONLY
+    assert not parameters["progress"].has_default
+
+
+def test_omitting_prepared_prepares_and_an_explicit_none_does_not() -> None:
+    class Counting(PointwiseAcquisition):
+        def __init__(self) -> None:
+            self.prepares = 0
+
+        def compute_reference(self, archive, rng=None):
+            self.prepares += 1
+            return np.zeros(len(CANDIDATES), dtype=np.float64)
+
+        def score(self, prediction, reference, rng=None):
+            return np.zeros(len(CANDIDATES), dtype=np.float64)
+
+    acquisition = Counting()
+    archive = _archive()
+    prediction = _prediction()
+    omitted = acquisition.evaluate(
+        CANDIDATES,
+        prediction,
+        archive,
+        rng=np.random.default_rng(0),
+        progress=_progress(),
+    )
+    assert acquisition.prepares == 1
+    explicit = acquisition.evaluate(
+        CANDIDATES,
+        prediction,
+        archive,
+        rng=np.random.default_rng(0),
+        prepared=None,
+        progress=_progress(),
+    )
+    assert acquisition.prepares == 1
+    np.testing.assert_array_equal(omitted.scores, explicit.scores)
+
+
+def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> None:
+    archive = _archive(n_obj=2)
+    prediction = _prediction(n_obj=2, std=True)
+    unbound = EHVIAcquisition(n_samples=16)
+    explicit = np.random.default_rng(5)
+    reference = np.random.default_rng(5)
+    expected = EHVIAcquisition(n_samples=16).evaluate(
+        CANDIDATES, prediction, archive, rng=reference, progress=_progress()
+    )
+    scores = unbound.evaluate(
+        CANDIDATES,
+        prediction,
+        archive,
+        rng=explicit,
+        progress=_progress(),
+    )
+    np.testing.assert_array_equal(scores.scores, expected.scores)
+    assert _state(explicit) == _state(reference)
+
+    store = _BindingStore()
+    bound = EHVIAcquisition(n_samples=16)
+    bound_rng = np.random.default_rng(5)
+    store.bind(bound, position=Position.root(), rng=bound_rng, problem=object())
+    try:
+        without_rng = bound.evaluate(
+            CANDIDATES, prediction, archive, progress=_progress()
+        )
+        np.testing.assert_array_equal(without_rng.scores, expected.scores)
+        assert _state(bound_rng) == _state(reference)
+    finally:
+        store.close()
+
+
+def test_an_unbound_pointwise_acquisition_without_a_generator_raises() -> None:
+    archive = _archive()
+    prediction = _prediction()
+    acquisition = MeanPrediction()
+    with pytest.raises(ConfigurationError) as prepare:
+        acquisition.prepare(archive, progress=_progress())
+    assert prepare.value.code == "component_unbound"
+    with pytest.raises(ConfigurationError) as evaluate:
+        acquisition.evaluate(CANDIDATES, prediction, archive, progress=_progress())
+    assert evaluate.value.code == "component_unbound"
+
+
+def test_an_unbound_archive_acquisition_and_win_rate_work() -> None:
+    archive = _archive()
+    novelty = NoveltyAcquisition(k=2).evaluate(
+        CANDIDATES, None, archive, progress=_progress()
+    )
+    assert novelty.scores is not None
+    assert novelty.scores.shape == (len(CANDIDATES),)
+    win_rate = SurrogatePrediction(
+        {"win_rate": PredictionChannel(np.linspace(0.0, 1.0, len(CANDIDATES))[:, None])}
+    )
+    scores = WinRateAcquisition().evaluate(
+        CANDIDATES, win_rate, archive, progress=_progress()
+    )
+    np.testing.assert_array_equal(
+        scores.scores, win_rate.channels["win_rate"].value[:, 0]
+    )
+
+
+def test_lower_confidence_bound_reads_the_progress_decision_count() -> None:
+    seen: list[int] = []
+
+    def schedule(t: int) -> float:
+        seen.append(t)
+        return 4.0
+
+    acquisition = LowerConfidenceBound(beta_schedule=schedule)
+    archive = _archive()
+    assert acquisition.prepare(
+        archive, rng=np.random.default_rng(0), progress=_progress(0)
+    ) == pytest.approx(2.0)
+    assert acquisition.prepare(
+        archive, rng=np.random.default_rng(0), progress=_progress(5)
+    ) == pytest.approx(2.0)
+    assert seen == [1, 6]
+
+
+def test_cors_distance_reads_the_progress_decision_count() -> None:
+    pattern = (0.95, 0.5, 0.1)
+    acquisition = CORSDistance(delta=10.0, search_pattern=pattern)
+    archive = _archive()
+    betas = [
+        acquisition.prepare(archive, progress=_progress(decision_count)).beta
+        for decision_count in (0, 1, 2, 3, 4, 5)
+    ]
+    assert betas == [
+        pattern[0],
+        pattern[1],
+        pattern[2],
+        pattern[0],
+        pattern[1],
+        pattern[2],
+    ]
+
+
+def test_a_renamed_role_parameter_is_refused() -> None:
+    with pytest.raises(ConfigurationError) as refused:
+
+        class Renamed(AcquisitionFunction):
+            def evaluate(
+                self,
+                candidates,
+                prediction,
+                archive,
+                rng=None,
+                *,
+                prepared=None,
+                progress,
+            ):
+                return None
+
+    assert refused.value.code == "role_signature_mismatch"
+    assert "Renamed.evaluate" in str(refused.value)
+
+
+def test_an_override_with_trailing_kwargs_is_accepted() -> None:
+    class Trailing(PointwiseAcquisition):
+        def compute_reference(self, archive, rng=None, **kwargs):
+            return None
+
+        def score(self, prediction, reference, rng=None, **kwargs):
+            return np.zeros(len(prediction.value), dtype=np.float64)
+
+    assert roles_of(Trailing)[0].name == "acquisition"
+    result = Trailing().evaluate(
+        CANDIDATES,
+        _prediction(),
+        _archive(),
+        rng=np.random.default_rng(0),
+        progress=_progress(),
+    )
+    assert result.scores is not None
+
+
+class GeneratorHolder:
+    """A plain object whose constructor takes a generator-like value."""
+
+    def __init__(self, rng: int = 7):
+        self.rng = rng
+
+
+def test_an_acquisition_copy_pickles_and_serializes() -> None:
+    for acquisition in _concrete_acquisitions():
+        spec = to_spec(acquisition)
+        assert to_spec(build(spec)) == spec
+        for clone in (
+            copy.copy(acquisition),
+            copy.deepcopy(acquisition),
+            pickle.loads(pickle.dumps(acquisition)),
+        ):
+            assert to_spec(clone) == spec
+            assert _binding_of(clone) is None
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [
+        pytest.param(lambda: EHVIAcquisition(n_samples=8), id="ehvi"),
+        pytest.param(
+            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+            id="ehvi-generated",
+        ),
+        pytest.param(lambda: ParEGOAcquisition(alpha=0.1), id="parego"),
+        pytest.param(
+            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+            id="parego-generated",
+        ),
+    ],
+)
+def test_a_constructor_generator_keeps_a_serializable_spec(acquisition) -> None:
+    instance = acquisition()
+    spec = to_spec(instance)
+    assert "rng" not in spec["params"]
+    rebuilt = build(spec)
+    assert to_spec(rebuilt) == spec
+    assert isinstance(instance._rng, np.random.Generator)
+
+
+def test_an_ordinary_attribute_named_rng_is_still_serialized() -> None:
+    spec = to_spec(GeneratorHolder())
+    assert spec["params"] == {"rng": 7}

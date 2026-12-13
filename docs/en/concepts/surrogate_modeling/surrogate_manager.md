@@ -80,7 +80,7 @@ For a custom archive-based criterion, subclass `AcquisitionFunction` and impleme
 
 ```python
 import numpy as np
-from saealib import AcquisitionFunction, AcquisitionResult, OptimizationState
+from saealib import AcquisitionFunction, AcquisitionResult
 
 
 class ConstantAcquisition(AcquisitionFunction):
@@ -91,9 +91,10 @@ class ConstantAcquisition(AcquisitionFunction):
         candidates_x,
         prediction,
         archive,
+        rng=None,
         *,
         prepared=None,
-        ctx: OptimizationState | None,
+        progress,
     ):
         return AcquisitionResult(scores=np.ones(len(candidates_x)))
 ```

@@ -127,7 +127,7 @@ class EHVIAcquisition(PointwiseAcquisition):
         reference : tuple
             ``(pareto_f, ref_point, base_hv)`` from ``compute_reference``.
         rng : np.random.Generator or None, optional
-            Random number generator.  When provided (e.g. ``ctx.rng``), it is
+            Random number generator.  When provided (e.g. by the run), it is
             used instead of the instance-level ``_rng`` so all randomness flows
             through the master RNG.
 

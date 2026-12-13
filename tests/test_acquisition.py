@@ -15,8 +15,6 @@ Tests cover:
 
 import math
 import pickle
-from types import SimpleNamespace
-from typing import Any
 
 import numpy as np
 import pytest
@@ -35,6 +33,7 @@ from saealib.acquisition import (
 )
 from saealib.acquisition.mean import CORSDistance
 from saealib.exceptions import ValidationError
+from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -79,9 +78,12 @@ def _archive_x(xs):
     return arc
 
 
-def _decision_ctx(decision_count: int) -> Any:
-    """Minimal duck-typed OptimizationState stand-in exposing ctx.decision_count/rng."""
-    return SimpleNamespace(decision_count=decision_count, rng=np.random.default_rng(0))
+RNG = np.random.default_rng(0)
+
+
+def _progress(decision_count: int):
+    """Return the counters of one decision, with a fixed decision count."""
+    return Progress(step=0, fe=0, decision_count=decision_count, gen=0)
 
 
 # ===========================================================================
@@ -340,7 +342,7 @@ class TestLowerConfidenceBound:
     def test_prepare_resolves_kappa_from_decision_count(self) -> None:
         af = LowerConfidenceBound(beta_schedule=lambda t: 4.0)
         archive = _archive_x([0.0])
-        assert af.prepare(archive, ctx=_decision_ctx(0)) == pytest.approx(
+        assert af.prepare(archive, rng=RNG, progress=_progress(0)) == pytest.approx(
             2.0
         )  # sqrt(4.0)
 
@@ -348,19 +350,19 @@ class TestLowerConfidenceBound:
         af = LowerConfidenceBound(beta_schedule=lambda t: -1.0)
         archive = _archive_x([0.0])
         with pytest.raises(ValidationError, match="beta_schedule"):
-            af.prepare(archive, ctx=_decision_ctx(0))
+            af.prepare(archive, rng=RNG, progress=_progress(0))
 
     def test_prepare_raises_when_beta_schedule_returns_nan(self) -> None:
         af = LowerConfidenceBound(beta_schedule=lambda t: float("nan"))
         archive = _archive_x([0.0])
         with pytest.raises(ValidationError, match="beta_schedule"):
-            af.prepare(archive, ctx=_decision_ctx(0))
+            af.prepare(archive, rng=RNG, progress=_progress(0))
 
     def test_prepare_raises_when_beta_schedule_returns_inf(self) -> None:
         af = LowerConfidenceBound(beta_schedule=lambda t: float("inf"))
         archive = _archive_x([0.0])
         with pytest.raises(ValidationError, match="beta_schedule"):
-            af.prepare(archive, ctx=_decision_ctx(0))
+            af.prepare(archive, rng=RNG, progress=_progress(0))
 
     def test_prepare_passes_decision_count_plus_one_as_t(self) -> None:
         seen: list[int] = []
@@ -371,24 +373,24 @@ class TestLowerConfidenceBound:
 
         af = LowerConfidenceBound(beta_schedule=schedule)
         archive = _archive_x([0.0])
-        af.prepare(archive, ctx=_decision_ctx(0))
-        af.prepare(archive, ctx=_decision_ctx(5))
-        af.prepare(archive, ctx=_decision_ctx(5))
+        af.prepare(archive, rng=RNG, progress=_progress(0))
+        af.prepare(archive, rng=RNG, progress=_progress(5))
+        af.prepare(archive, rng=RNG, progress=_progress(5))
         assert seen == [1, 6, 6]
 
-    def test_prepare_raises_without_ctx_when_beta_schedule_set(self) -> None:
+    def test_prepare_requires_progress(self) -> None:
         af = LowerConfidenceBound(beta_schedule=lambda t: 4.0)
         archive = _archive_x([0.0])
-        with pytest.raises(ValidationError, match="beta_schedule"):
-            af.prepare(archive, ctx=None)
+        with pytest.raises(TypeError):
+            af.prepare(archive, rng=RNG)
 
     def test_prepare_delegates_to_compute_reference_without_beta_schedule(
         self,
     ) -> None:
         af = LowerConfidenceBound()
         archive = _archive_x([0.0])
-        assert af.prepare(archive, ctx=None) is None
-        assert af.prepare(archive, ctx=_decision_ctx(3)) is None
+        assert af.prepare(archive, rng=RNG, progress=_progress(0)) is None
+        assert af.prepare(archive, rng=RNG, progress=_progress(3)) is None
 
     def test_score_raises_when_beta_schedule_set_and_reference_is_none(self) -> None:
         af = LowerConfidenceBound(beta_schedule=lambda t: 4.0)
@@ -404,7 +406,9 @@ class TestLowerConfidenceBound:
         ).score(pred, reference=2.0)
         assert scores_schedule[0] == pytest.approx(scores_fixed[0])
 
-    def test_repeated_evaluate_with_unchanged_ctx_does_not_advance_t(self) -> None:
+    def test_repeated_evaluate_with_unchanged_decision_count_does_not_advance_t(
+        self,
+    ) -> None:
         seen: list[int] = []
 
         def schedule(t: int) -> float:
@@ -415,10 +419,10 @@ class TestLowerConfidenceBound:
         pred = _pred(value=[[1.0]], std=[[0.1]])
         candidates_x = np.zeros((1, 1))
         archive = _archive_x([0.0])
-        ctx = _decision_ctx(2)
+        progress = _progress(2)
 
-        first = af.evaluate(candidates_x, pred, archive, ctx=ctx)
-        second = af.evaluate(candidates_x, pred, archive, ctx=ctx)
+        first = af.evaluate(candidates_x, pred, archive, rng=RNG, progress=progress)
+        second = af.evaluate(candidates_x, pred, archive, rng=RNG, progress=progress)
 
         assert seen == [3, 3]
         assert first.scores is not None
@@ -516,7 +520,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0, 1.0, 2.0])
         pred = _pred_x(value=[[5.0]], x=[[100.0]])
         af = CORSDistance(delta=1.0)
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         scores = af.score(pred, reference=prepared)
         assert scores[0] == pytest.approx(5.0)
 
@@ -526,7 +530,7 @@ class TestCORSDistance:
         # The first prepare uses beta_1 = 0.95 (default SP1); threshold = 9.5.
         pred = _pred_x(value=[[5.0]], x=[[0.05]])
         af = CORSDistance(delta=10.0)
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         scores = af.score(pred, reference=prepared)
         assert scores[0] == -np.inf
 
@@ -537,13 +541,13 @@ class TestCORSDistance:
         af = CORSDistance(delta=10.0, search_pattern=(1.0, 0.0))
 
         # First prepare: beta_1 = 1.0 -> threshold = 10.0 -> violates.
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         assert af.score(pred, reference=prepared)[0] == -np.inf
         # Second prepare: beta_2 = 0.0 -> Eq. (1) is trivially satisfied.
-        prepared = af.prepare(arc, ctx=_decision_ctx(1))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(1))
         assert af.score(pred, reference=prepared)[0] == pytest.approx(5.0)
         # Third prepare wraps back to beta_1 = 1.0 -> violates again.
-        prepared = af.prepare(arc, ctx=_decision_ctx(2))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(2))
         assert af.score(pred, reference=prepared)[0] == -np.inf
 
     def test_prepare_resolves_beta_from_decision_count(self) -> None:
@@ -553,7 +557,7 @@ class TestCORSDistance:
         af = CORSDistance(delta=10.0, search_pattern=pattern)
 
         betas = [
-            af.prepare(arc, ctx=_decision_ctx(decision_count)).beta
+            af.prepare(arc, rng=RNG, progress=_progress(decision_count)).beta
             for decision_count in range(7)
         ]
 
@@ -567,14 +571,16 @@ class TestCORSDistance:
         arc = _archive_x(np.arange(archive_size, dtype=float))
         af = CORSDistance()
 
-        assert af.prepare(arc, ctx=_decision_ctx(0)).beta == pytest.approx(0.95)
+        assert af.prepare(arc, rng=RNG, progress=_progress(0)).beta == pytest.approx(
+            0.95
+        )
 
     def test_score_is_read_only_for_prepared_beta(self) -> None:
         """Repeated score() calls do not advance the prepared beta."""
         arc = _archive_x([0.0])
         pred = _pred_x(value=[[5.0]], x=[[0.05]])
         af = CORSDistance(delta=10.0, search_pattern=(1.0, 0.0))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
 
         first = af.score(pred, reference=prepared)
         second = af.score(pred, reference=prepared)
@@ -583,13 +589,13 @@ class TestCORSDistance:
         np.testing.assert_array_equal(second, first)
         assert prepared.beta == 1.0
 
-    def test_prepare_requires_ctx(self) -> None:
-        """Runtime preparation requires a decision count source."""
+    def test_prepare_requires_progress(self) -> None:
+        """Runtime preparation requires the counters of the decision."""
         arc = _archive_x([0.0])
         af = CORSDistance(delta=10.0)
 
-        with pytest.raises(ValidationError, match="decision_count"):
-            af.prepare(arc, ctx=None)
+        with pytest.raises(TypeError):
+            af.prepare(arc, rng=RNG)
 
     def test_context_decision_count_determines_beta_phase(self) -> None:
         """The runtime decision count determines the CORS phase."""
@@ -598,7 +604,7 @@ class TestCORSDistance:
         af = CORSDistance(delta=10.0, search_pattern=pattern)
 
         betas = [
-            af.prepare(arc, ctx=_decision_ctx(decision_count)).beta
+            af.prepare(arc, rng=RNG, progress=_progress(decision_count)).beta
             for decision_count in (4, 0, 4, 1, 4)
         ]
 
@@ -619,7 +625,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0])
         pred = _pred_x(value=[[5.0]], x=[[0.0]])
         af = CORSDistance(delta=10.0, search_pattern=(0.0,))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         for _ in range(3):
             assert af.score(pred, reference=prepared)[0] == pytest.approx(5.0)
 
@@ -627,7 +633,7 @@ class TestCORSDistance:
         arc = _archive_x([])
         pred = _pred_x(value=[[5.0]], x=[[0.0]])
         af = CORSDistance(delta=10.0)
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         scores = af.score(pred, reference=prepared)
         assert scores[0] == pytest.approx(5.0)
 
@@ -635,7 +641,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0])
         pred = _pred(value=[[5.0]])
         af = CORSDistance(delta=10.0)
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         with pytest.raises(ValueError, match="requires prediction"):
             af.score(pred, reference=prepared)
 
@@ -648,7 +654,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0, 1.0])
         pred = _pred_x(value=[[3.0]], x=[[100.0]])
         af = CORSDistance(delta=1.0, direction=np.array([-1.0]))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
         scores = af.score(pred, reference=prepared)
         assert scores[0] == pytest.approx(-3.0)
 
@@ -657,7 +663,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0, 10.0])
         pred = _pred_x(value=[[1.0], [2.0], [3.0]], x=[[1.0], [5.0], [20.0]])
         af = CORSDistance(search_pattern=(1.0,))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
 
         scores = af.score(pred, reference=prepared)
 
@@ -672,7 +678,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0, 10.0])
         pred = _pred_x(value=[[1.0], [2.0], [3.0]], x=[[1.0], [5.0], [20.0]])
         af = CORSDistance(search_pattern=(0.95, 0.0))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
 
         scores = af.score(pred, reference=prepared)
 
@@ -684,7 +690,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0, 10.0])
         pred = _pred_x(value=[[1.0], [2.0], [3.0]], x=[[1.0], [5.0], [20.0]])
         af = CORSDistance(search_pattern=(0.5, 0.0))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
 
         scores = af.score(pred, reference=prepared)
 
@@ -697,7 +703,7 @@ class TestCORSDistance:
         arc = _archive_x([0.0, 10.0])
         pred = _pred_x(value=[[1.0], [2.0]], x=[[5.0], [20.0]])
         af = CORSDistance(delta=5.0, search_pattern=(0.95, 0.0))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
 
         scores = af.score(pred, reference=prepared)
 
@@ -712,7 +718,7 @@ class TestCORSDistance:
             x=[[0.1], [0.2], [9.8], [9.9]],
         )
         af = CORSDistance(search_pattern=(0.95, 0.0))
-        prepared = af.prepare(arc, ctx=_decision_ctx(0))
+        prepared = af.prepare(arc, rng=RNG, progress=_progress(0))
 
         scores = af.score(pred, reference=prepared)
 

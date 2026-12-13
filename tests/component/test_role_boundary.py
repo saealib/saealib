@@ -18,6 +18,7 @@ import pytest
 import saealib.component.boundary as boundary
 from saealib.component import (
     Component,
+    ParameterKind,
     ParameterSpec,
     Position,
     Role,
@@ -1050,6 +1051,132 @@ def test_events_fill_in_the_defaults_of_omitted_parameters() -> None:
     worker.step(4)
 
     assert dict(events[0].inputs) == {"value": 4, "scale": None}
+
+
+def test_an_absorbed_keyword_only_role_argument_is_reported_by_its_role_name() -> None:
+    class Producer(Component):
+        def step(self, value, *, scale=None):
+            return value
+
+    register_role(
+        Producer,
+        _role(
+            "producer",
+            _method(
+                "step",
+                ParameterSpec("value"),
+                ParameterSpec("scale", kind=ParameterKind.KEYWORD_ONLY, default=None),
+            ),
+        ),
+    )
+
+    class Absorbing(Producer):
+        def step(self, value, **options):
+            return options
+
+    naming = Producer()
+    naming_hooks = _RoleHooks(trace=[])
+    naming_events: list[RoleCallEvent] = []
+    naming_hooks.subscribe(naming_events.append, role="producer")
+    _bind(naming, hooks=naming_hooks)
+    absorbing = Absorbing()
+    absorbing_hooks = _RoleHooks(trace=[])
+    absorbing_events: list[RoleCallEvent] = []
+    absorbing_hooks.subscribe(absorbing_events.append, role="producer")
+    _bind(absorbing, hooks=absorbing_hooks)
+    scale = np.arange(3.0)
+
+    naming.step(1, scale=scale)
+    passed = absorbing.step(1, scale=scale)
+
+    naming_inputs = naming_events[0].inputs
+    absorbing_inputs = absorbing_events[0].inputs
+    assert passed["scale"] is scale
+    assert len(passed) == 1
+    assert absorbing_inputs["scale"] is not scale
+    np.testing.assert_array_equal(absorbing_inputs["scale"], naming_inputs["scale"])
+    with pytest.raises(ValueError):
+        absorbing_inputs["scale"][0] = 9.0
+    for inputs in (absorbing_inputs, absorbing_events[1].inputs):
+        assert "scale" not in inputs["options"]
+    naming_facts = dict(naming_hooks.trace[0].inputs)
+    absorbing_facts = dict(absorbing_hooks.trace[0].inputs)
+    assert absorbing_facts["scale"] == naming_facts["scale"]
+    assert "scale" not in absorbing_facts["options"]
+
+    assert absorbing.step(1) == {}
+    naming.step(1)
+
+    assert "scale" not in absorbing_events[2].inputs
+    assert "scale" not in dict(absorbing_hooks.trace[1].inputs)
+
+
+def test_a_variadic_receiver_with_another_name_reports_the_role_value() -> None:
+    class Worker(Component):
+        def step(self, *, value=None):
+            return value
+
+    register_role(
+        Worker,
+        _role(
+            "producer",
+            _method(
+                "step",
+                ParameterSpec("value", kind=ParameterKind.KEYWORD_ONLY, default=None),
+            ),
+        ),
+    )
+
+    class Other(Worker):
+        def step(*owner, **options):
+            return owner[1:], options
+
+    hooks = _RoleHooks(trace=[])
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="producer")
+    component = Other()
+    _bind(component, hooks=hooks)
+    value = np.arange(3.0)
+
+    returned = component.step("extra", value=value)
+
+    inputs = events[0].inputs
+    assert returned[0] == ("extra",)
+    assert returned[1]["value"] is value
+    assert inputs["owner"] == ("extra",)
+    assert inputs["value"] is not value
+    np.testing.assert_array_equal(inputs["value"], value)
+    assert dict(hooks.trace[0].inputs)["value"] == ("array", (3,), "float64")
+
+
+def test_a_positional_only_receiver_absorbs_the_keyword_that_has_its_name() -> None:
+    class Keyword(Component):
+        def accept(self, *, value=None):
+            return value
+
+    register_role(
+        Keyword,
+        _role(
+            "keyword",
+            _method(
+                "accept",
+                ParameterSpec("value", kind=ParameterKind.KEYWORD_ONLY, default=None),
+            ),
+        ),
+    )
+
+    class Positional(Keyword):
+        def accept(value, /, **options):  # noqa: N805
+            return options
+
+    hooks = _RoleHooks(trace=[])
+    events: list[RoleCallEvent] = []
+    hooks.subscribe(events.append, role="keyword")
+    component = Positional()
+    _bind(component, hooks=hooks)
+
+    assert component.accept(value=2) == {"value": 2}
+    assert dict(events[0].inputs)["value"] == 2
 
 
 def test_a_variadic_receiver_keeps_its_positional_arguments() -> None:

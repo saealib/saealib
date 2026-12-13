@@ -315,6 +315,82 @@ def test_an_override_with_trailing_kwargs_is_accepted() -> None:
     assert result.scores is not None
 
 
+class PrepareCounter(PointwiseAcquisition):
+    """Acquisition that counts how often it prepares a reference."""
+
+    def __init__(self) -> None:
+        self.prepared_count = 0
+
+    def compute_reference(self, archive, rng=None):
+        self.prepared_count += 1
+        return None
+
+    def score(self, prediction, reference, rng=None):
+        return np.zeros(len(prediction.value), dtype=np.float64)
+
+
+def test_an_acquisition_may_absorb_the_optional_prepared_argument() -> None:
+    class Forwarding(PrepareCounter):
+        def evaluate(
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            progress,
+            **options,
+        ):
+            return super().evaluate(
+                candidates_x, prediction, archive, rng, progress=progress, **options
+            )
+
+    class Naming(PrepareCounter):
+        def evaluate(
+            self,
+            candidates_x,
+            prediction,
+            archive,
+            rng=None,
+            *,
+            prepared=None,
+            progress,
+        ):
+            return super().evaluate(
+                candidates_x,
+                prediction,
+                archive,
+                rng,
+                prepared=prepared,
+                progress=progress,
+            )
+
+    generator = np.random.default_rng(0)
+    forwarding = Forwarding()
+
+    omitted = forwarding.evaluate(
+        CANDIDATES, _prediction(), _archive(), rng=generator, progress=_progress()
+    )
+    explicit = forwarding.evaluate(
+        CANDIDATES,
+        _prediction(),
+        _archive(),
+        rng=generator,
+        prepared=None,
+        progress=_progress(),
+    )
+
+    assert omitted.scores is not None and explicit.scores is not None
+    assert forwarding.prepared_count == 1
+
+    naming = Naming()
+    naming.evaluate(
+        CANDIDATES, _prediction(), _archive(), rng=generator, progress=_progress()
+    )
+
+    assert naming.prepared_count == 0
+
+
 class GeneratorHolder:
     """A plain object whose constructor takes a generator-like value."""
 

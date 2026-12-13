@@ -97,10 +97,12 @@ class RoleCallEvent:
         ``"before"`` while the call has not run, ``"after"`` once it returned.
     inputs : Mapping of str to object
         Arguments by parameter name, with the defaults of omitted parameters
-        filled in.  A NumPy array passed as a declared argument is a read-only
-        view, and so is every NumPy array inside the ``*args`` tuple and the
-        ``**kwargs`` mapping.  An array deeper inside another container is not
-        protected.
+        filled in.  A keyword-only role parameter the override takes through
+        ``**kwargs`` is reported under its role name when the caller passed it,
+        not inside the variadic mapping.  A NumPy array passed as a declared
+        argument is a read-only view, and so is every NumPy array inside the
+        ``*args`` tuple and the ``**kwargs`` mapping.  An array deeper inside
+        another container is not protected.
     output : object
         Value the call returned, ``None`` for a ``"before"`` event.  An array
         value and the items of a returned tuple are read-only views.
@@ -197,12 +199,38 @@ class _Contract(NamedTuple):
     signature: inspect.Signature
     receiver: str
     variadic_receiver: bool
+    keyword_variadic: str | None
+    absorbed: frozenset[str]
 
 
-def _make_contract(role: str, method: str, function: Callable[..., Any]) -> _Contract:
-    """Prepare the wrapper data of one role method."""
+def _make_contract(
+    role: str,
+    method: str,
+    function: Callable[..., Any],
+    parameters: tuple[str, ...],
+) -> _Contract:
+    """Prepare the wrapper data of one role method.
+
+    ``parameters`` are the role parameter names the role checker accepted for
+    this function, so a name absent from the signature is one the boundary
+    reports under its role name once the call passes it by keyword.
+    """
     signature = inspect.signature(function, follow_wrapped=False)
     first = next(iter(signature.parameters.values()))
+    keyword_variadic = next(
+        (
+            parameter.name
+            for parameter in signature.parameters.values()
+            if parameter.kind is inspect.Parameter.VAR_KEYWORD
+        ),
+        None,
+    )
+    absorbed = frozenset(
+        name
+        for name in parameters
+        if name not in signature.parameters
+        or (name == first.name and first.kind is inspect.Parameter.POSITIONAL_ONLY)
+    )
     return _Contract(
         role=role,
         method=method,
@@ -210,6 +238,8 @@ def _make_contract(role: str, method: str, function: Callable[..., Any]) -> _Con
         signature=signature,
         receiver=first.name,
         variadic_receiver=first.kind is inspect.Parameter.VAR_POSITIONAL,
+        keyword_variadic=keyword_variadic,
+        absorbed=absorbed,
     )
 
 
@@ -228,7 +258,7 @@ def _make_wrapper(contract: _Contract) -> Any:
 
 
 _WRAPPER_CODE: Final = getattr(
-    _make_wrapper(_make_contract("", "", _placeholder)), "__code__"
+    _make_wrapper(_make_contract("", "", _placeholder, ())), "__code__"
 )
 
 
@@ -252,7 +282,9 @@ def _prepare_wrapper(
     return (
         cls,
         method.name,
-        _make_wrapper(_make_contract(role.name, method.name, function)),
+        _make_wrapper(
+            _make_contract(role.name, method.name, function, method.parameter_names)
+        ),
     )
 
 
@@ -504,6 +536,12 @@ def _bound_arguments(
         arguments[contract.receiver] = arguments[contract.receiver][1:]
     else:
         arguments.pop(contract.receiver)
+    if contract.absorbed:
+        assert contract.keyword_variadic is not None
+        keyword_variadic = arguments[contract.keyword_variadic]
+        for name in contract.absorbed:
+            if name in keyword_variadic:
+                arguments[name] = keyword_variadic.pop(name)
     return arguments
 
 

@@ -11,6 +11,7 @@ from typing import Literal
 
 import numpy as np
 
+from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ValidationError
 from saealib.registry import register
 from saealib.surrogate.base import RegressionSurrogate
@@ -182,6 +183,7 @@ class _RBFModel:
 
 
 @register()
+@runtime_parameters("alpha")
 class RBFSurrogate(RegressionSurrogate):
     """Radial Basis Function interpolation surrogate model.
 

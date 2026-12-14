@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.component.roles import roles_of
+from saealib.algorithms.base import _require_role
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import OptimizationStrategy, Proposal
 from saealib.execution.evaluator import EvaluationResult
@@ -34,6 +34,8 @@ from saealib.stages import (
     TellStage,
 )
 from saealib.strategies.base import TemplateStrategy
+
+_OWNER = "a driven Direct strategy"
 
 
 def build_direct_template(n_offspring: int | None = None) -> Pipeline:
@@ -166,16 +168,38 @@ class _DirectStrategyComponent(OptimizationStrategy):
             )
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
-        target = self.n_offspring if self.n_offspring is not None else len(population)
-        if limit is not None:
-            target = min(target, limit)
+        full = _requires_full_population(self.algorithm)
+        if full:
+            if limit is not None and limit < len(population):
+                return Proposal(
+                    candidates=population.empty_like(capacity=0), generations=0
+                )
+            target = len(population)
+        else:
+            target = (
+                self.n_offspring if self.n_offspring is not None else len(population)
+            )
+            if limit is not None:
+                target = min(target, limit)
         candidates = self.algorithm.ask(
             population, archive, n_offspring=target, comparator=comparator
         )
         if not len(candidates):
             return Proposal(candidates=candidates, generations=0)
+        if full and len(candidates) != len(population):
+            raise ValidationError(
+                "an algorithm that updates every row of the working population "
+                "needs one candidate per row, and its proposal carries "
+                f"{len(candidates)} for {len(population)} rows"
+            )
         plan = self.evaluation_planner.plan(candidates, None)
-        _require_plan(plan, limit)
+        _require_plan(
+            plan,
+            limit,
+            ids=(
+                np.asarray(candidates.get_array("id"), dtype=np.int64) if full else None
+            ),
+        )
         return Proposal(candidates=candidates, plan=plan, generations=1)
 
     def apply_results(
@@ -219,6 +243,10 @@ class _DirectStrategyComponent(OptimizationStrategy):
         if not len(feedback.candidate_ids):
             return
         offspring = _offspring_for_feedback(candidates, ids, rows, feedback)
+        if _requires_full_population(self.algorithm) and len(
+            feedback.candidate_ids
+        ) != len(candidates):
+            return
         self.algorithm.tell(population, offspring, feedback, comparator=comparator)
 
 
@@ -237,29 +265,33 @@ def _direct_component(
     """
     return _DirectStrategyComponent(
         n_offspring=n_offspring,
-        algorithm=_require_role(algorithm, "algorithm"),
+        algorithm=_require_role(algorithm, "algorithm", owner=_OWNER),
         evaluation_planner=(
             EvaluateAll()._for_driver()
             if evaluation_planner is None
-            else _require_role(evaluation_planner, "evaluation_planner")
+            else _require_role(evaluation_planner, "evaluation_planner", owner=_OWNER)
         ),
         feedback_builder=(
             TrueOnlyFeedback()
             if feedback_builder is None
-            else _require_role(feedback_builder, "feedback")
+            else _require_role(feedback_builder, "feedback", owner=_OWNER)
         ),
     )
 
 
-def _require_plan(plan: Any, limit: int | None) -> None:
+def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -> None:
     """Refuse a plan a Direct step cannot run to completion.
+
+    ``ids`` are the candidates of a proposal whose every row the algorithm
+    updates; the plan must then evaluate exactly that set, once each.
 
     Raises
     ------
     ValidationError
         If the plan does not wait for all its requests, asks for a repeated or
-        fidelity-carrying evaluation, carries an empty request, or evaluates
-        more rows than the trial's remaining budget.
+        fidelity-carrying evaluation, carries an empty request, evaluates more
+        rows than the trial's remaining budget, or misses or replaces a
+        candidate of ``ids``.
     """
     if plan.completion_rule != "all_requests_completed":
         raise ValidationError(
@@ -289,6 +321,23 @@ def _require_plan(plan: Any, limit: int | None) -> None:
         raise ValidationError(
             f"the plan evaluates {rows} rows and the trial may evaluate {limit}"
         )
+    if ids is None:
+        return
+    covered = [
+        np.asarray(request.candidate_ids, dtype=np.int64) for request in plan.requests
+    ]
+    planned = np.concatenate(covered) if covered else np.empty(0, dtype=np.int64)
+    if len(planned) != len(ids) or set(planned.tolist()) != set(ids.tolist()):
+        raise ValidationError(
+            "an algorithm that updates every row of the working population needs "
+            f"one evaluated row per candidate, and the plan evaluates "
+            f"{len(planned)} rows for {len(ids)} candidates"
+        )
+
+
+def _requires_full_population(algorithm: Any) -> bool:
+    """Return whether ``algorithm`` updates from a proposal whose rows all arrived."""
+    return bool(getattr(algorithm, "_requires_full_population", False))
 
 
 def _offspring_for_feedback(
@@ -318,13 +367,3 @@ def _offspring_for_feedback(
     _set_objective_source(offspring, values, feedback.source, len(offspring))
     offspring.update_rows(np.arange(len(offspring)), values)
     return offspring
-
-
-def _require_role(component: Any, name: str) -> Any:
-    """Return ``component`` when it carries the role ``name``."""
-    if not any(role.name == name for role in roles_of(type(component))):
-        raise ConfigurationError(
-            f"{type(component).__name__} cannot take the {name!r} position of a "
-            "driven Direct strategy: it does not carry that role"
-        )
-    return component

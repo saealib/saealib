@@ -15,6 +15,7 @@ from saealib.component.roles import (
     Role,
     RoleMethod,
     register_role,
+    roles_of,
 )
 from saealib.context import OptimizationState
 from saealib.core.contracts import (
@@ -41,10 +42,10 @@ from saealib.core.state import (
     StatePatch,
     StateView,
 )
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.space import DenseNumericView
+from saealib.space import BoundsService, DenseNumericView
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
@@ -315,6 +316,35 @@ class _AlgorithmComponent(Component):
         raise NotImplementedError
 
 
+class _ColumnDeclarer(Component):
+    """Declare the columns a driven run's collections carry.
+
+    A component that keeps state in the population columns declares them here;
+    the run walks the positions of its tree, calls ``get_required_attrs`` of
+    every role that offers it, and builds the schemas of its collections from
+    the result before it initializes anything.
+    """
+
+    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+        """Return the columns this component declares for ``problem``."""
+        raise NotImplementedError
+
+
+register_role(
+    _ColumnDeclarer,
+    Role(
+        name="column_declaration",
+        methods=(
+            RoleMethod(
+                name="get_required_attrs",
+                parameters=(ParameterSpec("problem"),),
+                returns="the columns the component declares",
+            ),
+        ),
+    ),
+)
+
+
 register_role(
     _AlgorithmComponent,
     Role(
@@ -343,6 +373,55 @@ register_role(
         ),
     ),
 )
+
+
+def _require_role(component: object, name: str, *, owner: str) -> object:
+    """Return ``component`` when it carries the role ``name``.
+
+    Raises
+    ------
+    ConfigurationError
+        If ``component`` does not carry that role.  ``owner`` names the position
+        family in the message, for example ``"a driven GenomeGA"``.
+    """
+    if not any(role.name == name for role in roles_of(type(component))):
+        raise ConfigurationError(
+            f"{type(component).__name__} cannot take the {name!r} position of "
+            f"{owner}: it does not carry that role"
+        )
+    return component
+
+
+def _driver_bounds(problem: Problem) -> BoundsService:
+    """Return the bounds service a driven algorithm varies against.
+
+    Resolves the problem's named ``BoundsService`` and ``DenseNumericView`` and
+    checks one bound per variable and the dense view contract.
+
+    Raises
+    ------
+    ValidationError
+        If the problem's search space offers no bounds service or no dense
+        numeric view; ``ServiceRegistry.require`` raises it.
+    ConfigurationError
+        If the bounds service does not report a ``(problem.dim,)`` pair, or the
+        dense numeric view does not provide ``get_view``.
+    """
+    services = problem.space.services
+    bounds = cast(BoundsService, services.require("BoundsService"))
+    dense = services.require("DenseNumericView")
+    lb, ub = (np.asarray(value) for value in bounds.bounds)
+    if lb.shape != (problem.dim,) or ub.shape != (problem.dim,):
+        raise ConfigurationError(
+            "the bounds service must report one lower bound and one upper bound "
+            f"for each of the {problem.dim} variables, and it reports "
+            f"{lb.shape} and {ub.shape}"
+        )
+    if not callable(getattr(dense, "get_view", None)):
+        raise ConfigurationError(
+            "the dense numeric view must provide a get_view(genomes) method"
+        )
+    return bounds
 
 
 def algorithm_context(state: StateView) -> ExecutionContext:

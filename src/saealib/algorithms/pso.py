@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 import numpy as np
 
 from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
+    _AlgorithmComponent,
+    _ColumnDeclarer,
+    _driver_bounds,
     algorithm_context,
 )
 from saealib.callback import PostAskEvent
 from saealib.comparators import Comparator
+from saealib.component.parameters import runtime_parameters
 from saealib.core.contracts import (
     ComponentContract,
     FeedbackBatch,
@@ -23,12 +27,15 @@ from saealib.core.contracts import (
     ServiceRequirement,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
-from saealib.exceptions import ConfigurationError
-from saealib.population import Population, PopulationAttribute
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.registry import register
 from saealib.space import BoundsService
+
+if TYPE_CHECKING:
+    from saealib.policies.feedback import FeedbackResult
 
 
 class _LeaderContext(Protocol):
@@ -45,6 +52,99 @@ class _LeaderContext(Protocol):
 
     @property
     def dim(self) -> int: ...
+
+
+def _particle_columns(problem: Problem) -> list[PopulationAttribute]:
+    """Return the four columns that hold one particle's state."""
+    return [
+        PopulationAttribute(
+            name="velocity", dtype=np.float64, shape=(problem.dim,), default=0.0
+        ),
+        PopulationAttribute(
+            name="pbest_x", dtype=np.float64, shape=(problem.dim,), default=np.nan
+        ),
+        PopulationAttribute(
+            name="pbest_f", dtype=np.float64, shape=(problem.n_obj,), default=np.nan
+        ),
+        PopulationAttribute(
+            name="pbest_cv", dtype=np.float64, shape=(), default=np.nan
+        ),
+    ]
+
+
+def _initialised_pbest(
+    x: np.ndarray,
+    f: np.ndarray,
+    cv: np.ndarray,
+    pbest_x: np.ndarray,
+    pbest_f: np.ndarray,
+    pbest_cv: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the personal bests with unevaluated particles taken from the swarm."""
+    uninit = np.isnan(pbest_f).any(axis=-1)
+    pbest_x = pbest_x.copy()
+    pbest_f = pbest_f.copy()
+    pbest_cv = pbest_cv.copy()
+    pbest_x[uninit] = x[uninit]
+    pbest_f[uninit] = f[uninit]
+    pbest_cv[uninit] = cv[uninit]
+    return pbest_x, pbest_f, pbest_cv
+
+
+def _moved_positions(
+    v: np.ndarray,
+    x: np.ndarray,
+    pbest_x: np.ndarray,
+    leader: np.ndarray,
+    r1: np.ndarray,
+    r2: np.ndarray,
+    *,
+    w: float,
+    c1: float,
+    c2: float,
+    v_max: float | None,
+    problem: Problem,
+    bounds: tuple[np.ndarray, np.ndarray],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the next velocities of the swarm and its repaired positions.
+
+    The velocity is clamped when ``v_max`` is set, and the clamped value is kept
+    even when the repair moves the position further.  Positions are repaired in
+    row order through the problem's constraint handler.
+    """
+    v_new = w * v + c1 * r1 * (pbest_x - x) + c2 * r2 * (leader - x)
+    if v_max is not None:
+        v_new = np.clip(v_new, -v_max, v_max)
+    x_new = x + v_new
+    lb, ub = bounds
+    handler = problem.handler
+    constraints = problem.constraints
+    for i in range(len(x_new)):
+        x_new[i] = handler.repair(x_new[i], constraints, lb, ub)
+    return v_new, x_new
+
+
+def _updated_pbest(
+    x_new: np.ndarray,
+    f_new: np.ndarray,
+    cv_new: np.ndarray,
+    pbest_x: np.ndarray,
+    pbest_f: np.ndarray,
+    pbest_cv: np.ndarray,
+    comparator: Comparator,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the personal bests after comparing each evaluated particle."""
+    for i in range(len(x_new)):
+        if np.any(np.isnan(f_new[i])):
+            continue
+        if (
+            np.any(np.isnan(pbest_f[i]))
+            or comparator.compare(f_new[i], cv_new[i], pbest_f[i], pbest_cv[i]) == -1
+        ):
+            pbest_x[i] = x_new[i]
+            pbest_f[i] = f_new[i]
+            pbest_cv[i] = cv_new[i]
+    return pbest_x, pbest_f, pbest_cv
 
 
 @register()
@@ -134,7 +234,7 @@ class PSO(AskTellAlgorithm):
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """
-        Return PSO-specific attributes required by the Population.
+        Return the PSO-specific columns required by the Population.
 
         Parameters
         ----------
@@ -146,22 +246,7 @@ class PSO(AskTellAlgorithm):
         list[PopulationAttribute]
             velocity, pbest_x, pbest_f, and pbest_cv attributes.
         """
-        dim = problem.dim
-        n_obj = problem.n_obj
-        return [
-            PopulationAttribute(
-                name="velocity", dtype=np.float64, shape=(dim,), default=0.0
-            ),
-            PopulationAttribute(
-                name="pbest_x", dtype=np.float64, shape=(dim,), default=np.nan
-            ),
-            PopulationAttribute(
-                name="pbest_f", dtype=np.float64, shape=(n_obj,), default=np.nan
-            ),
-            PopulationAttribute(
-                name="pbest_cv", dtype=np.float64, shape=(), default=np.nan
-            ),
-        ]
+        return _particle_columns(problem)
 
     @property
     def ask_notation(self) -> list[str]:
@@ -216,26 +301,29 @@ class PSO(AskTellAlgorithm):
 
         # Initialize pbest for particles that have not yet been evaluated.
         # pbest_f has shape (popsize, n_obj); NaN in any objective means uninitialised.
-        uninit = np.isnan(pbest_f).any(axis=-1)
-        pbest_x[uninit] = x[uninit]
-        pbest_f[uninit] = f[uninit]
-        pbest_cv[uninit] = cv[uninit]
+        pbest_x, pbest_f, pbest_cv = _initialised_pbest(
+            x, f, cv, pbest_x, pbest_f, pbest_cv
+        )
 
         leader = self._select_leader(ctx, pbest_x, pbest_f, pbest_cv)
 
         r1 = ctx.rng.uniform(0.0, 1.0, size=(popsize, ctx.dim))
         r2 = ctx.rng.uniform(0.0, 1.0, size=(popsize, ctx.dim))
 
-        v_new = self.w * v + self.c1 * r1 * (pbest_x - x) + self.c2 * r2 * (leader - x)
-
-        if self.v_max is not None:
-            v_new = np.clip(v_new, -self.v_max, self.v_max)
-
-        x_new = x + v_new
-        handler = ctx.problem.handler
-        constraints = ctx.problem.constraints
-        for i in range(len(x_new)):
-            x_new[i] = handler.repair(x_new[i], constraints, lb, ub)
+        v_new, x_new = _moved_positions(
+            v,
+            x,
+            pbest_x,
+            leader,
+            r1,
+            r2,
+            w=self.w,
+            c1=self.c1,
+            c2=self.c2,
+            v_max=self.v_max,
+            problem=ctx.problem,
+            bounds=(lb, ub),
+        )
 
         cand_pop = pop.empty_like(capacity=popsize)
         cand_pop.extend(
@@ -292,19 +380,10 @@ class PSO(AskTellAlgorithm):
         if has_id:
             id_new = offspring.get_array("id")
 
-        popsize = len(offspring)
         population = ctx.population
-        cmp = ctx.comparator
-        for i in range(popsize):
-            if np.any(np.isnan(f_new[i])):
-                continue
-            if (
-                np.any(np.isnan(pbest_f[i]))
-                or cmp.compare(f_new[i], cv_new[i], pbest_f[i], pbest_cv[i]) == -1
-            ):
-                pbest_x[i] = x_new[i]
-                pbest_f[i] = f_new[i]
-                pbest_cv[i] = cv_new[i]
+        pbest_x, pbest_f, pbest_cv = _updated_pbest(
+            x_new, f_new, cv_new, pbest_x, pbest_f, pbest_cv, ctx.comparator
+        )
 
         new_pop_data = {
             "x": x_new,
@@ -375,4 +454,187 @@ class PSO(AskTellAlgorithm):
             }
         )
         sorted_idx = ctx.comparator.sort_population(pbest_pop)
+        return pbest_x[sorted_idx[0]]
+
+    def _for_driver(self, *, problem: Problem) -> _PSOComponent:
+        """Return this swarm's settings as a driven-run algorithm component.
+
+        ``problem`` is the problem the component is prepared for.  The driven
+        swarm moves continuous positions of one objective against the problem's
+        named bounds service, and refuses any other problem here, before the
+        run evaluates anything.
+        """
+        if problem.n_obj != 1:
+            raise ConfigurationError(
+                "a driven PSO optimises one objective, and the problem has "
+                f"{problem.n_obj}"
+            )
+        if problem.integer_mask.any() or problem.categorical_mask.any():
+            raise ConfigurationError(
+                "a driven PSO moves continuous particle positions, and the "
+                "problem has integer or categorical variables"
+            )
+        return _PSOComponent(
+            bounds=_driver_bounds(problem),
+            w=self.w,
+            c1=self.c1,
+            c2=self.c2,
+            v_max=self.v_max,
+        )
+
+
+@runtime_parameters("w")
+class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
+    """The built-in particle swarm as a driven-run algorithm component.
+
+    Holds one configuration's coefficients and the bounds service of the
+    problem it was prepared for.  ``ask`` moves every particle from the
+    positions of the working population and ``tell`` writes the next particle
+    state in particle order, so the component updates from a proposal whose
+    rows all arrived.
+    """
+
+    _requires_full_population = True
+
+    def __init__(
+        self,
+        *,
+        bounds: BoundsService,
+        w: float,
+        c1: float,
+        c2: float,
+        v_max: float | None,
+    ) -> None:
+        self.bounds = bounds
+        self.w = w
+        self.c1 = c1
+        self.c2 = c2
+        self.v_max = v_max
+
+    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+        """Return the particle-state columns the driven collections carry."""
+        return _particle_columns(problem)
+
+    def ask(
+        self,
+        population: Population,
+        archive: Archive,
+        *,
+        n_offspring: int | None,
+        comparator: Comparator,
+    ) -> Population:
+        """Return one moved particle per row of the working population."""
+        del archive, n_offspring
+        popsize = len(population)
+        x = population.get_array("x").copy()
+        f = population.get_array("f").copy()
+        cv = population.get_array("cv").copy()
+        v = population.get_array("velocity").copy()
+        pbest_x = population.get_array("pbest_x").copy()
+        pbest_f = population.get_array("pbest_f").copy()
+        pbest_cv = population.get_array("pbest_cv").copy()
+
+        pbest_x, pbest_f, pbest_cv = _initialised_pbest(
+            x, f, cv, pbest_x, pbest_f, pbest_cv
+        )
+        leader = self._leader(population, pbest_x, pbest_f, pbest_cv, comparator)
+
+        r1 = self.rng.uniform(0.0, 1.0, size=(popsize, self.problem.dim))
+        r2 = self.rng.uniform(0.0, 1.0, size=(popsize, self.problem.dim))
+
+        v_new, x_new = _moved_positions(
+            v,
+            x,
+            pbest_x,
+            leader,
+            r1,
+            r2,
+            w=self.w,
+            c1=self.c1,
+            c2=self.c2,
+            v_max=self.v_max,
+            problem=self.problem,
+            bounds=self.bounds.bounds,
+        )
+
+        candidates = population.empty_like(capacity=popsize)
+        candidates.extend(
+            {
+                "x": x_new,
+                "f": np.full((popsize, self.problem.n_obj), np.nan),
+                "g": np.zeros((popsize, self.problem.n_constraints)),
+                "cv": np.zeros(popsize),
+                "velocity": v_new,
+                "pbest_x": pbest_x,
+                "pbest_f": pbest_f,
+                "pbest_cv": pbest_cv,
+            }
+        )
+        return candidates
+
+    def tell(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: FeedbackResult,
+        *,
+        comparator: Comparator,
+    ) -> None:
+        """Write the next particle state in particle order into the population."""
+        del feedback
+        ids = np.asarray(offspring.get_array("id"), dtype=np.int64)
+        if len(offspring) != len(population):
+            raise ValidationError(
+                "a driven particle swarm updates every particle, so a generation "
+                f"covers the {len(population)} particles of the swarm and the "
+                f"feedback covers {len(offspring)} rows"
+            )
+        if np.any(ids < 0) or np.unique(ids).size != ids.size:
+            raise ValidationError(
+                "a driven particle swarm restores the particle order from the "
+                "candidate ids, so the offspring ids must be assigned and unique"
+            )
+        particles = offspring.extract(np.argsort(ids))
+        pbest_x, pbest_f, pbest_cv = _updated_pbest(
+            particles.get_array("x"),
+            particles.get_array("f"),
+            particles.get_array("cv"),
+            particles.get_array("pbest_x").copy(),
+            particles.get_array("pbest_f").copy(),
+            particles.get_array("pbest_cv").copy(),
+            comparator,
+        )
+        particles.update_rows(
+            np.arange(len(particles)),
+            {"pbest_x": pbest_x, "pbest_f": pbest_f, "pbest_cv": pbest_cv},
+        )
+        population.clear()
+        population._extend_internal(particles, preserve_ids=True)
+
+    def _leader(
+        self,
+        population: Population,
+        pbest_x: np.ndarray,
+        pbest_f: np.ndarray,
+        pbest_cv: np.ndarray,
+        comparator: Comparator,
+    ) -> np.ndarray:
+        """Return the position of the best personal best of the swarm.
+
+        The ranking population carries the particle ids, so ranking one
+        generation's personal bests consumes no candidate ids.
+        """
+        popsize = len(pbest_x)
+        ranking = population.empty_like(capacity=popsize)
+        ranking._extend_internal(
+            {
+                "x": pbest_x,
+                "f": pbest_f,
+                "g": np.zeros((popsize, self.problem.n_constraints)),
+                "cv": pbest_cv,
+                "id": population.get_array("id"),
+            },
+            preserve_ids=True,
+        )
+        sorted_idx = comparator.sort_population(ranking)
         return pbest_x[sorted_idx[0]]

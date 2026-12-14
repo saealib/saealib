@@ -13,6 +13,7 @@ from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
     _AlgorithmComponent,
+    _driver_bounds,
     algorithm_context,
     algorithm_state,
 )
@@ -1019,38 +1020,6 @@ class GA(AskTellAlgorithm):
             duplicate_elimination=self.duplicate_elimination,
             variation_execution=self.variation_execution,
         )
-
-
-def _driver_bounds(problem: Problem) -> BoundsService:
-    """Return the bounds service a driven GA varies against for ``problem``.
-
-    Resolves the problem's named ``BoundsService`` and ``DenseNumericView`` and
-    checks one bound per variable and the dense view contract.
-
-    Raises
-    ------
-    ValidationError
-        If the problem's search space offers no bounds service or no dense
-        numeric view; ``ServiceRegistry.require`` raises it.
-    ConfigurationError
-        If the bounds service does not report a ``(problem.dim,)`` pair, or the
-        dense numeric view does not provide ``get_view``.
-    """
-    services = problem.space.services
-    bounds = cast(BoundsService, services.require("BoundsService"))
-    dense = services.require("DenseNumericView")
-    lb, ub = (np.asarray(value) for value in bounds.bounds)
-    if lb.shape != (problem.dim,) or ub.shape != (problem.dim,):
-        raise ConfigurationError(
-            "the bounds service must report one lower bound and one upper bound "
-            f"for each of the {problem.dim} variables, and it reports "
-            f"{lb.shape} and {ub.shape}"
-        )
-    if not callable(getattr(dense, "get_view", None)):
-        raise ConfigurationError(
-            "the dense numeric view must provide a get_view(genomes) method"
-        )
-    return bounds
 
 
 class _GAComponent(_AlgorithmComponent):

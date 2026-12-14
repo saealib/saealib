@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numbers
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -39,6 +40,7 @@ from saealib.execution.evaluator import (
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.population.genome import DenseVectorBatch
 from saealib.registry import register
+from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from saealib.population import Population
@@ -224,6 +226,51 @@ def select_ratio(scores: np.ndarray, ratio: float) -> np.ndarray:
     return select_top_k(scores, n)
 
 
+def _validate_ratio(value: Any) -> float:
+    """Return ``value`` as a finite real ratio in ``[0, 1]``."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValidationError("ratio must be a finite real number in [0, 1]")
+    ratio = float(value)
+    if not np.isfinite(ratio) or ratio < 0.0 or ratio > 1.0:
+        raise ValidationError("ratio must be finite and in [0, 1]")
+    return ratio
+
+
+class _RatioEvaluationComponent(_EvaluationPlannerComponent):
+    """Evaluate the stable prefix selected by a ratio on a driven run."""
+
+    def __init__(self, ratio: float, sanitize_nonfinite: bool = False) -> None:
+        self.ratio = _validate_ratio(ratio)
+        self.sanitize_nonfinite = bool(sanitize_nonfinite)
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+        *,
+        ratio: float | None = None,
+        limit: int | None = None,
+    ) -> LedgerEvaluationPlan:
+        """Return the ratio-selected prefix of the proposal's candidates."""
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        if not len(ids):
+            return LedgerEvaluationPlan()
+        scores = _scores(
+            acquisition,
+            len(ids),
+            sanitize_nonfinite=self.sanitize_nonfinite,
+        )
+        effective = self.ratio if ratio is None else _validate_ratio(ratio)
+        indices = select_ratio(scores, effective)
+        if limit is not None:
+            indices = indices[:limit]
+        return LedgerEvaluationPlan.of(ids[indices])
+
+
+class _StrategyRatioPlanner(_RatioEvaluationComponent):
+    """Ratio planner a driven individual-based strategy builds by default."""
+
+
 class _RequestPlanner(EvaluationPlanner):
     def contract(self) -> ComponentContract:
         """Return the request-planner contract declaring allocator state use."""
@@ -344,6 +391,11 @@ class RatioEvaluation(_RequestPlanner):
         )
         indices = select_ratio(scores, self.ratio)
         return EvaluationPlan((self._request(candidates, indices, ctx),))
+
+    def _for_driver(self) -> _RatioEvaluationComponent:
+        """Return this planner as a driven-run planner component."""
+        _require_own_for_driver(self)
+        return _RatioEvaluationComponent(self.ratio, self.sanitize_nonfinite)
 
 
 @register()

@@ -10,6 +10,7 @@ from typing import Any, cast
 
 from saealib.defaults.keys import INITIAL_ARCHIVE_SIZE, MAX_EVALUATIONS, POPULATION_SIZE
 from saealib.defaults.model import DefaultResolution, ResolvedDefault
+from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 
 BINDING_SLOTS = (
@@ -307,6 +308,37 @@ def _resolve_defaults(optimizer: object, comparator: object) -> DefaultResolutio
                 f"Two hundred evaluations per dimension: 200 * {dim} = {evaluations}.",
             ),
         },
+    )
+
+
+def _feature_encoder_default_diagnostic(
+    space: object,
+    encoder: object,
+    *,
+    source: str,
+    reason: str,
+    path: ContractPath,
+) -> Diagnostic:
+    """Return the diagnostic of a framework-default FeatureEncoder choice."""
+    space_kind = getattr(getattr(space, "representation", None), "kind", "")
+    if space_kind == "vector":
+        message = (
+            "FeatureEncoder selected identity encoding from framework "
+            f"default. Source: {source}. Reason: {reason}"
+        )
+        severity = Severity.INFO
+    else:
+        message = (
+            "A default encoder was selected. Encoding affects what the "
+            "surrogate learns; an explicit choice is recommended. "
+            f"Selected {type(encoder).__name__} from {source}: {reason}"
+        )
+        severity = Severity.WARNING
+    return Diagnostic(
+        severity=severity,
+        code="feature_encoder_default_selected",
+        message=message,
+        path=path,
     )
 
 

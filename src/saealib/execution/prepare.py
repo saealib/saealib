@@ -34,6 +34,7 @@ from saealib.exceptions import ValidationError
 from saealib.execution.bindings import (
     BINDING_SLOTS,
     _ComponentResolution,
+    _feature_encoder_default_diagnostic,
     _resolve_feature_encoder,
 )
 from saealib.pipeline import Branch, Loop, Pipeline, PipelineEntry, Repeat, Stage
@@ -298,30 +299,12 @@ def _prepare_plan(
     )
     if consumes_feature_encoder and feature_encoder_origin is not None:
         if feature_encoder_origin.source == "framework default":
-            space_kind = getattr(
-                getattr(compile_context.space, "representation", None), "kind", ""
-            )
-            if space_kind == "vector":
-                message = (
-                    "FeatureEncoder selected identity encoding from framework "
-                    f"default. Source: {feature_encoder_origin.source}. "
-                    f"Reason: {feature_encoder_origin.reason}"
-                )
-                severity = Severity.INFO
-            else:
-                message = (
-                    "A default encoder was selected. Encoding affects what the "
-                    "surrogate learns; an explicit choice is recommended. "
-                    f"Selected {type(feature_encoder).__name__} from "
-                    f"{feature_encoder_origin.source}: "
-                    f"{feature_encoder_origin.reason}"
-                )
-                severity = Severity.WARNING
             diagnostics.append(
-                Diagnostic(
-                    severity=severity,
-                    code="feature_encoder_default_selected",
-                    message=message,
+                _feature_encoder_default_diagnostic(
+                    compile_context.space,
+                    feature_encoder,
+                    source=feature_encoder_origin.source,
+                    reason=feature_encoder_origin.reason,
                     path=ContractPath(components=("optimizer", "feature_encoder")),
                 )
             )

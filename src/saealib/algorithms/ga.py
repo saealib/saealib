@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
 from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
+    _AlgorithmComponent,
     algorithm_context,
     algorithm_state,
 )
@@ -23,7 +25,12 @@ from saealib.core.contracts import (
     ProposalBatch,
     ProposalRelations,
 )
-from saealib.core.state import POPULATIONS_MAIN, ExecutionContext, StatePatch, StateView
+from saealib.core.state import (
+    POPULATIONS_MAIN,
+    ExecutionContext,
+    StatePatch,
+    StateView,
+)
 from saealib.exceptions import ConfigurationError
 from saealib.operators.crossover import (
     Crossover,
@@ -36,13 +43,14 @@ from saealib.operators.mutation import (
     MutationCategorical,
     MutationIntegerUniform,
 )
-from saealib.population import Population
+from saealib.population import Archive, Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.registry import register
 from saealib.space import BoundsService
 
 if TYPE_CHECKING:
+    from saealib.comparators import Comparator
     from saealib.operators.selection import ParentSelection, SurvivorSelection
 
 
@@ -136,7 +144,7 @@ def _route_crossover(
     parent: np.ndarray,
     lb: np.ndarray,
     ub: np.ndarray,
-    rng: np.random.Generator,
+    rng: np.random.Generator | None,
     problem: Problem,
     cont_op: Crossover,
     int_op: Crossover,
@@ -172,7 +180,7 @@ def _route_mutation(
     p: np.ndarray,
     lb: np.ndarray,
     ub: np.ndarray,
-    rng: np.random.Generator,
+    rng: np.random.Generator | None,
     problem: Problem,
     cont_op: Mutation,
     int_op: Mutation,
@@ -196,6 +204,395 @@ def _route_mutation(
         )
 
     return result
+
+
+def _require_typed_crossover(
+    crossover: Crossover,
+    integer_crossover: Crossover,
+    categorical_crossover: Crossover,
+) -> None:
+    """Refuse typed crossovers that cannot route the configured parent groups."""
+    for _name, _op in (
+        ("integer_crossover", integer_crossover),
+        ("categorical_crossover", categorical_crossover),
+    ):
+        if _op.n_children != crossover.n_children:
+            raise ConfigurationError(
+                f"{_name}.n_children={_op.n_children} must equal "
+                f"crossover.n_children={crossover.n_children} "
+                "for mixed-variable routing"
+            )
+        if _op.n_parents != crossover.n_parents:
+            raise ConfigurationError(
+                f"{_name}.n_parents={_op.n_parents} must equal "
+                f"crossover.n_parents={crossover.n_parents} "
+                "for mixed-variable routing"
+            )
+
+
+def _applied_crossover(
+    crossover: Crossover,
+    cand: np.ndarray,
+    parents: np.ndarray,
+    rng: np.random.Generator | None,
+    context: Any,
+    *,
+    batch: bool,
+) -> np.ndarray:
+    """Apply the crossover post hooks when a context is present."""
+    if context is None:
+        return cand
+    assert rng is not None
+    if batch:
+        return crossover.post_crossover_batch(cand, parents, rng, context)
+    return crossover.post_crossover(cand, parents, rng, context)
+
+
+def _applied_mutation(
+    mutation: Mutation,
+    cand: np.ndarray,
+    bounds: tuple[np.ndarray, np.ndarray],
+    rng: np.random.Generator | None,
+    context: Any,
+    *,
+    batch: bool,
+) -> np.ndarray:
+    """Apply the mutation post hooks when a context is present."""
+    if context is None:
+        return cand
+    assert rng is not None
+    if batch:
+        return mutation.post_mutation_batch(cand, bounds, rng, context)
+    return mutation.post_mutation(cand, bounds, rng, context)
+
+
+def _crossover_pairs(
+    problem: Problem,
+    parents_batch: np.ndarray,
+    bounds: tuple[np.ndarray, np.ndarray],
+    *,
+    mixed: bool,
+    variation_execution: (
+        Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
+    ),
+    crossover: Callable[[], Crossover],
+    integer_crossover: Callable[[], Crossover],
+    categorical_crossover: Callable[[], Crossover],
+    gate_rng: Callable[[], np.random.Generator],
+    operator_rng: Callable[[], np.random.Generator | None],
+    context: Any,
+) -> np.ndarray:
+    """Return post-crossover offspring for a batch of parent groups.
+
+    The pair gate draws from ``gate_rng``; the operators and their post hooks
+    draw from the generator returned by ``operator_rng()`` or from the operator's
+    bound stream if it returns ``None``.  Mixed problems in batch mode do not
+    reproduce the per-pair random-number sequence.
+    """
+    n_pair = parents_batch.shape[0]
+    lb, ub = bounds
+    n_children = crossover().n_children
+    dim = problem.dim
+    mode = _resolve_variation_execution(variation_execution, "crossover")
+    use_batch = (not mixed) and (mode == "batch")
+
+    if use_batch:
+        gate = gate_rng().random(n_pair) < crossover().prob
+        if gate.any():
+            batch_offspring = crossover().crossover_batch(
+                parents_batch[gate], (lb, ub), rng=operator_rng()
+            )
+        else:
+            batch_offspring = np.empty((0, n_children, dim))
+        cand = parents_batch[:, :n_children].copy()
+        cand[gate] = batch_offspring
+        cand = _applied_crossover(
+            crossover(), cand, parents_batch, operator_rng(), context, batch=True
+        )
+        return cand.reshape(n_pair * n_children, dim)
+
+    if mixed and mode == "batch":
+        gate = gate_rng().random(n_pair) < crossover().prob
+        cand = parents_batch[:, :n_children].copy()
+        if gate.any():
+            gated_parents = parents_batch[gate]
+            gated_offspring = np.empty((int(gate.sum()), n_children, dim))
+            c_mask = problem.continuous_mask
+            i_mask = problem.integer_mask
+            cat_mask = problem.categorical_mask
+            if c_mask.any():
+                gated_offspring[:, :, c_mask] = crossover().crossover_batch(
+                    gated_parents[:, :, c_mask],
+                    (lb[c_mask], ub[c_mask]),
+                    rng=operator_rng(),
+                )
+            if i_mask.any():
+                gated_offspring[:, :, i_mask] = integer_crossover().crossover_batch(
+                    gated_parents[:, :, i_mask],
+                    (lb[i_mask], ub[i_mask]),
+                    rng=operator_rng(),
+                )
+            if cat_mask.any():
+                gated_offspring[:, :, cat_mask] = (
+                    categorical_crossover().crossover_batch(
+                        gated_parents[:, :, cat_mask],
+                        (lb[cat_mask], ub[cat_mask]),
+                        rng=operator_rng(),
+                    )
+                )
+            cand[gate] = gated_offspring
+        cand = _applied_crossover(
+            crossover(), cand, parents_batch, operator_rng(), context, batch=True
+        )
+        return cand.reshape(n_pair * n_children, dim)
+
+    cand = np.empty((n_pair * n_children, dim))
+    for i in range(n_pair):
+        parent = parents_batch[i]
+        if gate_rng().random() < crossover().prob:
+            c = _route_crossover(
+                parent,
+                lb,
+                ub,
+                operator_rng(),
+                problem,
+                crossover(),
+                integer_crossover(),
+                categorical_crossover(),
+            )
+        else:
+            c = parent[:n_children].copy()
+        cand[i * n_children : (i + 1) * n_children] = _applied_crossover(
+            crossover(), c, parent, operator_rng(), context, batch=False
+        )
+    return cand
+
+
+def _mutate_candidates(
+    problem: Problem,
+    cand: np.ndarray,
+    bounds: tuple[np.ndarray, np.ndarray],
+    *,
+    mixed: bool,
+    variation_execution: (
+        Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
+    ),
+    mutation: Callable[[], Mutation],
+    integer_mutation: Callable[[], Mutation],
+    categorical_mutation: Callable[[], Mutation],
+    operator_rng: Callable[[], np.random.Generator | None],
+    context: Any,
+) -> np.ndarray:
+    """Return post-mutation offspring for a batch of candidates.
+
+    The mutations and their post hooks draw from ``operator_rng``, or from the
+    generator bound to each operator's bound stream if it returns ``None``.
+    """
+    lb, ub = bounds
+    mode = _resolve_variation_execution(variation_execution, "mutation")
+    use_batch = (not mixed) and (mode == "batch")
+
+    if use_batch:
+        cand = mutation().mutate_batch(cand, (lb, ub), rng=operator_rng())
+        return _applied_mutation(
+            mutation(), cand, (lb, ub), operator_rng(), context, batch=True
+        )
+
+    if mixed and mode == "batch":
+        result = cand.copy()
+        c_mask = problem.continuous_mask
+        i_mask = problem.integer_mask
+        cat_mask = problem.categorical_mask
+        if c_mask.any():
+            result[:, c_mask] = mutation().mutate_batch(
+                cand[:, c_mask], (lb[c_mask], ub[c_mask]), rng=operator_rng()
+            )
+        if i_mask.any():
+            result[:, i_mask] = integer_mutation().mutate_batch(
+                cand[:, i_mask], (lb[i_mask], ub[i_mask]), rng=operator_rng()
+            )
+        if cat_mask.any():
+            result[:, cat_mask] = categorical_mutation().mutate_batch(
+                cand[:, cat_mask], (lb[cat_mask], ub[cat_mask]), rng=operator_rng()
+            )
+        return _applied_mutation(
+            mutation(), result, (lb, ub), operator_rng(), context, batch=True
+        )
+
+    for i in range(len(cand)):
+        cand[i] = _route_mutation(
+            cand[i],
+            lb,
+            ub,
+            operator_rng(),
+            problem,
+            mutation(),
+            integer_mutation(),
+            categorical_mutation(),
+        )
+        cand[i] = _applied_mutation(
+            mutation(), cand[i], (lb, ub), operator_rng(), context, batch=False
+        )
+
+    return cand
+
+
+def _repair(
+    problem: Problem,
+    cand: np.ndarray,
+    bounds: tuple[np.ndarray, np.ndarray],
+    handler: Any,
+    constraints: Any,
+) -> np.ndarray:
+    """Repair ``cand`` row by row through ``handler``, then through the problem."""
+    lb, ub = bounds
+    for i in range(len(cand)):
+        cand[i] = handler.repair(cand[i], constraints, lb, ub)
+    return problem.repair(cand)
+
+
+def _variation(
+    parents: np.ndarray,
+    *,
+    crossover: Callable[[np.ndarray], np.ndarray],
+    mutation: Callable[[np.ndarray], np.ndarray],
+    repair: Callable[[np.ndarray], np.ndarray],
+    emit: Callable[
+        [type[PostCrossoverEvent] | type[PostMutationEvent], np.ndarray], None
+    ]
+    | None = None,
+) -> np.ndarray:
+    """Return crossover, repair, mutation and repair; events only with ``emit``."""
+    cand = repair(crossover(parents))
+    if emit is not None:
+        emit(PostCrossoverEvent, cand)
+    cand = repair(mutation(cand))
+    if emit is not None:
+        emit(PostMutationEvent, cand)
+    return cand
+
+
+def _regenerate_duplicates(
+    candidates: np.ndarray,
+    target: int,
+    parents: np.ndarray,
+    elimination: DuplicateElimination,
+    regenerate: Callable[[int], np.ndarray],
+) -> None:
+    """Replace the duplicate rows of ``candidates[:target]``."""
+    for _ in range(elimination.max_retries):
+        duplicate = elimination.find_duplicates(candidates[:target], parents)
+        if not duplicate.any():
+            break
+        indices = np.where(duplicate)[0]
+        candidates[indices] = regenerate(len(indices))[: len(indices)]
+
+
+def _offspring_genomes(
+    problem: Problem,
+    bounds: tuple[np.ndarray, np.ndarray],
+    population: Population,
+    comparator: Comparator,
+    *,
+    target: int,
+    variation_execution: (
+        Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
+    ),
+    crossover: Crossover,
+    mutation: Mutation,
+    parent_selection: ParentSelection,
+    integer_crossover: Crossover,
+    integer_mutation: Mutation,
+    categorical_crossover: Crossover,
+    categorical_mutation: Mutation,
+    duplicate_elimination: DuplicateElimination | None,
+    gate_rng: np.random.Generator,
+) -> np.ndarray:
+    """Return the driven offspring genomes, before truncation."""
+    pop = population.get_array("x")
+    popsize = len(pop)
+    mixed = bool(problem.integer_mask.any() or problem.categorical_mask.any())
+    if mixed:
+        _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
+    handler = problem.handler
+    constraints = problem.constraints
+
+    def generate(count: int) -> np.ndarray:
+        n_pair = math.ceil(count / crossover.n_children)
+        indices = (
+            parent_selection.select(
+                population,
+                n_pair=n_pair,
+                n_parents=crossover.n_parents,
+                rng=None,
+                comparator=comparator,
+            )
+            % popsize
+        )
+        return _variation(
+            pop[indices],
+            crossover=lambda parents: _crossover_pairs(
+                problem,
+                parents,
+                bounds,
+                mixed=mixed,
+                variation_execution=variation_execution,
+                crossover=lambda: crossover,
+                integer_crossover=lambda: integer_crossover,
+                categorical_crossover=lambda: categorical_crossover,
+                gate_rng=lambda: gate_rng,
+                operator_rng=lambda: None,
+                context=None,
+            ),
+            mutation=lambda cand: _mutate_candidates(
+                problem,
+                cand,
+                bounds,
+                mixed=mixed,
+                variation_execution=variation_execution,
+                mutation=lambda: mutation,
+                integer_mutation=lambda: integer_mutation,
+                categorical_mutation=lambda: categorical_mutation,
+                operator_rng=lambda: None,
+                context=None,
+            ),
+            repair=lambda cand: _repair(problem, cand, bounds, handler, constraints),
+        )
+
+    cand = generate(target)
+    if duplicate_elimination is not None:
+        pop_x = population.get_array("x")
+        _regenerate_duplicates(cand, target, pop_x, duplicate_elimination, generate)
+
+    return cand
+
+
+def _select_survivors(
+    population: Population,
+    offspring: Population,
+    survivor_selection: SurvivorSelection,
+    *,
+    rng: np.random.Generator | None,
+    comparator: Comparator,
+) -> None:
+    """Write the (mu+lambda) survivors of ``population`` and ``offspring``."""
+    popsize = len(population)
+    pool = _canonical_merge_pool(population, offspring, popsize + len(offspring))
+    if pool is None:
+        pool = population.empty_like(capacity=popsize + len(offspring))
+    pool._extend_internal(population, preserve_ids=True)
+    pool._extend_internal(offspring, preserve_ids=True)
+
+    survivor_idx = survivor_selection.select(
+        pool,
+        popsize,
+        rng=rng,
+        comparator=comparator,
+    )
+
+    if not population._replace_from_population(pool, survivor_idx, preserve_ids=True):
+        population.clear()
+        population._extend_internal(pool.extract(survivor_idx), preserve_ids=True)
 
 
 @register()
@@ -333,22 +730,9 @@ class GA(AskTellAlgorithm):
             else MutationCategorical(prob_var=_pv)
         )
 
-        for _name, _op in [
-            ("integer_crossover", self.integer_crossover),
-            ("categorical_crossover", self.categorical_crossover),
-        ]:
-            if _op.n_children != self.crossover.n_children:
-                raise ConfigurationError(
-                    f"{_name}.n_children={_op.n_children} must equal "
-                    f"crossover.n_children={self.crossover.n_children} "
-                    "for mixed-variable routing"
-                )
-            if _op.n_parents != self.crossover.n_parents:
-                raise ConfigurationError(
-                    f"{_name}.n_parents={_op.n_parents} must equal "
-                    f"crossover.n_parents={self.crossover.n_parents} "
-                    "for mixed-variable routing"
-                )
+        _require_typed_crossover(
+            self.crossover, self.integer_crossover, self.categorical_crossover
+        )
 
     def contract(self) -> ComponentContract:
         """Return the genetic-algorithm contract."""
@@ -424,22 +808,9 @@ class GA(AskTellAlgorithm):
         # Re-validate per-type crossover consistency here because operators may be
         # replaced or mutated after __init__, bypassing constructor checks.
         if ctx.problem.integer_mask.any() or ctx.problem.categorical_mask.any():
-            for _name, _op in [
-                ("integer_crossover", self.integer_crossover),
-                ("categorical_crossover", self.categorical_crossover),
-            ]:
-                if _op.n_children != self.crossover.n_children:
-                    raise ConfigurationError(
-                        f"{_name}.n_children={_op.n_children} must equal "
-                        f"crossover.n_children={self.crossover.n_children} "
-                        "for mixed-variable routing"
-                    )
-                if _op.n_parents != self.crossover.n_parents:
-                    raise ConfigurationError(
-                        f"{_name}.n_parents={_op.n_parents} must equal "
-                        f"crossover.n_parents={self.crossover.n_parents} "
-                        "for mixed-variable routing"
-                    )
+            _require_typed_crossover(
+                self.crossover, self.integer_crossover, self.categorical_crossover
+            )
 
         mixed = bool(
             ctx.problem.integer_mask.any() or ctx.problem.categorical_mask.any()
@@ -466,26 +837,30 @@ class GA(AskTellAlgorithm):
         constraints = ctx.problem.constraints
 
         parents_batch = pop[parent_idx_m]
-        cand = self._crossover_pairs(ctx, parents_batch, lb, ub, mixed)
-        cand = self._repair_batch(ctx, cand, handler, constraints, lb, ub)
-        state.dispatch(PostCrossoverEvent(ctx=ctx, candidates=cand))
-
-        cand = self._mutate_candidates(ctx, cand, lb, ub, mixed)
-        cand = self._repair_batch(ctx, cand, handler, constraints, lb, ub)
-        state.dispatch(PostMutationEvent(ctx=ctx, candidates=cand))
+        cand = _variation(
+            parents_batch,
+            crossover=lambda parents: self._crossover_pairs(
+                ctx, parents, lb, ub, mixed
+            ),
+            mutation=lambda cand: self._mutate_candidates(ctx, cand, lb, ub, mixed),
+            repair=lambda cand: self._repair_batch(
+                ctx, cand, handler, constraints, lb, ub
+            ),
+            emit=lambda kind, rows: state.dispatch(kind(ctx=ctx, candidates=rows)),
+        )
 
         if self.duplicate_elimination is not None:
             pop_x = ctx.population.get_array("x")
             de = self.duplicate_elimination
-            for _ in range(de.max_retries):
-                dup = de.find_duplicates(cand[:target], pop_x)
-                if not dup.any():
-                    break
-                dup_idx = np.where(dup)[0]
-                repl = self._make_offspring(
-                    ctx, len(dup_idx), pop, popsize, lb, ub, handler, constraints
-                )
-                cand[dup_idx] = repl[: len(dup_idx)]
+            _regenerate_duplicates(
+                cand,
+                target,
+                pop_x,
+                de,
+                lambda count: self._make_offspring(
+                    ctx, count, pop, popsize, lb, ub, handler, constraints
+                ),
+            )
 
         state.dispatch(PostAskEvent(ctx=ctx, candidates=cand))
 
@@ -506,108 +881,20 @@ class GA(AskTellAlgorithm):
         ub: np.ndarray,
         mixed: bool,
     ) -> np.ndarray:
-        """Generate post-crossover offspring for a batch of parent groups.
-
-        Batch mode operates on all dimensions together for continuous-only
-        problems and by variable-type column masks for mixed problems.
-        Sequential mode runs the per-pair loop. Mixed problems in batch mode
-        do not reproduce historical sequential random-number sequences.
-
-        Parameters
-        ----------
-        ctx : ExecutionContext
-            Current optimization context.
-        parents_batch : np.ndarray
-            Batch of parent groups. shape = (n_pair, n_parents, dim)
-        lb : np.ndarray
-            Lower bounds.
-        ub : np.ndarray
-            Upper bounds.
-        mixed : bool
-            Whether the problem has any integer or categorical dimensions.
-
-        Returns
-        -------
-        np.ndarray
-            Offspring. shape = (n_pair * n_children, dim)
-        """
-        n_pair = parents_batch.shape[0]
-        n_children = self.crossover.n_children
-        dim = ctx.dim
-        mode = _resolve_variation_execution(self.variation_execution, "crossover")
-        use_batch = (not mixed) and (mode == "batch")
-
-        if use_batch:
-            gate = ctx.rng.random(n_pair) < self.crossover.prob
-            if gate.any():
-                batch_offspring = self.crossover.crossover_batch(
-                    parents_batch[gate], (lb, ub), rng=ctx.rng
-                )
-            else:
-                batch_offspring = np.empty((0, n_children, dim))
-            cand = parents_batch[:, :n_children].copy()
-            cand[gate] = batch_offspring
-            cand = self.crossover.post_crossover_batch(
-                cand, parents_batch, ctx.rng, ctx
-            )
-            return cand.reshape(n_pair * n_children, dim)
-
-        if mixed and mode == "batch":
-            gate = ctx.rng.random(n_pair) < self.crossover.prob
-            cand = parents_batch[:, :n_children].copy()
-            if gate.any():
-                gated_parents = parents_batch[gate]
-                gated_offspring = np.empty((int(gate.sum()), n_children, dim))
-                c_mask = ctx.problem.continuous_mask
-                i_mask = ctx.problem.integer_mask
-                cat_mask = ctx.problem.categorical_mask
-                if c_mask.any():
-                    gated_offspring[:, :, c_mask] = self.crossover.crossover_batch(
-                        gated_parents[:, :, c_mask],
-                        (lb[c_mask], ub[c_mask]),
-                        rng=ctx.rng,
-                    )
-                if i_mask.any():
-                    gated_offspring[:, :, i_mask] = (
-                        self.integer_crossover.crossover_batch(
-                            gated_parents[:, :, i_mask],
-                            (lb[i_mask], ub[i_mask]),
-                            rng=ctx.rng,
-                        )
-                    )
-                if cat_mask.any():
-                    gated_offspring[:, :, cat_mask] = (
-                        self.categorical_crossover.crossover_batch(
-                            gated_parents[:, :, cat_mask],
-                            (lb[cat_mask], ub[cat_mask]),
-                            rng=ctx.rng,
-                        )
-                    )
-                cand[gate] = gated_offspring
-            cand = self.crossover.post_crossover_batch(
-                cand, parents_batch, ctx.rng, ctx
-            )
-            return cand.reshape(n_pair * n_children, dim)
-
-        cand = np.empty((n_pair * n_children, dim))
-        for i in range(n_pair):
-            parent = parents_batch[i]
-            if ctx.rng.random() < self.crossover.prob:
-                c = _route_crossover(
-                    parent,
-                    lb,
-                    ub,
-                    ctx.rng,
-                    ctx.problem,
-                    self.crossover,
-                    self.integer_crossover,
-                    self.categorical_crossover,
-                )
-            else:
-                c = parent[:n_children].copy()
-            c = self.crossover.post_crossover(c, parent, ctx.rng, ctx)
-            cand[i * n_children : (i + 1) * n_children] = c
-        return cand
+        """Return post-crossover offspring for a batch of parent groups."""
+        return _crossover_pairs(
+            ctx.problem,
+            parents_batch,
+            (lb, ub),
+            mixed=mixed,
+            variation_execution=self.variation_execution,
+            crossover=lambda: self.crossover,
+            integer_crossover=lambda: self.integer_crossover,
+            categorical_crossover=lambda: self.categorical_crossover,
+            gate_rng=lambda: ctx.rng,
+            operator_rng=lambda: ctx.rng,
+            context=ctx,
+        )
 
     def _mutate_candidates(
         self,
@@ -617,91 +904,31 @@ class GA(AskTellAlgorithm):
         ub: np.ndarray,
         mixed: bool,
     ) -> np.ndarray:
-        """Generate post-mutation offspring for a batch of candidates.
-
-        Batch mode operates on all dimensions together for continuous-only
-        problems and by variable-type column masks for mixed problems.
-        Sequential mode runs the per-individual loop. Each type's batch
-        mutation gates independently. Mixed problems in batch mode do not
-        reproduce historical sequential random-number sequences.
-
-        Parameters
-        ----------
-        ctx : ExecutionContext
-            Current optimization context.
-        cand : np.ndarray
-            Candidates to mutate. shape = (n, dim)
-        lb : np.ndarray
-            Lower bounds.
-        ub : np.ndarray
-            Upper bounds.
-        mixed : bool
-            Whether the problem has any integer or categorical dimensions.
-
-        Returns
-        -------
-        np.ndarray
-            Mutated candidates. shape = (n, dim)
-        """
-        mode = _resolve_variation_execution(self.variation_execution, "mutation")
-        use_batch = (not mixed) and (mode == "batch")
-
-        if use_batch:
-            cand = self.mutation.mutate_batch(cand, (lb, ub), rng=ctx.rng)
-            return self.mutation.post_mutation_batch(cand, (lb, ub), ctx.rng, ctx)
-
-        if mixed and mode == "batch":
-            result = cand.copy()
-            c_mask = ctx.problem.continuous_mask
-            i_mask = ctx.problem.integer_mask
-            cat_mask = ctx.problem.categorical_mask
-            if c_mask.any():
-                result[:, c_mask] = self.mutation.mutate_batch(
-                    cand[:, c_mask], (lb[c_mask], ub[c_mask]), rng=ctx.rng
-                )
-            if i_mask.any():
-                result[:, i_mask] = self.integer_mutation.mutate_batch(
-                    cand[:, i_mask], (lb[i_mask], ub[i_mask]), rng=ctx.rng
-                )
-            if cat_mask.any():
-                result[:, cat_mask] = self.categorical_mutation.mutate_batch(
-                    cand[:, cat_mask], (lb[cat_mask], ub[cat_mask]), rng=ctx.rng
-                )
-            return self.mutation.post_mutation_batch(result, (lb, ub), ctx.rng, ctx)
-
-        for i in range(len(cand)):
-            cand[i] = _route_mutation(
-                cand[i],
-                lb,
-                ub,
-                ctx.rng,
-                ctx.problem,
-                self.mutation,
-                self.integer_mutation,
-                self.categorical_mutation,
-            )
-            cand[i] = self.mutation.post_mutation(cand[i], (lb, ub), ctx.rng, ctx)
-
-        return cand
+        """Return post-mutation offspring for a batch of candidates."""
+        return _mutate_candidates(
+            ctx.problem,
+            cand,
+            (lb, ub),
+            mixed=mixed,
+            variation_execution=self.variation_execution,
+            mutation=lambda: self.mutation,
+            integer_mutation=lambda: self.integer_mutation,
+            categorical_mutation=lambda: self.categorical_mutation,
+            operator_rng=lambda: ctx.rng,
+            context=ctx,
+        )
 
     def _repair_batch(
         self,
         ctx: ExecutionContext,
         cand: np.ndarray,
-        handler,
-        constraints,
+        handler: Any,
+        constraints: Any,
         lb: np.ndarray,
         ub: np.ndarray,
     ) -> np.ndarray:
-        """Repair *cand* via the constraint handler (row-wise), then the problem.
-
-        ``handler.repair`` stays row-by-row (mirrors how ``PSO`` already
-        leaves it), while ``ctx.problem.repair`` is called once for the
-        whole batch since it already accepts ``(n, dim)`` arrays.
-        """
-        for i in range(len(cand)):
-            cand[i] = handler.repair(cand[i], constraints, lb, ub)
-        return ctx.problem.repair(cand)
+        """Repair ``cand`` through ``handler``, then through the problem."""
+        return _repair(ctx.problem, cand, (lb, ub), handler, constraints)
 
     def _make_offspring(
         self,
@@ -711,14 +938,10 @@ class GA(AskTellAlgorithm):
         popsize: int,
         lb: np.ndarray,
         ub: np.ndarray,
-        handler,
-        constraints,
+        handler: Any,
+        constraints: Any,
     ) -> np.ndarray:
-        """Generate *n_target* offspring without dispatching events.
-
-        Used exclusively by the duplicate-elimination retry loop in
-        :meth:`ask` to silently replace duplicate candidates.
-        """
+        """Generate ``n_target`` offspring without dispatching events."""
         mixed = bool(
             ctx.problem.integer_mask.any() or ctx.problem.categorical_mask.any()
         )
@@ -734,12 +957,16 @@ class GA(AskTellAlgorithm):
             )
             % popsize
         )
-        parents_batch = pop[parent_idx]
-        batch = self._crossover_pairs(ctx, parents_batch, lb, ub, mixed)
-        batch = self._repair_batch(ctx, batch, handler, constraints, lb, ub)
-        batch = self._mutate_candidates(ctx, batch, lb, ub, mixed)
-        batch = self._repair_batch(ctx, batch, handler, constraints, lb, ub)
-        return batch
+        return _variation(
+            pop[parent_idx],
+            crossover=lambda parents: self._crossover_pairs(
+                ctx, parents, lb, ub, mixed
+            ),
+            mutation=lambda cand: self._mutate_candidates(ctx, cand, lb, ub, mixed),
+            repair=lambda cand: self._repair_batch(
+                ctx, cand, handler, constraints, lb, ub
+            ),
+        )
 
     def tell(
         self,
@@ -762,25 +989,156 @@ class GA(AskTellAlgorithm):
         if offspring is None:
             raise ConfigurationError("GA.tell() requires an offspring population")
         population = ctx.population
-        popsize = len(population)
-
-        pool = _canonical_merge_pool(population, offspring, popsize + len(offspring))
-        if pool is None:
-            pool = population.empty_like(capacity=popsize + len(offspring))
-        pool._extend_internal(population, preserve_ids=True)
-        pool._extend_internal(offspring, preserve_ids=True)
-
         survivor_state = algorithm_state(ctx)
-        survivor_idx = self.survivor_selection.select(
-            pool,
-            popsize,
+        _select_survivors(
+            population,
+            offspring,
+            self.survivor_selection,
             rng=survivor_state.rng,
             comparator=survivor_state.comparator,
         )
-
-        if not population._replace_from_population(
-            pool, survivor_idx, preserve_ids=True
-        ):
-            population.clear()
-            population._extend_internal(pool.extract(survivor_idx), preserve_ids=True)
         return StatePatch(writes={POPULATIONS_MAIN: population})
+
+    def _for_driver(self, *, problem: Problem) -> _GAComponent:
+        """Return this algorithm's settings as a driven-run algorithm component.
+
+        ``problem`` is the problem the component is prepared for; its named
+        bounds service and dense numeric view are resolved and checked here,
+        before the run evaluates anything.
+        """
+        return _GAComponent(
+            bounds=_driver_bounds(problem),
+            crossover=self.crossover,
+            mutation=self.mutation,
+            parent_selection=self.parent_selection,
+            survivor_selection=self.survivor_selection,
+            integer_crossover=self.integer_crossover,
+            integer_mutation=self.integer_mutation,
+            categorical_crossover=self.categorical_crossover,
+            categorical_mutation=self.categorical_mutation,
+            duplicate_elimination=self.duplicate_elimination,
+            variation_execution=self.variation_execution,
+        )
+
+
+def _driver_bounds(problem: Problem) -> BoundsService:
+    """Return the bounds service a driven GA varies against for ``problem``.
+
+    Resolves the problem's named ``BoundsService`` and ``DenseNumericView`` and
+    checks one bound per variable and the dense view contract.
+
+    Raises
+    ------
+    ValidationError
+        If the problem's search space offers no bounds service or no dense
+        numeric view; ``ServiceRegistry.require`` raises it.
+    ConfigurationError
+        If the bounds service does not report a ``(problem.dim,)`` pair, or the
+        dense numeric view does not provide ``get_view``.
+    """
+    services = problem.space.services
+    bounds = cast(BoundsService, services.require("BoundsService"))
+    dense = services.require("DenseNumericView")
+    lb, ub = (np.asarray(value) for value in bounds.bounds)
+    if lb.shape != (problem.dim,) or ub.shape != (problem.dim,):
+        raise ConfigurationError(
+            "the bounds service must report one lower bound and one upper bound "
+            f"for each of the {problem.dim} variables, and it reports "
+            f"{lb.shape} and {ub.shape}"
+        )
+    if not callable(getattr(dense, "get_view", None)):
+        raise ConfigurationError(
+            "the dense numeric view must provide a get_view(genomes) method"
+        )
+    return bounds
+
+
+class _GAComponent(_AlgorithmComponent):
+    """The built-in genetic algorithm as a driven-run algorithm component.
+
+    Holds one GA configuration's operators, each at one attribute, and the
+    bounds service of the problem it was prepared for.  The crossover gate
+    draws from this component's position stream and every operator and
+    selection from the stream bound to its own position.
+    """
+
+    def __init__(
+        self,
+        *,
+        bounds: BoundsService,
+        crossover: Crossover,
+        mutation: Mutation,
+        parent_selection: ParentSelection,
+        survivor_selection: SurvivorSelection,
+        integer_crossover: Crossover,
+        integer_mutation: Mutation,
+        categorical_crossover: Crossover,
+        categorical_mutation: Mutation,
+        duplicate_elimination: DuplicateElimination | None = None,
+        variation_execution: (
+            Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
+        ) = "batch",
+    ) -> None:
+        self.bounds = bounds
+        self.crossover = crossover
+        self.mutation = mutation
+        self.parent_selection = parent_selection
+        self.survivor_selection = survivor_selection
+        self.integer_crossover = integer_crossover
+        self.integer_mutation = integer_mutation
+        self.categorical_crossover = categorical_crossover
+        self.categorical_mutation = categorical_mutation
+        self.duplicate_elimination = duplicate_elimination
+        self.variation_execution = variation_execution
+        _resolve_variation_execution(self.variation_execution, "crossover")
+        _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
+
+    def ask(
+        self,
+        population: Population,
+        archive: Archive,
+        *,
+        n_offspring: int | None,
+        comparator: Comparator,
+    ) -> Population:
+        """Return one generation of offspring for the working population."""
+        del archive
+        target = n_offspring if n_offspring is not None else len(population)
+        cand = _offspring_genomes(
+            self.problem,
+            self.bounds.bounds,
+            population,
+            comparator,
+            target=target,
+            variation_execution=self.variation_execution,
+            crossover=self.crossover,
+            mutation=self.mutation,
+            parent_selection=self.parent_selection,
+            integer_crossover=self.integer_crossover,
+            integer_mutation=self.integer_mutation,
+            categorical_crossover=self.categorical_crossover,
+            categorical_mutation=self.categorical_mutation,
+            duplicate_elimination=self.duplicate_elimination,
+            gate_rng=self.rng,
+        )
+        candidates = population.empty_like(capacity=target)
+        candidates.extend({"x": cand[:target]})
+        return candidates
+
+    def tell(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: Any,
+        *,
+        comparator: Comparator,
+    ) -> None:
+        """Select the (mu+lambda) survivors of the working population."""
+        del feedback
+        _select_survivors(
+            population,
+            offspring,
+            self.survivor_selection,
+            rng=None,
+            comparator=comparator,
+        )

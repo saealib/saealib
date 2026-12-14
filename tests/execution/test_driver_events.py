@@ -170,10 +170,13 @@ class EmptyProposalStrategy(BoundedStrategy):
         *,
         progress: Any,
         limit: int | None,
+        comparator=None,
     ) -> Proposal:
         if progress.step >= 1:
             return Proposal(candidates=population.empty_like(capacity=0))
-        return super().propose(population, archive, progress=progress, limit=limit)
+        return super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
 
 
 def _record(runtime: _Runtime, event_type: type, log: list[Any]) -> None:
@@ -1284,10 +1287,16 @@ def test_an_observation_failure_happens_before_publication(
 
     class ArmAfterResults(Strategy):
         def apply_results(
-            self, results: Any, population: Any, archive: Any, *, progress: Any
+            self,
+            results: Any,
+            population: Any,
+            archive: Any,
+            *,
+            progress: Any,
+            comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress
+                results, population, archive, progress=progress, comparator=comparator
             )
             armed[0] = True
             return outcome
@@ -1931,10 +1940,16 @@ def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -
 
     class Overwriting(Strategy):
         def apply_results(
-            self, results: Any, population: Any, archive: Any, *, progress: Any
+            self,
+            results: Any,
+            population: Any,
+            archive: Any,
+            *,
+            progress: Any,
+            comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress
+                results, population, archive, progress=progress, comparator=comparator
             )
             candidates = results.candidates
             values = np.asarray(candidates.get_array("f"))
@@ -1960,10 +1975,16 @@ def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> No
 
     class Overwriting(Strategy):
         def apply_results(
-            self, results: Any, population: Any, archive: Any, *, progress: Any
+            self,
+            results: Any,
+            population: Any,
+            archive: Any,
+            *,
+            progress: Any,
+            comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress
+                results, population, archive, progress=progress, comparator=comparator
             )
             candidates = results.candidates
             values = np.asarray(candidates.get_array("f"))
@@ -1998,13 +2019,19 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
 
     class Registering(Strategy):
         def apply_results(
-            self, results: Any, population: Any, archive: Any, *, progress: Any
+            self,
+            results: Any,
+            population: Any,
+            archive: Any,
+            *,
+            progress: Any,
+            comparator=None,
         ) -> Any:
             callbacks = holder[0].callbacks
             if progress.step >= 1 and not callbacks.handlers.get(PostEvaluationEvent):
                 callbacks.register(PostEvaluationEvent, events.append)
             return super().apply_results(
-                results, population, archive, progress=progress
+                results, population, archive, progress=progress, comparator=comparator
             )
 
     runtime = _make(Registering(n=2))
@@ -2019,10 +2046,16 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
 def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -> None:
     class Deleting(Strategy):
         def apply_results(
-            self, results: Any, population: Any, archive: Any, *, progress: Any
+            self,
+            results: Any,
+            population: Any,
+            archive: Any,
+            *,
+            progress: Any,
+            comparator=None,
         ) -> Any:
             outcome = super().apply_results(
-                results, population, archive, progress=progress
+                results, population, archive, progress=progress, comparator=comparator
             )
             if progress.step >= 1 and not results.final:
                 results.candidates.delete([0])
@@ -2123,9 +2156,17 @@ class Editing(_Editing, Strategy):
         return proposal
 
     def apply_results(
-        self, results: Any, population: Any, archive: Any, *, progress: Any
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator=None,
     ) -> Any:
-        outcome = super().apply_results(results, population, archive, progress=progress)
+        outcome = super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
         self.note_plan(progress)
         self.edit(results)
         return outcome
@@ -2145,9 +2186,17 @@ class Refilling(_Editing, RefillNode):
         return proposal
 
     def apply_results(
-        self, results: Any, population: Any, archive: Any, *, progress: Any
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator=None,
     ) -> Any:
-        outcome = super().apply_results(results, population, archive, progress=progress)
+        outcome = super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
         self.note_plan(progress)
         self.edit(results)
         return outcome

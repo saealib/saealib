@@ -124,11 +124,11 @@ class RecordingStrategy(OptimizationStrategy):
         self.proposed: list[tuple[int, list[int]]] = []
         self.applied: list[int] = []
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         self.proposed.append((progress.step, _ids_of(population)))
         return Proposal(candidates=population.empty_like(capacity=0))
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         self.applied.append(progress.step)
 
 

@@ -346,14 +346,14 @@ class Node(OptimizationStrategy):
     def initial_proposal(self, population, archive, *, progress, limit):
         return self._propose(population)
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         if not progress.step:
             return self.initial_proposal(
                 population, archive, progress=progress, limit=limit
             )
         return self._propose(population)
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         self.applied += 1
 
 

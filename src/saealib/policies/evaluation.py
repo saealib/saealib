@@ -9,6 +9,13 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from saealib.acquisition.base import AcquisitionResult
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.context import OptimizationState
 from saealib.core.contracts import (
     MANY,
@@ -29,6 +36,7 @@ from saealib.execution.evaluator import (
     EvaluationStatus,
     EvaluationUpdate,
 )
+from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.population.genome import DenseVectorBatch
 from saealib.registry import register
 
@@ -122,6 +130,59 @@ class EvaluationPlanner(ABC):
     ) -> EvaluationPlan:
         """Return composable evaluation work."""
         ...
+
+
+class _EvaluationPlannerComponent(Component):
+    """The evaluation plan of one step of a driven run.
+
+    Returns the ledger's plan for one proposal: the candidate IDs with their
+    replicate and fidelity settings, in the order the run issues them.
+    """
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+    ) -> LedgerEvaluationPlan:
+        """Return the plan of ``candidates``, which carry assigned IDs.
+
+        ``acquisition`` is ``None`` when the run scores no candidate.
+        """
+        raise NotImplementedError
+
+
+register_role(
+    _EvaluationPlannerComponent,
+    Role(
+        name="evaluation_planner",
+        methods=(
+            RoleMethod(
+                name="plan",
+                parameters=(
+                    ParameterSpec("candidates"),
+                    ParameterSpec("acquisition"),
+                ),
+                returns="the evaluation plan of one step",
+            ),
+        ),
+    ),
+)
+
+
+class _EvaluateAllComponent(_EvaluationPlannerComponent):
+    """Request one true evaluation of every candidate."""
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+    ) -> LedgerEvaluationPlan:
+        """Return one request holding every candidate ID, in candidate order."""
+        del acquisition
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        if not len(ids):
+            return LedgerEvaluationPlan()
+        return LedgerEvaluationPlan.of(ids)
 
 
 def _scores(
@@ -235,6 +296,10 @@ class EvaluateAll(_RequestPlanner):
         """Build a request containing every candidate."""
         indices = np.arange(len(candidates), dtype=np.intp)
         return EvaluationPlan((self._request(candidates, indices, ctx),))
+
+    def _for_driver(self) -> _EvaluateAllComponent:
+        """Return this planner as a driven-run planner component."""
+        return _EvaluateAllComponent()
 
 
 @register()

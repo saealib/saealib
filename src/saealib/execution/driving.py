@@ -204,6 +204,7 @@ class OptimizationStrategy(Component):
         *,
         progress: Progress,
         limit: int | None,
+        comparator: Any = None,
     ) -> Proposal:
         """Return the proposal of one step.
 
@@ -218,6 +219,8 @@ class OptimizationStrategy(Component):
         limit : int or None
             Rows the step may add to the evaluation budget, or ``None`` when
             the run has no hard budget.
+        comparator : Component or None
+            Comparator held by the root and lent to the strategy.
         """
         raise NotImplementedError
 
@@ -228,6 +231,7 @@ class OptimizationStrategy(Component):
         archive: Any,
         *,
         progress: Progress,
+        comparator: Any = None,
     ) -> None:
         """Consume the evaluated proposal of one step.
 
@@ -241,6 +245,8 @@ class OptimizationStrategy(Component):
             Working archive of the step.
         progress : Progress
             Step counters of the run.
+        comparator : Component or None
+            Comparator held by the root and lent to the strategy.
         """
         raise NotImplementedError
 
@@ -257,6 +263,11 @@ register_role(
                     ParameterSpec("archive"),
                     ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
                     ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec(
+                        "comparator",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
                 ),
                 returns="the Proposal of one step",
             ),
@@ -267,6 +278,11 @@ register_role(
                     ParameterSpec("population"),
                     ParameterSpec("archive"),
                     ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec(
+                        "comparator",
+                        kind=ParameterKind.KEYWORD_ONLY,
+                        default=None,
+                    ),
                 ),
                 returns="nothing",
             ),
@@ -487,7 +503,11 @@ class Optimizer(Component):
         the Pareto archive belongs to this node and is not passed on.
         """
         return self.strategy.propose(
-            population, archive, progress=progress, limit=limit
+            population,
+            archive,
+            progress=progress,
+            limit=limit,
+            comparator=self.comparator,
         )
 
     def apply_results(
@@ -507,7 +527,13 @@ class Optimizer(Component):
         the Pareto archive belongs to this node and is not passed on.
         """
         if progress.step >= 1:
-            self.strategy.apply_results(results, population, archive, progress=progress)
+            self.strategy.apply_results(
+                results,
+                population,
+                archive,
+                progress=progress,
+                comparator=self.comparator,
+            )
             return
         if not results.final or not len(archive):
             return

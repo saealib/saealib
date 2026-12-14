@@ -236,6 +236,16 @@ def _validate_ratio(value: Any) -> float:
     return ratio
 
 
+def _validate_non_negative_int(value: Any, name: str = "k") -> int:
+    """Return ``value`` as a non-negative integer count."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValidationError(f"{name} must be an integer")
+    count = int(value)
+    if count < 0:
+        raise ValidationError(f"{name} must be non-negative")
+    return count
+
+
 class _RatioEvaluationComponent(_EvaluationPlannerComponent):
     """Evaluate the stable prefix selected by a ratio on a driven run."""
 
@@ -269,6 +279,43 @@ class _RatioEvaluationComponent(_EvaluationPlannerComponent):
 
 class _StrategyRatioPlanner(_RatioEvaluationComponent):
     """Ratio planner a driven individual-based strategy builds by default."""
+
+
+class _TopKEvaluationComponent(_EvaluationPlannerComponent):
+    """Evaluate the stable top-k acquisition scores on a driven run."""
+
+    def __init__(self, k: int, sanitize_nonfinite: bool = False) -> None:
+        self.k = _validate_non_negative_int(k, "k")
+        self.sanitize_nonfinite = bool(sanitize_nonfinite)
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+        *,
+        k: int | None = None,
+        limit: int | None = None,
+    ) -> LedgerEvaluationPlan:
+        """Return the top-k candidate IDs in stable descending score order."""
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        if not len(ids):
+            return LedgerEvaluationPlan()
+        scores = _scores(
+            acquisition,
+            len(ids),
+            sanitize_nonfinite=self.sanitize_nonfinite,
+        )
+        effective = self.k if k is None else _validate_non_negative_int(k, "k")
+        indices = select_top_k(scores, effective)
+        if limit is not None:
+            indices = indices[:limit]
+        if not len(indices):
+            return LedgerEvaluationPlan()
+        return LedgerEvaluationPlan.of(ids[indices])
+
+
+class _StrategyTopKPlanner(_TopKEvaluationComponent):
+    """Top-k planner a driven pre-selection strategy builds by default."""
 
 
 class _RequestPlanner(EvaluationPlanner):
@@ -370,6 +417,11 @@ class TopKEvaluation(_RequestPlanner):
             self.k,
         )
         return EvaluationPlan((self._request(candidates, indices, ctx),))
+
+    def _for_driver(self) -> _TopKEvaluationComponent:
+        """Return this planner as a driven-run planner component."""
+        _require_own_for_driver(self)
+        return _TopKEvaluationComponent(self.k, self.sanitize_nonfinite)
 
 
 @register()

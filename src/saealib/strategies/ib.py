@@ -234,45 +234,35 @@ def _with_problem_direction(acquisition: Any, problem: Problem) -> Any:
     return acquisition
 
 
-class _IndividualBasedStrategyComponent(OptimizationStrategy):
-    """Individual-based strategy of a driven run: predict, plan, tell.
+class _ScoredStrategyComponent(OptimizationStrategy):
+    """Shared predict-plan-tell base for scored driven strategies."""
 
-    Proposes one candidate per row of the working population, predicts every
-    candidate through the surrogate manager child, scores them with the
-    acquisition child, asks the evaluation planner child for the true
-    evaluations, and tells all candidates through the feedback child unless a
-    full-population algorithm received only a subset.
-    """
+    _owner: str = ""
 
     def __init__(
         self,
         *,
-        evaluation_ratio: float,
         problem: Problem,
         algorithm: Any,
         surrogate_manager: Any,
         acquisition: Any,
-        evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        evaluation_planner: Any,
+        feedback_builder: Any,
         feature_encoder: Any = None,
     ) -> None:
-        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
-        self.algorithm: Any = _require_role(algorithm, "algorithm", owner=_OWNER)
+        owner = self._owner
+        self.algorithm: Any = _require_role(algorithm, "algorithm", owner=owner)
         self.surrogate_manager: Any = _require_role(
-            surrogate_manager, "surrogate_manager", owner=_OWNER
+            surrogate_manager, "surrogate_manager", owner=owner
         )
         self.acquisition: Any = _with_problem_direction(
-            _require_role(acquisition, "acquisition", owner=_OWNER), problem
+            _require_role(acquisition, "acquisition", owner=owner), problem
         )
-        self.evaluation_planner: Any = (
-            _StrategyRatioPlanner(self.evaluation_ratio, sanitize_nonfinite=True)
-            if evaluation_planner is None
-            else _require_role(evaluation_planner, "evaluation_planner", owner=_OWNER)
+        self.evaluation_planner: Any = _require_role(
+            evaluation_planner, "evaluation_planner", owner=owner
         )
-        self.feedback_builder: Any = (
-            MixedFeedback()
-            if feedback_builder is None
-            else _require_role(feedback_builder, "feedback", owner=_OWNER)
+        self.feedback_builder: Any = _require_role(
+            feedback_builder, "feedback", owner=owner
         )
         (
             self.feature_encoder,
@@ -281,10 +271,11 @@ class _IndividualBasedStrategyComponent(OptimizationStrategy):
             self.preparation_diagnostics,
         ) = _prepare_feature_encoder(problem, feature_encoder)
 
-    @updates("evaluation_ratio")
-    def _change_evaluation_ratio(self, evaluation_ratio: float) -> None:
-        """Validate and store one new true-evaluation ratio."""
-        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+    def _candidate_count(self, population: Any) -> int:
+        raise NotImplementedError
+
+    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+        raise NotImplementedError
 
     def propose(
         self,
@@ -295,25 +286,26 @@ class _IndividualBasedStrategyComponent(OptimizationStrategy):
         limit: int | None,
         comparator: Any = None,
     ) -> Proposal:
-        """Return one generation's candidates, predictions, and plan."""
         if comparator is None:
             raise ConfigurationError(
-                "a driven IndividualBasedStrategy ranks its survivors with the "
-                "root's comparator, and the run holds none"
+                f"{self._owner} ranks its survivors with the root's comparator, "
+                "and the run holds none"
             )
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
-        target = len(population)
+        target = self._candidate_count(population)
         candidates = self.algorithm.ask(
             population, archive, n_offspring=target, comparator=comparator
         )
         if not len(candidates):
             return Proposal(candidates=candidates, generations=0)
-        if _requires_full_population(self.algorithm) and len(candidates) != target:
+        if _requires_full_population(self.algorithm) and len(candidates) != len(
+            population
+        ):
             raise ValidationError(
                 "an algorithm that updates every row of the working population "
                 "needs one candidate per row, and its proposal carries "
-                f"{len(candidates)} for {target} rows"
+                f"{len(candidates)} for {len(population)} rows"
             )
         candidates_x = _encode_features(
             self.problem.space, candidates.genomes, self.feature_encoder
@@ -330,15 +322,7 @@ class _IndividualBasedStrategyComponent(OptimizationStrategy):
         acquisition_result = self.acquisition.evaluate(
             candidates_x, prediction, archive, progress=progress
         )
-        if isinstance(self.evaluation_planner, _StrategyRatioPlanner):
-            plan = self.evaluation_planner.plan(
-                candidates,
-                acquisition_result,
-                ratio=self.evaluation_ratio,
-                limit=limit,
-            )
-        else:
-            plan = self.evaluation_planner.plan(candidates, acquisition_result)
+        plan = self._plan(candidates, acquisition_result, limit)
         _require_plan(plan, limit)
         return Proposal(
             candidates=candidates,
@@ -356,11 +340,10 @@ class _IndividualBasedStrategyComponent(OptimizationStrategy):
         progress: Any,
         comparator: Any = None,
     ) -> None:
-        """Feed the evaluated proposal back, tell, and end the generation."""
         if comparator is None:
             raise ConfigurationError(
-                "a driven IndividualBasedStrategy selects its survivors with the "
-                "root's comparator, and the run holds none"
+                f"{self._owner} selects its survivors with the root's comparator, "
+                "and the run holds none"
             )
         if not results.final:
             return
@@ -395,3 +378,55 @@ class _IndividualBasedStrategyComponent(OptimizationStrategy):
                     population, offspring, feedback, comparator=comparator
                 )
         self.surrogate_manager.on_generation_end(progress.gen + 1, archive)
+
+
+class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
+    """Individual-based strategy of a driven run: predict, plan, tell."""
+
+    _owner = _OWNER
+
+    def __init__(
+        self,
+        *,
+        evaluation_ratio: float,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any,
+        acquisition: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> None:
+        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+        super().__init__(
+            problem=problem,
+            algorithm=algorithm,
+            surrogate_manager=surrogate_manager,
+            acquisition=acquisition,
+            evaluation_planner=(
+                _StrategyRatioPlanner(self.evaluation_ratio, sanitize_nonfinite=True)
+                if evaluation_planner is None
+                else evaluation_planner
+            ),
+            feedback_builder=(
+                MixedFeedback() if feedback_builder is None else feedback_builder
+            ),
+            feature_encoder=feature_encoder,
+        )
+
+    @updates("evaluation_ratio")
+    def _change_evaluation_ratio(self, evaluation_ratio: float) -> None:
+        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+
+    def _candidate_count(self, population: Any) -> int:
+        return len(population)
+
+    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+        if isinstance(self.evaluation_planner, _StrategyRatioPlanner):
+            return self.evaluation_planner.plan(
+                candidates,
+                acquisition_result,
+                ratio=self.evaluation_ratio,
+                limit=limit,
+            )
+        return self.evaluation_planner.plan(candidates, acquisition_result)

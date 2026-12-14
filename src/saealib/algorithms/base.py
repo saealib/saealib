@@ -8,6 +8,14 @@ from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 import numpy as np
 
+from saealib.component.base import Component
+from saealib.component.roles import (
+    ParameterKind,
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.context import OptimizationState
 from saealib.core.contracts import (
     MANY,
@@ -39,6 +47,8 @@ from saealib.problem import Problem
 from saealib.space import DenseNumericView
 
 if TYPE_CHECKING:
+    from saealib.comparators import Comparator
+    from saealib.policies.feedback import FeedbackResult
     from saealib.transition import Transition
 
 
@@ -263,6 +273,76 @@ class FeedbackConsumer(Protocol):
 
 class AskTellAlgorithm(Algorithm):
     """Stable combined proposer and feedback-consumer API."""
+
+
+class _AlgorithmComponent(Component):
+    """The candidate generation and survivor selection of a driven run.
+
+    ``ask`` borrows the parent population and the archive for reading and
+    returns new candidates; ``tell`` rewrites the working population in place.
+    """
+
+    def ask(
+        self,
+        population: Population,
+        archive: Archive,
+        *,
+        n_offspring: int | None,
+        comparator: Comparator,
+    ) -> Population:
+        """Return the new candidates of one generation.
+
+        ``n_offspring`` is the count the run asks for, or ``None`` for the
+        component's own count.  The returned rows carry the schema of the
+        parent population and no candidate IDs; the role boundary assigns them.
+        """
+        raise NotImplementedError
+
+    def tell(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: FeedbackResult,
+        *,
+        comparator: Comparator,
+    ) -> None:
+        """Write the next population into the working population.
+
+        ``offspring`` holds the evaluated rows in the order the feedback
+        builder returned them, and ``feedback`` the values fed back with the
+        same candidate IDs.
+        """
+        raise NotImplementedError
+
+
+register_role(
+    _AlgorithmComponent,
+    Role(
+        name="algorithm",
+        methods=(
+            RoleMethod(
+                name="ask",
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec("archive"),
+                    ParameterSpec("n_offspring", kind=ParameterKind.KEYWORD_ONLY),
+                    ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="the new candidates of one generation",
+            ),
+            RoleMethod(
+                name="tell",
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec("offspring"),
+                    ParameterSpec("feedback"),
+                    ParameterSpec("comparator", kind=ParameterKind.KEYWORD_ONLY),
+                ),
+                returns="nothing; the working population holds the survivors",
+            ),
+        ),
+    ),
+)
 
 
 def algorithm_context(state: StateView) -> ExecutionContext:

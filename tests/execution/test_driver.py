@@ -294,7 +294,7 @@ class Strategy(OptimizationStrategy):
         """Return the step-0 proposal the test optimizer asks for."""
         return self._propose(population, progress, limit)
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         if not progress.step:
             return self.initial_proposal(
                 population, archive, progress=progress, limit=limit
@@ -303,7 +303,7 @@ class Strategy(OptimizationStrategy):
 
     # -- result path
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         arrived = np.asarray(results.evaluated, dtype=bool) & np.asarray(
             results.arrived, dtype=bool
         )
@@ -3049,7 +3049,9 @@ def test_a_permutation_space_run_builds_and_publishes_its_collections() -> None:
             self.children[0].fill(offspring)
             return offspring
 
-        def apply_results(self, results, population, archive, *, progress):
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
             return None
 
     runtime = _Runtime(
@@ -3705,8 +3707,12 @@ def test_a_released_row_keeps_its_snapshot_when_the_strategy_loses_rows() -> Non
                 attempt_candidates.append(proposal.candidates)
             return proposal
 
-        def apply_results(self, results, population, archive, *, progress):
-            super().apply_results(results, population, archive, progress=progress)
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
+            super().apply_results(
+                results, population, archive, progress=progress, comparator=comparator
+            )
             self.apply_calls.append(1)
             if len(self.apply_calls) == 1:
                 raise RuntimeError("the node refused")
@@ -3874,14 +3880,18 @@ class ClosingNode(Strategy):
             population, archive, progress=progress, limit=limit
         )
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         if progress.step:
             self._close("propose")
-        return super().propose(population, archive, progress=progress, limit=limit)
+        return super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         self._close("apply_results")
-        super().apply_results(results, population, archive, progress=progress)
+        super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
 
 
 def _closing_runtime(role: str) -> tuple[ClosingNode, _Runtime]:
@@ -5709,14 +5719,16 @@ class RecordsValues(Strategy):
         super().__init__(**options)
         self.values: list[np.ndarray] = []
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         self.values.append(
             np.array(
                 results.candidates.get_array("f")[: len(results.candidates)],
                 copy=True,
             )
         )
-        super().apply_results(results, population, archive, progress=progress)
+        super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
 
 
 class ReusingBest(Drawing):
@@ -6131,7 +6143,9 @@ def test_a_stop_iteration_from_a_condition_becomes_a_runtime_error() -> None:
 
 def test_a_stop_iteration_from_a_role_fails_run() -> None:
     class Stopping(Strategy):
-        def apply_results(self, results, population, archive, *, progress):
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
             raise StopIteration("the node stopped")
 
     runtime = _make(Stopping(n=2), CappedEvaluator(3), termination=_capped(3))
@@ -6194,7 +6208,7 @@ def _ids(collection: Any) -> list[int]:
 class DropsFirstRow(Strategy):
     """Keep every row in the archive but drop the first from the population."""
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         evaluated = np.asarray(results.evaluated, dtype=bool) & np.asarray(
             results.arrived, dtype=bool
         )

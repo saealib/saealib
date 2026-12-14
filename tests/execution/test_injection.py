@@ -115,13 +115,15 @@ class Node(OptimizationStrategy):
         ids = np.asarray(offspring.get_array("id")[: self.size], dtype=np.int64)
         return Proposal(candidates=offspring, plan=EvaluationPlan.of(ids))
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         self.received.append(
             np.asarray(population.get_array("id")[: len(population)]).tolist()
         )
         return self._propose(population)
 
-    def apply_results(self, results: Any, population: Any, archive: Any, *, progress):
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, progress, comparator=None
+    ):
         self.applied += 1
 
 
@@ -132,11 +134,15 @@ class FailOnce(Node):
         super().__init__(size)
         self.failures: list[bool] = []
 
-    def apply_results(self, results: Any, population: Any, archive: Any, *, progress):
+    def apply_results(
+        self, results: Any, population: Any, archive: Any, *, progress, comparator=None
+    ):
         if self.failures:
             self.failures.pop()
             raise RuntimeError("the node failed after charging")
-        super().apply_results(results, population, archive, progress=progress)
+        super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
 
 
 class ScriptedOptimizer(Optimizer):
@@ -540,7 +546,9 @@ def _initializer_row(problem: Problem) -> _Runtime:
             return rows
 
     class Strategy(OptimizationStrategy):
-        def apply_results(self, results, population, archive, *, progress):
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
             return None
 
     return _Runtime(Optimizer(Strategy(), InitialRows()), problem, SerialEvaluator())
@@ -809,10 +817,12 @@ def test_a_refill_retry_reapplies_the_rows_the_failed_trial_took() -> None:
 class EmptyAtTwo(refill.Node):
     """A refilling node that proposes nothing at step 2."""
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         if progress.step == 2:
             return Proposal(candidates=population.empty_like())
-        return super().propose(population, archive, progress=progress, limit=limit)
+        return super().propose(
+            population, archive, progress=progress, limit=limit, comparator=comparator
+        )
 
 
 def test_a_request_queued_after_a_refill_publication_lands_in_the_next_trial() -> None:
@@ -926,10 +936,16 @@ def test_a_genome_changed_while_the_values_convert_is_not_stored() -> None:
 
 def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
     class Empty(Node):
-        def propose(self, population, archive, *, progress, limit):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
             if progress.step:
                 return Proposal(candidates=population.empty_like())
-            return super().propose(population, archive, progress=progress, limit=limit)
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
 
     runtime = _Runtime(
         ScriptedOptimizer(Empty()), _problem(), SerialEvaluator(), seed=11

@@ -457,13 +457,19 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     accepted: list[bool] = []
 
     class Strategy(Node):
-        def propose(self, population, archive, *, progress, limit):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
             first, second = Leaf("held"), Leaf("overwriting")
             self.pending.first = first
             self.first = None
             self.pending.first = second
             accepted.append(self.pending.first is second)
-            return super().propose(population, archive, progress=progress, limit=limit)
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
 
     runtime = _Runtime(
         ScriptedOptimizer(Strategy(first=Leaf())),

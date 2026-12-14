@@ -1079,9 +1079,17 @@ class RetainsProposal(Strategy):
         return proposal
 
     def apply_results(
-        self, results: Any, population: Any, archive: Any, *, progress: Any
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator=None,
     ) -> Any:
-        outcome = super().apply_results(results, population, archive, progress=progress)
+        outcome = super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
         target = self.retained[-1]
         if self.mutation == "delete":
             target.truncate(1)

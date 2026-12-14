@@ -201,14 +201,14 @@ class Node(OptimizationStrategy):
         """Return the step-0 proposal the test optimizer asks for."""
         return self._proposal(population, progress, limit)
 
-    def propose(self, population, archive, *, progress, limit):
+    def propose(self, population, archive, *, progress, limit, comparator=None):
         if not progress.step:
             return self.initial_proposal(
                 population, archive, progress=progress, limit=limit
             )
         return self._proposal(population, progress, limit)
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         if len(self.applied) + 1 in self.fail_on_apply:
             raise self.fail_on_apply[len(self.applied) + 1]
         evaluated = np.asarray(results.evaluated, dtype=bool)
@@ -765,7 +765,7 @@ def test_a_refilling_run_with_the_same_seed_publishes_the_same_values() -> None:
 
 def test_a_candidates_only_refill_publishes_its_proposal_in_its_own_trial() -> None:
     class Candidates(Node):
-        def propose(self, population, archive, *, progress, limit):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
             proposal = self._proposal(population, progress, limit)
             return Proposal(candidates=proposal.candidates)
 
@@ -1570,7 +1570,9 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
             return super().collect(handle, wait=wait)
 
     class Root(Node):
-        def apply_results(self, results, population, archive, *, progress):
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
             observations.append(
                 (
                     results.predictions,
@@ -1578,7 +1580,7 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
                 )
             )
             return super().apply_results(
-                results, population, archive, progress=progress
+                results, population, archive, progress=progress, comparator=comparator
             )
 
     node = Root(
@@ -1730,11 +1732,13 @@ class _OneShot(Node):
         self.calls = 0
         self.shots: dict[int, BaseException] = {}
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         self.calls += 1
         if self.calls in self.shots:
             raise self.shots.pop(self.calls)
-        return super().apply_results(results, population, archive, progress=progress)
+        return super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
 
 
 def _replay_twice(shots: dict[int, BaseException]) -> tuple[dict[str, Any], list[Any]]:
@@ -1788,8 +1792,10 @@ class _Gate(Node):
         super().__init__(n=1)
         self.refusals: list[int] = []
 
-    def apply_results(self, results, population, archive, *, progress):
-        super().apply_results(results, population, archive, progress=progress)
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
         if results.predictions == self.raise_plan:
             self.refusals.append(1)
             if len(self.refusals) == 1:
@@ -2496,10 +2502,14 @@ def test_a_failed_step_delivers_nothing_before_its_retry_adopts_it() -> None:
 
 def test_an_empty_refill_proposal_finishes_in_the_same_call() -> None:
     class Empty(Node):
-        def propose(self, population, archive, *, progress, limit):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
             if not progress.step:
                 return super().propose(
-                    population, archive, progress=progress, limit=limit
+                    population,
+                    archive,
+                    progress=progress,
+                    limit=limit,
+                    comparator=comparator,
                 )
             return Proposal(candidates=population.empty_like())
 
@@ -2834,10 +2844,14 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
 
 def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
     class EmptyAfterInitialization(Node):
-        def propose(self, population, archive, *, progress, limit):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
             if not progress.step:
                 return super().propose(
-                    population, archive, progress=progress, limit=limit
+                    population,
+                    archive,
+                    progress=progress,
+                    limit=limit,
+                    comparator=comparator,
                 )
             return Proposal(candidates=population.empty_like(), generations=7)
 

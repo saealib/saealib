@@ -198,7 +198,7 @@ class ScriptedNode(Node):
             return EvaluationPlan()
         return _plan(shape, ids, progress.step)
 
-    def apply_results(self, results, population, archive, *, progress):
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
         evaluated = np.asarray(results.evaluated, dtype=bool)
         arrived = np.asarray(results.arrived, dtype=bool)
         ids = np.asarray(results.candidates.get_array("id")[: len(results.candidates)])
@@ -216,7 +216,9 @@ class ScriptedNode(Node):
                 "archive": archive.get_array("id")[: len(archive)].tolist(),
             }
         )
-        return super().apply_results(results, population, archive, progress=progress)
+        return super().apply_results(
+            results, population, archive, progress=progress, comparator=comparator
+        )
 
 
 # --------------------------------------------------------- the evaluator

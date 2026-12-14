@@ -9,11 +9,17 @@ as the other built-in strategies (a structured plan without regions).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
-from saealib.exceptions import ValidationError
+import numpy as np
+
+from saealib.component.roles import roles_of
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.driving import OptimizationStrategy, Proposal
+from saealib.execution.evaluator import EvaluationResult
 from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import EvaluateAll
-from saealib.policies.feedback import TrueOnlyFeedback
+from saealib.policies.feedback import TrueOnlyFeedback, _set_objective_source
 from saealib.registry import register
 from saealib.stages import (
     ArchiveUpdateStage,
@@ -119,3 +125,206 @@ class SteadyStateStrategy(DirectStrategy):
         if isinstance(self._generated_ask, AskStage):
             self._generated_ask._set_n_offspring(1)
         return self.declaration
+
+
+class _DirectStrategyComponent(OptimizationStrategy):
+    """Direct strategy of a driven run: vary once, evaluate all, tell once.
+
+    Proposes ``n_offspring`` candidates through the algorithm child, asks the
+    planner child for one plan, and applies the delivery once the run reports
+    that plan complete.  It builds neither a score nor a prediction.
+    """
+
+    def __init__(
+        self,
+        *,
+        n_offspring: int | None,
+        algorithm: Any,
+        evaluation_planner: Any,
+        feedback_builder: Any,
+    ) -> None:
+        self.n_offspring = n_offspring
+        self.algorithm = algorithm
+        self.evaluation_planner = evaluation_planner
+        self.feedback_builder = feedback_builder
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+        comparator: Any = None,
+    ) -> Proposal:
+        """Return the proposal of one step."""
+        del progress
+        if comparator is None:
+            raise ConfigurationError(
+                "a driven Direct strategy ranks its survivors with the root's "
+                "comparator, and the run holds none"
+            )
+        if not len(population):
+            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
+        target = self.n_offspring if self.n_offspring is not None else len(population)
+        if limit is not None:
+            target = min(target, limit)
+        candidates = self.algorithm.ask(
+            population, archive, n_offspring=target, comparator=comparator
+        )
+        if not len(candidates):
+            return Proposal(candidates=candidates, generations=0)
+        plan = self.evaluation_planner.plan(candidates, None)
+        _require_plan(plan, limit)
+        return Proposal(candidates=candidates, plan=plan, generations=1)
+
+    def apply_results(
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator: Any = None,
+    ) -> None:
+        """Feed the evaluated proposal back and select the survivors."""
+        del archive, progress
+        if comparator is None:
+            raise ConfigurationError(
+                "a driven Direct strategy selects its survivors with the root's "
+                "comparator, and the run holds none"
+            )
+        candidates = results.candidates
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        arrived = np.asarray(results.arrived, dtype=bool) & np.asarray(
+            results.evaluated, dtype=bool
+        )
+        rows = np.flatnonzero(arrived)
+        evaluation = None
+        if len(rows):
+            evaluation = EvaluationResult(
+                candidates.get_array("f")[rows],
+                candidates.get_array("g")[rows],
+                candidates.get_array("cv")[rows],
+                candidate_ids=ids[rows],
+            )
+        feedback = self.feedback_builder.build(
+            candidates,
+            None,
+            evaluation,
+            ids[rows],
+            population=population,
+            comparator=comparator,
+        )
+        if not len(feedback.candidate_ids):
+            return
+        offspring = _offspring_for_feedback(candidates, ids, rows, feedback)
+        self.algorithm.tell(population, offspring, feedback, comparator=comparator)
+
+
+def _direct_component(
+    *,
+    n_offspring: int | None,
+    algorithm: Any,
+    evaluation_planner: Any = None,
+    feedback_builder: Any = None,
+) -> _DirectStrategyComponent:
+    """Return the driven Direct strategy component for ``n_offspring``.
+
+    ``algorithm`` carries the ``algorithm`` role.  An omitted planner or
+    feedback component is built fresh from the driven defaults; an explicit one
+    is checked for its role and placed as the instance given.
+    """
+    return _DirectStrategyComponent(
+        n_offspring=n_offspring,
+        algorithm=_require_role(algorithm, "algorithm"),
+        evaluation_planner=(
+            EvaluateAll()._for_driver()
+            if evaluation_planner is None
+            else _require_role(evaluation_planner, "evaluation_planner")
+        ),
+        feedback_builder=(
+            TrueOnlyFeedback()
+            if feedback_builder is None
+            else _require_role(feedback_builder, "feedback")
+        ),
+    )
+
+
+def _require_plan(plan: Any, limit: int | None) -> None:
+    """Refuse a plan a Direct step cannot run to completion.
+
+    Raises
+    ------
+    ValidationError
+        If the plan does not wait for all its requests, asks for a repeated or
+        fidelity-carrying evaluation, carries an empty request, or evaluates
+        more rows than the trial's remaining budget.
+    """
+    if plan.completion_rule != "all_requests_completed":
+        raise ValidationError(
+            "a driven Direct strategy waits for every request of its plan, so "
+            f"its completion rule cannot be {plan.completion_rule!r}"
+        )
+    rows = 0
+    for request in plan.requests:
+        if request.replicates != 1:
+            raise ValidationError(
+                "a driven Direct strategy evaluates each candidate once, so a "
+                f"request cannot ask for {request.replicates} replicates"
+            )
+        if request.fidelity is not None:
+            raise ValidationError(
+                "a driven Direct strategy evaluates at one fidelity, so a "
+                f"request cannot name fidelity {request.fidelity!r}"
+            )
+        if not len(request.candidate_ids):
+            raise ValidationError(
+                "a driven Direct step returns EvaluationPlan() when its "
+                "proposal has nothing to evaluate, so a request cannot carry "
+                "an empty candidate ID list"
+            )
+        rows += len(request.candidate_ids)
+    if limit is not None and rows > limit:
+        raise ValidationError(
+            f"the plan evaluates {rows} rows and the trial may evaluate {limit}"
+        )
+
+
+def _offspring_for_feedback(
+    candidates: Any, ids: np.ndarray, rows: np.ndarray, feedback: Any
+) -> Any:
+    """Return the offspring rows a feedback return names, in its order.
+
+    A candidate that is not a successful row of the delivery is refused with
+    `ValidationError` before the selection runs.
+    """
+    positions = {int(ids[row]): int(row) for row in rows}
+    order: list[int] = []
+    for value in feedback.candidate_ids:
+        candidate_id = int(value)
+        if candidate_id not in positions:
+            raise ValidationError(
+                f"the feedback builder returned candidate {candidate_id}, which "
+                "the delivery did not evaluate"
+            )
+        order.append(positions[candidate_id])
+    offspring = candidates.extract(np.asarray(order, dtype=np.intp))
+    values = {"f": feedback.f}
+    if feedback.g is not None:
+        values["g"] = feedback.g
+    if feedback.cv is not None:
+        values["cv"] = feedback.cv
+    _set_objective_source(offspring, values, feedback.source, len(offspring))
+    offspring.update_rows(np.arange(len(offspring)), values)
+    return offspring
+
+
+def _require_role(component: Any, name: str) -> Any:
+    """Return ``component`` when it carries the role ``name``."""
+    if not any(role.name == name for role in roles_of(type(component))):
+        raise ConfigurationError(
+            f"{type(component).__name__} cannot take the {name!r} position of a "
+            "driven Direct strategy: it does not carry that role"
+        )
+    return component

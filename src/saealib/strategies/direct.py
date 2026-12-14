@@ -36,6 +36,12 @@ from saealib.stages import (
 from saealib.strategies.base import TemplateStrategy
 
 _OWNER = "a driven Direct strategy"
+_REFILL_ALGORITHM_REFUSAL = (
+    "a refilling Direct strategy lets a plan outlive the step that proposed "
+    "it and cannot run an algorithm that updates every row of the working "
+    "population; DirectStrategy() waits for its proposal and can run such an "
+    "algorithm"
+)
 
 
 def build_direct_template(n_offspring: int | None = None) -> Pipeline:
@@ -106,6 +112,22 @@ class DirectStrategy(TemplateStrategy):
             self._generated_ask._set_n_offspring(self.n_offspring)
         return self.declaration
 
+    def _for_driver(
+        self,
+        *,
+        algorithm: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> _DirectStrategyComponent:
+        """Return this strategy's settings as a driven-run strategy component."""
+        return _direct_component(
+            n_offspring=self.n_offspring,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+            supports_async_refill=bool(self.supports_async_refill),
+        )
+
 
 @register()
 class SteadyStateStrategy(DirectStrategy):
@@ -128,13 +150,33 @@ class SteadyStateStrategy(DirectStrategy):
             self._generated_ask._set_n_offspring(1)
         return self.declaration
 
+    def _for_driver(
+        self,
+        *,
+        algorithm: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> _DirectStrategyComponent:
+        """Return one candidate per step with refilling worker slots."""
+        return _direct_component(
+            n_offspring=1,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+            supports_async_refill=True,
+        )
+
 
 class _DirectStrategyComponent(OptimizationStrategy):
     """Direct strategy of a driven run: vary once, evaluate all, tell once.
 
     Proposes ``n_offspring`` candidates through the algorithm child, asks the
     planner child for one plan, and applies the delivery once the run reports
-    that plan complete.  It builds neither a score nor a prediction.
+    that plan complete.  It builds neither a score nor a prediction.  A
+    component that declares ``supports_async_refill`` lets a plan outlive the
+    step that proposed it and refuses an algorithm that updates every row of
+    the working population, because its next update would be built from a
+    population an earlier plan has not updated yet.
     """
 
     def __init__(
@@ -144,11 +186,15 @@ class _DirectStrategyComponent(OptimizationStrategy):
         algorithm: Any,
         evaluation_planner: Any,
         feedback_builder: Any,
+        supports_async_refill: bool = False,
     ) -> None:
+        if supports_async_refill and _requires_full_population(algorithm):
+            raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
         self.n_offspring = n_offspring
         self.algorithm = algorithm
         self.evaluation_planner = evaluation_planner
         self.feedback_builder = feedback_builder
+        self.supports_async_refill = bool(supports_async_refill)
 
     def propose(
         self,
@@ -166,9 +212,11 @@ class _DirectStrategyComponent(OptimizationStrategy):
                 "a driven Direct strategy ranks its survivors with the root's "
                 "comparator, and the run holds none"
             )
+        full = _requires_full_population(self.algorithm)
+        if full and self.supports_async_refill:
+            raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
-        full = _requires_full_population(self.algorithm)
         if full:
             if limit is not None and limit < len(population):
                 return Proposal(
@@ -256,12 +304,15 @@ def _direct_component(
     algorithm: Any,
     evaluation_planner: Any = None,
     feedback_builder: Any = None,
+    supports_async_refill: bool = False,
 ) -> _DirectStrategyComponent:
     """Return the driven Direct strategy component for ``n_offspring``.
 
     ``algorithm`` carries the ``algorithm`` role.  An omitted planner or
     feedback component is built fresh from the driven defaults; an explicit one
-    is checked for its role and placed as the instance given.
+    is checked for its role and placed as the instance given.  A component that
+    declares ``supports_async_refill`` is refused an algorithm that updates
+    every row of the working population, before anything is evaluated.
     """
     return _DirectStrategyComponent(
         n_offspring=n_offspring,
@@ -276,6 +327,7 @@ def _direct_component(
             if feedback_builder is None
             else _require_role(feedback_builder, "feedback", owner=_OWNER)
         ),
+        supports_async_refill=bool(supports_async_refill),
     )
 
 

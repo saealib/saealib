@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
+from saealib.component.parameters import updates
+from saealib.exceptions import ValidationError
 from saealib.pipeline import ComponentRef, Pipeline
-from saealib.policies.evaluation import TopKEvaluation
+from saealib.policies.evaluation import TopKEvaluation, _StrategyTopKPlanner
 from saealib.policies.feedback import TrueOnlyFeedback
 from saealib.registry import register
 from saealib.stages import (
@@ -24,10 +28,13 @@ from saealib.stages import (
     TellStage,
 )
 from saealib.strategies.base import TemplateStrategy
+from saealib.strategies.ib import _ScoredStrategyComponent
+from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
+    from saealib.problem import Problem
 
 
 def build_ps_template(n_candidates: int) -> Pipeline:
@@ -93,6 +100,31 @@ class PreSelectionStrategy(TemplateStrategy):
             "feedback_builder": self.feedback_builder,
         }
 
+    def _for_driver(
+        self,
+        *,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any,
+        acquisition: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> _PreSelectionStrategyComponent:
+        """Return this strategy's settings as a driven-run strategy component."""
+        _require_own_for_driver(self)
+        return _PreSelectionStrategyComponent(
+            n_candidates=self.n_candidates,
+            n_select=self.n_select,
+            problem=problem,
+            algorithm=algorithm,
+            surrogate_manager=surrogate_manager,
+            acquisition=acquisition,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+            feature_encoder=feature_encoder,
+        )
+
     def build_template(self) -> Pipeline:
         """Return the declaration with the current candidate count."""
         if isinstance(self._generated_ask, AskStage):
@@ -117,3 +149,76 @@ class PreSelectionStrategy(TemplateStrategy):
             Updated state after one generation step.
         """
         return super().step(ctx, provider)
+
+
+_OWNER = "a driven PreSelectionStrategy"
+
+
+def _validate_positive_int(value: Any, name: str) -> int:
+    """Return ``value`` as a positive integer count."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValidationError(f"{name} must be a positive integer")
+    count = int(value)
+    if count < 1:
+        raise ValidationError(f"{name} must be a positive integer")
+    return count
+
+
+class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
+    """Pre-selection strategy of a driven run: screen candidates, evaluate top."""
+
+    _owner = _OWNER
+
+    def __init__(
+        self,
+        *,
+        n_candidates: int,
+        n_select: int,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any,
+        acquisition: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> None:
+        self.n_candidates = _validate_positive_int(n_candidates, "n_candidates")
+        self.n_select = _validate_positive_int(n_select, "n_select")
+        super().__init__(
+            problem=problem,
+            algorithm=algorithm,
+            surrogate_manager=surrogate_manager,
+            acquisition=acquisition,
+            evaluation_planner=(
+                _StrategyTopKPlanner(
+                    min(self.n_select, self.n_candidates), sanitize_nonfinite=True
+                )
+                if evaluation_planner is None
+                else evaluation_planner
+            ),
+            feedback_builder=(
+                TrueOnlyFeedback() if feedback_builder is None else feedback_builder
+            ),
+            feature_encoder=feature_encoder,
+        )
+
+    @updates("n_candidates", "n_select")
+    def _change_counts(self, n_candidates: int, n_select: int) -> None:
+        candidates = _validate_positive_int(n_candidates, "n_candidates")
+        selected = _validate_positive_int(n_select, "n_select")
+        self.n_candidates = candidates
+        self.n_select = selected
+
+    def _candidate_count(self, population: Any) -> int:
+        del population
+        return self.n_candidates
+
+    def _plan(self, candidates: Any, acquisition_result: Any, limit: int | None) -> Any:
+        if isinstance(self.evaluation_planner, _StrategyTopKPlanner):
+            return self.evaluation_planner.plan(
+                candidates,
+                acquisition_result,
+                k=min(self.n_select, len(candidates)),
+                limit=limit,
+            )
+        return self.evaluation_planner.plan(candidates, acquisition_result)

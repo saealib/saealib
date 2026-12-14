@@ -2,13 +2,32 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
+from saealib.acquisition.base import CompositeAcquisition
+from saealib.algorithms.base import _require_role
+from saealib.component.parameters import updates
+from saealib.diagnostics import ContractPath, Diagnostic
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.bindings import (
+    _feature_encoder_default,
+    _feature_encoder_default_diagnostic,
+)
+from saealib.execution.driving import OptimizationStrategy, Proposal
+from saealib.execution.evaluator import EvaluationResult
 from saealib.pipeline import ComponentRef, Pipeline
-from saealib.policies.evaluation import RatioEvaluation
+from saealib.policies.evaluation import (
+    RatioEvaluation,
+    _StrategyRatioPlanner,
+    _validate_ratio,
+)
 from saealib.policies.feedback import MixedFeedback
 from saealib.registry import register
+from saealib.space.space import _encode_features
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
@@ -24,10 +43,17 @@ from saealib.stages import (
     TellStage,
 )
 from saealib.strategies.base import TemplateStrategy
+from saealib.strategies.direct import (
+    _offspring_for_feedback,
+    _require_plan,
+    _requires_full_population,
+)
+from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
+    from saealib.problem import Problem
 
 
 def build_ib_template() -> Pipeline:
@@ -96,6 +122,30 @@ class IndividualBasedStrategy(TemplateStrategy):
             "feedback_builder": self.feedback_builder,
         }
 
+    def _for_driver(
+        self,
+        *,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any,
+        acquisition: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> _IndividualBasedStrategyComponent:
+        """Return this strategy's settings as a driven-run strategy component."""
+        _require_own_for_driver(self)
+        return _IndividualBasedStrategyComponent(
+            evaluation_ratio=self.evaluation_ratio,
+            problem=problem,
+            algorithm=algorithm,
+            surrogate_manager=surrogate_manager,
+            acquisition=acquisition,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+            feature_encoder=feature_encoder,
+        )
+
     def build_template(self) -> Pipeline:
         """Return the declaration used to prepare the current flow."""
         return self.declaration
@@ -118,3 +168,230 @@ class IndividualBasedStrategy(TemplateStrategy):
             Updated state after one generation step.
         """
         return super().step(ctx, provider)
+
+
+_OWNER = "a driven IndividualBasedStrategy"
+
+
+def _require_feature_encoder(encoder: Any, owner: str) -> None:
+    """Refuse a feature encoder that offers no callable ``encode`` method."""
+    if not callable(getattr(encoder, "encode", None)):
+        raise ConfigurationError(f"{owner} must provide a callable encode() method")
+
+
+def _prepare_feature_encoder(
+    problem: Problem, feature_encoder: Any
+) -> tuple[Any, str | None, str | None, tuple[Diagnostic, ...]]:
+    """Return the strategy's feature encoder with provenance and diagnostics."""
+    if feature_encoder is not None:
+        _require_feature_encoder(feature_encoder, "the strategy feature_encoder")
+        return feature_encoder, None, None, ()
+    space = problem.space
+    service = space.services.get("FeatureEncoder")
+    if service is not None:
+        _require_feature_encoder(service, "the SearchSpace FeatureEncoder")
+        return service, None, None, ()
+    default = _feature_encoder_default(space)
+    if default is None:
+        raise ConfigurationError(
+            f"no FeatureEncoder is configured for {type(space).__name__} and "
+            "the space has no framework default; provide a FeatureEncoder on "
+            "the strategy or the search space"
+        )
+    encoder, reason = default
+    source = "framework default"
+    diagnostic = _feature_encoder_default_diagnostic(
+        space,
+        encoder,
+        source=source,
+        reason=reason,
+        path=ContractPath(components=("strategy", "feature_encoder")),
+    )
+    return encoder, source, reason, (diagnostic,)
+
+
+def _with_problem_direction(acquisition: Any, problem: Problem) -> Any:
+    """Return ``acquisition`` with the problem direction filled, on a copy."""
+    if isinstance(acquisition, CompositeAcquisition):
+        children = {
+            name: _with_problem_direction(child, problem)
+            for name, child in acquisition.acquisitions.items()
+        }
+        if all(
+            children[name] is child for name, child in acquisition.acquisitions.items()
+        ):
+            return acquisition
+        copied = copy.copy(acquisition)
+        copied.acquisitions = children
+        return copied
+    if (
+        getattr(acquisition, "direction_sensitive", True)
+        and getattr(acquisition, "direction", None) is None
+    ):
+        copied = copy.copy(acquisition)
+        copied.direction = problem.direction
+        return copied
+    return acquisition
+
+
+class _IndividualBasedStrategyComponent(OptimizationStrategy):
+    """Individual-based strategy of a driven run: predict, plan, tell.
+
+    Proposes one candidate per row of the working population, predicts every
+    candidate through the surrogate manager child, scores them with the
+    acquisition child, asks the evaluation planner child for the true
+    evaluations, and tells all candidates through the feedback child unless a
+    full-population algorithm received only a subset.
+    """
+
+    def __init__(
+        self,
+        *,
+        evaluation_ratio: float,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any,
+        acquisition: Any,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> None:
+        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+        self.algorithm: Any = _require_role(algorithm, "algorithm", owner=_OWNER)
+        self.surrogate_manager: Any = _require_role(
+            surrogate_manager, "surrogate_manager", owner=_OWNER
+        )
+        self.acquisition: Any = _with_problem_direction(
+            _require_role(acquisition, "acquisition", owner=_OWNER), problem
+        )
+        self.evaluation_planner: Any = (
+            _StrategyRatioPlanner(self.evaluation_ratio, sanitize_nonfinite=True)
+            if evaluation_planner is None
+            else _require_role(evaluation_planner, "evaluation_planner", owner=_OWNER)
+        )
+        self.feedback_builder: Any = (
+            MixedFeedback()
+            if feedback_builder is None
+            else _require_role(feedback_builder, "feedback", owner=_OWNER)
+        )
+        (
+            self.feature_encoder,
+            self.feature_encoder_source,
+            self.feature_encoder_reason,
+            self.preparation_diagnostics,
+        ) = _prepare_feature_encoder(problem, feature_encoder)
+
+    @updates("evaluation_ratio")
+    def _change_evaluation_ratio(self, evaluation_ratio: float) -> None:
+        """Validate and store one new true-evaluation ratio."""
+        self.evaluation_ratio = _validate_ratio(evaluation_ratio)
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+        comparator: Any = None,
+    ) -> Proposal:
+        """Return one generation's candidates, predictions, and plan."""
+        if comparator is None:
+            raise ConfigurationError(
+                "a driven IndividualBasedStrategy ranks its survivors with the "
+                "root's comparator, and the run holds none"
+            )
+        if not len(population):
+            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
+        target = len(population)
+        candidates = self.algorithm.ask(
+            population, archive, n_offspring=target, comparator=comparator
+        )
+        if not len(candidates):
+            return Proposal(candidates=candidates, generations=0)
+        if _requires_full_population(self.algorithm) and len(candidates) != target:
+            raise ValidationError(
+                "an algorithm that updates every row of the working population "
+                "needs one candidate per row, and its proposal carries "
+                f"{len(candidates)} for {target} rows"
+            )
+        candidates_x = _encode_features(
+            self.problem.space, candidates.genomes, self.feature_encoder
+        )
+        prediction = self.surrogate_manager.predict(
+            candidates_x,
+            archive,
+            refit=True,
+            population=population,
+            comparator=comparator,
+            feature_encoder=self.feature_encoder,
+            progress=progress,
+        )
+        acquisition_result = self.acquisition.evaluate(
+            candidates_x, prediction, archive, progress=progress
+        )
+        if isinstance(self.evaluation_planner, _StrategyRatioPlanner):
+            plan = self.evaluation_planner.plan(
+                candidates,
+                acquisition_result,
+                ratio=self.evaluation_ratio,
+                limit=limit,
+            )
+        else:
+            plan = self.evaluation_planner.plan(candidates, acquisition_result)
+        _require_plan(plan, limit)
+        return Proposal(
+            candidates=candidates,
+            plan=plan,
+            predictions=prediction,
+            generations=1,
+        )
+
+    def apply_results(
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator: Any = None,
+    ) -> None:
+        """Feed the evaluated proposal back, tell, and end the generation."""
+        if comparator is None:
+            raise ConfigurationError(
+                "a driven IndividualBasedStrategy selects its survivors with the "
+                "root's comparator, and the run holds none"
+            )
+        if not results.final:
+            return
+        candidates = results.candidates
+        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+        rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
+        evaluation = None
+        if len(rows):
+            evaluation = EvaluationResult(
+                candidates.get_array("f")[rows],
+                candidates.get_array("g")[rows],
+                candidates.get_array("cv")[rows],
+                candidate_ids=ids[rows],
+            )
+        feedback = self.feedback_builder.build(
+            candidates,
+            results.predictions,
+            evaluation,
+            ids[rows],
+            population=population,
+            comparator=comparator,
+        )
+        if len(feedback.candidate_ids):
+            offspring = _offspring_for_feedback(
+                candidates, ids, np.arange(len(ids)), feedback
+            )
+            if not (
+                _requires_full_population(self.algorithm)
+                and len(feedback.candidate_ids) != len(candidates)
+            ):
+                self.algorithm.tell(
+                    population, offspring, feedback, comparator=comparator
+                )
+        self.surrogate_manager.on_generation_end(progress.gen + 1, archive)

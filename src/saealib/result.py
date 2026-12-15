@@ -93,12 +93,6 @@ class Result:
         default criterion is feasibility first, then Pareto dominance; see
         :meth:`best` and :meth:`front`.
         """
-        if len(state.archive) == 0:
-            raise ValidationError(
-                "Cannot build a result from a state whose archive is empty. "
-                "Evaluate at least one candidate before requesting a result."
-            )
-
         result = cls(
             x=None,
             f=np.empty((0,), dtype=float),
@@ -107,13 +101,20 @@ class Result:
             history=state.history,
             ctx=state,
         )
-        if state.problem.n_obj == 1:
-            x, f = result.best()
+        return result._with_default_view()
+
+    def _with_default_view(self) -> Result:
+        """Set ``x``/``f`` to the default-criterion view and return the result."""
+        if len(self.ctx.archive) == 0:
+            raise ValidationError(
+                "Cannot build a result from a state whose archive is empty. "
+                "Evaluate at least one candidate before requesting a result."
+            )
+        if self.problem.n_obj == 1:
+            self.x, self.f = self.best()
         else:
-            x, f = result.front()
-        result.x = x
-        result.f = f
-        return result
+            self.x, self.f = self.front()
+        return self
 
     def best(
         self, criterion: Comparator | None = None
@@ -425,3 +426,42 @@ class Result:
             x_name=_HISTORY_X_NAMES[x],
             y_name=y_name,
         )
+
+
+def _result_from_observation(
+    observation: Any, history: History | None = None
+) -> Result:
+    """Build a result from a driven observation and an optional history.
+
+    Parameters
+    ----------
+    observation : OptimizationState
+        Observation a driven run published. Its ``archive`` is the main
+        archive, so every row it holds is truly evaluated; its collections are
+        read-only views.
+    history : History, optional
+        History of the run. An observation does not carry one, so it is passed
+        separately and stays ``None`` when the run recorded none.
+
+    Returns
+    -------
+    Result
+        ``ctx`` is ``observation``, ``fe``/``gen`` are its counters, and
+        ``x``/``f`` are the same default-criterion view :meth:`Result.from_state`
+        builds: the best row for a single-objective problem, the non-dominated
+        set for a multi-objective one.
+
+    Raises
+    ------
+    ValidationError
+        If the archive of *observation* is empty.
+    """
+    result = Result(
+        x=None,
+        f=np.empty((0,), dtype=float),
+        fe=int(observation.fe),
+        gen=int(observation.gen),
+        history=history,
+        ctx=observation,
+    )
+    return result._with_default_view()

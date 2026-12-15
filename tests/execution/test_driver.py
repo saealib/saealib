@@ -4961,7 +4961,6 @@ _REMOVED_COLLECTION_MEMBERS = (
     "empty_like",
     "genomes",
     "get_cache",
-    "schema",
     "space",
 )
 

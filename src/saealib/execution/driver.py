@@ -546,9 +546,14 @@ class _Runtime:
         A role event is published when the role runs, so a failed attempt that
         called a role still publishes it even though its trial rolled back.
         """
+        outermost = True
+        if event.role in ("crossover", "mutation"):
+            outermost = self._translator.track_variation(event.phase)
         builder = role_event_builder(event.role, event.method, event.phase)
         if builder is None:
             builder = _translation_builder(event.role, event.method, event.phase)
+            if builder is not None and not outermost:
+                return
         if builder is None:
             return
         token = _ACTIVE_TRANSLATOR.set(None if event.nested else self._translator)
@@ -568,6 +573,13 @@ class _Runtime:
     def _has_handlers(self, event_type: type) -> bool:
         """Return whether a handler is registered for ``event_type``."""
         return bool(self.callbacks.handlers.get(event_type))
+
+    def _dispatch_run_start(self) -> None:
+        """Deliver the start of the run once, after its step-0 initial events."""
+        if self._started:
+            return
+        self._dispatch(RunStartEvent(ctx=self._observation))
+        self._started = True
 
     def _generation_start(self, step: int) -> None:
         """Deliver the start of step ``step`` once, before its first trial."""
@@ -614,12 +626,12 @@ class _Runtime:
             if self.ledger.fatal:
                 self._raise_ledger_fatal()
             if self._finished:
+                self._dispatch_run_start()
                 self._dispatch_run_end()
                 return StepStatus.FINISHED
             try:
-                if not self._started and self.step_index > 0:
-                    self._dispatch(RunStartEvent(ctx=self._observation))
-                    self._started = True
+                if self.step_index > 0:
+                    self._dispatch_run_start()
                 if self._trial is None:
                     opened = self._open_trial()
                     if opened is not None:
@@ -2615,9 +2627,8 @@ class _Runtime:
         self._dispatch_request_events(requests, self._observation)
         if advanced and step >= 1:
             self._dispatch(GenerationEndEvent(ctx=self._observation))
-        if step == 0 and advanced and not self._started:
-            self._dispatch(RunStartEvent(ctx=self._observation))
-            self._started = True
+        if step == 0 and advanced:
+            self._dispatch_run_start()
 
     def _cancel_ticket(self, entry: _Plan, walk: _HandleWalk | None = None) -> None:
         """Release one plan's handles where the evaluator allows."""
@@ -2663,6 +2674,7 @@ class _Runtime:
 
     def _finish(self, reason: str) -> StepStatus:
         """Mark the run finished with the cause it decided and return its status."""
+        self._dispatch_run_start()
         self._mark_finished(reason)
         self._dispatch_run_end()
         return StepStatus.FINISHED
@@ -3676,19 +3688,18 @@ def _plan_payload(
 
     The offspring are the proposal's candidates carrying the values the plan's
     arrivals established.  A standard single-request plan reports only the
-    rows whose result is established, in the request's candidate ID order.
+    rows whose result is established, in arrival order.
     """
     ticket = entry.ticket
     assert ticket is not None
     if len(entry.plan.requests) == 1 and not entry.replicate and not entry.promotion:
-        established: set[int] = set()
-        for rows in _plan_rows(entry, entry.arrivals or final):
-            established.update(int(value) for value in rows[0])
-        selected = [
-            int(value)
-            for value in entry.plan.requests[0].candidate_ids
-            if int(value) in established
-        ]
+        selected = list(
+            dict.fromkeys(
+                int(value)
+                for rows in _plan_rows(entry, entry.arrivals or final)
+                for value in rows[0]
+            )
+        )
         ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
         positions = {int(value): row for row, value in enumerate(ids)}
         rows_to_keep = np.asarray(

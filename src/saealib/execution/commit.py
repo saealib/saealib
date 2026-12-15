@@ -480,6 +480,7 @@ class _CommitPoint:
                     return
                 self._apply_structure()
                 self._check_structure()
+                self._check_entering()
                 configured = self._prepare_entering()
                 if configured:
                     self.numbers, self.generators = runtime.streams._prepare_entering(
@@ -757,6 +758,39 @@ class _CommitPoint:
                         f"{record.position} no longer places "
                         f"{type(component).__name__}, which the change targets",
                     )
+
+    def _check_entering(self) -> None:
+        """Check and restore every component that enters the tree."""
+        runtime = self.runtime
+        population_size = len(runtime.published.population)
+        for position in sorted(self.entering):
+            component = self.applied_tree[position]
+            findings = self._user_call(
+                position,
+                lambda component=component, position=position: (
+                    _component_replacement_diagnostics(
+                        component, position, runtime.problem, population_size
+                    )
+                ),
+            )
+            for diagnostic in findings:
+                if diagnostic.severity is Severity.ERROR:
+                    error = ConfigurationError(
+                        diagnostic.message,
+                        code=diagnostic.code,
+                        diagnostics=(diagnostic,),
+                    )
+                    raise _RejectionError(position, error, diagnostic=diagnostic)
+                warnings.warn(
+                    f"{position}: {diagnostic.code}: {diagnostic.message}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+        for position in sorted(self.entering):
+            component = self.applied_tree[position]
+            restore = getattr(component, "_restore_construction_state", None)
+            if callable(restore):
+                self._user_call(position, restore)
 
     def _reject_with_source(self, position: Position, message: str) -> NoReturn:
         """Refuse at one position with the source its diagnostic names."""
@@ -2032,6 +2066,25 @@ def _diagnostic(position: Position, message: str, code: str) -> Diagnostic:
     """Return one positioned error diagnostic."""
     return Diagnostic(
         severity=Severity.ERROR, code=code, message=message, path=position
+    )
+
+
+def _component_replacement_diagnostics(
+    component: Any,
+    position: Position,
+    problem: Any,
+    population_size: int | None,
+) -> tuple[Diagnostic, ...]:
+    """Return the replacement diagnostics of one component at its position."""
+    check = getattr(component, "_replacement_diagnostics", None)
+    if not callable(check):
+        return ()
+    findings = check(problem, population_size)
+    return tuple(
+        diagnostic
+        if diagnostic.path == position
+        else replace(diagnostic, path=position)
+        for diagnostic in findings
     )
 
 

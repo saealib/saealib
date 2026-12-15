@@ -32,6 +32,7 @@ from saealib.execution.driving import OptimizationStrategy, Optimizer
 from saealib.execution.preparation import validate_preparation
 from saealib.problem import Problem
 from saealib.space import ObjectSpace
+from saealib.wrappers import _PostMutation
 
 
 class _Strategy(OptimizationStrategy):
@@ -53,6 +54,39 @@ class _MissingSpace:
 class _NonSpecSpace:
     dim = 2
     representation = "vector"
+
+
+class _NoSpaceProblem:
+    n_obj = 1
+
+
+class _RaisingSpaceProblem:
+    n_obj = 1
+
+    @property
+    def space(self) -> Any:
+        raise RuntimeError("space unavailable")
+
+
+class _CountingRequirement(Component):
+    def __init__(self, requirement: RepresentationSpec) -> None:
+        self.reads = 0
+        self._requirement = requirement
+
+    @property
+    def _representation_requirement(self) -> RepresentationSpec:
+        self.reads += 1
+        return self._requirement
+
+
+class _RaisingRequirement(Component):
+    def __init__(self) -> None:
+        self.reads = 0
+
+    @property
+    def _representation_requirement(self) -> RepresentationSpec:
+        self.reads += 1
+        raise RuntimeError("requirement unavailable")
 
 
 def _extra_root(extra: Component) -> Optimizer:
@@ -244,6 +278,80 @@ def test_missing_or_non_spec_space_representation_is_cannot_verify_warning(
     assert diagnostic.code == "cannot_verify_component_requirement"
     assert diagnostic.path == ContractPath(components=("problem", "space"))
     assert "has no RepresentationSpec representation" in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+
+def test_representation_requirement_is_read_once_on_mismatch() -> None:
+    problem = _problem()
+    component = _CountingRequirement(RepresentationSpec(kind="permutation"))
+    root = _extra_root(component)
+
+    diagnostics = _diagnostics_for(root, problem, "incompatible_representation")
+
+    assert len(diagnostics) == 1
+    assert component.reads == 1
+
+
+def test_representation_requirement_is_read_once_on_error() -> None:
+    problem = _problem()
+    component = _RaisingRequirement()
+    root = _extra_root(component)
+
+    diagnostics = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+
+    assert len(diagnostics) == 1
+    assert component.reads == 1
+
+
+def test_wrapped_representation_mismatch_reports_once_at_wrapper() -> None:
+    problem = _problem()
+    root = _extra_root(_PostMutation(SwapMutation()))
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.code == "incompatible_representation"
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+
+@pytest.mark.parametrize(
+    ("problem", "reason"),
+    (
+        (_NoSpaceProblem(), "problem.space is not available"),
+        (_RaisingSpaceProblem(), "RuntimeError: space unavailable"),
+    ),
+    ids=("missing-space", "raising-space"),
+)
+def test_missing_or_unreadable_problem_space_is_cannot_verify_warning(
+    problem: object, reason: str
+) -> None:
+    root = _extra_root(MutationUniform())
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.code == "cannot_verify_component_requirement"
+    assert diagnostic.path == ContractPath(components=("problem", "space"))
+    assert reason in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+
+@pytest.mark.parametrize(
+    "problem",
+    (_NoSpaceProblem(), _RaisingSpaceProblem()),
+    ids=("missing-space", "raising-space"),
+)
+def test_missing_or_unreadable_problem_space_is_ignored_without_requirement(
+    problem: object,
+) -> None:
+    root = _extra_root(MeanPrediction())
+
+    assert _representation_diagnostics(root, problem) == []
     assert validate_preparation(root, problem) == []
 
 

@@ -70,6 +70,20 @@ class _UnmeasurableComparator(SingleObjectiveComparator):
         self.direction = _UnmeasurableDirection()
 
 
+class _RaisingDirectionAcquisition(MeanPrediction):
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error = error
+
+    @property
+    def direction(self):
+        raise self.error
+
+    @direction.setter
+    def direction(self, value) -> None:
+        pass
+
+
 class _BadWeightsComparator(SingleObjectiveComparator):
     def __init__(self) -> None:
         super().__init__(direction=-1.0)
@@ -391,6 +405,31 @@ def test_cannot_verify_direction_length_is_a_warning() -> None:
         SingleObjectiveComparator(direction=-1.0),
     )
     _assert_valid(valid_root, problem, "cannot_verify_direction_length")
+
+
+@pytest.mark.parametrize(
+    "error",
+    (
+        RuntimeError("direction lookup failed"),
+        AttributeError("direction lookup failed"),
+    ),
+    ids=("runtime-error", "attribute-error"),
+)
+def test_cannot_verify_direction_length_when_direction_raises(
+    error: Exception,
+) -> None:
+    problem = _problem()
+    strategy = _ib(problem)
+    strategy.acquisition = _RaisingDirectionAcquisition(error)
+    root = _root(strategy)
+
+    diagnostics = _diagnostics_for(root, problem, "cannot_verify_direction_length")
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.path == Position.parse("strategy.acquisition")
+    assert "cannot be determined" in diagnostic.message
+    assert validate_preparation(root, problem) == []
 
 
 def test_objective_count_mismatch_is_reported_for_comparator_weights() -> None:

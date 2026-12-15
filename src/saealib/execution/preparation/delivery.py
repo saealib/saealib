@@ -13,12 +13,12 @@ from saealib.core.contracts import (
     RUNTIME_CAPABILITIES,
 )
 from saealib.diagnostics import Diagnostic, Severity
-from saealib.execution.preparation.components import _carries_role
-from saealib.execution.preparation.requirements import (
+from saealib.execution.preparation._common import (
     _MISSING,
-    _capability_names,
+    _carries_role,
+    _declaration,
+    _declaration_positions,
     _declared_flag,
-    _has_role_ancestor,
     _read_declaration,
     _strategy_component,
     _strategy_subtree,
@@ -33,13 +33,9 @@ def _top_level_planner(
     tree: ComponentTree, strategy_position: Position
 ) -> Component | None:
     """Return the strategy's top-level evaluation planner component."""
-    if strategy_position == Position.root():
-        return None
     for position in _strategy_subtree(tree, strategy_position):
         component = tree[position]
-        if _carries_role(component, "evaluation_planner") and not _has_role_ancestor(
-            tree, position, "evaluation_planner"
-        ):
+        if _carries_role(component, "evaluation_planner"):
             return component
     return None
 
@@ -64,15 +60,18 @@ def _planner_allows_partial(planner: Component | None) -> bool | None:
 
 
 def _delivery_facts(
-    tree: ComponentTree, root: object
+    tree: ComponentTree,
 ) -> tuple[Position, frozenset[str] | None]:
     """Return the strategy position and the runtime capabilities the run offers."""
     found = _strategy_component(tree)
-    strategy_position = found[0] if found is not None else Position.root()
-    try:
-        completion = getattr(root, "completion", COMPLETE_BATCH)
-    except Exception:
+    if found is None:
+        return Position.root(), None
+    strategy_position, strategy = found
+    completion, error = _read_declaration(strategy, "completion")
+    if error is not None:
         return strategy_position, None
+    if completion is _MISSING:
+        completion = COMPLETE_BATCH
     if not isinstance(completion, str) or COMPLETION_MODES.get(completion) is None:
         return strategy_position, None
     if completion == COMPLETE_BATCH:
@@ -125,11 +124,18 @@ def _capability_diagnostics(
 ) -> tuple[Diagnostic, ...]:
     """Return diagnostics for required capabilities absent from the delivery."""
     diagnostics: list[Diagnostic] = []
-    for position in tree:
-        component = tree[position]
-        for capability in _capability_names(
-            component, "_required_runtime_capabilities"
-        ):
+    for position, component in _declaration_positions(tree):
+        capabilities, warning = _declaration(
+            component,
+            position,
+            "_required_runtime_capabilities",
+            "runtime capability declaration",
+            string_single=True,
+        )
+        if warning is not None:
+            diagnostics.append(warning)
+            continue
+        for capability in capabilities:
             if RUNTIME_CAPABILITIES.get(capability) is None:
                 continue
             if offered is not None and capability in offered:
@@ -187,8 +193,7 @@ def _lifecycle_diagnostics(
     """Return diagnostics for feedback consumers against the delivery mode."""
     partial = offered is not None and "partial_feedback" in offered
     diagnostics: list[Diagnostic] = []
-    for position in tree:
-        component = tree[position]
+    for position, component in _declaration_positions(tree):
         required, unreadable = _declared_flag(component, _COMPLETE_BATCH_DECLARATION)
         if unreadable is not None:
             diagnostics.append(
@@ -246,7 +251,7 @@ def _delivery_checks(
 ) -> tuple[Diagnostic, ...]:
     """Return runtime-capability and feedback-delivery diagnostics."""
     del problem, evaluator
-    strategy_position, offered = _delivery_facts(tree, tree.root)
+    strategy_position, offered = _delivery_facts(tree)
     return (
         *_capability_diagnostics(tree, offered),
         *_lifecycle_diagnostics(tree, offered, strategy_position),

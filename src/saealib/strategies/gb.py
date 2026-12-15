@@ -275,7 +275,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                 _require_role(acquisition, "acquisition", owner=_OWNER), problem
             )
         )
-        provenance: list[tuple[str, str, str]] = []
+        provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
             evaluation_planner = EvaluateAll()._for_driver()
             provenance.append(
@@ -284,6 +284,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                     "framework default",
                     "EvaluateAll is the default evaluation planner for "
                     "GenerationBasedStrategy.",
+                    id(evaluation_planner),
                 )
             )
         else:
@@ -298,6 +299,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                     "framework default",
                     "TrueOnlyFeedback is the default feedback builder for "
                     "GenerationBasedStrategy.",
+                    id(feedback_builder),
                 )
             )
         else:

@@ -7,13 +7,16 @@ from typing import Any, cast
 
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.execution.preparation._common import (
+    _MISSING,
+    _carries_role,
+    _declaration,
+    _read_declaration,
+)
 
 __all__ = ["_component_checks"]
-
-_MISSING = object()
 
 # A root termination may be any callable, so it is not required to carry a role.
 _ROOT_SLOTS = ("strategy", "initializer", "comparator")
@@ -36,29 +39,11 @@ _SLOT_ROLES = {
 }
 
 
-def _safe_attribute(value: object, name: str) -> object:
-    try:
-        return getattr(value, name)
-    except Exception:
-        return _MISSING
-
-
 def _known_length(value: object) -> object:
     try:
         return len(cast(Sized, value))
     except Exception:
         return _MISSING
-
-
-def _placed(tree: ComponentTree, position: Position) -> Component | None:
-    try:
-        return tree[position]
-    except KeyError:
-        return None
-
-
-def _carries_role(component: Component, name: str) -> bool:
-    return any(role.name == name for role in roles_of(type(component)))
 
 
 def _missing_component(name: str, position: Position) -> Diagnostic:
@@ -77,12 +62,20 @@ def _missing_component(name: str, position: Position) -> Diagnostic:
 def _required_component_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
     strategy_position = Position.parse("strategy")
-    strategy = _placed(tree, strategy_position)
+    strategy = tree.get(strategy_position)
     if strategy is None:
         return (_missing_component("strategy", strategy_position),)
-    for name in getattr(type(strategy), "_required_children", ()):
+    required_children, warning = _declaration(
+        strategy,
+        strategy_position,
+        "_required_children",
+        "required child declaration",
+    )
+    if warning is not None:
+        diagnostics.append(warning)
+    for name in required_children:
         position = strategy_position.child_attribute(name)
-        if _placed(tree, position) is None:
+        if tree.get(position) is None:
             diagnostics.append(_missing_component(name, position))
     return tuple(diagnostics)
 
@@ -107,15 +100,15 @@ def _protocol_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
     for name in _ROOT_SLOTS:
         position = Position.parse(name)
-        component = _placed(tree, position)
+        component = tree.get(position)
         if component is not None and not _carries_role(component, _SLOT_ROLES[name]):
             diagnostics.append(_protocol_diagnostic(component, name, position))
     strategy_position = Position.parse("strategy")
-    strategy = _placed(tree, strategy_position)
+    strategy = tree.get(strategy_position)
     if strategy is not None:
         for name in _STRATEGY_SLOTS:
             position = strategy_position.child_attribute(name)
-            component = _placed(tree, position)
+            component = tree.get(position)
             if component is not None and not _carries_role(
                 component, _SLOT_ROLES[name]
             ):
@@ -140,7 +133,9 @@ def _cannot_verify_direction_diagnostic(
 def _direction_length_diagnostics(
     component: object, position: Position, n_obj: object
 ) -> tuple[Diagnostic, ...]:
-    direction = _safe_attribute(component, "direction")
+    direction, error = _read_declaration(component, "direction")
+    if error is not None:
+        return (_cannot_verify_direction_diagnostic(component, position),)
     if direction is _MISSING or direction is None:
         return ()
     if not isinstance(direction, Sized):
@@ -204,17 +199,18 @@ def _comparator_diagnostics(
     tree: ComponentTree, problem: object
 ) -> tuple[Diagnostic, ...]:
     position = Position.parse("comparator")
-    wrapper = _placed(tree, position)
+    wrapper = tree.get(position)
     if wrapper is None or not _carries_role(wrapper, "comparator"):
         return ()
-    comparator = _safe_attribute(wrapper, "comparator")
-    if comparator is _MISSING or comparator is None:
+    comparator, error = _read_declaration(wrapper, "comparator")
+    if error is not None or comparator is _MISSING or comparator is None:
         return ()
-    n_obj = _safe_attribute(problem, "n_obj")
+    n_obj, _ = _read_declaration(problem, "n_obj")
     diagnostics = list(_direction_length_diagnostics(comparator, position, n_obj))
+    weights, _ = _read_declaration(comparator, "weights")
     diagnostics.extend(
         _length_diagnostic(
-            _known_length(_safe_attribute(comparator, "weights")),
+            _known_length(weights),
             component=comparator,
             attribute="weights",
             code="objective_count_mismatch",
@@ -222,7 +218,8 @@ def _comparator_diagnostics(
             n_obj=n_obj,
         )
     )
-    shape = _safe_attribute(_safe_attribute(comparator, "reference_points"), "shape")
+    reference_points, _ = _read_declaration(comparator, "reference_points")
+    shape, _ = _read_declaration(reference_points, "shape")
     dimensions = shape if isinstance(shape, tuple) else ()
     if len(dimensions) == 2:
         diagnostics.extend(
@@ -241,7 +238,7 @@ def _comparator_diagnostics(
 def _acquisition_diagnostics(
     tree: ComponentTree, problem: object
 ) -> tuple[Diagnostic, ...]:
-    n_obj = _safe_attribute(problem, "n_obj")
+    n_obj, _ = _read_declaration(problem, "n_obj")
     return tuple(
         diagnostic
         for position in tree
@@ -251,8 +248,8 @@ def _acquisition_diagnostics(
 
 
 def _evaluator_lifecycle_status(evaluator: object) -> bool | None:
-    checker = _safe_attribute(evaluator, "has_partial_lifecycle_override")
-    if callable(checker):
+    checker, error = _read_declaration(evaluator, "has_partial_lifecycle_override")
+    if error is None and callable(checker):
         try:
             return bool(cast(Any, checker)())
         except Exception:
@@ -307,12 +304,17 @@ def _overrides_generation_end(handler: object) -> bool:
     declaring = [
         base for base in type(handler).__mro__ if "on_generation_end" in vars(base)
     ]
-    return len(declaring) > 1 and declaring[0] is not declaring[-1]
+    return len(declaring) > 1
 
 
 def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
-    handler = _safe_attribute(problem, "handler")
-    if handler is _MISSING or handler is None or not _overrides_generation_end(handler):
+    handler, error = _read_declaration(problem, "handler")
+    if (
+        error is not None
+        or handler is _MISSING
+        or handler is None
+        or not _overrides_generation_end(handler)
+    ):
         return ()
     return (
         Diagnostic(

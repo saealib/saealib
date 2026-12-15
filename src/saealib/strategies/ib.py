@@ -426,7 +426,7 @@ class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
         feature_encoder: Any = None,
     ) -> None:
         self.evaluation_ratio = _validate_ratio(evaluation_ratio)
-        provenance: list[tuple[str, str, str]] = []
+        provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
             evaluation_planner = _StrategyRatioPlanner(
                 self.evaluation_ratio, sanitize_nonfinite=True
@@ -437,6 +437,7 @@ class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
                     "framework default",
                     "RatioEvaluation is the default evaluation planner for "
                     "IndividualBasedStrategy.",
+                    id(evaluation_planner),
                 )
             )
         if feedback_builder is None:
@@ -447,6 +448,7 @@ class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
                     "framework default",
                     "MixedFeedback is the default feedback builder for "
                     "IndividualBasedStrategy.",
+                    id(feedback_builder),
                 )
             )
         super().__init__(

@@ -53,6 +53,31 @@ class _DeclaredManager(_SurrogateManagerComponent):
         self.surrogate = RBFSurrogate(GaussianKernel())
 
 
+class _UnreadableProviderManager(_SurrogateManagerComponent):
+    def __init__(self) -> None:
+        self.surrogate = SklearnGPRSurrogate()
+
+    @property
+    def provides_uncertainty(self):
+        raise RuntimeError("provider lookup failed")
+
+
+class _UnreadableRequiresUncertainty(MeanPrediction):
+    @property
+    def requires_uncertainty(self):
+        raise RuntimeError("requirement lookup failed")
+
+
+class _AttributeErrorRequiresUncertainty(MeanPrediction):
+    @property
+    def requires_uncertainty(self):
+        raise AttributeError("requirement lookup failed")
+
+
+class _NonBooleanRequiresUncertainty(MeanPrediction):
+    requires_uncertainty = "yes"
+
+
 def _gpr_manager():
     return _manager(SklearnGPRSurrogate())
 
@@ -275,6 +300,66 @@ def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
         CompositeAcquisition({"secondary": MeanPrediction()}, product_combine),
     )
     assert _selected(valid_diagnostics) == []
+
+
+def _cannot_verify(diagnostics: list[Any]) -> list[Any]:
+    return [
+        item
+        for item in diagnostics
+        if item.code == "cannot_verify_component_requirement"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("acquisition", "reason"),
+    (
+        (
+            _UnreadableRequiresUncertainty(),
+            "RuntimeError: requirement lookup failed",
+        ),
+        (
+            _AttributeErrorRequiresUncertainty(),
+            "AttributeError: requirement lookup failed",
+        ),
+        (
+            _NonBooleanRequiresUncertainty(),
+            "requires_uncertainty is not a boolean, but str",
+        ),
+    ),
+    ids=("unreadable", "attribute-error", "non-boolean"),
+)
+def test_malformed_requires_uncertainty_is_a_warning(
+    acquisition: Any, reason: str
+) -> None:
+    problem = _problem()
+    root, diagnostics = _rooted(problem, _manager(), acquisition)
+
+    warnings = _cannot_verify(diagnostics)
+    assert len(warnings) == 1
+    warning = warnings[0]
+    assert warning.severity is Severity.WARNING
+    assert warning.path == _ACQUISITION
+    assert reason in warning.message
+    assert validate_preparation(root, problem) == []
+
+
+def test_unreadable_provider_uncertainty_does_not_fall_through_to_surrogate() -> None:
+    problem = _problem()
+    root, diagnostics = _rooted(
+        problem, _UnreadableProviderManager(), ExpectedImprovement()
+    )
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    warning = selected[0]
+    assert (warning.severity, warning.code) == (
+        Severity.WARNING,
+        "cannot_verify_surrogate_uncertainty",
+    )
+    assert warning.path == _ACQUISITION
+    assert warning.related == (_MANAGER,)
+    assert "_UnreadableProviderManager" in warning.message
+    assert validate_preparation(root, problem) == []
 
 
 def test_undeclared_surrogate_uncertainty_emits_cannot_verify_warning() -> None:

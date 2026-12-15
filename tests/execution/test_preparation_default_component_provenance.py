@@ -24,7 +24,11 @@ from saealib.execution.preparation import (
     validate_preparation,
 )
 from saealib.policies.evaluation import EvaluateAll, RatioEvaluation, TopKEvaluation
-from saealib.policies.feedback import MixedFeedback, TrueOnlyFeedback
+from saealib.policies.feedback import (
+    MixedFeedback,
+    PredictedFeedback,
+    TrueOnlyFeedback,
+)
 from saealib.strategies.direct import _direct_component
 
 
@@ -187,6 +191,26 @@ def test_preparation_with_default_provenance_has_no_side_effects() -> None:
     assert capture_configuration(after_tree).fingerprint() == before_fingerprint
     assert _tree_state(after_tree) == before_state
     assert all(_binding_of(component) is None for component in after_tree.values())
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    (None, PredictedFeedback()),
+    ids=("removed", "replaced"),
+)
+def test_removed_or_replaced_default_child_has_no_binding_diagnostic(
+    replacement: Any,
+) -> None:
+    problem = _problem()
+    strategy = _direct_component(n_offspring=3, algorithm=_ga(problem))
+    root = _root(strategy)
+    strategy.feedback_builder = replacement
+
+    selected = _binding_diagnostics(root, problem)
+
+    assert [item.path for item in selected] == [
+        Position.parse("strategy.evaluation_planner")
+    ]
 
 
 def test_default_provenance_is_collected_with_feature_encoder_diagnostic() -> None:

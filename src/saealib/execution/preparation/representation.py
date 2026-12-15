@@ -5,15 +5,18 @@ from __future__ import annotations
 from typing import Any
 
 from saealib.component.position import Position
-from saealib.component.representation import (
-    _component_representation_match,
-    _component_representation_requirement,
-)
+from saealib.component.representation import _component_representation_requirement
 from saealib.component.tree import ComponentTree
-from saealib.core.contracts import RepresentationSpec, UnificationResult
+from saealib.core.contracts import (
+    RepresentationSpec,
+    UnificationResult,
+    unify_representation_specs,
+)
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.execution.preparation.requirements import (
+from saealib.execution.preparation._common import (
+    _MISSING,
     _cannot_verify_requirement,
+    _declaration_positions,
     _read_declaration,
 )
 
@@ -23,7 +26,12 @@ _SPACE_PATH = ContractPath(components=("problem", "space"))
 
 
 def _space_representation(problem: Any) -> tuple[RepresentationSpec | None, str | None]:
-    representation, error = _read_declaration(problem.space, "representation")
+    space, error = _read_declaration(problem, "space")
+    if error is not None:
+        return None, (f"problem.space cannot be read: {type(error).__name__}: {error}")
+    if space is _MISSING:
+        return None, "problem.space is not available"
+    representation, error = _read_declaration(space, "representation")
     if error is not None:
         return None, (
             f"problem.space.representation cannot be read: "
@@ -73,52 +81,33 @@ def _check_representation(
     space_representation, space_problem = _space_representation(problem)
     diagnostics: list[Diagnostic] = []
     has_requirement = False
-    for position in tree:
-        component = tree[position]
-        if space_representation is None:
-            try:
-                requirement = _component_representation_requirement(component)
-            except Exception as error:
-                diagnostics.append(
-                    _cannot_verify_requirement(
-                        component,
-                        position,
-                        requirement="representation requirement",
-                        declaration="_representation_requirement",
-                        unreadable=f"{type(error).__name__}: {error}",
-                    )
-                )
-                continue
-            if requirement is not None:
-                has_requirement = True
-            continue
+    for position, component in _declaration_positions(tree):
         try:
-            result = _component_representation_match(component, space_representation)
+            requirement = _component_representation_requirement(component)
         except Exception as error:
-            try:
-                _component_representation_requirement(component)
-            except Exception as read_error:
-                diagnostics.append(
-                    _cannot_verify_requirement(
-                        component,
-                        position,
-                        requirement="representation requirement",
-                        declaration="_representation_requirement",
-                        unreadable=f"{type(read_error).__name__}: {read_error}",
-                    )
-                )
-            else:
-                raise error
-            continue
-        if result is None or result.unified:
-            continue
-        requirement = _component_representation_requirement(component)
-        if requirement is not None:
             diagnostics.append(
-                _incompatible_representation(
-                    component, position, space_representation, requirement, result
+                _cannot_verify_requirement(
+                    component,
+                    position,
+                    requirement="representation requirement",
+                    declaration="_representation_requirement",
+                    unreadable=f"{type(error).__name__}: {error}",
                 )
             )
+            continue
+        if requirement is None:
+            continue
+        has_requirement = True
+        if space_representation is None:
+            continue
+        result = unify_representation_specs(space_representation, requirement)
+        if result.unified:
+            continue
+        diagnostics.append(
+            _incompatible_representation(
+                component, position, space_representation, requirement, result
+            )
+        )
     if space_representation is None and has_requirement:
         assert space_problem is not None
         diagnostics.append(

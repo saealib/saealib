@@ -323,7 +323,7 @@ def _direct_component(
     single pending ask or updates every row of the working population, before
     anything is evaluated.
     """
-    provenance: list[tuple[str, str, str]] = []
+    provenance: list[tuple[str, str, str, int]] = []
     algorithm = _require_role(algorithm, "algorithm", owner=_OWNER)
     if evaluation_planner is None:
         evaluation_planner = EvaluateAll()._for_driver()
@@ -332,6 +332,7 @@ def _direct_component(
                 "evaluation_planner",
                 "framework default",
                 "EvaluateAll is the default evaluation planner for DirectStrategy.",
+                id(evaluation_planner),
             )
         )
     else:
@@ -345,6 +346,7 @@ def _direct_component(
                 "feedback_builder",
                 "framework default",
                 "TrueOnlyFeedback is the default feedback builder for DirectStrategy.",
+                id(feedback_builder),
             )
         )
     else:

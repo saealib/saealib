@@ -103,11 +103,27 @@ class TorchSurrogate(RegressionSurrogate):
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
         if name != "model":
             return None
+        import torch
+
+        if not isinstance(value, torch.nn.Module):
+            return None
         state = {
-            key: tensor.detach().cpu().numpy().copy()
-            for key, tensor in value.state_dict().items()
+            key: (
+                item.detach().cpu().numpy().copy()
+                if isinstance(item, torch.Tensor)
+                else item
+            )
+            for key, item in value.state_dict().items()
         }
-        return state, None
+        modules = [
+            (
+                module_name,
+                f"{type(module).__module__}.{type(module).__qualname__}",
+                module.extra_repr(),
+            )
+            for module_name, module in value.named_modules()
+        ]
+        return {"modules": modules, "state": state}, None
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """

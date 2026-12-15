@@ -267,7 +267,7 @@ class TestTorchSurrogate:
             torch.set_rng_state(saved)
 
     def test_failed_fit_keeps_the_last_successful_working_model(
-        self, train_data_1obj, test_x
+        self, train_data_1obj, train_data_2obj, test_x
     ) -> None:
         X, y = train_data_1obj
         s = TorchSurrogate(_make_model_1obj(), epochs=20)
@@ -275,13 +275,15 @@ class TestTorchSurrogate:
         prediction = s.predict(test_x).value.copy()
         working = s._model
         n_obj = s.n_obj
+        assert n_obj == 1
 
         def failing_loss(pred, target):
             raise RuntimeError("training failed")
 
         s.loss_fn = failing_loss
+        other_x, other_y = train_data_2obj
         with pytest.raises(RuntimeError, match="training failed"):
-            s.fit(X, y)
+            s.fit(other_x, other_y)
 
         assert s._model is working
         assert s.n_obj == n_obj

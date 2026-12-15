@@ -36,42 +36,63 @@ def _random_state_is_unset(value: Any) -> bool:
     )
 
 
-def _external_parts(value: Any) -> tuple[Any, Any]:
+def _external_parts(value: Any, active: set[int]) -> tuple[Any, Any]:
     """Return the comparison and rebuild values of one estimator parameter."""
+    identifier = id(value)
+    if identifier in active:
+        return value, value
     params = _shallow_params(value)
     if params is not None:
-        return _describe_estimator(value, params)
+        active.add(identifier)
+        try:
+            return _describe_estimator(value, params, active)
+        finally:
+            active.discard(identifier)
     value_type = type(value)
     if value_type is dict:
-        comparison = {}
-        rebuild = {}
-        for key, item in dict.items(value):
-            comparison_key, rebuild_key = _external_parts(key)
-            comparison_item, rebuild_item = _external_parts(item)
-            comparison[comparison_key] = comparison_item
-            rebuild[rebuild_key] = rebuild_item
-        return comparison, rebuild
+        active.add(identifier)
+        try:
+            comparison = {}
+            rebuild = {}
+            for key, item in dict.items(value):
+                comparison_key, rebuild_key = _external_parts(key, active)
+                comparison_item, rebuild_item = _external_parts(item, active)
+                comparison[comparison_key] = comparison_item
+                rebuild[rebuild_key] = rebuild_item
+            return comparison, rebuild
+        except TypeError:
+            return value, value
+        finally:
+            active.discard(identifier)
     if value_type is list:
-        pairs = [_external_parts(item) for item in value]
-        return [pair[0] for pair in pairs], [pair[1] for pair in pairs]
+        active.add(identifier)
+        try:
+            pairs = [_external_parts(item, active) for item in value]
+            return [pair[0] for pair in pairs], [pair[1] for pair in pairs]
+        finally:
+            active.discard(identifier)
     if value_type is tuple:
-        pairs = [_external_parts(item) for item in value]
-        return (
-            tuple(pair[0] for pair in pairs),
-            tuple(pair[1] for pair in pairs),
-        )
+        active.add(identifier)
+        try:
+            pairs = [_external_parts(item, active) for item in value]
+            return (
+                tuple(pair[0] for pair in pairs),
+                tuple(pair[1] for pair in pairs),
+            )
+        finally:
+            active.discard(identifier)
     return value, value
 
 
 def _describe_estimator(
-    value: Any, params: Mapping[str, Any]
+    value: Any, params: Mapping[str, Any], active: set[int]
 ) -> tuple[dict[str, Any], _ExternalRebuild]:
     """Return the comparison and rebuild descriptor of one estimator."""
     identity = f"{type(value).__module__}.{type(value).__qualname__}"
     comparison_params: dict[str, Any] = {}
     rebuild_params: dict[str, Any] = {}
     for name, param in params.items():
-        comparison, rebuild = _external_parts(param)
+        comparison, rebuild = _external_parts(param, active)
         comparison_params[name] = comparison
         rebuild_params[name] = rebuild
     return (
@@ -87,7 +108,7 @@ def _external_configuration_of(name: str, value: Any) -> tuple[Any, Any] | None:
     params = _shallow_params(value)
     if params is None:
         return None
-    return _describe_estimator(value, params)
+    return _describe_estimator(value, params, set())
 
 
 class SklearnSurrogate(RegressionSurrogate):
@@ -111,13 +132,10 @@ class SklearnSurrogate(RegressionSurrogate):
     Tested with scikit-learn 1.7 and 1.8, and XGBoost 3.2 and LightGBM 4.6
     through the scikit-learn wrapper. The template estimator is never fitted:
     each fit builds new working models and assigns them only after every model
-    has fitted. When the surrogate is bound to a run, an unset
-    ``random_state`` is seeded from the component's position stream; an
-    explicit ``random_state`` is kept. A fit raises when the estimator cannot
-    be cloned or copied. A
+    has fitted. A fit raises when the estimator cannot be cloned or copied. A
     component spec refuses an estimator whose parameters contain a value
     without a plain rebuild descriptor, such as a ``RandomState`` instance or
-    a callable.
+    a callable that cannot be imported.
 
     On a bound component, a fit seeds each working estimator from the
     component's position stream when the template's ``random_state`` is

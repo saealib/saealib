@@ -3,8 +3,8 @@
 The runtime delivers a callback event through one method.  The handlers run
 with the role context suspended and the boundary's active invocation cleared,
 and every external write a handler makes is held for a commit point.  The
-translation table maps one role call to one callback event with a fixed builder
-signature ``(ctx, inputs, output, position, receiver)``.
+translation table maps one role call to one callback event or a tuple of
+events with a fixed builder signature ``(ctx, inputs, output, position, receiver)``.
 
 The values the runtime owns and a handler could not reach otherwise are
 protected explicitly where an event is built: the published population,
@@ -44,8 +44,11 @@ if TYPE_CHECKING:
     from saealib.callback.events import Event
 
 
-RoleEventBuilder = Callable[[Any, Mapping[str, Any], Any, Any, Any], "Event"]
-"""Build an event from the observation, inputs, output, position, and receiver."""
+RoleEventBuilder = Callable[
+    [Any, Mapping[str, Any], Any, Any, Any], "Event | tuple[Event, ...]"
+]
+"""Build one event or a tuple of events from the observation, inputs, output,
+position, and receiver."""
 
 _ROLE_EVENTS: dict[tuple[str, str, str], RoleEventBuilder] = {}
 
@@ -82,7 +85,7 @@ def register_role_event(
         ``"before"`` or ``"after"``.
     builder : callable
         Called with the observation, the call's inputs, its output, the call's
-        position, and the call's receiver.  It returns the event to dispatch.
+        position, and the call's receiver.  It returns the event or events to dispatch.
     """
     _ROLE_EVENTS[(role, method, phase)] = builder
 

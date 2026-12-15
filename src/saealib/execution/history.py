@@ -639,6 +639,74 @@ class History:
         return None
 
 
+def _decision_blocks(
+    problem: Any,
+    candidates: Any,
+    plan: Any,
+    scores: Any,
+    predictions: Any,
+) -> dict[str, np.ndarray]:
+    size = len(candidates)
+    n_obj = int(problem.n_obj)
+    candidate_ids = np.array(candidates.get_array("id"), copy=True).reshape((size, 1))
+    selected = np.zeros((size, 1), dtype=bool)
+    candidate_rows = {
+        int(candidate_id): row
+        for row, candidate_id in enumerate(candidates.get_array("id"))
+    }
+    for request in plan.requests:
+        for candidate_id in request.candidate_ids:
+            row = candidate_rows.get(int(candidate_id))
+            if row is not None:
+                selected[row, 0] = True
+    acquisition_scores = np.full((size, 1), np.nan, dtype=np.float64)
+    if scores is not None:
+        try:
+            score_values = np.array(scores, dtype=np.float64, copy=True)
+        except (TypeError, ValueError):
+            score_values = None
+        if score_values is not None and score_values.shape == (size,):
+            acquisition_scores[:, 0] = score_values
+    prediction_mean = np.full((size, n_obj), np.nan, dtype=np.float64)
+    prediction_std = np.full((size, n_obj), np.nan, dtype=np.float64)
+    if predictions is not None:
+        objective_channel = predictions.channels.get("objective")
+        if objective_channel is not None:
+            try:
+                mean_values = np.array(
+                    objective_channel.value, dtype=np.float64, copy=True
+                )
+            except (TypeError, ValueError):
+                mean_values = None
+            if mean_values is not None and mean_values.shape == (size, n_obj):
+                prediction_mean = mean_values
+            if objective_channel.std is not None:
+                try:
+                    std_values = np.array(
+                        objective_channel.std, dtype=np.float64, copy=True
+                    )
+                except (TypeError, ValueError):
+                    std_values = None
+                if std_values is not None and std_values.shape == (size, n_obj):
+                    prediction_std = std_values
+    blocks: dict[str, np.ndarray] = {
+        "candidate_ids": candidate_ids,
+        "selected": selected,
+        "acquisition_scores": acquisition_scores,
+        "prediction_mean": prediction_mean,
+        "prediction_std": prediction_std,
+    }
+    dense_view = cast(
+        DenseNumericView | None,
+        problem.space.services.get("DenseNumericView"),
+    )
+    if dense_view is not None:
+        blocks["candidates"] = np.array(
+            dense_view.get_view(candidates.genomes), dtype=np.float64, copy=True
+        )
+    return blocks
+
+
 def record_decision(state: OptimizationState) -> None:
     """Append one row for a confirmed evaluation decision."""
     _register_surrogate_predictions(state)
@@ -659,79 +727,18 @@ def record_decision(state: OptimizationState) -> None:
     if candidates is None or plan is None:
         return
 
-    size = len(candidates)
-    n_obj = state.problem.n_obj
-    candidate_ids = np.array(candidates.get_array("id"), copy=True).reshape((size, 1))
-    selected = np.zeros((size, 1), dtype=bool)
-    candidate_rows = {
-        int(candidate_id): row
-        for row, candidate_id in enumerate(candidates.get_array("id"))
-    }
-    for request in plan.requests:
-        for candidate_id in request.candidate_ids:
-            row = candidate_rows.get(int(candidate_id))
-            if row is not None:
-                selected[row, 0] = True
-
-    acquisition_scores = np.full((size, 1), np.nan, dtype=np.float64)
     acquisition = state.acquisition_result
     scores = acquisition.scores if acquisition is not None else state.scores
-    if scores is not None:
-        try:
-            score_values = np.array(scores, dtype=np.float64, copy=True)
-        except (TypeError, ValueError):
-            score_values = None
-        if score_values is not None and score_values.shape == (size,):
-            acquisition_scores[:, 0] = score_values
-
-    prediction_mean = np.full((size, n_obj), np.nan, dtype=np.float64)
-    prediction_std = np.full((size, n_obj), np.nan, dtype=np.float64)
-    predictions = state.predictions
-    if predictions is not None:
-        objective_channel = predictions.channels.get("objective")
-        if objective_channel is not None:
-            try:
-                mean_values = np.array(
-                    objective_channel.value, dtype=np.float64, copy=True
-                )
-            except (TypeError, ValueError):
-                mean_values = None
-            if mean_values is not None and mean_values.shape == (size, n_obj):
-                prediction_mean = mean_values
-
-            if objective_channel.std is not None:
-                try:
-                    std_values = np.array(
-                        objective_channel.std, dtype=np.float64, copy=True
-                    )
-                except (TypeError, ValueError):
-                    std_values = None
-                if std_values is not None and std_values.shape == (size, n_obj):
-                    prediction_std = std_values
-
-    blocks: dict[str, np.ndarray] = {
-        "candidate_ids": candidate_ids,
-        "selected": selected,
-        "acquisition_scores": acquisition_scores,
-        "prediction_mean": prediction_mean,
-        "prediction_std": prediction_std,
-    }
-    dense_view = cast(
-        DenseNumericView | None,
-        state.problem.space.services.get("DenseNumericView"),
+    blocks = _decision_blocks(
+        state.problem, candidates, plan, scores, state.predictions
     )
-    if dense_view is not None:
-        blocks["candidates"] = np.array(
-            dense_view.get_view(candidates.genomes), dtype=np.float64, copy=True
-        )
-
     history.append_block(
         "decision_candidates",
         blocks,
         decision_count=state.decision_count,
         gen=state.gen,
         fe=state.fe,
-        size=size,
+        size=len(candidates),
     )
 
 

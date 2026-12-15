@@ -133,7 +133,7 @@ from saealib.execution.evaluator import (
 from saealib.execution.event_translation import (
     _ACTIVE_TRANSLATOR,
     _EventTranslator,
-    _translation_builder,
+    _translation_entry,
     _translation_roles,
 )
 from saealib.execution.events import (
@@ -552,17 +552,16 @@ class _Runtime:
         A role event is published when the role runs, so a failed attempt that
         called a role still publishes it even though its trial rolled back.
         """
-        outermost = True
-        if event.role in ("crossover", "mutation"):
-            outermost = self._translator.track_variation(event.phase)
+        self._translator.observe_role_call(event)
         builder = role_event_builder(event.role, event.method, event.phase)
         if builder is None:
-            builder = _translation_builder(event.role, event.method, event.phase)
-            if builder is not None and not outermost:
+            entry = _translation_entry(event.role, event.method, event.phase)
+            if entry is None:
                 return
-        if builder is None:
-            return
-        token = _ACTIVE_TRANSLATOR.set(None if event.nested else self._translator)
+            builder, event_types = entry
+            if not any(self._has_handlers(event_type) for event_type in event_types):
+                return
+        token = _ACTIVE_TRANSLATOR.set(None if event._role_nested else self._translator)
         try:
             translated = builder(
                 self._observation,
@@ -573,7 +572,12 @@ class _Runtime:
             )
         finally:
             _ACTIVE_TRANSLATOR.reset(token)
-        if translated is not None:
+        if translated is None:
+            return
+        if isinstance(translated, tuple):
+            for item in translated:
+                self._dispatch(item)
+        else:
             self._dispatch(translated)
 
     def _has_handlers(self, event_type: type) -> bool:

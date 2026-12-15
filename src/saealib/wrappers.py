@@ -61,11 +61,7 @@ def _wrapper_deepcopy(wrapper: Any, memo: dict[int, Any]) -> Any:
     return clone
 
 
-def _crossover_rng(wrapper: Any, rng: np.random.Generator | None) -> Any:
-    return wrapper.rng if rng is None else rng
-
-
-def _mutation_rng(wrapper: Any, rng: np.random.Generator | None) -> Any:
+def _hook_rng(wrapper: Any, rng: np.random.Generator | None) -> Any:
     return wrapper.rng if rng is None else rng
 
 
@@ -141,7 +137,7 @@ class _PostCrossover(Crossover):
         result = self.inner.crossover_batch(parents_batch, bounds, rng)
         if not self.hooks or len(result) == 0:
             return result
-        hook_rng = _crossover_rng(self, rng)
+        hook_rng = _hook_rng(self, rng)
         output = np.empty_like(result)
         for index in range(len(result)):
             offspring = result[index]
@@ -160,7 +156,7 @@ class _PostCrossover(Crossover):
         result = self.inner.crossover(parent, bounds, rng)
         if not self.hooks:
             return result
-        hook_rng = _crossover_rng(self, rng)
+        hook_rng = _hook_rng(self, rng)
         for hook in self.hooks:
             result = np.asarray(hook(result, parent, hook_rng))
         return result
@@ -225,7 +221,7 @@ class _PostMutation(Mutation):
         result = self.inner.mutate_batch(candidates_batch, mutate_range, rng)
         if not self.hooks or len(result) == 0:
             return result
-        hook_rng = _mutation_rng(self, rng)
+        hook_rng = _hook_rng(self, rng)
         output = np.empty_like(result)
         for index in range(len(result)):
             offspring = result[index]
@@ -244,7 +240,7 @@ class _PostMutation(Mutation):
         result = self.inner.mutate(p, mutate_range, rng)
         if not self.hooks:
             return result
-        hook_rng = _mutation_rng(self, rng)
+        hook_rng = _hook_rng(self, rng)
         for hook in self.hooks:
             result = np.asarray(hook(result, mutate_range, hook_rng))
         return result
@@ -340,9 +336,7 @@ class _PostFitComparisonSurrogate(_PostFitSurrogate, ComparisonSurrogate):
         inner: ComparisonSurrogate,
         hooks: Sequence[_SurrogateHook] = (),
     ) -> None:
-        self.inner = inner
-        self.hooks = tuple(hooks)
-        _copy_declarations(self, inner)
+        super().__init__(inner, hooks)
 
     def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
         """Return the wrapped surrogate's win-probability prediction."""

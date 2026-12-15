@@ -421,7 +421,7 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
         assert accuracy["request_id"].tolist() == [2, 3]
 
 
-def test_generation_based_decision_carries_surrogate_prediction_mean() -> None:
+def test_generation_based_decision_has_no_surrogate_prediction() -> None:
     problem = _problem()
     strategy = GenerationBasedStrategy(1)._for_driver(
         problem=problem,
@@ -442,7 +442,7 @@ def test_generation_based_decision_carries_surrogate_prediction_mean() -> None:
         assert history is not None
         prediction = history.blocks("decision_candidates", "prediction_mean")[0]
         assert prediction.shape == (5, 1)
-        assert np.all(np.isfinite(prediction))
+        assert np.all(np.isnan(prediction))
         assert history.blocks("decision_candidates", "prediction_std")[0].shape == (
             5,
             1,

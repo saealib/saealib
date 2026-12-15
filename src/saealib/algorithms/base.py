@@ -281,7 +281,11 @@ class _AlgorithmComponent(Component):
 
     ``ask`` borrows the parent population and the archive for reading and
     returns new candidates; ``tell`` rewrites the working population in place.
+    ``_allows_concurrent_asks`` says whether a second ``ask`` may run while an
+    earlier proposal is still in flight.
     """
+
+    _allows_concurrent_asks: bool = True
 
     def ask(
         self,

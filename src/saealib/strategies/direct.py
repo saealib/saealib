@@ -38,9 +38,9 @@ from saealib.strategies.base import TemplateStrategy
 _OWNER = "a driven Direct strategy"
 _REFILL_ALGORITHM_REFUSAL = (
     "a refilling Direct strategy lets a plan outlive the step that proposed "
-    "it and cannot run an algorithm that updates every row of the working "
-    "population; DirectStrategy() waits for its proposal and can run such an "
-    "algorithm"
+    "it and cannot run an algorithm that has a single pending ask or updates "
+    "every row of the working population; DirectStrategy() waits for its "
+    "proposal and can run such an algorithm"
 )
 
 
@@ -174,9 +174,10 @@ class _DirectStrategyComponent(OptimizationStrategy):
     planner child for one plan, and applies the delivery once the run reports
     that plan complete.  It builds neither a score nor a prediction.  A
     component that declares ``supports_async_refill`` lets a plan outlive the
-    step that proposed it and refuses an algorithm that updates every row of
-    the working population, because its next update would be built from a
-    population an earlier plan has not updated yet.
+    step that proposed it and refuses an algorithm that has a single pending
+    ask or updates every row of the working population, because its next ask
+    or update would overwrite or assume state an earlier plan has not applied
+    yet.
     """
 
     _required_children: tuple[str, ...] = (
@@ -194,7 +195,7 @@ class _DirectStrategyComponent(OptimizationStrategy):
         feedback_builder: Any,
         supports_async_refill: bool = False,
     ) -> None:
-        if supports_async_refill and _requires_full_population(algorithm):
+        if supports_async_refill and not _allows_refill(algorithm):
             raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
         self.n_offspring = n_offspring
         self.algorithm = algorithm
@@ -218,9 +219,9 @@ class _DirectStrategyComponent(OptimizationStrategy):
                 "a driven Direct strategy ranks its survivors with the root's "
                 "comparator, and the run holds none"
             )
-        full = _requires_full_population(self.algorithm)
-        if full and self.supports_async_refill:
+        if self.supports_async_refill and not _allows_refill(self.algorithm):
             raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
+        full = _requires_full_population(self.algorithm)
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
         if full:
@@ -317,8 +318,9 @@ def _direct_component(
     ``algorithm`` carries the ``algorithm`` role.  An omitted planner or
     feedback component is built fresh from the driven defaults; an explicit one
     is checked for its role and placed as the instance given.  A component that
-    declares ``supports_async_refill`` is refused an algorithm that updates
-    every row of the working population, before anything is evaluated.
+    declares ``supports_async_refill`` is refused an algorithm that has a
+    single pending ask or updates every row of the working population, before
+    anything is evaluated.
     """
     return _DirectStrategyComponent(
         n_offspring=n_offspring,
@@ -401,6 +403,13 @@ def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -
 def _requires_full_population(algorithm: Any) -> bool:
     """Return whether ``algorithm`` updates from a proposal whose rows all arrived."""
     return bool(getattr(algorithm, "_requires_full_population", False))
+
+
+def _allows_refill(algorithm: Any) -> bool:
+    """Return whether ``algorithm`` can run while an earlier ask is in flight."""
+    return not _requires_full_population(algorithm) and bool(
+        getattr(algorithm, "_allows_concurrent_asks", True)
+    )
 
 
 def _offspring_for_feedback(

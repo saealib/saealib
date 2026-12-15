@@ -469,7 +469,7 @@ class PymooAlgorithm(AskTellAlgorithm):
             )
         assert self._infills is not None
         idx = _validate_idx(offspring.get_array("pymoo_idx"), len(self._infills))
-        infills, _ = _tell_targets(
+        infills = _tell_targets(
             self._infills,
             offspring,
             ctx.problem,
@@ -479,10 +479,9 @@ class PymooAlgorithm(AskTellAlgorithm):
             allow_partial_tell=self.allow_partial_tell,
         )
         if "id" in offspring.schema:
-            full_ids = _candidate_ids(self._infills)
-            if full_ids is None:
+            if _candidate_ids(self._infills) is None:
                 raise ConfigurationError("pymoo infill candidate provenance is missing")
-            _scatter_candidate_ids(self._infills, offspring, idx, full_ids)
+            _scatter_candidate_ids(self._infills, offspring, idx)
 
         self.pymoo_algorithm.tell(infills=infills)
         self._sync_population(ctx)
@@ -635,7 +634,7 @@ def _tell_targets(
     idx: np.ndarray,
     *,
     allow_partial_tell: bool,
-) -> tuple[_PymooPopulationLike, bool]:
+) -> _PymooPopulationLike:
     """Assign objectives for a full or partial tell and return its targets."""
     if len(idx) == len(pymoo_pop):
         _assign_objectives(
@@ -646,7 +645,7 @@ def _tell_targets(
             eq_idx,
             scatter_order=idx,
         )
-        return pymoo_pop, True
+        return pymoo_pop
     if not allow_partial_tell:
         raise ConfigurationError(
             f"PymooAlgorithm.tell() received {len(idx)} of "
@@ -659,7 +658,7 @@ def _tell_targets(
         )
     infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
     _assign_objectives(infills, offspring, problem, ieq_idx, eq_idx)
-    return infills, False
+    return infills
 
 
 def _initialize_engine(
@@ -712,9 +711,9 @@ def _scatter_candidate_ids(
     pymoo_pop: _PymooPopulationLike,
     offspring: Population,
     idx: np.ndarray,
-    existing: np.ndarray | None = None,
 ) -> None:
     """Write offspring ids to their original ask positions on a pymoo population."""
+    existing = _candidate_ids(pymoo_pop)
     full_ids = (
         np.empty(len(pymoo_pop), dtype=np.int64)
         if existing is None
@@ -800,6 +799,8 @@ def _mirror_engine_population(
 class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     """The pymoo adapter as a driven-run algorithm component."""
 
+    _allows_concurrent_asks = False
+
     def __init__(
         self,
         *,
@@ -863,7 +864,7 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
         if self._infills is None:
             raise ConfigurationError("PymooAlgorithm.tell() called before ask()")
         idx = _validate_idx(offspring.get_array("pymoo_idx"), len(self._infills))
-        infills, full = _tell_targets(
+        infills = _tell_targets(
             self._infills,
             offspring,
             self.problem,
@@ -873,7 +874,7 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
             allow_partial_tell=self.allow_partial_tell,
         )
         if "id" in offspring.schema:
-            if full:
+            if infills is self._infills:
                 _scatter_candidate_ids(self._infills, offspring, idx)
             else:
                 _set_candidate_ids(infills, offspring.get_array("id"))

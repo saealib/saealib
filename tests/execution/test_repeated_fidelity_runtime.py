@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from test_direct_runtime import FixedRows
 from test_driver import ScriptedEvaluator
+from test_generation_based_runtime import _gb
 from test_individual_based_runtime import (
     _TRUE,
     _X,
@@ -357,6 +358,79 @@ def test_direct_runs_each_planner_to_termination() -> None:
                 assert all(
                     request.metadata.get("fidelity") == 2 for request in step_requests
                 )
+
+
+def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
+    problem = _problem()
+    evaluator = ScriptedEvaluator()
+    planner = RepeatedEvaluation(2)._for_driver()
+    strategy = _gb(problem, gen_ctrl=2, evaluation_planner=planner)
+    with _runtime(
+        problem,
+        strategy,
+        evaluator,
+        termination=max_gen(20),
+        seed=15,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        obs = run.observation
+        assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 18)
+        assert [len(request.candidate_ids) for request in evaluator.submitted] == [
+            8,
+            5,
+            5,
+        ]
+        assert all(
+            "replicate" not in request.metadata and "plan_id" not in request.metadata
+            for request in evaluator.submitted[1:]
+        )
+        run.request(SetParameter(run.tree.position_of(strategy), "gen_ctrl", 1))
+        run.request(SetParameter(run.tree.position_of(planner), "replicates", 3))
+        assert run.step() is StepStatus.ADVANCED
+        assert (strategy.gen_ctrl, planner.replicates) == (1, 3)
+        assert (run.observation.gen, run.decision_count, run.observation.fe) == (
+            5,
+            2,
+            33,
+        )
+        assert [len(request.candidate_ids) for request in evaluator.submitted] == [
+            8,
+            5,
+            5,
+            5,
+            5,
+            5,
+        ]
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert all(source == _TRUE for source in _sources(run.observation.archive))
+
+
+def test_generation_based_promotion_completes_inside_step() -> None:
+    problem = _problem()
+    evaluator = _FidelityOffsetEvaluator()
+    planner = FidelityPromotion(0, 1, promotion_count=1)._for_driver()
+    strategy = _gb(problem, gen_ctrl=2, evaluation_planner=planner)
+    with _runtime(
+        problem,
+        strategy,
+        evaluator,
+        termination=max_gen(2),
+        seed=15,
+    ) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        obs = run.observation
+        assert run.finish_reason == "termination"
+        assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 14)
+        step_requests = evaluator.submitted[1:]
+        assert [len(request.candidate_ids) for request in step_requests] == [5, 1]
+        assert [request.metadata.get("fidelity") for request in step_requests] == [
+            0,
+            1,
+        ]
+        assert "promotion_of" in step_requests[1].metadata
+        assert all(source == _TRUE for source in _sources(obs.archive))
+        assert obs.fe == run.ledger.charged
 
 
 @pytest.mark.parametrize(

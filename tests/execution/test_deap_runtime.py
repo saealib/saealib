@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import threading
 from typing import Any
 
 import numpy as np
@@ -43,16 +44,35 @@ from saealib import (
 from saealib import Optimizer as PublicOptimizer
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
 from saealib.algorithms.deap_algorithm import _DeapComponent
+from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.diagnostics import Severity
+from saealib.exceptions import (
+    ConfigurationError,
+    ReplacementRejectedError,
+    ValidationError,
+)
+from saealib.execution.commit import (
+    ReplaceComponent,
+    SetParameter,
+    _AppendEvaluatedRows,
+    _AppendUnevaluatedRows,
+)
 from saealib.execution.component_streams import _standalone
+from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
 from saealib.execution.initializer import (
     RandomInitializer as DrivenRandom,
 )
+from saealib.execution.preparation import (
+    preparation_diagnostics,
+    validate_preparation,
+)
+from saealib.execution.random_streams import _derive_stream
 from saealib.operators import DeapCrossover, DeapMutation
+from saealib.operators._deap_rng import seeded_global_numpy_random
 from saealib.population import Population, PopulationAttribute
+from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import _direct_component
 
@@ -131,6 +151,49 @@ class _StaticStrategy:
         del population
 
 
+class _LockedStrategy:
+    """A generate/update strategy whose lock prevents a deep copy."""
+
+    def __init__(self) -> None:
+        self._strategy = cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+        self._lock = threading.Lock()
+
+    def generate(self, ind_init: Any) -> Any:
+        with self._lock:
+            return self._strategy.generate(ind_init)
+
+    def update(self, population: Any) -> None:
+        with self._lock:
+            self._strategy.update(population)
+
+
+_TELL_FAILURES = {"remaining": 0}
+
+
+class _FailingTellComponent(_DeapComponent):
+    """Fail once after the strategy update has completed."""
+
+    def tell(
+        self,
+        population: Any,
+        offspring: Any,
+        feedback: Any,
+        *,
+        comparator: Any,
+    ) -> None:
+        super().tell(population, offspring, feedback, comparator=comparator)
+        if _TELL_FAILURES["remaining"]:
+            _TELL_FAILURES["remaining"] -= 1
+            raise RuntimeError("the tell failed")
+
+
+def _expected_cma_rows(strategy: Any, stream: Any) -> np.ndarray:
+    template = copy.deepcopy(strategy)
+    with seeded_global_numpy_random(stream):
+        individuals = template.generate(lambda row: np.asarray(row, dtype=float))
+    return np.stack([np.asarray(individual, dtype=float) for individual in individuals])
+
+
 def _assert_told_matches(
     population: Any, recording: _RecordingCma, problem: Problem
 ) -> None:
@@ -175,15 +238,17 @@ def test_direct_cma_run_completes_with_counts_and_population_replacement() -> No
         np.testing.assert_array_equal(
             first.population.get_array("deap_idx"), np.arange(4, dtype=np.int64)
         )
+        working = algorithm._working_strategy
+        assert isinstance(working, _RecordingCma)
         np.testing.assert_array_equal(
             first.population.get_array("x"),
-            np.asarray(strategy.generated[-1], dtype=float),
+            np.asarray(working.generated[-1], dtype=float),
         )
         np.testing.assert_array_equal(
             first.population.get_array("id"),
             evaluator.submitted[-1].candidate_ids,
         )
-        _assert_told_matches(first.population, strategy, problem)
+        _assert_told_matches(first.population, working, problem)
         np.testing.assert_array_equal(
             first.archive.get_array("deap_idx"),
             np.full(len(first.archive), -1, dtype=np.int64),
@@ -260,11 +325,13 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
         observation = run.observation
         assert (observation.gen, observation.fe, run.decision_count) == (1, 6, 1)
         assert len(observation.population) == 2
+        working = allowed._working_strategy
+        assert isinstance(working, _RecordingCma)
         indices = observation.population.get_array("deap_idx")
         np.testing.assert_array_equal(
             observation.population.get_array("x"),
             np.asarray(
-                [recording.generated[-1][int(index)] for index in indices],
+                [working.generated[-1][int(index)] for index in indices],
                 dtype=float,
             ),
         )
@@ -272,7 +339,7 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
             np.sort(observation.population.get_array("id")),
             np.sort(evaluator.submitted[-1].candidate_ids),
         )
-        _assert_told_matches(observation.population, recording, problem)
+        _assert_told_matches(observation.population, working, problem)
 
 
 def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> None:
@@ -413,9 +480,11 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         before = np.random.get_state()  # noqa: NPY002
         assert run.step() is StepStatus.ADVANCED
         assert _numpy_global_state_equals(np.random.get_state(), before)  # noqa: NPY002
-        assert len(recording.states) == 1
+        working = algorithm._working_strategy
+        assert isinstance(working, _SeedCma)
+        assert len(working.states) == 1
         assert _numpy_global_state_equals(
-            recording.states[0], np.random.RandomState(seed).get_state()
+            working.states[0], np.random.RandomState(seed).get_state()
         )
         assert stream.bit_generator.state == expected_stream_state
 
@@ -458,11 +527,13 @@ def test_driven_ask_repairs_candidates_and_told_individuals(
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         observation = run.observation
-        raw = np.asarray(strategy.generated[-1], dtype=float)
+        working = algorithm._working_strategy
+        assert isinstance(working, _RecordingCma)
+        raw = np.asarray(working.generated[-1], dtype=float)
         assert np.any((raw < -5.0) | (raw > 5.0))
         repaired = np.clip(raw, -5.0, 5.0) + 1.0
         np.testing.assert_array_equal(observation.population.get_array("x"), repaired)
-        _assert_told_matches(observation.population, strategy, problem)
+        _assert_told_matches(observation.population, working, problem)
 
 
 @pytest.mark.parametrize(
@@ -779,3 +850,357 @@ def test_deap_operators_run_on_driven_ga_with_runtime_prob_update() -> None:
         assert algorithm.mutation.prob == 1.0
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert np.isfinite(run.observation.population.get_array("f")).all()
+
+
+def _drive_cma_with_optional_tell_failure(
+    fail: bool,
+) -> tuple[int, int, int, dict[str, np.ndarray]]:
+    problem = _problem()
+    component = _FailingTellComponent(
+        strategy=cma.Strategy([0.3, 0.3], 0.2, lambda_=4),
+        allow_partial_tell=False,
+    )
+    _TELL_FAILURES["remaining"] = 1 if fail else 0
+    try:
+        with _runtime(
+            problem,
+            _direct_component(n_offspring=4, algorithm=component),
+            ScriptedEvaluator(),
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(2),
+            seed=5,
+        ) as run:
+            assert run.step() is StepStatus.ADVANCED
+            if fail:
+                with pytest.raises(RuntimeError, match="the tell failed"):
+                    run.step()
+            assert run.step() is StepStatus.ADVANCED
+            observation = run.observation
+            arrays = {
+                name: np.array(observation.population.get_array(name), copy=True)
+                for name in ("x", "f", "id", "deap_idx")
+            }
+            return (
+                observation.gen,
+                run.ledger.charged,
+                run.decision_count,
+                arrays,
+            )
+    finally:
+        _TELL_FAILURES["remaining"] = 0
+
+
+def test_failed_trial_after_deap_update_retries_to_the_clean_values() -> None:
+    clean = _drive_cma_with_optional_tell_failure(False)
+    retried = _drive_cma_with_optional_tell_failure(True)
+
+    assert retried[:3] == clean[:3]
+    for name, expected in clean[3].items():
+        np.testing.assert_array_equal(retried[3][name], expected)
+
+
+def test_driven_deap_run_leaves_the_user_strategy_unchanged() -> None:
+    problem = _problem()
+    strategy = cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+    centroid = np.array(strategy.centroid, copy=True)
+    sigma = strategy.sigma
+    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver(problem=problem)
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=algorithm),
+        SerialEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(3),
+        seed=5,
+    ) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+
+    np.testing.assert_array_equal(strategy.centroid, centroid)
+    assert strategy.sigma == sigma
+    working = algorithm._working_strategy
+    assert isinstance(working, cma.Strategy)
+    assert not np.array_equal(working.centroid, centroid)
+
+
+def test_reinserted_used_deap_component_restarts_from_the_template() -> None:
+    problem = _problem()
+    template = cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+    algorithm = DeapGenerateUpdateAlgorithm(template)._for_driver(problem=problem)
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=algorithm),
+        SerialEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(5),
+        seed=5,
+    ) as run:
+        position = run.tree.position_of(algorithm)
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        assert algorithm._working_strategy is not None
+        run.request(ReplaceComponent(position, _ga(problem)))
+        assert run.step() is StepStatus.ADVANCED
+        run.request(ReplaceComponent(position, algorithm))
+        assert run.step() is StepStatus.ADVANCED
+        numbers = run.streams._numbers.copy()
+        expected_stream = _derive_stream(run.streams._entropy, position, None, numbers)
+        expected_rows = _expected_cma_rows(template, expected_stream)
+        np.testing.assert_array_equal(
+            run.observation.population.get_array("x"), expected_rows
+        )
+
+
+def test_reinserted_unused_deap_component_keeps_the_current_strategy() -> None:
+    problem = _problem()
+    template = _StaticStrategy([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]])
+    algorithm = DeapGenerateUpdateAlgorithm(template)._for_driver(problem=problem)
+    template.rows = [[-1.0, -1.0], [-2.0, -2.0], [-3.0, -3.0], [-4.0, -4.0]]
+    direct = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    with _runtime(
+        problem,
+        direct,
+        ScriptedEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(3),
+        seed=5,
+    ) as run:
+        position = run.tree.position_of(direct.algorithm)
+        assert run.step() is StepStatus.ADVANCED
+        run.request(ReplaceComponent(position, algorithm))
+        assert run.step() is StepStatus.ADVANCED
+        np.testing.assert_array_equal(
+            run.observation.population.get_array("x"),
+            np.asarray(template.rows, dtype=float),
+        )
+
+
+def test_restoring_a_deap_component_drops_working_and_run_state() -> None:
+    problem = _problem()
+    component = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+    )._for_driver(problem=problem)
+    component._restore_construction_state()
+    assert component._working_strategy is None
+    assert component._fitness_class is None
+    assert component._last_individuals is None
+
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=component),
+        SerialEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(2),
+        seed=5,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        assert run.step() is StepStatus.ADVANCED
+        assert component._working_strategy is not None
+        assert component._fitness_class is not None
+        assert component._last_individuals is not None
+
+    component._restore_construction_state()
+    assert component._working_strategy is None
+    assert component._fitness_class is None
+    assert component._last_individuals is None
+    component._restore_construction_state()
+    assert component._working_strategy is None
+    assert component._fitness_class is None
+    assert component._last_individuals is None
+
+
+def test_non_copyable_deap_strategy_is_refused_at_run_construction() -> None:
+    problem = _problem()
+    component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver(
+        problem=problem
+    )
+    evaluator = ScriptedEvaluator()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        _runtime(
+            problem,
+            _direct_component(n_offspring=4, algorithm=component),
+            evaluator,
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(1),
+            seed=5,
+        ),
+    ):
+        pass
+    error = raised.value
+    assert error.code == "pristine_copy_unavailable"
+    assert error.diagnostics[0].code == "pristine_copy_unavailable"
+    assert error.diagnostics[0].path == Position.parse("strategy.algorithm")
+    assert error.diagnostics[0].message == (
+        "_DeapComponent cannot keep a private working copy of its strategy "
+        "because the strategy cannot be deep-copied."
+    )
+    assert error.diagnostics[0].resolutions == (
+        "Construct the adapter with a strategy that can be copied.",
+    )
+    assert evaluator.submitted == []
+
+
+def test_non_copyable_deap_strategy_is_refused_by_preparation() -> None:
+    problem = _problem()
+    component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver(
+        problem=problem
+    )
+    root = DrivenOptimizer(
+        _direct_component(n_offspring=4, algorithm=component),
+        DrivenRandom(8, 5),
+        max_gen(2),
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    found = [item for item in diagnostics if item.code == "pristine_copy_unavailable"]
+    assert len(found) == 1
+    assert found[0].severity is Severity.ERROR
+    assert found[0].path == Position.parse("strategy.algorithm")
+    assert validate_preparation(root, problem) == [str(found[0])]
+
+
+def test_non_copyable_deap_strategy_is_refused_at_replacement() -> None:
+    problem = _problem()
+    direct = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    replacement = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver(
+        problem=problem
+    )
+    with _runtime(
+        problem,
+        direct,
+        ScriptedEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(4),
+        seed=5,
+        on_rejection="stop",
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        position = run.tree.position_of(direct.algorithm)
+        original = direct.algorithm
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        run.request(ReplaceComponent(position, replacement))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        error = raised.value
+        assert error.recoverable is True
+        assert [item.code for item in error.diagnostics] == [
+            "pristine_copy_unavailable"
+        ]
+        assert error.diagnostics[0].path == position
+        assert run.configuration_version == version
+        assert run.published is published
+        assert run.tree[position] is original
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged
+
+
+@pytest.mark.parametrize("kind", ["evaluated", "unevaluated"])
+def test_injected_population_rows_are_refused_by_deap_component(kind: str) -> None:
+    problem = _problem()
+    algorithm = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+    )._for_driver(problem=problem)
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=algorithm),
+        SerialEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(2),
+        seed=5,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        batch = DenseVectorBatch(np.array([[1.0, 1.0]], dtype=float))
+        command = (
+            _AppendEvaluatedRows(batch, np.array([[-999.0]]), target="population")
+            if kind == "evaluated"
+            else _AppendUnevaluatedRows(batch, target="population")
+        )
+        with pytest.raises(ValidationError, match=r"strategy\.algorithm") as raised:
+            run.request(command)
+        assert "population.accepts_injected_rows=False" in str(raised.value)
+        assert run._rows == []
+        assert run.configuration_version == version
+        assert run.published is published
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged
+
+
+def test_portable_saving_refuses_a_deap_initial_component() -> None:
+    problem = _problem()
+    component = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+    )._for_driver(problem=problem)
+    evaluator = ScriptedEvaluator()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        _runtime(
+            problem,
+            _direct_component(n_offspring=4, algorithm=component),
+            evaluator,
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(1),
+            seed=5,
+            portable_checkpointing=True,
+        ),
+    ):
+        pass
+    error = raised.value
+    assert error.code == "state_not_checkpointable"
+    assert error.diagnostics[0].code == "state_not_checkpointable"
+    assert error.diagnostics[0].path == Position.parse("strategy.algorithm")
+    assert evaluator.submitted == []
+
+
+def test_portable_saving_refuses_a_deap_replacement() -> None:
+    problem = _problem()
+    direct = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    replacement = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
+    )._for_driver(problem=problem)
+    with _runtime(
+        problem,
+        direct,
+        ScriptedEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(3),
+        seed=5,
+        on_rejection="stop",
+        portable_checkpointing=True,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        position = run.tree.position_of(direct.algorithm)
+        original = direct.algorithm
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        run.request(ReplaceComponent(position, replacement))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        error = raised.value
+        assert error.recoverable is True
+        assert [item.code for item in error.diagnostics] == ["state_not_checkpointable"]
+        assert error.diagnostics[0].path == position
+        assert run.configuration_version == version
+        assert run.published is published
+        assert run.tree[position] is original
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged

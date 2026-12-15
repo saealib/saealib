@@ -90,6 +90,7 @@ from saealib.component.boundary import (
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
+from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -105,6 +106,7 @@ from saealib.execution.commit import (
     _AppendUnevaluatedRows,
     _CloseRequestedError,
     _CommitPoint,
+    _component_replacement_diagnostics,
     _exact_text,
     _place_key,
     _record_pending,
@@ -204,6 +206,21 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
         and not isinstance(in_progress, Exception)
         and not isinstance(in_progress, _CloseRequestedError)
     )
+
+
+def _check_initial_component_hooks(tree: Any, problem: Any) -> None:
+    """Raise on an error diagnostic of an initial component's hook."""
+    for position in tree:
+        component = tree[position]
+        for diagnostic in _component_replacement_diagnostics(
+            component, position, problem, None
+        ):
+            if diagnostic.severity is Severity.ERROR:
+                raise ConfigurationError(
+                    diagnostic.message,
+                    code=diagnostic.code,
+                    diagnostics=(diagnostic,),
+                )
 
 
 def _pending_error(component: Any, names: tuple[str, ...]) -> ConfigurationError:
@@ -326,6 +343,7 @@ class _Runtime:
                 "a refilling root and an evaluation planner that builds "
                 "fidelity_promotion plans cannot be combined"
             )
+        _check_initial_component_hooks(self.tree, problem)
         self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)

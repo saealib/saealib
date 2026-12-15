@@ -1,0 +1,21 @@
+"""Registered preparation checks.
+
+Each check is a callable ``(tree, problem, evaluator) -> Iterable[Diagnostic]``.
+Adding a check means adding its module and one entry in `_CHECKS`; the
+preparation entry reads this tuple on every call.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from typing import Any
+
+from saealib.component.tree import ComponentTree
+from saealib.diagnostics import Diagnostic
+from saealib.execution.preparation.feature_encoder import (
+    _collect_component_diagnostics,
+)
+
+_Check = Callable[[ComponentTree, Any, Any], Iterable[Diagnostic]]
+
+_CHECKS: tuple[_Check, ...] = (_collect_component_diagnostics,)

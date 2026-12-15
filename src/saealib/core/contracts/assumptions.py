@@ -84,6 +84,14 @@ register_assumption(
     unaware_default=True,
 )
 register_assumption(
+    "population.accepts_injected_rows",
+    description=(
+        "The component accepts rows added to the main population from outside "
+        "its own proposals."
+    ),
+    unaware_default=True,
+)
+register_assumption(
     "state.checkpointable",
     description=(
         "The component holds no internal state that cannot be written to a "

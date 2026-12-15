@@ -44,7 +44,7 @@ from __future__ import annotations
 import gc
 import types
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn, cast
 from weakref import WeakKeyDictionary
@@ -760,8 +760,28 @@ class _CommitPoint:
                     )
 
     def _check_entering(self) -> None:
-        """Check and restore every component that enters the tree."""
+        """Check the commit point's restrictions and restore every entry."""
         runtime = self.runtime
+        if runtime.portable_checkpointing:
+            refused = _first_non_checkpointable(self.applied_tree)
+            if refused is not None:
+                position, component = refused
+                diagnostic = _checkpointable_diagnostic(position, component)
+                error = ConfigurationError(
+                    diagnostic.message,
+                    code=diagnostic.code,
+                    diagnostics=(diagnostic,),
+                )
+                raise _RejectionError(position, error, diagnostic=diagnostic)
+        if any(entry.target == _POPULATION_TARGET for entry in runtime._rows):
+            refusal = _injected_rows_refusal(self.applied_tree, _POPULATION_TARGET)
+            if refusal is not None:
+                position, error = refusal
+                raise _RejectionError(
+                    position,
+                    error,
+                    diagnostic=_diagnostic(position, str(error), _PLACEMENT),
+                )
         population_size = len(runtime.published.population)
         for position in sorted(self.entering):
             component = self.applied_tree[position]
@@ -2095,6 +2115,58 @@ def _first_diagnostic(error: Any, fallback: Position) -> Diagnostic:
         if type(getattr(diagnostic, "path", None)) is Position:
             return diagnostic
     return _diagnostic(fallback, str(error), _PLACEMENT)
+
+
+def _declares_assumption_false(component: Any, name: str) -> bool:
+    """Return whether one component explicitly declares an assumption false."""
+    assumptions = getattr(component, "_assumptions", None)
+    return isinstance(assumptions, Mapping) and assumptions.get(name, True) is False
+
+
+def _first_non_checkpointable(tree: Any) -> tuple[Position, Any] | None:
+    """Return the first component that portable checkpointing cannot carry."""
+    for position in tree:
+        component = tree[position]
+        if _declares_assumption_false(component, "state.checkpointable"):
+            return position, component
+    return None
+
+
+def _checkpointable_diagnostic(position: Position, component: Any) -> Diagnostic:
+    """Return the refusal of a component a portable checkpoint cannot carry."""
+    message = (
+        "Portable checkpointing requires state.checkpointable=True; "
+        f"{type(component).__name__} declares state.checkpointable=False."
+    )
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="state_not_checkpointable",
+        message=message,
+        path=position,
+        resolutions=(
+            "Write pickle checkpoints or omit the checkpoint path for this run.",
+            "Make the component's state exportable and declare "
+            "state.checkpointable=True.",
+        ),
+    )
+
+
+def _injected_rows_refusal(
+    tree: Any, target: str
+) -> tuple[Position, ValidationError] | None:
+    """Return the refusal of population rows by a component of the tree."""
+    if target != _POPULATION_TARGET:
+        return None
+    for position in tree:
+        component = tree[position]
+        if _declares_assumption_false(component, "population.accepts_injected_rows"):
+            message = (
+                f"a row request targets population, but "
+                f"{type(component).__name__} at {position} declares "
+                "population.accepts_injected_rows=False"
+            )
+            return position, ValidationError(message)
+    return None
 
 
 def _seed_of(component: Any) -> Any:

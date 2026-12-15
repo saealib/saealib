@@ -5,11 +5,18 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from typing import Any, Protocol
 
 import numpy as np
 
-from saealib.algorithms.base import Algorithm, ProposalRequest, algorithm_context
+from saealib.algorithms.base import (
+    Algorithm,
+    ProposalRequest,
+    _AlgorithmComponent,
+    _ColumnDeclarer,
+    algorithm_context,
+)
 from saealib.callback import PostAskEvent
 from saealib.core.compiler.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.core.contracts import (
@@ -23,8 +30,9 @@ from saealib.core.contracts import (
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.exceptions import ConfigurationError
 from saealib.operators._deap_rng import seeded_global_numpy_random
-from saealib.population import PopulationAttribute
+from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.surrogate.training_set import _require_own_for_driver
 
 
 class _DeapGenerateUpdateLike(Protocol):
@@ -42,6 +50,104 @@ class _DeapIndividual(np.ndarray):
 
     def __array_finalize__(self, obj: object) -> None:
         self.fitness = getattr(obj, "fitness", None)
+
+
+def _check_problem(problem: Problem) -> None:
+    if problem.n_constraints:
+        raise ConfigurationError(
+            "DeapGenerateUpdateAlgorithm supports unconstrained problems only"
+        )
+    if problem.n_obj != 1:
+        raise ConfigurationError(
+            "DeapGenerateUpdateAlgorithm supports single-objective problems only"
+        )
+
+
+def _new_fitness_class(owner: object, problem: Problem) -> type:
+    from deap import base
+
+    return type(
+        f"_SaealibDeapFitness_{id(owner)}",
+        (base.Fitness,),
+        {"weights": tuple(problem.direction)},
+    )
+
+
+def _ind_init(row: np.ndarray, fitness_class: type) -> _DeapIndividual:
+    individual = np.asarray(row, dtype=float).view(_DeapIndividual)
+    individual.fitness = fitness_class()
+    return individual
+
+
+def _repair(problem: Problem, x: np.ndarray) -> np.ndarray:
+    for i in range(len(x)):
+        x[i] = problem.handler.repair(x[i], problem.constraints, problem.lb, problem.ub)
+    return problem.repair(x)
+
+
+def _prepared_individuals(
+    problem: Problem, individuals: list[_DeapIndividual]
+) -> np.ndarray:
+    if not individuals:
+        raise ConfigurationError("The DEAP strategy generated no individuals")
+    try:
+        x = np.stack([np.asarray(ind, dtype=float) for ind in individuals])
+    except (TypeError, ValueError) as exc:
+        raise ConfigurationError(
+            "The DEAP strategy generated invalid individuals"
+        ) from exc
+    if x.ndim != 2 or x.shape[1] != problem.dim:
+        raise ConfigurationError(
+            f"The DEAP strategy generated shape {x.shape}; expected (n, {problem.dim})"
+        )
+    x = _repair(problem, x)
+    for individual, row in zip(individuals, x, strict=True):
+        individual[:] = row
+    return x
+
+
+def _generate(
+    strategy: _DeapGenerateUpdateLike,
+    ind_init: Callable[[np.ndarray], _DeapIndividual],
+    rng: np.random.Generator,
+) -> list[_DeapIndividual]:
+    with seeded_global_numpy_random(rng):
+        return list(strategy.generate(ind_init))
+
+
+def _told_individuals(
+    last_individuals: list[_DeapIndividual],
+    offspring: Population,
+    allow_partial_tell: bool,
+) -> list[_DeapIndividual]:
+    idx = offspring.get_array("deap_idx").astype(np.int64, copy=False)
+    if idx.ndim != 1 or np.any(idx < 0) or np.any(idx >= len(last_individuals)):
+        raise ConfigurationError("deap_idx is outside the generated population")
+    if len(np.unique(idx)) != len(idx):
+        raise ConfigurationError("deap_idx contains duplicate positions")
+    if len(idx) != len(last_individuals) and not allow_partial_tell:
+        raise ConfigurationError(
+            f"DeapGenerateUpdateAlgorithm.tell() received {len(idx)} of "
+            f"{len(last_individuals)} generated candidates"
+        )
+    f = offspring.get_array("f")
+    told: list[_DeapIndividual] = []
+    for row, position in enumerate(idx):
+        individual = last_individuals[int(position)]
+        individual.fitness.values = tuple(float(value) for value in f[row])
+        told.append(individual)
+    return told
+
+
+def _adopt_offspring(
+    population: Population,
+    offspring: Population,
+    told: list[_DeapIndividual],
+    strategy: _DeapGenerateUpdateLike,
+) -> None:
+    strategy.update(told)
+    population.clear()
+    population._extend_internal(offspring, preserve_ids=True)
 
 
 class DeapGenerateUpdateAlgorithm(Algorithm):
@@ -92,32 +198,13 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             assumptions=AssumptionSet({"state.checkpointable": False}),
         )
 
-    def _check_problem(self, problem: Problem) -> None:
-        if problem.n_constraints:
-            raise ConfigurationError(
-                "DeapGenerateUpdateAlgorithm supports unconstrained problems only"
-            )
-        if problem.n_obj != 1:
-            raise ConfigurationError(
-                "DeapGenerateUpdateAlgorithm supports single-objective problems only"
-            )
-
     def _ensure_setup(self, problem: Problem) -> None:
-        self._check_problem(problem)
-        if self._fitness_class is None:
-            from deap import base
-
-            self._fitness_class = type(
-                f"_SaealibDeapFitness_{id(self)}",
-                (base.Fitness,),
-                {"weights": tuple(problem.direction)},
-            )
-
-    def _ind_init(self, row: np.ndarray) -> _DeapIndividual:
-        assert self._fitness_class is not None
-        individual = np.asarray(row, dtype=float).view(_DeapIndividual)
-        individual.fitness = self._fitness_class()
-        return individual
+        _check_problem(problem)
+        self._fitness_class = (
+            _new_fitness_class(self, problem)
+            if self._fitness_class is None
+            else self._fitness_class
+        )
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the ask-order tracking attribute required by the adapter.
@@ -126,7 +213,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         single-objective; the fitness and individual types are created when the
         algorithm first asks for candidates.
         """
-        self._check_problem(problem)
+        _check_problem(problem)
         return [PopulationAttribute("deap_idx", np.int64, (), default=-1)]
 
     def _replacement_transition(self) -> Any:
@@ -192,29 +279,14 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         self._used = True
         ctx = algorithm_context(state)
         self._ensure_setup(ctx.problem)
-        with seeded_global_numpy_random(ctx.rng):
-            individuals = list(self.strategy.generate(self._ind_init))
+        assert self._fitness_class is not None
+        individuals = _generate(
+            self.strategy,
+            partial(_ind_init, fitness_class=self._fitness_class),
+            ctx.rng,
+        )
         self._last_individuals = individuals
-        if not individuals:
-            raise ConfigurationError("The DEAP strategy generated no individuals")
-        try:
-            x = np.stack([np.asarray(ind, dtype=float) for ind in individuals])
-        except (TypeError, ValueError) as exc:
-            raise ConfigurationError(
-                "The DEAP strategy generated invalid individuals"
-            ) from exc
-        if x.ndim != 2 or x.shape[1] != ctx.problem.dim:
-            raise ConfigurationError(
-                f"The DEAP strategy generated shape {x.shape}; expected "
-                f"(n, {ctx.problem.dim})"
-            )
-        for i in range(len(x)):
-            x[i] = ctx.problem.handler.repair(
-                x[i], ctx.problem.constraints, ctx.problem.lb, ctx.problem.ub
-            )
-        x = ctx.problem.repair(x)
-        for individual, row in zip(individuals, x, strict=True):
-            individual[:] = row
+        x = _prepared_individuals(ctx.problem, individuals)
         state.dispatch(PostAskEvent(ctx=ctx, candidates=x))
         candidates = ctx.population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "deap_idx": np.arange(len(x), dtype=np.int64)})
@@ -238,30 +310,85 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
             raise ConfigurationError(
                 "DeapGenerateUpdateAlgorithm.tell() called before ask()"
             )
-        idx = offspring.get_array("deap_idx").astype(np.int64, copy=False)
-        if (
-            idx.ndim != 1
-            or np.any(idx < 0)
-            or np.any(idx >= len(self._last_individuals))
-        ):
-            raise ConfigurationError("deap_idx is outside the generated population")
-        if len(np.unique(idx)) != len(idx):
-            raise ConfigurationError("deap_idx contains duplicate positions")
-        if len(idx) != len(self._last_individuals) and not self.allow_partial_tell:
-            raise ConfigurationError(
-                f"DeapGenerateUpdateAlgorithm.tell() received {len(idx)} of "
-                f"{len(self._last_individuals)} generated candidates"
-            )
-        f = offspring.get_array("f")
-        told: list[_DeapIndividual] = []
-        for row, position in enumerate(idx):
-            individual = self._last_individuals[int(position)]
-            individual.fitness.values = tuple(float(value) for value in f[row])
-            told.append(individual)
-        self.strategy.update(told)
-        ctx.population.clear()
-        ctx.population._extend_internal(offspring, preserve_ids=True)
+        told = _told_individuals(
+            self._last_individuals, offspring, self.allow_partial_tell
+        )
+        _adopt_offspring(ctx.population, offspring, told, self.strategy)
         return StatePatch(writes={POPULATIONS_MAIN: ctx.population})
+
+    def _for_driver(self, *, problem: Problem) -> _DeapComponent:
+        """Return this adapter's settings as a driven-run algorithm component."""
+        _require_own_for_driver(self)
+        _check_problem(problem)
+        return _DeapComponent(
+            strategy=self.strategy,
+            allow_partial_tell=self.allow_partial_tell,
+        )
+
+
+class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
+    """The DEAP generate/update adapter as a driven-run algorithm component.
+
+    ``ask`` generates, repairs, and returns one batch of the wrapped
+    strategy's individuals in generation order; ``tell`` sets the fitness of
+    those individuals and adopts the told offspring as the working population.
+    """
+
+    def __init__(self, *, strategy: Any, allow_partial_tell: bool) -> None:
+        self.strategy = strategy
+        self.allow_partial_tell = bool(allow_partial_tell)
+        self._fitness_class: type | None = None
+        self._last_individuals: list[_DeapIndividual] | None = None
+
+    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+        """Return the generation-order column this component consumes."""
+        _check_problem(problem)
+        return [PopulationAttribute("deap_idx", np.int64, (), default=-1)]
+
+    def ask(
+        self,
+        population: Population,
+        archive: Any,
+        *,
+        n_offspring: int | None,
+        comparator: Any,
+    ) -> Population:
+        """Return the strategy's next generated individuals, repaired."""
+        del archive, n_offspring, comparator
+        problem = self.problem
+        _check_problem(problem)
+        if self._fitness_class is None:
+            self._fitness_class = _new_fitness_class(self, problem)
+        assert self._fitness_class is not None
+        individuals = _generate(
+            self.strategy,
+            partial(_ind_init, fitness_class=self._fitness_class),
+            self.rng,
+        )
+        self._last_individuals = individuals
+        x = _prepared_individuals(problem, individuals)
+        candidates = population.empty_like(capacity=len(x))
+        candidates.extend({"x": x, "deap_idx": np.arange(len(x), dtype=np.int64)})
+        return candidates
+
+    def tell(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: Any,
+        *,
+        comparator: Any,
+    ) -> None:
+        """Set fitness by generation index, update the strategy, adopt offspring."""
+        del feedback, comparator
+        if self._last_individuals is None:
+            raise ConfigurationError(
+                "DeapGenerateUpdateAlgorithm.tell() called before ask()"
+            )
+        told = _told_individuals(
+            self._last_individuals, offspring, self.allow_partial_tell
+        )
+        _adopt_offspring(population, offspring, told, self.strategy)
 
 
 def _deepcopy_or_none(value: object) -> object | None:

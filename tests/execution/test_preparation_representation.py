@@ -1,0 +1,264 @@
+"""Preparation checks for component representation requirements."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from test_individual_based_runtime import (
+    _permutation_problem,
+    _problem,
+    _sequence_problem,
+)
+from test_preparation_component_checks import _diagnostics_for
+from test_preparation_side_effects import _tree_state
+
+from saealib import MutationUniform, SequenceMutation, SwapMutation
+from saealib.acquisition import MeanPrediction
+from saealib.component.base import Component
+from saealib.component.bindings import _binding_of
+from saealib.component.config import capture_configuration
+from saealib.component.position import Position
+from saealib.component.tree import build_tree
+from saealib.core.contracts import (
+    Fixed,
+    ParameterSpec,
+    RepresentationSpec,
+    Var,
+)
+from saealib.diagnostics import ContractPath, Severity
+from saealib.execution.driving import OptimizationStrategy, Optimizer
+from saealib.execution.preparation import validate_preparation
+from saealib.problem import Problem
+from saealib.space import ObjectSpace
+
+
+class _Strategy(OptimizationStrategy):
+    requires_surrogate = False
+
+
+class _UnreadableSpace:
+    dim = 2
+
+    @property
+    def representation(self) -> Any:
+        raise RuntimeError("representation unavailable")
+
+
+class _MissingSpace:
+    dim = 2
+
+
+class _NonSpecSpace:
+    dim = 2
+    representation = "vector"
+
+
+def _extra_root(extra: Component) -> Optimizer:
+    strategy = _Strategy()
+    strategy.extra = extra
+    return Optimizer(strategy, None, None)
+
+
+def _problem_with_space(space: object) -> Problem:
+    return Problem(
+        func=lambda x: np.asarray([1.0]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
+    )
+
+
+def _malformed_mutation() -> MutationUniform:
+    mutation = MutationUniform()
+    mutation._representation_requirement = "vector"
+    return mutation
+
+
+def _representation_diagnostics(root: Optimizer, problem: Problem) -> list[Any]:
+    return [
+        *_diagnostics_for(root, problem, "incompatible_representation"),
+        *_diagnostics_for(root, problem, "cannot_verify_component_requirement"),
+    ]
+
+
+def test_kind_mismatch_is_error_and_matching_component_has_none() -> None:
+    problem = _problem()
+    root = _extra_root(SwapMutation())
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.code == "incompatible_representation"
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert "SwapMutation requires representation kind 'permutation'" in (
+        diagnostic.message
+    )
+    assert "the space provides 'vector'" in diagnostic.message
+    assert "representation_kind_mismatch" in diagnostic.message
+    assert "provided kind='vector'" in diagnostic.message
+    assert "required kind='permutation'" in diagnostic.message
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+    valid_problem = _problem()
+    valid_root = _extra_root(MutationUniform())
+    assert _representation_diagnostics(valid_root, valid_problem) == []
+    assert validate_preparation(valid_root, valid_problem) == []
+
+
+def test_parameter_mismatch_is_error_and_matching_lengths_have_none() -> None:
+    problem = _sequence_problem()
+    root = _extra_root(SequenceMutation(min_length=3, max_length=4))
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.code == "incompatible_representation"
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert "requires representation kind 'sequence'" in diagnostic.message
+    assert "and the space provides 'sequence'" in diagnostic.message
+    assert "fixed_mismatch" in diagnostic.message
+    assert "provided=2" in diagnostic.message
+    assert "required=3" in diagnostic.message
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+    valid_problem = _sequence_problem()
+    valid_root = _extra_root(SequenceMutation(min_length=2, max_length=4))
+    assert _representation_diagnostics(valid_root, valid_problem) == []
+    assert validate_preparation(valid_root, valid_problem) == []
+
+
+def test_deferred_unification_conflict_is_error() -> None:
+    space = ObjectSpace(
+        RepresentationSpec(
+            kind="sequence",
+            parameters=(ParameterSpec(name="alphabet", value=Var(name="alphabet")),),
+        )
+    )
+    problem = _problem_with_space(space)
+    root = _extra_root(SequenceMutation(alphabet=("a",)))
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.code == "incompatible_representation"
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert "containment_undecided" in diagnostic.message
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+
+def test_unknown_representation_parameter_is_error() -> None:
+    space = ObjectSpace(
+        RepresentationSpec(
+            kind="vector",
+            parameters=(ParameterSpec(name="bogus", value=Fixed(value=1)),),
+        )
+    )
+    problem = _problem_with_space(space)
+    root = _extra_root(MutationUniform())
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.code == "incompatible_representation"
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert "unknown variable 'bogus'" in diagnostic.message
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+
+def test_unreadable_requirement_is_cannot_verify_warning() -> None:
+    problem = _problem()
+    root = _extra_root(_malformed_mutation())
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.code == "cannot_verify_component_requirement"
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert "The representation requirement for MutationUniform" in (diagnostic.message)
+    assert "cannot be read: ValidationError:" in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+    valid_problem = _problem()
+    valid_root = _extra_root(MutationUniform())
+    assert _representation_diagnostics(valid_root, valid_problem) == []
+    assert validate_preparation(valid_root, valid_problem) == []
+
+
+def test_undeclared_requirement_is_ignored() -> None:
+    problem = _permutation_problem()
+    root = _extra_root(MeanPrediction())
+
+    assert _representation_diagnostics(root, problem) == []
+    assert validate_preparation(root, problem) == []
+
+
+def test_unreadable_space_representation_is_cannot_verify_warning() -> None:
+    problem = _problem_with_space(_UnreadableSpace())
+    root = _extra_root(MutationUniform())
+    root.strategy.other = SwapMutation()
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.code == "cannot_verify_component_requirement"
+    assert diagnostic.path == ContractPath(components=("problem", "space"))
+    assert "cannot be verified because problem.space.representation" in (
+        diagnostic.message
+    )
+    assert "RuntimeError: representation unavailable" in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+    undeclared_problem = _problem_with_space(_UnreadableSpace())
+    undeclared_root = _extra_root(MeanPrediction())
+    assert _representation_diagnostics(undeclared_root, undeclared_problem) == []
+    assert validate_preparation(undeclared_root, undeclared_problem) == []
+
+
+@pytest.mark.parametrize("space", (_MissingSpace(), _NonSpecSpace()))
+def test_missing_or_non_spec_space_representation_is_cannot_verify_warning(
+    space: object,
+) -> None:
+    problem = _problem_with_space(space)
+    root = _extra_root(MutationUniform())
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.code == "cannot_verify_component_requirement"
+    assert diagnostic.path == ContractPath(components=("problem", "space"))
+    assert "has no RepresentationSpec representation" in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+
+def test_representation_check_does_not_change_tree_or_bindings() -> None:
+    problem = _problem()
+    root = _extra_root(SwapMutation())
+    before_tree = build_tree(root)
+    before_fingerprint = capture_configuration(before_tree).fingerprint()
+    before_state = _tree_state(before_tree)
+    assert all(_binding_of(component) is None for component in before_tree.values())
+
+    diagnostics = _representation_diagnostics(root, problem)
+
+    assert [item.code for item in diagnostics] == ["incompatible_representation"]
+    after_tree = build_tree(root)
+    assert capture_configuration(after_tree).fingerprint() == before_fingerprint
+    assert _tree_state(after_tree) == before_state
+    assert all(_binding_of(component) is None for component in after_tree.values())

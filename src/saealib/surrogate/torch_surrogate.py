@@ -97,6 +97,16 @@ class TorchSurrogate(RegressionSurrogate):
         self.epochs = epochs
         self.n_obj: int | None = None
 
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "model":
+            return None
+        state = {
+            key: tensor.detach().cpu().numpy().copy()
+            for key, tensor in value.state_dict().items()
+        }
+        return state, None
+
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """
         Fit a fresh working copy of the template model.

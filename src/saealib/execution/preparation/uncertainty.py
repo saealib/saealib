@@ -6,49 +6,34 @@ from collections.abc import Mapping
 from typing import Any
 
 from saealib.component.position import Position
-from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic, Severity
-
-_MISSING = object()
-
-
-def _has_role(component: object, name: str) -> bool:
-    """Return whether a component carries the named role."""
-    return any(role.name == name for role in roles_of(type(component)))
+from saealib.execution.preparation._common import (
+    _MISSING,
+    _cannot_verify_requirement,
+    _carries_role,
+    _declared_flag,
+    _read_declaration,
+)
 
 
 def _role_positions(tree: ComponentTree, role_name: str) -> list[Position]:
     """Return positions of role-bearing components."""
-    return [position for position in tree if _has_role(tree[position], role_name)]
-
-
-def _attribute(value: object, name: str) -> object:
-    """Return an attribute value, or the missing marker when lookup fails."""
-    try:
-        return getattr(value, name)
-    except Exception:
-        return _MISSING
-
-
-def _boolean_declaration(value: object, name: str) -> bool | None:
-    """Return a boolean capability declaration, or ``None`` when undeclared."""
-    declaration = _attribute(value, name)
-    return declaration if isinstance(declaration, bool) else None
+    return [position for position in tree if _carries_role(tree[position], role_name)]
 
 
 def _channels(component: object, attribute: str) -> tuple[Mapping[str, object], bool]:
     """Return named channels and whether the component declares them."""
-    channels = _attribute(component, attribute)
-    if isinstance(channels, Mapping):
+    channels, error = _read_declaration(component, attribute)
+    if error is None and isinstance(channels, Mapping):
         return channels, True
     return {"objective": component}, False
 
 
 def _missing_nested_objective(manager: object) -> object | None:
     """Return a nested composite manager that lacks an objective channel."""
-    managers = _attribute(manager, "managers")
-    if not isinstance(managers, Mapping):
+    managers, error = _read_declaration(manager, "managers")
+    if error is not None or not isinstance(managers, Mapping):
         return None
     objective = managers.get("objective", _MISSING)
     if objective is _MISSING:
@@ -58,19 +43,19 @@ def _missing_nested_objective(manager: object) -> object | None:
 
 def _uncertainty_support(provider: object) -> tuple[bool | None, str]:
     """Return the provider's uncertainty declaration and the declaring type name."""
-    declared = _boolean_declaration(provider, "provides_uncertainty")
+    declared, unreadable = _declared_flag(provider, "provides_uncertainty")
+    if unreadable is not None:
+        return None, type(provider).__name__
     if declared is not None:
         return declared, type(provider).__name__
 
-    surrogate = _attribute(provider, "surrogate")
-    if surrogate is not _MISSING:
-        declared = _boolean_declaration(surrogate, "provides_uncertainty")
-        if declared is not None:
-            return declared, type(surrogate).__name__
-        return None, type(surrogate).__name__
+    surrogate, error = _read_declaration(provider, "surrogate")
+    if error is None and surrogate is not _MISSING:
+        declared, _ = _declared_flag(surrogate, "provides_uncertainty")
+        return declared, type(surrogate).__name__
 
-    managers = _attribute(provider, "managers")
-    if isinstance(managers, Mapping):
+    managers, error = _read_declaration(provider, "managers")
+    if error is None and isinstance(managers, Mapping):
         primary = managers.get("objective", _MISSING)
         if primary is not _MISSING:
             return _uncertainty_support(primary)
@@ -135,7 +120,21 @@ def _check_pair(
                 "or remove the nested manager.",
             )
             continue
-        if _attribute(channel_acquisition, "requires_uncertainty") is not True:
+        requires, unreadable = _declared_flag(
+            channel_acquisition, "requires_uncertainty"
+        )
+        if unreadable is not None:
+            diagnostics.append(
+                _cannot_verify_requirement(
+                    channel_acquisition,
+                    path,
+                    requirement="uncertainty requirement",
+                    declaration="requires_uncertainty",
+                    unreadable=unreadable,
+                )
+            )
+            continue
+        if requires is not True:
             continue
         support, provider_name = _uncertainty_support(provider)
         if support is True:

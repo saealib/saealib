@@ -461,6 +461,7 @@ class Optimizer(Component):
                     "framework default",
                     "Selected from the number of objectives: n_obj = "
                     f"{problem.n_obj} uses {type(selected).__name__}.",
+                    id(self.comparator),
                 ),
             )
         else:

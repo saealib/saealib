@@ -32,6 +32,7 @@ _DECLARATION_NAMES = (
     "_required_runtime_capabilities",
     "_offered_runtime_capabilities",
     "_representation_requirement",
+    "_requires_complete_batch",
 )
 _NO_DECLARATION = object()
 

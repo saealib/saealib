@@ -11,7 +11,7 @@ from saealib.diagnostics import Diagnostic, Severity
 _PROVENANCE_ATTRIBUTE = "_default_component_provenance"
 
 
-def _provenance(component: Component) -> tuple[tuple[str, str, str], ...]:
+def _provenance(component: Component) -> tuple[tuple[str, str, str, int], ...]:
     """Return the default-component provenance records of one component."""
     attributes, _ = _instance_dictionary(component)
     if attributes is None:
@@ -29,10 +29,10 @@ def _check_default_component_provenance(
     del problem, evaluator
     diagnostics: list[Diagnostic] = []
     for position in tree:
-        for attribute, source, reason in _provenance(tree[position]):
+        for attribute, source, reason, recorded_id in _provenance(tree[position]):
             selected_position = position.child_attribute(attribute)
             selected = tree.get(selected_position)
-            if selected is None:
+            if selected is None or id(selected) != recorded_id:
                 continue
             diagnostics.append(
                 Diagnostic(

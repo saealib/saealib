@@ -100,8 +100,10 @@ class _UndeclaredFeedback(FeedbackBuilder):
 
 
 class _UnknownDeclarations(Component):
-    _assumptions = AssumptionSet({"unknown.assumption": True})
-    _required_runtime_capabilities = ("missing_capability",)
+    _assumptions = AssumptionSet(
+        {"unknown.assumption": True, "evaluation.deterministc": True}
+    )
+    _required_runtime_capabilities = ("missing_capability", "partial_feedbak")
     _offered_runtime_capabilities = ("unregistered_capability",)
 
 
@@ -126,6 +128,57 @@ class _DeclaringSurrogate(RBFSurrogate):
     _assumptions: ClassVar[dict[str, bool]] = {"wrapper.assumption": True}
     _required_runtime_capabilities = ("wrapper_capability",)
     _offered_runtime_capabilities = ("wrapper_offered_capability",)
+
+
+class _RequiringMutation(MutationUniform):
+    _required_runtime_capabilities = ("partial_feedback",)
+
+
+class _InstanceRequiredChildrenStrategy(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self) -> None:
+        self._required_children = ("algorithm",)
+
+
+class _MalformedRequiredChildrenStrategy(OptimizationStrategy):
+    requires_surrogate = False
+    _required_children = 123
+
+
+class _MalformedRequiredChildrenEntryStrategy(OptimizationStrategy):
+    requires_surrogate = False
+    _required_children = ("algorithm", 1)
+
+
+class _UnreadableAssumptions(Component):
+    @property
+    def _assumptions(self):
+        raise RuntimeError("assumption lookup failed")
+
+
+class _MalformedAssumptions(Component):
+    _assumptions = ("unknown.key",)
+
+
+class _UnreadableRequiredCapabilities(Component):
+    @property
+    def _required_runtime_capabilities(self):
+        raise RuntimeError("required capability lookup failed")
+
+
+class _MalformedRequiredCapabilities(Component):
+    _required_runtime_capabilities = 12345
+
+
+class _MalformedOfferedCapabilities(Component):
+    _offered_runtime_capabilities = ("partial_feedback", 3)
+
+
+class _UnreadableOfferedCapabilities(Component):
+    @property
+    def _offered_runtime_capabilities(self):
+        raise RuntimeError("offered capability lookup failed")
 
 
 def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
@@ -550,15 +603,25 @@ def test_unresolved_input_for_feedback_without_prediction_producer(
 
 
 @pytest.mark.parametrize(
-    ("code", "count", "fragment"),
+    ("code", "count", "fragment", "near_miss"),
     (
-        ("unknown_runtime_capability", 2, "missing_capability"),
-        ("unknown_assumption_key", 1, "unknown.assumption"),
+        (
+            "unknown_runtime_capability",
+            3,
+            "missing_capability",
+            "partial_feedbak",
+        ),
+        (
+            "unknown_assumption_key",
+            2,
+            "unknown.assumption",
+            "evaluation.deterministc",
+        ),
     ),
     ids=("runtime-capability", "assumption-key"),
 )
 def test_unknown_declaration_vocabulary_is_a_warning(
-    code: str, count: int, fragment: str
+    code: str, count: int, fragment: str, near_miss: str
 ) -> None:
     problem = _problem()
     root = _with_extra(problem, _UnknownDeclarations())
@@ -570,6 +633,7 @@ def test_unknown_declaration_vocabulary_is_a_warning(
     messages = " ".join(item.message for item in warnings)
     assert fragment in messages
     assert "not registered" in messages
+    assert f"Registered names similar to {near_miss!r}" in messages
     assert validate_preparation(root, problem) == []
 
     valid_root = _with_extra(problem, _KnownDeclarations())
@@ -586,16 +650,15 @@ def test_unknown_declaration_vocabulary_is_a_warning(
     ),
     ids=("crossover", "mutation", "surrogate"),
 )
-def test_wrappers_copy_inner_declarations_to_both_positions(wrapper: Any) -> None:
+def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> None:
     problem = _problem()
     root = _with_extra(problem, wrapper)
     extra = Position.parse("strategy.extra")
-    inner = Position.parse("strategy.extra.inner")
 
     warnings = _diagnostics_for(root, problem, "unknown_assumption_key")
-    assert {item.path for item in warnings} == {extra, inner}
+    assert {item.path for item in warnings} == {extra}
     capability_warnings = _diagnostics_for(root, problem, "unknown_runtime_capability")
-    assert {item.path for item in capability_warnings} == {extra, inner}
+    assert {item.path for item in capability_warnings} == {extra}
     wrapper_messages = " ".join(
         item.message for item in capability_warnings if item.path == extra
     )
@@ -615,3 +678,131 @@ def test_wrappers_copy_inner_declarations_to_both_positions(wrapper: Any) -> Non
     assert _diagnostics_for(valid_root, problem, "unknown_assumption_key") == []
     assert _diagnostics_for(valid_root, problem, "unknown_runtime_capability") == []
     assert validate_preparation(valid_root, problem) == []
+
+
+def test_wrapped_runtime_capability_requirement_reports_once_at_wrapper() -> None:
+    problem = _problem()
+    wrapper = _PostMutation(_RequiringMutation(prob=0.5, prob_var=0.4))
+    root = _with_extra(problem, wrapper)
+
+    diagnostics = _diagnostics_for(root, problem, "missing_runtime_capability")
+    assert len(diagnostics) == 1
+    diagnostic = diagnostics[0]
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+
+def test_required_children_declared_on_instance_are_checked() -> None:
+    problem = _problem()
+    root = _root(_InstanceRequiredChildrenStrategy())
+
+    missing = _diagnostics_for(root, problem, "missing_required_component")
+    assert len(missing) == 1
+    assert missing[0].severity is Severity.ERROR
+    assert missing[0].path == Position.parse("strategy.algorithm")
+    assert validate_preparation(root, problem) == [str(missing[0])]
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    (_MalformedRequiredChildrenStrategy(), _MalformedRequiredChildrenEntryStrategy()),
+    ids=("not-iterable", "non-string-entry"),
+)
+def test_malformed_required_children_is_a_warning(strategy: Any) -> None:
+    problem = _problem()
+    root = _root(strategy)
+
+    warnings = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+    assert len(warnings) == 1
+    diagnostic = warnings[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.path == Position.parse("strategy")
+    assert "_required_children" in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+
+@pytest.mark.parametrize(
+    ("component", "reason"),
+    (
+        (
+            _UnreadableAssumptions(),
+            "RuntimeError: assumption lookup failed",
+        ),
+        (
+            _MalformedAssumptions(),
+            "_assumptions is not a mapping, but tuple",
+        ),
+        (
+            _UnreadableRequiredCapabilities(),
+            "RuntimeError: required capability lookup failed",
+        ),
+        (
+            _MalformedRequiredCapabilities(),
+            "_required_runtime_capabilities is not a sequence of strings, but int",
+        ),
+        (
+            _MalformedOfferedCapabilities(),
+            "_offered_runtime_capabilities contains a non-string entry",
+        ),
+        (
+            _UnreadableOfferedCapabilities(),
+            "RuntimeError: offered capability lookup failed",
+        ),
+    ),
+    ids=(
+        "unreadable-assumptions",
+        "malformed-assumptions",
+        "unreadable-required-capabilities",
+        "malformed-required-capabilities",
+        "malformed-offered-capabilities",
+        "unreadable-offered-capabilities",
+    ),
+)
+def test_malformed_declarations_are_warnings(component: Component, reason: str) -> None:
+    problem = _problem()
+    root = _with_extra(problem, component)
+
+    warnings = _diagnostics_for(root, problem, "cannot_verify_component_requirement")
+    assert len(warnings) == 1
+    diagnostic = warnings[0]
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert reason in diagnostic.message
+    assert validate_preparation(root, problem) == []
+
+
+def test_wrong_role_strategy_slot_suppresses_missing_requirement_error() -> None:
+    problem = _problem()
+    strategy = _gb(problem)
+    strategy.surrogate_manager = MeanPrediction()
+    root = _root(strategy)
+
+    protocols = _diagnostics_for(root, problem, "component_protocol_mismatch")
+    assert len(protocols) == 1
+    assert _diagnostics_for(root, problem, "missing_surrogate_manager") == []
+    assert validate_preparation(root, problem) == [str(protocols[0])]
+
+
+def test_missing_surrogate_manager_suppresses_feedback_unresolved_input() -> None:
+    problem = _problem()
+    strategy = _gb(problem, feedback_builder=PredictedFeedback())
+    strategy.surrogate_manager = None
+    root = _root(strategy)
+
+    missing = _diagnostics_for(root, problem, "missing_surrogate_manager")
+    assert len(missing) == 1
+    assert _diagnostics_for(root, problem, "unresolved_input") == []
+    assert validate_preparation(root, problem) == [str(missing[0])]
+
+
+def test_missing_acquisition_suppresses_planner_unresolved_input() -> None:
+    problem = _problem()
+    strategy = _gb(problem, evaluation_planner=TopKEvaluation(2)._for_driver())
+    strategy.acquisition = None
+    root = _root(strategy)
+
+    missing = _diagnostics_for(root, problem, "missing_acquisition")
+    assert len(missing) == 1
+    assert _diagnostics_for(root, problem, "unresolved_input") == []
+    assert validate_preparation(root, problem) == [str(missing[0])]

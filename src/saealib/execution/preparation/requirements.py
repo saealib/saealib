@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
 from saealib.component.base import Component
@@ -12,34 +12,19 @@ from saealib.component.tree import ComponentTree
 from saealib.core.contracts import ASSUMPTION_KEYS, RUNTIME_CAPABILITIES
 from saealib.core.contracts.vocabulary import Vocabulary
 from saealib.diagnostics import Diagnostic, Severity, near_miss_suggestions
-from saealib.execution.preparation.components import _carries_role
+from saealib.execution.preparation._common import (
+    _cannot_verify_requirement,
+    _carries_role,
+    _declaration,
+    _declaration_positions,
+    _declared_flag,
+    _strategy_component,
+    _strategy_subtree,
+)
 
 __all__ = ["_requirement_checks"]
 
-_MISSING = object()
 _SURROGATE_ROLES = frozenset({"surrogate_manager", "surrogate", "comparison_surrogate"})
-
-
-def _read_declaration(
-    component: object, name: str
-) -> tuple[object, BaseException | None]:
-    try:
-        return getattr(component, name), None
-    except AttributeError:
-        return _MISSING, None
-    except Exception as error:
-        return _MISSING, error
-
-
-def _declared_flag(component: object, name: str) -> tuple[bool | None, str | None]:
-    value, error = _read_declaration(component, name)
-    if error is not None:
-        return None, f"{type(error).__name__}: {error}"
-    if value is _MISSING:
-        return None, None
-    if isinstance(value, bool):
-        return value, None
-    return None, f"{name} is not a boolean, but {type(value).__name__}"
 
 
 def _suggestion_note(name: str, vocabulary: Vocabulary[Any]) -> str:
@@ -47,17 +32,6 @@ def _suggestion_note(name: str, vocabulary: Vocabulary[Any]) -> str:
     if not suggestions:
         return ""
     return f" Registered names similar to {name!r}: {', '.join(suggestions)}."
-
-
-def _strategy_subtree(
-    tree: ComponentTree, strategy_position: Position
-) -> tuple[Position, ...]:
-    parts = strategy_position.parts
-    return tuple(
-        position
-        for position in tree
-        if position != strategy_position and position.parts[: len(parts)] == parts
-    )
 
 
 def _subtree_roles(
@@ -75,44 +49,6 @@ def _has_role_ancestor(tree: ComponentTree, position: Position, role: str) -> bo
             return True
         parent = tree.parent_of(parent)
     return False
-
-
-def _strategy_component(tree: ComponentTree) -> tuple[Position, Component] | None:
-    position = Position.parse("strategy")
-    try:
-        strategy = tree[position]
-    except KeyError:
-        return None
-    if not _carries_role(strategy, "strategy"):
-        return None
-    return position, strategy
-
-
-def _cannot_verify_requirement(
-    component: object,
-    position: Position,
-    *,
-    requirement: str,
-    declaration: str,
-    unreadable: str | None,
-) -> Diagnostic:
-    name = type(component).__name__
-    if unreadable is None:
-        message = (
-            f"The {requirement} for {name} cannot be verified because it does not "
-            f"declare {declaration}."
-        )
-        resolution = f"Declare {declaration} when the component needs {requirement}."
-    else:
-        message = f"The {requirement} for {name} cannot be read: {unreadable}."
-        resolution = f"Make the {requirement} readable."
-    return Diagnostic(
-        severity=Severity.WARNING,
-        code="cannot_verify_component_requirement",
-        message=message,
-        path=position,
-        resolutions=(resolution,),
-    )
 
 
 def _missing_surrogate_diagnostic(strategy: object, position: Position) -> Diagnostic:
@@ -146,45 +82,77 @@ def _missing_acquisition_diagnostic(strategy: object, position: Position) -> Dia
     )
 
 
-def _strategy_requirement_diagnostics(
-    found: tuple[Position, Component], roles: frozenset[str]
+def _unresolved_input_diagnostic(
+    component: object, position: Position, message: str, resolution: str
+) -> Diagnostic:
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="unresolved_input",
+        message=message,
+        path=position,
+        resolutions=(resolution,),
+    )
+
+
+def _strategy_diagnostics(
+    tree: ComponentTree,
+    found: tuple[Position, Component],
+    subtree: Iterable[Position],
+    roles: frozenset[str],
 ) -> tuple[Diagnostic, ...]:
     position, strategy = found
+    required_children, required_warning = _declaration(
+        strategy,
+        position,
+        "_required_children",
+        "required child declaration",
+    )
+    surrogate_slot = tree.get(position.child_attribute("surrogate_manager"))
+    acquisition_slot = tree.get(position.child_attribute("acquisition"))
+    diagnostics: list[Diagnostic] = []
     flag, unreadable = _declared_flag(strategy, "requires_surrogate")
+    missing_surrogate = False
+    missing_acquisition = False
     if flag is None:
-        return (
+        diagnostics.append(
             _cannot_verify_requirement(
                 strategy,
                 position,
                 requirement="surrogate requirement",
                 declaration="requires_surrogate",
                 unreadable=unreadable,
-            ),
+            )
         )
-    if not flag:
-        return ()
-    required_children = getattr(type(strategy), "_required_children", ())
-    diagnostics: list[Diagnostic] = []
-    if "surrogate_manager" not in required_children and not roles & _SURROGATE_ROLES:
-        diagnostics.append(_missing_surrogate_diagnostic(strategy, position))
-    if "acquisition" not in required_children and "acquisition" not in roles:
-        diagnostics.append(_missing_acquisition_diagnostic(strategy, position))
-    return tuple(diagnostics)
-
-
-def _role_requirement_diagnostics(
-    tree: ComponentTree,
-    strategy: Component,
-    subtree: Iterable[Position],
-    roles: frozenset[str],
-) -> tuple[Diagnostic, ...]:
-    required_children = getattr(type(strategy), "_required_children", ())
-    diagnostics: list[Diagnostic] = []
+    elif flag:
+        if required_warning is not None:
+            diagnostics.append(required_warning)
+        missing_surrogate = (
+            "surrogate_manager" not in required_children
+            and not roles & _SURROGATE_ROLES
+            and surrogate_slot is None
+        )
+        if missing_surrogate:
+            diagnostics.append(_missing_surrogate_diagnostic(strategy, position))
+        missing_acquisition = (
+            "acquisition" not in required_children
+            and "acquisition" not in roles
+            and acquisition_slot is None
+        )
+        if missing_acquisition:
+            diagnostics.append(_missing_acquisition_diagnostic(strategy, position))
+    planner_unresolved = (
+        "acquisition" not in required_children
+        and not missing_acquisition
+        and acquisition_slot is None
+    )
+    feedback_unresolved = (
+        "surrogate_manager" not in required_children
+        and not missing_surrogate
+        and surrogate_slot is None
+    )
     for position in subtree:
         component = tree[position]
-        if _carries_role(component, "evaluation_planner") and not _has_role_ancestor(
-            tree, position, "evaluation_planner"
-        ):
+        if _carries_role(component, "evaluation_planner"):
             flag, unreadable = _declared_flag(component, "_requires_acquisition_scores")
             if flag is None:
                 diagnostics.append(
@@ -196,25 +164,16 @@ def _role_requirement_diagnostics(
                         unreadable=unreadable,
                     )
                 )
-            elif (
-                flag
-                and "acquisition" not in roles
-                and "acquisition" not in required_children
-            ):
+            elif flag and "acquisition" not in roles and planner_unresolved:
                 diagnostics.append(
-                    Diagnostic(
-                        severity=Severity.ERROR,
-                        code="unresolved_input",
-                        message=(
-                            f"evaluation_planner {type(component).__name__} requires "
-                            "acquisition scores, but the prepared component tree has "
-                            "no score-producing component."
-                        ),
-                        path=position,
-                        resolutions=(
-                            "Use a strategy that produces acquisition scores or select "
-                            "a planner that does not require them.",
-                        ),
+                    _unresolved_input_diagnostic(
+                        component,
+                        position,
+                        f"evaluation_planner {type(component).__name__} requires "
+                        "acquisition scores, but the prepared component tree has no "
+                        "score-producing component.",
+                        "Use a strategy that produces acquisition scores or select a "
+                        "planner that does not require them.",
                     )
                 )
         if _carries_role(component, "feedback") and not _has_role_ancestor(
@@ -231,76 +190,64 @@ def _role_requirement_diagnostics(
                         unreadable=unreadable,
                     )
                 )
-            elif (
-                flag
-                and not roles & _SURROGATE_ROLES
-                and "surrogate_manager" not in required_children
-            ):
+            elif flag and not roles & _SURROGATE_ROLES and feedback_unresolved:
                 diagnostics.append(
-                    Diagnostic(
-                        severity=Severity.ERROR,
-                        code="unresolved_input",
-                        message=(
-                            f"feedback_builder {type(component).__name__} requires "
-                            "objective predictions, but the prepared component tree "
-                            "has no prediction-producing component."
-                        ),
-                        path=position,
-                        resolutions=(
-                            "Use a strategy that produces objective predictions or "
-                            "select a feedback builder that does not require them.",
-                        ),
+                    _unresolved_input_diagnostic(
+                        component,
+                        position,
+                        f"feedback_builder {type(component).__name__} requires "
+                        "objective predictions, but the prepared component tree has "
+                        "no prediction-producing component.",
+                        "Use a strategy that produces objective predictions or select "
+                        "a feedback builder that does not require them.",
                     )
                 )
     return tuple(diagnostics)
 
 
-def _assumption_keys(component: object) -> tuple[str, ...]:
-    """Return keys of a mapping declaration; other declaration values are ignored."""
-    value, error = _read_declaration(component, "_assumptions")
-    if error is not None or not isinstance(value, Mapping):
-        return ()
-    return tuple(key for key in value if isinstance(key, str))
-
-
-def _capability_names(component: object, name: str) -> tuple[str, ...]:
-    """Return names of an iterable declaration; other values are ignored."""
-    value, error = _read_declaration(component, name)
-    if error is not None or value is _MISSING:
-        return ()
-    if isinstance(value, str):
-        return (value,)
-    if isinstance(value, Iterable) and not isinstance(value, (bytes, bytearray)):
-        return tuple(item for item in value if isinstance(item, str))
-    return ()
-
-
 def _vocabulary_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
-    for position in tree:
-        component = tree[position]
-        for capability in (
-            *_capability_names(component, "_required_runtime_capabilities"),
-            *_capability_names(component, "_offered_runtime_capabilities"),
+    for position, component in _declaration_positions(tree):
+        for attribute in (
+            "_required_runtime_capabilities",
+            "_offered_runtime_capabilities",
         ):
-            if RUNTIME_CAPABILITIES.get(capability) is None:
-                diagnostics.append(
-                    Diagnostic(
-                        severity=Severity.WARNING,
-                        code="unknown_runtime_capability",
-                        message=(
-                            f"Runtime capability {capability!r} is not registered at "
-                            f"{position}, so this requirement cannot be verified."
-                            f"{_suggestion_note(capability, RUNTIME_CAPABILITIES)}"
-                        ),
-                        path=position,
-                        resolutions=(
-                            f"Register {capability!r} in RUNTIME_CAPABILITIES, or use "
-                            "a registered capability.",
-                        ),
+            capabilities, warning = _declaration(
+                component,
+                position,
+                attribute,
+                "runtime capability declaration",
+                string_single=True,
+            )
+            if warning is not None:
+                diagnostics.append(warning)
+                continue
+            for capability in capabilities:
+                if RUNTIME_CAPABILITIES.get(capability) is None:
+                    diagnostics.append(
+                        Diagnostic(
+                            severity=Severity.WARNING,
+                            code="unknown_runtime_capability",
+                            message=(
+                                f"Runtime capability {capability!r} is not registered "
+                                f"at {position}, so this requirement cannot be "
+                                "verified."
+                                f"{_suggestion_note(capability, RUNTIME_CAPABILITIES)}"
+                            ),
+                            path=position,
+                            resolutions=(
+                                f"Register {capability!r} in RUNTIME_CAPABILITIES, or "
+                                "use a registered capability.",
+                            ),
+                        )
                     )
-                )
-        for assumption in _assumption_keys(component):
+        assumptions, warning = _declaration(
+            component, position, "_assumptions", "assumption declaration", mapping=True
+        )
+        if warning is not None:
+            diagnostics.append(warning)
+            continue
+        for assumption in assumptions:
             if ASSUMPTION_KEYS.get(assumption) is None:
                 diagnostics.append(
                     Diagnostic(
@@ -330,9 +277,6 @@ def _requirement_checks(
     if found is not None:
         subtree = _strategy_subtree(tree, found[0])
         roles = _subtree_roles(tree, subtree)
-        diagnostics.extend(_strategy_requirement_diagnostics(found, roles))
-        diagnostics.extend(
-            _role_requirement_diagnostics(tree, found[1], subtree, roles)
-        )
+        diagnostics.extend(_strategy_diagnostics(tree, found, subtree, roles))
     diagnostics.extend(_vocabulary_diagnostics(tree))
     return tuple(diagnostics)

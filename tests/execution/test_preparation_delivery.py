@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from test_individual_based_runtime import _ga, _problem
 from test_preparation_component_checks import _diagnostics_for, _strategy
 from test_preparation_diagnostics import _root
@@ -23,6 +22,9 @@ from saealib.policies.evaluation import (
     _EvaluationPlannerComponent,
 )
 from saealib.strategies.direct import _direct_component
+from saealib.surrogate import RBFSurrogate
+from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.wrappers import _PostFitSurrogate
 
 _CODES = frozenset(
     {
@@ -40,6 +42,10 @@ class _RequiringRuntimeCapability(_AlgorithmComponent):
 
 
 class _CompleteBatchAlgorithm(_AlgorithmComponent):
+    _requires_complete_batch = True
+
+
+class _CompleteBatchSurrogate(RBFSurrogate):
     _requires_complete_batch = True
 
 
@@ -79,6 +85,12 @@ class _RaisingCompletionStrategy(OptimizationStrategy):
         raise RuntimeError("completion lookup failed")
 
 
+class _AttributeErrorCompletionStrategy(OptimizationStrategy):
+    @property
+    def completion(self):
+        raise AttributeError("broken completion getter")
+
+
 def _delivery_diagnostics(root: Any, problem: Any) -> list[Any]:
     _, diagnostics = preparation_diagnostics(root, problem)
     return [item for item in diagnostics if item.code in _CODES]
@@ -100,8 +112,10 @@ def _rooted(
 
 
 def _pymoo(problem: Any, *, allow_partial_tell: bool = False) -> Any:
+    from pymoo.algorithms.soo.nonconvex.ga import GA
+
     return PymooAlgorithm(
-        PymooGA(pop_size=4), allow_partial_tell=allow_partial_tell
+        GA(pop_size=4), allow_partial_tell=allow_partial_tell
     )._for_driver(problem=problem)
 
 
@@ -117,10 +131,14 @@ def test_builtin_roots_have_no_delivery_diagnostics() -> None:
         root = _root(_strategy(kind, problem))
         assert _delivery_diagnostics(root, problem) == []
         assert validate_preparation(root, problem) == []
-    pymoo_problem = _problem()
-    pymoo_root = _rooted(_pymoo(pymoo_problem))
-    assert _delivery_diagnostics(pymoo_root, pymoo_problem) == []
-    assert validate_preparation(pymoo_root, pymoo_problem) == []
+
+
+def test_pymoo_builtin_root_has_no_delivery_diagnostics() -> None:
+    pytest.importorskip("pymoo")
+    problem = _problem()
+    root = _rooted(_pymoo(problem))
+    assert _delivery_diagnostics(root, problem) == []
+    assert validate_preparation(root, problem) == []
 
 
 def test_missing_runtime_capability_error_and_valid_root_has_none() -> None:
@@ -170,6 +188,31 @@ def test_missing_runtime_capability_warns_when_delivery_is_unreadable() -> None:
     assert raising.severity is Severity.WARNING
     assert raising.path == _ALGORITHM
     assert validate_preparation(raising_root, problem) == []
+
+
+def test_missing_runtime_capability_warns_when_strategy_is_absent() -> None:
+    problem = _problem()
+    root = _root(_strategy("direct", problem))
+    root.strategy = None
+    root.extra = _RequiringRuntimeCapability()
+
+    diagnostic = _single(root, problem, "missing_runtime_capability")
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.path == Position.parse("extra")
+    assert "cannot be verified" in diagnostic.message
+
+
+def test_missing_runtime_capability_warns_for_attribute_error_completion() -> None:
+    problem = _problem()
+    strategy = _AttributeErrorCompletionStrategy()
+    strategy.algorithm = _RequiringRuntimeCapability()
+    root = _root(strategy)
+
+    diagnostic = _single(root, problem, "missing_runtime_capability")
+    assert diagnostic.severity is Severity.WARNING
+    assert diagnostic.path == _ALGORITHM
+    assert "cannot be verified" in diagnostic.message
+    assert validate_preparation(root, problem) == []
 
 
 def test_incompatible_feedback_lifecycle_error_and_valid_roots_have_none() -> None:
@@ -229,7 +272,24 @@ def test_complete_batch_consumer_warns_when_delivery_is_unreadable() -> None:
     assert validate_preparation(root, problem) == []
 
 
+def test_wrapped_complete_batch_declaration_reports_once_at_wrapper() -> None:
+    problem = _problem()
+    strategy = _direct_component(n_offspring=3, algorithm=_ga(problem))
+    strategy.completion = "partial_allowed"
+    strategy.extra = _PostFitSurrogate(_CompleteBatchSurrogate(GaussianKernel()))
+    root = _root(strategy)
+
+    diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")
+
+    assert diagnostic.severity is Severity.ERROR
+    assert diagnostic.path == Position.parse("strategy.extra")
+    assert diagnostic.related == (_STRATEGY,)
+    assert "on: completion" in diagnostic.message
+    assert validate_preparation(root, problem) == [str(diagnostic)]
+
+
 def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
+    pytest.importorskip("pymoo")
     problem = _problem()
     root = _rooted(
         _pymoo(problem, allow_partial_tell=False), completion="partial_allowed"
@@ -304,14 +364,27 @@ def test_promotion_or_repeated_planner_suppresses_partial_delivery(
     assert diagnostic.path == _ALGORITHM
     assert validate_preparation(root, problem) == [str(diagnostic)]
 
-    pymoo_problem = _problem()
-    pymoo_root = _rooted(
-        _pymoo(pymoo_problem, allow_partial_tell=False),
+
+@pytest.mark.parametrize(
+    "planner",
+    (
+        FidelityPromotion(0, next_fidelity=1)._for_driver(),
+        RepeatedEvaluation(2)._for_driver(),
+    ),
+    ids=("promotion", "repeated"),
+)
+def test_pymoo_promotion_or_repeated_planner_allows_partial_delivery(
+    planner: Any,
+) -> None:
+    pytest.importorskip("pymoo")
+    problem = _problem()
+    root = _rooted(
+        _pymoo(problem, allow_partial_tell=False),
         completion="partial_allowed",
         planner=planner,
     )
-    assert _delivery_diagnostics(pymoo_root, pymoo_problem) == []
-    assert validate_preparation(pymoo_root, pymoo_problem) == []
+    assert _delivery_diagnostics(root, problem) == []
+    assert validate_preparation(root, problem) == []
 
 
 def test_replicated_single_row_planner_allows_partial_delivery() -> None:

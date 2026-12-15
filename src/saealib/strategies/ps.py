@@ -184,7 +184,7 @@ class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
     ) -> None:
         self.n_candidates = _validate_positive_int(n_candidates, "n_candidates")
         self.n_select = _validate_positive_int(n_select, "n_select")
-        provenance: list[tuple[str, str, str]] = []
+        provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
             evaluation_planner = _StrategyTopKPlanner(
                 min(self.n_select, self.n_candidates), sanitize_nonfinite=True
@@ -195,6 +195,7 @@ class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
                     "framework default",
                     "TopKEvaluation is the default evaluation planner for "
                     "PreSelectionStrategy.",
+                    id(evaluation_planner),
                 )
             )
         if feedback_builder is None:
@@ -205,6 +206,7 @@ class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
                     "framework default",
                     "TrueOnlyFeedback is the default feedback builder for "
                     "PreSelectionStrategy.",
+                    id(feedback_builder),
                 )
             )
         super().__init__(

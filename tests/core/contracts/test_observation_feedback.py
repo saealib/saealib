@@ -74,6 +74,7 @@ def test_observation_value_vocabularies_are_exact() -> None:
         HUMAN,
         SIMULATOR,
         IMPUTED,
+        "unknown",
     )
     assert OBSERVATION_STATUSES.names() == (OK, FAILED, CANCELLED, TIMEOUT)
 

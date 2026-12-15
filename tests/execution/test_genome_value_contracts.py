@@ -1,0 +1,192 @@
+"""Genome value operations on driven collections and interrupted runs."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+from test_direct_runtime import _driven_runtime, _driven_strategy, _problem
+from test_genome_ga_pso_runtime import _runtime as _genome_runtime
+from test_genome_ga_pso_runtime import (
+    _sequence_algorithm,
+    _sequence_problem,
+    _strategy,
+)
+from test_individual_based_runtime import _problem as _individual_problem
+from test_ledger import _ScriptedEvaluator as _ReattachingEvaluator
+from test_ledger import _walk_portable
+from test_steady_state_runtime import _drive, _HeldEvaluator, _settle
+from test_steady_state_runtime import _runtime as _steady_runtime
+
+from saealib.exceptions import ValidationError
+from saealib.execution.driving import StepStatus
+from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.initializer import GenomeInitializer
+from saealib.execution.ledger import _EvaluationLedger
+from saealib.execution.random_streams import _RandomStreams
+from saealib.strategies.direct import SteadyStateStrategy
+from saealib.termination import max_gen
+
+
+def _sequence_runtime(evaluator):
+    problem = _sequence_problem()
+    runtime = _genome_runtime(
+        problem,
+        evaluator,
+        _strategy(_sequence_algorithm(problem)),
+        initializer=GenomeInitializer(8, 5),
+        termination=max_gen(1),
+    )
+    return runtime, problem
+
+
+def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> None:
+    problem = _problem()
+    runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        collection = runtime.published.population
+        borrowed = collection.genomes
+        selected = borrowed.take([0])
+        joined = type(borrowed).concat([selected, borrowed.take([1])])
+        original = borrowed.array[[0, 1]].copy()
+        replacement = np.full((1, problem.dim), 9.5, dtype=np.float64)
+        collection.update_rows(
+            np.array([0], dtype=np.intp),
+            {"f": np.array([[42.0]])},
+            genome=replacement,
+        )
+        np.testing.assert_array_equal(borrowed.array[0], replacement[0])
+        np.testing.assert_array_equal(selected.array, original[:1])
+        np.testing.assert_array_equal(joined.array, original)
+        assert not selected.array.flags.writeable
+        assert not joined.array.flags.writeable
+    finally:
+        runtime.close()
+
+
+def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
+    problem = _individual_problem(constrained=True)
+    runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        collection = runtime.published.population
+        columns_before = {
+            name: np.array(collection.get_array(name), copy=True)
+            for name in collection.schema
+        }
+        genomes_before = collection.genomes.array.copy()
+        version = collection.value_version
+        attempts = (
+            ("shape/dtype", [0, 1], {"f": [[100.0], [200.0]]}, (2, 3)),
+            ("duplicates", [0, 0], {"f": [[1.0], [2.0]]}, (2, 2)),
+            ("unknown column", [0], {"bogus": [[1.0]]}, (1, 2)),
+        )
+        for match, indices, values, shape in attempts:
+            with pytest.raises(ValidationError, match=match):
+                collection.update_rows(
+                    np.asarray(indices, dtype=np.intp),
+                    {key: np.asarray(value) for key, value in values.items()},
+                    genome=np.zeros(shape, dtype=np.float64),
+                )
+
+        for name, expected in columns_before.items():
+            np.testing.assert_array_equal(collection.get_array(name), expected)
+        np.testing.assert_array_equal(collection.genomes.array, genomes_before)
+        assert collection.value_version == version
+    finally:
+        runtime.close()
+
+
+def test_non_dense_driven_population_refuses_x_view() -> None:
+    runtime, _ = _sequence_runtime(SerialEvaluator())
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        population = runtime.published.population
+        with pytest.raises(AttributeError, match="DenseNumericView"):
+            _ = population.x
+        with pytest.raises(AttributeError, match="DenseNumericView"):
+            _ = population.get_array("x")
+        with pytest.raises(AttributeError, match="DenseNumericView"):
+            _ = runtime.observation.population.get_array("x")
+    finally:
+        runtime.close()
+
+
+def test_non_vector_async_sequence_run_completes() -> None:
+    problem = _sequence_problem()
+    evaluator = _HeldEvaluator(delay=2)
+    runtime = _steady_runtime(
+        problem,
+        evaluator,
+        SteadyStateStrategy()._for_driver(algorithm=_sequence_algorithm(problem)),
+        initializer=GenomeInitializer(8, 5),
+        termination=max_gen(3),
+        max_pending=3,
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert runtime.refill is True
+        evaluator.max_active = 0
+        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert evaluator.max_active >= 2
+        assert runtime.finish_reason == "termination"
+        assert runtime.ledger.outstanding() == 0
+        assert (runtime.gen, runtime.decision_count, runtime.ledger.charged) == (
+            3,
+            3,
+            11,
+        )
+        for collection in (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        ):
+            assert problem.space.validate(collection.genomes).valid
+            genomes = collection.genomes.sequences
+            values = np.asarray(collection.get_array("f"), dtype=float)[:, 0]
+            np.testing.assert_array_equal(
+                values, np.asarray([sum(row) for row in genomes], dtype=float)
+            )
+    finally:
+        runtime.close()
+
+
+def test_interrupted_driven_run_export_is_portable_and_restores_genomes() -> None:
+    evaluator = _ReattachingEvaluator()
+    runtime, problem = _sequence_runtime(evaluator)
+    try:
+        assert runtime.step() is StepStatus.WAITING
+        assert len(evaluator.submitted) == 1
+        request = evaluator.submitted[0]
+        codec = problem.space.services.require("GenomeCodec")
+        stream_state = runtime.streams.export_state()
+        resumed_streams = _RandomStreams.from_state(
+            json.loads(json.dumps(stream_state))
+        )
+        assert resumed_streams.export_state() == stream_state
+        ledger_state = runtime.ledger.export_state()
+        _walk_portable(stream_state)
+        _walk_portable(ledger_state)
+        record = ledger_state["records"][0]
+        np.testing.assert_array_equal(record["candidate_ids"], request.candidate_ids)
+        assert record["payload"] == codec.encode(request.payload)
+        restored = _EvaluationLedger.from_state(ledger_state, evaluator, problem)
+        restored_record = restored.export_state()["records"][0]
+        np.testing.assert_array_equal(
+            restored_record["candidate_ids"], request.candidate_ids
+        )
+        assert restored_record["payload"] == record["payload"]
+        evaluator.available = 1
+        arrivals = restored.poll()
+        assert arrivals
+        delivered = np.concatenate([arrival.candidate_ids for arrival in arrivals])
+        np.testing.assert_array_equal(delivered, request.candidate_ids)
+        expected = np.asarray(
+            [sum(genome) for genome in request.payload.sequences], dtype=float
+        )
+        values = np.concatenate([arrival.f for arrival in arrivals])
+        np.testing.assert_allclose(values[:, 0], expected)
+    finally:
+        runtime.close()

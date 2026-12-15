@@ -155,6 +155,8 @@ class _EventTranslator:
         self._candidates = output if isinstance(output, Population) else None
         if self._candidates is None or "x" not in output.schema:
             return None
+        if not self._runtime._has_handlers(PostAskEvent):
+            return None
         x = np.asarray(output.get_array("x")[: len(output)])
         return PostAskEvent(
             ctx=self._context(observation),
@@ -167,6 +169,8 @@ class _EventTranslator:
         output: Any,
         event_type: Any,
     ) -> Any:
+        if not self._runtime._has_handlers(event_type):
+            return None
         if not isinstance(output, np.ndarray):
             return None
         values = np.asarray(output)
@@ -195,6 +199,8 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, position, receiver
+        if not self._runtime._has_handlers(InitialEvaluationStartEvent):
+            return None
         if not isinstance(output, Population) or "x" not in output.schema:
             return None
         x = np.asarray(output.get_array("x")[: len(output)])
@@ -213,6 +219,8 @@ class _EventTranslator:
         if position != self._root_comparator_position():
             return None
         del inputs
+        if not self._runtime._has_handlers(InitialEvaluationEndEvent):
+            return None
         context = self._context(observation)
         return InitialEvaluationEndEvent(ctx=context, archive=context.archive)
 
@@ -220,6 +228,8 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position
+        if not self._runtime._has_handlers(PostSurrogateFitEvent):
+            return None
         return PostSurrogateFitEvent(
             ctx=self._context(observation),
             surrogate=getattr(receiver, "surrogate", None),
@@ -229,6 +239,8 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position, receiver
+        if not self._runtime._has_handlers(SurrogateStartEvent):
+            return None
         return SurrogateStartEvent(
             ctx=self._context(observation),
             offspring=self._candidates,
@@ -238,6 +250,8 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position, receiver
+        if not self._runtime._has_handlers(SurrogateEndEvent):
+            return None
         return SurrogateEndEvent(
             ctx=self._context(observation),
             offspring=self._candidates,
@@ -247,6 +261,8 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position, receiver
+        if not self._runtime._has_handlers(AcquisitionStartEvent):
+            return None
         return AcquisitionStartEvent(
             ctx=self._context(observation),
             offspring=self._candidates,
@@ -256,6 +272,8 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, position, receiver
+        if not self._runtime._has_handlers(AcquisitionEndEvent):
+            return None
         return AcquisitionEndEvent(
             ctx=self._context(observation),
             offspring=self._candidates,

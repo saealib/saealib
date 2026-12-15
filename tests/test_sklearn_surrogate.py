@@ -14,7 +14,10 @@ import numpy as np
 import pytest
 
 from saealib.acquisition import MeanPrediction
+from saealib.component import Position
+from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Progress
+from saealib.execution.random_streams import _external_seed, _RandomStreams
 from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -43,6 +46,34 @@ def _acquisition_arguments():
         "rng": np.random.default_rng(0),
         "progress": Progress(step=0, fe=0, decision_count=0, gen=0),
     }
+
+
+class _FailingEstimator:
+    def __init__(self, fail_value: float | None = None) -> None:
+        self.fail_value = fail_value
+
+    def get_params(self, deep: bool = False) -> dict[str, float | None]:
+        return {"fail_value": self.fail_value}
+
+    def set_params(self, **params: object):
+        for name, value in params.items():
+            setattr(self, name, value)
+        return self
+
+    def fit(self, x: np.ndarray, y: np.ndarray):
+        values = np.asarray(y, dtype=float).ravel()
+        if self.fail_value is not None and values[0] == self.fail_value:
+            self.value_ = -1.0
+            raise RuntimeError("fit failed")
+        self.value_ = float(np.mean(values))
+        return self
+
+    def predict(self, x: np.ndarray) -> np.ndarray:
+        return np.full(len(x), self.value_)
+
+    def predict_proba(self, x: np.ndarray) -> np.ndarray:
+        probability = np.full(len(x), self.value_)
+        return np.column_stack([1.0 - probability, probability])
 
 
 @pytest.fixture
@@ -159,6 +190,192 @@ class TestSklearnSurrogate:
         assert s._models is not None
         assert s._models[0] is not s._models[1]
         assert s._models[0] is not estimator
+
+    def test_fit_never_fits_the_template_estimator(
+        self, train_data_2obj, test_x
+    ) -> None:
+        from sklearn.exceptions import NotFittedError
+        from sklearn.linear_model import Ridge
+        from sklearn.utils.validation import check_is_fitted
+
+        X, y = train_data_2obj
+        estimator = Ridge()
+        s = SklearnSurrogate(estimator)
+        s.fit(X, y)
+        with pytest.raises(NotFittedError):
+            check_is_fitted(estimator)
+        assert all(hasattr(model, "coef_") for model in s._models or [])
+        assert s.predict(test_x).value.shape == (5, 2)
+
+    def test_refit_copies_last_working_model_and_warm_start_accumulates(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+        estimator = RandomForestRegressor(
+            n_estimators=10, warm_start=True, random_state=0
+        )
+        s = SklearnSurrogate(estimator)
+        s.fit(X, y)
+        first = s._models[0]
+        assert len(first.estimators_) == 10
+        first.set_params(n_estimators=20)
+
+        s.fit(X, y)
+
+        second = s._models[0]
+        assert second is not first
+        assert len(second.estimators_) == 20
+
+    def test_failed_fit_keeps_last_working_models_and_n_obj(
+        self, train_data_2obj, test_x
+    ) -> None:
+        X, y = train_data_2obj
+        s = SklearnSurrogate(_FailingEstimator(fail_value=-999.0))
+        s.fit(X, y)
+        models = s._models
+        n_obj = s.n_obj
+        prediction = s.predict(test_x).value.copy()
+        failing = np.full((len(X), 1), -999.0)
+
+        with pytest.raises(RuntimeError, match="fit failed"):
+            s.fit(X + 1.0, failing)
+
+        assert s._models is models
+        assert s.n_obj == n_obj
+        np.testing.assert_array_equal(s.predict(test_x).value, prediction)
+
+    def test_second_bound_fit_decides_seeding_from_the_template(
+        self, train_data_1obj, train_data_2obj, binary_labels
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+
+        X2, y2 = train_data_2obj
+        regression = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+        reference = _RandomStreams(seed=23).stream(Position.root())
+        first_expected = [_external_seed(reference) for _ in range(2)]
+        second_expected = [_external_seed(reference) for _ in range(2)]
+        with _standalone(regression, object(), seed=23):
+            regression.fit(X2, y2)
+            assert [
+                model.random_state for model in regression._models
+            ] == first_expected
+            regression.fit(X2, y2)
+            assert [
+                model.random_state for model in regression._models
+            ] == second_expected
+            assert regression.rng.bit_generator.state == reference.bit_generator.state
+            assert regression.estimator.random_state is None
+
+        X1, _ = train_data_1obj
+        classification = SklearnClassificationSurrogate(
+            RandomForestClassifier(n_estimators=5)
+        )
+        reference = _RandomStreams(seed=29).stream(Position.root())
+        first_seed = _external_seed(reference)
+        second_seed = _external_seed(reference)
+        with _standalone(classification, object(), seed=29):
+            classification.fit(X1, binary_labels)
+            assert classification._model.random_state == first_seed
+            classification.fit(X1, binary_labels)
+            assert classification._model.random_state == second_seed
+            assert (
+                classification.rng.bit_generator.state == reference.bit_generator.state
+            )
+            assert classification.estimator.random_state is None
+
+    def test_bound_fit_with_unset_random_state_uses_position_stream(
+        self, train_data_1obj, test_x
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+
+        def run(seed: int) -> np.ndarray:
+            s = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+            with _standalone(s, object(), seed=seed):
+                s.fit(X, y)
+                assert s.estimator.random_state is None
+                assert isinstance(s._models[0].random_state, int)
+                return s.predict(test_x).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(11), first)
+        assert not np.array_equal(run(12), first)
+
+    def test_multi_objective_draws_one_seed_per_objective_model(
+        self, train_data_2obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_2obj
+        s = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+        reference = _RandomStreams(seed=19).stream(Position.root())
+        expected = [_external_seed(reference) for _ in range(2)]
+        with _standalone(s, object(), seed=19):
+            s.fit(X, y)
+            assert [model.random_state for model in s._models] == expected
+            assert s.rng.bit_generator.state == reference.bit_generator.state
+
+    def test_explicit_random_state_depends_only_on_its_value(
+        self, train_data_1obj, test_x
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+
+        def run(component_seed: int, random_state: int) -> np.ndarray:
+            s = SklearnSurrogate(
+                RandomForestRegressor(n_estimators=5, random_state=random_state)
+            )
+            with _standalone(s, object(), seed=component_seed):
+                before = s.rng.bit_generator.state
+                s.fit(X, y)
+                assert s.rng.bit_generator.state == before
+                assert s._models[0].random_state == random_state
+                return s.predict(test_x).value.copy()
+
+        zero = run(17, 0)
+        np.testing.assert_array_equal(run(23, 0), zero)
+        assert not np.array_equal(run(17, 1), zero)
+
+    def test_estimator_without_random_state_draws_nothing(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.linear_model import LinearRegression
+
+        X, y = train_data_1obj
+        s = SklearnSurrogate(LinearRegression())
+        with _standalone(s, object(), seed=7):
+            before = s.rng.bit_generator.state
+            s.fit(X, y)
+            assert s.rng.bit_generator.state == before
+
+    def test_unbound_fit_does_not_seed_and_uses_global_randomness(
+        self, train_data_1obj, test_x
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+        global_state = np.random.get_state()  # noqa: NPY002
+        try:
+            np.random.seed(3)  # noqa: NPY002
+            first = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+            first.fit(X, y)
+            assert first.estimator.random_state is None
+            assert first._models[0].random_state is None
+            expected = first.predict(test_x).value.copy()
+            np.random.seed(3)  # noqa: NPY002
+            second = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+            second.fit(X, y)
+            np.testing.assert_array_equal(second.predict(test_x).value, expected)
+            np.random.seed(4)  # noqa: NPY002
+            third = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+            third.fit(X, y)
+            assert not np.array_equal(third.predict(test_x).value, expected)
+        finally:
+            np.random.set_state(global_state)  # noqa: NPY002
 
 
 # ===========================================================================
@@ -395,6 +612,121 @@ class TestSklearnClassificationSurrogate:
         sur.fit(X, binary_labels)
         pred = sur.predict_proba(X[0])
         assert pred.value.shape == (1, 1)
+
+    def test_fit_never_fits_the_template_and_replaces_working_model(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.exceptions import NotFittedError
+        from sklearn.utils.validation import check_is_fitted
+
+        X, _ = train_data_1obj
+        estimator = RandomForestClassifier(n_estimators=5, random_state=0)
+        sur = SklearnClassificationSurrogate(estimator)
+        sur.fit(X, binary_labels)
+        first = sur._model
+        with pytest.raises(NotFittedError):
+            check_is_fitted(estimator)
+
+        sur.fit(X, binary_labels)
+
+        assert sur._model is not first
+        with pytest.raises(NotFittedError):
+            check_is_fitted(estimator)
+
+    def test_failed_fit_keeps_last_working_model(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        X, _ = train_data_1obj
+        sur = SklearnClassificationSurrogate(_FailingEstimator())
+        sur.fit(X, binary_labels)
+        last_working = sur._model
+        prediction = sur.predict_proba(X[:3]).value.copy()
+        last_working.fail_value = float(binary_labels[0])
+
+        with pytest.raises(RuntimeError, match="fit failed"):
+            sur.fit(X, binary_labels)
+
+        assert sur._model is last_working
+        np.testing.assert_array_equal(sur.predict_proba(X[:3]).value, prediction)
+
+    def test_bound_fit_seeds_unset_random_state_from_position_stream(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+
+        X, _ = train_data_1obj
+
+        def run(seed: int) -> np.ndarray:
+            sur = SklearnClassificationSurrogate(RandomForestClassifier(n_estimators=5))
+            reference = _RandomStreams(seed=seed).stream(Position.root())
+            expected = _external_seed(reference)
+            with _standalone(sur, object(), seed=seed):
+                sur.fit(X, binary_labels)
+                assert sur.estimator.random_state is None
+                assert sur._model.random_state == expected
+                assert sur.rng.bit_generator.state == reference.bit_generator.state
+                return sur.predict_proba(X[:5]).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(11), first)
+        assert not np.array_equal(run(12), first)
+
+    def test_explicit_random_state_does_not_draw_in_classification(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+
+        X, _ = train_data_1obj
+        sur = SklearnClassificationSurrogate(
+            RandomForestClassifier(n_estimators=5, random_state=0)
+        )
+        with _standalone(sur, object(), seed=17):
+            before = sur.rng.bit_generator.state
+            sur.fit(X, binary_labels)
+            assert sur._model.random_state == 0
+            assert sur.rng.bit_generator.state == before
+
+    def test_unbound_fit_does_not_seed_and_uses_global_randomness(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+
+        X, _ = train_data_1obj
+        global_state = np.random.get_state()  # noqa: NPY002
+        try:
+            np.random.seed(3)  # noqa: NPY002
+            first = SklearnClassificationSurrogate(
+                RandomForestClassifier(n_estimators=5)
+            )
+            first.fit(X, binary_labels)
+            assert first.estimator.random_state is None
+            assert first._model.random_state is None
+            expected = first.predict_proba(X[:5]).value.copy()
+            np.random.seed(3)  # noqa: NPY002
+            second = SklearnClassificationSurrogate(
+                RandomForestClassifier(n_estimators=5)
+            )
+            second.fit(X, binary_labels)
+            np.testing.assert_array_equal(second.predict_proba(X[:5]).value, expected)
+            np.random.seed(4)  # noqa: NPY002
+            third = SklearnClassificationSurrogate(
+                RandomForestClassifier(n_estimators=5)
+            )
+            third.fit(X, binary_labels)
+            assert not np.array_equal(third.predict_proba(X[:5]).value, expected)
+        finally:
+            np.random.set_state(global_state)  # noqa: NPY002
 
 
 class TestSklearnRFCClassificationSurrogate:

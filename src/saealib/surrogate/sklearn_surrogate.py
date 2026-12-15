@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 
+from saealib.component.bindings import _binding_of
 from saealib.component.config import _ExternalRebuild
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
@@ -22,6 +24,16 @@ def _shallow_params(value: Any) -> Mapping[str, Any] | None:
     except Exception:
         return None
     return params if isinstance(params, Mapping) else None
+
+
+def _random_state_is_unset(value: Any) -> bool:
+    """Return whether a configurable object accepts ``random_state=None``."""
+    params = _shallow_params(value)
+    return (
+        params is not None
+        and "random_state" in params
+        and params["random_state"] is None
+    )
 
 
 def _external_parts(value: Any) -> tuple[Any, Any]:
@@ -89,8 +101,19 @@ class SklearnSurrogate(RegressionSurrogate):
     Parameters
     ----------
     estimator : sklearn estimator
-        A scikit-learn compatible regressor instance (e.g. ``SVR()``).
-        The estimator is cloned once per objective on the first ``fit`` call.
+        A scikit-learn compatible regressor instance (e.g. ``SVR()``). It is
+        a template and is never fitted: the first ``fit`` clones it once per
+        objective, and each later ``fit`` deep-copies the working models from
+        the last fit per objective.
+
+    Notes
+    -----
+    On a bound component, a fit seeds each working estimator from the
+    component's position stream when the template's ``random_state`` is
+    ``None``: one draw per working model per fit, in objective order. An
+    explicit ``random_state`` is kept unchanged and draws nothing, and an
+    estimator without that parameter draws nothing. An unbound fit draws
+    nothing.
 
     Raises
     ------
@@ -133,11 +156,23 @@ class SklearnSurrogate(RegressionSurrogate):
         n_obj = arr.shape[1]
 
         if self._models is None or n_obj != self.n_obj:
-            self.n_obj = n_obj
-            self._models = [clone(self.estimator) for _ in range(n_obj)]
+            working = [clone(self.estimator) for _ in range(n_obj)]
+        else:
+            working = [copy.deepcopy(model) for model in self._models]
 
-        for i, model in enumerate(self._models):
+        seeded = (
+            _random_state_is_unset(self.estimator) and _binding_of(self) is not None
+        )
+        if seeded:
+            from saealib.execution.random_streams import _external_seed
+
+        for i, model in enumerate(working):
+            if seeded:
+                model.set_params(random_state=_external_seed(self.rng))
             model.fit(train_x, arr[:, i])
+
+        self._models = working
+        self.n_obj = n_obj
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         """
@@ -359,7 +394,18 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
     ----------
     estimator : sklearn estimator
         A scikit-learn compatible classifier with ``predict_proba`` support
-        (e.g. ``SVC(probability=True)`` or ``RandomForestClassifier()``).
+        (e.g. ``SVC(probability=True)`` or ``RandomForestClassifier()``). It is
+        a template and is never fitted: the first ``fit`` clones it into a
+        working model, and each later ``fit`` deep-copies the working model
+        from the last fit.
+
+    Notes
+    -----
+    On a bound component, a fit seeds the working estimator from the
+    component's position stream when the template's ``random_state`` is
+    ``None``. An explicit ``random_state`` is kept unchanged and draws
+    nothing, and an estimator without that parameter draws nothing. An
+    unbound fit draws nothing.
 
     Raises
     ------
@@ -397,8 +443,16 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
 
         labels = np.asarray(train_y, dtype=float).ravel()
         if self._model is None:
-            self._model = clone(self.estimator)
-        self._model.fit(train_x, labels)
+            working = clone(self.estimator)
+        else:
+            working = copy.deepcopy(self._model)
+
+        if _random_state_is_unset(self.estimator) and _binding_of(self) is not None:
+            from saealib.execution.random_streams import _external_seed
+
+            working.set_params(random_state=_external_seed(self.rng))
+        working.fit(train_x, labels)
+        self._model = working
 
     def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
         """

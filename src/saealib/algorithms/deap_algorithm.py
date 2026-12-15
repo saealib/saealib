@@ -167,6 +167,13 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
     An instance that has never run is inserted as it is.  If the
     construction-time copy was unavailable, the first insertion still runs and
     a re-insertion is rejected at the commit point.
+
+    Notes
+    -----
+    Tested with DEAP 1.4.x. The adapter supports unconstrained single-objective
+    continuous vectors only, and process-global RNG patching is not safe for
+    concurrent use. There is no population-size contract: the strategy's
+    generated count does not have to match the running population.
     """
 
     def __init__(
@@ -329,6 +336,20 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
     ``ask`` generates, repairs, and returns one batch of the wrapped
     strategy's individuals in generation order; ``tell`` sets the fitness of
     those individuals and adopts the told offspring as the working population.
+
+    Tested with DEAP 1.4.x. The component keeps a private working copy of the
+    passed strategy and copies it before ``ask`` and ``tell`` mutate it;
+    reinsertion drops the working copy, so the next use starts from the
+    strategy passed to the component. On binding, every generation draws one
+    seed from the component's position stream and restores the global Python
+    and NumPy random states after the call.
+
+    A strategy that cannot be deep-copied is refused at construction, at
+    preparation and as a replacement. Injected population rows are refused at
+    acceptance, and portable checkpointing is refused at construction and
+    replacement. The adapter requires unconstrained single-objective
+    continuous vectors; process-global RNG patching is not safe for concurrent
+    use, and there is no population-size contract.
     """
 
     _allows_concurrent_asks = False

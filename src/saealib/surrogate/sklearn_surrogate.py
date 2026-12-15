@@ -108,6 +108,17 @@ class SklearnSurrogate(RegressionSurrogate):
 
     Notes
     -----
+    Tested with scikit-learn 1.7 and 1.8, and XGBoost 3.2 and LightGBM 4.6
+    through the scikit-learn wrapper. The template estimator is never fitted:
+    each fit builds new working models and assigns them only after every model
+    has fitted. When the surrogate is bound to a run, an unset
+    ``random_state`` is seeded from the component's position stream; an
+    explicit ``random_state`` is kept. A fit raises when the estimator cannot
+    be cloned or copied. A
+    component spec refuses an estimator whose parameters contain a value
+    without a plain rebuild descriptor, such as a ``RandomState`` instance or
+    a callable.
+
     On a bound component, a fit seeds each working estimator from the
     component's position stream when the template's ``random_state`` is
     ``None``: one draw per working model per fit, in objective order. An

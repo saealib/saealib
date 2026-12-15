@@ -123,6 +123,7 @@ for _name, _description in (
     (HUMAN, "The value came from a human assessment."),
     (SIMULATOR, "The value came from a simulator."),
     (IMPUTED, "The value was imputed because no usable observation was available."),
+    ("unknown", "The objective source is unknown or was not recorded."),
 ):
     OBSERVATION_SOURCES.register(
         _name, VocabularyDescriptor(name=_name, description=_description)

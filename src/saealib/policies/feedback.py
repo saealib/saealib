@@ -48,7 +48,10 @@ from saealib.core.contracts.observations import (
 from saealib.core.state import POPULATIONS_MAIN
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import EvaluationResult
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.population.population import (
+    OBJECTIVE_SOURCE_COLUMN,
+    UNKNOWN_SOURCE_CODE,
+)
 from saealib.registry import register
 
 if TYPE_CHECKING:
@@ -320,7 +323,12 @@ def _metadata_numbers(
         )
 
 
-OBJECTIVE_SOURCE_CODES = {TRUE: 0, SURROGATE: 1, IMPUTED: 2}
+OBJECTIVE_SOURCE_CODES = {
+    TRUE: 0,
+    SURROGATE: 1,
+    IMPUTED: 2,
+    "unknown": UNKNOWN_SOURCE_CODE,
+}
 
 
 def _set_objective_source(
@@ -383,7 +391,7 @@ def _feedback_batch_from_result(
         constraint_count=g.shape[1],
         quantities={CV: (0,)} if cv is not None else {},
     )
-    source_names = {0: TRUE, 1: SURROGATE, 2: IMPUTED}
+    source_names = {code: name for name, code in OBJECTIVE_SOURCE_CODES.items()}
     parts: list[ObservationBatch] = []
     part_positions: list[np.ndarray] = []
     for code, source in source_names.items():
@@ -725,15 +733,24 @@ def _materialize_feedback(
         ]
         source_names = all_source[selected]
         objective_source = source_names[objective]
-        selected_source[selected_positions[objective]] = np.where(
+        fallback_code = OBJECTIVE_SOURCE_CODES.get(fallback_policy.source, 2)
+        selected_codes = np.full(len(objective_source), fallback_code, dtype=np.uint8)
+        selected_codes = np.where(
             objective_source == TRUE,
             OBJECTIVE_SOURCE_CODES[TRUE],
-            np.where(
-                objective_source == SURROGATE,
-                OBJECTIVE_SOURCE_CODES[SURROGATE],
-                OBJECTIVE_SOURCE_CODES.get(fallback_policy.source, 2),
-            ),
-        ).astype(np.uint8)
+            selected_codes,
+        )
+        selected_codes = np.where(
+            objective_source == SURROGATE,
+            OBJECTIVE_SOURCE_CODES[SURROGATE],
+            selected_codes,
+        )
+        selected_codes = np.where(
+            objective_source == "unknown",
+            OBJECTIVE_SOURCE_CODES["unknown"],
+            selected_codes,
+        )
+        selected_source[selected_positions[objective]] = selected_codes
         evaluated[selected_positions[objective]] = objective_source == TRUE
         if g is not None:
             constraint = usable & (selected_kind == CONSTRAINT)
@@ -1198,9 +1215,9 @@ class ComparatorWorstFallback(FeedbackBuilder):
         f[missing] = fallback
         source = np.array(result.source, copy=True)
         source[missing] = np.uint8(
-            {TRUE: 0, SURROGATE: 1, self.inner.fallback_policy.source: 2}.get(
-                self.inner.fallback_policy.source, 2
-            )
+            OBJECTIVE_SOURCE_CODES["unknown"]
+            if self.inner.fallback_policy.source == "unknown"
+            else 2
         )
         return FeedbackResult(
             result.candidate_ids,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -54,15 +55,24 @@ def _archive(problem: Problem, rows: dict[str, np.ndarray]) -> Archive:
     return archive
 
 
-def _observation(problem: Problem, collection, *, fe: int = 7, gen: int = 3):
+def _observation(
+    problem: Problem,
+    population: Any,
+    *,
+    archive: Any = None,
+    pareto_archive: Any = None,
+    gen: int = 3,
+    fe: int = 7,
+    decision_count: int = 1,
+):
     return OptimizationState(
         step=1,
         gen=gen,
         fe=fe,
-        decision_count=1,
-        population=collection,
-        archive=collection,
-        pareto_archive=collection,
+        decision_count=decision_count,
+        population=population,
+        archive=population if archive is None else archive,
+        pareto_archive=(population if pareto_archive is None else pareto_archive),
         problem=problem,
         direction=problem.direction,
         n_obj=problem.n_obj,

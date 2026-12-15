@@ -83,30 +83,31 @@ class _EventTranslator:
         self._trial: Any = None
         self._generation = 0
         self._candidates: Population | None = None
-        self._variation_depth = 0
 
     def set_trial(self, trial: Any) -> None:
         """Record the trial whose role calls the builders translate."""
         self._trial = trial
         self._generation = trial.progress.gen
         self._candidates = None
-        self._variation_depth = 0
 
     def clear_trial(self) -> None:
         """Forget the closed or rolled-back trial."""
         self._trial = None
         self._candidates = None
-        self._variation_depth = 0
 
-    def track_variation(self, phase: str) -> bool:
-        """Count one variation call; report whether an after call is outermost."""
-        if phase == "before":
-            self._variation_depth += 1
-            return True
-        depth = self._variation_depth
-        if depth:
-            self._variation_depth = depth - 1
-        return depth <= 1
+    def observe_role_call(self, event: Any) -> None:
+        """Update translator state for one role call before translation."""
+        if event.role != "algorithm" or event.method != "ask":
+            return
+        if event._role_nested:
+            return
+        if event.phase == "before":
+            self._candidates = None
+            self._generation += 1
+        else:
+            self._candidates = (
+                event.output if isinstance(event.output, Population) else None
+            )
 
     def _context(self, observation: OptimizationState) -> _RoleEventContext:
         trial = self._trial
@@ -139,25 +140,15 @@ class _EventTranslator:
         except KeyError:
             return None
 
-    def ask_before(
-        self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
-    ) -> None:
-        """Clear the candidate slot and advance the generation counter."""
-        del observation, inputs, output, position, receiver
-        self._candidates = None
-        self._generation += 1
-
     def ask_after(
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         """Remember and publish the candidates the algorithm returned."""
-        del inputs, position, receiver
-        self._candidates = output if isinstance(output, Population) else None
-        if self._candidates is None or "x" not in output.schema:
+        del inputs, output, position, receiver
+        candidates = self._candidates
+        if candidates is None or "x" not in candidates.schema:
             return None
-        if not self._runtime._has_handlers(PostAskEvent):
-            return None
-        x = np.asarray(output.get_array("x")[: len(output)])
+        x = np.asarray(candidates.get_array("x")[: len(candidates)])
         return PostAskEvent(
             ctx=self._context(observation),
             candidates=borrow_array(x),
@@ -169,8 +160,6 @@ class _EventTranslator:
         output: Any,
         event_type: Any,
     ) -> Any:
-        if not self._runtime._has_handlers(event_type):
-            return None
         if not isinstance(output, np.ndarray):
             return None
         values = np.asarray(output)
@@ -199,8 +188,6 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, position, receiver
-        if not self._runtime._has_handlers(InitialEvaluationStartEvent):
-            return None
         if not isinstance(output, Population) or "x" not in output.schema:
             return None
         x = np.asarray(output.get_array("x")[: len(output)])
@@ -212,14 +199,11 @@ class _EventTranslator:
     def rank_population_before(
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
-        del output, receiver
+        del inputs, output, receiver
         trial = self._trial
         if trial is None or trial.step != 0:
             return None
         if position != self._root_comparator_position():
-            return None
-        del inputs
-        if not self._runtime._has_handlers(InitialEvaluationEndEvent):
             return None
         context = self._context(observation)
         return InitialEvaluationEndEvent(ctx=context, archive=context.archive)
@@ -228,8 +212,6 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position
-        if not self._runtime._has_handlers(PostSurrogateFitEvent):
-            return None
         return PostSurrogateFitEvent(
             ctx=self._context(observation),
             surrogate=getattr(receiver, "surrogate", None),
@@ -239,8 +221,6 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position, receiver
-        if not self._runtime._has_handlers(SurrogateStartEvent):
-            return None
         return SurrogateStartEvent(
             ctx=self._context(observation),
             offspring=self._candidates,
@@ -249,20 +229,30 @@ class _EventTranslator:
     def surrogate_manager_predict_after(
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
-        del inputs, output, position, receiver
-        if not self._runtime._has_handlers(SurrogateEndEvent):
-            return None
-        return SurrogateEndEvent(
-            ctx=self._context(observation),
-            offspring=self._candidates,
-        )
+        del output, position
+        events: list[Any] = []
+        if bool(inputs.get("refit", True)) and self._runtime._has_handlers(
+            PostSurrogateFitEvent
+        ):
+            events.append(
+                PostSurrogateFitEvent(
+                    ctx=self._context(observation),
+                    surrogate=getattr(receiver, "surrogate", None),
+                )
+            )
+        if self._runtime._has_handlers(SurrogateEndEvent):
+            events.append(
+                SurrogateEndEvent(
+                    ctx=self._context(observation),
+                    offspring=self._candidates,
+                )
+            )
+        return tuple(events)
 
     def acquisition_evaluate_before(
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, position, receiver
-        if not self._runtime._has_handlers(AcquisitionStartEvent):
-            return None
         return AcquisitionStartEvent(
             ctx=self._context(observation),
             offspring=self._candidates,
@@ -272,8 +262,6 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, position, receiver
-        if not self._runtime._has_handlers(AcquisitionEndEvent):
-            return None
         return AcquisitionEndEvent(
             ctx=self._context(observation),
             offspring=self._candidates,
@@ -304,26 +292,55 @@ def _delegate(name: str) -> Any:
     return build
 
 
-_TRANSLATIONS: dict[tuple[str, str, str], Any] = {
-    ("initialization", "initial_candidates", "after"): _delegate(
-        "initial_candidates_after"
+_TRANSLATIONS: dict[tuple[str, str, str], tuple[Any, tuple[type, ...]]] = {
+    ("initialization", "initial_candidates", "after"): (
+        _delegate("initial_candidates_after"),
+        (InitialEvaluationStartEvent,),
     ),
-    ("comparator", "rank_population", "before"): _delegate("rank_population_before"),
-    ("surrogate_manager", "fit", "after"): _delegate("surrogate_manager_fit_after"),
-    ("surrogate_manager", "predict", "before"): _delegate(
-        "surrogate_manager_predict_before"
+    ("comparator", "rank_population", "before"): (
+        _delegate("rank_population_before"),
+        (InitialEvaluationEndEvent,),
     ),
-    ("surrogate_manager", "predict", "after"): _delegate(
-        "surrogate_manager_predict_after"
+    ("surrogate_manager", "fit", "after"): (
+        _delegate("surrogate_manager_fit_after"),
+        (PostSurrogateFitEvent,),
     ),
-    ("acquisition", "evaluate", "before"): _delegate("acquisition_evaluate_before"),
-    ("acquisition", "evaluate", "after"): _delegate("acquisition_evaluate_after"),
-    ("algorithm", "ask", "before"): _delegate("ask_before"),
-    ("algorithm", "ask", "after"): _delegate("ask_after"),
-    ("crossover", "crossover_batch", "after"): _delegate("crossover_after"),
-    ("crossover", "crossover", "after"): _delegate("crossover_after"),
-    ("mutation", "mutate_batch", "after"): _delegate("mutation_after"),
-    ("mutation", "mutate", "after"): _delegate("mutation_after"),
+    ("surrogate_manager", "predict", "before"): (
+        _delegate("surrogate_manager_predict_before"),
+        (SurrogateStartEvent,),
+    ),
+    ("surrogate_manager", "predict", "after"): (
+        _delegate("surrogate_manager_predict_after"),
+        (PostSurrogateFitEvent, SurrogateEndEvent),
+    ),
+    ("acquisition", "evaluate", "before"): (
+        _delegate("acquisition_evaluate_before"),
+        (AcquisitionStartEvent,),
+    ),
+    ("acquisition", "evaluate", "after"): (
+        _delegate("acquisition_evaluate_after"),
+        (AcquisitionEndEvent,),
+    ),
+    ("algorithm", "ask", "after"): (
+        _delegate("ask_after"),
+        (PostAskEvent,),
+    ),
+    ("crossover", "crossover_batch", "after"): (
+        _delegate("crossover_after"),
+        (PostCrossoverEvent,),
+    ),
+    ("crossover", "crossover", "after"): (
+        _delegate("crossover_after"),
+        (PostCrossoverEvent,),
+    ),
+    ("mutation", "mutate_batch", "after"): (
+        _delegate("mutation_after"),
+        (PostMutationEvent,),
+    ),
+    ("mutation", "mutate", "after"): (
+        _delegate("mutation_after"),
+        (PostMutationEvent,),
+    ),
 }
 
 
@@ -332,6 +349,6 @@ def _translation_roles() -> tuple[str, ...]:
     return tuple(dict.fromkeys(role for role, _, _ in _TRANSLATIONS))
 
 
-def _translation_builder(role: str, method: str, phase: str) -> Any:
-    """Return the permanent translation builder of one role call, or None."""
+def _translation_entry(role: str, method: str, phase: str) -> Any:
+    """Return the permanent translation builder and event types, or None."""
     return _TRANSLATIONS.get((role, method, phase))

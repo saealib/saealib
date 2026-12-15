@@ -3,20 +3,21 @@
 The runtime owns a plain :class:`~saealib.execution.history.History` and calls
 the record functions here once a publication is committed and once a commit
 point's own evaluations are committed.  The functions fill the same channels
-and columns as the classic recorders, with charges read from the ledger
-arrival.
+and columns as the standard history recorders, with charges read from the
+ledger arrival.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 
 from saealib.execution.evaluator import request_origin_kind
 from saealib.execution.history import (
     History,
+    _decision_blocks,
     _empty_surrogate_accuracy_blocks,
     _evaluation_status_code,
     _front_blocks,
@@ -25,7 +26,6 @@ from saealib.execution.history import (
     _restore_evaluation_keys,
     _restore_surrogate_accuracy_keys,
 )
-from saealib.space import DenseNumericView
 
 
 def record_publication(
@@ -120,72 +120,20 @@ def _record_decision(history: History, observation: Any, entry: Any) -> None:
     ):
         return
     candidates = entry.candidates
-    size = len(candidates)
-    n_obj = int(observation.problem.n_obj)
-    candidate_ids = np.array(candidates.get_array("id"), copy=True).reshape((size, 1))
-    selected = np.zeros((size, 1), dtype=bool)
-    candidate_rows = {
-        int(candidate_id): row
-        for row, candidate_id in enumerate(candidates.get_array("id"))
-    }
-    for request in entry.plan.requests:
-        for candidate_id in request.candidate_ids:
-            row = candidate_rows.get(int(candidate_id))
-            if row is not None:
-                selected[row, 0] = True
-    acquisition_scores = np.full((size, 1), np.nan, dtype=np.float64)
-    scores = entry.scores
-    if scores is not None:
-        try:
-            score_values = np.array(scores, dtype=np.float64, copy=True)
-        except (TypeError, ValueError):
-            score_values = None
-        if score_values is not None and score_values.shape == (size,):
-            acquisition_scores[:, 0] = score_values
-    prediction_mean = np.full((size, n_obj), np.nan, dtype=np.float64)
-    prediction_std = np.full((size, n_obj), np.nan, dtype=np.float64)
-    if entry.predictions is not None:
-        objective_channel = entry.predictions.channels.get("objective")
-        if objective_channel is not None:
-            try:
-                mean_values = np.array(
-                    objective_channel.value, dtype=np.float64, copy=True
-                )
-            except (TypeError, ValueError):
-                mean_values = None
-            if mean_values is not None and mean_values.shape == (size, n_obj):
-                prediction_mean = mean_values
-            if objective_channel.std is not None:
-                try:
-                    std_values = np.array(
-                        objective_channel.std, dtype=np.float64, copy=True
-                    )
-                except (TypeError, ValueError):
-                    std_values = None
-                if std_values is not None and std_values.shape == (size, n_obj):
-                    prediction_std = std_values
-    blocks: dict[str, np.ndarray] = {
-        "candidate_ids": candidate_ids,
-        "selected": selected,
-        "acquisition_scores": acquisition_scores,
-        "prediction_mean": prediction_mean,
-        "prediction_std": prediction_std,
-    }
-    dense_view = cast(
-        DenseNumericView | None,
-        observation.problem.space.services.get("DenseNumericView"),
+    blocks = _decision_blocks(
+        observation.problem,
+        candidates,
+        entry.plan,
+        entry.scores,
+        entry.predictions,
     )
-    if dense_view is not None:
-        blocks["candidates"] = np.array(
-            candidates.get_array("x"), dtype=np.float64, copy=True
-        )
     history.append_block(
         "decision_candidates",
         blocks,
         decision_count=int(observation.decision_count),
         gen=int(entry.decision_gen),
         fe=int(entry.decision_fe),
-        size=size,
+        size=len(candidates),
     )
 
 

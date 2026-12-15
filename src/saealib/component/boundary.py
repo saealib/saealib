@@ -122,6 +122,7 @@ class RoleCallEvent:
     output: Any
     component: Component
     nested: bool = False
+    _role_nested: bool = False
 
 
 @dataclass
@@ -392,6 +393,22 @@ def _invoke(
     return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
 
 
+def _role_nesting(
+    outer: _RoleFrame | None, role: str, method: str
+) -> tuple[bool, bool]:
+    nested = False
+    role_nested = False
+    frame = outer
+    while frame is not None and frame._open:
+        if frame.role == role:
+            role_nested = True
+            if frame.method == method:
+                nested = True
+                break
+        frame = frame.parent
+    return nested, role_nested
+
+
 def _invoke_with_hooks(
     hooks: _RoleHooks,
     contract: _Contract,
@@ -402,12 +419,7 @@ def _invoke_with_hooks(
 ) -> Any:
     position = binding.position
     outer = _ACTIVE_ROLE.get()
-    nested = (
-        outer is not None
-        and outer.component is not None
-        and outer.role == contract.role
-        and outer.method == contract.method
-    )
+    nested, role_nested = _role_nesting(outer, contract.role, contract.method)
     subscriptions = hooks._subscriptions.get(contract.role)
     handlers: tuple[Callable[..., None], ...] = ()
     if subscriptions:
@@ -479,6 +491,7 @@ def _invoke_with_hooks(
                     None,
                     component,
                     nested,
+                    role_nested,
                 ),
             )
         if invocation is not None:
@@ -506,6 +519,7 @@ def _invoke_with_hooks(
                     _event_output(result),
                     component,
                     nested,
+                    role_nested,
                 ),
             )
     except BaseException:

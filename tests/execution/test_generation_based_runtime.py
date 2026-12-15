@@ -590,7 +590,7 @@ def test_inner_predict_and_acquisition_receive_inner_progress_and_population() -
     assert acquisition.calls == [(1, 8, 0, 1, 5), (1, 8, 0, 2, 5)]
 
 
-def test_proposal_predictions_children_and_explicit_predicted_feedback() -> None:
+def test_proposal_predictions_none_children_and_explicit_predicted_feedback() -> None:
     problem = _problem()
     strategy = _gb(problem)
     with _runtime(
@@ -623,8 +623,7 @@ def test_proposal_predictions_children_and_explicit_predicted_feedback() -> None
             limit=None,
             comparator=run.root.comparator,
         )
-        objective = proposal.predictions.channels["objective"]
-        assert objective.value.shape == (len(proposal.candidates), problem.n_obj)
+        assert proposal.predictions is None
         assert proposal.generations == 3
     with _runtime(
         problem,
@@ -632,9 +631,10 @@ def test_proposal_predictions_children_and_explicit_predicted_feedback() -> None
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=47,
-    ) as accepted:
-        assert accepted.step() is StepStatus.ADVANCED
-        assert accepted.step() is StepStatus.ADVANCED
+    ) as refused:
+        assert refused.step() is StepStatus.ADVANCED
+        with pytest.raises(ValidationError, match="objective channel"):
+            refused.step()
 
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
@@ -750,7 +750,7 @@ def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) 
             assert all(source == _SURROGATE for source in _sources(obs.population))
 
 
-def test_partial_failure_surrogate_feedback_and_no_feedback_and_empty_plan() -> None:
+def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
     class _RecordingFallback(ComparatorWorstFallback):
         def __init__(self) -> None:
             super().__init__(MixedFeedback())
@@ -803,12 +803,13 @@ def test_partial_failure_surrogate_feedback_and_no_feedback_and_empty_plan() -> 
         assert (run.gen, len(run.observation.archive)) == (3, 11)
         assert all(source == _TRUE for source in _sources(run.observation.archive))
     assert len(feedback.calls) == 1
-    sources, values, _fallback = feedback.calls[0]
+    sources, values, fallback = feedback.calls[0]
     assert sources.tolist().count(_TRUE) == 3
-    assert sources.tolist().count(_SURROGATE) == 2
-    assert _IMPUTED not in sources.tolist()
-    for row in np.flatnonzero(sources == _SURROGATE):
+    assert sources.tolist().count(_IMPUTED) == 2
+    assert _SURROGATE not in sources.tolist()
+    for row in np.flatnonzero(sources == _IMPUTED):
         assert np.isfinite(values[row]).all()
+        np.testing.assert_allclose(values[row], fallback)
     algorithm = _ga(problem, cls=_RecordingGA)
     manager = _manager(recording=True)
     with _runtime(

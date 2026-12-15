@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from test_individual_based_runtime import _ib, _problem
 from test_individual_based_runtime import _runtime as _driven_runtime
+from test_observation_result import _observation
 
 from saealib import Problem
 from saealib.core.contracts.representation import RepresentationSpec
@@ -16,9 +17,8 @@ from saealib.exceptions import ValidationError
 from saealib.execution.driven_history import record_commit_point, record_publication
 from saealib.execution.driving import Progress, StepStatus
 from saealib.execution.evaluator import EvaluationStatus
-from saealib.execution.history import History
+from saealib.execution.history import History, record_decision
 from saealib.execution.ledger import EvaluationPlan, _Arrival
-from saealib.execution.observation import OptimizationState
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -56,34 +56,6 @@ def _collection(
     collection = Archive(attrs, 1) if archive else Population(attrs, 1)
     collection._extend_internal(rows, preserve_ids=True)
     return collection
-
-
-def _observation(
-    problem: Problem,
-    *,
-    population: Any,
-    archive: Any | None = None,
-    pareto_archive: Any | None = None,
-    step: int = 1,
-    gen: int = 2,
-    fe: int = 4,
-    decision_count: int = 1,
-) -> OptimizationState:
-    return OptimizationState(
-        step=step,
-        gen=gen,
-        fe=fe,
-        decision_count=decision_count,
-        population=population,
-        archive=population if archive is None else archive,
-        pareto_archive=population if pareto_archive is None else pareto_archive,
-        problem=problem,
-        direction=problem.direction,
-        n_obj=problem.n_obj,
-        entropy=0,
-        seed=0,
-        data={},
-    )
 
 
 def _rows(
@@ -441,6 +413,80 @@ def test_decision_row_uses_nan_scores_and_predictions_when_absent() -> None:
     )
     assert np.all(np.isnan(history.blocks("decision_candidates", "prediction_mean")[0]))
     assert np.all(np.isnan(history.blocks("decision_candidates", "prediction_std")[0]))
+
+
+@pytest.mark.parametrize("non_dense", [False, True])
+def test_standard_and_driven_recorders_build_equal_decision_blocks(
+    non_dense: bool,
+) -> None:
+    problem = _non_dense_problem() if non_dense else _problem()
+    candidates = _collection(
+        problem,
+        _rows(
+            [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+            [[1.0], [2.0], [3.0]],
+            ids=[10, 11, 12],
+        ),
+    )
+    prediction = SurrogatePrediction(
+        {
+            "objective": PredictionChannel(
+                np.array([[1.5], [3.5], [5.5]]),
+                std=np.array([[0.05], [0.25], [0.35]]),
+            )
+        }
+    )
+    scores = np.array([0.25, np.nan, 0.75])
+    selected = [10, 12]
+    standard_history = History(["decision_candidates"])
+    standard_state = SimpleNamespace(
+        problem=problem,
+        history=standard_history,
+        decision_count=2,
+        offspring=candidates,
+        evaluation_plan=EvaluationPlan.of(selected),
+        acquisition_result=SimpleNamespace(scores=scores),
+        scores=None,
+        predictions=prediction,
+        gen=4,
+        fe=7,
+    )
+    record_decision(standard_state)
+    driven = History(["decision_candidates"])
+    entry = _entry(
+        candidates,
+        selected,
+        scores=scores,
+        predictions=prediction,
+        decision_count=2,
+        decision_gen=4,
+        decision_fe=7,
+    )
+    observation = _observation(
+        problem, population=candidates, gen=4, fe=11, decision_count=2
+    )
+    record_publication(driven, observation, advances=True, decision=entry)
+    for column in (
+        "candidate_ids",
+        "selected",
+        "acquisition_scores",
+        "prediction_mean",
+        "prediction_std",
+    ):
+        expected = standard_history.blocks("decision_candidates", column)[0]
+        actual = driven.blocks("decision_candidates", column)[0]
+        np.testing.assert_array_equal(actual, expected)
+        assert actual.dtype == expected.dtype
+    if non_dense:
+        with pytest.raises(ValidationError):
+            standard_history.blocks("decision_candidates", "candidates")
+        with pytest.raises(ValidationError):
+            driven.blocks("decision_candidates", "candidates")
+    else:
+        np.testing.assert_array_equal(
+            driven.blocks("decision_candidates", "candidates")[0],
+            standard_history.blocks("decision_candidates", "candidates")[0],
+        )
 
 
 def test_non_advancing_publication_records_only_arrival_channels() -> None:

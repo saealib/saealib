@@ -18,6 +18,7 @@ from test_individual_based_runtime import _ib, _permutation_problem
 from test_individual_based_runtime import _problem as _ib_problem
 from test_individual_based_runtime import _runtime as _ib_runtime
 from test_initializer_comparator_runtime import _permutation, _run
+from test_steady_state_runtime import _MeanCrossover, _ShiftMutation
 from test_wrapper_runtime import WrapperStrategy
 
 from saealib.callback import (
@@ -42,7 +43,12 @@ from saealib.execution.events import register_role_event, unregister_role_event
 from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
-from saealib.surrogate import LocalSurrogateManager, RBFSurrogate
+from saealib.surrogate import (
+    CompositeSurrogateManager,
+    GlobalSurrogateManager,
+    LocalSurrogateManager,
+    RBFSurrogate,
+)
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen
 
@@ -374,6 +380,179 @@ def test_local_manager_translates_one_fit_event_per_step() -> None:
         assert fit.surrogate is manager.surrogate
         assert fit.train_x is None
         assert fit.train_f is None
+
+
+def test_local_manager_fit_event_fires_after_the_surrogate_is_fitted() -> None:
+    problem = _ib_problem()
+    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
+    predictions: list[Any] = []
+    fit_calls: list[list[str]] = []
+
+    def check_fitted(event: PostSurrogateFitEvent) -> None:
+        assert event.surrogate is not None
+        predictions.append(event.surrogate.predict(np.zeros((1, 2))))
+
+    with _ib_runtime(problem, _ib(problem, manager=manager), trace=True) as runtime:
+        runtime.hooks.subscribe(
+            lambda event: fit_calls.append(sorted(event.inputs))
+            if event.method == "fit"
+            else None,
+            role="surrogate_manager",
+        )
+        runtime.callbacks.register(PostSurrogateFitEvent, check_fitted)
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(predictions) == 1
+        assert fit_calls == []
+        traced_fits = [
+            record
+            for record in runtime.hooks.trace or ()
+            if record.role == "surrogate_manager" and record.method == "fit"
+        ]
+        assert traced_fits == []
+
+
+def test_composite_manager_emits_one_fit_event() -> None:
+    problem = _ib_problem()
+    manager = CompositeSurrogateManager(
+        {
+            "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "aux": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        }
+    )._for_driver()
+    events: list[Any] = []
+    with _ib_runtime(problem, _ib(problem, manager=manager)) as runtime:
+        for event_type in (
+            SurrogateStartEvent,
+            PostSurrogateFitEvent,
+            SurrogateEndEvent,
+            AcquisitionStartEvent,
+            AcquisitionEndEvent,
+        ):
+            runtime.callbacks.register(event_type, events.append)
+        assert runtime.step() is StepStatus.ADVANCED
+        assert events == []
+        assert runtime.step() is StepStatus.ADVANCED
+        assert [type(event) for event in events] == [
+            SurrogateStartEvent,
+            PostSurrogateFitEvent,
+            SurrogateEndEvent,
+            AcquisitionStartEvent,
+            AcquisitionEndEvent,
+        ]
+
+
+@pytest.mark.parametrize("phase", ["before", "after"])
+def test_custom_ask_builder_keeps_generation_and_candidates(phase: str) -> None:
+    problem = _ib_problem()
+    events: list[Any] = []
+
+    def build(*args: Any) -> None:
+        del args
+        return None
+
+    register_role_event("algorithm", "ask", phase, build)
+    try:
+        with _ib_runtime(problem, _ib(problem)) as runtime:
+            for event_type in (
+                PostCrossoverEvent,
+                SurrogateStartEvent,
+                AcquisitionStartEvent,
+            ):
+                runtime.callbacks.register(event_type, events.append)
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.ADVANCED
+    finally:
+        unregister_role_event("algorithm", "ask", phase)
+    assert [type(event) for event in events] == [
+        PostCrossoverEvent,
+        SurrogateStartEvent,
+        AcquisitionStartEvent,
+    ]
+    for event in events:
+        assert event.ctx.gen == 1
+    for event in events[1:]:
+        assert event.offspring is not None
+        assert len(event.offspring) == len(event.ctx.population)
+
+
+def test_caught_crossover_failure_emits_variation_events() -> None:
+    class _Failing(Crossover):
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            del parents_batch, bounds, rng
+            raise RuntimeError("crossover failed")
+
+        def crossover(self, parent, bounds=None, rng=None):
+            del parent, bounds, rng
+            raise RuntimeError("crossover failed")
+
+    class _Fallback(Crossover):
+        def __init__(self, first: Crossover, second: Crossover) -> None:
+            self.first = first
+            self.second = second
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            try:
+                return self.first.crossover_batch(parents_batch, bounds, rng)
+            except RuntimeError:
+                return self.second.crossover_batch(parents_batch, bounds, rng)
+
+        def crossover(self, parent, bounds=None, rng=None):
+            del bounds, rng
+            return parent.copy()
+
+    problem = _direct_problem()
+    strategy = _driven_strategy(
+        problem,
+        n_offspring=2,
+        crossover=_Fallback(_Failing(), _MeanCrossover()),
+        mutation=_ShiftMutation(),
+    )
+    runtime = _driven_runtime(problem, ScriptedEvaluator(), strategy)
+    events: list[Any] = []
+    for event_type in (PostCrossoverEvent, PostMutationEvent):
+        runtime.callbacks.register(event_type, events.append)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+    assert [type(event) for event in events] == [
+        PostCrossoverEvent,
+        PostMutationEvent,
+    ]
+
+
+def test_crossover_invoking_mutation_emits_both_mutation_events() -> None:
+    class _CrossoverCallingMutation(Crossover):
+        def __init__(self, helper: Mutation) -> None:
+            self.helper = helper
+
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            self.helper.mutate_batch(
+                parents_batch.reshape(-1, parents_batch.shape[-1]), bounds, rng
+            )
+            return parents_batch
+
+        def crossover(self, parent, bounds=None, rng=None):
+            del bounds, rng
+            return parent.copy()
+
+    problem = _direct_problem()
+    strategy = _driven_strategy(
+        problem,
+        n_offspring=2,
+        crossover=_CrossoverCallingMutation(_ShiftMutation()),
+        mutation=_ShiftMutation(),
+    )
+    runtime = _driven_runtime(problem, ScriptedEvaluator(), strategy)
+    events: list[Any] = []
+    for event_type in (PostCrossoverEvent, PostMutationEvent):
+        runtime.callbacks.register(event_type, events.append)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+    kinds = [type(event) for event in events]
+    assert kinds.count(PostCrossoverEvent) == 1
+    assert kinds.count(PostMutationEvent) == 2
 
 
 def _variation_runtime(*, n_offspring: int = 3, sequential: bool = False) -> _Runtime:

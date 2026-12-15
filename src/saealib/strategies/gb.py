@@ -274,16 +274,37 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                 _require_role(acquisition, "acquisition", owner=_OWNER), problem
             )
         )
-        self.evaluation_planner: Any = (
-            EvaluateAll()._for_driver()
-            if evaluation_planner is None
-            else _require_role(evaluation_planner, "evaluation_planner", owner=_OWNER)
-        )
-        self.feedback_builder: Any = (
-            TrueOnlyFeedback()
-            if feedback_builder is None
-            else _require_role(feedback_builder, "feedback", owner=_OWNER)
-        )
+        provenance: list[tuple[str, str, str]] = []
+        if evaluation_planner is None:
+            evaluation_planner = EvaluateAll()._for_driver()
+            provenance.append(
+                (
+                    "evaluation_planner",
+                    "framework default",
+                    "EvaluateAll is the default evaluation planner for "
+                    "GenerationBasedStrategy.",
+                )
+            )
+        else:
+            evaluation_planner = _require_role(
+                evaluation_planner, "evaluation_planner", owner=_OWNER
+            )
+        if feedback_builder is None:
+            feedback_builder = TrueOnlyFeedback()
+            provenance.append(
+                (
+                    "feedback_builder",
+                    "framework default",
+                    "TrueOnlyFeedback is the default feedback builder for "
+                    "GenerationBasedStrategy.",
+                )
+            )
+        else:
+            feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
+        self.evaluation_planner: Any = evaluation_planner
+        self.feedback_builder: Any = feedback_builder
+        if provenance:
+            self._default_component_provenance = tuple(provenance)
         if self.surrogate_manager is not None:
             (
                 self.feature_encoder,

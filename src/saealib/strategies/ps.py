@@ -184,23 +184,40 @@ class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
     ) -> None:
         self.n_candidates = _validate_positive_int(n_candidates, "n_candidates")
         self.n_select = _validate_positive_int(n_select, "n_select")
+        provenance: list[tuple[str, str, str]] = []
+        if evaluation_planner is None:
+            evaluation_planner = _StrategyTopKPlanner(
+                min(self.n_select, self.n_candidates), sanitize_nonfinite=True
+            )
+            provenance.append(
+                (
+                    "evaluation_planner",
+                    "framework default",
+                    "TopKEvaluation is the default evaluation planner for "
+                    "PreSelectionStrategy.",
+                )
+            )
+        if feedback_builder is None:
+            feedback_builder = TrueOnlyFeedback()
+            provenance.append(
+                (
+                    "feedback_builder",
+                    "framework default",
+                    "TrueOnlyFeedback is the default feedback builder for "
+                    "PreSelectionStrategy.",
+                )
+            )
         super().__init__(
             problem=problem,
             algorithm=algorithm,
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,
-            evaluation_planner=(
-                _StrategyTopKPlanner(
-                    min(self.n_select, self.n_candidates), sanitize_nonfinite=True
-                )
-                if evaluation_planner is None
-                else evaluation_planner
-            ),
-            feedback_builder=(
-                TrueOnlyFeedback() if feedback_builder is None else feedback_builder
-            ),
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
             feature_encoder=feature_encoder,
         )
+        if provenance:
+            self._default_component_provenance = tuple(provenance)
 
     @updates("n_candidates", "n_select")
     def _change_counts(self, n_candidates: int, n_select: int) -> None:

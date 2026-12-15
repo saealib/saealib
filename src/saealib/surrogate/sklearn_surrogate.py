@@ -2,12 +2,80 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 
+from saealib.component.config import _ExternalRebuild
 from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
+
+
+def _shallow_params(value: Any) -> Mapping[str, Any] | None:
+    """Return the shallow parameters of a configurable object, or ``None``."""
+    get_params = getattr(value, "get_params", None)
+    if not callable(get_params):
+        return None
+    try:
+        params = get_params(deep=False)
+    except Exception:
+        return None
+    return params if isinstance(params, Mapping) else None
+
+
+def _external_parts(value: Any) -> tuple[Any, Any]:
+    """Return the comparison and rebuild values of one estimator parameter."""
+    params = _shallow_params(value)
+    if params is not None:
+        return _describe_estimator(value, params)
+    value_type = type(value)
+    if value_type is dict:
+        comparison = {}
+        rebuild = {}
+        for key, item in dict.items(value):
+            comparison_key, rebuild_key = _external_parts(key)
+            comparison_item, rebuild_item = _external_parts(item)
+            comparison[comparison_key] = comparison_item
+            rebuild[rebuild_key] = rebuild_item
+        return comparison, rebuild
+    if value_type is list:
+        pairs = [_external_parts(item) for item in value]
+        return [pair[0] for pair in pairs], [pair[1] for pair in pairs]
+    if value_type is tuple:
+        pairs = [_external_parts(item) for item in value]
+        return (
+            tuple(pair[0] for pair in pairs),
+            tuple(pair[1] for pair in pairs),
+        )
+    return value, value
+
+
+def _describe_estimator(
+    value: Any, params: Mapping[str, Any]
+) -> tuple[dict[str, Any], _ExternalRebuild]:
+    """Return the comparison and rebuild descriptor of one estimator."""
+    identity = f"{type(value).__module__}.{type(value).__qualname__}"
+    comparison_params: dict[str, Any] = {}
+    rebuild_params: dict[str, Any] = {}
+    for name, param in params.items():
+        comparison, rebuild = _external_parts(param)
+        comparison_params[name] = comparison
+        rebuild_params[name] = rebuild
+    return (
+        {"type": identity, "params": comparison_params},
+        _ExternalRebuild(identity, rebuild_params),
+    )
+
+
+def _external_configuration_of(name: str, value: Any) -> tuple[Any, Any] | None:
+    """Return the comparison and rebuild pair of an estimator argument."""
+    if name != "estimator":
+        return None
+    params = _shallow_params(value)
+    if params is None:
+        return None
+    return _describe_estimator(value, params)
 
 
 class SklearnSurrogate(RegressionSurrogate):
@@ -41,6 +109,10 @@ class SklearnSurrogate(RegressionSurrogate):
         self.estimator = estimator
         self._models: list | None = None
         self.n_obj: int | None = None
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        return _external_configuration_of(name, value)
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """
@@ -305,6 +377,10 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
             ) from e
         self.estimator = estimator
         self._model: Any = None
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        return _external_configuration_of(name, value)
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """

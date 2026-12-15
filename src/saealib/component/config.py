@@ -37,11 +37,18 @@ value is left out of the digest and listed in `Configuration.unverified` in
 canonical position, parameter, and traversal order, so a caller can report that
 the fingerprint cannot verify it.
 
+A component class may define a private class method
+``_external_configuration(name, value)`` that returns ``None`` or a comparison
+value and an optional rebuild descriptor.  The comparison enters the encoding
+while its opaque parts stay in `unverified`; the descriptor rebuilds the object.
+
 `Configuration.to_spec` writes tagged plain data: every value is a mapping with
 one tag, so an ordinary dictionary can never be read as a marker, and a child is a
-nested component spec.  A spec cannot express a child that two arguments share, a
-placed component that no argument reaches, or a component whose construction was
-not recorded, so the export refuses such a configuration instead of losing it.
+nested component spec.  An external value is written as ``{"external":
+descriptor}`` when its rebuild value is writable, and is refused otherwise.  A
+spec cannot express a child that two arguments share, a placed component that no
+argument reaches, or a component whose construction was not recorded, so the
+export refuses such a configuration instead of losing it.
 """
 
 from __future__ import annotations
@@ -85,6 +92,7 @@ __all__ = [
 
 _CONSTRUCTION_KEY: Final = "__saealib_construction__"
 _REQUIRED_IMPORTABLE_ATTRIBUTE: Final = "_required_importable_parameters"
+_EXTERNAL_CONFIGURATION: Final = "_external_configuration"
 _NOT_CAPTURED: Final = "configuration_not_captured"
 _CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
 _CLASS_MODULE: Final = type.__dict__["__module__"]
@@ -104,6 +112,7 @@ _VALUE_TAGS: Final = frozenset(
         "component",
         "dict",
         "enum",
+        "external",
         "float",
         "int",
         "list",
@@ -170,6 +179,18 @@ def _required_importable_parameters(cls: type) -> tuple[str, ...]:
             return value
         return ()
     return ()
+
+
+def _external_configuration_hook(cls: type) -> Any:
+    """Return the external configuration class method of a class, if declared."""
+    for declared_in in _mro_of(cls):
+        value = _namespace_entry(_class_namespace(declared_in), _EXTERNAL_CONFIGURATION)
+        if value is _MISSING:
+            continue
+        if type(value) is classmethod:
+            return value.__get__(None, cls)
+        return None
+    return None
 
 
 def _instance_dictionary(instance: Any) -> dict[str, Any] | None:
@@ -713,6 +734,14 @@ class UnrecordedValue:
     type_name: str
 
 
+@dataclass(frozen=True)
+class _ExternalRebuild:
+    """Plain descriptor for rebuilding an external value from its type and params."""
+
+    type: str
+    params: dict[str, Any]
+
+
 class _Value:
     """One recorded value in the canonical form a configuration keeps.
 
@@ -921,6 +950,62 @@ def _opaque_value(value: Any) -> _Value:
     return _Value("opaque", payload, _frame(b"opaque"))
 
 
+def _canonical_external(
+    descriptor: _ExternalRebuild, places: Mapping[int, Any], active: set[int]
+) -> _Value:
+    """Return the canonical value of one external rebuild descriptor."""
+    if type(descriptor.type) is not str or type(descriptor.params) is not dict:
+        raise ValidationError(
+            "An external rebuild descriptor holds a type name and parameter mapping"
+        )
+    params = _canonical_value(descriptor.params, places, active)
+    payload = (descriptor.type, params)
+    encoded = _frame(
+        b"external",
+        descriptor.type.encode("utf-8", "surrogatepass"),
+        params.encoded,
+    )
+    return _Value("external", payload, encoded)
+
+
+def _external_value(
+    component_type: type,
+    position: Position,
+    parameter: str,
+    value: Any,
+    configured: Any,
+    places: Mapping[int, Any],
+) -> _Value:
+    """Return the canonical value of an external value whose hook answered."""
+    label = (
+        f"{_type_name(component_type)} at {_position_label(position)} "
+        f"argument {parameter!r}"
+    )
+    if type(configured) is not tuple or len(configured) != 2:
+        raise ValidationError(f"{label} must return a comparison and a rebuild value")
+    comparison, rebuild = configured
+    comparison_value = _canonical_value(comparison, places, set())
+    if rebuild is None:
+        rebuild_value = None
+    elif type(rebuild) is _ExternalRebuild:
+        try:
+            rebuild_value = _canonical_external(rebuild, {}, set())
+        except ValidationError as error:
+            raise ValidationError(
+                f"{label} has an invalid rebuild descriptor: {error}"
+            ) from error
+    else:
+        raise ValidationError(f"{label} must return a rebuild descriptor or None")
+    type_name = _type_name(type(value))
+    payload = (type_name, rebuild_value, comparison_value, value)
+    encoded = _frame(
+        b"external",
+        type_name.encode("utf-8", "surrogatepass"),
+        comparison_value.encoded,
+    )
+    return _Value("external_argument", payload, encoded)
+
+
 def _reference_value(position: Position) -> _Value:
     """Return the canonical value of a placed component."""
     text = str(position).encode("utf-8", "surrogatepass")
@@ -951,6 +1036,8 @@ def _canonical_value(value: Any, places: Mapping[int, Any], active: set[int]) ->
         return _canonical_sequence(value, places, active)
     if value_type is dict:
         return _canonical_mapping(value, places, active)
+    if value_type is _ExternalRebuild:
+        return _canonical_external(value, places, active)
     if value_type is np.ndarray:
         return _canonical_array(value)
     if _mro_has(value_type, np.generic):
@@ -1116,15 +1203,29 @@ def _plain_value(value: _Value, *, detached: bool = True) -> Any:
         return payload[1]
     if tag == "reference":
         return ComponentReference(position=payload)
-    type_name, original = payload
-    if original is _MISSING:
-        return UnrecordedValue(type_name=type_name)
-    if not detached:
-        return original
-    try:
-        return copy.deepcopy(original)
-    except Exception:
-        return original
+    if tag == "external":
+        raise ValidationError(
+            "An external rebuild descriptor is not a plain construction argument"
+        )
+    if tag == "external_argument":
+        type_name, _, _, original = payload
+        if not detached:
+            return original
+        try:
+            return copy.deepcopy(original)
+        except Exception:
+            return original
+    if tag == "opaque":
+        type_name, original = payload
+        if original is _MISSING:
+            return UnrecordedValue(type_name=type_name)
+        if not detached:
+            return original
+        try:
+            return copy.deepcopy(original)
+        except Exception:
+            return original
+    raise ValidationError(f"A canonical value of tag {tag!r} has no plain value")
 
 
 def _collect_unverified(
@@ -1138,6 +1239,12 @@ def _collect_unverified(
                 position=position, parameter=parameter, type_name=value.payload[0]
             )
         )
+        return
+    if tag == "external_argument":
+        _collect_unverified(value.payload[2], position, parameter, found)
+        return
+    if tag == "external":
+        _collect_unverified(value.payload[1], position, parameter, found)
         return
     if tag == "list" or tag == "tuple":
         for item in value.payload:
@@ -1294,6 +1401,7 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
         values: list[tuple[str, _Value]] = []
         uncopied: list[str] = []
         unrecorded: list[str] = []
+        hook = _external_configuration_hook(type(component))
         for argument in record.arguments:
             if not argument.recorded:
                 type_name = argument.type_name
@@ -1305,9 +1413,19 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
                 )
                 unrecorded.append(argument.name)
                 continue
-            values.append(
-                (argument.name, _canonical_value(argument.value, places, set()))
-            )
+            configured = None if hook is None else hook(argument.name, argument.value)
+            if configured is None:
+                canonical = _canonical_value(argument.value, places, set())
+            else:
+                canonical = _external_value(
+                    type(component),
+                    position,
+                    argument.name,
+                    argument.value,
+                    configured,
+                    places,
+                )
+            values.append((argument.name, canonical))
             if not argument.copied:
                 uncopied.append(argument.name)
         entries.append(
@@ -1430,17 +1548,19 @@ class Configuration:
         dict
             A spec ``{"type": "module.QualName", "params": {name: value}}`` of
             the root position.  A child is ``{"component": spec}``, an opaque
-            value is ``{"opaque": type name}``, and every other value is one
-            tagged mapping such as ``{"int": 1}`` or ``{"dict": [[key, value]]}``.
+            value is ``{"opaque": type name}``, an external value is
+            ``{"external": descriptor}``, and every other value is one tagged
+            mapping such as ``{"int": 1}`` or ``{"dict": [[key, value]]}``.
 
         Raises
         ------
         ValidationError
             If the configuration has no root entry, a component has no
             construction record, a position refers back to itself, two arguments
-            refer to the same child, or a placed component is not reachable from
-            an argument.  A spec cannot express those, because rebuilding would
-            restore a default, create the child twice, or drop it.
+            refer to the same child, a placed component is not reachable from
+            an argument, or an external value has no writable rebuild value.  A
+            spec cannot express those, because rebuilding would restore a
+            default, create the child twice, drop it, or lose the external value.
         """
         root = Position.root()
         if root not in self._by_position:
@@ -1513,8 +1633,39 @@ class Configuration:
         nested = active | {position}
         parameters: dict[str, Any] = {}
         for name, value in entry._values:
-            parameters[name] = self._spec_value(value, referenced, nested)
+            if value.tag == "external_argument":
+                parameters[name] = self._external_spec(
+                    value, referenced, nested, entry.position, name
+                )
+            else:
+                parameters[name] = self._spec_value(value, referenced, nested)
         return {"type": entry.class_name, "params": parameters}
+
+    def _external_spec(
+        self,
+        value: _Value,
+        referenced: dict[Position, int],
+        active: frozenset[Position],
+        position: Position,
+        parameter: str,
+    ) -> Any:
+        """Return one external value as tagged plain data."""
+        type_name, rebuild_value, _, _ = value.payload
+        if rebuild_value is None:
+            raise ValidationError(
+                f"The configuration cannot save {parameter!r} of the component "
+                f"at {_position_label(position)}: the external value of type "
+                f"{type_name} has no rebuild value"
+            )
+        found: list[UnverifiedValue] = []
+        _collect_unverified(rebuild_value, position, parameter, found)
+        if found:
+            raise ValidationError(
+                f"The configuration cannot save {parameter!r} of the component "
+                f"at {_position_label(position)}: the external value of type "
+                f"{type_name} contains {found[0].type_name}, which cannot be written"
+            )
+        return self._spec_value(rebuild_value, referenced, active)
 
     def _spec_value(
         self,
@@ -1580,6 +1731,14 @@ class Configuration:
             return {"enum": {"name": member.name, "type": identity}}
         if tag == "symbol":
             return {"symbol": payload[0]}
+        if tag == "external":
+            type_name, params = payload
+            return {
+                "external": {
+                    "type": type_name,
+                    "params": self._spec_value(params, referenced, active),
+                }
+            }
         return {"opaque": payload[0]}
 
 
@@ -1654,6 +1813,29 @@ def _rebuild_scalar(payload: Any) -> Any:
     return array[0]
 
 
+def _build_external(payload: Any) -> Any:
+    """Rebuild one external object from its tagged type and parameters."""
+    if type(payload) is not dict or frozenset(payload) != {"type", "params"}:
+        raise ValidationError("An external spec holds a type and its parameters")
+    identity = payload["type"]
+    if type(identity) is not str:
+        raise ValidationError("An external spec names its type with a dotted path")
+    params = _build_value(payload["params"])
+    if type(params) is not dict or any(
+        type(key) is not str for key in dict.keys(params)
+    ):
+        raise ValidationError(
+            "An external spec holds its parameters in a string-keyed mapping"
+        )
+    cls = _import_symbol(identity)
+    if not _mro_has(type(cls), type):
+        raise ValidationError(f"{identity!r} does not name a class")
+    try:
+        return cls(**params)
+    except TypeError as error:
+        raise ValidationError(f"Cannot rebuild {identity!r}: {error}") from error
+
+
 def _build_marker(tag: str, payload: Any) -> Any:
     """Rebuild one tagged value of a spec."""
     if tag == "none":
@@ -1716,6 +1898,8 @@ def _build_marker(tag: str, payload: Any) -> Any:
         return _import_symbol(payload)
     if tag == "component":
         return _build_component(payload)
+    if tag == "external":
+        return _build_external(payload)
     if type(payload) is not str:
         raise ValidationError("An opaque spec holds the name of its type")
     raise ValidationError(
@@ -1813,6 +1997,6 @@ def build_from_spec(spec: Any) -> Component:
     ValidationError
         If the spec is not a component spec, the type is not a component, a
         class cannot be imported, the parameters do not fit the class, or a value
-        is opaque.
+        is opaque or cannot be rebuilt.
     """
     return _build_component(spec)

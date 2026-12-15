@@ -79,12 +79,6 @@ def _ind_init(row: np.ndarray, fitness_class: type) -> _DeapIndividual:
     return individual
 
 
-def _repair(problem: Problem, x: np.ndarray) -> np.ndarray:
-    for i in range(len(x)):
-        x[i] = problem.handler.repair(x[i], problem.constraints, problem.lb, problem.ub)
-    return problem.repair(x)
-
-
 def _prepared_individuals(
     problem: Problem, individuals: list[_DeapIndividual]
 ) -> np.ndarray:
@@ -100,7 +94,9 @@ def _prepared_individuals(
         raise ConfigurationError(
             f"The DEAP strategy generated shape {x.shape}; expected (n, {problem.dim})"
         )
-    x = _repair(problem, x)
+    for i in range(len(x)):
+        x[i] = problem.handler.repair(x[i], problem.constraints, problem.lb, problem.ub)
+    x = problem.repair(x)
     for individual, row in zip(individuals, x, strict=True):
         individual[:] = row
     return x
@@ -333,6 +329,8 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
     strategy's individuals in generation order; ``tell`` sets the fitness of
     those individuals and adopts the told offspring as the working population.
     """
+
+    _allows_concurrent_asks = False
 
     def __init__(self, *, strategy: Any, allow_partial_tell: bool) -> None:
         self.strategy = strategy

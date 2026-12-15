@@ -14,17 +14,20 @@ from deap import base, cma, tools
 from test_deap_global_random_bridge import _numpy_global_state_equals
 from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
 from test_driver import ScriptedEvaluator
+from test_generation_based_runtime import _gb
 from test_genome_ga_pso_runtime import _ContractFeedback, _slice_feedback
 from test_individual_based_runtime import (
     _X,
     _drive,
     _fixed,
+    _ga,
     _ids,
     _problem,
     _runtime,
     _same,
 )
 from test_pre_selection_runtime import _ps
+from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
@@ -32,20 +35,24 @@ from saealib import (
     RandomInitializer,
     SequentialSelection,
     SerialEvaluator,
+    SteadyStateStrategy,
     Termination,
     TruncationSelection,
     max_gen,
 )
 from saealib import Optimizer as PublicOptimizer
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
+from saealib.algorithms.deap_algorithm import _DeapComponent
 from saealib.component.roles import roles_of
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.commit import SetParameter
+from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import StepStatus
 from saealib.execution.initializer import (
     RandomInitializer as DrivenRandom,
 )
 from saealib.operators import DeapCrossover, DeapMutation
+from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.strategies.direct import _direct_component
 
@@ -466,6 +473,10 @@ def test_driven_ask_repairs_candidates_and_told_individuals(
             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
             r"The DEAP strategy generated shape \(2, 3\); expected \(n, 2\)",
         ),
+        (
+            [[1.0, 2.0], [3.0]],
+            "The DEAP strategy generated invalid individuals",
+        ),
     ],
 )
 def test_driven_ask_refuses_empty_and_wrong_shape_generation(
@@ -487,6 +498,91 @@ def test_driven_ask_refuses_empty_and_wrong_shape_generation(
         with pytest.raises(ConfigurationError, match=message):
             run.step()
         assert (run.ledger.charged, run.observation.gen) == (4, 0)
+
+
+def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None:
+    problem = _problem()
+    with pytest.raises(ConfigurationError, match="single pending ask"):
+        SteadyStateStrategy()._for_driver(
+            algorithm=DeapGenerateUpdateAlgorithm(
+                cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
+            )._for_driver(problem=problem)
+        )
+    first = _ga(problem)
+    strategy = SteadyStateStrategy()._for_driver(algorithm=first)
+    evaluator = ScriptedEvaluator()
+    with _runtime(
+        problem,
+        strategy,
+        evaluator,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(3),
+        seed=7,
+    ) as run:
+        assert _settle(run) is StepStatus.ADVANCED
+        replacement = DeapGenerateUpdateAlgorithm(
+            cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
+        )._for_driver(problem=problem)
+        charged = run.ledger.charged
+        submitted = len(evaluator.submitted)
+        run.request(ReplaceComponent(run.tree.position_of(first), replacement))
+        with pytest.raises(ConfigurationError, match="single pending ask"):
+            run.step()
+        assert (run.ledger.charged, len(evaluator.submitted)) == (charged, submitted)
+
+
+def test_driven_deap_ask_checks_the_problem_when_called_directly() -> None:
+    multi_objective = Problem(
+        func=lambda x: np.asarray([float(np.sum(x)), float(np.sum(x))]),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    constraints = _problem(constrained=True)
+    for problem in (constraints, multi_objective):
+        component = _DeapComponent(
+            strategy=cma.Strategy([0.3, 0.3], 1.0, lambda_=4),
+            allow_partial_tell=False,
+        )
+        population = Population(
+            [
+                PopulationAttribute("x", float, (problem.dim,), default=np.nan),
+                PopulationAttribute("deap_idx", np.int64, (), default=-1),
+            ],
+            init_capacity=4,
+        )
+        with (
+            _standalone(component, problem, seed=5),
+            pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"),
+        ):
+            component.ask(population, None, n_offspring=4, comparator=None)
+
+
+def test_generation_based_deap_run_completes() -> None:
+    problem = _problem()
+    strategy = DeapGenerateUpdateAlgorithm(
+        cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
+    )._for_driver(problem=problem)
+    with _runtime(
+        problem,
+        _gb(problem, gen_ctrl=2, algorithm=strategy),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        seed=23,
+    ) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        observation = run.observation
+        assert (observation.gen, run.decision_count) == (3, 1)
+        assert len(observation.population) == 4
+        np.testing.assert_array_equal(
+            observation.population.get_array("deap_idx"), np.arange(4, dtype=np.int64)
+        )
+        np.testing.assert_allclose(
+            observation.archive.get_array("f")[:, 0],
+            [float(problem.func(row)[0]) for row in observation.archive.get_array("x")],
+        )
 
 
 def test_column_roles_subclass_and_problem_checks() -> None:

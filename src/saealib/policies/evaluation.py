@@ -252,52 +252,19 @@ def _validate_non_negative_int(value: Any, name: str = "k") -> int:
     return count
 
 
-def _validate_replicates(value: Any) -> int:
-    """Return ``value`` as a positive replicate count."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-        raise ValidationError("replicates must be a positive integer")
+def _validate_int_min(value: Any, minimum: int, message: str) -> int:
+    """Return ``value`` as an integer of at least ``minimum``."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValidationError(message)
     count = int(value)
-    if count < 1:
-        raise ValidationError("replicates must be a positive integer")
+    if count < minimum:
+        raise ValidationError(message)
     return count
-
-
-def _validate_fidelity(value: Any) -> int:
-    """Return ``value`` as a non-negative fidelity level."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-        raise ValidationError("fidelity must be a non-negative integer")
-    level = int(value)
-    if level < 0:
-        raise ValidationError("fidelity must be a non-negative integer")
-    return level
-
-
-def _validate_next_fidelity(value: Any, fidelity: int) -> int:
-    """Return ``value`` as a fidelity level above ``fidelity``."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
-        raise ValidationError("next_fidelity must exceed fidelity")
-    level = int(value)
-    if level <= fidelity:
-        raise ValidationError("next_fidelity must exceed fidelity")
-    return level
-
-
-def _validate_promotion_count(value: Any) -> int | None:
-    """Return ``value`` as a positive promotion count or ``None``."""
-    if value is None:
-        return None
-    if (
-        isinstance(value, (bool, np.bool_))
-        or not isinstance(value, (int, np.integer))
-        or int(value) < 1
-    ):
-        raise ValidationError("promotion_count must be positive")
-    return int(value)
 
 
 def _validate_promotion_fraction(value: Any) -> float:
     """Return ``value`` as a finite promotion fraction in ``(0, 1]``."""
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValidationError("promotion_fraction must be in (0, 1]")
     fraction = float(value)
     if not np.isfinite(fraction) or not 0.0 < fraction <= 1.0:
@@ -309,11 +276,15 @@ class _RepeatedEvaluationComponent(_EvaluationPlannerComponent):
     """Request every candidate with an explicit replicate count on a driven run."""
 
     def __init__(self, replicates: int = 2) -> None:
-        self.replicates = _validate_replicates(replicates)
+        self.replicates = _validate_int_min(
+            replicates, 1, "replicates must be a positive integer"
+        )
 
     @updates("replicates")
     def _change_replicates(self, replicates: int) -> None:
-        self.replicates = _validate_replicates(replicates)
+        self.replicates = _validate_int_min(
+            replicates, 1, "replicates must be a positive integer"
+        )
 
     def plan(
         self,
@@ -329,7 +300,9 @@ class _FidelityEvaluationComponent(_EvaluationPlannerComponent):
     """Attach an explicit fidelity level to every candidate on a driven run."""
 
     def __init__(self, fidelity: int = 0) -> None:
-        self.fidelity = _validate_fidelity(fidelity)
+        self.fidelity = _validate_int_min(
+            fidelity, 0, "fidelity must be a non-negative integer"
+        )
 
     def plan(
         self,
@@ -356,9 +329,19 @@ class _FidelityPromotionComponent(_FidelityEvaluationComponent):
         self.next_fidelity = (
             None
             if next_fidelity is None
-            else _validate_next_fidelity(next_fidelity, self.fidelity)
+            else _validate_int_min(
+                next_fidelity,
+                self.fidelity + 1,
+                "next_fidelity must exceed fidelity",
+            )
         )
-        self.promotion_count = _validate_promotion_count(promotion_count)
+        self.promotion_count = (
+            None
+            if promotion_count is None
+            else _validate_int_min(
+                promotion_count, 1, "promotion_count must be positive"
+            )
+        )
         self.promotion_fraction = _validate_promotion_fraction(promotion_fraction)
 
     def plan(

@@ -13,6 +13,7 @@ from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
 from test_direct_runtime import FixedRows, ReversedDelivery
 from test_driver import ScriptedEvaluator
+from test_generation_based_runtime import _gb
 from test_genome_ga_pso_runtime import _ClampHandler
 from test_individual_based_runtime import (
     _SURROGATE,
@@ -30,6 +31,7 @@ from test_individual_based_runtime import (
     _same,
     _sources,
 )
+from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
@@ -38,6 +40,7 @@ from saealib import (
     RandomInitializer,
     SequentialSelection,
     SerialEvaluator,
+    SteadyStateStrategy,
     Termination,
     TruncationSelection,
     max_gen,
@@ -250,6 +253,52 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
         assert all(source == _TRUE for source in _sources(obs.population))
         assert all(source == _TRUE for source in _sources(obs.archive))
         assert all(source == _TRUE for source in _sources(obs.pareto_archive))
+
+
+def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> None:
+    problem = _problem()
+    with pytest.raises(ConfigurationError, match="single pending ask"):
+        SteadyStateStrategy()._for_driver(algorithm=_pymoo(problem))
+    first = _ga(problem)
+    strategy = SteadyStateStrategy()._for_driver(algorithm=first)
+    evaluator = ScriptedEvaluator()
+    with _runtime(
+        problem,
+        strategy,
+        evaluator,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(3),
+        seed=7,
+    ) as run:
+        assert _settle(run) is StepStatus.ADVANCED
+        replacement = _pymoo(problem)
+        charged = run.ledger.charged
+        submitted = len(evaluator.submitted)
+        run.request(ReplaceComponent(run.tree.position_of(first), replacement))
+        with pytest.raises(ConfigurationError, match="single pending ask"):
+            run.step()
+        assert (run.ledger.charged, len(evaluator.submitted)) == (charged, submitted)
+
+
+def test_generation_based_pymoo_run_completes() -> None:
+    problem = _problem()
+    engine = PymooGA(pop_size=4)
+    strategy = _pymoo(problem, engine)
+    with _runtime(
+        problem,
+        _gb(problem, gen_ctrl=2, algorithm=strategy),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        seed=23,
+    ) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        observation = run.observation
+        assert (observation.gen, run.decision_count) == (3, 1)
+        assert len(observation.population) == 4
+        _assert_mirrored(observation.population, engine)
+        assert set(_sources(observation.population)) <= {_TRUE, _SURROGATE}
+        _assert_rows(problem, observation.archive)
+        assert all(source == _TRUE for source in _sources(observation.archive))
 
 
 def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:

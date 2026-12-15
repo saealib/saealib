@@ -385,6 +385,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             plan=plan,
             predictions=prediction,
             generations=1,
+            scores=acquisition_result.scores,
         )
 
     def apply_results(

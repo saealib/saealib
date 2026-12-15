@@ -82,6 +82,9 @@ class Proposal:
         several generations inside one step reports all of them: a strategy
         that runs ``gen_ctrl`` surrogate generations and one true generation
         per step returns ``gen_ctrl + 1``.  Step 0 counts nothing.
+    scores : object
+        Acquisition scores the proposal's candidates were ranked by, or
+        ``None`` when no acquisition scored them.
     """
 
     candidates: Population
@@ -89,6 +92,7 @@ class Proposal:
     predictions: Any = None
     plan_state: Any = None
     generations: int = 1
+    scores: Any = None
 
     def __post_init__(self) -> None:
         value = self.generations

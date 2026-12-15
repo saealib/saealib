@@ -25,7 +25,6 @@ from saealib.space import DenseNumericView
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
-    from saealib.population import Population
 
 
 SUPPORTED_HISTORY_CHANNELS = frozenset(
@@ -1595,16 +1594,87 @@ def snapshot_generation_for_checkpoint(state: OptimizationState) -> Optimization
     return save_state
 
 
-def _truly_evaluated_rows(population: Population) -> np.ndarray:
+def _truly_evaluated_rows(population: Any) -> np.ndarray:
     """Mark the rows whose objectives come from a true evaluation.
 
     A population without an ``objective_source`` column marks every row as
     truly evaluated.
     """
-    if OBJECTIVE_SOURCE_COLUMN not in population.schema:
+    try:
+        codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
+    except KeyError:
         return np.ones(len(population), dtype=bool)
-    codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
     return codes == OBJECTIVE_SOURCE_CODES[TRUE]
+
+
+def _generation_summary(
+    problem: Any,
+    population: Any,
+    archive: Any,
+    pareto_archive: Any,
+) -> dict[str, float | int]:
+    """Return the generation summary columns shared by both recorders."""
+    n_obj = int(problem.n_obj)
+    front_size = len(pareto_archive)
+    summary: dict[str, float | int] = {"front_size": front_size}
+    if n_obj == 1 and len(archive):
+        archive_f = archive.get_array("f")
+        cv = archive.get_array("cv")
+        feasible = np.flatnonzero(_feasible_rows(archive, problem.constraints))
+        pool = feasible if len(feasible) else np.array([int(np.argmin(cv))])
+        best = pool[
+            np.argmax(archive_f[pool] @ np.asarray(problem.direction, dtype=float))
+        ]
+        summary["best_f"] = float(archive_f[best, 0])
+    else:
+        summary["best_f"] = np.nan
+    if front_size:
+        objective_values = pareto_archive.get_array("f")
+        f_min = np.min(objective_values, axis=0)
+        f_max = np.max(objective_values, axis=0)
+        for index in range(n_obj):
+            summary[f"f_min_{index}"] = float(f_min[index])
+            summary[f"f_max_{index}"] = float(f_max[index])
+    else:
+        for index in range(n_obj):
+            summary[f"f_min_{index}"] = np.nan
+            summary[f"f_max_{index}"] = np.nan
+    evaluated = _truly_evaluated_rows(population)
+    if np.any(evaluated):
+        feasible = _feasible_rows(population, problem.constraints, evaluated)
+        summary["feasible_ratio"] = float(
+            np.count_nonzero(feasible) / np.count_nonzero(evaluated)
+        )
+        summary["min_cv"] = float(
+            np.min(np.asarray(population.get_array("cv"), dtype=float)[evaluated])
+        )
+    else:
+        summary["feasible_ratio"] = np.nan
+        summary["min_cv"] = np.nan
+    return summary
+
+
+def _front_blocks(pareto_archive: Any) -> dict[str, np.ndarray]:
+    """Return the front channel blocks for one Pareto archive."""
+    return {"f": np.array(pareto_archive.get_array("f"), dtype=np.float64, copy=True)}
+
+
+def _population_blocks(problem: Any, population: Any) -> dict[str, np.ndarray]:
+    """Return the population channel blocks for one population."""
+    blocks: dict[str, np.ndarray] = {
+        "f": np.array(population.get_array("f"), dtype=np.float64, copy=True)
+    }
+    dense_view = cast(
+        DenseNumericView | None,
+        problem.space.services.get("DenseNumericView"),
+    )
+    if dense_view is not None:
+        blocks["x"] = np.array(
+            population.get_array("x"),
+            dtype=np.float64,
+            copy=True,
+        )
+    return blocks
 
 
 def record_generation(state: OptimizationState) -> None:
@@ -1638,14 +1708,17 @@ def record_generation(state: OptimizationState) -> None:
         return
 
     if summary_enabled:
-        pareto_archive = state.pareto_archive
-        front_size = len(pareto_archive)
-        n_obj = state.problem.n_obj
+        summary = _generation_summary(
+            state.problem,
+            state.population,
+            state.archive,
+            state.pareto_archive,
+        )
         columns: dict[str, float | int] = {
             "gen": state.gen,
             "fe": state.fe,
             "decision_count": state.decision_count,
-            "front_size": front_size,
+            "front_size": summary["front_size"],
         }
         region_ids = getattr(history, "_region_ids", ())
         region_columns = (
@@ -1658,51 +1731,15 @@ def record_generation(state: OptimizationState) -> None:
         )
         history._ensure_scalar_columns("summary", {name: 0 for name in region_columns})
         columns.update(region_columns)
-        if n_obj == 1 and len(state.archive):
-            archive_f = state.archive.get_array("f")
-            cv = state.archive.get_array("cv")
-            feasible = np.flatnonzero(
-                _feasible_rows(state.archive, state.problem.constraints)
-            )
-            pool = feasible if len(feasible) else np.array([int(np.argmin(cv))])
-            best = pool[np.argmax(archive_f[pool] @ state.direction)]
-            columns["best_f"] = float(archive_f[best, 0])
-        else:
-            columns["best_f"] = np.nan
-        if front_size:
-            objective_values = pareto_archive.f
-            f_min = np.min(objective_values, axis=0)
-            f_max = np.max(objective_values, axis=0)
-            for index in range(n_obj):
-                columns[f"f_min_{index}"] = float(f_min[index])
-                columns[f"f_max_{index}"] = float(f_max[index])
-        else:
-            for index in range(n_obj):
-                columns[f"f_min_{index}"] = np.nan
-                columns[f"f_max_{index}"] = np.nan
-
-        population = state.population
-        evaluated = _truly_evaluated_rows(population)
-        if np.any(evaluated):
-            feasible = _feasible_rows(population, state.problem.constraints, evaluated)
-            columns["feasible_ratio"] = float(
-                np.count_nonzero(feasible) / np.count_nonzero(evaluated)
-            )
-            columns["min_cv"] = float(
-                np.min(np.asarray(population.cv, dtype=float)[evaluated])
-            )
-        else:
-            columns["feasible_ratio"] = np.nan
-            columns["min_cv"] = np.nan
-
+        columns.update(
+            {name: value for name, value in summary.items() if name != "front_size"}
+        )
         history.append("summary", **columns)
 
     if front_enabled:
-        pareto_archive = state.pareto_archive
-        snapshot = np.array(pareto_archive.f, dtype=np.float64, copy=True)
         history.append_block(
             "front",
-            {"f": snapshot},
+            _front_blocks(state.pareto_archive),
             gen=state.gen,
             fe=state.fe,
             decision_count=state.decision_count,
@@ -1710,27 +1747,13 @@ def record_generation(state: OptimizationState) -> None:
 
     if population_enabled:
         population = state.population
-        size = len(population)
-        blocks: dict[str, np.ndarray] = {
-            "f": np.array(population.f, dtype=np.float64, copy=True)
-        }
-        dense_view = cast(
-            DenseNumericView | None,
-            state.problem.space.services.get("DenseNumericView"),
-        )
-        if dense_view is not None:
-            blocks["x"] = np.array(
-                dense_view.get_view(population.genomes),
-                dtype=np.float64,
-                copy=True,
-            )
         history.append_block(
             "population",
-            blocks,
+            _population_blocks(state.problem, population),
             gen=state.gen,
             fe=state.fe,
             decision_count=state.decision_count,
-            size=size,
+            size=len(population),
         )
 
 

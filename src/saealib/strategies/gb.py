@@ -10,16 +10,25 @@ never competes with the shared ``feedback_builder`` slot.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
+from saealib.algorithms.base import _require_role
+from saealib.component.parameters import updates
 from saealib.core.contracts.observation import SURROGATE
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.driving import OptimizationStrategy, Proposal
 from saealib.pipeline import ComponentRef, Pipeline, PipelineEntry, Repeat
+from saealib.policies.evaluation import EvaluateAll, _validate_non_negative_int
 from saealib.policies.feedback import (
     MixedFeedback,
     PredictedFeedback,
     TrueOnlyFeedback,
 )
 from saealib.registry import register
+from saealib.space.space import _encode_features
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
@@ -36,10 +45,23 @@ from saealib.stages import (
     TellStage,
 )
 from saealib.strategies.base import TemplateStrategy
+from saealib.strategies.direct import (
+    _offspring_for_feedback,
+    _require_plan,
+    _requires_full_population,
+)
+from saealib.strategies.ib import (
+    _apply_completed_results,
+    _prepare_feature_encoder,
+    _require_feature_encoder,
+    _with_problem_direction,
+)
+from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
+    from saealib.problem import Problem
 
 
 def build_gb_template(gen_ctrl: int) -> Pipeline:
@@ -105,6 +127,30 @@ class GenerationBasedStrategy(TemplateStrategy):
 
     feedback_builder = MixedFeedback()
     true_feedback_builder = TrueOnlyFeedback()
+
+    def _for_driver(
+        self,
+        *,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any = None,
+        acquisition: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> _GenerationBasedStrategyComponent:
+        """Return this strategy's settings as a driven-run strategy component."""
+        _require_own_for_driver(self)
+        return _GenerationBasedStrategyComponent(
+            gen_ctrl=self.gen_ctrl,
+            problem=problem,
+            algorithm=algorithm,
+            surrogate_manager=surrogate_manager,
+            acquisition=acquisition,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+            feature_encoder=feature_encoder,
+        )
 
     def _default_components(self) -> Mapping[str, object]:
         """Slot defaults when the Optimizer leaves them empty.
@@ -187,3 +233,216 @@ class GenerationBasedStrategy(TemplateStrategy):
             Component provider.
         """
         return super().step(ctx, provider)
+
+
+_OWNER = "a driven GenerationBasedStrategy"
+_EMPTY_IDS = np.empty(0, dtype=np.int64)
+
+
+class _GenerationBasedStrategyComponent(OptimizationStrategy):
+    """Generation-based strategy of a driven run with surrogate inner generations."""
+
+    def __init__(
+        self,
+        *,
+        gen_ctrl: int,
+        problem: Problem,
+        algorithm: Any,
+        surrogate_manager: Any = None,
+        acquisition: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+        feature_encoder: Any = None,
+    ) -> None:
+        self.gen_ctrl = _validate_non_negative_int(gen_ctrl, "gen_ctrl")
+        self.algorithm: Any = _require_role(algorithm, "algorithm", owner=_OWNER)
+        self.surrogate_manager: Any = (
+            None
+            if surrogate_manager is None
+            else _require_role(surrogate_manager, "surrogate_manager", owner=_OWNER)
+        )
+        self.acquisition: Any = (
+            None
+            if acquisition is None
+            else _with_problem_direction(
+                _require_role(acquisition, "acquisition", owner=_OWNER), problem
+            )
+        )
+        self.evaluation_planner: Any = (
+            EvaluateAll()._for_driver()
+            if evaluation_planner is None
+            else _require_role(evaluation_planner, "evaluation_planner", owner=_OWNER)
+        )
+        self.feedback_builder: Any = (
+            TrueOnlyFeedback()
+            if feedback_builder is None
+            else _require_role(feedback_builder, "feedback", owner=_OWNER)
+        )
+        if self.surrogate_manager is not None:
+            (
+                self.feature_encoder,
+                self.feature_encoder_source,
+                self.feature_encoder_reason,
+                self.preparation_diagnostics,
+            ) = _prepare_feature_encoder(problem, feature_encoder)
+        else:
+            if feature_encoder is not None:
+                _require_feature_encoder(
+                    feature_encoder, "the strategy feature_encoder"
+                )
+            self.feature_encoder = feature_encoder
+            self.feature_encoder_source = None
+            self.feature_encoder_reason = None
+            self.preparation_diagnostics = ()
+        if self.gen_ctrl > 0:
+            self._require_surrogate_ready()
+
+    def _require_surrogate_ready(self) -> None:
+        if self.surrogate_manager is None:
+            raise ConfigurationError(
+                f"{_OWNER} with gen_ctrl > 0 requires a surrogate_manager"
+            )
+        if self.acquisition is None:
+            raise ConfigurationError(
+                f"{_OWNER} with gen_ctrl > 0 requires an acquisition"
+            )
+
+    @updates("gen_ctrl")
+    def _change_gen_ctrl(self, gen_ctrl: int) -> None:
+        count = _validate_non_negative_int(gen_ctrl, "gen_ctrl")
+        if count > 0:
+            self._require_surrogate_ready()
+        self.gen_ctrl = count
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: int | None,
+        comparator: Any = None,
+    ) -> Proposal:
+        """Run the surrogate-only generations, then propose the true generation."""
+        if comparator is None:
+            raise ConfigurationError(
+                f"{_OWNER} ranks its survivors with the root's comparator, "
+                "and the run holds none"
+            )
+        full = _requires_full_population(self.algorithm)
+        target = len(population) if limit is None else min(len(population), limit)
+        if full and limit is not None and limit < len(population):
+            target = 0
+        if target == 0:
+            return Proposal(candidates=population.empty_like(capacity=0), generations=0)
+
+        if self.gen_ctrl > 0:
+            self._require_surrogate_ready()
+            self.surrogate_manager.fit(
+                archive,
+                population=population,
+                comparator=comparator,
+                feature_encoder=self.feature_encoder,
+                progress=progress,
+            )
+            inner_builder = PredictedFeedback()
+            for offset in range(1, self.gen_ctrl + 1):
+                inner_progress = replace(progress, gen=progress.gen + offset)
+                inner_candidates = self.algorithm.ask(
+                    population,
+                    archive,
+                    n_offspring=len(population),
+                    comparator=comparator,
+                )
+                if not len(inner_candidates):
+                    continue
+                if full and len(inner_candidates) != len(population):
+                    raise ValidationError(
+                        "an algorithm that updates every row of the working "
+                        "population needs one candidate per row, and its proposal "
+                        f"carries {len(inner_candidates)} for {len(population)} rows"
+                    )
+                inner_x = _encode_features(
+                    self.problem.space, inner_candidates.genomes, self.feature_encoder
+                )
+                inner_pred = self.surrogate_manager.predict(
+                    inner_x,
+                    archive,
+                    refit=False,
+                    population=population,
+                    comparator=comparator,
+                    feature_encoder=self.feature_encoder,
+                    progress=inner_progress,
+                )
+                self.acquisition.evaluate(
+                    inner_x, inner_pred, archive, progress=inner_progress
+                )
+                inner_feedback = inner_builder.build(
+                    inner_candidates,
+                    inner_pred,
+                    None,
+                    _EMPTY_IDS,
+                    population=population,
+                    comparator=comparator,
+                )
+                inner_ids = np.asarray(inner_candidates.get_array("id"), dtype=np.int64)
+                inner_offspring = _offspring_for_feedback(
+                    inner_candidates,
+                    inner_ids,
+                    np.arange(len(inner_ids)),
+                    inner_feedback,
+                )
+                self.algorithm.tell(
+                    population, inner_offspring, inner_feedback, comparator=comparator
+                )
+
+        candidates = self.algorithm.ask(
+            population, archive, n_offspring=target, comparator=comparator
+        )
+        if not len(candidates):
+            return Proposal(candidates=candidates, generations=0)
+        if full and len(candidates) != len(population):
+            raise ValidationError(
+                "an algorithm that updates every row of the working population "
+                "needs one candidate per row, and its proposal carries "
+                f"{len(candidates)} for {len(population)} rows"
+            )
+        plan = self.evaluation_planner.plan(candidates, None)
+        _require_plan(
+            plan,
+            limit,
+            ids=np.asarray(candidates.get_array("id"), dtype=np.int64)
+            if full
+            else None,
+        )
+        return Proposal(
+            candidates=candidates,
+            plan=plan,
+            predictions=None,
+            generations=self.gen_ctrl + 1,
+        )
+
+    def apply_results(
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator: Any = None,
+    ) -> None:
+        """Feed the final true-generation delivery back and close the generation."""
+        if (
+            _apply_completed_results(
+                owner=_OWNER,
+                algorithm=self.algorithm,
+                feedback_builder=self.feedback_builder,
+                results=results,
+                population=population,
+                comparator=comparator,
+            )
+            and self.surrogate_manager is not None
+        ):
+            self.surrogate_manager.on_generation_end(
+                progress.gen + self.gen_ctrl + 1, archive
+            )

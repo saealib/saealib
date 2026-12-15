@@ -491,16 +491,23 @@ class _RoleFrame:
     """One role execution of one component.
 
     A frame is the role context of the component it belongs to.  When it also
-    names a role method it lets the boundary recognize a call of the same role
-    method of the same component that is still running.  The frame closes on
+    names a role and method it lets the boundary recognize a call of the same
+    role method of the same component that is still running and mark calls of
+    the same role method of another component as nested.  The frame closes on
     exit, so a context copied while the role ran keeps no live invocation.
     """
 
-    __slots__ = ("_open", "component", "method", "token")
+    __slots__ = ("_open", "component", "method", "role", "token")
 
-    def __init__(self, component: Component, method: str | None = None) -> None:
+    def __init__(
+        self,
+        component: Component,
+        method: str | None = None,
+        role: str | None = None,
+    ) -> None:
         self.component: Component | None = component
         self.method = method
+        self.role = role
         self.token: contextvars.Token[Any] | None = None
         self._open = False
 

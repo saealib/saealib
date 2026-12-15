@@ -110,6 +110,8 @@ class RoleCallEvent:
         value and the items of a returned tuple are read-only views.
     component : Component
         Component whose role method runs.
+    nested : bool
+        Whether another call of the same role and method is still running.
     """
 
     position: Position | None
@@ -119,6 +121,7 @@ class RoleCallEvent:
     inputs: Mapping[str, Any]
     output: Any
     component: Component
+    nested: bool = False
 
 
 @dataclass
@@ -384,7 +387,7 @@ def _invoke(
         return contract.function(component, *args, **kwargs)
     hooks = binding.hooks
     if hooks is None:
-        with _RoleFrame(component, contract.method):
+        with _RoleFrame(component, contract.method, contract.role):
             return contract.function(component, *args, **kwargs)
     return _invoke_with_hooks(hooks, contract, component, binding, args, kwargs)
 
@@ -398,6 +401,13 @@ def _invoke_with_hooks(
     kwargs: dict[str, Any],
 ) -> Any:
     position = binding.position
+    outer = _ACTIVE_ROLE.get()
+    nested = (
+        outer is not None
+        and outer.component is not None
+        and outer.role == contract.role
+        and outer.method == contract.method
+    )
     subscriptions = hooks._subscriptions.get(contract.role)
     handlers: tuple[Callable[..., None], ...] = ()
     if subscriptions:
@@ -468,12 +478,13 @@ def _invoke_with_hooks(
                     inputs,
                     None,
                     component,
+                    nested,
                 ),
             )
         if invocation is not None:
             token = _ACTIVE_INVOCATION.set(invocation)
         try:
-            with _RoleFrame(component, contract.method):
+            with _RoleFrame(component, contract.method, contract.role):
                 result = contract.function(component, *args, **kwargs)
         finally:
             if invocation is not None:
@@ -494,6 +505,7 @@ def _invoke_with_hooks(
                     inputs,
                     _event_output(result),
                     component,
+                    nested,
                 ),
             )
     except BaseException:

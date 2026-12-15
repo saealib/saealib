@@ -582,6 +582,12 @@ def test_a_collection_view_exposes_only_read_members() -> None:
         extracted = view.extract(np.arange(len(view)))
         assert isinstance(extracted, Population)
         extracted.truncate(0)
+        schema = view.schema
+        assert set(columns) <= set(schema)
+        for name, column in columns.items():
+            assert schema[name].dtype == column.dtype
+        with pytest.raises(TypeError):
+            schema["extra"] = None
         captured["view"] = view
         for name in (
             "argsort",
@@ -593,7 +599,6 @@ def test_a_collection_view_exposes_only_read_members() -> None:
             "get_cache",
             "get_knn",
             "individual_class",
-            "schema",
             "space",
         ):
             with pytest.raises(AttributeError):

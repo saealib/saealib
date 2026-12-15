@@ -419,6 +419,11 @@ class _ReadOnlyCollection:
         return _read_only_value(_backing(self).columns)
 
     @property
+    def schema(self) -> Any:
+        """Return a read-only mapping of the collection's column declarations."""
+        return _read_only_value(_backing(self).schema)
+
+    @property
     def direction(self) -> Any:
         """Return a frozen read of the collection's objective directions."""
         return _read_only_value(_backing(self).direction)

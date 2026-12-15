@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import MutableSequence
 from dataclasses import replace
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
+from saealib._external import _external_settings
 from saealib.core.contracts import ComponentContract
 from saealib.exceptions import ValidationError
 from saealib.operators._deap_rng import seeded_global_random
@@ -55,6 +56,12 @@ class DeapMutation(Mutation):
         self.operator = operator
         self.prob = prob
         self.prob_var = None
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "operator":
+            return None
+        return _external_settings(value), None
 
     def contract(self) -> ComponentContract:
         """Return a mutation contract without a bounds service requirement."""

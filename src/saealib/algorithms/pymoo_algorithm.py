@@ -28,6 +28,7 @@ from saealib.core.contracts import (
     FeedbackRequirement,
     ProposalBatch,
     ProposalRelations,
+    RepresentationSpec,
 )
 from saealib.core.state import (
     POPULATIONS_MAIN,
@@ -800,6 +801,7 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     """The pymoo adapter as a driven-run algorithm component."""
 
     _allows_concurrent_asks = False
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(
         self,

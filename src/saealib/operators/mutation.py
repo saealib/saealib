@@ -26,6 +26,7 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
+    RepresentationSpec,
     ServiceRequirement,
     Var,
 )
@@ -308,6 +309,8 @@ class MutationUniform(Mutation):
         when ``None``.
     """
 
+    _representation_requirement = RepresentationSpec(kind="vector")
+
     def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
         """
         Initialize uniform mutation operator.
@@ -470,6 +473,8 @@ class MutationPolynomial(Mutation):
     NSGA-II reference implementation
     (``nsga2-gnuplot-v1.1.6/mutation.c``, function ``real_mutate_ind``).
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float = 1.0, *, eta: float, prob_var: float | None = None):
         """
@@ -640,6 +645,8 @@ class MutationGaussian(Mutation):
     Evolution strategies -- A comprehensive introduction. *Natural
     Computing*, 1, 3-52.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(
         self, prob: float = 1.0, *, sigma: float, prob_var: float | None = None
@@ -882,6 +889,8 @@ class MutationIntegerUniform(_MutationDiscreteUniform):
         when ``None``.
     """
 
+    _representation_requirement = RepresentationSpec(kind="vector")
+
     def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
         """
         Initialize integer uniform mutation operator.
@@ -943,6 +952,8 @@ class MutationCategorical(_MutationDiscreteUniform):
         Per-variable mutation probability. Defaults to ``min(0.5, 1/dim)``
         when ``None``.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
         """

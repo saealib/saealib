@@ -20,6 +20,7 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
+    RepresentationSpec,
     Var,
 )
 
@@ -46,6 +47,7 @@ class DuplicateElimination(Component):
     atol: float = 1e-16
     rtol: float = 0.0
     max_retries: int = 100
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def contract(self) -> ComponentContract:
         """Return the duplicate-filter contract."""

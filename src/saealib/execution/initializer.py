@@ -25,6 +25,7 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
+    RepresentationSpec,
     StateContract,
     Var,
 )
@@ -534,6 +535,8 @@ class LHSInitializer(_BuiltinInitializer):
         The seed for the random number generator.
     """
 
+    _representation_requirement = RepresentationSpec(kind="vector")
+
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
@@ -693,6 +696,8 @@ class RandomInitializer(_BuiltinInitializer):
         The seed for the random number generator.
     """
 
+    _representation_requirement = RepresentationSpec(kind="vector")
+
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None
     ):
@@ -850,6 +855,8 @@ class SobolInitializer(_BuiltinInitializer):
     seed : int | None
         The seed for the random number generator.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(
         self, n_init_archive: int, n_init_population: int, seed: int | None = None

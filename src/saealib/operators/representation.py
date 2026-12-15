@@ -8,7 +8,13 @@ from typing import cast
 
 import numpy as np
 
-from saealib.core.contracts import ComponentContract, Fixed
+from saealib.core.contracts import (
+    ComponentContract,
+    Contained,
+    Fixed,
+    ParameterSpec,
+    RepresentationSpec,
+)
 from saealib.exceptions import ValidationError
 from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
@@ -63,6 +69,8 @@ class OrderCrossover(Crossover):
     returns that shape.  It also accepts a ``PermutationBatch`` containing
     parent rows in consecutive pairs and returns a ``PermutationBatch``.
     """
+
+    _representation_requirement = RepresentationSpec(kind="permutation")
 
     def __init__(self, prob: float = 1.0) -> None:
         self.prob = prob
@@ -119,6 +127,8 @@ class OrderCrossover(Crossover):
 @register()
 class SwapMutation(Mutation):
     """Mutation that swaps two positions in selected permutation rows."""
+
+    _representation_requirement = RepresentationSpec(kind="permutation")
 
     def __init__(self, prob: float = 1.0) -> None:
         self.prob = prob
@@ -180,6 +190,28 @@ class SequenceMutation(Mutation):
         self.alphabet = tuple(alphabet) if alphabet is not None else None
         self.min_length = min_length
         self.max_length = max_length
+        parameters: list[ParameterSpec] = []
+        if self.alphabet is not None:
+            parameters.append(
+                ParameterSpec(
+                    name="alphabet",
+                    value=Contained(values=frozenset(self.alphabet)),
+                )
+            )
+        if self.max_length is not None:
+            parameters.extend(
+                (
+                    ParameterSpec(
+                        name="min_length", value=Fixed(value=self.min_length)
+                    ),
+                    ParameterSpec(
+                        name="max_length", value=Fixed(value=self.max_length)
+                    ),
+                )
+            )
+        self._representation_requirement = RepresentationSpec(
+            kind="sequence", parameters=tuple(parameters)
+        )
 
     def contract(self) -> ComponentContract:
         """Return the contract bound to sequence representation."""

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from contextlib import closing
+from functools import cmp_to_key
 from typing import Any
 
 import numpy as np
 import pytest
 from test_direct_runtime import (
+    FixedRows,
     WatchingParentSelection,
     WatchingSurvivorSelection,
     _ids,
@@ -33,7 +36,7 @@ from saealib.algorithms.base import _AlgorithmComponent, _ColumnDeclarer
 from saealib.algorithms.genome_ga import _GenomeGAComponent
 from saealib.component.parameters import runtime_parameters
 from saealib.core.contracts.observation import SURROGATE, TRUE
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, StepStatus
@@ -118,6 +121,47 @@ class _PlainDE(_AlgorithmComponent, _ColumnDeclarer):
         pool._extend_internal(offspring, preserve_ids=True)
         population.clear()
         population._extend_internal(pool.extract(choice), preserve_ids=True)
+
+
+@runtime_parameters("sigma")
+class _PlainCMAES(_AlgorithmComponent):
+    """Reduced CMA-ES-like search without a covariance matrix."""
+
+    def __init__(self, *, bounds: Any, pop_size: int = 6, sigma: float = 0.5) -> None:
+        self.bounds = bounds
+        self.pop_size = pop_size
+        self.sigma = sigma
+        self.mu = max(1, pop_size // 2)
+        raw = np.log(self.mu + 1.0) - np.log(np.arange(1, self.mu + 1, dtype=float))
+        self.weights = raw / raw.sum()
+        self.mean: np.ndarray | None = None
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        del archive, comparator
+        x = np.asarray(population.get_array("x"), dtype=float)
+        if self.mean is None:
+            self.mean = np.mean(x, axis=0)
+        count = self.pop_size if n_offspring is None else n_offspring
+        noise = self.rng.standard_normal((count, len(self.mean)))
+        lower, upper = self.bounds.bounds
+        candidates_x = np.clip(self.mean + self.sigma * noise, lower, upper)
+        candidates = population.empty_like(capacity=count)
+        candidates.extend({"x": candidates_x})
+        return candidates
+
+    def tell(self, population, offspring, feedback, *, comparator):
+        del feedback
+        x = np.asarray(offspring.get_array("x"), dtype=float)
+        f = np.asarray(offspring.get_array("f"), dtype=float)
+        cv = np.asarray(offspring.get_array("cv"), dtype=float)
+        order = sorted(
+            range(len(offspring)),
+            key=cmp_to_key(lambda i, j: comparator.compare(f[i], cv[i], f[j], cv[j])),
+        )
+        selected = x[order[: self.mu]]
+        self.mean = self.weights @ selected
+        population.clear()
+        population._extend_internal(offspring, preserve_ids=True)
 
 
 class _RecordingTrainingSet(_ArchiveObjectiveSetComponent):
@@ -537,3 +581,114 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
             bad_runtime.close()
     finally:
         runtime.close()
+
+
+def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
+    problem = _problem()
+    bounds = problem.space.services.require("BoundsService")
+    algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
+    strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
+    root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(5))
+    with closing(_Runtime(root, problem, SerialEvaluator(), seed=4)) as runtime:
+        status = runtime.step()
+        assert status is StepStatus.ADVANCED
+        initial = np.asarray(
+            runtime.published.population.get_array("f"), dtype=float
+        ).min()
+        while status is StepStatus.ADVANCED:
+            status = runtime.step()
+        assert status is StepStatus.FINISHED
+        final = np.asarray(
+            runtime.observation.population.get_array("f"), dtype=float
+        ).min()
+        assert final < initial
+
+
+def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
+    problem = _problem()
+    bounds = problem.space.services.require("BoundsService")
+    rows = [
+        [0.2, -0.1],
+        [-0.3, 0.4],
+        [0.1, 0.2],
+        [-0.1, -0.2],
+        [0.0, 0.3],
+        [0.3, 0.0],
+    ]
+    algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.25)
+    unchanged = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.25)
+    changed_evaluator = ScriptedEvaluator()
+    unchanged_evaluator = ScriptedEvaluator()
+    changed = _Runtime(
+        Optimizer(
+            DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm),
+            FixedRows(rows),
+            max_gen(3),
+        ),
+        problem,
+        changed_evaluator,
+        seed=9,
+    )
+    unchanged_run = _Runtime(
+        Optimizer(
+            DirectStrategy(n_offspring=None)._for_driver(algorithm=unchanged),
+            FixedRows(rows),
+            max_gen(3),
+        ),
+        problem,
+        unchanged_evaluator,
+        seed=9,
+    )
+    with closing(changed), closing(unchanged_run):
+        for run in (changed, unchanged_run):
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+        position = changed.tree.position_of(algorithm)
+        changed.request(SetParameter(position, "sigma", 1.0))
+        assert changed.step() is StepStatus.ADVANCED
+        assert unchanged_run.step() is StepStatus.ADVANCED
+        assert algorithm.sigma == 1.0
+        assert unchanged.sigma == 0.25
+        changed_x = np.asarray(
+            changed_evaluator.submitted[-1].payload.array, dtype=float
+        )
+        unchanged_x = np.asarray(
+            unchanged_evaluator.submitted[-1].payload.array, dtype=float
+        )
+        changed_spread = float(
+            np.sqrt(np.mean(np.sum((changed_x - changed_x.mean(axis=0)) ** 2, axis=1)))
+        )
+        unchanged_spread = float(
+            np.sqrt(
+                np.mean(np.sum((unchanged_x - unchanged_x.mean(axis=0)) ** 2, axis=1))
+            )
+        )
+        assert changed_spread > unchanged_spread
+
+
+def test_a_population_size_change_is_refused_and_keeps_the_published_config() -> None:
+    problem = _problem()
+    bounds = problem.space.services.require("BoundsService")
+    algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
+    strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
+    root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(3))
+    with closing(_Runtime(root, problem, SerialEvaluator(), seed=4)) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        position = runtime.tree.position_of(algorithm)
+        version = runtime.configuration_version
+        published = runtime.published
+        weights = algorithm.weights.copy()
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.request(SetParameter(position, "pop_size", 8))
+        assert refused.value.code == "parameter_not_settable"
+        message = refused.value.diagnostics[0].message
+        assert "_PlainCMAES" in message
+        assert "@runtime_parameters" in message
+        assert "@updates" in message
+        assert runtime.configuration_version == version
+        assert runtime.published is published
+        assert algorithm.pop_size == 6
+        np.testing.assert_array_equal(algorithm.weights, weights)
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.configuration_version == version
+        assert algorithm.pop_size == 6

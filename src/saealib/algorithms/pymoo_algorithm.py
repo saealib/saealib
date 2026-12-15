@@ -138,6 +138,9 @@ class PymooAlgorithm(AskTellAlgorithm):
 
     Notes
     -----
+    Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
+    A pymoo ``GA`` instance cannot be written to a component spec.
+
     **Engine mode.** The wrapped pymoo algorithm owns its own population and
     internal state (survival mechanics, index-coupled operators, adaptive
     parameters). ``ctx.population`` is a *mirror*, refreshed from the pymoo
@@ -736,7 +739,22 @@ def _mirror_engine_population(
 
 
 class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
-    """The pymoo adapter as a driven-run algorithm component."""
+    """The pymoo adapter as a driven-run algorithm component.
+
+    Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
+    The component keeps a private working copy of the passed engine and copies
+    it before ``ask`` and ``tell`` mutate it; reinsertion drops the working
+    copy, so the next use starts from the engine passed to the component. On
+    binding, the first engine setup draws one seed from the component's
+    position stream.
+
+    An engine that cannot be deep-copied is refused at construction, at
+    preparation and as a replacement. A population size that differs from the
+    running population is refused before the first seed draw and engine setup,
+    and before a replacement is published. Injected population rows are refused
+    at acceptance, and portable checkpointing is refused at construction and
+    replacement. A pymoo ``GA`` instance cannot be written to a component spec.
+    """
 
     _allows_concurrent_asks = False
     _representation_requirement = RepresentationSpec(kind="vector")

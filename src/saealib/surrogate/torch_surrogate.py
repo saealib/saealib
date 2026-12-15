@@ -50,6 +50,8 @@ class TorchSurrogate(RegressionSurrogate):
 
     Notes
     -----
+    Tested with PyTorch 2.12.0 on CPU.
+
     The supported range is CPU ``torch.nn.Module`` models with float32 input
     ``(n_samples, n_features)`` and output ``(n_samples, n_obj)``. Before the
     first ``fit``, ``predict`` runs the template model itself.

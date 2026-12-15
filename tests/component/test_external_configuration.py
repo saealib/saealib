@@ -339,3 +339,110 @@ def test_a_value_without_the_hook_stays_opaque() -> None:
     assert spec["params"]["value"] == {"opaque": "sklearn.svm._classes.SVR"}
     with pytest.raises(ValidationError, match="opaque"):
         build_from_spec(spec)
+
+
+def _torch_model(hidden: int = 16, n_obj: int = 1) -> Any:
+    import torch.nn as nn
+
+    return nn.Sequential(nn.Linear(2, hidden), nn.Tanh(), nn.Linear(hidden, n_obj))
+
+
+def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
+    import copy
+
+    import torch
+
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    model = _torch_model()
+    same = copy.deepcopy(model)
+    reweighted = copy.deepcopy(model)
+    with torch.no_grad():
+        reweighted[0].weight.add_(1.0)
+    wider = _torch_model(hidden=8)
+
+    first = _capture(TorchSurrogate(model))
+    assert first.fingerprint() == _capture(TorchSurrogate(same)).fingerprint()
+    assert first.fingerprint() != _capture(TorchSurrogate(reweighted)).fingerprint()
+    assert first.fingerprint() != _capture(TorchSurrogate(wider)).fingerprint()
+
+    comparison, rebuild = TorchSurrogate._external_configuration("model", model)
+    assert list(comparison) == list(model.state_dict())
+    assert all(isinstance(value, np.ndarray) for value in comparison.values())
+    assert rebuild is None
+    assert TorchSurrogate._external_configuration("epochs", 3) is None
+
+
+def test_torch_module_types_with_identical_state_have_different_fingerprints() -> None:
+    import copy
+
+    import torch.nn as nn
+
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    class FirstModule(nn.Module):
+        def __init__(self, layer: nn.Module) -> None:
+            super().__init__()
+            self.layer = layer
+
+        def forward(self, x):
+            return self.layer(x)
+
+    class SecondModule(nn.Module):
+        def __init__(self, layer: nn.Module) -> None:
+            super().__init__()
+            self.layer = layer
+
+        def forward(self, x):
+            return self.layer(x)
+
+    first = FirstModule(nn.Linear(2, 1))
+    second = SecondModule(copy.deepcopy(first.layer))
+    assert list(first.state_dict()) == list(second.state_dict())
+
+    first_configuration = _capture(TorchSurrogate(first))
+    second_configuration = _capture(TorchSurrogate(second))
+
+    assert first_configuration.fingerprint() != second_configuration.fingerprint()
+
+
+def test_torch_model_spec_export_is_refused_naming_model() -> None:
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    model = _torch_model()
+    configuration = _capture(TorchSurrogate(model))
+
+    message = _spec_error(configuration)
+    assert "model" in message
+    assert "<root>" in message
+    assert f"{type(model).__module__}.{type(model).__qualname__}" in message
+
+
+def test_capturing_a_torch_model_leaves_the_template_unchanged() -> None:
+    import torch
+
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    model = _torch_model()
+    model.train()
+    component = TorchSurrogate(model)
+    before = {
+        name: value.detach().clone() for name, value in model.state_dict().items()
+    }
+    training = [module.training for module in model.modules()]
+    requires_grad = [parameter.requires_grad for parameter in model.parameters()]
+
+    def assert_unchanged() -> None:
+        assert component.model is model
+        assert [module.training for module in model.modules()] == training
+        assert [p.requires_grad for p in model.parameters()] == requires_grad
+        for name, expected in before.items():
+            torch.testing.assert_close(model.state_dict()[name], expected)
+
+    _capture(component)
+    assert_unchanged()
+    comparison, _ = TorchSurrogate._external_configuration("model", model)
+    assert_unchanged()
+    for array in comparison.values():
+        array[...] = -123.0
+    assert_unchanged()

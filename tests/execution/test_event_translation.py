@@ -6,15 +6,19 @@ from contextlib import closing
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
 import pytest
 from test_acquisition_roles_runtime import Composite, Pointwise
-from test_direct_runtime import _driven_runtime, _driven_strategy
+from test_direct_runtime import _driven_runtime, _driven_strategy, _ga_for
 from test_direct_runtime import _problem as _direct_problem
 from test_driver import ScriptedEvaluator, Strategy, _make, _problem, _settle
-from test_individual_based_runtime import _ib
+from test_driver_events import _assert_unwritable_chain
+from test_genome_ga_pso_runtime import _genome_algorithm
+from test_individual_based_runtime import _ib, _permutation_problem
 from test_individual_based_runtime import _problem as _ib_problem
 from test_individual_based_runtime import _runtime as _ib_runtime
 from test_initializer_comparator_runtime import _permutation, _run
+from test_wrapper_runtime import WrapperStrategy
 
 from saealib.callback import (
     AcquisitionEndEvent,
@@ -22,7 +26,10 @@ from saealib.callback import (
     Event,
     InitialEvaluationEndEvent,
     InitialEvaluationStartEvent,
+    PostAskEvent,
+    PostCrossoverEvent,
     PostEvaluationRequestEvent,
+    PostMutationEvent,
     PostSurrogateFitEvent,
     RunStartEvent,
     SurrogateEndEvent,
@@ -33,6 +40,8 @@ from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.events import register_role_event, unregister_role_event
 from saealib.execution.initializer import GenomeInitializer, RandomInitializer
+from saealib.operators.crossover import Crossover
+from saealib.operators.mutation import Mutation
 from saealib.surrogate import LocalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen
@@ -365,3 +374,278 @@ def test_local_manager_translates_one_fit_event_per_step() -> None:
         assert fit.surrogate is manager.surrogate
         assert fit.train_x is None
         assert fit.train_f is None
+
+
+def _variation_runtime(*, n_offspring: int = 3, sequential: bool = False) -> _Runtime:
+    problem = _direct_problem()
+    if sequential:
+        component = _ga_for()._for_driver(problem=problem)
+        component.variation_execution = "sequential"
+        strategy = _driven_strategy(
+            problem, n_offspring=n_offspring, algorithm=component
+        )
+    else:
+        strategy = _driven_strategy(problem, n_offspring=n_offspring)
+    return _driven_runtime(problem, ScriptedEvaluator(), strategy)
+
+
+def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
+    runtime = _variation_runtime()
+    events: list[Any] = []
+    crossed: list[Any] = []
+    mutated: list[Any] = []
+    asked: list[Any] = []
+    for event_type in (PostCrossoverEvent, PostMutationEvent, PostAskEvent):
+        runtime.callbacks.register(event_type, events.append)
+    runtime.hooks.subscribe(
+        lambda event: crossed.append(event.output)
+        if event.phase == "after" and event.method == "crossover_batch"
+        else None,
+        role="crossover",
+    )
+    runtime.hooks.subscribe(
+        lambda event: mutated.append(event.output)
+        if event.phase == "after" and event.method == "mutate_batch"
+        else None,
+        role="mutation",
+    )
+    runtime.hooks.subscribe(
+        lambda event: asked.append(event.output)
+        if event.phase == "after" and event.method == "ask"
+        else None,
+        role="algorithm",
+    )
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert events == []
+        assert runtime.step() is StepStatus.ADVANCED
+        assert [type(event) for event in events] == [
+            PostCrossoverEvent,
+            PostMutationEvent,
+            PostAskEvent,
+        ]
+        crossover, mutation, ask = events
+        assert crossover.candidates.shape == (4, 2)
+        assert mutation.candidates.shape == (4, 2)
+        assert ask.candidates.shape == (3, 2)
+        np.testing.assert_array_equal(
+            crossover.candidates, np.asarray(crossed[0]).reshape(4, 2)
+        )
+        np.testing.assert_array_equal(mutation.candidates, np.asarray(mutated[0]))
+        population = asked[0]
+        np.testing.assert_array_equal(
+            ask.candidates,
+            np.asarray(population.get_array("x")[: len(population)]),
+        )
+        for event in events:
+            assert event.ctx.step == 0
+            assert event.ctx.gen == 1
+            assert event.ctx.comparator is runtime.root.comparator
+            _assert_unwritable_chain(event.candidates)
+
+
+def test_sequential_crossover_and_mutation_emit_one_event_per_call() -> None:
+    runtime = _variation_runtime(sequential=True)
+    events: list[Any] = []
+    for event_type in (PostCrossoverEvent, PostMutationEvent, PostAskEvent):
+        runtime.callbacks.register(event_type, events.append)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+    crossovers = [event for event in events if isinstance(event, PostCrossoverEvent)]
+    mutations = [event for event in events if isinstance(event, PostMutationEvent)]
+    asks = [event for event in events if isinstance(event, PostAskEvent)]
+    assert [len(crossovers), len(mutations), len(asks)] == [2, 4, 1]
+    for event in crossovers:
+        assert event.candidates.shape == (2, 2)
+        _assert_unwritable_chain(event.candidates)
+    for event in mutations:
+        assert event.candidates.shape == (2,)
+        _assert_unwritable_chain(event.candidates)
+    assert asks[0].candidates.shape == (3, 2)
+
+
+@pytest.mark.parametrize(
+    ("phase", "method", "sequential", "expected_crossovers"),
+    [
+        ("before", "crossover", True, 1),
+        ("after", "crossover_batch", False, 0),
+    ],
+)
+def test_a_variation_override_keeps_the_other_translated_events(
+    phase: str,
+    method: str,
+    sequential: bool,
+    expected_crossovers: int,
+) -> None:
+    events: list[Any] = []
+
+    def build(ctx: Any, inputs: Any, output: Any, position: Any, receiver: Any) -> Any:
+        del inputs, output, position, receiver
+        return CustomEvent(ctx=ctx, value=5)
+
+    register_role_event("crossover", method, phase, build)
+    try:
+        runtime = _variation_runtime(n_offspring=2, sequential=sequential)
+        for event_type in (
+            PostCrossoverEvent,
+            PostMutationEvent,
+            PostAskEvent,
+            CustomEvent,
+        ):
+            runtime.callbacks.register(event_type, events.append)
+        with closing(runtime):
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.ADVANCED
+    finally:
+        unregister_role_event("crossover", method, phase)
+
+    custom = [event for event in events if isinstance(event, CustomEvent)]
+    crossovers = [event for event in events if isinstance(event, PostCrossoverEvent)]
+    mutations = [event for event in events if isinstance(event, PostMutationEvent)]
+    asks = [event for event in events if isinstance(event, PostAskEvent)]
+    assert [event.value for event in custom] == [5]
+    assert len(crossovers) == expected_crossovers
+    assert len(mutations) == (2 if sequential else 1)
+    assert len(asks) == 1
+
+
+def test_single_crossover_and_mutation_emit_their_own_outputs() -> None:
+    class SingleCrossover(Crossover):
+        def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            del parents_batch, bounds, rng
+            raise AssertionError("batch crossover must not run in sequential mode")
+
+        def crossover(self, parent, bounds=None, rng=None):
+            del bounds, rng
+            return np.repeat(parent[:1], self.n_children, axis=0) + 1.0
+
+    class SingleMutation(Mutation):
+        def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+            del candidates_batch, mutate_range, rng
+            raise AssertionError("batch mutation must not run in sequential mode")
+
+        def mutate(self, p, mutate_range, rng=None):
+            del mutate_range, rng
+            return np.asarray(p) + 2.0
+
+    problem = _direct_problem()
+    component = _ga_for(
+        crossover=SingleCrossover(), mutation=SingleMutation()
+    )._for_driver(problem=problem)
+    component.variation_execution = "sequential"
+    runtime = _driven_runtime(
+        problem,
+        ScriptedEvaluator(),
+        _driven_strategy(problem, n_offspring=2, algorithm=component),
+    )
+    events: list[Any] = []
+    crossed: list[Any] = []
+    mutated: list[Any] = []
+    for event_type in (PostCrossoverEvent, PostMutationEvent, PostAskEvent):
+        runtime.callbacks.register(event_type, events.append)
+    runtime.hooks.subscribe(
+        lambda event: crossed.append(event.output)
+        if event.phase == "after" and event.method == "crossover"
+        else None,
+        role="crossover",
+    )
+    runtime.hooks.subscribe(
+        lambda event: mutated.append(event.output)
+        if event.phase == "after" and event.method == "mutate"
+        else None,
+        role="mutation",
+    )
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+    assert [type(event) for event in events] == [
+        PostCrossoverEvent,
+        PostMutationEvent,
+        PostMutationEvent,
+        PostAskEvent,
+    ]
+    crossover, first_mutation, second_mutation, ask = events
+    assert len(crossed) == 1
+    assert len(mutated) == 2
+    np.testing.assert_array_equal(crossover.candidates, np.asarray(crossed[0]))
+    np.testing.assert_array_equal(first_mutation.candidates, np.asarray(mutated[0]))
+    np.testing.assert_array_equal(second_mutation.candidates, np.asarray(mutated[1]))
+    assert crossover.candidates.shape == (2, 2)
+    assert first_mutation.candidates.shape == (2,)
+    assert second_mutation.candidates.shape == (2,)
+    for event in events:
+        _assert_unwritable_chain(event.candidates)
+    assert ask.candidates.shape == (2, 2)
+
+
+def test_genome_ga_ask_emits_no_post_ask_event() -> None:
+    problem = _permutation_problem()
+    runtime = _driven_runtime(
+        problem,
+        ScriptedEvaluator(),
+        _driven_strategy(
+            problem,
+            n_offspring=2,
+            algorithm=_genome_algorithm(problem),
+        ),
+        initializer=GenomeInitializer(6, 3, seed=5),
+    )
+    asked: list[Any] = []
+    events: list[PostAskEvent] = []
+    runtime.callbacks.register(PostAskEvent, events.append)
+    runtime.hooks.subscribe(
+        lambda event: asked.append(event.output)
+        if event.phase == "after" and event.method == "ask"
+        else None,
+        role="algorithm",
+    )
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(asked) == 1
+        assert "x" not in asked[0].schema
+        assert events == []
+
+
+def test_wrapped_crossover_and_mutation_emit_one_event_each() -> None:
+    node = WrapperStrategy(
+        lambda offspring, parents, rng: offspring,
+        lambda offspring, mutate_range, rng: offspring,
+        lambda train_x, train_y, rng: None,
+    )
+    runtime = _make(node)
+    events: list[Any] = []
+    crossed: list[tuple[bool, Any]] = []
+    mutated: list[tuple[bool, Any]] = []
+    for event_type in (PostCrossoverEvent, PostMutationEvent):
+        runtime.callbacks.register(event_type, events.append)
+    runtime.hooks.subscribe(
+        lambda event: crossed.append((event.nested, event.output))
+        if event.phase == "after"
+        else None,
+        role="crossover",
+    )
+    runtime.hooks.subscribe(
+        lambda event: mutated.append((event.nested, event.output))
+        if event.phase == "after"
+        else None,
+        role="mutation",
+    )
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+    assert [type(event) for event in events] == [
+        PostCrossoverEvent,
+        PostMutationEvent,
+    ]
+    crossover, mutation = events
+    outer_crossover = [output for nested, output in crossed if not nested]
+    outer_mutation = [output for nested, output in mutated if not nested]
+    assert len(outer_crossover) == 1
+    assert len(outer_mutation) == 1
+    np.testing.assert_array_equal(
+        crossover.candidates, np.asarray(outer_crossover[0]).reshape(-1, 2)
+    )
+    np.testing.assert_array_equal(mutation.candidates, np.asarray(outer_mutation[0]))
+    _assert_unwritable_chain(crossover.candidates)
+    _assert_unwritable_chain(mutation.candidates)

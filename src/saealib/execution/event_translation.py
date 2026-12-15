@@ -19,6 +19,9 @@ from saealib.callback import (
     AcquisitionStartEvent,
     InitialEvaluationEndEvent,
     InitialEvaluationStartEvent,
+    PostAskEvent,
+    PostCrossoverEvent,
+    PostMutationEvent,
     PostSurrogateFitEvent,
     SurrogateEndEvent,
     SurrogateStartEvent,
@@ -80,17 +83,30 @@ class _EventTranslator:
         self._trial: Any = None
         self._generation = 0
         self._candidates: Population | None = None
+        self._variation_depth = 0
 
     def set_trial(self, trial: Any) -> None:
         """Record the trial whose role calls the builders translate."""
         self._trial = trial
         self._generation = trial.progress.gen
         self._candidates = None
+        self._variation_depth = 0
 
     def clear_trial(self) -> None:
         """Forget the closed or rolled-back trial."""
         self._trial = None
         self._candidates = None
+        self._variation_depth = 0
+
+    def track_variation(self, phase: str) -> bool:
+        """Count one variation call; report whether an after call is outermost."""
+        if phase == "before":
+            self._variation_depth += 1
+            return True
+        depth = self._variation_depth
+        if depth:
+            self._variation_depth = depth - 1
+        return depth <= 1
 
     def _context(self, observation: OptimizationState) -> _RoleEventContext:
         trial = self._trial
@@ -133,10 +149,47 @@ class _EventTranslator:
 
     def ask_after(
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
-    ) -> None:
-        """Remember the candidates the algorithm returned."""
-        del observation, inputs, position, receiver
+    ) -> Any:
+        """Remember and publish the candidates the algorithm returned."""
+        del inputs, position, receiver
         self._candidates = output if isinstance(output, Population) else None
+        if self._candidates is None or "x" not in output.schema:
+            return None
+        x = np.asarray(output.get_array("x")[: len(output)])
+        return PostAskEvent(
+            ctx=self._context(observation),
+            candidates=borrow_array(x),
+        )
+
+    def _variation_after(
+        self,
+        observation: Any,
+        output: Any,
+        event_type: Any,
+    ) -> Any:
+        if not isinstance(output, np.ndarray):
+            return None
+        values = np.asarray(output)
+        if values.ndim == 3:
+            values = values.reshape(-1, values.shape[-1])
+        return event_type(
+            ctx=self._context(observation),
+            candidates=borrow_array(values),
+        )
+
+    def crossover_after(
+        self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> Any:
+        """Publish crossover offspring, flattening a batch result."""
+        del inputs, position, receiver
+        return self._variation_after(observation, output, PostCrossoverEvent)
+
+    def mutation_after(
+        self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
+    ) -> Any:
+        """Publish mutated candidates."""
+        del inputs, position, receiver
+        return self._variation_after(observation, output, PostMutationEvent)
 
     def initial_candidates_after(
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
@@ -249,6 +302,10 @@ _TRANSLATIONS: dict[tuple[str, str, str], Any] = {
     ("acquisition", "evaluate", "after"): _delegate("acquisition_evaluate_after"),
     ("algorithm", "ask", "before"): _delegate("ask_before"),
     ("algorithm", "ask", "after"): _delegate("ask_after"),
+    ("crossover", "crossover_batch", "after"): _delegate("crossover_after"),
+    ("crossover", "crossover", "after"): _delegate("crossover_after"),
+    ("mutation", "mutate_batch", "after"): _delegate("mutation_after"),
+    ("mutation", "mutate", "after"): _delegate("mutation_after"),
 }
 
 

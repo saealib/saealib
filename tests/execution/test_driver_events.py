@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import closing
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,7 +49,11 @@ from saealib.exceptions import ConfigurationError, EvaluationFatalError
 from saealib.execution.commit import _CloseRequestedError
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Proposal, StepStatus
-from saealib.execution.evaluator import EvaluationStatus, EvaluationUpdate
+from saealib.execution.evaluator import (
+    EvaluationResult,
+    EvaluationStatus,
+    EvaluationUpdate,
+)
 from saealib.execution.events import (
     CollectionView,
     borrow_array,
@@ -310,6 +315,54 @@ def test_run_start_fires_once_after_a_successful_call() -> None:
     assert seen == [0]
 
 
+def test_a_run_without_a_step_zero_publication_starts_before_ending() -> None:
+    runtime = _make(hard_max_fe=0)
+    events: list[Any] = []
+    runtime.callbacks.register(RunStartEvent, events.append)
+    runtime.callbacks.register(RunEndEvent, events.append)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.FINISHED
+        assert [type(event) for event in events] == [RunStartEvent, RunEndEvent]
+        start, end = events
+        assert start.ctx.step == 0
+        assert end.ctx.finish_reason == "hard_max_fe"
+        assert runtime.step() is StepStatus.FINISHED
+        assert len(events) == 2
+
+
+def test_a_failed_run_start_after_a_finishing_publication_is_retried() -> None:
+    node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
+    runtime = _make(node)
+    error = RuntimeError("run start")
+    calls: list[int] = []
+    events: list[Any] = []
+
+    def start(event: RunStartEvent) -> None:
+        del event
+        calls.append(1)
+        events.append(RunStartEvent)
+        if len(calls) == 1:
+            node.target.pending.value = 7
+            raise error
+
+    runtime.callbacks.register(RunStartEvent, start)
+    runtime.callbacks.register(RunEndEvent, lambda event: events.append(RunEndEvent))
+    with closing(runtime):
+        with pytest.raises(RuntimeError) as info:
+            runtime.step()
+        assert info.value is error
+        assert runtime.finished is True
+        assert calls == [1]
+        assert events == [RunStartEvent]
+        assert node.target.value == 0
+
+        assert runtime.step() is StepStatus.FINISHED
+        assert calls == [1, 1]
+        assert events == [RunStartEvent, RunStartEvent, RunEndEvent]
+        assert node.target.value == 0
+        assert len(runtime._records.take()) == 1
+
+
 def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
     node = Strategy(n=2)
     node.write_target = True
@@ -391,6 +444,59 @@ def test_a_generation_start_handler_sees_no_open_trial() -> None:
 
 
 # -------------------------------------------------------- publication details
+
+
+class ReversingEvaluator(ScriptedEvaluator):
+    """Return each result block with its row order reversed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.orders: list[list[int]] = []
+
+    def collect(self, handle: Any, *, wait: bool = True) -> list[EvaluationUpdate]:
+        reversed_updates: list[EvaluationUpdate] = []
+        for update in super().collect(handle, wait=wait):
+            result = update.result
+            if result is None or len(update.candidate_ids) < 2:
+                reversed_updates.append(update)
+                continue
+            ids = update.candidate_ids[::-1].copy()
+            update_result = EvaluationResult(
+                f=result.f[::-1].copy(),
+                g=result.g[::-1].copy(),
+                cv=result.cv[::-1].copy(),
+                candidate_ids=ids,
+            )
+            self.orders.append(ids.tolist())
+            reversed_updates.append(
+                EvaluationUpdate(
+                    update.request_id,
+                    update.status,
+                    ids,
+                    update_result,
+                    update.error,
+                    update.sequence,
+                )
+            )
+        return reversed_updates
+
+
+def test_a_plan_event_reports_rows_in_arrival_order() -> None:
+    evaluator = ReversingEvaluator()
+    runtime = _make(Strategy(n=4), evaluator=evaluator)
+    plans: list[PostEvaluationEvent] = []
+    runtime.callbacks.register(PostEvaluationEvent, plans.append)
+    with closing(runtime):
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.ADVANCED
+        (plan,) = plans
+        request = evaluator.submitted[-1]
+        arrival_order = evaluator.orders[-1]
+        assert request.candidate_ids.tolist() == sorted(arrival_order)
+        assert arrival_order != request.candidate_ids.tolist()
+        assert plan.candidate_ids.tolist() == arrival_order
+        offspring_ids = plan.offspring.get_array("id")[: len(plan.offspring)]
+        assert offspring_ids.tolist() == arrival_order
 
 
 def test_step_zero_evaluation_reports_the_ledger_request() -> None:

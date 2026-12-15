@@ -104,14 +104,13 @@ from saealib.execution.commit import (
     _accept_command,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
-    _checkpointable_diagnostic,
     _CloseRequestedError,
     _CommitPoint,
     _component_replacement_diagnostics,
     _exact_text,
-    _first_non_checkpointable,
     _injected_rows_refusal,
     _place_key,
+    _portable_checkpointing_refusal,
     _record_pending,
     _RecordStore,
     _rollback_failure,
@@ -355,15 +354,9 @@ class _Runtime:
                 "fidelity_promotion plans cannot be combined"
             )
         if self.portable_checkpointing:
-            refused = _first_non_checkpointable(self.tree)
-            if refused is not None:
-                position, component = refused
-                diagnostic = _checkpointable_diagnostic(position, component)
-                raise ConfigurationError(
-                    diagnostic.message,
-                    code=diagnostic.code,
-                    diagnostics=(diagnostic,),
-                )
+            refusal = _portable_checkpointing_refusal(self.tree)
+            if refusal is not None:
+                raise refusal[1]
         _check_initial_component_hooks(self.tree, problem)
         self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)

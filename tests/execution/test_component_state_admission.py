@@ -111,6 +111,40 @@ def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
         assert runtime.ledger.charged == charged
 
 
+def test_a_portable_refusal_of_a_controller_replacement_names_the_controller() -> None:
+    with closing(
+        _make(first=Box(), on_rejection="stop", portable_checkpointing=True)
+    ) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+
+        class FromController:
+            def decide(self, observation: Any) -> list[Any]:
+                return [ReplaceComponent("strategy.second", Unsavable())]
+
+        runtime.add_controller(FromController())
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.source == "controller 0 (FromController)"
+        assert raised.value.diagnostics[0].code == "state_not_checkpointable"
+        assert raised.value.diagnostics[0].path == Position.parse("strategy.second")
+
+
+def test_an_injected_rows_refusal_names_the_controller_source() -> None:
+    with closing(_make(first=Box(), on_rejection="stop")) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+
+        class FromController:
+            def decide(self, observation: Any) -> list[Any]:
+                return [ReplaceComponent("strategy.second", ClosedPopulation())]
+
+        runtime.add_controller(FromController())
+        runtime.request(_unevaluated("population"))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.source == "controller 0 (FromController)"
+        assert raised.value.diagnostics[0].path == Position.parse("strategy.second")
+
+
 def test_population_row_requests_are_refused_at_acceptance() -> None:
     with closing(_make(first=Box(second=ClosedPopulation()))) as runtime:
         assert runtime.step() is StepStatus.ADVANCED

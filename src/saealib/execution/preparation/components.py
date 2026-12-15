@@ -1,0 +1,327 @@
+"""Preparation checks for components, the evaluator, the problem and the tree."""
+
+from __future__ import annotations
+
+from collections.abc import Sized
+from typing import Any, cast
+
+from saealib.component.base import Component
+from saealib.component.position import Position
+from saealib.component.roles import roles_of
+from saealib.component.tree import ComponentTree
+from saealib.diagnostics import ContractPath, Diagnostic, Severity
+
+__all__ = ["_component_checks"]
+
+_MISSING = object()
+
+# A root termination may be any callable, so it is not required to carry a role.
+_ROOT_SLOTS = ("strategy", "initializer", "comparator")
+_STRATEGY_SLOTS = (
+    "algorithm",
+    "evaluation_planner",
+    "feedback_builder",
+    "surrogate_manager",
+    "acquisition",
+)
+_SLOT_ROLES = {
+    "strategy": "strategy",
+    "initializer": "initialization",
+    "comparator": "comparator",
+    "algorithm": "algorithm",
+    "evaluation_planner": "evaluation_planner",
+    "feedback_builder": "feedback",
+    "surrogate_manager": "surrogate_manager",
+    "acquisition": "acquisition",
+}
+
+
+def _safe_attribute(value: object, name: str) -> object:
+    try:
+        return getattr(value, name)
+    except Exception:
+        return _MISSING
+
+
+def _known_length(value: object) -> object:
+    try:
+        return len(cast(Sized, value))
+    except Exception:
+        return _MISSING
+
+
+def _placed(tree: ComponentTree, position: Position) -> Component | None:
+    try:
+        return tree[position]
+    except KeyError:
+        return None
+
+
+def _carries_role(component: Component, name: str) -> bool:
+    return any(role.name == name for role in roles_of(type(component)))
+
+
+def _missing_component(name: str, position: Position) -> Diagnostic:
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="missing_required_component",
+        message=(
+            f"{name} is not set in the prepared component tree; configure "
+            f"{name} or select a composition that provides it."
+        ),
+        path=position,
+        resolutions=(f"Configure {name} before execution.",),
+    )
+
+
+def _required_component_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
+    diagnostics: list[Diagnostic] = []
+    strategy_position = Position.parse("strategy")
+    strategy = _placed(tree, strategy_position)
+    if strategy is None:
+        return (_missing_component("strategy", strategy_position),)
+    for name in getattr(type(strategy), "_required_children", ()):
+        position = strategy_position.child_attribute(name)
+        if _placed(tree, position) is None:
+            diagnostics.append(_missing_component(name, position))
+    return tuple(diagnostics)
+
+
+def _protocol_diagnostic(
+    component: Component, name: str, position: Position
+) -> Diagnostic:
+    role = _SLOT_ROLES[name]
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="component_protocol_mismatch",
+        message=(
+            f"{type(component).__name__} in the {name} position does not carry "
+            f"the required {role!r} role."
+        ),
+        path=position,
+        resolutions=(f"Place a component that carries the {role!r} role at {name}.",),
+    )
+
+
+def _protocol_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
+    diagnostics: list[Diagnostic] = []
+    for name in _ROOT_SLOTS:
+        position = Position.parse(name)
+        component = _placed(tree, position)
+        if component is not None and not _carries_role(component, _SLOT_ROLES[name]):
+            diagnostics.append(_protocol_diagnostic(component, name, position))
+    strategy_position = Position.parse("strategy")
+    strategy = _placed(tree, strategy_position)
+    if strategy is not None:
+        for name in _STRATEGY_SLOTS:
+            position = strategy_position.child_attribute(name)
+            component = _placed(tree, position)
+            if component is not None and not _carries_role(
+                component, _SLOT_ROLES[name]
+            ):
+                diagnostics.append(_protocol_diagnostic(component, name, position))
+    return tuple(diagnostics)
+
+
+def _cannot_verify_direction_diagnostic(
+    component: object, position: Position
+) -> Diagnostic:
+    return Diagnostic(
+        severity=Severity.WARNING,
+        code="cannot_verify_direction_length",
+        message=(
+            f"The direction length for {type(component).__name__} cannot be determined."
+        ),
+        path=position,
+        resolutions=("Provide a direction value with a known length.",),
+    )
+
+
+def _direction_length_diagnostics(
+    component: object, position: Position, n_obj: object
+) -> tuple[Diagnostic, ...]:
+    direction = _safe_attribute(component, "direction")
+    if direction is _MISSING or direction is None:
+        return ()
+    if not isinstance(direction, Sized):
+        return (_cannot_verify_direction_diagnostic(component, position),)
+    try:
+        length = len(direction)
+    except Exception:
+        return (_cannot_verify_direction_diagnostic(component, position),)
+    if length == 0 or not isinstance(n_obj, int) or length == n_obj:
+        return ()
+    return (
+        Diagnostic(
+            severity=Severity.ERROR,
+            code="direction_length_mismatch",
+            message=(
+                f"{type(component).__name__} direction length ({length}) does not "
+                f"match problem.n_obj ({n_obj})."
+            ),
+            path=position,
+            resolutions=(
+                f"Provide a direction vector with {n_obj} entries, or leave the "
+                "direction unset for automatic injection.",
+            ),
+        ),
+    )
+
+
+def _length_diagnostic(
+    length: object,
+    *,
+    component: object,
+    attribute: str,
+    code: str,
+    position: Position,
+    n_obj: object,
+) -> tuple[Diagnostic, ...]:
+    if length is _MISSING or length is None:
+        return ()
+    if not isinstance(length, int) or length == 0:
+        return ()
+    if not isinstance(n_obj, int) or length == n_obj:
+        return ()
+    return (
+        Diagnostic(
+            severity=Severity.ERROR,
+            code=code,
+            message=(
+                f"{type(component).__name__} {attribute} ({length}) does not "
+                f"match problem.n_obj ({n_obj})."
+            ),
+            path=position,
+            resolutions=(
+                f"Provide {attribute} with {n_obj} entries, or configure the "
+                "comparator for the problem's objective count.",
+            ),
+        ),
+    )
+
+
+def _comparator_diagnostics(
+    tree: ComponentTree, problem: object
+) -> tuple[Diagnostic, ...]:
+    position = Position.parse("comparator")
+    wrapper = _placed(tree, position)
+    if wrapper is None or not _carries_role(wrapper, "comparator"):
+        return ()
+    comparator = _safe_attribute(wrapper, "comparator")
+    if comparator is _MISSING or comparator is None:
+        return ()
+    n_obj = _safe_attribute(problem, "n_obj")
+    diagnostics = list(_direction_length_diagnostics(comparator, position, n_obj))
+    diagnostics.extend(
+        _length_diagnostic(
+            _known_length(_safe_attribute(comparator, "weights")),
+            component=comparator,
+            attribute="weights",
+            code="objective_count_mismatch",
+            position=position,
+            n_obj=n_obj,
+        )
+    )
+    shape = _safe_attribute(_safe_attribute(comparator, "reference_points"), "shape")
+    dimensions = shape if isinstance(shape, tuple) else ()
+    if len(dimensions) == 2:
+        diagnostics.extend(
+            _length_diagnostic(
+                dimensions[1],
+                component=comparator,
+                attribute="reference point dimension",
+                code="reference_points_dimension_mismatch",
+                position=position,
+                n_obj=n_obj,
+            )
+        )
+    return tuple(diagnostics)
+
+
+def _acquisition_diagnostics(
+    tree: ComponentTree, problem: object
+) -> tuple[Diagnostic, ...]:
+    n_obj = _safe_attribute(problem, "n_obj")
+    return tuple(
+        diagnostic
+        for position in tree
+        if _carries_role(tree[position], "acquisition")
+        for diagnostic in _direction_length_diagnostics(tree[position], position, n_obj)
+    )
+
+
+def _evaluator_lifecycle_status(evaluator: object) -> bool | None:
+    checker = _safe_attribute(evaluator, "has_partial_lifecycle_override")
+    if callable(checker):
+        try:
+            return bool(cast(Any, checker)())
+        except Exception:
+            return None
+    methods = ("submit", "collect", "acknowledge")
+    if any(not callable(getattr(evaluator, name, None)) for name in methods):
+        return True
+    return None
+
+
+def _evaluator_diagnostics(evaluator: object | None) -> tuple[Diagnostic, ...]:
+    if evaluator is None or _evaluator_lifecycle_status(evaluator) is not True:
+        return ()
+    return (
+        Diagnostic(
+            severity=Severity.ERROR,
+            code="inconsistent_evaluator_lifecycle",
+            message=(
+                "submit(), collect(), and acknowledge() must be overridden together."
+            ),
+            path=ContractPath(components=("evaluator",)),
+            resolutions=(
+                "Override submit(), collect(), and acknowledge() together, or "
+                "inherit all three methods.",
+            ),
+        ),
+    )
+
+
+def _overrides_generation_end(handler: object) -> bool:
+    declaring = [
+        base for base in type(handler).__mro__ if "on_generation_end" in vars(base)
+    ]
+    return len(declaring) > 1 and declaring[0] is not declaring[-1]
+
+
+def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
+    handler = _safe_attribute(problem, "handler")
+    if handler is _MISSING or handler is None or not _overrides_generation_end(handler):
+        return ()
+    return (
+        Diagnostic(
+            severity=Severity.WARNING,
+            code="constraint_handler_threshold_moves",
+            message=(
+                f"{type(handler).__name__} overrides on_generation_end, so its "
+                "feasibility threshold moves during a run; the search-side "
+                "relaxation is the comparator's eps_cv, written by EpsilonSchedule "
+                "at the commit point, and does not follow it."
+            ),
+            path=ContractPath(components=("optimizer", "problem")),
+            resolutions=(
+                "Register EpsilonSchedule with Optimizer.add_controller() to "
+                "schedule the relaxation.",
+                "Move the violation aggregation to Problem(cv_aggregator=...).",
+            ),
+        ),
+    )
+
+
+def _component_checks(
+    tree: ComponentTree, problem: Any, evaluator: Any
+) -> tuple[Diagnostic, ...]:
+    """Return the component, shape, evaluator and handler preparation checks."""
+    return (
+        *_required_component_diagnostics(tree),
+        *_protocol_diagnostics(tree),
+        *_comparator_diagnostics(tree, problem),
+        *_acquisition_diagnostics(tree, problem),
+        *_evaluator_diagnostics(evaluator),
+        *_constraint_handler_diagnostics(problem),
+    )

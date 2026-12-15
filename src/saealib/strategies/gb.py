@@ -242,6 +242,12 @@ _EMPTY_IDS = np.empty(0, dtype=np.int64)
 class _GenerationBasedStrategyComponent(OptimizationStrategy):
     """Generation-based strategy of a driven run with surrogate inner generations."""
 
+    _required_children: tuple[str, ...] = (
+        "algorithm",
+        "evaluation_planner",
+        "feedback_builder",
+    )
+
     def __init__(
         self,
         *,

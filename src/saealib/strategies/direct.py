@@ -322,21 +322,42 @@ def _direct_component(
     single pending ask or updates every row of the working population, before
     anything is evaluated.
     """
-    return _DirectStrategyComponent(
+    provenance: list[tuple[str, str, str]] = []
+    algorithm = _require_role(algorithm, "algorithm", owner=_OWNER)
+    if evaluation_planner is None:
+        evaluation_planner = EvaluateAll()._for_driver()
+        provenance.append(
+            (
+                "evaluation_planner",
+                "framework default",
+                "EvaluateAll is the default evaluation planner for DirectStrategy.",
+            )
+        )
+    else:
+        evaluation_planner = _require_role(
+            evaluation_planner, "evaluation_planner", owner=_OWNER
+        )
+    if feedback_builder is None:
+        feedback_builder = TrueOnlyFeedback()
+        provenance.append(
+            (
+                "feedback_builder",
+                "framework default",
+                "TrueOnlyFeedback is the default feedback builder for DirectStrategy.",
+            )
+        )
+    else:
+        feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
+    component = _DirectStrategyComponent(
         n_offspring=n_offspring,
-        algorithm=_require_role(algorithm, "algorithm", owner=_OWNER),
-        evaluation_planner=(
-            EvaluateAll()._for_driver()
-            if evaluation_planner is None
-            else _require_role(evaluation_planner, "evaluation_planner", owner=_OWNER)
-        ),
-        feedback_builder=(
-            TrueOnlyFeedback()
-            if feedback_builder is None
-            else _require_role(feedback_builder, "feedback", owner=_OWNER)
-        ),
+        algorithm=algorithm,
+        evaluation_planner=evaluation_planner,
+        feedback_builder=feedback_builder,
         supports_async_refill=bool(supports_async_refill),
     )
+    if provenance:
+        component._default_component_provenance = tuple(provenance)
+    return component
 
 
 def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -> None:

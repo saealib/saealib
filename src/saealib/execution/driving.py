@@ -449,8 +449,18 @@ class Optimizer(Component):
         """
         requested = self._requested_comparator
         if requested is None:
-            requested = cast(Comparator, _default_comparator(problem))
-        self.comparator = _comparator_component(requested, problem)
+            selected = cast(Comparator, _default_comparator(problem))
+            self.comparator = _comparator_component(selected, problem)
+            self._default_component_provenance = (
+                (
+                    "comparator",
+                    "framework default",
+                    "Selected from the number of objectives: n_obj = "
+                    f"{problem.n_obj} uses {type(selected).__name__}.",
+                ),
+            )
+        else:
+            self.comparator = _comparator_component(requested, problem)
 
     def initialize(
         self,

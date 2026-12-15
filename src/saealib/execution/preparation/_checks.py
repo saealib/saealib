@@ -16,6 +16,9 @@ from saealib.execution.preparation.components import _component_checks
 from saealib.execution.preparation.feature_encoder import (
     _collect_component_diagnostics,
 )
+from saealib.execution.preparation.provenance import (
+    _check_default_component_provenance,
+)
 from saealib.execution.preparation.uncertainty import (
     _check_acquisition_uncertainty,
 )
@@ -26,4 +29,5 @@ _CHECKS: tuple[_Check, ...] = (
     _collect_component_diagnostics,
     _component_checks,
     _check_acquisition_uncertainty,
+    _check_default_component_provenance,
 )

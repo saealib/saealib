@@ -6,7 +6,7 @@ import copy
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import numpy as np
 
@@ -232,15 +232,12 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         del problem, population_size
         if getattr(self, "_used", False) and getattr(self, "_pristine", None) is None:
             return (
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="pristine_copy_unavailable",
+                _pristine_copy_unavailable(
                     message=(
                         f"{type(self).__name__} cannot restore its "
                         "construction-time strategy because no copy was "
                         "available when it was constructed."
                     ),
-                    path=ContractPath(components=("algorithm",)),
                     resolutions=(
                         "Construct the adapter with a strategy that can be "
                         "copied, or insert a fresh instance.",
@@ -333,12 +330,53 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
 
     _allows_concurrent_asks = False
     _representation_requirement = RepresentationSpec(kind="vector")
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "state.checkpointable": False,
+        "population.accepts_injected_rows": False,
+    }
 
     def __init__(self, *, strategy: Any, allow_partial_tell: bool) -> None:
         self.strategy = strategy
         self.allow_partial_tell = bool(allow_partial_tell)
+        self._working_strategy: _DeapGenerateUpdateLike | None = None
         self._fitness_class: type | None = None
         self._last_individuals: list[_DeapIndividual] | None = None
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a strategy whose template cannot be deep-copied."""
+        del problem, population_size
+        if _deepcopy_or_none(self.strategy) is None:
+            return (
+                _pristine_copy_unavailable(
+                    message=(
+                        f"{type(self).__name__} cannot keep a private working "
+                        "copy of its strategy because the strategy cannot be "
+                        "deep-copied."
+                    ),
+                    resolutions=(
+                        "Construct the adapter with a strategy that can be copied.",
+                    ),
+                ),
+            )
+        return ()
+
+    def _restore_construction_state(self) -> None:
+        """Drop the working strategy and run-derived state on reinsertion."""
+        self._working_strategy = None
+        self._fitness_class = None
+        self._last_individuals = None
+
+    def _working_copy(self) -> _DeapGenerateUpdateLike:
+        """Return a fresh working copy of the current strategy."""
+        source: Any = (
+            self._working_strategy
+            if self._working_strategy is not None
+            else self.strategy
+        )
+        self._working_strategy = copy.deepcopy(source)
+        return self._working_strategy
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the generation-order column this component consumes."""
@@ -361,7 +399,7 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
             self._fitness_class = _new_fitness_class(self, problem)
         assert self._fitness_class is not None
         individuals = _generate(
-            self.strategy,
+            self._working_copy(),
             partial(_ind_init, fitness_class=self._fitness_class),
             self.rng,
         )
@@ -388,7 +426,19 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
         told = _told_individuals(
             self._last_individuals, offspring, self.allow_partial_tell
         )
-        _adopt_offspring(population, offspring, told, self.strategy)
+        _adopt_offspring(population, offspring, told, self._working_copy())
+
+
+def _pristine_copy_unavailable(
+    *, message: str, resolutions: tuple[str, ...]
+) -> Diagnostic:
+    return Diagnostic(
+        severity=Severity.ERROR,
+        code="pristine_copy_unavailable",
+        message=message,
+        path=ContractPath(components=("algorithm",)),
+        resolutions=resolutions,
+    )
 
 
 def _deepcopy_or_none(value: object) -> object | None:

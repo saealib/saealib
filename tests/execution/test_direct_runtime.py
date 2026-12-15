@@ -1396,25 +1396,37 @@ def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
     [
         (
             lambda ids: LedgerEvaluationPlan(
-                requests=(PlannedEvaluation(candidate_ids=ids[:1], replicates=2),)
+                requests=(PlannedEvaluation(candidate_ids=ids[:1]),),
+                completion_rule="other",
             ),
-            "cannot ask for 2 replicates",
+            "completion rule cannot be",
         ),
         (
             lambda ids: LedgerEvaluationPlan(
-                requests=(PlannedEvaluation(candidate_ids=ids[:1], fidelity=1),)
+                requests=(
+                    PlannedEvaluation(candidate_ids=ids[:1]),
+                    PlannedEvaluation(candidate_ids=ids[1:2]),
+                ),
+                completion_rule="fidelity_promotion",
             ),
-            "cannot name fidelity 1",
+            "carries one low-fidelity request",
+        ),
+        (
+            lambda ids: LedgerEvaluationPlan(
+                requests=(PlannedEvaluation(candidate_ids=ids[:1], replicates=2),),
+                completion_rule="fidelity_promotion",
+            ),
+            "evaluates its low-fidelity rows once",
         ),
         (
             lambda ids: LedgerEvaluationPlan(
                 requests=(PlannedEvaluation(candidate_ids=ids[:1]),),
                 completion_rule="fidelity_promotion",
             ),
-            "completion rule cannot be 'fidelity_promotion'",
+            "next_fidelity",
         ),
     ],
-    ids=["replicates", "fidelity", "promotion"],
+    ids=["unknown-rule", "two-requests", "replicated-promotion", "missing-next"],
 )
 def test_a_plan_the_direct_step_cannot_finish_is_refused_before_issuing(
     build, message: str

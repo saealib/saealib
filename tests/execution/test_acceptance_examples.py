@@ -1,0 +1,539 @@
+"""End-to-end driven runs of pure roles, surrogate roles and sequence spaces."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from test_direct_runtime import (
+    WatchingParentSelection,
+    WatchingSurvivorSelection,
+    _ids,
+    _problem,
+    _role_calls,
+)
+from test_driver import ScriptedEvaluator
+from test_genome_ga_pso_runtime import (
+    _runtime as _genome_runtime,
+)
+from test_genome_ga_pso_runtime import (
+    _sequence_algorithm,
+    _sequence_value,
+    _strategy,
+)
+from test_individual_based_runtime import _ib
+from test_individual_based_runtime import (
+    _runtime as _bo_runtime,
+)
+
+from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
+from saealib.acquisition import MeanPrediction
+from saealib.algorithms.base import _AlgorithmComponent, _ColumnDeclarer
+from saealib.algorithms.genome_ga import _GenomeGAComponent
+from saealib.component.parameters import runtime_parameters
+from saealib.core.contracts.observation import SURROGATE, TRUE
+from saealib.exceptions import ValidationError
+from saealib.execution.commit import SetParameter
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.initializer import GenomeInitializer, RandomInitializer
+from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, MixedFeedback
+from saealib.population import PopulationAttribute, VariableLengthBatch
+from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.problem import Problem
+from saealib.space import SequenceSpace
+from saealib.strategies.direct import DirectStrategy
+from saealib.surrogate import (
+    GlobalSurrogateManager,
+    RBFSurrogate,
+)
+from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.surrogate.training_set import _ArchiveObjectiveSetComponent
+
+_TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])
+_SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
+
+
+@runtime_parameters("F", "CR")
+class _PlainDE(_AlgorithmComponent, _ColumnDeclarer):
+    """Differential evolution that carries each trial's target in a column."""
+
+    def __init__(self, *, bounds: Any, f: float = 0.5, cr: float = 0.9) -> None:
+        self.bounds = bounds
+        self.F = f
+        self.CR = cr
+        self.asked_ids: list[list[int]] = []
+        self.used_F: list[float] = []
+
+    def get_required_attrs(self, problem: Any) -> list[PopulationAttribute]:
+        del problem
+        return [PopulationAttribute("target_idx", np.int64, (), default=-1)]
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        del archive, comparator
+        self.used_F.append(float(self.F))
+        x = np.asarray(population.get_array("x"), dtype=float)
+        n, dim = x.shape
+        count = n if n_offspring is None else n_offspring
+        rng = self.rng
+        trials = np.empty((count, dim), dtype=float)
+        targets = np.empty(count, dtype=np.int64)
+        lower, upper = self.bounds.bounds
+        for row in range(count):
+            target = row % n
+            a, b, c = rng.choice(n, size=3, replace=False)
+            cross = rng.random(dim) < self.CR
+            trial = x[a] + self.F * (x[b] - x[c])
+            trials[row] = np.clip(np.where(cross, trial, x[target]), lower, upper)
+            targets[row] = target
+        candidates = population.empty_like(capacity=count)
+        candidates.extend({"x": trials, "target_idx": targets})
+        self.asked_ids.append(
+            np.asarray(candidates.get_array("id"), dtype=np.int64).tolist()
+        )
+        return candidates
+
+    def tell(self, population, offspring, feedback, *, comparator):
+        del feedback
+        targets = np.asarray(offspring.get_array("target_idx"), dtype=np.int64)
+        parent_f = np.asarray(population.get_array("f"), dtype=float)
+        parent_cv = np.asarray(population.get_array("cv"), dtype=float)
+        trial_f = np.asarray(offspring.get_array("f"), dtype=float)
+        trial_cv = np.asarray(offspring.get_array("cv"), dtype=float)
+        n = len(population)
+        choice = np.arange(n, dtype=np.intp)
+        for row in range(len(offspring)):
+            target = int(targets[row])
+            if (
+                comparator.compare(
+                    trial_f[row], trial_cv[row], parent_f[target], parent_cv[target]
+                )
+                < 0
+            ):
+                choice[target] = n + row
+        pool = population.empty_like(capacity=n + len(offspring))
+        pool._extend_internal(population, preserve_ids=True)
+        pool._extend_internal(offspring, preserve_ids=True)
+        population.clear()
+        population._extend_internal(pool.extract(choice), preserve_ids=True)
+
+
+class _RecordingTrainingSet(_ArchiveObjectiveSetComponent):
+    def __init__(self) -> None:
+        self.comparators: list[Any] = []
+
+    def build(
+        self,
+        archive,
+        population,
+        candidate_x=None,
+        *,
+        comparator=None,
+        feature_encoder=None,
+    ):
+        self.comparators.append(comparator)
+        return super().build(
+            archive,
+            population,
+            candidate_x,
+            comparator=comparator,
+            feature_encoder=feature_encoder,
+        )
+
+
+class _WatchingAcquisition(MeanPrediction):
+    def __init__(self, direction: Any) -> None:
+        super().__init__(direction=direction)
+        self.preparations: list[tuple[Any, Any]] = []
+
+    def prepare(self, archive, rng=None, *, progress):
+        self.preparations.append((progress, rng))
+        return super().prepare(archive, rng=rng, progress=progress)
+
+
+class _WatchingFeedback(MixedFeedback):
+    def __init__(self) -> None:
+        super().__init__()
+        self.comparators: list[Any] = []
+
+    def build(
+        self,
+        candidates,
+        prediction,
+        evaluation,
+        evaluated_indices,
+        problem=None,
+        *,
+        population,
+        comparator,
+    ):
+        self.comparators.append(comparator)
+        return super().build(
+            candidates,
+            prediction,
+            evaluation,
+            evaluated_indices,
+            problem,
+            population=population,
+            comparator=comparator,
+        )
+
+
+class _RecordingSequenceSpace(SequenceSpace):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.sampled: list[tuple[tuple[Any, ...], ...]] = []
+        self.validations: list[tuple[tuple[tuple[Any, ...], ...], bool]] = []
+        self.events: list[tuple[str, Any]] = []
+
+    def sample(self, n, rng=None):
+        genomes = super().sample(n, rng)
+        self.sampled.append(genomes.sequences)
+        self.events.append(("sample", n))
+        return genomes
+
+    def validate(self, genomes):
+        result = super().validate(genomes)
+        self.validations.append((genomes.sequences, bool(result.valid)))
+        self.events.append(("validate", bool(result.valid)))
+        return result
+
+
+class _InvalidSamplingSequenceSpace(SequenceSpace):
+    def sample(self, n, rng=None):
+        del rng
+        rows = tuple((self.alphabet[0],) * (self.max_length + 1) for _ in range(n))
+        return VariableLengthBatch(rows)
+
+
+class _ReadingGenomeGA(_GenomeGAComponent):
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options)
+        self.facts: list[tuple[int, int, tuple[float, ...], type, Any]] = []
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        self.facts.append(
+            (
+                self.problem.dim,
+                self.problem.n_obj,
+                tuple(np.asarray(self.problem.direction, dtype=float).tolist()),
+                type(self.problem.space),
+                self.problem.space,
+            )
+        )
+        return super().ask(
+            population, archive, n_offspring=n_offspring, comparator=comparator
+        )
+
+
+class _RecordingEvaluator(ScriptedEvaluator):
+    def __init__(self, events: list[tuple[str, Any]]) -> None:
+        super().__init__()
+        self.events = events
+
+    def submit(self, request, problem):
+        self.events.append(("submit", len(request.candidate_ids)))
+        return super().submit(request, problem)
+
+
+def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None:
+    problem = _problem()
+    bounds = problem.space.services.require("BoundsService")
+    algorithm = _PlainDE(bounds=bounds)
+    strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
+    root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(2))
+    runtime = _Runtime(root, problem, SerialEvaluator(), seed=4, trace=True)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert _role_calls(runtime, "algorithm") == []
+
+        def check_published() -> None:
+            population = runtime.published.population
+            archive = runtime.published.archive
+            population_ids = _ids(population)
+            archive_ids = _ids(archive)
+            assert len(set(population_ids)) == len(population_ids)
+            assert len(set(archive_ids)) == len(archive_ids)
+            assert set(population_ids) <= set(archive_ids)
+            assert all(value >= 0 for value in (*population_ids, *archive_ids))
+            f = np.asarray(population.get_array("f"), dtype=float)
+            x = np.asarray(population.get_array("x"), dtype=float)
+            expected = np.asarray([problem.func(row) for row in x])
+            np.testing.assert_allclose(f, expected)
+            sources = np.asarray(
+                population.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8
+            ).tolist()
+            assert set(sources) == {_TRUE}
+            archive_sources = np.asarray(
+                archive.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8
+            ).tolist()
+            assert set(archive_sources) == {_TRUE}
+            assert "target_idx" in population.schema
+
+        counters = []
+        check_published()
+        counters.append(
+            (
+                runtime.observation.gen,
+                runtime.decision_count,
+                runtime.ledger.charged,
+            )
+        )
+        seen_archive_ids = set(_ids(runtime.published.archive))
+        seen_population_ids = set(_ids(runtime.published.population))
+
+        assert runtime.step() is StepStatus.ADVANCED
+        check_published()
+        counters.append(
+            (
+                runtime.observation.gen,
+                runtime.decision_count,
+                runtime.ledger.charged,
+            )
+        )
+        assert _role_calls(runtime, "algorithm") == ["ask", "tell"]
+        new_archive_ids = set(_ids(runtime.published.archive)) - seen_archive_ids
+        new_population_ids = (
+            set(_ids(runtime.published.population)) - seen_population_ids
+        )
+        assert seen_archive_ids <= set(_ids(runtime.published.archive))
+        assert new_population_ids and new_population_ids <= new_archive_ids
+
+        seen_archive_ids = set(_ids(runtime.published.archive))
+        seen_population_ids = set(_ids(runtime.published.population))
+        assert algorithm.F == 0.5
+        runtime.request(SetParameter("strategy.algorithm", "F", 0.2))
+        assert runtime.step() is StepStatus.ADVANCED
+        check_published()
+        counters.append(
+            (
+                runtime.observation.gen,
+                runtime.decision_count,
+                runtime.ledger.charged,
+            )
+        )
+        assert algorithm.F == 0.2
+        assert algorithm.used_F == [0.5, 0.2]
+        assert _role_calls(runtime, "algorithm") == ["ask", "tell", "ask", "tell"]
+        assert len(algorithm.asked_ids) == 2
+        assert all(set(ids) == {-1} for ids in algorithm.asked_ids)
+        new_archive_ids = set(_ids(runtime.published.archive)) - seen_archive_ids
+        new_population_ids = (
+            set(_ids(runtime.published.population)) - seen_population_ids
+        )
+        assert seen_archive_ids <= set(_ids(runtime.published.archive))
+        assert new_population_ids and new_population_ids <= new_archive_ids
+        assert counters == [(0, 0, 6), (1, 1, 11), (2, 2, 16)]
+
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.finish_reason == "termination"
+        assert algorithm.problem is problem
+        assert algorithm.bounds is bounds
+        assert not hasattr(algorithm, "allocator")
+        assert not hasattr(algorithm, "evaluator")
+    finally:
+        runtime.close()
+
+
+def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback() -> (
+    None
+):
+    problem = _problem()
+    parent_selection = WatchingParentSelection()
+    survivor_selection = WatchingSurvivorSelection()
+    training_set = _RecordingTrainingSet()
+    builder = _WatchingFeedback()
+    acquisition = _WatchingAcquisition(problem.direction)
+    algorithm = GA(
+        crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
+        mutation=MutationUniform(prob_var=0.5),
+        parent_selection=parent_selection,
+        survivor_selection=survivor_selection,
+    )._for_driver(problem=problem)
+    manager = GlobalSurrogateManager(
+        RBFSurrogate(GaussianKernel()), training_set=training_set
+    )._for_driver()
+    strategy = _ib(
+        problem,
+        algorithm=algorithm,
+        manager=manager,
+        acquisition=acquisition,
+        feedback_builder=builder,
+    )
+    with _bo_runtime(problem, strategy, seed=17) as run:
+        before = []
+        counters = []
+        population_sources: list[int] = []
+        for _ in range(3):
+            before.append(
+                (
+                    run.step_index,
+                    run.ledger.charged,
+                    run.decision_count,
+                    run.gen,
+                )
+            )
+            assert run.step() is StepStatus.ADVANCED
+            counters.append(
+                (
+                    run.observation.gen,
+                    run.decision_count,
+                    run.ledger.charged,
+                )
+            )
+            population_sources.extend(
+                np.asarray(
+                    run.observation.population.get_array(OBJECTIVE_SOURCE_COLUMN),
+                    dtype=np.uint8,
+                ).tolist()
+            )
+        assert counters == [(0, 0, 8), (1, 1, 10), (2, 2, 12)]
+        assert run.step() is StepStatus.FINISHED
+        root_comparator = run.root.comparator
+        assert parent_selection.comparators
+        assert all(
+            comparator is root_comparator for comparator in parent_selection.comparators
+        )
+        assert survivor_selection.comparators
+        assert all(
+            comparator is root_comparator
+            for comparator in survivor_selection.comparators
+        )
+        assert training_set.comparators
+        assert all(
+            comparator is root_comparator for comparator in training_set.comparators
+        )
+        assert builder.comparators
+        assert all(comparator is root_comparator for comparator in builder.comparators)
+        assert acquisition.preparations
+        prepared = [
+            (progress.step, progress.fe, progress.decision_count, progress.gen)
+            for progress, _ in acquisition.preparations
+        ]
+        assert prepared == before[1:]
+        assert all(rng is acquisition.rng for _, rng in acquisition.preparations)
+        population = run.observation.population
+        population_ids = _ids(population)
+        assert len(set(population_ids)) == len(population_ids)
+        assert all(value >= 0 for value in population_ids)
+        assert _SURROGATE in population_sources
+        for collection in (run.observation.archive, run.observation.pareto_archive):
+            archive_ids = _ids(collection)
+            assert len(set(archive_ids)) == len(archive_ids)
+            assert all(value >= 0 for value in archive_ids)
+            sources = np.asarray(
+                collection.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8
+            ).tolist()
+            assert all(source == _TRUE for source in sources)
+
+
+def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads() -> (
+    None
+):
+    space = _RecordingSequenceSpace(tuple(range(8)), 2, 6)
+    problem = Problem(
+        func=_sequence_value,
+        dim=space.dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
+    )
+    base = _sequence_algorithm(problem)
+    algorithm = _ReadingGenomeGA(
+        crossover=base.crossover,
+        mutation=base.mutation,
+        parent_selection=base.parent_selection,
+        survivor_selection=base.survivor_selection,
+    )
+    evaluator = _RecordingEvaluator(space.events)
+    runtime = _genome_runtime(
+        problem,
+        evaluator,
+        _strategy(algorithm),
+        initializer=GenomeInitializer(8, 5),
+    )
+
+    def check_published() -> None:
+        for collection in (
+            runtime.published.population,
+            runtime.published.archive,
+            runtime.published.pareto_archive,
+        ):
+            assert SequenceSpace.validate(space, collection.genomes).valid
+            sources = np.asarray(
+                collection.get_array(OBJECTIVE_SOURCE_COLUMN), dtype=np.uint8
+            ).tolist()
+            assert all(source == _TRUE for source in sources)
+
+    try:
+        mark = len(space.events)
+        assert runtime.step() is StepStatus.ADVANCED
+        assert space.events[mark:] == [
+            ("sample", 8),
+            ("validate", True),
+            ("submit", 8),
+        ]
+        assert space.validations == [(space.sampled[-1], True)]
+        published_sequences = {
+            tuple(sequence) for sequence in runtime.published.archive.genomes.sequences
+        }
+        assert published_sequences == set(space.sampled[-1])
+        check_published()
+        facts = (
+            problem.dim,
+            problem.n_obj,
+            tuple(np.asarray(problem.direction, dtype=float).tolist()),
+            type(space),
+            space,
+        )
+        for generation in range(2):
+            mark = len(space.events)
+            assert runtime.step() is StepStatus.ADVANCED
+            step_events = space.events[mark:]
+            validated = [
+                index
+                for index, event in enumerate(step_events)
+                if event[0] == "validate"
+            ]
+            submitted = [
+                index for index, event in enumerate(step_events) if event[0] == "submit"
+            ]
+            assert validated and submitted
+            assert validated[0] < submitted[0]
+            assert step_events[validated[0]] == ("validate", True)
+            assert algorithm.facts[-1][:4] == facts[:4]
+            assert algorithm.facts[-1][4] is facts[4]
+            assert len(algorithm.facts) == generation + 1
+            check_published()
+        assert runtime.step() is StepStatus.FINISHED
+
+        bad_space = _InvalidSamplingSequenceSpace(tuple(range(8)), 2, 6)
+        bad_problem = Problem(
+            func=_sequence_value,
+            dim=bad_space.dim,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            space=bad_space,
+        )
+        bad_algorithm = _sequence_algorithm(bad_problem)
+        bad_evaluator = ScriptedEvaluator()
+        bad_runtime = _genome_runtime(
+            bad_problem,
+            bad_evaluator,
+            _strategy(bad_algorithm),
+            initializer=GenomeInitializer(8, 5),
+        )
+        try:
+            with pytest.raises(
+                ValidationError,
+                match=r"SearchSpace\.sample returned invalid genomes",
+            ):
+                bad_runtime.step()
+            assert bad_evaluator.submitted == []
+            assert bad_runtime.ledger.charged == 0
+        finally:
+            bad_runtime.close()
+    finally:
+        runtime.close()

@@ -669,7 +669,14 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         assert runtime.fatal is False
         assert runtime.step_index == before + 1
         assert runtime.open_step is None
-        assert events == []
+        assert all(
+            isinstance(event, PostEvaluationRequestEvent) and event.ctx.step == 0
+            for event in events
+        )
+        assert not any(
+            isinstance(event, (PostEvaluationEvent, GenerationEndEvent))
+            for event in events
+        )
         assert runtime.ledger._published_mark >= before
         if position == "finish":
             assert runtime.finished is True

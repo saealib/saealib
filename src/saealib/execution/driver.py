@@ -129,6 +129,12 @@ from saealib.execution.evaluator import (
     EvaluationStatus,
     EvaluationUpdate,
 )
+from saealib.execution.event_translation import (
+    _ACTIVE_TRANSLATOR,
+    _EventTranslator,
+    _translation_builder,
+    _translation_roles,
+)
 from saealib.execution.events import (
     CollectionView,
     borrow_array,
@@ -369,6 +375,7 @@ class _Runtime:
         self._continuation_state: dict[int, tuple[str, _PlanTicket]] = {}
         self._stop_checked: OptimizationState | None = None
         self._stop_result = False
+        self._translator = _EventTranslator(self)
         try:
             _bind_tree(
                 self.store,
@@ -401,7 +408,7 @@ class _Runtime:
                 archive=published.archive,
                 pareto_archive=published.pareto_archive,
             )
-            for role in role_event_roles():
+            for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
                 self.hooks.subscribe(self._on_role_call, role=role)
             if type(on_rejection) is not str or on_rejection not in _ON_REJECTION:
                 raise ValidationError(
@@ -541,15 +548,22 @@ class _Runtime:
         """
         builder = role_event_builder(event.role, event.method, event.phase)
         if builder is None:
+            builder = _translation_builder(event.role, event.method, event.phase)
+        if builder is None:
             return
-        translated = builder(
-            self._observation,
-            event.inputs,
-            event.output,
-            event.position,
-            event.component,
-        )
-        self._dispatch(translated)
+        token = _ACTIVE_TRANSLATOR.set(None if event.nested else self._translator)
+        try:
+            translated = builder(
+                self._observation,
+                event.inputs,
+                event.output,
+                event.position,
+                event.component,
+            )
+        finally:
+            _ACTIVE_TRANSLATOR.reset(token)
+        if translated is not None:
+            self._dispatch(translated)
 
     def _has_handlers(self, event_type: type) -> bool:
         """Return whether a handler is registered for ``event_type``."""
@@ -603,7 +617,7 @@ class _Runtime:
                 self._dispatch_run_end()
                 return StepStatus.FINISHED
             try:
-                if not self._started:
+                if not self._started and self.step_index > 0:
                     self._dispatch(RunStartEvent(ctx=self._observation))
                     self._started = True
                 if self._trial is None:
@@ -1164,6 +1178,7 @@ class _Runtime:
         self.hooks.journal = journal
         trial.journal = journal
         self._trial = trial
+        self._translator.set_trial(trial)
         memory.rows = rows
         if rows:
             _append_evaluated_rows(self, trial, rows)
@@ -1487,6 +1502,8 @@ class _Runtime:
         results = self._plan_results(trial, entry, written, cursor.rows, final)
         trial.arrived = set(written)
         self._refresh_plan_views()
+        if trial.step == 0 and final:
+            self._dispatch_initial_requests(trial)
         self._apply(trial, results)
         if not final:
             return None
@@ -2345,6 +2362,7 @@ class _Runtime:
                 self.hooks.journal = None
                 self._journal = None
                 self._trial = None
+                self._translator.clear_trial()
                 for key in publication.orphans:
                     entry = self._plans.get(key)
                     if entry is not None:
@@ -2453,6 +2471,63 @@ class _Runtime:
             self._restore_commit_handler()
             raise KeyboardInterrupt
 
+    def _final_arrivals(self, trial: _Trial) -> list[_Arrival]:
+        """Return the trial's final arrivals from the delivery log."""
+        final: list[_Arrival] = []
+        for arrival in self.ledger.rewind():
+            if not arrival.final or arrival.record is None:
+                continue
+            owner = self._arrival_plan(arrival)
+            if owner is None or owner.step != trial.step:
+                continue
+            final.append(arrival)
+        final.sort(key=lambda arrival: arrival.serial)
+        return final
+
+    def _dispatch_request_events(
+        self,
+        requests: tuple[tuple[Any, ...], ...],
+        observation: OptimizationState,
+    ) -> None:
+        for request_id, candidate_ids, size, status in requests:
+            try:
+                self._dispatch(
+                    PostEvaluationRequestEvent(
+                        ctx=observation,
+                        request_id=request_id,
+                        candidate_ids=candidate_ids,
+                        size=size,
+                        status=status,
+                        origin_kind=0,
+                    )
+                )
+            except Exception as error:
+                if self._close_requested:
+                    raise
+                failure = EvaluationFatalError(
+                    "post-evaluation-request callback failed", observation
+                )
+                self._fatal = failure
+                raise failure from error
+
+    def _dispatch_initial_requests(self, trial: _Trial) -> None:
+        """Report the settled initial request before the step-0 ranking."""
+        final = self._final_arrivals(trial)
+        requests = tuple(_request_payload(arrival) for arrival in final)
+        trial.reported_requests.update(int(payload[0]) for payload in requests)
+        if not requests or not self._has_handlers(PostEvaluationRequestEvent):
+            return
+        observation = self._observation_for(
+            step=trial.step,
+            gen=self.gen,
+            fe=self.ledger.charged,
+            decision_count=self.decision_count,
+            population=_copy_collection(trial.population),
+            archive=_copy_collection(trial.archive),
+            pareto_archive=_copy_collection(trial.pareto_archive),
+        )
+        self._dispatch_request_events(requests, observation)
+
     def _publication_payloads(
         self,
         trial: _Trial,
@@ -2469,15 +2544,7 @@ class _Runtime:
         want_plans = self._has_handlers(PostEvaluationEvent)
         if not want_requests and not want_plans:
             return None, None
-        final: list[_Arrival] = []
-        for arrival in self.ledger.rewind():
-            if not arrival.final or arrival.record is None:
-                continue
-            owner = self._arrival_plan(arrival)
-            if owner is None or owner.step != trial.step:
-                continue
-            final.append(arrival)
-        final.sort(key=lambda arrival: arrival.serial)
+        final = self._final_arrivals(trial)
         own_final = [
             arrival for arrival in final if self._arrival_plan(arrival) is entry
         ]
@@ -2493,6 +2560,13 @@ class _Runtime:
             and own_final
         ):
             plan = _plan_payload(entry, own_final, self._offspring_values(entry))
+        if trial.step == 0:
+            remaining = tuple(
+                _request_payload(arrival)
+                for arrival in final
+                if int(arrival.request_id) not in trial.reported_requests
+            )
+            return (remaining if want_requests else None), plan
         return tuple(_request_payload(arrival) for arrival in final), plan
 
     def _refill_payloads(
@@ -2528,26 +2602,6 @@ class _Runtime:
         advanced: bool,
     ) -> None:
         """Deliver the events a publication produces, in publication order."""
-        for request_id, candidate_ids, size, status in requests:
-            try:
-                self._dispatch(
-                    PostEvaluationRequestEvent(
-                        ctx=self._observation,
-                        request_id=request_id,
-                        candidate_ids=candidate_ids,
-                        size=size,
-                        status=status,
-                        origin_kind=0,
-                    )
-                )
-            except Exception as error:
-                if self._close_requested:
-                    raise
-                failure = EvaluationFatalError(
-                    "post-evaluation-request callback failed", self._observation
-                )
-                self._fatal = failure
-                raise failure from error
         for offspring, candidate_ids, request_id, status in plans:
             self._dispatch(
                 PostEvaluationEvent(
@@ -2558,8 +2612,12 @@ class _Runtime:
                     status=status,
                 )
             )
+        self._dispatch_request_events(requests, self._observation)
         if advanced and step >= 1:
             self._dispatch(GenerationEndEvent(ctx=self._observation))
+        if step == 0 and advanced and not self._started:
+            self._dispatch(RunStartEvent(ctx=self._observation))
+            self._started = True
 
     def _cancel_ticket(self, entry: _Plan, walk: _HandleWalk | None = None) -> None:
         """Release one plan's handles where the evaluator allows."""
@@ -2600,6 +2658,7 @@ class _Runtime:
         self._consumed_serial = trial.consumed_serial
         self._stop_cause = trial.stop_cause
         self._trial = None
+        self._translator.clear_trial()
         return failures[0] if failures else None
 
     def _finish(self, reason: str) -> StepStatus:
@@ -2857,6 +2916,7 @@ class _Trial:
     records_fixed: bool = False
     generations: int = 0
     delivered_plans: list[int] = field(default_factory=list)
+    reported_requests: set[int] = field(default_factory=set)
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
     orphans: set[int] = field(default_factory=set)
 
@@ -3615,13 +3675,32 @@ def _plan_payload(
     """Return the plan event fields of one plan delivered final.
 
     The offspring are the proposal's candidates carrying the values the plan's
-    arrivals established.
+    arrivals established.  A standard single-request plan reports only the
+    rows whose result is established, in the request's candidate ID order.
     """
     ticket = entry.ticket
     assert ticket is not None
-    candidate_ids = borrow_array(
-        np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
-    )
+    if len(entry.plan.requests) == 1 and not entry.replicate and not entry.promotion:
+        established: set[int] = set()
+        for rows in _plan_rows(entry, entry.arrivals or final):
+            established.update(int(value) for value in rows[0])
+        selected = [
+            int(value)
+            for value in entry.plan.requests[0].candidate_ids
+            if int(value) in established
+        ]
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        positions = {int(value): row for row, value in enumerate(ids)}
+        rows_to_keep = np.asarray(
+            [positions[value] for value in selected if value in positions],
+            dtype=np.intp,
+        )
+        offspring = offspring.extract(rows_to_keep)
+        candidate_ids = borrow_array(np.asarray(selected, dtype=np.int64))
+    else:
+        candidate_ids = borrow_array(
+            np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        )
     return (
         CollectionView(offspring),
         candidate_ids,

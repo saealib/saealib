@@ -2822,16 +2822,16 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
         )
 
         assert [name for name, _, _ in events] == [
+            "PostEvaluationRequestEvent",
             "RunStartEvent",
-            "PostEvaluationRequestEvent",
             "GenerationStartEvent",
             "GenerationEndEvent",
             "GenerationStartEvent",
             "GenerationEndEvent",
-            "PostEvaluationRequestEvent",
             "PostEvaluationEvent",
             "PostEvaluationRequestEvent",
             "PostEvaluationEvent",
+            "PostEvaluationRequestEvent",
             "RunEndEvent",
         ]
         delivered = [ids for name, _, ids in events if name == "PostEvaluationEvent"]

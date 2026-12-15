@@ -812,6 +812,7 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     ) -> None:
         self.pymoo_algorithm = pymoo_algorithm
         self.allow_partial_tell = bool(allow_partial_tell)
+        self._requires_complete_batch = not self.allow_partial_tell
         self.bounds = bounds
         self._initialized = False
         self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)

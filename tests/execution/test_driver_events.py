@@ -251,7 +251,7 @@ def _stream_states(runtime: _Runtime) -> dict[Any, Any]:
 # --------------------------------------------------------------- run bounds
 
 
-def test_run_start_precedes_the_first_commit_point(
+def test_run_start_follows_the_step_zero_commit_and_initial_events(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     order: list[str] = []
@@ -267,7 +267,7 @@ def test_run_start_precedes_the_first_commit_point(
 
     runtime.step()
 
-    assert order[:2] == ["run", "commit"]
+    assert order[:2] == ["commit", "run"]
 
 
 def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
@@ -290,7 +290,7 @@ def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
     assert info.value is error
     assert node.target.value == 0
     assert len(runtime._records.take()) == 1
-    assert runtime.step_index == 0
+    assert runtime.step_index == 1
 
     assert runtime.step() is StepStatus.ADVANCED
 
@@ -561,9 +561,11 @@ def test_a_collection_view_exposes_only_read_members() -> None:
     captured: dict[str, Any] = {}
 
     def handler(event: PostEvaluationRequestEvent) -> None:
+        if event.ctx.step == 0:
+            return
         view = event.ctx.population
         assert isinstance(view, _ReadOnlyCollection)
-        assert len(view) == 4
+        assert len(view) == 8
         array = view.get_array("f")
         assert array.flags.writeable is False
         with pytest.raises(ValueError):
@@ -626,8 +628,9 @@ def test_a_collection_view_exposes_only_read_members() -> None:
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     runtime.step()
+    runtime.step()
 
-    assert len(captured["view"]) == 4
+    assert len(captured["view"]) == 8
 
 
 def test_plan_candidates_are_a_collection_view_with_protected_ids() -> None:
@@ -775,9 +778,9 @@ _LIFECYCLE = (
 @pytest.mark.parametrize(
     ("event_type", "preliminary", "expected"),
     [
-        (RunStartEvent, 0, (0, 0)),
+        (RunStartEvent, 0, (1, 1)),
         (GenerationStartEvent, 1, (1, 1)),
-        (PostEvaluationRequestEvent, 0, (1, 1)),
+        (PostEvaluationRequestEvent, 0, (0, 1)),
         (PostEvaluationEvent, 1, (2, 2)),
         (GenerationEndEvent, 1, (2, 2)),
         (RunEndEvent, 2, (2, 2)),
@@ -1229,7 +1232,7 @@ def test_registering_handlers_does_not_change_the_trajectory() -> None:
     assert _stream_states(loud) == _stream_states(quiet)
 
 
-def test_a_rolled_back_trial_fires_no_publication_event() -> None:
+def test_a_rolled_back_trial_repeats_only_the_delivered_request_event() -> None:
     node = Strategy()
     node.fail_apply_on = {1: RuntimeError("the first delivery was refused")}
     runtime = _make(node)
@@ -1244,13 +1247,13 @@ def test_a_rolled_back_trial_fires_no_publication_event() -> None:
     with pytest.raises(RuntimeError, match="first delivery was refused"):
         runtime.step()
 
-    assert log == []
+    assert _names(log) == ["PostEvaluationRequestEvent"]
     assert runtime.step_index == 0
     assert len(runtime.published.population) == 0
 
     _settle(runtime)
 
-    assert _names(log) == ["PostEvaluationRequestEvent"]
+    assert _names(log) == ["PostEvaluationRequestEvent", "PostEvaluationRequestEvent"]
     assert runtime.step_index == 1
 
 
@@ -1368,8 +1371,8 @@ def test_a_failing_request_event_handler_makes_the_run_fatal() -> None:
     assert info.value.__cause__ is error
     assert "post-evaluation-request callback failed" in str(info.value)
     assert runtime.fatal is True
-    assert runtime.step_index == 1
-    assert len(runtime.published.archive) == 4
+    assert runtime.step_index == 0
+    assert len(runtime.published.archive) == 0
 
     with pytest.raises(EvaluationFatalError) as again:
         runtime.step()
@@ -1508,17 +1511,20 @@ def test_schema_names_that_collide_with_members_are_read_as_columns() -> None:
     runtime = _make(CollidingStrategy())
 
     def handler(event: PostEvaluationRequestEvent) -> None:
+        if event.ctx.step == 0:
+            return
         view = event.ctx.population
         for name in ("clear", "space", "add_columns"):
             value = getattr(view, name)
             assert isinstance(value, np.ndarray)
-            assert value.shape == (4,)
+            assert value.shape == (8,)
             assert not callable(value)
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     assert runtime.step() is StepStatus.ADVANCED
+    assert runtime.step() is StepStatus.ADVANCED
 
-    assert len(runtime.published.population) == 4
+    assert len(runtime.published.population) == 8
 
 
 def test_initial_observation_failure_releases_the_binding(
@@ -1581,7 +1587,7 @@ def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
     assert seen[-1].size == 0
 
 
-def test_publication_events_are_ordered_request_plan_generation() -> None:
+def test_publication_events_are_ordered_plan_request_generation() -> None:
     runtime = _make(BoundedStrategy(stop_at=2))
     log: list[Any] = []
     for event_type in _LIFECYCLE:
@@ -1594,8 +1600,8 @@ def test_publication_events_are_ordered_request_plan_generation() -> None:
     names = _names(log)
     assert names == [
         "GenerationStartEvent",
-        "PostEvaluationRequestEvent",
         "PostEvaluationEvent",
+        "PostEvaluationRequestEvent",
         "GenerationEndEvent",
     ]
 
@@ -1639,7 +1645,7 @@ def test_a_generation_end_handler_failure_does_not_stop_the_next_step() -> None:
     assert runtime.step() is StepStatus.ADVANCED
 
 
-def test_a_plan_event_keeps_all_proposal_candidates() -> None:
+def test_a_plan_event_reports_only_the_planned_proposal_rows() -> None:
     class SupersetStrategy(Strategy):
         def _propose(
             self, population: Any, progress: Any, limit: int | None
@@ -1658,8 +1664,8 @@ def test_a_plan_event_keeps_all_proposal_candidates() -> None:
     assert _settle(runtime) is StepStatus.ADVANCED
 
     (plan,) = plans
-    assert plan.candidate_ids.tolist() == [4, 5, 6, 7]
-    assert len(plan.offspring) == 4
+    assert plan.candidate_ids.tolist() == [4, 5]
+    assert len(plan.offspring) == 2
 
 
 def test_terminal_publication_writes_are_never_applied() -> None:
@@ -2311,11 +2317,11 @@ def _delivered_facts(node: Any, runtime: _Runtime) -> dict[str, np.ndarray]:
 def _register_plan_from_requests(
     runtime: _Runtime, sink: list[PostEvaluationEvent]
 ) -> None:
-    """Register the plan handler from a request event of a later step."""
+    """Register the plan handler on the first delivered request event."""
 
-    def register(event: PostEvaluationRequestEvent) -> None:
+    def register(_event: PostEvaluationRequestEvent) -> None:
         callbacks = runtime.callbacks
-        if event.ctx.step >= 1 and not callbacks.handlers.get(PostEvaluationEvent):
+        if not callbacks.handlers.get(PostEvaluationEvent):
             callbacks.register(PostEvaluationEvent, sink.append)
 
     runtime.callbacks.register(PostEvaluationRequestEvent, register)

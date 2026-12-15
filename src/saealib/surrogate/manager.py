@@ -1015,6 +1015,21 @@ class _GlobalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
 class _LocalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
     """Fit one local model per candidate and predict each individually."""
 
+    def fit(
+        self,
+        archive,
+        *,
+        population=None,
+        comparator=None,
+        feature_encoder=None,
+        progress=None,
+        _predict_only: bool = False,
+    ) -> None:
+        """Compute local accuracy, or serve as the predict fit boundary."""
+        if _predict_only:
+            return
+        self._fit(archive, population, comparator, feature_encoder, progress)
+
     def _fit(self, archive, population, comparator, feature_encoder, progress):
         if self.accuracy_evaluator is not None:
             archive_x = _collection_features(
@@ -1029,6 +1044,16 @@ class _LocalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
             )
 
     def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
+        if refit:
+            self.fit(
+                archive,
+                population=population,
+                comparator=comparator,
+                feature_encoder=encoder,
+                progress=progress,
+                _predict_only=True,
+            )
+
         def build_data(x):
             return self.training_set.build(
                 archive,

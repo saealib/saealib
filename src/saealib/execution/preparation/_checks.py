@@ -13,6 +13,7 @@ from typing import Any
 from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic
 from saealib.execution.preparation.components import _component_checks
+from saealib.execution.preparation.delivery import _delivery_checks
 from saealib.execution.preparation.feature_encoder import (
     _collect_component_diagnostics,
 )
@@ -34,4 +35,5 @@ _CHECKS: tuple[_Check, ...] = (
     _check_default_component_provenance,
     _requirement_checks,
     _check_representation,
+    _delivery_checks,
 )

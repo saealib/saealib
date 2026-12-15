@@ -107,7 +107,6 @@ class _UnknownDeclarations(Component):
 
 class _KnownDeclarations(Component):
     _assumptions: ClassVar[dict[str, bool]] = {"evaluation.deterministic": False}
-    _required_runtime_capabilities = ("partial_feedback",)
     _offered_runtime_capabilities = ("partial_feedback",)
 
 

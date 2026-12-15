@@ -120,6 +120,54 @@ def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -
         assert replacement.asked == [(runtime.problem, population_rows)]
 
 
+def test_a_hook_refusal_of_a_controller_replacement_names_the_controller() -> None:
+    replacement = Probe(
+        diagnostics=(
+            _diagnostic(
+                Severity.ERROR,
+                "pymoo_pop_size_mismatch",
+                "the engine size does not match",
+            ),
+        )
+    )
+    with closing(_make(first=Box(), on_rejection="stop")) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+
+        class FromController:
+            def decide(self, observation: Any) -> list[Any]:
+                return [ReplaceComponent("strategy.second", replacement)]
+
+        runtime.add_controller(FromController())
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.source == "controller 0 (FromController)"
+        assert raised.value.diagnostics[0].path == Position.parse("strategy.second")
+
+
+def test_an_info_hook_diagnostic_is_neither_raised_nor_warned() -> None:
+    replacement = Probe(
+        diagnostics=(
+            _diagnostic(
+                Severity.INFO,
+                "pymoo_pop_size_checked",
+                "the engine size is checked",
+            ),
+        )
+    )
+    with closing(_make(first=Box())) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        runtime.request(ReplaceComponent("strategy.second", replacement))
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            assert runtime.step() is StepStatus.ADVANCED
+        assert [
+            item for item in seen if "the engine size is checked" in str(item.message)
+        ] == []
+        assert runtime.root.strategy.second is replacement
+        assert runtime.configuration_version == version + 1
+
+
 def test_a_warning_hook_diagnostic_is_reported_and_the_replacement_is_published() -> (
     None
 ):
@@ -185,6 +233,15 @@ def test_the_hook_receives_the_published_population_row_count() -> None:
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
         assert replacement.asked == [(runtime.problem, rows)]
+
+
+def test_a_replacement_before_the_first_step_receives_no_population_size() -> None:
+    replacement = Probe()
+    with closing(_make(first=Box())) as runtime:
+        runtime.request(ReplaceComponent("strategy.second", replacement))
+        assert runtime.step() is StepStatus.ADVANCED
+        assert replacement.asked == [(runtime.problem, None)]
+        assert runtime.root.strategy.second is replacement
 
 
 def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> None:

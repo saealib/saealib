@@ -763,26 +763,30 @@ class _CommitPoint:
         """Check the commit point's restrictions and restore every entry."""
         runtime = self.runtime
         if runtime.portable_checkpointing:
-            refused = _first_non_checkpointable(self.applied_tree)
-            if refused is not None:
-                position, component = refused
-                diagnostic = _checkpointable_diagnostic(position, component)
-                error = ConfigurationError(
-                    diagnostic.message,
-                    code=diagnostic.code,
-                    diagnostics=(diagnostic,),
+            refusal = _portable_checkpointing_refusal(self.applied_tree)
+            if refusal is not None:
+                position, error = refusal
+                diagnostic = error.diagnostics[0]
+                raise _RejectionError(
+                    position,
+                    error,
+                    diagnostic=diagnostic,
+                    source=self._source_for(diagnostic),
                 )
-                raise _RejectionError(position, error, diagnostic=diagnostic)
         if any(entry.target == _POPULATION_TARGET for entry in runtime._rows):
             refusal = _injected_rows_refusal(self.applied_tree, _POPULATION_TARGET)
             if refusal is not None:
                 position, error = refusal
+                diagnostic = _diagnostic(position, str(error), _PLACEMENT)
                 raise _RejectionError(
                     position,
                     error,
-                    diagnostic=_diagnostic(position, str(error), _PLACEMENT),
+                    diagnostic=diagnostic,
+                    source=self._source_for(diagnostic),
                 )
-        population_size = len(runtime.published.population)
+        population_size = (
+            len(runtime.published.population) if runtime.step_index > 0 else None
+        )
         for position in sorted(self.entering):
             component = self.applied_tree[position]
             findings = self._user_call(
@@ -800,12 +804,18 @@ class _CommitPoint:
                         code=diagnostic.code,
                         diagnostics=(diagnostic,),
                     )
-                    raise _RejectionError(position, error, diagnostic=diagnostic)
-                warnings.warn(
-                    f"{position}: {diagnostic.code}: {diagnostic.message}",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
+                    raise _RejectionError(
+                        position,
+                        error,
+                        diagnostic=diagnostic,
+                        source=self._source_for(diagnostic),
+                    )
+                elif diagnostic.severity is Severity.WARNING:
+                    warnings.warn(
+                        f"{position}: {diagnostic.code}: {diagnostic.message}",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
         for position in sorted(self.entering):
             component = self.applied_tree[position]
             restore = getattr(component, "_restore_construction_state", None)
@@ -2123,32 +2133,35 @@ def _declares_assumption_false(component: Any, name: str) -> bool:
     return isinstance(assumptions, Mapping) and assumptions.get(name, True) is False
 
 
-def _first_non_checkpointable(tree: Any) -> tuple[Position, Any] | None:
-    """Return the first component that portable checkpointing cannot carry."""
+def _portable_checkpointing_refusal(
+    tree: Any,
+) -> tuple[Position, ConfigurationError] | None:
+    """Return the refusal of the first component a portable checkpoint cannot carry."""
     for position in tree:
         component = tree[position]
         if _declares_assumption_false(component, "state.checkpointable"):
-            return position, component
+            message = (
+                "Portable checkpointing requires state.checkpointable=True; "
+                f"{type(component).__name__} declares state.checkpointable=False."
+            )
+            diagnostic = Diagnostic(
+                severity=Severity.ERROR,
+                code="state_not_checkpointable",
+                message=message,
+                path=position,
+                resolutions=(
+                    "Write pickle checkpoints or omit the checkpoint path for "
+                    "this run.",
+                    "Make the component's state exportable and declare "
+                    "state.checkpointable=True.",
+                ),
+            )
+            return position, ConfigurationError(
+                message,
+                code=diagnostic.code,
+                diagnostics=(diagnostic,),
+            )
     return None
-
-
-def _checkpointable_diagnostic(position: Position, component: Any) -> Diagnostic:
-    """Return the refusal of a component a portable checkpoint cannot carry."""
-    message = (
-        "Portable checkpointing requires state.checkpointable=True; "
-        f"{type(component).__name__} declares state.checkpointable=False."
-    )
-    return Diagnostic(
-        severity=Severity.ERROR,
-        code="state_not_checkpointable",
-        message=message,
-        path=position,
-        resolutions=(
-            "Write pickle checkpoints or omit the checkpoint path for this run.",
-            "Make the component's state exportable and declare "
-            "state.checkpointable=True.",
-        ),
-    )
 
 
 def _injected_rows_refusal(

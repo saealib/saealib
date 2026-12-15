@@ -17,6 +17,7 @@ import numpy as np
 from saealib.execution.evaluator import request_origin_kind
 from saealib.execution.history import (
     History,
+    _empty_surrogate_accuracy_blocks,
     _evaluation_status_code,
     _front_blocks,
     _generation_summary,
@@ -109,8 +110,7 @@ def _record_generation(history: History, observation: Any) -> None:
 def _record_decision(history: History, observation: Any, entry: Any) -> None:
     if not history.is_enabled("decision_candidates"):
         return
-    plan = getattr(entry, "plan", None)
-    if plan is None or not getattr(plan, "requests", ()):
+    if not entry.plan.requests:
         return
     recorded = history.channel("decision_candidates").get("decision_count")
     if (
@@ -128,13 +128,13 @@ def _record_decision(history: History, observation: Any, entry: Any) -> None:
         int(candidate_id): row
         for row, candidate_id in enumerate(candidates.get_array("id"))
     }
-    for request in plan.requests:
+    for request in entry.plan.requests:
         for candidate_id in request.candidate_ids:
             row = candidate_rows.get(int(candidate_id))
             if row is not None:
                 selected[row, 0] = True
     acquisition_scores = np.full((size, 1), np.nan, dtype=np.float64)
-    scores = getattr(entry, "scores", None)
+    scores = entry.scores
     if scores is not None:
         try:
             score_values = np.array(scores, dtype=np.float64, copy=True)
@@ -144,9 +144,8 @@ def _record_decision(history: History, observation: Any, entry: Any) -> None:
             acquisition_scores[:, 0] = score_values
     prediction_mean = np.full((size, n_obj), np.nan, dtype=np.float64)
     prediction_std = np.full((size, n_obj), np.nan, dtype=np.float64)
-    predictions = getattr(entry, "predictions", None)
-    if predictions is not None:
-        objective_channel = predictions.channels.get("objective")
+    if entry.predictions is not None:
+        objective_channel = entry.predictions.channels.get("objective")
         if objective_channel is not None:
             try:
                 mean_values = np.array(
@@ -232,7 +231,11 @@ def _record_arrivals(
                 confirmed=int(arrival.size),
             )
             history._evaluation_keys.add(key)
-        if surrogate_enabled and key not in history._surrogate_accuracy_keys:
+        if (
+            surrogate_enabled
+            and key not in history._surrogate_accuracy_keys
+            and (entry is None or entry.step != 0)
+        ):
             blocks = _arrival_surrogate_blocks(arrival, entry, observation.problem)
             history.append_block(
                 "surrogate_accuracy",
@@ -253,9 +256,17 @@ def _record_arrivals(
 def _arrival_charged(history: History, arrival: Any, request_id: int) -> int:
     if not arrival.rows_charged:
         return 0
-    if any(key[0] == request_id for key in history._evaluation_keys):
-        return 0
-    return int(arrival.charged_after) - int(arrival.charged_before)
+    before = int(arrival.charged_before)
+    after = int(arrival.charged_after)
+    channel = history.channel("evaluation")
+    request_ids = channel.get("request_id")
+    fe_after = channel.get("fe_after")
+    recorded = before
+    if request_ids is not None and fe_after is not None:
+        prior = fe_after[request_ids == request_id]
+        if len(prior):
+            recorded = max(before, int(np.max(prior)))
+    return max(0, after - recorded)
 
 
 def _origin_context(entry: Any) -> tuple[int, int]:
@@ -278,26 +289,17 @@ def _arrival_evaluation_blocks(arrival: Any) -> dict[str, np.ndarray]:
     }
 
 
-def _empty_surrogate_blocks(n_obj: int) -> dict[str, np.ndarray]:
-    empty = np.empty((0, n_obj), dtype=np.float64)
-    return {"predicted": empty, "true": empty.copy()}
-
-
 def _arrival_surrogate_blocks(
     arrival: Any, entry: Any, problem: Any
 ) -> dict[str, np.ndarray]:
     n_obj = int(problem.n_obj)
-    empty = _empty_surrogate_blocks(n_obj)
+    empty = _empty_surrogate_accuracy_blocks(n_obj)
     if entry is None:
         return empty
-    candidates = getattr(entry, "candidates", None)
-    predictions = getattr(entry, "predictions", None)
-    if candidates is None or predictions is None:
+    if entry.predictions is None:
         return empty
-    channels = getattr(predictions, "channels", None)
-    if channels is None:
-        return empty
-    objective_channel = channels.get("objective")
+    candidates = entry.candidates
+    objective_channel = entry.predictions.channels.get("objective")
     if objective_channel is None:
         return empty
     candidate_ids = np.asarray(candidates.get_array("id"))

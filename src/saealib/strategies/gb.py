@@ -365,6 +365,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         if target == 0:
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
 
+        predictions = None
         if self.gen_ctrl > 0:
             self._require_surrogate_ready()
             self.surrogate_manager.fit(
@@ -403,6 +404,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                     feature_encoder=self.feature_encoder,
                     progress=inner_progress,
                 )
+                predictions = inner_pred
                 self.acquisition.evaluate(
                     inner_x, inner_pred, archive, progress=inner_progress
                 )
@@ -447,7 +449,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         return Proposal(
             candidates=candidates,
             plan=plan,
-            predictions=None,
+            predictions=predictions,
             generations=self.gen_ctrl + 1,
         )
 

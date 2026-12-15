@@ -87,6 +87,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
+from saealib.execution.driven_history import record_commit_point
 from saealib.execution.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -1294,7 +1295,18 @@ class _CommitPoint:
                 pareto_archive=published.pareto_archive,
             )
         self._consume()
+        self._record_history()
         return version
+
+    def _record_history(self) -> None:
+        """Record the committed arrivals of this commit point into the history."""
+        runtime = self.runtime
+        history = runtime.history
+        if history is None:
+            return
+        arrivals = [arrival for ticket in self.tickets for arrival in ticket.arrivals]
+        if arrivals:
+            record_commit_point(history, runtime.observation, arrivals)
 
     def _dispatch(self) -> None:
         """Dispatch the published configuration once."""
@@ -1503,6 +1515,7 @@ class _CommitPoint:
             archive=published.archive,
             pareto_archive=published.pareto_archive,
         )
+        self._record_history()
 
     def _rejection(self, error: _RejectionError) -> ReplacementRejectedError:
         """Build the rejection of one refused change."""

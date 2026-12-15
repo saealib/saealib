@@ -1028,7 +1028,7 @@ def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> N
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.ledger.charged == 8
         submitted = len(evaluator.submitted)
-        with pytest.raises(ValidationError, match="fidelity_promotion"):
+        with pytest.raises(ConfigurationError, match="fidelity_promotion"):
             runtime.step()
         assert runtime.ledger.charged == 8
         assert len(evaluator.submitted) == submitted

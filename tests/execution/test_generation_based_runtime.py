@@ -990,17 +990,33 @@ def test_candidates_over_budget_and_explicit_planner_refusals() -> None:
         (
             lambda ids: LedgerEvaluationPlan(
                 requests=(PlannedEvaluation(candidate_ids=ids[:1]),),
-                completion_rule="fidelity_promotion",
+                completion_rule="other",
             ),
             "completion rule cannot be",
         ),
         (
-            lambda ids: LedgerEvaluationPlan.of(ids[:1], replicates=2),
-            "cannot ask for 2 replicates",
+            lambda ids: LedgerEvaluationPlan(
+                requests=(PlannedEvaluation(candidate_ids=ids[:1]),),
+                completion_rule="fidelity_promotion",
+            ),
+            "next_fidelity",
         ),
         (
-            lambda ids: LedgerEvaluationPlan.of(ids[:1], fidelity=1),
-            "cannot name fidelity 1",
+            lambda ids: LedgerEvaluationPlan(
+                requests=(
+                    PlannedEvaluation(candidate_ids=ids[:1]),
+                    PlannedEvaluation(candidate_ids=ids[1:2]),
+                ),
+                completion_rule="fidelity_promotion",
+            ),
+            "carries one low-fidelity request",
+        ),
+        (
+            lambda ids: LedgerEvaluationPlan(
+                requests=(PlannedEvaluation(candidate_ids=ids[:1], replicates=2),),
+                completion_rule="fidelity_promotion",
+            ),
+            "evaluates its low-fidelity rows once",
         ),
         (
             lambda ids: LedgerEvaluationPlan(

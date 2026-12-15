@@ -11,6 +11,7 @@ import numpy as np
 
 from saealib.acquisition.base import AcquisitionResult
 from saealib.component.base import Component
+from saealib.component.parameters import updates
 from saealib.component.roles import (
     ParameterSpec,
     Role,
@@ -171,6 +172,14 @@ register_role(
 )
 
 
+def _all_plan(candidates: Population, **request: Any) -> LedgerEvaluationPlan:
+    """Return one request holding every candidate ID, or an empty plan."""
+    ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+    if not len(ids):
+        return LedgerEvaluationPlan()
+    return LedgerEvaluationPlan.of(ids, **request)
+
+
 class _EvaluateAllComponent(_EvaluationPlannerComponent):
     """Request one true evaluation of every candidate."""
 
@@ -181,10 +190,7 @@ class _EvaluateAllComponent(_EvaluationPlannerComponent):
     ) -> LedgerEvaluationPlan:
         """Return one request holding every candidate ID, in candidate order."""
         del acquisition
-        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
-        if not len(ids):
-            return LedgerEvaluationPlan()
-        return LedgerEvaluationPlan.of(ids)
+        return _all_plan(candidates)
 
 
 def _scores(
@@ -244,6 +250,136 @@ def _validate_non_negative_int(value: Any, name: str = "k") -> int:
     if count < 0:
         raise ValidationError(f"{name} must be non-negative")
     return count
+
+
+def _validate_replicates(value: Any) -> int:
+    """Return ``value`` as a positive replicate count."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValidationError("replicates must be a positive integer")
+    count = int(value)
+    if count < 1:
+        raise ValidationError("replicates must be a positive integer")
+    return count
+
+
+def _validate_fidelity(value: Any) -> int:
+    """Return ``value`` as a non-negative fidelity level."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValidationError("fidelity must be a non-negative integer")
+    level = int(value)
+    if level < 0:
+        raise ValidationError("fidelity must be a non-negative integer")
+    return level
+
+
+def _validate_next_fidelity(value: Any, fidelity: int) -> int:
+    """Return ``value`` as a fidelity level above ``fidelity``."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+        raise ValidationError("next_fidelity must exceed fidelity")
+    level = int(value)
+    if level <= fidelity:
+        raise ValidationError("next_fidelity must exceed fidelity")
+    return level
+
+
+def _validate_promotion_count(value: Any) -> int | None:
+    """Return ``value`` as a positive promotion count or ``None``."""
+    if value is None:
+        return None
+    if (
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, np.integer))
+        or int(value) < 1
+    ):
+        raise ValidationError("promotion_count must be positive")
+    return int(value)
+
+
+def _validate_promotion_fraction(value: Any) -> float:
+    """Return ``value`` as a finite promotion fraction in ``(0, 1]``."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+        raise ValidationError("promotion_fraction must be in (0, 1]")
+    fraction = float(value)
+    if not np.isfinite(fraction) or not 0.0 < fraction <= 1.0:
+        raise ValidationError("promotion_fraction must be in (0, 1]")
+    return fraction
+
+
+class _RepeatedEvaluationComponent(_EvaluationPlannerComponent):
+    """Request every candidate with an explicit replicate count on a driven run."""
+
+    def __init__(self, replicates: int = 2) -> None:
+        self.replicates = _validate_replicates(replicates)
+
+    @updates("replicates")
+    def _change_replicates(self, replicates: int) -> None:
+        self.replicates = _validate_replicates(replicates)
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+    ) -> LedgerEvaluationPlan:
+        """Return one replicated request holding every candidate ID."""
+        del acquisition
+        return _all_plan(candidates, replicates=self.replicates)
+
+
+class _FidelityEvaluationComponent(_EvaluationPlannerComponent):
+    """Attach an explicit fidelity level to every candidate on a driven run."""
+
+    def __init__(self, fidelity: int = 0) -> None:
+        self.fidelity = _validate_fidelity(fidelity)
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+    ) -> LedgerEvaluationPlan:
+        """Return one fidelity-carrying request holding every candidate ID."""
+        del acquisition
+        return _all_plan(candidates, fidelity=self.fidelity)
+
+
+class _FidelityPromotionComponent(_FidelityEvaluationComponent):
+    """Request every candidate at one fidelity and mark a promotion continuation."""
+
+    def __init__(
+        self,
+        fidelity: int = 0,
+        next_fidelity: int | None = None,
+        *,
+        promotion_count: int | None = None,
+        promotion_fraction: float = 0.5,
+    ) -> None:
+        super().__init__(fidelity)
+        self.next_fidelity = (
+            None
+            if next_fidelity is None
+            else _validate_next_fidelity(next_fidelity, self.fidelity)
+        )
+        self.promotion_count = _validate_promotion_count(promotion_count)
+        self.promotion_fraction = _validate_promotion_fraction(promotion_fraction)
+
+    def plan(
+        self,
+        candidates: Population,
+        acquisition: AcquisitionResult | None,
+    ) -> LedgerEvaluationPlan:
+        """Return the low-fidelity request and its continuation metadata."""
+        if self.next_fidelity is None:
+            return super().plan(candidates, acquisition)
+        del acquisition
+        return _all_plan(
+            candidates,
+            completion_rule="fidelity_promotion",
+            fidelity=self.fidelity,
+            metadata={
+                "next_fidelity": self.next_fidelity,
+                "promotion_count": self.promotion_count,
+                "promotion_fraction": self.promotion_fraction,
+            },
+        )
 
 
 class _RatioEvaluationComponent(_EvaluationPlannerComponent):
@@ -482,6 +618,11 @@ class RepeatedEvaluation(_RequestPlanner):
             completion_rule="all_requests_completed",
             artifacts={"replicates": self.replicates},
         )
+
+    def _for_driver(self) -> _RepeatedEvaluationComponent:
+        """Return this planner as a driven-run planner component."""
+        _require_own_for_driver(self)
+        return _RepeatedEvaluationComponent(self.replicates)
 
     def plan_replicates(self, candidates, ctx):
         """Build one request per replicate for the same candidate IDs."""
@@ -735,6 +876,11 @@ class FidelityEvaluation(_RequestPlanner):
             )
         )
 
+    def _for_driver(self) -> _FidelityEvaluationComponent:
+        """Return this planner as a driven-run planner component."""
+        _require_own_for_driver(self)
+        return _FidelityEvaluationComponent(self.fidelity)
+
 
 @register()
 class FidelityPromotion(FidelityEvaluation):
@@ -782,4 +928,14 @@ class FidelityPromotion(FidelityEvaluation):
                 "promotion_fraction": self.promotion_fraction,
             },
             artifacts={"fidelity": self.fidelity},
+        )
+
+    def _for_driver(self) -> _FidelityPromotionComponent:
+        """Return this planner as a driven-run planner component."""
+        _require_own_for_driver(self)
+        return _FidelityPromotionComponent(
+            self.fidelity,
+            self.next_fidelity,
+            promotion_count=self.promotion_count,
+            promotion_fraction=self.promotion_fraction,
         )

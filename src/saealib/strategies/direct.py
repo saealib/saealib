@@ -335,40 +335,45 @@ def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -
     """Refuse a plan a Direct step cannot run to completion.
 
     ``ids`` are the candidates of a proposal whose every row the algorithm
-    updates; the plan must then evaluate exactly that set, once each.
+    updates; the plan must then evaluate exactly that set.
 
     Raises
     ------
     ValidationError
-        If the plan does not wait for all its requests, asks for a repeated or
-        fidelity-carrying evaluation, carries an empty request, evaluates more
-        rows than the trial's remaining budget, or misses or replaces a
-        candidate of ``ids``.
+        If the plan names an unknown completion rule, carries a malformed
+        promotion plan, carries an empty request, evaluates more rows than the
+        trial's remaining budget, or misses or replaces a candidate of ``ids``.
     """
-    if plan.completion_rule != "all_requests_completed":
+    if plan.completion_rule not in {"all_requests_completed", "fidelity_promotion"}:
         raise ValidationError(
-            "a driven Direct strategy waits for every request of its plan, so "
-            f"its completion rule cannot be {plan.completion_rule!r}"
+            "a driven Direct strategy waits for every request of its plan or "
+            "continues a fidelity promotion, so its completion rule cannot be "
+            f"{plan.completion_rule!r}"
         )
+    if plan.completion_rule == "fidelity_promotion":
+        if len(plan.requests) != 1:
+            raise ValidationError(
+                "a fidelity_promotion plan carries one low-fidelity request, "
+                f"and this plan carries {len(plan.requests)}"
+            )
+        if plan.requests[0].replicates != 1:
+            raise ValidationError(
+                "a fidelity_promotion plan evaluates its low-fidelity rows once"
+            )
+        if plan.requests[0].metadata.get("next_fidelity") is None:
+            raise ValidationError(
+                "a fidelity_promotion plan must name the next_fidelity of its "
+                "continuation"
+            )
     rows = 0
     for request in plan.requests:
-        if request.replicates != 1:
-            raise ValidationError(
-                "a driven Direct strategy evaluates each candidate once, so a "
-                f"request cannot ask for {request.replicates} replicates"
-            )
-        if request.fidelity is not None:
-            raise ValidationError(
-                "a driven Direct strategy evaluates at one fidelity, so a "
-                f"request cannot name fidelity {request.fidelity!r}"
-            )
         if not len(request.candidate_ids):
             raise ValidationError(
                 "a driven Direct step returns EvaluationPlan() when its "
                 "proposal has nothing to evaluate, so a request cannot carry "
                 "an empty candidate ID list"
             )
-        rows += len(request.candidate_ids)
+        rows += len(request.candidate_ids) * request.replicates
     if limit is not None and rows > limit:
         raise ValidationError(
             f"the plan evaluates {rows} rows and the trial may evaluate {limit}"

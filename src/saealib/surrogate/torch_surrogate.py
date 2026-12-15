@@ -2,27 +2,29 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
-if TYPE_CHECKING:
-    import torch
-
+from saealib.component.bindings import _binding_of
+from saealib.exceptions import ValidationError
 from saealib.surrogate.base import RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
+
+if TYPE_CHECKING:
+    import torch
 
 
 class TorchSurrogate(RegressionSurrogate):
     """
     Surrogate adapter for PyTorch ``nn.Module`` models.
 
-    Wraps any ``torch.nn.Module`` that maps ``(n_samples, n_features)`` to
-    ``(n_samples, n_obj)``. The model is trained from scratch on each ``fit``
-    call by resetting to the weights captured at construction time, so this
-    adapter is safe to use with ``LocalSurrogateManager`` (which re-fits per
-    candidate).
+    Wraps any ``torch.nn.Module`` mapping ``(n_samples, n_features)`` to
+    ``(n_samples, n_obj)``. The instance passed as ``model`` is a template:
+    each ``fit`` deep-copies it into a new working module and trains that copy,
+    so the template's weights are never changed.
 
     Parameters
     ----------
@@ -43,7 +45,27 @@ class TorchSurrogate(RegressionSurrogate):
     ------
     ImportError
         If PyTorch is not installed.
+    ValidationError
+        If ``model`` cannot be deep-copied.
+
+    Notes
+    -----
+    The supported range is CPU ``torch.nn.Module`` models with float32 input
+    ``(n_samples, n_features)`` and output ``(n_samples, n_obj)``. Before the
+    first ``fit``, ``predict`` runs the template model itself.
+
+    CUDA models, concurrent ``fit`` calls in one process, and randomness at
+    model construction are not covered. The component state cannot be written
+    to a portable checkpoint.
+
+    A fit on a component bound to a run draws one seed from the component's
+    position stream, seeds only torch's CPU generator for the training, and
+    restores the CPU generator state on success and on exception; CUDA
+    generators are neither seeded nor touched. An unbound fit leaves torch's
+    global generators unseeded and is not restored.
     """
+
+    _assumptions: ClassVar[dict[str, bool]] = {"state.checkpointable": False}
 
     def __init__(
         self,
@@ -60,8 +82,15 @@ class TorchSurrogate(RegressionSurrogate):
                 "PyTorch is required for TorchSurrogate. "
                 "Install it with: pip install saealib[torch]"
             ) from e
+        try:
+            copy.deepcopy(model)
+        except Exception as e:
+            raise ValidationError(
+                "TorchSurrogate requires a model that can be deep-copied, but "
+                f"copying the 'model' argument failed: {e}"
+            ) from e
         self.model = model
-        self._initial_state = {k: v.clone() for k, v in model.state_dict().items()}
+        self._model: torch.nn.Module | None = None
         self.optimizer_cls = optimizer_cls
         self.optimizer_kwargs = optimizer_kwargs or {}
         self.loss_fn = loss_fn
@@ -70,9 +99,7 @@ class TorchSurrogate(RegressionSurrogate):
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """
-        Fit the surrogate model.
-
-        Resets model weights to their initial values before training.
+        Fit a fresh working copy of the template model.
 
         Parameters
         ----------
@@ -83,32 +110,41 @@ class TorchSurrogate(RegressionSurrogate):
         """
         import torch
 
-        self.model.load_state_dict(self._initial_state)
-        self.model.train()
+        from saealib.execution.random_streams import _external_seed
+
+        bound = _binding_of(self) is not None
+        working = copy.deepcopy(self.model)
+        working.train()
 
         arr = np.asarray(train_y, dtype=float)
         if arr.ndim == 1:
             arr = arr.reshape(-1, 1)
-        self.n_obj = arr.shape[1]
+        n_obj = arr.shape[1]
 
-        device = next(self.model.parameters()).device
+        device = next(working.parameters()).device
         x_tensor = torch.tensor(train_x, dtype=torch.float32).to(device)
         y_tensor = torch.tensor(arr, dtype=torch.float32).to(device)
 
         optimizer_cls = self.optimizer_cls or torch.optim.Adam
-        optimizer = optimizer_cls(self.model.parameters(), **self.optimizer_kwargs)
+        optimizer = optimizer_cls(working.parameters(), **self.optimizer_kwargs)
         loss_fn = self.loss_fn or torch.nn.MSELoss()
 
-        for _ in range(self.epochs):
-            optimizer.zero_grad()
-            pred = self.model(x_tensor)  # type: ignore[operator]  # torch Module.__call__ not typed as callable in stubs
-            loss = loss_fn(pred, y_tensor)
-            loss.backward()
-            optimizer.step()
+        with torch.random.fork_rng(devices=[], enabled=bound):
+            if bound:
+                torch.default_generator.manual_seed(_external_seed(self.rng))
+            for _ in range(self.epochs):
+                optimizer.zero_grad()
+                pred = working(x_tensor)  # type: ignore[operator]  # torch Module.__call__ not typed as callable in stubs
+                loss = loss_fn(pred, y_tensor)
+                loss.backward()
+                optimizer.step()
+
+        self._model = working
+        self.n_obj = n_obj
 
     def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
         """
-        Predict using the surrogate model.
+        Predict using the working model, or the template before any fit.
 
         Parameters
         ----------
@@ -127,11 +163,12 @@ class TorchSurrogate(RegressionSurrogate):
         if test.ndim == 1:
             test = test.reshape(1, -1)
 
-        self.model.eval()
+        model = self._model if self._model is not None else self.model
+        model.eval()
         with torch.no_grad():
-            device = next(self.model.parameters()).device
+            device = next(model.parameters()).device
             x_tensor = torch.tensor(test, dtype=torch.float32).to(device)
-            pred = self.model(x_tensor).detach().cpu().numpy()  # type: ignore[operator]  # torch Module.__call__ not typed as callable in stubs
+            pred = model(x_tensor).detach().cpu().numpy()  # type: ignore[operator]  # torch Module.__call__ not typed as callable in stubs
 
         if pred.ndim == 1:
             pred = pred.reshape(-1, 1)

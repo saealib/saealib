@@ -302,7 +302,7 @@ _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
     ),
     (
         "algorithms/pymoo_algorithm.py",
-        "PymooAlgorithm._ensure_initialized",
+        "_initialize_engine",
         "runtime-creation",
     ): _AllowlistEntry(
         1,

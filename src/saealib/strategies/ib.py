@@ -286,6 +286,13 @@ class _ScoredStrategyComponent(OptimizationStrategy):
     """Shared predict-plan-tell base for scored driven strategies."""
 
     _owner: str = ""
+    _required_children: tuple[str, ...] = (
+        "algorithm",
+        "surrogate_manager",
+        "acquisition",
+        "evaluation_planner",
+        "feedback_builder",
+    )
 
     def __init__(
         self,

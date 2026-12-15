@@ -12,10 +12,11 @@ from typing import Any
 
 from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic
+from saealib.execution.preparation.components import _component_checks
 from saealib.execution.preparation.feature_encoder import (
     _collect_component_diagnostics,
 )
 
 _Check = Callable[[ComponentTree, Any, Any], Iterable[Diagnostic]]
 
-_CHECKS: tuple[_Check, ...] = (_collect_component_diagnostics,)
+_CHECKS: tuple[_Check, ...] = (_collect_component_diagnostics, _component_checks)

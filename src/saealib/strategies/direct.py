@@ -179,6 +179,12 @@ class _DirectStrategyComponent(OptimizationStrategy):
     population an earlier plan has not updated yet.
     """
 
+    _required_children: tuple[str, ...] = (
+        "algorithm",
+        "evaluation_planner",
+        "feedback_builder",
+    )
+
     def __init__(
         self,
         *,

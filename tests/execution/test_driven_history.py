@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_individual_based_runtime import _ib
+from test_individual_based_runtime import _ib, _problem
 from test_individual_based_runtime import _runtime as _driven_runtime
 
 from saealib import Problem
@@ -22,23 +22,8 @@ from saealib.execution.observation import OptimizationState
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
-from saealib.problem import InequalityConstraint
 from saealib.space import ObjectSpace
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
-
-
-def _problem(*, n_obj: int = 1, constrained: bool = False) -> Problem:
-    return Problem(
-        func=lambda x: np.full(n_obj, float(np.sum(np.asarray(x) ** 2))),
-        dim=2,
-        n_obj=n_obj,
-        direction=np.full(n_obj, -1.0),
-        lb=[-5.0, -5.0],
-        ub=[5.0, 5.0],
-        constraints=(
-            [InequalityConstraint(lambda x: 0.5 - float(x[0]))] if constrained else []
-        ),
-    )
 
 
 def _attrs(problem: Problem, *, with_source: bool = False) -> list[PopulationAttribute]:
@@ -140,7 +125,18 @@ def _rows(
     return rows
 
 
+def _non_dense_problem() -> Problem:
+    return Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=ObjectSpace(RepresentationSpec(kind="permutation")),
+    )
+
+
 def _arrival(
+    problem: Problem,
     request_id: int,
     *,
     sequence: int = 0,
@@ -161,31 +157,21 @@ def _arrival(
     candidate_ids = np.asarray(ids, dtype=np.int64)
     count = len(candidate_ids)
     valid_flags = (True,) * count if valid is None else tuple(valid)
-    f_array = (
-        np.zeros((count, 1), dtype=np.float64)
-        if f is None
-        else np.asarray(f, dtype=np.float64).reshape((count, -1))
-    )
-    g_array = (
-        np.zeros((count, 1), dtype=np.float64)
-        if g is None
-        else np.asarray(g, dtype=np.float64).reshape((count, -1))
-    )
-    cv_array = (
-        np.zeros(count, dtype=np.float64)
-        if cv is None
-        else np.asarray(cv, dtype=np.float64)
-    )
-    cost_array = (
-        np.zeros(count, dtype=np.float64)
-        if cost is None
-        else np.asarray(cost, dtype=np.float64)
-    )
-    noise_array = (
-        np.zeros((count, 1), dtype=np.float64)
-        if noise is None
-        else np.asarray(noise, dtype=np.float64).reshape((count, -1))
-    )
+    valid_mask = np.asarray(valid_flags, dtype=bool)
+
+    def column(value: Any, shape: tuple[int, ...], default: float) -> np.ndarray:
+        if value is None:
+            array = np.full(shape, default, dtype=np.float64)
+        else:
+            array = np.asarray(value, dtype=np.float64).reshape(shape)
+        array[~valid_mask] = np.nan
+        return array
+
+    f_array = column(f, (count, problem.n_obj), 0.0)
+    g_array = column(g, (count, problem.n_constraints), 0.0)
+    cv_array = column(cv, (count,), 0.0)
+    cost_array = column(cost, (count,), np.nan)
+    noise_array = column(noise, (count, problem.n_obj), np.nan)
     status_tuple = (status,) * count
     metadata = {} if origin_kind is None else {"origin_kind": origin_kind}
     return _Arrival(
@@ -230,15 +216,17 @@ def _entry(
     decision_count: int = 1,
     decision_gen: int = 2,
     decision_fe: int = 8,
+    step: int = 1,
 ) -> Any:
     return SimpleNamespace(
         candidates=candidates,
-        plan=EvaluationPlan.of(selected),
+        plan=EvaluationPlan() if len(selected) == 0 else EvaluationPlan.of(selected),
         predictions=predictions,
         scores=scores,
         decision_count=decision_count,
         decision_gen=decision_gen,
         decision_fe=decision_fe,
+        step=step,
     )
 
 
@@ -321,13 +309,7 @@ def test_publication_fills_generation_channels_from_read_only_views() -> None:
 
 
 def test_publication_omits_dense_blocks_without_a_dense_view() -> None:
-    problem = Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        space=ObjectSpace(RepresentationSpec(kind="permutation")),
-    )
+    problem = _non_dense_problem()
     rows = _rows([[0.35, 0.2], [0.3, 0.4]], [[1.0], [2.0]])
     population = _collection(problem, rows)
     observation = _observation(problem, population=population)
@@ -364,7 +346,14 @@ def test_publication_summary_reports_nan_without_truly_evaluated_rows() -> None:
 
 
 def test_decision_row_carries_plan_scores_predictions_and_selection() -> None:
-    problem = _problem(n_obj=2)
+    problem = Problem(
+        func=lambda x: np.full(2, float(np.sum(np.asarray(x) ** 2))),
+        dim=2,
+        n_obj=2,
+        direction=np.full(2, -1.0),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
     rows = _rows(
         [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
         [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]],
@@ -431,11 +420,8 @@ def test_decision_row_carries_plan_scores_predictions_and_selection() -> None:
         "prediction_std",
         "candidates",
     ):
-        assert (
-            history.blocks("decision_candidates", column)[0].dtype == np.float64
-            if column not in {"candidate_ids"}
-            else np.int64
-        )
+        expected = np.int64 if column == "candidate_ids" else np.float64
+        assert history.blocks("decision_candidates", column)[0].dtype == expected
     assert history.blocks("decision_candidates", "selected")[0].dtype == np.bool_
 
 
@@ -465,9 +451,7 @@ def test_non_advancing_publication_records_only_arrival_channels() -> None:
     history = History(
         ["summary", "front", "population", "decision_candidates", "evaluation"]
     )
-    arrival = _arrival(
-        7, ids=[10], f=[[1.0]], g=[[0.0]], cv=[0.0], cost=[0.5], noise=[[0.35]]
-    )
+    arrival = _arrival(problem, 7, ids=[10], f=[[1.0]], cost=[0.5], noise=[[0.35]])
 
     record_publication(
         history,
@@ -502,6 +486,7 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
     )
     history = History(["evaluation"])
     completed = _arrival(
+        problem,
         21,
         ids=[10, 11],
         f=[[1.0], [2.0]],
@@ -514,6 +499,7 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
         origin_kind=0,
     )
     partial = _arrival(
+        problem,
         21,
         sequence=1,
         ids=[12],
@@ -527,32 +513,24 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
         origin_kind=0,
     )
     failed = _arrival(
+        problem,
         22,
         attempt=1,
         status=EvaluationStatus.FAILED,
         ids=[13, 14],
-        f=[[np.nan], [np.nan]],
-        g=[[np.nan], [np.nan]],
-        cv=[np.nan, np.nan],
-        cost=[np.nan, np.nan],
-        noise=[[np.nan], [np.nan]],
         valid=(False, False),
         charged_before=2,
         charged_after=4,
         origin_kind=1,
     )
     cancelled = _arrival(
+        problem,
         23,
         status=EvaluationStatus.CANCELLED,
         ids=[15],
-        f=[[np.nan]],
-        g=[[np.nan]],
-        cv=[np.nan],
-        cost=[np.nan],
-        noise=[[np.nan]],
         valid=(False,),
         charged_before=4,
-        charged_after=4,
+        charged_after=6,
         rows_charged=False,
         origin_kind=2,
     )
@@ -573,7 +551,7 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
     assert channel["attempt"].tolist() == [0, 0, 1, 0]
     assert channel["gen"].tolist() == [5, 5, 5, 5]
     assert channel["fe_before"].tolist() == [0, 0, 2, 4]
-    assert channel["fe_after"].tolist() == [2, 2, 4, 4]
+    assert channel["fe_after"].tolist() == [2, 2, 4, 6]
     assert channel["decision_count"].tolist() == [3, 3, 3, 3]
     assert channel["origin_decision_count"].tolist() == [3, 3, -1, -1]
     assert channel["origin_gen"].tolist() == [5, 5, -1, -1]
@@ -581,6 +559,8 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
     assert channel["size"].tolist() == [2, 1, 2, 1]
     assert channel["charged"].tolist() == [2, 0, 2, 0]
     assert channel["confirmed"].tolist() == [2, 1, 0, 0]
+    assert channel["charged"].dtype == np.dtype(np.int64)
+    assert channel["confirmed"].dtype == np.dtype(np.int64)
 
     ids_blocks = history.blocks("evaluation", "candidate_ids")
     assert [block.dtype for block in ids_blocks] == [np.int64] * 4
@@ -597,7 +577,16 @@ def test_evaluation_arrivals_preserve_blocks_accounting_and_origins() -> None:
     np.testing.assert_array_equal(
         history.blocks("evaluation", "noise")[0], np.array([[0.35], [0.2]])
     )
-    assert np.all(np.isnan(history.blocks("evaluation", "g")[2]))
+    g_blocks = history.blocks("evaluation", "g")
+    np.testing.assert_array_equal(g_blocks[0], [[0.0], [0.0]])
+    np.testing.assert_array_equal(g_blocks[1], [[0.5]])
+    assert np.all(np.isnan(g_blocks[2]))
+    assert np.all(np.isnan(g_blocks[3]))
+    cv_blocks = history.blocks("evaluation", "cv")
+    np.testing.assert_array_equal(cv_blocks[0], [[0.0], [0.0]])
+    np.testing.assert_array_equal(cv_blocks[1], [[0.5]])
+    assert np.all(np.isnan(cv_blocks[2]))
+    assert np.all(np.isnan(cv_blocks[3]))
     assert np.all(np.isnan(history.blocks("evaluation", "cost")[3]))
 
 
@@ -618,9 +607,10 @@ def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
     )
     history = History(["surrogate_accuracy"])
     arrival = _arrival(
+        problem,
         31,
         sequence=2,
-        ids=[11, 99, 12],
+        ids=[11, 10, 12],
         f=[[2.0], [np.nan], [3.0]],
         valid=(True, False, True),
         charged_before=1,
@@ -628,14 +618,10 @@ def test_surrogate_accuracy_pairs_valid_rows_and_records_empty_blocks() -> None:
         origin_kind=0,
     )
     failed = _arrival(
+        problem,
         32,
         status=EvaluationStatus.FAILED,
         ids=[10],
-        f=[[np.nan]],
-        g=[[np.nan]],
-        cv=[np.nan],
-        cost=[np.nan],
-        noise=[[np.nan]],
         valid=(False,),
         charged_before=4,
         charged_after=5,
@@ -681,11 +667,10 @@ def test_commit_point_records_only_arrivals_and_deduplicates_publication() -> No
         ]
     )
     arrival = _arrival(
+        problem,
         41,
         ids=[10],
         f=[[1.0]],
-        g=[[0.0]],
-        cv=[0.0],
         cost=[0.25],
         noise=[[0.05]],
         charged_before=0,
@@ -708,6 +693,80 @@ def test_commit_point_records_only_arrivals_and_deduplicates_publication() -> No
     assert history.channel("summary")["gen"].tolist() == [1]
     assert len(history.channel("evaluation")["request_id"]) == 1
     assert len(history.channel("surrogate_accuracy")["request_id"]) == 1
+
+
+def test_summary_on_read_only_observation_without_source_column_is_all_true() -> None:
+    problem = _problem(constrained=True)
+    population = _collection(
+        problem,
+        _rows(
+            [[0.2, 0.0], [0.9, 0.0]],
+            [[2.0], [1.0]],
+            g=[[0.0], [0.4]],
+            cv=[0.0, 0.4],
+            ids=[1, 2],
+        ),
+    )
+    observation = _observation(problem, population=population)
+    history = History(["summary"])
+
+    record_publication(history, observation, advances=True)
+
+    summary = history.channel("summary")
+    assert summary["feasible_ratio"].tolist() == pytest.approx([0.5])
+    assert summary["min_cv"].tolist() == pytest.approx([0.0])
+
+
+def test_decision_row_skips_repeated_decision_and_empty_plan() -> None:
+    problem = _problem()
+    candidates = _collection(
+        problem, _rows([[0.0, 0.0], [1.0, 1.0]], [[1.0], [2.0]], ids=[4, 5])
+    )
+    entry = _entry(candidates, [5], decision_count=1)
+    observation = _observation(problem, population=candidates, decision_count=1)
+    history = History(["decision_candidates"])
+
+    record_publication(history, observation, advances=True, decision=entry)
+    record_publication(history, observation, advances=True, decision=entry)
+
+    assert len(history.channel("decision_candidates")["decision_count"]) == 1
+    empty = _entry(
+        candidates,
+        np.array([], dtype=np.int64),
+        decision_count=2,
+        decision_gen=2,
+        decision_fe=8,
+    )
+    record_publication(
+        history,
+        _observation(problem, population=candidates, decision_count=2),
+        advances=True,
+        decision=empty,
+    )
+    assert len(history.channel("decision_candidates")["decision_count"]) == 1
+
+
+def test_decision_row_omits_candidates_block_without_dense_view() -> None:
+    problem = _non_dense_problem()
+    candidates = _collection(
+        problem, _rows([[0.35, 0.2], [0.3, 0.4]], [[1.0], [2.0]], ids=[4, 5])
+    )
+    entry = _entry(candidates, [5])
+    observation = _observation(problem, population=candidates)
+    history = History(["decision_candidates"])
+
+    record_publication(history, observation, advances=True, decision=entry)
+
+    for column in (
+        "candidate_ids",
+        "selected",
+        "acquisition_scores",
+        "prediction_mean",
+        "prediction_std",
+    ):
+        assert history.blocks("decision_candidates", column)[0].shape[0] == 2
+    with pytest.raises(ValidationError):
+        history.blocks("decision_candidates", "candidates")
 
 
 def test_decision_proposal_carries_acquisition_scores() -> None:

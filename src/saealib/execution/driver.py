@@ -55,7 +55,7 @@ import signal
 import threading
 import time
 import uuid
-from collections.abc import Generator, Iterator
+from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn, cast
 
@@ -115,6 +115,7 @@ from saealib.execution.commit import (
 )
 from saealib.execution.component_streams import _bind_tree
 from saealib.execution.continuation import fidelity_continuation
+from saealib.execution.driven_history import record_publication
 from saealib.execution.driving import (
     OPTIMIZATION_ROLE,
     Optimizer,
@@ -141,6 +142,7 @@ from saealib.execution.events import (
     role_event_builder,
     role_event_roles,
 )
+from saealib.execution.history import History
 from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
@@ -258,6 +260,8 @@ class _Runtime:
         append-only: a rolled-back trial leaves the records it wrote in place.
     callbacks : CallbackManager, optional
         Manager that receives the run's events; a fresh one when omitted.
+    history_channels : sequence of str or None, optional
+        Channels of the run's owned history; ``None`` records no history.
 
     Raises
     ------
@@ -285,6 +289,7 @@ class _Runtime:
         on_rejection: str = "continue",
         trace: bool = False,
         callbacks: CallbackManager | None = None,
+        history_channels: Sequence[str] | None = None,
     ) -> None:
         if not any(role is OPTIMIZATION_ROLE for role in roles_of(type(root))):
             raise ConfigurationError(
@@ -301,6 +306,7 @@ class _Runtime:
         self.problem = problem
         self.evaluator = evaluator
         self.callbacks = CallbackManager() if callbacks is None else callbacks
+        self.history = None if history_channels is None else History(history_channels)
         self.refill = refill
         self._started = False
         self._generation_started: set[int] = set()
@@ -2425,9 +2431,27 @@ class _Runtime:
                     publication.requests += tuple(
                         _request_payload(arrival) for arrival in released
                     )
+                history = self.history
+                recorded_arrivals: list[tuple[_Arrival, _Plan | None]] = []
+                recorded_decision: _Plan | None = None
+                if history is not None:
+                    recorded_arrivals = [
+                        (arrival, self._arrival_plan(arrival))
+                        for arrival in self.ledger.rewind()
+                    ]
+                    if publication.decision_count > self.decision_count:
+                        recorded_decision = publication.entry
                 serial = max(self._consumed_serial, self.ledger.delivered_serial)
                 self.ledger.publish(serial, step=publication.step)
                 self._apply_publication(publication)
+                if history is not None:
+                    record_publication(
+                        history,
+                        publication.observation,
+                        advances=publication.advances,
+                        decision=recorded_decision,
+                        arrivals=recorded_arrivals,
+                    )
                 if publication.finish_reason is not None:
                     self._mark_finished(publication.finish_reason)
             except BaseException as error:

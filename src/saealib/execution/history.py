@@ -53,6 +53,8 @@ _INTEGER_COLUMNS = frozenset(
         "origin_decision_count",
         "origin_gen",
         "origin_kind",
+        "charged",
+        "confirmed",
     }
 )
 
@@ -1600,10 +1602,9 @@ def _truly_evaluated_rows(population: Any) -> np.ndarray:
     A population without an ``objective_source`` column marks every row as
     truly evaluated.
     """
-    try:
-        codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
-    except KeyError:
+    if OBJECTIVE_SOURCE_COLUMN not in population.schema:
         return np.ones(len(population), dtype=bool)
+    codes = np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))
     return codes == OBJECTIVE_SOURCE_CODES[TRUE]
 
 

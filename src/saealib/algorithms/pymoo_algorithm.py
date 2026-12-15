@@ -139,7 +139,7 @@ class PymooAlgorithm(AskTellAlgorithm):
     Notes
     -----
     Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
-    A pymoo ``GA`` instance cannot be written to a component spec.
+    No wrapped pymoo engine or pymoo operator can be written to a component spec.
 
     **Engine mode.** The wrapped pymoo algorithm owns its own population and
     internal state (survival mechanics, index-coupled operators, adaptive
@@ -753,7 +753,8 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     running population is refused before the first seed draw and engine setup,
     and before a replacement is published. Injected population rows are refused
     at acceptance, and portable checkpointing is refused at construction and
-    replacement. A pymoo ``GA`` instance cannot be written to a component spec.
+    replacement. No wrapped pymoo engine or pymoo operator can be written to a
+    component spec.
     """
 
     _allows_concurrent_asks = False

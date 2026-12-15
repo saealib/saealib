@@ -57,6 +57,14 @@ class _DeapIndividual(np.ndarray):
     def __array_finalize__(self, obj: object) -> None:
         self.fitness = getattr(obj, "fitness", None)
 
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> _DeapIndividual:
+        copied = self.copy()
+        if memo is None:
+            memo = {}
+        memo[id(self)] = copied
+        copied.fitness = copy.deepcopy(self.fitness, memo)
+        return copied
+
 
 def _check_problem(problem: Problem) -> None:
     if problem.n_constraints:
@@ -170,7 +178,8 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
 
     Notes
     -----
-    Tested with DEAP 1.4.x. The adapter supports unconstrained single-objective
+    Tested with DEAP 1.4.x. The wrapped strategy cannot be written to a
+    component spec. The adapter supports unconstrained single-objective
     continuous vectors only, and process-global RNG patching is not safe for
     concurrent use. There is no population-size contract: the strategy's
     generated count does not have to match the running population.
@@ -340,9 +349,10 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
     Tested with DEAP 1.4.x. The component keeps a private working copy of the
     passed strategy and copies it before ``ask`` and ``tell`` mutate it;
     reinsertion drops the working copy, so the next use starts from the
-    strategy passed to the component. On binding, every generation draws one
-    seed from the component's position stream and restores the global Python
-    and NumPy random states after the call.
+    strategy passed to the component. The wrapped strategy cannot be written
+    to a component spec. On binding, every generation draws one seed from the
+    component's position stream and restores only the global NumPy random
+    state after the call.
 
     A strategy that cannot be deep-copied is refused at construction, at
     preparation and as a replacement. Injected population rows are refused at
@@ -449,7 +459,15 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
             raise ConfigurationError(
                 "DeapGenerateUpdateAlgorithm.tell() called before ask()"
             )
+        source: Any = (
+            self._working_strategy
+            if self._working_strategy is not None
+            else self.strategy
+        )
+        self._working_strategy, self._last_individuals = copy.deepcopy(
+            (source, self._last_individuals)
+        )
         told = _told_individuals(
             self._last_individuals, offspring, self.allow_partial_tell
         )
-        _adopt_offspring(population, offspring, told, self._working_copy())
+        _adopt_offspring(population, offspring, told, self._working_strategy)

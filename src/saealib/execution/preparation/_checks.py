@@ -19,6 +19,7 @@ from saealib.execution.preparation.feature_encoder import (
 from saealib.execution.preparation.provenance import (
     _check_default_component_provenance,
 )
+from saealib.execution.preparation.requirements import _requirement_checks
 from saealib.execution.preparation.uncertainty import (
     _check_acquisition_uncertainty,
 )
@@ -30,4 +31,5 @@ _CHECKS: tuple[_Check, ...] = (
     _component_checks,
     _check_acquisition_uncertainty,
     _check_default_component_provenance,
+    _requirement_checks,
 )

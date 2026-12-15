@@ -264,22 +264,43 @@ def _evaluator_lifecycle_status(evaluator: object) -> bool | None:
 
 
 def _evaluator_diagnostics(evaluator: object | None) -> tuple[Diagnostic, ...]:
-    if evaluator is None or _evaluator_lifecycle_status(evaluator) is not True:
+    if evaluator is None:
         return ()
-    return (
-        Diagnostic(
-            severity=Severity.ERROR,
-            code="inconsistent_evaluator_lifecycle",
-            message=(
-                "submit(), collect(), and acknowledge() must be overridden together."
+    status = _evaluator_lifecycle_status(evaluator)
+    if status is True:
+        return (
+            Diagnostic(
+                severity=Severity.ERROR,
+                code="inconsistent_evaluator_lifecycle",
+                message=(
+                    "submit(), collect(), and acknowledge() must be overridden "
+                    "together."
+                ),
+                path=ContractPath(components=("evaluator",)),
+                resolutions=(
+                    "Override submit(), collect(), and acknowledge() together, or "
+                    "inherit all three methods.",
+                ),
             ),
-            path=ContractPath(components=("evaluator",)),
-            resolutions=(
-                "Override submit(), collect(), and acknowledge() together, or "
-                "inherit all three methods.",
+        )
+    if status is None:
+        return (
+            Diagnostic(
+                severity=Severity.WARNING,
+                code="cannot_verify_component_requirement",
+                message=(
+                    f"The lifecycle consistency of {type(evaluator).__name__} "
+                    "cannot be verified because it does not provide a lifecycle "
+                    "verification method."
+                ),
+                path=ContractPath(components=("evaluator",)),
+                resolutions=(
+                    "Ensure submit(), collect(), and acknowledge() implement one "
+                    "consistent lifecycle.",
+                ),
             ),
-        ),
-    )
+        )
+    return ()
 
 
 def _overrides_generation_end(handler: object) -> bool:

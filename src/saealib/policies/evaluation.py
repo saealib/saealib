@@ -183,6 +183,8 @@ def _all_plan(candidates: Population, **request: Any) -> LedgerEvaluationPlan:
 class _EvaluateAllComponent(_EvaluationPlannerComponent):
     """Request one true evaluation of every candidate."""
 
+    _requires_acquisition_scores: bool = False
+
     def plan(
         self,
         candidates: Population,
@@ -275,6 +277,8 @@ def _validate_promotion_fraction(value: Any) -> float:
 class _RepeatedEvaluationComponent(_EvaluationPlannerComponent):
     """Request every candidate with an explicit replicate count on a driven run."""
 
+    _requires_acquisition_scores: bool = False
+
     def __init__(self, replicates: int = 2) -> None:
         self.replicates = _validate_int_min(
             replicates, 1, "replicates must be a positive integer"
@@ -298,6 +302,8 @@ class _RepeatedEvaluationComponent(_EvaluationPlannerComponent):
 
 class _FidelityEvaluationComponent(_EvaluationPlannerComponent):
     """Attach an explicit fidelity level to every candidate on a driven run."""
+
+    _requires_acquisition_scores: bool = False
 
     def __init__(self, fidelity: int = 0) -> None:
         self.fidelity = _validate_int_min(
@@ -368,6 +374,8 @@ class _FidelityPromotionComponent(_FidelityEvaluationComponent):
 class _RatioEvaluationComponent(_EvaluationPlannerComponent):
     """Evaluate the stable prefix selected by a ratio on a driven run."""
 
+    _requires_acquisition_scores: bool = True
+
     def __init__(self, ratio: float, sanitize_nonfinite: bool = False) -> None:
         self.ratio = _validate_ratio(ratio)
         self.sanitize_nonfinite = bool(sanitize_nonfinite)
@@ -402,6 +410,8 @@ class _StrategyRatioPlanner(_RatioEvaluationComponent):
 
 class _TopKEvaluationComponent(_EvaluationPlannerComponent):
     """Evaluate the stable top-k acquisition scores on a driven run."""
+
+    _requires_acquisition_scores: bool = True
 
     def __init__(self, k: int, sanitize_nonfinite: bool = False) -> None:
         self.k = _validate_non_negative_int(k, "k")

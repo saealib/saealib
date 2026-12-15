@@ -27,6 +27,12 @@ _SurrogateHook = Callable[
     [np.ndarray, np.ndarray, np.random.Generator],
     None,
 ]
+_DECLARATION_NAMES = (
+    "_assumptions",
+    "_required_runtime_capabilities",
+    "_offered_runtime_capabilities",
+)
+_NO_DECLARATION = object()
 
 
 def _wrapper_state(wrapper: Any) -> dict[str, Any]:
@@ -60,6 +66,13 @@ def _crossover_rng(wrapper: Any, rng: np.random.Generator | None) -> Any:
 
 def _mutation_rng(wrapper: Any, rng: np.random.Generator | None) -> Any:
     return wrapper.rng if rng is None else rng
+
+
+def _copy_declarations(wrapper: Any, inner: Any) -> None:
+    for name in _DECLARATION_NAMES:
+        value = getattr(inner, name, _NO_DECLARATION)
+        if value is not _NO_DECLARATION:
+            setattr(wrapper, name, value)
 
 
 def _fit_hooks(
@@ -96,6 +109,7 @@ class _PostCrossover(Crossover):
     ) -> None:
         self.inner = inner
         self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
 
     @property
     def n_parents(self) -> int:
@@ -184,6 +198,7 @@ class _PostMutation(Mutation):
     ) -> None:
         self.inner = inner
         self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
 
     @property
     def prob(self) -> float:
@@ -266,6 +281,7 @@ class _PostFitSurrogate(Surrogate):
     ) -> None:
         self.inner = inner
         self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
 
     @property
     def provides_uncertainty(self) -> bool:
@@ -325,6 +341,7 @@ class _PostFitComparisonSurrogate(_PostFitSurrogate, ComparisonSurrogate):
     ) -> None:
         self.inner = inner
         self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
 
     def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
         """Return the wrapped surrogate's win-probability prediction."""

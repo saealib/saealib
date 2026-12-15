@@ -180,6 +180,7 @@ class _DirectStrategyComponent(OptimizationStrategy):
     yet.
     """
 
+    requires_surrogate: bool = False
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",

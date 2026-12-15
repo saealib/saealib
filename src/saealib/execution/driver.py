@@ -104,10 +104,13 @@ from saealib.execution.commit import (
     _accept_command,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
+    _checkpointable_diagnostic,
     _CloseRequestedError,
     _CommitPoint,
     _component_replacement_diagnostics,
     _exact_text,
+    _first_non_checkpointable,
+    _injected_rows_refusal,
     _place_key,
     _record_pending,
     _RecordStore,
@@ -279,11 +282,17 @@ class _Runtime:
         Manager that receives the run's events; a fresh one when omitted.
     history_channels : sequence of str or None, optional
         Channels of the run's owned history; ``None`` records no history.
+    portable_checkpointing : bool, optional
+        Whether the run must be able to write a portable checkpoint.  When
+        true, a component that declares ``state.checkpointable=False`` is
+        refused at construction and at the commit point.
 
     Raises
     ------
     ConfigurationError
-        If ``root`` does not carry the ``"optimization"`` role.
+        If ``root`` does not carry the ``"optimization"`` role, or if
+        ``portable_checkpointing`` is true and a component of the initial tree
+        declares ``state.checkpointable=False``.
     ValidationError
         If a mode or a ledger option is invalid.
     """
@@ -307,6 +316,7 @@ class _Runtime:
         trace: bool = False,
         callbacks: CallbackManager | None = None,
         history_channels: Sequence[str] | None = None,
+        portable_checkpointing: bool = False,
     ) -> None:
         if not any(role is OPTIMIZATION_ROLE for role in roles_of(type(root))):
             raise ConfigurationError(
@@ -333,6 +343,7 @@ class _Runtime:
         self.data: dict[str, Any] = {}
         self.position = Position.root()
         self._published: dict[Position, _PublishedCollections] = {}
+        self.portable_checkpointing = bool(portable_checkpointing)
         if isinstance(root, Optimizer):
             if _binding_of(root) is not None:
                 raise _already_bound(root, self.position)
@@ -343,6 +354,16 @@ class _Runtime:
                 "a refilling root and an evaluation planner that builds "
                 "fidelity_promotion plans cannot be combined"
             )
+        if self.portable_checkpointing:
+            refused = _first_non_checkpointable(self.tree)
+            if refused is not None:
+                position, component = refused
+                diagnostic = _checkpointable_diagnostic(position, component)
+                raise ConfigurationError(
+                    diagnostic.message,
+                    code=diagnostic.code,
+                    diagnostics=(diagnostic,),
+                )
         _check_initial_component_hooks(self.tree, problem)
         self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)
@@ -946,8 +967,9 @@ class _Runtime:
             If ``command`` is none of the accepted commands, if the rows of a
             row request are missing, misshaped, not numeric, or not accepted by
             the problem's space, if the values of an evaluated-row request are
-            missing, misshaped, or NaN, or if a controller asks for rows while
-            it decides.
+            missing, misshaped, or NaN, if a controller asks for rows while it
+            decides, or if the published tree refuses rows for the population
+            (``population.accepts_injected_rows=False``).
         ConfigurationError
             If the run is closed (``runtime_closed``), if a `ReplaceComponent`
             names the root or a position that is not a place, if a
@@ -3414,10 +3436,10 @@ def _owned_rows_request(runtime: Any, command: Any) -> Any:
     Raises
     ------
     ValidationError
-        If a controller asks for rows, if the problem's space refuses the
-        batch, or if a value of an evaluated-row request is missing, misshaped,
-        not numeric, or not a number, or if constraint values are given for an
-        unconstrained problem.
+        If a controller asks for rows, if the published tree refuses rows for
+        the population, if the problem's space refuses the batch, or if a value
+        of an evaluated-row request is missing, misshaped, not numeric, or not a
+        number, or if constraint values are given for an unconstrained problem.
     """
     commit = runtime._commit
     if commit is not None and commit.controller_source is not None:
@@ -3425,6 +3447,9 @@ def _owned_rows_request(runtime: Any, command: Any) -> Any:
             f"{commit.controller_source} cannot add rows: a controller changes "
             "components and parameters only"
         )
+    refusal = _injected_rows_refusal(runtime.tree, command.target)
+    if refusal is not None:
+        raise refusal[1]
     problem = runtime.problem
     rows = len(command.genomes)
     genomes = command.genomes.take(np.arange(rows, dtype=np.intp))

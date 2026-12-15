@@ -10,6 +10,11 @@ from typing import Any, ClassVar, Protocol
 
 import numpy as np
 
+from saealib._external import (
+    _deepcopy_or_none,
+    _external_settings,
+    _pristine_copy_diagnostic,
+)
 from saealib.algorithms.base import (
     Algorithm,
     ProposalRequest,
@@ -18,7 +23,6 @@ from saealib.algorithms.base import (
     algorithm_context,
 )
 from saealib.callback import PostAskEvent
-from saealib.core.compiler.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.core.contracts import (
     AssumptionSet,
     ComponentContract,
@@ -29,6 +33,7 @@ from saealib.core.contracts import (
     RepresentationSpec,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
+from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
 from saealib.operators._deap_rng import seeded_global_numpy_random
 from saealib.population import Population, PopulationAttribute
@@ -232,13 +237,11 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         del problem, population_size
         if getattr(self, "_used", False) and getattr(self, "_pristine", None) is None:
             return (
-                _pristine_copy_unavailable(
-                    message=(
-                        f"{type(self).__name__} cannot restore its "
-                        "construction-time strategy because no copy was "
-                        "available when it was constructed."
-                    ),
-                    resolutions=(
+                _pristine_copy_diagnostic(
+                    f"{type(self).__name__} cannot restore its "
+                    "construction-time strategy because no copy was "
+                    "available when it was constructed.",
+                    (
                         "Construct the adapter with a strategy that can be "
                         "copied, or insert a fresh instance.",
                     ),
@@ -349,18 +352,20 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
         del problem, population_size
         if _deepcopy_or_none(self.strategy) is None:
             return (
-                _pristine_copy_unavailable(
-                    message=(
-                        f"{type(self).__name__} cannot keep a private working "
-                        "copy of its strategy because the strategy cannot be "
-                        "deep-copied."
-                    ),
-                    resolutions=(
-                        "Construct the adapter with a strategy that can be copied.",
-                    ),
+                _pristine_copy_diagnostic(
+                    f"{type(self).__name__} cannot keep a private working "
+                    "copy of its strategy because the strategy cannot be "
+                    "deep-copied.",
+                    ("Construct the adapter with a strategy that can be copied.",),
                 ),
             )
         return ()
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "strategy":
+            return None
+        return _external_settings(value), None
 
     def _restore_construction_state(self) -> None:
         """Drop the working strategy and run-derived state on reinsertion."""
@@ -427,22 +432,3 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
             self._last_individuals, offspring, self.allow_partial_tell
         )
         _adopt_offspring(population, offspring, told, self._working_copy())
-
-
-def _pristine_copy_unavailable(
-    *, message: str, resolutions: tuple[str, ...]
-) -> Diagnostic:
-    return Diagnostic(
-        severity=Severity.ERROR,
-        code="pristine_copy_unavailable",
-        message=message,
-        path=ContractPath(components=("algorithm",)),
-        resolutions=resolutions,
-    )
-
-
-def _deepcopy_or_none(value: object) -> object | None:
-    try:
-        return copy.deepcopy(value)
-    except Exception:
-        return None

@@ -234,6 +234,54 @@ def _with_problem_direction(acquisition: Any, problem: Problem) -> Any:
     return acquisition
 
 
+def _apply_completed_results(
+    *,
+    owner: str,
+    algorithm: Any,
+    feedback_builder: Any,
+    results: Any,
+    population: Any,
+    comparator: Any,
+) -> bool:
+    """Apply a final delivery's feedback to ``population``; return ``results.final``."""
+    if comparator is None:
+        raise ConfigurationError(
+            f"{owner} selects its survivors with the root's comparator, "
+            "and the run holds none"
+        )
+    if not results.final:
+        return False
+    candidates = results.candidates
+    ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
+    rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
+    evaluation = None
+    if len(rows):
+        evaluation = EvaluationResult(
+            candidates.get_array("f")[rows],
+            candidates.get_array("g")[rows],
+            candidates.get_array("cv")[rows],
+            candidate_ids=ids[rows],
+        )
+    feedback = feedback_builder.build(
+        candidates,
+        results.predictions,
+        evaluation,
+        ids[rows],
+        population=population,
+        comparator=comparator,
+    )
+    if len(feedback.candidate_ids):
+        offspring = _offspring_for_feedback(
+            candidates, ids, np.arange(len(ids)), feedback
+        )
+        if not (
+            _requires_full_population(algorithm)
+            and len(feedback.candidate_ids) != len(candidates)
+        ):
+            algorithm.tell(population, offspring, feedback, comparator=comparator)
+    return True
+
+
 class _ScoredStrategyComponent(OptimizationStrategy):
     """Shared predict-plan-tell base for scored driven strategies."""
 
@@ -340,44 +388,15 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         progress: Any,
         comparator: Any = None,
     ) -> None:
-        if comparator is None:
-            raise ConfigurationError(
-                f"{self._owner} selects its survivors with the root's comparator, "
-                "and the run holds none"
-            )
-        if not results.final:
-            return
-        candidates = results.candidates
-        ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
-        rows = np.flatnonzero(np.asarray(results.evaluated, dtype=bool))
-        evaluation = None
-        if len(rows):
-            evaluation = EvaluationResult(
-                candidates.get_array("f")[rows],
-                candidates.get_array("g")[rows],
-                candidates.get_array("cv")[rows],
-                candidate_ids=ids[rows],
-            )
-        feedback = self.feedback_builder.build(
-            candidates,
-            results.predictions,
-            evaluation,
-            ids[rows],
+        if _apply_completed_results(
+            owner=self._owner,
+            algorithm=self.algorithm,
+            feedback_builder=self.feedback_builder,
+            results=results,
             population=population,
             comparator=comparator,
-        )
-        if len(feedback.candidate_ids):
-            offspring = _offspring_for_feedback(
-                candidates, ids, np.arange(len(ids)), feedback
-            )
-            if not (
-                _requires_full_population(self.algorithm)
-                and len(feedback.candidate_ids) != len(candidates)
-            ):
-                self.algorithm.tell(
-                    population, offspring, feedback, comparator=comparator
-                )
-        self.surrogate_manager.on_generation_end(progress.gen + 1, archive)
+        ):
+            self.surrogate_manager.on_generation_end(progress.gen + 1, archive)
 
 
 class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):

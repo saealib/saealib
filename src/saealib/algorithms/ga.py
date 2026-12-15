@@ -25,6 +25,7 @@ from saealib.core.contracts import (
     PartSpec,
     ProposalBatch,
     ProposalRelations,
+    RepresentationSpec,
 )
 from saealib.core.state import (
     POPULATIONS_MAIN,
@@ -1030,6 +1031,8 @@ class _GAComponent(_AlgorithmComponent):
     draws from this component's position stream and every operator and
     selection from the stream bound to its own position.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(
         self,

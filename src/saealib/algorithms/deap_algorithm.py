@@ -26,6 +26,7 @@ from saealib.core.contracts import (
     FeedbackRequirement,
     ProposalBatch,
     ProposalRelations,
+    RepresentationSpec,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.exceptions import ConfigurationError
@@ -331,6 +332,7 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
     """
 
     _allows_concurrent_asks = False
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, *, strategy: Any, allow_partial_tell: bool) -> None:
         self.strategy = strategy

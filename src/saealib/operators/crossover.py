@@ -27,6 +27,7 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
+    RepresentationSpec,
     ServiceRequirement,
     Var,
 )
@@ -335,6 +336,8 @@ class CrossoverBLXAlpha(Crossover):
     265-319.
     """
 
+    _representation_requirement = RepresentationSpec(kind="vector")
+
     def __init__(self, prob: float, alpha: float):
         """
         Initialize BLX-alpha crossover operator.
@@ -417,6 +420,8 @@ class CrossoverSBX(Crossover):
     :cite:`deb1995sbx`: Deb, K., & Agrawal, R. B. (1995). Simulated binary
     crossover for continuous search space. *Complex Systems*, 9(2), 115-148.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
         """
@@ -588,6 +593,8 @@ class CrossoverUniform(Crossover):
     only.
     """
 
+    _representation_requirement = RepresentationSpec(kind="vector")
+
     def __init__(self, prob: float, swap_rate: float = 0.5):
         """
         Initialize uniform crossover operator.
@@ -657,6 +664,8 @@ class CrossoverOnePoint(Crossover):
     prob : float
         Individual-level crossover probability.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float):
         """
@@ -728,6 +737,8 @@ class CrossoverTwoPoint(Crossover):
     prob : float
         Individual-level crossover probability.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float):
         """
@@ -827,6 +838,8 @@ class CrossoverIntegerSBX(Crossover):
     :cite:`deb1995sbx`: Deb, K., & Agrawal, R. B. (1995). Simulated binary
     crossover for continuous search space. *Complex Systems*, 9(2), 115-148.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
         """
@@ -985,6 +998,8 @@ class CrossoverCategorical(Crossover):
     prob : float
         Individual-level crossover probability.
     """
+
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(self, prob: float):
         """

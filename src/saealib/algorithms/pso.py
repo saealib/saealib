@@ -24,6 +24,7 @@ from saealib.core.contracts import (
     FeedbackRequirement,
     ProposalBatch,
     ProposalRelations,
+    RepresentationSpec,
     ServiceRequirement,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
@@ -495,6 +496,7 @@ class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
     """
 
     _requires_full_population = True
+    _representation_requirement = RepresentationSpec(kind="vector")
 
     def __init__(
         self,

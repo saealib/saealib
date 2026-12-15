@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import random
 from typing import Any
 
 import numpy as np
@@ -50,15 +51,32 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm, _PymooComponent
+from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.diagnostics import Severity
+from saealib.exceptions import (
+    ConfigurationError,
+    ReplacementRejectedError,
+    ValidationError,
+)
+from saealib.execution.commit import (
+    ReplaceComponent,
+    SetParameter,
+    _AppendEvaluatedRows,
+    _AppendUnevaluatedRows,
+)
 from saealib.execution.component_streams import _standalone
+from saealib.execution.driving import (
+    Optimizer as DrivenOptimizer,
+)
 from saealib.execution.driving import Progress, ProposalResults, StepStatus
 from saealib.execution.initializer import RandomInitializer as DrivenRandom
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.execution.random_streams import _derive_stream
 from saealib.operators import PymooCrossover, PymooMutation
 from saealib.policies.feedback import MixedFeedback
 from saealib.population import Population, PopulationAttribute
+from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.problem.constraint import (
     EqualityConstraint,
@@ -188,7 +206,9 @@ def _assert_rows(problem: Problem, collection: Any) -> None:
     assert np.isfinite(f).all()
 
 
-def _assert_mirrored(population: Any, engine: Any) -> None:
+def _assert_mirrored(population: Any, component: Any) -> None:
+    engine = component._working_engine
+    assert engine is not None
     ids = _ids(population)
     assert len(ids) == len(set(ids))
     assert (
@@ -200,6 +220,62 @@ def _assert_mirrored(population: Any, engine: Any) -> None:
     ] * len(population)
 
 
+class _NonCopyableGA(PymooGA):
+    def __deepcopy__(self, memo: Any) -> Any:
+        del memo
+        raise RuntimeError("cannot copy")
+
+
+class _UnverifiableEngine:
+    def __init__(self) -> None:
+        self.pop = None
+
+    def setup(self, problem: Any, **kwargs: Any) -> None:
+        del problem, kwargs
+        raise RuntimeError("cannot determine size")
+
+    def ask(self) -> Any:
+        raise RuntimeError("cannot determine size")
+
+    def tell(self, **kwargs: Any) -> None:
+        del kwargs
+
+
+class _FixedRows:
+    def __init__(self, rows: int) -> None:
+        self.rows = rows
+
+    def __len__(self) -> int:
+        return self.rows
+
+
+class _SimulatedSizeEngine:
+    def __init__(self, rows: int) -> None:
+        self.rows = rows
+        self.pop = None
+
+    def setup(self, problem: Any, **kwargs: Any) -> None:
+        del problem, kwargs
+
+    def ask(self) -> Any:
+        return _FixedRows(self.rows)
+
+    def tell(self, **kwargs: Any) -> None:
+        del kwargs
+
+
+_FAIL_TELL = {"remaining": 0}
+
+
+class _FailTellGA(PymooGA):
+    def tell(self, *args: Any, **kwargs: Any) -> Any:
+        result = super().tell(*args, **kwargs)
+        if _FAIL_TELL["remaining"]:
+            _FAIL_TELL["remaining"] -= 1
+            raise RuntimeError("tell failed")
+        return result
+
+
 def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> None:
     problem = _problem()
     engine = PymooGA(pop_size=4)
@@ -207,6 +283,7 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     component = public._for_driver(problem=problem)
     assert isinstance(component, _PymooComponent)
     assert component.pymoo_algorithm is engine
+    assert component._working_engine is None
     assert component.allow_partial_tell is True
     assert component.bounds is problem.space.services.require("BoundsService")
     assert {role.name for role in roles_of(type(component))} == {
@@ -234,9 +311,10 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
 def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
     problem = _problem()
     engine = PymooGA(pop_size=4)
+    component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=_pymoo(problem, engine)),
+        _direct_component(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(3),
         seed=17,
@@ -247,7 +325,7 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
         assert (obs.gen, obs.fe, obs.decision_count) == (3, 16, 3)
         assert len(obs.population) == 4
         assert len(obs.archive) == 16
-        _assert_mirrored(obs.population, engine)
+        _assert_mirrored(obs.population, component)
         _assert_rows(problem, obs.population)
         _assert_rows(problem, obs.archive)
         assert all(source == _TRUE for source in _sources(obs.population))
@@ -295,7 +373,7 @@ def test_generation_based_pymoo_run_completes() -> None:
         observation = run.observation
         assert (observation.gen, run.decision_count) == (3, 1)
         assert len(observation.population) == 4
-        _assert_mirrored(observation.population, engine)
+        _assert_mirrored(observation.population, strategy)
         assert set(_sources(observation.population)) <= {_TRUE, _SURROGATE}
         _assert_rows(problem, observation.archive)
         assert all(source == _TRUE for source in _sources(observation.archive))
@@ -304,9 +382,10 @@ def test_generation_based_pymoo_run_completes() -> None:
 def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
     problem = _multiobjective_problem()
     engine = NSGA2(pop_size=4)
+    component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=_pymoo(problem, engine)),
+        _direct_component(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=13,
@@ -315,7 +394,7 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
         obs = run.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (2, 12, 2)
         assert len(obs.archive) == 12 and len(obs.pareto_archive) > 0
-        _assert_mirrored(obs.population, engine)
+        _assert_mirrored(obs.population, component)
         _assert_rows(problem, obs.population)
         _assert_rows(problem, obs.archive)
         _assert_rows(problem, obs.pareto_archive)
@@ -326,9 +405,10 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
 def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
     problem = _constrained_problem()
     engine = PymooGA(pop_size=4)
+    component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=_pymoo(problem, engine)),
+        _direct_component(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
         seed=19,
@@ -336,7 +416,7 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
         assert _drive(run)[-1] is StepStatus.FINISHED
         obs = run.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 8, 1)
-        _assert_mirrored(obs.population, engine)
+        _assert_mirrored(obs.population, component)
         for collection in (obs.population, obs.archive):
             x = np.asarray(collection.get_array("x"), dtype=float)
             g = np.asarray(collection.get_array("g"), dtype=float)
@@ -355,13 +435,16 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
             np.testing.assert_allclose(cv, expected_cv, rtol=1e-12, atol=1e-12)
 
 
-def test_direct_uses_engine_count_and_reports_initial_size_mismatch() -> None:
+def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask() -> (
+    None
+):
     problem = _problem()
     engine = PymooGA(pop_size=4)
+    component = _pymoo(problem, engine)
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
-        _direct_component(n_offspring=2, algorithm=_pymoo(problem, engine)),
+        _direct_component(n_offspring=2, algorithm=component),
         evaluator,
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
@@ -375,8 +458,9 @@ def test_direct_uses_engine_count_and_reports_initial_size_mismatch() -> None:
             4,
             4,
         ]
-        _assert_mirrored(obs.population, engine)
-    mismatch = _pymoo(problem, PymooGA(pop_size=6))
+        _assert_mirrored(obs.population, component)
+    mismatch_engine = _RecordingPymooGA(pop_size=6)
+    mismatch = _pymoo(problem, mismatch_engine)
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=mismatch),
@@ -384,10 +468,18 @@ def test_direct_uses_engine_count_and_reports_initial_size_mismatch() -> None:
         termination=max_gen(2),
         seed=7,
     ) as run:
+        position = run.tree.position_of(mismatch)
         assert run.step() is StepStatus.ADVANCED
-        with pytest.raises(ConfigurationError, match="initial population size"):
+        with pytest.raises(ConfigurationError) as raised:
             run.step()
+        assert raised.value.code == "pymoo_pop_size_mismatch"
+        assert raised.value.diagnostics[0].code == "pymoo_pop_size_mismatch"
+        assert raised.value.diagnostics[0].path == position
         assert run.ledger.charged == 4
+        assert mismatch._working_engine is None
+        assert mismatch._initialized is False
+        assert mismatch_engine.setup_seeds == []
+        assert mismatch_engine.pop is None
 
 
 def test_driven_component_rejects_tell_before_ask_and_invalid_indices() -> None:
@@ -441,7 +533,7 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
             np.asarray(component._infills.get("saealib_candidate_id"), dtype=np.int64),
             expected_ids,
         )
-        _assert_mirrored(population, engine)
+        _assert_mirrored(population, component)
         _assert_rows(problem, population)
 
 
@@ -487,13 +579,14 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         assert (run.ledger.charged, len(evaluator.submitted)) == (6, 2)
 
     allowed_engine = PymooGA(pop_size=4)
+    allowed_component = _pymoo(problem, allowed_engine, allow_partial_tell=True)
     evaluator = ScriptedEvaluator()
     manager = _manager(recording=True)
     with _runtime(
         problem,
         _ps(
             problem,
-            _pymoo(problem, allowed_engine, allow_partial_tell=True),
+            allowed_component,
             n_candidates=4,
             n_select=2,
             manager=manager,
@@ -511,7 +604,7 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         assert len(selected_ids) == 2
         assert selected_ids != sorted(selected_ids)
         assert set(_ids(obs.population)) <= set(initial_ids) | set(selected_ids)
-        _assert_mirrored(obs.population, allowed_engine)
+        _assert_mirrored(obs.population, allowed_component)
         assert all(source == _TRUE for source in _sources(obs.population))
         assert len(obs.archive) == 6
         assert all(source == _TRUE for source in _sources(obs.archive))
@@ -519,9 +612,10 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         _assert_rows(problem, obs.population)
 
     engine = PymooGA(pop_size=4)
+    component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _ps(problem, _pymoo(problem, engine), n_candidates=4, n_select=4),
+        _ps(problem, component, n_candidates=4, n_select=4),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
         seed=11,
@@ -529,17 +623,18 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         assert _drive(run)[-1] is StepStatus.FINISHED
         obs = run.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 8, 1)
-        _assert_mirrored(obs.population, engine)
+        _assert_mirrored(obs.population, component)
 
 
 def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
     problem = _problem()
     engine = _FixedSeedGA(pop_size=4)
+    component = _pymoo(problem, engine)
     with _runtime(
         problem,
         _ps(
             problem,
-            _pymoo(problem, engine),
+            component,
             n_candidates=4,
             n_select=2,
             feedback_builder=MixedFeedback(),
@@ -554,7 +649,7 @@ def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
         assert _TRUE in sources and _SURROGATE in sources
         assert all(source == _TRUE for source in _sources(obs.archive))
         assert len(obs.archive) == 6
-        _assert_mirrored(obs.population, engine)
+        _assert_mirrored(obs.population, component)
 
 
 def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
@@ -577,12 +672,13 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         assert (run.ledger.charged, len(evaluator.submitted)) == (4, 1)
 
     engine = PymooGA(pop_size=4)
+    component = _pymoo(problem, engine, allow_partial_tell=True)
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
         _ps(
             problem,
-            _pymoo(problem, engine, allow_partial_tell=True),
+            component,
             n_candidates=4,
             n_select=2,
         ),
@@ -600,7 +696,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
             4,
             1,
         ]
-        _assert_mirrored(obs.population, engine)
+        _assert_mirrored(obs.population, component)
 
     evaluator = ScriptedEvaluator()
     with _runtime(
@@ -666,7 +762,7 @@ def test_driven_pymoo_matches_public_optimizer_on_fixed_inputs(monkeypatch) -> N
             )
 
 
-def test_engine_seed_is_drawn_once_from_the_component_position_stream() -> None:
+def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:
     problem = _problem()
     engine = _RecordingPymooGA(pop_size=4)
     component = _pymoo(problem, engine)
@@ -678,11 +774,12 @@ def test_engine_seed_is_drawn_once_from_the_component_position_stream() -> None:
         first = component.ask(population, None, n_offspring=4, comparator=None)
         second = component.ask(population, None, n_offspring=4, comparator=None)
         assert len(first) == 4 and len(second) == 4
-        assert engine.setup_seeds == [expected]
+        assert component._working_engine.setup_seeds == [expected]
+        assert engine.setup_seeds == []
         assert int(component.rng.integers(0, 2**31 - 1)) == expected_next
 
 
-def test_columns_follow_pymoo_replacement_and_reinsertion_keeps_old_engine() -> None:
+def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> None:
     problem = _problem()
     strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
     with _runtime(
@@ -696,25 +793,34 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_keeps_old_engine() -> 
         assert "pymoo_idx" not in run.published.population.schema
         engine = _RecordingPymooGA(pop_size=4)
         pymoo = _pymoo(problem, engine)
-        run.request(ReplaceComponent(run.tree.position_of(strategy.algorithm), pymoo))
+        position = run.tree.position_of(strategy.algorithm)
+        run.request(ReplaceComponent(position, pymoo))
         assert run.step() is StepStatus.ADVANCED
         assert "pymoo_idx" in run.published.population.schema
         assert "pymoo_idx" in run.published.archive.schema
-        _assert_mirrored(run.observation.population, engine)
-        run.request(
-            ReplaceComponent(run.tree.position_of(strategy.algorithm), _ga(problem))
-        )
+        _assert_mirrored(run.observation.population, pymoo)
+        assert engine.setup_seeds == []
+        run.request(ReplaceComponent(position, _ga(problem)))
         assert run.step() is StepStatus.ADVANCED
         assert "pymoo_idx" not in run.published.population.schema
         assert "pymoo_idx" not in run.published.archive.schema
-        setup_before = list(engine.setup_seeds)
-        run.request(ReplaceComponent(run.tree.position_of(strategy.algorithm), pymoo))
+        run.request(ReplaceComponent(position, pymoo))
         assert run.step() is StepStatus.ADVANCED
         assert pymoo._initialized is True
-        assert engine.setup_seeds == setup_before
+        assert pymoo._working_engine is not None
+        assert engine.setup_seeds == []
+        expected = _derive_stream(
+            run.streams._entropy,
+            run.tree.position_of(pymoo),
+            None,
+            run.streams._numbers,
+        )
+        assert pymoo._working_engine.setup_seeds == [
+            int(expected.integers(0, 2**31 - 1))
+        ]
 
 
-def test_mismatched_replacement_is_published_before_the_first_ask_reports_it() -> None:
+def test_mismatched_replacement_is_rejected_before_publication() -> None:
     problem = _problem()
     strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
     with _runtime(
@@ -723,18 +829,34 @@ def test_mismatched_replacement_is_published_before_the_first_ask_reports_it() -
         initializer=DrivenRandom(4, 4),
         termination=max_gen(4),
         seed=5,
+        on_rejection="stop",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         assert run.ledger.charged == 8
+        original = strategy.algorithm
+        position = run.tree.position_of(original)
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
         mismatch = _pymoo(problem, PymooGA(pop_size=6))
-        run.request(
-            ReplaceComponent(run.tree.position_of(strategy.algorithm), mismatch)
-        )
-        with pytest.raises(ConfigurationError, match="initial population size"):
+        run.request(ReplaceComponent(position, mismatch))
+        with pytest.raises(ReplacementRejectedError) as raised:
             run.step()
+        error = raised.value
+        assert error.recoverable is True
+        assert [item.code for item in error.diagnostics] == ["pymoo_pop_size_mismatch"]
+        assert error.diagnostics[0].path == position
+        assert error.version == version
+        assert run.configuration_version == version
+        assert run.published is published
+        assert strategy.algorithm is original
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
         assert run.ledger.charged == 8
-        assert strategy.algorithm is mismatch
 
 
 def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
@@ -753,6 +875,7 @@ def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
     progress = Progress(step=1, fe=4, decision_count=0, gen=0)
     strategy.apply_results(results, None, None, progress=progress, comparator=object())
     assert manager.ends == []
+    assert component._working_engine is None
     assert component.pymoo_algorithm.pop is None
 
 
@@ -828,3 +951,401 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         obs = run.observation
         assert (obs.gen, obs.fe) == (2, 12)
         _assert_rows(problem, obs.population)
+
+
+def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
+    def run(failing: bool) -> Any:
+        problem = _problem()
+        engine = _FailTellGA(pop_size=4)
+        component = _pymoo(problem, engine)
+        _FAIL_TELL["remaining"] = 0
+        try:
+            with _runtime(
+                problem,
+                _direct_component(n_offspring=4, algorithm=component),
+                initializer=FixedRows(_X[:4].tolist()),
+                termination=max_gen(3),
+                seed=5,
+            ) as runtime:
+                assert runtime.step() is StepStatus.ADVANCED
+                if failing:
+                    _FAIL_TELL["remaining"] = 1
+                while True:
+                    try:
+                        status = runtime.step()
+                        break
+                    except RuntimeError as error:
+                        assert "tell failed" in str(error)
+                assert status is StepStatus.ADVANCED
+                assert _drive(runtime)[-1] is StepStatus.FINISHED
+                observation = runtime.observation
+                return (
+                    observation,
+                    observation.population.extract(
+                        np.arange(len(observation.population))
+                    ),
+                    observation.archive.extract(np.arange(len(observation.archive))),
+                )
+        finally:
+            _FAIL_TELL["remaining"] = 0
+
+    clean, clean_population, clean_archive = run(False)
+    retried, retried_population, retried_archive = run(True)
+    assert (retried.gen, retried.fe, retried.decision_count) == (
+        clean.gen,
+        clean.fe,
+        clean.decision_count,
+    )
+    _same(
+        clean_population,
+        retried_population,
+        ("x", "f", "g", "cv", "id"),
+    )
+    _same(
+        clean_archive,
+        retried_archive,
+        ("x", "f", "g", "cv", "id"),
+    )
+
+
+def test_user_engine_is_unchanged_after_a_driven_run() -> None:
+    problem = _problem()
+    engine = _RecordingPymooGA(pop_size=4)
+    component = _pymoo(problem, engine)
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=component),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(2),
+        seed=5,
+    ) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+    assert component.pymoo_algorithm is engine
+    assert component._working_engine is not None
+    assert component._working_engine is not engine
+    assert engine.setup_seeds == []
+    assert engine.pop is None
+    assert engine.problem is None
+    assert engine.seed is None
+    assert engine.random_state is None
+    assert engine.is_initialized is False
+
+
+def test_restoring_a_never_used_component_leaves_it_untouched() -> None:
+    problem = _problem()
+    engine = _RecordingPymooGA(pop_size=4)
+    component = _pymoo(problem, engine)
+    component._restore_construction_state()
+    assert component._working_engine is None
+    assert component._initialized is False
+    assert component._infills is None
+    assert component._ieq_idx.tolist() == []
+    assert component._eq_idx.tolist() == []
+    assert component.pymoo_algorithm is engine
+    assert engine.setup_seeds == []
+    assert engine.pop is None
+
+
+def test_noncopyable_engine_is_refused_at_construction_with_position() -> None:
+    problem = _problem()
+    component = _pymoo(problem, _NonCopyableGA(pop_size=4))
+    evaluator = ScriptedEvaluator()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        _runtime(
+            problem,
+            _direct_component(n_offspring=4, algorithm=component),
+            evaluator,
+            initializer=DrivenRandom(4, 4),
+            termination=max_gen(2),
+            seed=7,
+        ),
+    ):
+        pass
+    assert raised.value.code == "pristine_copy_unavailable"
+    diagnostic = raised.value.diagnostics[0]
+    assert diagnostic.code == "pristine_copy_unavailable"
+    assert diagnostic.path == Position.parse("strategy.algorithm")
+    assert "cannot deep-copy its wrapped engine" in diagnostic.message
+    assert "private working copy" in diagnostic.message
+    assert "construction-time" not in diagnostic.message
+    assert "fresh instance" not in diagnostic.message
+    assert "engine that can be copied" in diagnostic.resolutions[0]
+    assert evaluator.submitted == []
+    assert component._working_engine is None
+
+
+def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
+    problem = _problem()
+    component = _pymoo(problem, _NonCopyableGA(pop_size=4))
+    root = DrivenOptimizer(
+        _direct_component(n_offspring=4, algorithm=component),
+        DrivenRandom(4, 4),
+        max_gen(2),
+    )
+    tree, diagnostics = preparation_diagnostics(root, problem)
+    found = [item for item in diagnostics if item.code == "pristine_copy_unavailable"]
+    assert len(found) == 1
+    assert found[0].severity is Severity.ERROR
+    assert found[0].path == tree.position_of(component)
+    assert validate_preparation(root, problem) == [str(found[0])]
+
+
+def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> None:
+    problem = _problem()
+    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    replacement = _pymoo(problem, _NonCopyableGA(pop_size=4))
+    with _runtime(
+        problem,
+        strategy,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        seed=5,
+        on_rejection="stop",
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        original = strategy.algorithm
+        position = run.tree.position_of(original)
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        run.request(ReplaceComponent(position, replacement))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        error = raised.value
+        assert error.recoverable is True
+        assert [item.code for item in error.diagnostics] == [
+            "pristine_copy_unavailable"
+        ]
+        assert error.diagnostics[0].path == position
+        assert error.version == version
+        assert run.configuration_version == version
+        assert run.published is published
+        assert strategy.algorithm is original
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged
+
+
+def test_initial_mismatch_is_refused_at_first_ask_before_rng_draw_and_setup() -> None:
+    problem = _problem()
+    engine = _RecordingPymooGA(pop_size=6)
+    component = _pymoo(problem, engine)
+    population = _initial_population(problem, _X[:4])
+    with _standalone(component, problem, seed=5):
+        before = copy.deepcopy(component.rng.bit_generator.state)
+        with pytest.raises(ConfigurationError) as raised:
+            component.ask(population, None, n_offspring=4, comparator=None)
+        assert raised.value.code == "pymoo_pop_size_mismatch"
+        assert component.rng.bit_generator.state == before
+    assert component._working_engine is None
+    assert component._initialized is False
+    assert engine.setup_seeds == []
+    assert engine.pop is None
+
+
+def test_unverified_population_size_is_reported_by_preparation_at_engine_position() -> (
+    None
+):
+    problem = _problem()
+    component = _pymoo(problem, _UnverifiableEngine())
+    root = DrivenOptimizer(
+        _direct_component(n_offspring=4, algorithm=component),
+        DrivenRandom(4, 4),
+        max_gen(2),
+    )
+    tree, diagnostics = preparation_diagnostics(root, problem)
+    found = [item for item in diagnostics if item.code == "pymoo_pop_size_unverified"]
+    assert len(found) == 1
+    assert found[0].severity is Severity.WARNING
+    assert found[0].path == tree.position_of(component)
+    assert validate_preparation(root, problem) == []
+
+
+def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None:
+    from pymoo.algorithms.soo.nonconvex.nelder import NelderMead
+
+    problem = _problem()
+    component = _pymoo(problem, _SimulatedSizeEngine(4))
+    assert component._replacement_diagnostics(problem, 4) == ()
+    mismatch = component._replacement_diagnostics(problem, 5)
+    assert [item.code for item in mismatch] == ["pymoo_pop_size_mismatch"]
+    root = DrivenOptimizer(
+        _direct_component(n_offspring=4, algorithm=component),
+        DrivenRandom(4, 4),
+        max_gen(2),
+    )
+    _, diagnostics = preparation_diagnostics(root, problem)
+    assert all(item.code != "pymoo_pop_size_unverified" for item in diagnostics)
+
+    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    with _runtime(
+        problem,
+        strategy,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        seed=5,
+        on_rejection="stop",
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        position = run.tree.position_of(strategy.algorithm)
+        replacement = _pymoo(problem, NelderMead())
+        run.request(ReplaceComponent(position, replacement))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        assert [item.code for item in raised.value.diagnostics] == [
+            "pymoo_pop_size_mismatch"
+        ]
+        assert raised.value.diagnostics[0].path == position
+
+
+def test_initial_mismatch_with_simulated_size_reports_message_and_position() -> None:
+    problem = _problem()
+    component = _pymoo(problem, _SimulatedSizeEngine(2))
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=component),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(2),
+        seed=7,
+    ) as run:
+        position = run.tree.position_of(component)
+        assert run.step() is StepStatus.ADVANCED
+        with pytest.raises(ConfigurationError) as raised:
+            run.step()
+        error = raised.value
+        assert error.code == "pymoo_pop_size_mismatch"
+        diagnostic = error.diagnostics[0]
+        assert diagnostic.code == "pymoo_pop_size_mismatch"
+        assert diagnostic.path == position
+        assert "(2, from its first population)" in diagnostic.message
+        assert "from its own pop_size" not in diagnostic.message
+        assert run.ledger.charged == 4
+        assert component._working_engine is None
+
+
+def test_size_simulation_leaves_global_random_states_unchanged() -> None:
+    problem = _problem()
+    component = _pymoo(problem, _SimulatedSizeEngine(4))
+    root = DrivenOptimizer(
+        _direct_component(n_offspring=4, algorithm=component),
+        DrivenRandom(4, 4),
+        max_gen(2),
+    )
+    np.random.seed(123)  # noqa: NPY002
+    random.seed(123)
+    np_before = np.random.get_state()  # noqa: NPY002
+    py_before = random.getstate()
+    _, diagnostics = preparation_diagnostics(root, problem)
+    np_after = np.random.get_state()  # noqa: NPY002
+    assert np_after[0] == np_before[0]
+    np.testing.assert_array_equal(np_after[1], np_before[1])
+    assert tuple(np_after[2:]) == tuple(np_before[2:])
+    assert random.getstate() == py_before
+    assert all(item.code != "pymoo_pop_size_unverified" for item in diagnostics)
+
+
+def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
+    problem = _problem()
+    component = _pymoo(problem)
+    with _runtime(
+        problem,
+        _direct_component(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
+        seed=7,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        position = run.tree.position_of(component)
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        commands = (
+            _AppendEvaluatedRows(
+                DenseVectorBatch(np.array([[0.1, 0.2]])),
+                np.array([[-999.0]]),
+                target="population",
+            ),
+            _AppendUnevaluatedRows(
+                DenseVectorBatch(np.array([[0.1, 0.2]])),
+                target="population",
+            ),
+        )
+        for command in commands:
+            with pytest.raises(ValidationError) as raised:
+                run.request(command)
+            assert str(position) in str(raised.value)
+            assert "population.accepts_injected_rows=False" in str(raised.value)
+            assert run._rows == []
+        assert run.configuration_version == version
+        assert run.published is published
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged
+
+
+def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
+    problem = _problem()
+    initial = _direct_component(n_offspring=4, algorithm=_pymoo(problem))
+    evaluator = ScriptedEvaluator()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        _runtime(
+            problem,
+            initial,
+            evaluator,
+            initializer=DrivenRandom(4, 4),
+            termination=max_gen(2),
+            seed=7,
+            portable_checkpointing=True,
+        ),
+    ):
+        pass
+    assert raised.value.code == "state_not_checkpointable"
+    assert raised.value.diagnostics[0].code == "state_not_checkpointable"
+    assert raised.value.diagnostics[0].path == Position.parse("strategy.algorithm")
+    assert evaluator.submitted == []
+
+    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    replacement = _pymoo(problem)
+    with _runtime(
+        problem,
+        strategy,
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(4),
+        seed=5,
+        on_rejection="stop",
+        portable_checkpointing=True,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        original = strategy.algorithm
+        position = run.tree.position_of(original)
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        run.request(ReplaceComponent(position, replacement))
+        with pytest.raises(ReplacementRejectedError) as rejected:
+            run.step()
+        error = rejected.value
+        assert error.recoverable is True
+        assert [item.code for item in error.diagnostics] == ["state_not_checkpointable"]
+        assert error.diagnostics[0].path == position
+        assert error.version == version
+        assert run.configuration_version == version
+        assert run.published is published
+        assert strategy.algorithm is original
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged

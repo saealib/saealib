@@ -11,6 +11,9 @@ import numpy as np
 from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
+    _AlgorithmComponent,
+    _ColumnDeclarer,
+    _driver_bounds,
     algorithm_context,
 )
 from saealib.callback import PostAskEvent
@@ -34,7 +37,7 @@ from saealib.core.state import (
 )
 from saealib.exceptions import ConfigurationError
 from saealib.identity import IDAllocator
-from saealib.population import Population, PopulationAttribute
+from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
@@ -42,10 +45,13 @@ from saealib.population.population import (
 from saealib.problem.constraint import EqualityConstraint
 from saealib.problem.problem import Problem
 from saealib.space import BoundsService
+from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from pymoo.core.problem import Problem as PymooCoreProblem
 
+    from saealib.comparators import Comparator
+    from saealib.policies.feedback import FeedbackResult
     from saealib.problem import Problem
 
 
@@ -353,28 +359,11 @@ class PymooAlgorithm(AskTellAlgorithm):
         ]
 
     def _build_pymoo_problem(self, ctx: _PymooContext) -> PymooCoreProblem:
-        from pymoo.core.problem import Problem as PymooProblem
-
-        problem = ctx.problem
-
-        eq_mask = np.array(
-            [isinstance(c, EqualityConstraint) for c in problem.constraints],
-            dtype=bool,
-        )
-        self._ieq_idx = np.where(~eq_mask)[0]
-        self._eq_idx = np.where(eq_mask)[0]
-
         bounds_srv = cast(BoundsService, ctx.compiled_service("BoundsService"))
-        lb, ub = bounds_srv.bounds
-
-        return PymooProblem(
-            n_var=problem.dim,
-            n_obj=problem.n_obj,
-            n_ieq_constr=len(self._ieq_idx),
-            n_eq_constr=len(self._eq_idx),
-            xl=np.asarray(lb, dtype=float),
-            xu=np.asarray(ub, dtype=float),
+        pymoo_problem, self._ieq_idx, self._eq_idx = _build_pymoo_problem(
+            ctx.problem, bounds_srv.bounds
         )
+        return pymoo_problem
 
     def _assign_objectives(
         self,
@@ -383,88 +372,26 @@ class PymooAlgorithm(AskTellAlgorithm):
         problem: Problem,
         scatter_order: np.ndarray | None = None,
     ) -> None:
-        """Write F (sign-converted) and split G into pymoo's G/H onto pymoo_pop.
-
-        ``scatter_order`` maps each row ``k`` of ``offspring`` to its
-        original ask-order position ``scatter_order[k]`` in ``pymoo_pop``
-        (``pymoo_pop`` has ``offspring``'s *original*, un-reordered length).
-        This is a scatter, not a gather: row ``k`` of ``offspring`` writes to
-        position ``scatter_order[k]`` of ``pymoo_pop``, preserving each
-        pymoo individual's original identity/order — required for
-        index-coupled algorithms (e.g. DE) that compare ``pop[k]`` against
-        ``infills[k]`` positionally. ``None`` means ``offspring`` is already
-        in the same order as ``pymoo_pop`` (the initialization handshake, or
-        an already-realigned partial-tell subset).
-        """
-        f = offspring.get_array("f")
-        g = offspring.get_array("g")
-        if scatter_order is not None:
-            scatter_order = np.asarray(scatter_order, dtype=np.int64)
-            if (
-                len(scatter_order) != len(f)
-                or np.any(scatter_order < 0)
-                or np.any(scatter_order >= len(pymoo_pop))
-            ):
-                raise ConfigurationError("pymoo_idx is outside the infill population")
-            if len(np.unique(scatter_order)) != len(scatter_order):
-                raise ConfigurationError("pymoo_idx contains duplicate positions")
-            n = len(pymoo_pop)
-            try:
-                f_full = np.array(pymoo_pop.get("F"), dtype=float, copy=True)
-                if f_full.shape != (n, f.shape[1]):
-                    f_full = np.zeros((n, f.shape[1]), dtype=float)
-            except (AttributeError, KeyError, TypeError, ValueError):
-                f_full = np.zeros((n, f.shape[1]), dtype=float)
-            f_full[scatter_order] = f
-            f = f_full
-            if g.shape[1] > 0:
-                g_full = np.zeros((n, g.shape[1]), dtype=float)
-                try:
-                    old_g = np.asarray(pymoo_pop.get("G"), dtype=float)
-                    if old_g.shape == g_full.shape:
-                        g_full[:] = old_g
-                except (AttributeError, KeyError, TypeError, ValueError):
-                    pass
-                try:
-                    old_h = np.asarray(pymoo_pop.get("H"), dtype=float)
-                    if old_h.shape == (n, len(self._eq_idx)):
-                        g_full[:, self._eq_idx] = old_h
-                except (AttributeError, KeyError, TypeError, ValueError):
-                    pass
-                g_full[scatter_order] = g
-                g = g_full
-        pymoo_pop.set("F", -problem.direction * f)
-        if len(self._ieq_idx) > 0:
-            pymoo_pop.set("G", g[:, self._ieq_idx])
-        if len(self._eq_idx) > 0:
-            pymoo_pop.set("H", g[:, self._eq_idx])
+        _assign_objectives(
+            pymoo_pop,
+            offspring,
+            problem,
+            self._ieq_idx,
+            self._eq_idx,
+            scatter_order=scatter_order,
+        )
 
     def _ensure_initialized(self, ctx: _PymooContext) -> None:
         if self._initialized:
             return
-        from pymoo.core.termination import NoTermination
-
-        pymoo_problem = self._build_pymoo_problem(ctx)
-        self.pymoo_algorithm.setup(
-            pymoo_problem,
-            termination=NoTermination(),
-            seed=int(ctx.rng.integers(0, 2**31 - 1)),
-            verbose=False,
+        bounds_srv = cast(BoundsService, ctx.compiled_service("BoundsService"))
+        self._ieq_idx, self._eq_idx = _initialize_engine(
+            self.pymoo_algorithm,
+            ctx.population,
+            ctx.problem,
+            bounds_srv.bounds,
+            ctx.rng,
         )
-        init = self.pymoo_algorithm.ask()
-        if init is None or len(init) != len(ctx.population):
-            got = 0 if init is None else len(init)
-            raise ConfigurationError(
-                f"pymoo algorithm's initial population size ({got}, from its own "
-                f"pop_size) must equal saealib's initial population size "
-                f"({len(ctx.population)}, from Initializer/Optimizer.set_popsize). "
-                "Set both to the same value."
-            )
-        init.set("X", ctx.population.get_array("x"))
-        if "id" in ctx.population.schema:
-            self._set_pymoo_candidate_ids(init, ctx.population.get_array("id"))
-        self._assign_objectives(init, ctx.population, ctx.problem)
-        self.pymoo_algorithm.tell(infills=init)
         self._initialized = True
 
     def ask(
@@ -494,21 +421,9 @@ class PymooAlgorithm(AskTellAlgorithm):
         self._used = True
         ctx = algorithm_context(state)
         self._ensure_initialized(ctx)
-        infills = self.pymoo_algorithm.ask()
-        if infills is None:
-            raise ConfigurationError(
-                "The wrapped pymoo algorithm's ask() returned None (has_next() is "
-                "False). Check its termination/pop_size configuration."
-            )
+        infills = _ask_engine_infills(self.pymoo_algorithm)
         self._infills = infills
-        x = np.asarray(infills.get("X"), dtype=float)
-
-        handler = ctx.problem.handler
-        constraints = ctx.problem.constraints
-        lb, ub = ctx.problem.lb, ctx.problem.ub
-        for i in range(len(x)):
-            x[i] = handler.repair(x[i], constraints, lb, ub)
-            x[i] = ctx.problem.repair(x[i])
+        x = _repair_candidates(ctx.problem, np.asarray(infills.get("X"), dtype=float))
 
         state.dispatch(PostAskEvent(ctx=ctx, candidates=x))
 
@@ -553,55 +468,21 @@ class PymooAlgorithm(AskTellAlgorithm):
                 "PymooAlgorithm.tell() requires an offspring population"
             )
         assert self._infills is not None
-        idx = offspring.get_array("pymoo_idx").astype(np.int64, copy=False)
-        if idx.ndim != 1 or np.any(idx < 0) or np.any(idx >= len(self._infills)):
-            raise ConfigurationError("pymoo_idx is outside the infill population")
-        if len(np.unique(idx)) != len(idx):
-            raise ConfigurationError("pymoo_idx contains duplicate positions")
-
-        if len(idx) == len(self._infills):
-            # Full reorder (possibly identity). Scatter F/G/H back into
-            # self._infills's *original* ask-order positions so the object
-            # passed to tell() has the exact identity/order ask() produced,
-            # which index-coupled algorithms (e.g. DE) rely on positionally.
-            self._assign_objectives(
-                self._infills, offspring, ctx.problem, scatter_order=idx
-            )
-            if "id" in offspring.schema:
-                full_ids = self._pymoo_candidate_ids(self._infills)
-                if full_ids is None:
-                    raise ConfigurationError(
-                        "pymoo infill candidate provenance is missing"
-                    )
-                full_ids = full_ids.copy()
-                full_ids[idx] = offspring.get_array("id")
-                self._set_pymoo_candidate_ids(self._infills, full_ids)
-            infills = self._infills
-        else:
-            if not self.allow_partial_tell:
-                raise ConfigurationError(
-                    f"PymooAlgorithm.tell() received {len(idx)} of "
-                    f"{len(self._infills)} candidates ask() produced. This happens "
-                    "with PreSelectionStrategy's top-k truncation; index-coupled "
-                    "pymoo algorithms (e.g. differential evolution) would silently "
-                    "misalign parents and offspring under a partial tell. Pass "
-                    "allow_partial_tell=True to opt in anyway, or use "
-                    "DirectStrategy/IndividualBasedStrategy instead."
-                )
-            # offspring row k already corresponds to original ask-position
-            # idx[k]; subsetting self._infills by idx realigns it to match
-            # offspring directly, so no further reordering is needed here.
-            infills = self._infills[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
-            self._assign_objectives(infills, offspring, ctx.problem)
-            if "id" in offspring.schema:
-                full_ids = self._pymoo_candidate_ids(self._infills)
-                if full_ids is None:
-                    raise ConfigurationError(
-                        "pymoo infill candidate provenance is missing"
-                    )
-                full_ids = full_ids.copy()
-                full_ids[idx] = offspring.get_array("id")
-                self._set_pymoo_candidate_ids(self._infills, full_ids)
+        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(self._infills))
+        infills, _ = _tell_targets(
+            self._infills,
+            offspring,
+            ctx.problem,
+            self._ieq_idx,
+            self._eq_idx,
+            idx,
+            allow_partial_tell=self.allow_partial_tell,
+        )
+        if "id" in offspring.schema:
+            full_ids = _candidate_ids(self._infills)
+            if full_ids is None:
+                raise ConfigurationError("pymoo infill candidate provenance is missing")
+            _scatter_candidate_ids(self._infills, offspring, idx, full_ids)
 
         self.pymoo_algorithm.tell(infills=infills)
         self._sync_population(ctx)
@@ -611,79 +492,400 @@ class PymooAlgorithm(AskTellAlgorithm):
     def _set_pymoo_candidate_ids(
         cls, pymoo_pop: _PymooPopulationLike, candidate_ids: np.ndarray
     ) -> None:
-        candidate_ids = np.asarray(candidate_ids, dtype=np.int64)
-        if candidate_ids.ndim != 1 or len(candidate_ids) != len(pymoo_pop):
-            raise ConfigurationError("pymoo candidate provenance has invalid shape")
-        pymoo_pop.set(
-            cls._candidate_id_attr,
-            candidate_ids,
-        )
+        _set_candidate_ids(pymoo_pop, candidate_ids, cls._candidate_id_attr)
 
     @classmethod
     def _pymoo_candidate_ids(cls, pymoo_pop: _PymooPopulationLike) -> np.ndarray | None:
-        try:
-            values = pymoo_pop.get(cls._candidate_id_attr)
-        except (AttributeError, KeyError, TypeError):
-            return None
-        if values is None:
-            return None
-        raw_values = np.asarray(values).reshape(-1)
-        if raw_values.dtype == object and any(value is None for value in raw_values):
-            return None
-        try:
-            values = raw_values.astype(np.int64, copy=False)
-        except (TypeError, ValueError):
-            return None
-        if len(values) != len(pymoo_pop) or np.any(values < 0):
-            return None
-        if len(np.unique(values)) != len(values):
-            raise ConfigurationError("pymoo survivor candidate IDs are not unique")
-        return values
+        return _candidate_ids(pymoo_pop, cls._candidate_id_attr)
 
     def _sync_population(self, ctx: _PymooContext) -> None:
-        alg_pop = self.pymoo_algorithm.pop
-        assert alg_pop is not None  # setup()/tell() already ran by this point
-        population = ctx.population
-        if len(alg_pop) != len(population):
+        _mirror_engine_population(
+            ctx.population,
+            ctx.offspring,
+            self.pymoo_algorithm.pop,
+            ctx.problem,
+            self._ieq_idx,
+            self._eq_idx,
+        )
+
+    def _for_driver(self, *, problem: Problem) -> _PymooComponent:
+        """Return this adapter as a driven-run component for ``problem``."""
+        _require_own_for_driver(self)
+        return _PymooComponent(
+            pymoo_algorithm=self.pymoo_algorithm,
+            allow_partial_tell=self.allow_partial_tell,
+            bounds=_driver_bounds(problem),
+        )
+
+
+def _build_pymoo_problem(
+    problem: Problem, bounds: tuple[np.ndarray, np.ndarray]
+) -> tuple[PymooCoreProblem, np.ndarray, np.ndarray]:
+    """Build the pymoo problem and classify its constraint indices."""
+    from pymoo.core.problem import Problem as PymooProblem
+
+    eq_mask = np.array(
+        [isinstance(c, EqualityConstraint) for c in problem.constraints],
+        dtype=bool,
+    )
+    ieq_idx = np.where(~eq_mask)[0]
+    eq_idx = np.where(eq_mask)[0]
+    lb, ub = bounds
+    pymoo_problem = PymooProblem(
+        n_var=problem.dim,
+        n_obj=problem.n_obj,
+        n_ieq_constr=len(ieq_idx),
+        n_eq_constr=len(eq_idx),
+        xl=np.asarray(lb, dtype=float),
+        xu=np.asarray(ub, dtype=float),
+    )
+    return pymoo_problem, ieq_idx, eq_idx
+
+
+def _validate_idx(idx: Any, size: int, *, rows: int | None = None) -> np.ndarray:
+    """Validate a pymoo infill index array and return it as int64."""
+    values = np.asarray(idx, dtype=np.int64)
+    if (
+        values.ndim != 1
+        or (rows is not None and len(values) != rows)
+        or np.any(values < 0)
+        or np.any(values >= size)
+    ):
+        raise ConfigurationError("pymoo_idx is outside the infill population")
+    if len(np.unique(values)) != len(values):
+        raise ConfigurationError("pymoo_idx contains duplicate positions")
+    return values
+
+
+def _assign_objectives(
+    pymoo_pop: _PymooPopulationLike,
+    offspring: Population,
+    problem: Problem,
+    ieq_idx: np.ndarray,
+    eq_idx: np.ndarray,
+    scatter_order: np.ndarray | None = None,
+) -> None:
+    """Write sign-converted F and scatter G/H by original ask position."""
+    f = offspring.get_array("f")
+    g = offspring.get_array("g")
+    if scatter_order is not None:
+        scatter_order = _validate_idx(scatter_order, len(pymoo_pop), rows=len(f))
+        n = len(pymoo_pop)
+        try:
+            f_full = np.array(pymoo_pop.get("F"), dtype=float, copy=True)
+            if f_full.shape != (n, f.shape[1]):
+                f_full = np.zeros((n, f.shape[1]), dtype=float)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            f_full = np.zeros((n, f.shape[1]), dtype=float)
+        f_full[scatter_order] = f
+        f = f_full
+        if g.shape[1] > 0:
+            g_full = np.zeros((n, g.shape[1]), dtype=float)
+            try:
+                old_g = np.asarray(pymoo_pop.get("G"), dtype=float)
+                if old_g.shape == g_full.shape:
+                    g_full[:] = old_g
+            except (AttributeError, KeyError, TypeError, ValueError):
+                pass
+            try:
+                old_h = np.asarray(pymoo_pop.get("H"), dtype=float)
+                if old_h.shape == (n, len(eq_idx)):
+                    g_full[:, eq_idx] = old_h
+            except (AttributeError, KeyError, TypeError, ValueError):
+                pass
+            g_full[scatter_order] = g
+            g = g_full
+    pymoo_pop.set("F", -problem.direction * f)
+    if len(ieq_idx) > 0:
+        pymoo_pop.set("G", g[:, ieq_idx])
+    if len(eq_idx) > 0:
+        pymoo_pop.set("H", g[:, eq_idx])
+
+
+def _ask_engine_infills(
+    pymoo_algorithm: _PymooAlgorithmLike,
+) -> _PymooPopulationLike:
+    """Return the engine's next infills, refusing an exhausted engine."""
+    infills = pymoo_algorithm.ask()
+    if infills is None:
+        raise ConfigurationError(
+            "The wrapped pymoo algorithm's ask() returned None (has_next() is "
+            "False). Check its termination/pop_size configuration."
+        )
+    return infills
+
+
+def _repair_candidates(problem: Problem, x: np.ndarray) -> np.ndarray:
+    """Repair candidate rows with the handler and problem repair."""
+    handler = problem.handler
+    constraints = problem.constraints
+    lb, ub = problem.lb, problem.ub
+    for i in range(len(x)):
+        x[i] = handler.repair(x[i], constraints, lb, ub)
+        x[i] = problem.repair(x[i])
+    return x
+
+
+def _tell_targets(
+    pymoo_pop: _PymooPopulationLike,
+    offspring: Population,
+    problem: Problem,
+    ieq_idx: np.ndarray,
+    eq_idx: np.ndarray,
+    idx: np.ndarray,
+    *,
+    allow_partial_tell: bool,
+) -> tuple[_PymooPopulationLike, bool]:
+    """Assign objectives for a full or partial tell and return its targets."""
+    if len(idx) == len(pymoo_pop):
+        _assign_objectives(
+            pymoo_pop,
+            offspring,
+            problem,
+            ieq_idx,
+            eq_idx,
+            scatter_order=idx,
+        )
+        return pymoo_pop, True
+    if not allow_partial_tell:
+        raise ConfigurationError(
+            f"PymooAlgorithm.tell() received {len(idx)} of "
+            f"{len(pymoo_pop)} candidates ask() produced. This happens "
+            "with PreSelectionStrategy's top-k truncation; index-coupled "
+            "pymoo algorithms (e.g. differential evolution) would silently "
+            "misalign parents and offspring under a partial tell. Pass "
+            "allow_partial_tell=True to opt in anyway, or use "
+            "DirectStrategy/IndividualBasedStrategy instead."
+        )
+    infills = pymoo_pop[idx]  # type: ignore  # pymoo Population is ndarray-subscriptable; not worth modeling numpy's full __getitem__ overload set in the Protocol
+    _assign_objectives(infills, offspring, problem, ieq_idx, eq_idx)
+    return infills, False
+
+
+def _initialize_engine(
+    pymoo_algorithm: _PymooAlgorithmLike,
+    population: Population,
+    problem: Problem,
+    bounds: tuple[np.ndarray, np.ndarray],
+    rng: np.random.Generator,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Set up the pymoo engine from the already-evaluated initial population."""
+    from pymoo.core.termination import NoTermination
+
+    pymoo_problem, ieq_idx, eq_idx = _build_pymoo_problem(problem, bounds)
+    pymoo_algorithm.setup(
+        pymoo_problem,
+        termination=NoTermination(),
+        seed=int(rng.integers(0, 2**31 - 1)),
+        verbose=False,
+    )
+    init = pymoo_algorithm.ask()
+    if init is None or len(init) != len(population):
+        got = 0 if init is None else len(init)
+        raise ConfigurationError(
+            f"pymoo algorithm's initial population size ({got}, from its own "
+            f"pop_size) must equal saealib's initial population size "
+            f"({len(population)}, from Initializer/Optimizer.set_popsize). "
+            "Set both to the same value."
+        )
+    init.set("X", population.get_array("x"))
+    if "id" in population.schema:
+        _set_candidate_ids(init, population.get_array("id"))
+    _assign_objectives(init, population, problem, ieq_idx, eq_idx)
+    pymoo_algorithm.tell(infills=init)
+    return ieq_idx, eq_idx
+
+
+def _set_candidate_ids(
+    pymoo_pop: _PymooPopulationLike,
+    candidate_ids: np.ndarray,
+    attr: str = "saealib_candidate_id",
+) -> None:
+    """Write candidate ids onto a pymoo population after checking their shape."""
+    candidate_ids = np.asarray(candidate_ids, dtype=np.int64)
+    if candidate_ids.ndim != 1 or len(candidate_ids) != len(pymoo_pop):
+        raise ConfigurationError("pymoo candidate provenance has invalid shape")
+    pymoo_pop.set(attr, candidate_ids)
+
+
+def _scatter_candidate_ids(
+    pymoo_pop: _PymooPopulationLike,
+    offspring: Population,
+    idx: np.ndarray,
+    existing: np.ndarray | None = None,
+) -> None:
+    """Write offspring ids to their original ask positions on a pymoo population."""
+    full_ids = (
+        np.empty(len(pymoo_pop), dtype=np.int64)
+        if existing is None
+        else existing.copy()
+    )
+    full_ids[idx] = offspring.get_array("id")
+    _set_candidate_ids(pymoo_pop, full_ids)
+
+
+def _candidate_ids(
+    pymoo_pop: _PymooPopulationLike, attr: str = "saealib_candidate_id"
+) -> np.ndarray | None:
+    """Return the candidate ids stored on a pymoo population, if valid."""
+    try:
+        values = pymoo_pop.get(attr)
+    except (AttributeError, KeyError, TypeError):
+        return None
+    if values is None:
+        return None
+    raw_values = np.asarray(values).reshape(-1)
+    if raw_values.dtype == object and any(value is None for value in raw_values):
+        return None
+    try:
+        values = raw_values.astype(np.int64, copy=False)
+    except (TypeError, ValueError):
+        return None
+    if len(values) != len(pymoo_pop) or np.any(values < 0):
+        return None
+    if len(np.unique(values)) != len(values):
+        raise ConfigurationError("pymoo survivor candidate IDs are not unique")
+    return values
+
+
+def _mirror_engine_population(
+    population: Population,
+    offspring: Population | None,
+    engine_pop: _PymooPopulationLike | None,
+    problem: Problem,
+    ieq_idx: np.ndarray,
+    eq_idx: np.ndarray,
+) -> None:
+    """Replace the saealib population with the engine's surviving rows."""
+    assert engine_pop is not None
+    if len(engine_pop) != len(population):
+        raise ConfigurationError(
+            f"Wrapped pymoo algorithm's internal population size ({len(engine_pop)}) "
+            f"no longer matches saealib's population size ({len(population)}). "
+            "This can happen with archive-growing pymoo algorithms that are not "
+            "supported by this adapter."
+        )
+    n = len(engine_pop)
+    x = np.asarray(engine_pop.get("X"), dtype=float)
+    f = -problem.direction * np.asarray(engine_pop.get("F"), dtype=float)
+    g = np.zeros((n, problem.n_constraints), dtype=float)
+    if len(ieq_idx) > 0:
+        g[:, ieq_idx] = np.asarray(engine_pop.get("G"), dtype=float)
+    if len(eq_idx) > 0:
+        g[:, eq_idx] = np.asarray(engine_pop.get("H"), dtype=float)
+    cv = np.asarray(engine_pop.get("CV"), dtype=float).reshape(n)
+    survivor_ids = _candidate_ids(engine_pop)
+    new_pop_data = {
+        "x": x,
+        "f": f,
+        "g": g,
+        "cv": cv,
+        "pymoo_idx": np.full(n, -1, dtype=np.int64),
+    }
+    if "id" in population.schema:
+        if survivor_ids is None:
             raise ConfigurationError(
-                f"Wrapped pymoo algorithm's internal population size ({len(alg_pop)}) "
-                f"no longer matches saealib's population size ({len(population)}). "
-                "This can happen with archive-growing pymoo algorithms that are not "
-                "supported by this adapter."
+                "pymoo survivor candidate provenance is missing; "
+                "survival must preserve saealib_candidate_id"
             )
-        problem = ctx.problem
-        n = len(alg_pop)
-        x = np.asarray(alg_pop.get("X"), dtype=float)
-        f = -problem.direction * np.asarray(alg_pop.get("F"), dtype=float)
-        g = np.zeros((n, problem.n_constraints), dtype=float)
-        if len(self._ieq_idx) > 0:
-            g[:, self._ieq_idx] = np.asarray(alg_pop.get("G"), dtype=float)
-        if len(self._eq_idx) > 0:
-            g[:, self._eq_idx] = np.asarray(alg_pop.get("H"), dtype=float)
-        cv = np.asarray(alg_pop.get("CV"), dtype=float).reshape(n)
-        survivor_ids = self._pymoo_candidate_ids(alg_pop)
+        new_pop_data["id"] = survivor_ids
+    if OBJECTIVE_SOURCE_COLUMN in population.schema:
+        new_pop_data[OBJECTIVE_SOURCE_COLUMN] = _survivor_objective_sources(
+            n, survivor_ids, population, offspring
+        )
+    population.clear()
+    population._extend_internal(new_pop_data, preserve_ids=True)
 
-        new_pop_data = {
-            "x": x,
-            "f": f,
-            "g": g,
-            "cv": cv,
-            "pymoo_idx": np.full(n, -1, dtype=np.int64),
-        }
-        if "id" in population.schema:
-            if survivor_ids is None:
-                raise ConfigurationError(
-                    "pymoo survivor candidate provenance is missing; "
-                    "survival must preserve saealib_candidate_id"
-                )
-            new_pop_data["id"] = survivor_ids
-        if OBJECTIVE_SOURCE_COLUMN in population.schema:
-            new_pop_data[OBJECTIVE_SOURCE_COLUMN] = _survivor_objective_sources(
-                n, survivor_ids, population, ctx.offspring
-            )
 
-        population.clear()
-        population._extend_internal(new_pop_data, preserve_ids=True)
+class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
+    """The pymoo adapter as a driven-run algorithm component."""
+
+    def __init__(
+        self,
+        *,
+        pymoo_algorithm: Any,
+        allow_partial_tell: bool,
+        bounds: BoundsService,
+    ) -> None:
+        self.pymoo_algorithm = pymoo_algorithm
+        self.allow_partial_tell = bool(allow_partial_tell)
+        self.bounds = bounds
+        self._initialized = False
+        self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)
+        self._eq_idx: np.ndarray = np.empty(0, dtype=np.int64)
+        self._infills: Any = None
+
+    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
+        """Return the column tracking position in the pymoo infill population."""
+        del problem
+        return [PopulationAttribute("pymoo_idx", np.int64, (), default=-1)]
+
+    def _ensure_initialized(self, population: Population) -> None:
+        if self._initialized:
+            return
+        self._ieq_idx, self._eq_idx = _initialize_engine(
+            self.pymoo_algorithm,
+            population,
+            self.problem,
+            self.bounds.bounds,
+            self.rng,
+        )
+        self._initialized = True
+
+    def ask(
+        self,
+        population: Population,
+        archive: Archive,
+        *,
+        n_offspring: int | None,
+        comparator: Comparator,
+    ) -> Population:
+        """Return the wrapped engine's next infill candidates."""
+        del archive, n_offspring, comparator
+        self._ensure_initialized(population)
+        infills = _ask_engine_infills(self.pymoo_algorithm)
+        self._infills = infills
+        x = _repair_candidates(self.problem, np.asarray(infills.get("X"), dtype=float))
+        candidates = population.empty_like(capacity=len(x))
+        candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
+        return candidates
+
+    def tell(
+        self,
+        population: Population,
+        offspring: Population,
+        feedback: FeedbackResult,
+        *,
+        comparator: Comparator,
+    ) -> None:
+        """Update the engine with the evaluated candidates and mirror its survivors."""
+        del feedback, comparator
+        if self._infills is None:
+            raise ConfigurationError("PymooAlgorithm.tell() called before ask()")
+        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(self._infills))
+        infills, full = _tell_targets(
+            self._infills,
+            offspring,
+            self.problem,
+            self._ieq_idx,
+            self._eq_idx,
+            idx,
+            allow_partial_tell=self.allow_partial_tell,
+        )
+        if "id" in offspring.schema:
+            if full:
+                _scatter_candidate_ids(self._infills, offspring, idx)
+            else:
+                _set_candidate_ids(infills, offspring.get_array("id"))
+        self.pymoo_algorithm.tell(infills=infills)
+        _mirror_engine_population(
+            population,
+            offspring,
+            self.pymoo_algorithm.pop,
+            self.problem,
+            self._ieq_idx,
+            self._eq_idx,
+        )
 
 
 def _survivor_objective_sources(

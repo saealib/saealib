@@ -40,6 +40,19 @@ def _external_settings(value: Any) -> Any:
     return _settings_value(value, set())
 
 
+def _has_other_slots(cls: type) -> bool:
+    """Return whether a class keeps state in slots other than its dictionary."""
+    for base in cls.__mro__:
+        slots = base.__dict__.get("__slots__")
+        if slots is None:
+            continue
+        if isinstance(slots, str):
+            slots = (slots,)
+        if any(slot not in ("__dict__", "__weakref__") for slot in slots):
+            return True
+    return False
+
+
 def _settings_value(value: Any, active: set[int]) -> Any:
     if value is None or type(value) in (bool, int, float, str, bytes):
         return value
@@ -56,6 +69,26 @@ def _settings_value(value: Any, active: set[int]) -> Any:
         return _partial_view(value, active)
     if value_type in (list, tuple, dict):
         return _container_view(value, active)
+    if isinstance(
+        value,
+        (
+            bool,
+            int,
+            float,
+            complex,
+            str,
+            bytes,
+            bytearray,
+            list,
+            tuple,
+            dict,
+            set,
+            frozenset,
+        ),
+    ):
+        return value
+    if _has_other_slots(value_type):
+        return value
     attrs = getattr(value, "__dict__", None)
     if type(attrs) is not dict:
         return value

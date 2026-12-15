@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+from collections import Counter, OrderedDict
 from typing import Any
 
 import numpy as np
@@ -85,8 +86,10 @@ def test_pymoo_engine_and_operator_settings_change_the_fingerprint() -> None:
     assert first_crossover.fingerprint() != other_crossover.fingerprint()
 
     first_mutation = _capture(PymooMutation(PM(eta=20)))
+    same_mutation = _capture(PymooMutation(PM(eta=20)))
     other_mutation = _capture(PymooMutation(PM(eta=40)))
     assert first_mutation.unverified == ()
+    assert first_mutation.fingerprint() == same_mutation.fingerprint()
     assert first_mutation.fingerprint() != other_mutation.fingerprint()
 
 
@@ -139,3 +142,43 @@ def test_external_settings_view_compares_partials_and_lists_opaque_values() -> N
         item.type_name.endswith("Generator") for item in generator_one.unverified
     )
     assert any(item.type_name == "builtins.object" for item in object_one.unverified)
+
+
+def test_external_settings_leave_builtin_subclasses_unverified() -> None:
+    class Individual(list):
+        pass
+
+    first_individual = Individual([0.0, 0.0])
+    first_individual.fitness = 1
+    second_individual = Individual([5.0, 5.0])
+    second_individual.fitness = 1
+    pairs = [
+        (OrderedDict(a=1), OrderedDict(a=2)),
+        (Counter(a=1), Counter(a=5)),
+        (first_individual, second_individual),
+    ]
+    for first, second in pairs:
+        first_configuration = _capture(_ViewingHolder(first))
+        second_configuration = _capture(_ViewingHolder(second))
+        assert first_configuration.unverified
+        assert second_configuration.unverified
+
+
+def test_external_settings_leave_slotted_values_unverified() -> None:
+    class SlottedBase:
+        __slots__ = ("secret",)
+
+    class DictChild(SlottedBase):
+        pass
+
+    def slotted(secret: int) -> DictChild:
+        value = DictChild()
+        value.secret = secret
+        value.visible = 0
+        return value
+
+    first = _capture(_ViewingHolder(slotted(1)))
+    second = _capture(_ViewingHolder(slotted(2)))
+
+    assert first.unverified
+    assert second.unverified

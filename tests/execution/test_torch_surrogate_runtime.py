@@ -7,8 +7,16 @@ import copy
 import numpy as np
 import pytest
 import torch.nn as nn
+from test_direct_runtime import FixedRows
+from test_driver import ScriptedEvaluator
+from test_individual_based_runtime import _X, _ib, _problem
+from test_individual_based_runtime import _runtime as _ib_runtime
 from test_surrogate_manager_runtime import _F4, _X4, _arch, _ctx
 
+from saealib import max_gen
+from saealib.component import Position
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.torch_surrogate import TorchSurrogate
@@ -64,3 +72,76 @@ def test_failed_trial_and_retry_match_a_clean_run_and_restore_working_model() ->
     np.testing.assert_array_equal(failed_predictions[1], clean_predictions[1])
     np.testing.assert_array_equal(failed_predictions[2], clean_predictions[1])
     assert working[0] is not working[1]
+
+
+def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> None:
+    problem = _problem()
+    manager = GlobalSurrogateManager(
+        TorchSurrogate(_dropout_model(), epochs=5)
+    )._for_driver()
+    strategy = _ib(problem, manager=manager)
+    evaluator = ScriptedEvaluator()
+    with (
+        pytest.raises(ConfigurationError) as raised,
+        _ib_runtime(
+            problem,
+            strategy,
+            evaluator,
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(2),
+            seed=17,
+            portable_checkpointing=True,
+        ),
+    ):
+        pass
+    error = raised.value
+    assert error.code == "state_not_checkpointable"
+    assert error.diagnostics[0].code == "state_not_checkpointable"
+    assert error.diagnostics[0].path == Position.parse(
+        "strategy.surrogate_manager.surrogate"
+    )
+    assert evaluator.submitted == []
+
+
+def test_portable_checkpointing_refuses_a_torch_surrogate_as_a_replacement() -> None:
+    problem = _problem()
+    strategy = _ib(problem)
+    replacement = GlobalSurrogateManager(
+        TorchSurrogate(_dropout_model(), epochs=5)
+    )._for_driver()
+    with _ib_runtime(
+        problem,
+        strategy,
+        ScriptedEvaluator(),
+        initializer=FixedRows(_X[:4].tolist()),
+        termination=max_gen(4),
+        seed=17,
+        on_rejection="stop",
+        portable_checkpointing=True,
+    ) as run:
+        assert run.step() is StepStatus.ADVANCED
+        position = run.tree.position_of(strategy.surrogate_manager)
+        original = strategy.surrogate_manager
+        version = run.configuration_version
+        published = run.published
+        population_rows = len(published.population)
+        archive_rows = len(published.archive)
+        columns = list(published.population.schema)
+        charged = run.ledger.charged
+        run.request(ReplaceComponent(position, replacement))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            run.step()
+        error = raised.value
+        assert error.recoverable is True
+        assert [item.code for item in error.diagnostics] == ["state_not_checkpointable"]
+        assert error.diagnostics[0].path == Position.parse(
+            "strategy.surrogate_manager.surrogate"
+        )
+        assert error.version == version
+        assert run.configuration_version == version
+        assert run.published is published
+        assert strategy.surrogate_manager is original
+        assert len(run.published.population) == population_rows
+        assert len(run.published.archive) == archive_rows
+        assert list(run.published.population.schema) == columns
+        assert run.ledger.charged == charged

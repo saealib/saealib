@@ -757,10 +757,10 @@ class _Value:
 
     __slots__ = ("encoded", "payload", "tag")
 
-    def __init__(self, tag: str, payload: Any, encoded: bytes) -> None:
+    def __init__(self, tag: str, payload: Any, *parts: bytes) -> None:
         self.tag = tag
         self.payload = payload
-        self.encoded = encoded
+        self.encoded = _frame(tag.encode("ascii"), *parts)
 
 
 def _chunk(data: bytes) -> bytes:
@@ -947,25 +947,28 @@ def _dtype_description(dtype: Any) -> tuple[Any, bytes] | None:
 def _opaque_value(value: Any) -> _Value:
     """Return the canonical value of a value the encoding does not know."""
     payload = (_type_name(type(value)), value)
-    return _Value("opaque", payload, _frame(b"opaque"))
+    return _Value("opaque", payload)
 
 
-def _canonical_external(
-    descriptor: _ExternalRebuild, places: Mapping[int, Any], active: set[int]
-) -> _Value:
+def _canonical_external(descriptor: _ExternalRebuild, active: set[int]) -> _Value:
     """Return the canonical value of one external rebuild descriptor."""
-    if type(descriptor.type) is not str or type(descriptor.params) is not dict:
+    if (
+        type(descriptor.type) is not str
+        or type(descriptor.params) is not dict
+        or any(type(key) is not str for key in dict.keys(descriptor.params))
+    ):
         raise ValidationError(
-            "An external rebuild descriptor holds a type name and parameter mapping"
+            "An external rebuild descriptor holds a type name and a string-keyed "
+            "parameter mapping"
         )
-    params = _canonical_value(descriptor.params, places, active)
+    params = _canonical_value(descriptor.params, {}, active, rebuild=True)
     payload = (descriptor.type, params)
-    encoded = _frame(
-        b"external",
+    return _Value(
+        "external",
+        payload,
         descriptor.type.encode("utf-8", "surrogatepass"),
         params.encoded,
     )
-    return _Value("external", payload, encoded)
 
 
 def _external_value(
@@ -989,7 +992,7 @@ def _external_value(
         rebuild_value = None
     elif type(rebuild) is _ExternalRebuild:
         try:
-            rebuild_value = _canonical_external(rebuild, {}, set())
+            rebuild_value = _canonical_external(rebuild, set())
         except ValidationError as error:
             raise ValidationError(
                 f"{label} has an invalid rebuild descriptor: {error}"
@@ -998,46 +1001,51 @@ def _external_value(
         raise ValidationError(f"{label} must return a rebuild descriptor or None")
     type_name = _type_name(type(value))
     payload = (type_name, rebuild_value, comparison_value, value)
-    encoded = _frame(
-        b"external",
+    return _Value(
+        "external_argument",
+        payload,
         type_name.encode("utf-8", "surrogatepass"),
         comparison_value.encoded,
     )
-    return _Value("external_argument", payload, encoded)
 
 
 def _reference_value(position: Position) -> _Value:
     """Return the canonical value of a placed component."""
     text = str(position).encode("utf-8", "surrogatepass")
-    return _Value("reference", position, _frame(b"component", text))
+    return _Value("component", position, text)
 
 
-def _canonical_value(value: Any, places: Mapping[int, Any], active: set[int]) -> _Value:
+def _canonical_value(
+    value: Any,
+    places: Mapping[int, Any],
+    active: set[int],
+    *,
+    rebuild: bool = False,
+) -> _Value:
     """Return the canonical value of one recorded argument value."""
     place = places.get(id(value))
     if place is not None and place[1] is value:
         return _reference_value(place[0])
     value_type = type(value)
     if value is None:
-        return _Value("none", None, _frame(b"none"))
+        return _Value("none", None)
     if value_type is bool:
-        return _Value("bool", value, _frame(b"bool", b"1" if value else b"0"))
+        return _Value("bool", value, b"1" if value else b"0")
     if value_type is int:
-        return _Value("int", value, _frame(b"int", hex(value).encode("ascii")))
+        return _Value("int", value, hex(value).encode("ascii"))
     if value_type is float:
         text = _float_text(value)
-        return _Value("float", value, _frame(b"float", text.encode("ascii")))
+        return _Value("float", value, text.encode("ascii"))
     if value_type is str:
-        encoded = _frame(b"str", value.encode("utf-8", "surrogatepass"))
-        return _Value("str", value, encoded)
+        return _Value("str", value, value.encode("utf-8", "surrogatepass"))
     if value_type is bytes:
-        return _Value("bytes", value, _frame(b"bytes", value))
+        return _Value("bytes", value, value)
     if value_type is list or value_type is tuple:
-        return _canonical_sequence(value, places, active)
+        return _canonical_sequence(value, places, active, rebuild=rebuild)
     if value_type is dict:
-        return _canonical_mapping(value, places, active)
-    if value_type is _ExternalRebuild:
-        return _canonical_external(value, places, active)
+        return _canonical_mapping(value, places, active, rebuild=rebuild)
+    if rebuild and value_type is _ExternalRebuild:
+        return _canonical_external(value, active)
     if value_type is np.ndarray:
         return _canonical_array(value)
     if _mro_has(value_type, np.generic):
@@ -1046,12 +1054,16 @@ def _canonical_value(value: Any, places: Mapping[int, Any], active: set[int]) ->
         return _canonical_enum(value)
     identity = _resolvable_identity(value)
     if identity is not None:
-        return _Value("symbol", (identity, value), _frame(b"symbol", identity.encode()))
+        return _Value("symbol", (identity, value), identity.encode())
     return _opaque_value(value)
 
 
 def _canonical_sequence(
-    value: Any, places: Mapping[int, Any], active: set[int]
+    value: Any,
+    places: Mapping[int, Any],
+    active: set[int],
+    *,
+    rebuild: bool = False,
 ) -> _Value:
     """Return the canonical value of a built-in list or tuple."""
     tag = "list" if type(value) is list else "tuple"
@@ -1059,14 +1071,17 @@ def _canonical_sequence(
     if key in active:
         return _opaque_value(value)
     active.add(key)
-    items = [_canonical_value(item, places, active) for item in value]
+    items = [_canonical_value(item, places, active, rebuild=rebuild) for item in value]
     active.discard(key)
-    encoded = _frame(tag.encode("ascii"), *[item.encoded for item in items])
-    return _Value(tag, tuple(items), encoded)
+    return _Value(tag, tuple(items), *[item.encoded for item in items])
 
 
 def _canonical_mapping(
-    value: dict[Any, Any], places: Mapping[int, Any], active: set[int]
+    value: dict[Any, Any],
+    places: Mapping[int, Any],
+    active: set[int],
+    *,
+    rebuild: bool = False,
 ) -> _Value:
     """Return the canonical value of a built-in dictionary."""
     key = id(value)
@@ -1074,13 +1089,16 @@ def _canonical_mapping(
         return _opaque_value(value)
     active.add(key)
     pairs = [
-        (_canonical_value(name, places, active), _canonical_value(item, places, active))
+        (
+            _canonical_value(name, places, active, rebuild=rebuild),
+            _canonical_value(item, places, active, rebuild=rebuild),
+        )
         for name, item in dict.items(value)
     ]
     active.discard(key)
     ordered = sorted(pairs, key=lambda pair: (pair[0].encoded, pair[1].encoded))
     parts = [part for pair in ordered for part in (pair[0].encoded, pair[1].encoded)]
-    return _Value("dict", tuple(pairs), _frame(b"dict", *parts))
+    return _Value("dict", tuple(pairs), *parts)
 
 
 def _canonical_array(value: np.ndarray) -> _Value:
@@ -1095,8 +1113,7 @@ def _canonical_array(value: np.ndarray) -> _Value:
     shape = tuple(int(size) for size in value.shape)
     data = value.tobytes()
     sizes = [str(size).encode("ascii") for size in shape]
-    encoded = _frame(b"array", dtype_encoded, *sizes, data)
-    return _Value("array", (spec, shape, data), encoded)
+    return _Value("array", (spec, shape, data), dtype_encoded, *sizes, data)
 
 
 def _canonical_scalar(value: Any) -> _Value:
@@ -1109,7 +1126,7 @@ def _canonical_scalar(value: Any) -> _Value:
         return _opaque_value(value)
     spec, dtype_encoded = description
     data = array.tobytes()
-    return _Value("scalar", (spec, data), _frame(b"scalar", dtype_encoded, data))
+    return _Value("scalar", (spec, data), dtype_encoded, data)
 
 
 def _canonical_enum(value: Any) -> _Value:
@@ -1122,12 +1139,12 @@ def _canonical_enum(value: Any) -> _Value:
     identity = _resolvable_identity(type(value))
     if identity is None or type(value.name) is not str:
         return _opaque_value(value)
-    encoded = _frame(
-        b"enum",
+    return _Value(
+        "enum",
+        (identity, value),
         identity.encode("utf-8", "surrogatepass"),
         value.name.encode("utf-8", "surrogatepass"),
     )
-    return _Value("enum", (identity, value), encoded)
 
 
 def _resolvable_identity(value: Any) -> str | None:
@@ -1201,12 +1218,8 @@ def _plain_value(value: _Value, *, detached: bool = True) -> Any:
         return payload[1]
     if tag == "symbol":
         return payload[1]
-    if tag == "reference":
+    if tag == "component":
         return ComponentReference(position=payload)
-    if tag == "external":
-        raise ValidationError(
-            "An external rebuild descriptor is not a plain construction argument"
-        )
     if tag == "external_argument":
         type_name, _, _, original = payload
         if not detached:
@@ -1408,7 +1421,7 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
                 values.append(
                     (
                         argument.name,
-                        _Value("opaque", (type_name, _MISSING), _frame(b"opaque")),
+                        _Value("opaque", (type_name, _MISSING)),
                     )
                 )
                 unrecorded.append(argument.name)
@@ -1676,7 +1689,7 @@ class Configuration:
         """Return one canonical value as tagged plain data."""
         tag = value.tag
         payload = value.payload
-        if tag == "reference":
+        if tag == "component":
             position = payload
             if position in referenced:
                 raise ValidationError(

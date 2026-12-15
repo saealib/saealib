@@ -129,6 +129,37 @@ class BadHook(Component):
         return "not a pair"
 
 
+class BadDescriptor(Component):
+    def __init__(self, payload: int) -> None:
+        self.payload = payload
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "payload":
+            return None
+        return {"payload": value}, _ExternalRebuild(f"{__name__}.Setting", {1: value})
+
+
+class DescriptorComparison(Component):
+    def __init__(self, payload: int) -> None:
+        self.payload = payload
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "payload":
+            return None
+        return {"descriptor": _ExternalRebuild("builtins.int", {"a": value})}, None
+
+
+class ParamEstimator:
+    def __init__(self, params: dict[str, Any]) -> None:
+        self._params = params
+
+    def get_params(self, deep: bool = False) -> dict[str, Any]:
+        del deep
+        return self._params
+
+
 def test_svr_settings_change_the_fingerprint_and_equal_settings_match() -> None:
     from sklearn.svm import SVR
 
@@ -291,6 +322,66 @@ def test_a_malformed_hook_return_names_class_position_and_argument() -> None:
     assert "payload" in message
 
 
+def test_an_external_rebuild_descriptor_outside_a_rebuild_slot_is_opaque() -> None:
+    descriptor = _ExternalRebuild("builtins.int", {"a": 1})
+    expected = f"{_ExternalRebuild.__module__}.{_ExternalRebuild.__qualname__}"
+    plain = _capture(Value(descriptor))
+    compared = _capture(DescriptorComparison(1))
+
+    assert _unverified(plain) == [(Position.root(), "value", expected)]
+    assert plain.to_spec()["params"]["value"] == {"opaque": expected}
+    assert _unverified(compared) == [(Position.root(), "payload", expected)]
+
+
+def test_a_rebuild_descriptor_with_non_string_keys_is_refused_at_capture() -> None:
+    with pytest.raises(ValidationError) as raised:
+        _capture(Holder(BadDescriptor(1)))
+    message = str(raised.value)
+    assert "BadDescriptor" in message
+    assert "child" in message
+    assert "payload" in message
+
+
+def test_external_value_frames_use_their_full_tag_names() -> None:
+    from saealib.component.config import _canonical_external, _external_value
+
+    external = _canonical_external(_ExternalRebuild("builtins.int", {"a": 1}), set())
+    argument = _external_value(
+        Configured, Position.root(), "setting", 1, ({"a": 1}, None), {}
+    )
+
+    assert external.tag == "external"
+    assert argument.tag == "external_argument"
+    assert external.encoded != argument.encoded
+
+
+def test_estimator_parameters_with_cycles_capture_as_unverified() -> None:
+    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+
+    values: list[Any] = [1]
+    values.append(values)
+    mapping: dict[str, Any] = {}
+    mapping["self"] = mapping
+    for params in ({"values": values}, {"mapping": mapping}):
+        configuration = _capture(SklearnSurrogate(ParamEstimator(params)))
+        assert configuration.unverified
+        assert len(configuration.fingerprint()) == 64
+
+
+def test_an_estimator_keyed_parameter_mapping_captures_without_crashing() -> None:
+    from sklearn.svm import SVR
+
+    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
+
+    estimator = SVR()
+    configuration = _capture(
+        SklearnSurrogate(ParamEstimator({"by_estimator": {estimator: 1}}))
+    )
+    expected = f"{SVR.__module__}.{SVR.__qualname__}"
+    assert any(item.type_name == expected for item in configuration.unverified)
+    assert len(configuration.fingerprint()) == 64
+
+
 def test_capture_does_not_call_a_metaclass_getattr_for_the_hook() -> None:
     from saealib.component.base import ComponentMeta
 
@@ -367,10 +458,91 @@ def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
     assert first.fingerprint() != _capture(TorchSurrogate(wider)).fingerprint()
 
     comparison, rebuild = TorchSurrogate._external_configuration("model", model)
-    assert list(comparison) == list(model.state_dict())
-    assert all(isinstance(value, np.ndarray) for value in comparison.values())
+    assert set(comparison) == {"modules", "state"}
+    assert list(comparison["state"]) == list(model.state_dict())
+    assert all(isinstance(value, np.ndarray) for value in comparison["state"].values())
+    modules = comparison["modules"]
+    assert [entry[0] for entry in modules] == [
+        name for name, _ in model.named_modules()
+    ]
+    activation = next(entry for entry in modules if entry[0] == "1")
+    assert activation[1] == (
+        f"{type(model[1]).__module__}.{type(model[1]).__qualname__}"
+    )
+    assert activation[2] == model[1].extra_repr()
     assert rebuild is None
     assert TorchSurrogate._external_configuration("epochs", 3) is None
+
+
+def test_torch_module_structure_with_identical_weights_changes_the_fingerprint() -> (
+    None
+):
+    import copy
+
+    import torch.nn as nn
+
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    base = _torch_model()
+    relu = copy.deepcopy(base)
+    relu[1] = nn.ReLU()
+    shallow_dropout = copy.deepcopy(base)
+    shallow_dropout[1] = nn.Dropout(0.1)
+    deep_dropout = copy.deepcopy(base)
+    deep_dropout[1] = nn.Dropout(0.9)
+
+    assert (
+        _capture(TorchSurrogate(base)).fingerprint()
+        != _capture(TorchSurrogate(relu)).fingerprint()
+    )
+    assert (
+        _capture(TorchSurrogate(shallow_dropout)).fingerprint()
+        != _capture(TorchSurrogate(deep_dropout)).fingerprint()
+    )
+
+
+def test_a_torch_module_with_extra_state_captures() -> None:
+    import copy
+
+    import torch.nn as nn
+
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    class WithExtraState(nn.Module):
+        def __init__(self, note: int) -> None:
+            super().__init__()
+            self.layer = nn.Linear(2, 1)
+            self.note = note
+
+        def get_extra_state(self) -> dict[str, int]:
+            return {"note": self.note}
+
+        def set_extra_state(self, state: dict[str, int]) -> None:
+            self.note = state["note"]
+
+        def forward(self, x):
+            return self.layer(x)
+
+    model = WithExtraState(1)
+    same = copy.deepcopy(model)
+    changed = copy.deepcopy(model)
+    changed.note = 2
+
+    first = _capture(TorchSurrogate(model))
+    second = _capture(TorchSurrogate(same))
+    third = _capture(TorchSurrogate(changed))
+
+    assert first.fingerprint() == second.fingerprint()
+    assert first.fingerprint() != third.fingerprint()
+    assert first.unverified == ()
+
+
+def test_torch_configuration_hook_returns_none_for_a_non_module() -> None:
+    from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+    assert TorchSurrogate._external_configuration("model", object()) is None
+    configuration = _capture(TorchSurrogate(object()))
+    assert _unverified(configuration) == [(Position.root(), "model", "builtins.object")]
 
 
 def test_torch_module_types_with_identical_state_have_different_fingerprints() -> None:
@@ -443,6 +615,6 @@ def test_capturing_a_torch_model_leaves_the_template_unchanged() -> None:
     assert_unchanged()
     comparison, _ = TorchSurrogate._external_configuration("model", model)
     assert_unchanged()
-    for array in comparison.values():
+    for array in comparison["state"].values():
         array[...] = -123.0
     assert_unchanged()

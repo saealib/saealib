@@ -317,17 +317,33 @@ def _rows_for(candidates: Any, candidate_ids: np.ndarray) -> np.ndarray:
 
 def _valid_rows(
     update: EvaluationUpdate,
-) -> tuple[list[int], list[tuple[np.ndarray, np.ndarray, np.ndarray]]]:
-    """Return the candidate IDs and values of an update's result rows."""
+) -> tuple[
+    list[int],
+    list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
+]:
+    """Return the candidate IDs and channel values of an update's result rows."""
     result = update.result
     if result is None or len(update.candidate_ids) == 0:
         return [], []
     ids = [int(candidate_id) for candidate_id in update.candidate_ids]
+    f = np.asarray(result.f, dtype=np.float64)
+    cost = (
+        np.full(len(ids), np.nan, dtype=np.float64)
+        if result.cost is None
+        else np.asarray(result.cost, dtype=np.float64)
+    )
+    noise = (
+        np.full(f.shape, np.nan, dtype=np.float64)
+        if result.noise is None
+        else np.asarray(result.noise, dtype=np.float64)
+    )
     values = list(
         zip(
-            np.asarray(result.f, dtype=np.float64),
+            f,
             np.asarray(result.g, dtype=np.float64),
             np.asarray(result.cv, dtype=np.float64),
+            cost,
+            noise,
             strict=True,
         )
     )
@@ -555,6 +571,12 @@ class _Arrival:
         stay in ``candidate_ids`` with ``valid`` false.
     serial : int
         Delivery-log serial, ``-1`` until the arrival is returned by ``poll``.
+    cost : numpy.ndarray
+        Evaluation cost of each row, float64, 1-D, aligned with
+        ``candidate_ids``; NaN where a row carries no value.
+    noise : numpy.ndarray
+        Evaluation noise of each row, float64, shape ``(rows, n_obj)``, aligned
+        with ``f``; NaN where a row carries no value.
     """
 
     ticket: _PlanTicket | None
@@ -571,6 +593,8 @@ class _Arrival:
     f: np.ndarray
     g: np.ndarray
     cv: np.ndarray
+    cost: np.ndarray
+    noise: np.ndarray
     status: tuple[EvaluationStatus, ...]
     valid: tuple[bool, ...]
     size: int
@@ -597,6 +621,8 @@ class _Arrival:
         f = _read_only(self.f, dtype=np.dtype(np.float64), ndim=2, name="f")
         g = _read_only(self.g, dtype=np.dtype(np.float64), ndim=2, name="g")
         cv = _read_only(self.cv, dtype=np.dtype(np.float64), ndim=1, name="cv")
+        cost = _read_only(self.cost, dtype=np.dtype(np.float64), ndim=1, name="cost")
+        noise = _read_only(self.noise, dtype=np.dtype(np.float64), ndim=2, name="noise")
         block_ids = _read_only(
             self.block_ids,
             dtype=np.dtype(np.int64),
@@ -608,10 +634,13 @@ class _Arrival:
             len(f) != count
             or len(g) != count
             or len(cv) != count
+            or len(cost) != count
             or len(self.status) != count
             or len(self.valid) != count
         ):
             raise ValidationError("arrival channel lengths must match candidate_ids")
+        if noise.shape != f.shape:
+            raise ValidationError("arrival noise must have shape (rows, n_obj)")
         if self.size != sum(1 for flag in self.valid if flag):
             raise ValidationError("arrival size must count the confirmed rows")
         if self.sequence < 0 or self.poll_index < 0 or self.serial < -1:
@@ -621,6 +650,8 @@ class _Arrival:
         object.__setattr__(self, "f", f)
         object.__setattr__(self, "g", g)
         object.__setattr__(self, "cv", cv)
+        object.__setattr__(self, "cost", cost)
+        object.__setattr__(self, "noise", noise)
         object.__setattr__(self, "status", tuple(self.status))
         object.__setattr__(self, "valid", tuple(self.valid))
         object.__setattr__(self, "metadata", dict(self.metadata))
@@ -1573,7 +1604,7 @@ class _EvaluationLedger:
             for item in state.get("log", ()):
                 _require_fields(
                     item,
-                    ("block_ids", "block_status"),
+                    ("block_ids", "block_status", "cost", "noise"),
                     "evaluation ledger arrival",
                 )
         ledger = cls(
@@ -2322,7 +2353,12 @@ class _EvaluationLedger:
             if int(candidate_id) not in set(map(int, valid_ids))
         ]
         if terminal:
-            invalid_ids.extend(int(candidate_id) for candidate_id in remaining)
+            seen = set(invalid_ids)
+            for candidate_id in remaining:
+                value = int(candidate_id)
+                if value not in seen:
+                    seen.add(value)
+                    invalid_ids.append(value)
         final = terminal and not retries
         arrival = self._build_arrival(
             request,
@@ -2509,11 +2545,15 @@ class _EvaluationLedger:
         f = np.full((count, int(self.problem.n_obj)), np.nan, dtype=np.float64)
         g = np.full((count, int(self.problem.n_constraints)), np.nan, dtype=np.float64)
         cv = np.full(count, np.nan, dtype=np.float64)
+        cost = np.full(count, np.nan, dtype=np.float64)
+        noise = np.full(f.shape, np.nan, dtype=np.float64)
         valid = [False] * count
-        for row, (f_row, g_row, cv_row) in enumerate(valid_values):
+        for row, (f_row, g_row, cv_row, cost_row, noise_row) in enumerate(valid_values):
             f[row] = f_row
             g[row] = g_row
             cv[row] = cv_row
+            cost[row] = cost_row
+            noise[row] = noise_row
             valid[row] = True
         return _Arrival(
             ticket=request.ticket,
@@ -2530,6 +2570,8 @@ class _EvaluationLedger:
             f=f,
             g=g,
             cv=cv,
+            cost=cost,
+            noise=noise,
             status=(status,) * count,
             valid=tuple(valid),
             size=sum(1 for flag in valid if flag),
@@ -3056,6 +3098,8 @@ def _export_arrival(arrival: _Arrival) -> dict[str, Any]:
         "f": np.array(arrival.f, copy=True),
         "g": np.array(arrival.g, copy=True),
         "cv": np.array(arrival.cv, copy=True),
+        "cost": np.array(arrival.cost, copy=True),
+        "noise": np.array(arrival.noise, copy=True),
         "status": [status.value for status in arrival.status],
         "valid": list(arrival.valid),
         "size": int(arrival.size),
@@ -3142,6 +3186,8 @@ def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
         "f": np.asarray(raw["f"], dtype=np.float64),
         "g": np.asarray(raw["g"], dtype=np.float64),
         "cv": np.asarray(raw["cv"], dtype=np.float64),
+        "cost": np.asarray(raw["cost"], dtype=np.float64),
+        "noise": np.asarray(raw["noise"], dtype=np.float64),
         "status": tuple(EvaluationStatus(value) for value in raw["status"]),
         "valid": tuple(bool(value) for value in raw["valid"]),
         "size": int(raw["size"]),

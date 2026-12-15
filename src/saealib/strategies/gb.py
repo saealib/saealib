@@ -261,6 +261,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         feature_encoder: Any = None,
     ) -> None:
         self.gen_ctrl = _validate_non_negative_int(gen_ctrl, "gen_ctrl")
+        self.requires_surrogate = self.gen_ctrl > 0
         self.algorithm: Any = _require_role(algorithm, "algorithm", owner=_OWNER)
         self.surrogate_manager: Any = (
             None
@@ -340,6 +341,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         if count > 0:
             self._require_surrogate_ready()
         self.gen_ctrl = count
+        self.requires_surrogate = count > 0
 
     def propose(
         self,

@@ -56,6 +56,8 @@ if TYPE_CHECKING:
     from saealib.population import Population
     from saealib.problem import Problem
 
+_NO_DECLARATION = object()
+
 
 @dataclass(frozen=True)
 class FeedbackResult:
@@ -894,6 +896,8 @@ def _builder_problem(builder: FeedbackBuilder, problem: Problem | None) -> Probl
 class TrueOnlyFeedback(FeedbackBuilder):
     """Return completed true objective rows."""
 
+    _requires_predictions: bool = False
+
     def __init__(self) -> None:
         pass
 
@@ -943,6 +947,8 @@ class TrueOnlyFeedback(FeedbackBuilder):
 @register()
 class PredictedFeedback(FeedbackBuilder):
     """Return the objective prediction channel."""
+
+    _requires_predictions: bool = True
 
     def __init__(self) -> None:
         pass
@@ -996,6 +1002,8 @@ class PredictedFeedback(FeedbackBuilder):
 @register()
 class MixedFeedback(FeedbackBuilder):
     """Prefer true rows and fill the remainder from objective predictions."""
+
+    _requires_predictions: bool = False
 
     def __init__(self) -> None:
         pass
@@ -1077,6 +1085,8 @@ class MixedFeedback(FeedbackBuilder):
 class NoFeedback(FeedbackBuilder):
     """Return an empty feedback batch."""
 
+    _requires_predictions: bool = False
+
     def __init__(self) -> None:
         pass
 
@@ -1101,6 +1111,9 @@ class ComparatorWorstFallback(FeedbackBuilder):
 
     def __init__(self, inner: FeedbackBuilder | None = None) -> None:
         self.inner = inner or MixedFeedback()
+        declaration = getattr(self.inner, "_requires_predictions", _NO_DECLARATION)
+        if declaration is not _NO_DECLARATION:
+            self._requires_predictions = declaration
 
     def contract(self) -> ComponentContract:
         """Return the feedback contract requiring population comparison."""

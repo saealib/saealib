@@ -286,6 +286,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
     """Shared predict-plan-tell base for scored driven strategies."""
 
     _owner: str = ""
+    requires_surrogate: bool = True
     _required_children: tuple[str, ...] = (
         "algorithm",
         "surrogate_manager",

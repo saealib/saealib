@@ -1,0 +1,304 @@
+"""Preparation diagnostics for acquisition uncertainty and prediction channels."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from test_individual_based_runtime import _ib, _manager, _problem
+from test_preparation_diagnostics import _root
+
+from saealib.acquisition import (
+    CompositeAcquisition,
+    ExpectedImprovement,
+    MeanPrediction,
+)
+from saealib.component.position import Position
+from saealib.diagnostics import Severity
+from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.surrogate import (
+    CompositeSurrogateManager,
+    RBFSurrogate,
+    SklearnGPRSurrogate,
+)
+from saealib.surrogate.manager import (
+    _SurrogateManagerComponent,
+    product_combine,
+)
+from saealib.surrogate.rbf_kernels import GaussianKernel
+
+_CODES = frozenset(
+    {
+        "surrogate_uncertainty_mismatch",
+        "missing_acquisition_channel",
+        "cannot_verify_acquisition_channel",
+        "cannot_verify_surrogate_uncertainty",
+    }
+)
+_ACQUISITION = Position.parse("strategy.acquisition")
+_MANAGER = Position.parse("strategy.surrogate_manager")
+
+
+class _UndeclaredSurrogate(RBFSurrogate):
+    provides_uncertainty: Any = None
+
+
+class _UndeclaredManager(_SurrogateManagerComponent):
+    pass
+
+
+class _DeclaredManager(_SurrogateManagerComponent):
+    def __init__(self, provides_uncertainty: bool) -> None:
+        self.provides_uncertainty = provides_uncertainty
+        self.surrogate = RBFSurrogate(GaussianKernel())
+
+
+def _gpr_manager():
+    return _manager(SklearnGPRSurrogate())
+
+
+def _composite_manager(managers):
+    return CompositeSurrogateManager(managers)._for_driver()
+
+
+def _selected(diagnostics):
+    return [item for item in diagnostics if item.code in _CODES]
+
+
+def _rooted(problem, manager, acquisition):
+    root = _root(_ib(problem, manager=manager, acquisition=acquisition))
+    tree, diagnostics = preparation_diagnostics(root, problem)
+    assert tree.root is root
+    return root, diagnostics
+
+
+def test_uncertainty_mismatch_is_error_and_valid_roots_have_none() -> None:
+    problem = _problem()
+    root, diagnostics = _rooted(problem, _manager(), ExpectedImprovement())
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    mismatch = selected[0]
+    assert (mismatch.severity, mismatch.code) == (
+        Severity.ERROR,
+        "surrogate_uncertainty_mismatch",
+    )
+    assert mismatch.path == _ACQUISITION
+    assert mismatch.related == (_MANAGER,)
+    assert "ExpectedImprovement" in mismatch.message
+    assert "RBFSurrogate" in mismatch.message
+    assert "channel 'objective'" in mismatch.message
+    assert validate_preparation(root, problem) == [str(mismatch)]
+
+    for manager, acquisition in (
+        (_gpr_manager(), ExpectedImprovement()),
+        (_manager(), MeanPrediction()),
+    ):
+        valid_problem = _problem()
+        valid_root, valid_diagnostics = _rooted(valid_problem, manager, acquisition)
+        assert _selected(valid_diagnostics) == []
+        assert validate_preparation(valid_root, valid_problem) == []
+
+
+def test_composite_channels_are_matched_by_name() -> None:
+    problem = _problem()
+    manager = _composite_manager({"objective": _manager(), "secondary": _gpr_manager()})
+    acquisition = CompositeAcquisition(
+        {"objective": ExpectedImprovement(), "secondary": MeanPrediction()},
+        product_combine,
+    )
+    _, diagnostics = _rooted(problem, manager, acquisition)
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    mismatch = selected[0]
+    assert (mismatch.severity, mismatch.code) == (
+        Severity.ERROR,
+        "surrogate_uncertainty_mismatch",
+    )
+    assert "ExpectedImprovement" in mismatch.message
+    assert "channel 'objective'" in mismatch.message
+
+    valid_problem = _problem()
+    valid_manager = _composite_manager(
+        {"objective": _manager(), "secondary": _gpr_manager()}
+    )
+    valid_acquisition = CompositeAcquisition(
+        {"secondary": ExpectedImprovement(), "objective": MeanPrediction()},
+        product_combine,
+    )
+    _, valid_diagnostics = _rooted(valid_problem, valid_manager, valid_acquisition)
+    assert _selected(valid_diagnostics) == []
+
+
+def test_missing_composite_channel_is_error_and_valid_root_has_none() -> None:
+    problem = _problem()
+    root, diagnostics = _rooted(
+        problem,
+        _composite_manager({"objective": _gpr_manager()}),
+        CompositeAcquisition({"secondary": ExpectedImprovement()}, product_combine),
+    )
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    missing = selected[0]
+    assert (missing.severity, missing.code) == (
+        Severity.ERROR,
+        "missing_acquisition_channel",
+    )
+    assert missing.path == _ACQUISITION
+    assert missing.related == (_MANAGER,)
+    assert "'secondary'" in missing.message
+    assert "does not provide it" in missing.message
+    assert validate_preparation(root, problem) == [str(missing)]
+
+    valid_problem = _problem()
+    _, valid_diagnostics = _rooted(
+        valid_problem,
+        _composite_manager({"secondary": _gpr_manager()}),
+        CompositeAcquisition({"secondary": ExpectedImprovement()}, product_combine),
+    )
+    assert _selected(valid_diagnostics) == []
+
+
+@pytest.mark.parametrize("acquisition_type", [ExpectedImprovement, MeanPrediction])
+def test_nested_composite_without_objective_channel_is_error(
+    acquisition_type,
+) -> None:
+    problem = _problem()
+    manager = _composite_manager(
+        {"objective": _composite_manager({"x": _gpr_manager()})}
+    )
+    acquisition = CompositeAcquisition(
+        {"objective": acquisition_type()}, product_combine
+    )
+    _, diagnostics = _rooted(problem, manager, acquisition)
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    missing = selected[0]
+    assert (missing.severity, missing.code) == (
+        Severity.ERROR,
+        "missing_acquisition_channel",
+    )
+    assert missing.path == _ACQUISITION
+    assert missing.related == (_MANAGER,)
+    assert "nested" in missing.message
+    assert "required 'objective' channel" in missing.message
+
+    valid_problem = _problem()
+    valid_manager = _composite_manager(
+        {"objective": _composite_manager({"objective": _gpr_manager()})}
+    )
+    valid_acquisition = CompositeAcquisition(
+        {"objective": acquisition_type()}, product_combine
+    )
+    _, valid_diagnostics = _rooted(valid_problem, valid_manager, valid_acquisition)
+    assert _selected(valid_diagnostics) == []
+
+
+def test_nested_composite_surrogate_uncertainty_mismatch_is_error() -> None:
+    problem = _problem()
+    manager = _composite_manager(
+        {"objective": _composite_manager({"objective": _manager()})}
+    )
+    root, diagnostics = _rooted(
+        problem,
+        manager,
+        CompositeAcquisition({"objective": ExpectedImprovement()}, product_combine),
+    )
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    mismatch = selected[0]
+    assert (mismatch.severity, mismatch.code) == (
+        Severity.ERROR,
+        "surrogate_uncertainty_mismatch",
+    )
+    assert mismatch.path == _ACQUISITION
+    assert mismatch.related == (_MANAGER,)
+    assert "RBFSurrogate" in mismatch.message
+    assert "channel 'objective'" in mismatch.message
+    assert validate_preparation(root, problem) == [str(mismatch)]
+
+
+def test_manager_uncertainty_declaration_takes_precedence_over_surrogate() -> None:
+    problem = _problem()
+    root, diagnostics = _rooted(problem, _DeclaredManager(False), ExpectedImprovement())
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    mismatch = selected[0]
+    assert (mismatch.severity, mismatch.code) == (
+        Severity.ERROR,
+        "surrogate_uncertainty_mismatch",
+    )
+    assert mismatch.path == _ACQUISITION
+    assert mismatch.related == (_MANAGER,)
+    assert "_DeclaredManager" in mismatch.message
+    assert "RBFSurrogate" not in mismatch.message
+    assert validate_preparation(root, problem) == [str(mismatch)]
+
+    valid_problem = _problem()
+    valid_root, valid_diagnostics = _rooted(
+        valid_problem, _DeclaredManager(True), ExpectedImprovement()
+    )
+    assert _selected(valid_diagnostics) == []
+    assert validate_preparation(valid_root, valid_problem) == []
+
+
+def test_undeclared_channel_names_emit_cannot_verify_warning() -> None:
+    problem = _problem()
+    root, diagnostics = _rooted(
+        problem,
+        _manager(),
+        CompositeAcquisition({"secondary": MeanPrediction()}, product_combine),
+    )
+
+    selected = _selected(diagnostics)
+    assert len(selected) == 1
+    warning = selected[0]
+    assert (warning.severity, warning.code) == (
+        Severity.WARNING,
+        "cannot_verify_acquisition_channel",
+    )
+    assert warning.path == _ACQUISITION
+    assert warning.related == (_MANAGER,)
+    assert "'secondary'" in warning.message
+    assert "does not declare its channel names" in warning.message
+    assert validate_preparation(root, problem) == []
+
+    valid_problem = _problem()
+    _, valid_diagnostics = _rooted(
+        valid_problem,
+        _composite_manager({"secondary": _gpr_manager()}),
+        CompositeAcquisition({"secondary": MeanPrediction()}, product_combine),
+    )
+    assert _selected(valid_diagnostics) == []
+
+
+def test_undeclared_surrogate_uncertainty_emits_cannot_verify_warning() -> None:
+    cases = (
+        (_manager(_UndeclaredSurrogate(GaussianKernel())), "_UndeclaredSurrogate"),
+        (_UndeclaredManager(), "_UndeclaredManager"),
+    )
+    for manager, provider_name in cases:
+        problem = _problem()
+        root, diagnostics = _rooted(problem, manager, ExpectedImprovement())
+
+        selected = _selected(diagnostics)
+        assert len(selected) == 1
+        warning = selected[0]
+        assert (warning.severity, warning.code) == (
+            Severity.WARNING,
+            "cannot_verify_surrogate_uncertainty",
+        )
+        assert warning.path == _ACQUISITION
+        assert warning.related == (_MANAGER,)
+        assert "channel 'objective'" in warning.message
+        assert provider_name in warning.message
+        assert validate_preparation(root, problem) == []
+
+    valid_problem = _problem()
+    _, valid_diagnostics = _rooted(valid_problem, _gpr_manager(), ExpectedImprovement())
+    assert _selected(valid_diagnostics) == []

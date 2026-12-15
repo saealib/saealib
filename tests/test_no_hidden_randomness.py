@@ -311,7 +311,7 @@ _PERMANENT: dict[tuple[str, str, str], _AllowlistEntry] = {
     ),
     (
         "algorithms/pymoo_algorithm.py",
-        "PymooAlgorithm._simulated_population_size",
+        "_simulated_population_size",
         "runtime-creation",
     ): _AllowlistEntry(
         1,

@@ -7,6 +7,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from saealib._external import _external_settings
 from saealib.core.contracts import ComponentContract, ServiceRequirement
 from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
@@ -102,6 +103,12 @@ class PymooCrossover(Crossover):
         self.prob = float(prob if prob is not None else operator.prob.value)
         self._problem: object | None = None
         self._problem_key: tuple[int, bytes, bytes] | None = None
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "operator":
+            return None
+        return _external_settings(value), None
 
     def contract(self) -> ComponentContract:
         """Return the wrapped crossover contract."""

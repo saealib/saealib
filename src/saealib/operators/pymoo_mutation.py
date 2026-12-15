@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
+from saealib._external import _external_settings
 from saealib.operators._rng import _operator_rng
 from saealib.operators.mutation import Mutation
 
@@ -66,6 +67,12 @@ class PymooMutation(Mutation):
         self.prob_var = None
         self._problem: object | None = None
         self._problem_key: tuple[int, bytes, bytes] | None = None
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "operator":
+            return None
+        return _external_settings(value), None
 
     def _pymoo_problem(self, dim: int, mutate_range: tuple) -> object:
         """Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change."""

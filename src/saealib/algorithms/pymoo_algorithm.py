@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import copy
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast
 
 import numpy as np
 
+from saealib._external import (
+    _deepcopy_or_none,
+    _external_settings,
+    _pristine_copy_diagnostic,
+)
 from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
@@ -17,7 +22,7 @@ from saealib.algorithms.base import (
     algorithm_context,
 )
 from saealib.callback import PostAskEvent
-from saealib.core.compiler.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.component.bindings import _binding_of
 from saealib.core.contracts import (
     PARTIAL_ALLOWED,
     REPEATED_ALLOWED,
@@ -36,6 +41,7 @@ from saealib.core.state import (
     StatePatch,
     StateView,
 )
+from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
 from saealib.identity import IDAllocator
 from saealib.population import Archive, Population, PopulationAttribute
@@ -254,86 +260,18 @@ class PymooAlgorithm(AskTellAlgorithm):
         pristine = getattr(self, "_pristine", None)
         if used and pristine is None:
             return (
-                Diagnostic(
-                    severity=Severity.ERROR,
-                    code="pristine_copy_unavailable",
-                    message=(
-                        f"{type(self).__name__} cannot restore its "
-                        "construction-time engine because no copy was available "
-                        "when it was constructed."
-                    ),
-                    path=ContractPath(components=("algorithm",)),
-                    resolutions=(
+                _pristine_copy_diagnostic(
+                    f"{type(self).__name__} cannot restore its "
+                    "construction-time engine because no copy was available "
+                    "when it was constructed.",
+                    (
                         "Construct the algorithm so its wrapped engine can be "
                         "copied, or insert a fresh instance.",
                     ),
                 ),
             )
         engine = pristine if used else self.pymoo_algorithm
-        size = _engine_population_size(engine)
-        if size is None:
-            size = self._simulated_population_size(problem, engine)
-        if size is None:
-            return (
-                Diagnostic(
-                    severity=Severity.WARNING,
-                    code="pymoo_pop_size_unverified",
-                    message=(
-                        f"{type(self).__name__} declares no population size and "
-                        "its first population could not be determined, so the "
-                        "running population size cannot be checked."
-                    ),
-                    path=ContractPath(components=("algorithm",)),
-                ),
-            )
-        if size == population_size:
-            return ()
-        return (
-            Diagnostic(
-                severity=Severity.ERROR,
-                code="pymoo_pop_size_mismatch",
-                message=(
-                    f"{type(self).__name__}'s initial population size ({size}) "
-                    f"does not match the running population size "
-                    f"({population_size})."
-                ),
-                path=ContractPath(components=("algorithm",)),
-                resolutions=(
-                    "Set the wrapped algorithm's pop_size to the running "
-                    "population size.",
-                ),
-            ),
-        )
-
-    def _simulated_population_size(self, problem: Problem, engine: Any) -> int | None:
-        """Return the first population size of a copied engine, if it can run."""
-        try:
-            from pymoo.core.problem import Problem as PymooProblem
-            from pymoo.core.termination import NoTermination
-
-            eq_mask = np.array(
-                [isinstance(c, EqualityConstraint) for c in problem.constraints],
-                dtype=bool,
-            )
-            pymoo_problem = PymooProblem(
-                n_var=problem.dim,
-                n_obj=problem.n_obj,
-                n_ieq_constr=int((~eq_mask).sum()),
-                n_eq_constr=int(eq_mask.sum()),
-                xl=np.asarray(problem.lb, dtype=float),
-                xu=np.asarray(problem.ub, dtype=float),
-            )
-            copy_engine = copy.deepcopy(engine)
-            copy_engine.setup(
-                pymoo_problem,
-                termination=NoTermination(),
-                seed=0,
-                verbose=False,
-            )
-            population = copy_engine.ask()
-        except Exception:
-            return None
-        return 0 if population is None else len(population)
+        return _population_size_diagnostics(self, problem, engine, population_size)
 
     def _rebuild_from_pristine(self) -> None:
         pristine = getattr(self, "_pristine", None)
@@ -802,6 +740,10 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
 
     _allows_concurrent_asks = False
     _representation_requirement = RepresentationSpec(kind="vector")
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "state.checkpointable": False,
+        "population.accepts_injected_rows": False,
+    }
 
     def __init__(
         self,
@@ -814,6 +756,7 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
         self.allow_partial_tell = bool(allow_partial_tell)
         self._requires_complete_batch = not self.allow_partial_tell
         self.bounds = bounds
+        self._working_engine: Any = None
         self._initialized = False
         self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)
         self._eq_idx: np.ndarray = np.empty(0, dtype=np.int64)
@@ -824,17 +767,35 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
         del problem
         return [PopulationAttribute("pymoo_idx", np.int64, (), default=-1)]
 
-    def _ensure_initialized(self, population: Population) -> None:
-        if self._initialized:
-            return
-        self._ieq_idx, self._eq_idx = _initialize_engine(
-            self.pymoo_algorithm,
-            population,
-            self.problem,
-            self.bounds.bounds,
-            self.rng,
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Check the template can be copied and its size matches before entry."""
+        if _deepcopy_or_none(self.pymoo_algorithm) is None:
+            return (
+                _pristine_copy_diagnostic(
+                    f"{type(self).__name__} cannot deep-copy its wrapped engine, "
+                    "so the adapter cannot keep a private working copy.",
+                    ("Construct the adapter with an engine that can be copied.",),
+                ),
+            )
+        return _population_size_diagnostics(
+            self, problem, self.pymoo_algorithm, population_size
         )
-        self._initialized = True
+
+    def _restore_construction_state(self) -> None:
+        """Drop the working copy and reset every attribute the first ask sets."""
+        self._working_engine = None
+        self._initialized = False
+        self._ieq_idx = np.empty(0, dtype=np.int64)
+        self._eq_idx = np.empty(0, dtype=np.int64)
+        self._infills = None
+
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "pymoo_algorithm":
+            return None
+        return _external_settings(value), None
 
     def ask(
         self,
@@ -846,10 +807,30 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     ) -> Population:
         """Return the wrapped engine's next infill candidates."""
         del archive, n_offspring, comparator
-        self._ensure_initialized(population)
-        infills = _ask_engine_infills(self.pymoo_algorithm)
+        problem = self.problem
+        source = (
+            self._working_engine
+            if self._working_engine is not None
+            else self.pymoo_algorithm
+        )
+        if not self._initialized:
+            size = _population_size(problem, source)
+            if size is not None and size != len(population):
+                raise _population_size_mismatch_error(self, size, len(population))
+        self._working_engine = copy.deepcopy(source)
+        engine = self._working_engine
+        if not self._initialized:
+            self._ieq_idx, self._eq_idx = _initialize_engine(
+                engine,
+                population,
+                problem,
+                self.bounds.bounds,
+                self.rng,
+            )
+            self._initialized = True
+        infills = _ask_engine_infills(engine)
         self._infills = infills
-        x = _repair_candidates(self.problem, np.asarray(infills.get("X"), dtype=float))
+        x = _repair_candidates(problem, np.asarray(infills.get("X"), dtype=float))
         candidates = population.empty_like(capacity=len(x))
         candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
         return candidates
@@ -864,29 +845,35 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     ) -> None:
         """Update the engine with the evaluated candidates and mirror its survivors."""
         del feedback, comparator
-        if self._infills is None:
+        self._working_engine, self._infills = copy.deepcopy(
+            (self._working_engine, self._infills)
+        )
+        engine = self._working_engine
+        pending = self._infills
+        if pending is None:
             raise ConfigurationError("PymooAlgorithm.tell() called before ask()")
-        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(self._infills))
+        problem = self.problem
+        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(pending))
         infills = _tell_targets(
-            self._infills,
+            pending,
             offspring,
-            self.problem,
+            problem,
             self._ieq_idx,
             self._eq_idx,
             idx,
             allow_partial_tell=self.allow_partial_tell,
         )
         if "id" in offspring.schema:
-            if infills is self._infills:
-                _scatter_candidate_ids(self._infills, offspring, idx)
+            if infills is pending:
+                _scatter_candidate_ids(pending, offspring, idx)
             else:
                 _set_candidate_ids(infills, offspring.get_array("id"))
-        self.pymoo_algorithm.tell(infills=infills)
+        engine.tell(infills=infills)
         _mirror_engine_population(
             population,
             offspring,
-            self.pymoo_algorithm.pop,
-            self.problem,
+            engine.pop,
+            problem,
             self._ieq_idx,
             self._eq_idx,
         )
@@ -922,15 +909,97 @@ def _survivor_objective_sources(
     return sources
 
 
-def _deepcopy_or_none(value: object) -> object | None:
-    try:
-        return copy.deepcopy(value)
-    except Exception:
-        return None
-
-
 def _engine_population_size(engine: object) -> int | None:
     value = getattr(engine, "pop_size", None)
     if isinstance(value, (int, np.integer)) and not isinstance(value, bool):
         return int(value)
     return None
+
+
+def _population_size(problem: Problem, engine: object) -> int | None:
+    size = _engine_population_size(engine)
+    if size is not None:
+        return size
+    return _simulated_population_size(problem, engine)
+
+
+def _population_size_diagnostics(
+    component: object,
+    problem: Problem,
+    engine: object,
+    population_size: int | None,
+) -> tuple[Diagnostic, ...]:
+    size = _population_size(problem, engine)
+    if size is None:
+        return (
+            Diagnostic(
+                severity=Severity.WARNING,
+                code="pymoo_pop_size_unverified",
+                message=(
+                    f"{type(component).__name__} declares no population size and "
+                    "its first population could not be determined, so the "
+                    "running population size cannot be checked."
+                ),
+                path=ContractPath(components=("algorithm",)),
+            ),
+        )
+    if population_size is None or size == population_size:
+        return ()
+    return (
+        Diagnostic(
+            severity=Severity.ERROR,
+            code="pymoo_pop_size_mismatch",
+            message=(
+                f"{type(component).__name__}'s initial population size ({size}) "
+                f"does not match the running population size ({population_size})."
+            ),
+            path=ContractPath(components=("algorithm",)),
+            resolutions=(
+                "Set the wrapped algorithm's pop_size to the running population size.",
+            ),
+        ),
+    )
+
+
+def _simulated_population_size(problem: Problem, engine: object) -> int | None:
+    """Return the first population size of a copied engine, if it can run."""
+    try:
+        from pymoo.core.termination import NoTermination
+
+        pymoo_problem, _, _ = _build_pymoo_problem(problem, (problem.lb, problem.ub))
+        copy_engine: Any = copy.deepcopy(engine)
+        copy_engine.setup(
+            pymoo_problem,
+            termination=NoTermination(),
+            seed=0,
+            verbose=False,
+        )
+        population = copy_engine.ask()
+    except Exception:
+        return None
+    return 0 if population is None else len(population)
+
+
+def _population_size_mismatch_error(
+    component: Any, size: int, population_size: int
+) -> ConfigurationError:
+    message = (
+        f"pymoo algorithm's initial population size ({size}, from its first "
+        f"population) must equal saealib's initial population size "
+        f"({population_size}, from Initializer/Optimizer.set_popsize). "
+        "Set both to the same value."
+    )
+    binding = _binding_of(component)
+    assert binding is not None
+    position = binding.position
+    assert position is not None
+    diagnostic = Diagnostic(
+        severity=Severity.ERROR,
+        code="pymoo_pop_size_mismatch",
+        message=message,
+        path=position,
+        resolutions=("Set both to the same value.",),
+    )
+    return ConfigurationError(
+        message, code="pymoo_pop_size_mismatch", diagnostics=(diagnostic,)
+    )

@@ -507,6 +507,32 @@ def _recipe_template_strategy() -> Any:
     return TemplateStrategy(Pipeline())
 
 
+def _recipe_post_crossover() -> Any:
+    from saealib.operators import CrossoverBLXAlpha
+    from saealib.wrappers import _PostCrossover
+
+    return _PostCrossover(CrossoverBLXAlpha(prob=0.7, alpha=0.4))
+
+
+def _recipe_post_mutation() -> Any:
+    from saealib.operators import MutationUniform
+    from saealib.wrappers import _PostMutation
+
+    return _PostMutation(MutationUniform(prob=0.5))
+
+
+def _recipe_post_fit_surrogate() -> Any:
+    from saealib.wrappers import _PostFitSurrogate
+
+    return _PostFitSurrogate(_recipe_rbf_surrogate())
+
+
+def _recipe_post_fit_comparison_surrogate() -> Any:
+    from saealib.wrappers import _PostFitComparisonSurrogate
+
+    return _PostFitComparisonSurrogate(_recipe_sklearn_classification_surrogate())
+
+
 _RECIPES: dict[str, Callable[[], Any]] = {
     _qualified_name(
         _REGISTRY["LocalSurrogateManager"]
@@ -565,6 +591,12 @@ _RECIPES: dict[str, Callable[[], Any]] = {
     ),
     "saealib.core.compiler.adapters.AdapterComponent": _recipe_adapter_component,
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,
+    "saealib.wrappers._PostCrossover": _recipe_post_crossover,
+    "saealib.wrappers._PostMutation": _recipe_post_mutation,
+    "saealib.wrappers._PostFitSurrogate": _recipe_post_fit_surrogate,
+    (
+        "saealib.wrappers._PostFitComparisonSurrogate"
+    ): _recipe_post_fit_comparison_surrogate,
     _qualified_name(_REGISTRY["GenerationBasedStrategy"]): lambda: build(
         {"type": "GenerationBasedStrategy", "params": {"gen_ctrl": 5}}
     ),
@@ -1212,12 +1244,16 @@ def test_discovered_parts_match_held_components(name: str, instance: Any) -> Non
     _check_parts(instance)
 
 
-_ADAPTER_COMPOSED_CONTRACT_CLASSES = frozenset(
+_DELEGATED_CONTRACT_CLASSES = frozenset(
     {
         "saealib.core.graph_builder.StageNodeAdapter",
         "saealib.core.graph_builder.StageContractNodeAdapter",
         "saealib.core.graph_builder.StagePartNodeAdapter",
         "saealib.stages.StageStateViewAdapter",
+        "saealib.wrappers._PostCrossover",
+        "saealib.wrappers._PostMutation",
+        "saealib.wrappers._PostFitSurrogate",
+        "saealib.wrappers._PostFitComparisonSurrogate",
     }
 )
 
@@ -1232,12 +1268,12 @@ def test_discovered_components_hold_no_undeclared_children(
 ) -> None:
     """Built-in components declare every held child component in parts.
 
-    The graph-builder adapters are excluded: their contract is composed from
-    or delegated to the held stage, so the held stage is the declaration
-    source rather than an undeclared extension point.
+    Components whose contract is composed from or delegated to a held
+    component are excluded: the held component is the declaration source
+    rather than an undeclared extension point.
     """
-    if name in _ADAPTER_COMPOSED_CONTRACT_CLASSES:
-        pytest.skip("adapter contract is composed from the held stage")
+    if name in _DELEGATED_CONTRACT_CLASSES:
+        pytest.skip("contract is delegated to a held component")
     findings = check_component_contract(
         instance.contract(),
         component=instance,

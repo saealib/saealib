@@ -84,6 +84,7 @@ __all__ = [
 
 
 _CONSTRUCTION_KEY: Final = "__saealib_construction__"
+_REQUIRED_IMPORTABLE_ATTRIBUTE: Final = "_required_importable_parameters"
 _NOT_CAPTURED: Final = "configuration_not_captured"
 _CLASS_NAMESPACE: Final = type.__dict__["__dict__"]
 _CLASS_MODULE: Final = type.__dict__["__module__"]
@@ -155,6 +156,20 @@ def _namespace_entry(namespace: Mapping[str, Any], name: str) -> Any:
 def _class_namespace(cls: type) -> Mapping[str, Any]:
     """Return the namespace a class declares, without running a metaclass hook."""
     return _CLASS_NAMESPACE.__get__(cls)
+
+
+def _required_importable_parameters(cls: type) -> tuple[str, ...]:
+    """Return the construction parameters a class requires to be importable."""
+    for declared_in in _mro_of(cls):
+        value = _namespace_entry(
+            _class_namespace(declared_in), _REQUIRED_IMPORTABLE_ATTRIBUTE
+        )
+        if value is _MISSING:
+            continue
+        if type(value) is tuple and all(type(name) is str for name in value):
+            return value
+        return ()
+    return ()
 
 
 def _instance_dictionary(instance: Any) -> dict[str, Any] | None:
@@ -1160,6 +1175,7 @@ class ConfigurationEntry:
 
     __slots__ = (
         "_parameters",
+        "_required_importable",
         "_values",
         "captured",
         "class_name",
@@ -1177,12 +1193,14 @@ class ConfigurationEntry:
         captured: bool,
         uncopied: tuple[str, ...] = (),
         unrecorded: tuple[str, ...] = (),
+        _required_importable: tuple[str, ...] = (),
     ) -> None:
         self.position = position
         self.class_name = class_name
         self.captured = captured
         self.uncopied = uncopied
         self.unrecorded = unrecorded
+        self._required_importable = _required_importable
         self._values = values
         self._parameters: Mapping[str, Any] | None = None
 
@@ -1259,6 +1277,7 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
     for position in tree:
         component = tree[position]
         class_name = _type_name(type(component))
+        required_importable = _required_importable_parameters(type(component))
         record = _construction_of(component)
         if record is None:
             diagnostics.append(_uncaptured(position, class_name))
@@ -1268,6 +1287,7 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
                     class_name=class_name,
                     values=(),
                     captured=False,
+                    _required_importable=required_importable,
                 )
             )
             continue
@@ -1298,6 +1318,7 @@ def capture_configuration(tree: ComponentTree) -> Configuration:
                 captured=True,
                 uncopied=tuple(uncopied),
                 unrecorded=tuple(unrecorded),
+                _required_importable=required_importable,
             )
         )
     return Configuration(entries, diagnostics)
@@ -1438,6 +1459,7 @@ class Configuration:
                 "spec would rebuild the defaults of a component whose arguments are "
                 "unknown"
             )
+        self._refuse_unimportable_parameters()
         referenced: dict[Position, int] = {}
         spec = self._spec(root, referenced, frozenset())
         missing = [
@@ -1453,6 +1475,25 @@ class Configuration:
                 "argument of its parent"
             )
         return spec
+
+    def _refuse_unimportable_parameters(self) -> None:
+        """Reject a marked parameter whose value cannot be rebuilt from a spec."""
+        for entry in self._entries:
+            for name in entry._required_importable:
+                offending = next(
+                    (
+                        item.type_name
+                        for item in self.unverified
+                        if item.position == entry.position and item.parameter == name
+                    ),
+                    None,
+                )
+                if offending is not None:
+                    raise ValidationError(
+                        f"The configuration cannot save {name!r} of the component "
+                        f"at {_position_label(entry.position)}: its value contains "
+                        f"{offending}, which is not an importable function"
+                    )
 
     def _spec(
         self,

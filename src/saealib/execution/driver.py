@@ -1304,6 +1304,14 @@ class _Runtime:
                 continue
             if not candidates._data[name].flags.writeable:
                 snapshot._data[name].setflags(write=False)
+        decision_count = self.decision_count
+        if trial.step >= 1 and plan.requests:
+            decision_count += 1
+        decision_gen = 0
+        decision_fe = 0
+        if trial.step >= 1:
+            decision_gen = trial.progress.gen + int(proposal.generations)
+            decision_fe = trial.progress.fe
         entry = _Plan(
             key=key,
             step=trial.step,
@@ -1313,6 +1321,10 @@ class _Runtime:
             chunks=None if chunks is _UNDECIDED or chunks is None else int(chunks),
             plan=plan,
             generations=proposal.generations,
+            scores=proposal.scores,
+            decision_count=decision_count,
+            decision_gen=decision_gen,
+            decision_fe=decision_fe,
         )
         self._plans[key] = entry
         self._step_plans.setdefault(trial.step, []).append(key)
@@ -2842,6 +2854,10 @@ class _Plan:
     chunks: int | None
     plan: EvaluationPlan
     generations: int = 1
+    scores: Any = None
+    decision_count: int = 0
+    decision_gen: int = 0
+    decision_fe: int = 0
     ticket: _PlanTicket | None = None
     continuation_ticket: _PlanTicket | None = None
     published: bool = False

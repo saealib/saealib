@@ -83,7 +83,8 @@ class PymooCrossover(Crossover):
     ``GA`` always supplies bounds, so this only matters for direct calls.
 
     ``rng`` is forwarded to the wrapped operator via pymoo's own ``random_state``
-    parameter, so results are reproducible under saealib's seeding.
+    parameter, so results are reproducible under saealib's seeding. The wrapped
+    operator cannot be written to a component spec.
     """
 
     def __init__(

@@ -12,7 +12,7 @@ from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from pymoo.operators.crossover.sbx import SBX
 from pymoo.operators.mutation.pm import PM
-from test_direct_runtime import FixedRows, ReversedDelivery
+from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
 from test_driver import ScriptedEvaluator
 from test_generation_based_runtime import _gb
 from test_genome_ga_pso_runtime import _ClampHandler
@@ -274,6 +274,44 @@ class _FailTellGA(PymooGA):
             _FAIL_TELL["remaining"] -= 1
             raise RuntimeError("tell failed")
         return result
+
+
+class _StoringFailTellGA(_FailTellGA):
+    """Record whether tell receives the population its ask stored."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.asked: Any = None
+        self.told_asked: list[bool] = []
+
+    def ask(self) -> Any:
+        result = super().ask()
+        self.asked = result
+        return result
+
+    def tell(self, *args: Any, **kwargs: Any) -> Any:
+        infills = kwargs.get("infills")
+        if infills is None and args:
+            infills = args[0]
+        self.told_asked.append(infills is not None and infills is self.asked)
+        return super().tell(*args, **kwargs)
+
+
+class _RefillablePymooComponent(_PymooComponent):
+    """Let a refill run tell a published ask in a later trial."""
+
+    _allows_concurrent_asks = True
+
+
+def _pymoo_pop_state(population: Any) -> dict[str, Any]:
+    state: dict[str, Any] = {}
+    for name in ("X", "F", "G", "H", "CV", "saealib_candidate_id"):
+        try:
+            value = population.get(name)
+        except (KeyError, AttributeError, TypeError):
+            value = None
+        state[name] = None if value is None else np.asarray(value).tolist()
+    return state
 
 
 def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> None:
@@ -1006,6 +1044,102 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
         retried_archive,
         ("x", "f", "g", "cv", "id"),
     )
+
+
+def _drive_pymoo_tell_in_later_trial(
+    failing: bool,
+) -> tuple[tuple[int, int, int, int], dict[str, np.ndarray]]:
+    problem = _problem()
+    public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))._for_driver(problem=problem)
+    component = _RefillablePymooComponent(
+        pymoo_algorithm=public.pymoo_algorithm,
+        allow_partial_tell=public.allow_partial_tell,
+        bounds=public.bounds,
+    )
+    _FAIL_TELL["remaining"] = 0
+    try:
+        with _runtime(
+            problem,
+            SteadyStateStrategy()._for_driver(
+                algorithm=component, evaluation_planner=SplitPlanner()
+            ),
+            ScriptedEvaluator(),
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(3),
+            seed=5,
+            max_pending=2,
+        ) as run:
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+            engine = component._working_engine
+            infills = component._infills
+            assert engine is not None and infills is not None
+            assert engine.asked is infills
+            infills_state = _pymoo_pop_state(infills)
+            observation = run.observation
+            counts = (
+                observation.gen,
+                observation.fe,
+                run.decision_count,
+                run.ledger.charged,
+            )
+            population = {
+                name: np.array(observation.population.get_array(name), copy=True)
+                for name in ("x", "f", "id", "pymoo_idx")
+            }
+            if failing:
+                _FAIL_TELL["remaining"] = 1
+                with pytest.raises(RuntimeError, match="tell failed"):
+                    run.step()
+                _FAIL_TELL["remaining"] = 0
+                assert component._working_engine is engine
+                assert component._infills is infills
+                assert engine.asked is infills
+                assert _pymoo_pop_state(infills) == infills_state
+                after = run.observation
+                assert (
+                    after.gen,
+                    after.fe,
+                    run.decision_count,
+                    run.ledger.charged,
+                ) == counts
+                for name, expected in population.items():
+                    np.testing.assert_array_equal(
+                        after.population.get_array(name), expected
+                    )
+            assert _drive(run)[-1] is StepStatus.FINISHED
+            assert component._working_engine is not None
+            assert all(component._working_engine.told_asked)
+            observation = run.observation
+            arrays = {}
+            for prefix, collection in (
+                ("population", observation.population),
+                ("archive", observation.archive),
+            ):
+                for name in ("x", "f", "g", "cv", "id", "pymoo_idx"):
+                    arrays[f"{prefix}.{name}"] = np.array(
+                        collection.get_array(name), copy=True
+                    )
+            return (
+                (
+                    observation.gen,
+                    observation.fe,
+                    run.decision_count,
+                    run.ledger.charged,
+                ),
+                arrays,
+            )
+    finally:
+        _FAIL_TELL["remaining"] = 0
+
+
+def test_tell_failure_after_published_pymoo_ask_retries_like_a_clean_run() -> None:
+    clean_counts, clean_arrays = _drive_pymoo_tell_in_later_trial(False)
+    retried_counts, retried_arrays = _drive_pymoo_tell_in_later_trial(True)
+
+    assert retried_counts == clean_counts
+    for name, expected in clean_arrays.items():
+        np.testing.assert_array_equal(retried_arrays[name], expected)
 
 
 def test_user_engine_is_unchanged_after_a_driven_run() -> None:

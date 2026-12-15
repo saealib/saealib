@@ -57,7 +57,8 @@ class PymooMutation(Mutation):
     on the gated subset, and forwards ``rng`` via pymoo's ``random_state``
     parameter for reproducibility. The inherited ``mutate()`` derives a
     single-row call from that batch implementation. A minimal cached pymoo
-    ``Problem`` shim is synthesized the same way.
+    ``Problem`` shim is synthesized the same way. The wrapped operator cannot
+    be written to a component spec.
     """
 
     def __init__(self, operator: _PymooMutationLike, *, prob: float = 1.0) -> None:

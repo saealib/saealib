@@ -187,6 +187,12 @@ class _FailingTellComponent(_DeapComponent):
             raise RuntimeError("the tell failed")
 
 
+class _RefillableFailingTell(_FailingTellComponent):
+    """Let a refill run tell a published ask in a later trial."""
+
+    _allows_concurrent_asks = True
+
+
 def _expected_cma_rows(strategy: Any, stream: Any) -> np.ndarray:
     template = copy.deepcopy(strategy)
     with seeded_global_numpy_random(stream):
@@ -897,6 +903,119 @@ def test_failed_trial_after_deap_update_retries_to_the_clean_values() -> None:
     assert retried[:3] == clean[:3]
     for name, expected in clean[3].items():
         np.testing.assert_array_equal(retried[3][name], expected)
+
+
+def _drive_cma_tell_in_later_trial(
+    failing: bool,
+) -> tuple[tuple[int, int, int, int], dict[str, np.ndarray]]:
+    problem = _problem()
+    component = _RefillableFailingTell(
+        strategy=cma.Strategy([0.3, 0.3], 0.2, lambda_=4),
+        allow_partial_tell=False,
+    )
+    _TELL_FAILURES["remaining"] = 0
+    try:
+        with _runtime(
+            problem,
+            SteadyStateStrategy()._for_driver(
+                algorithm=component, evaluation_planner=SplitPlanner()
+            ),
+            ScriptedEvaluator(),
+            initializer=FixedRows(_X[:4].tolist()),
+            termination=max_gen(3),
+            seed=5,
+            max_pending=2,
+        ) as run:
+            assert run.step() is StepStatus.ADVANCED
+            assert run.step() is StepStatus.ADVANCED
+            working = component._working_strategy
+            individuals = component._last_individuals
+            assert isinstance(working, cma.Strategy)
+            assert individuals is not None
+            snapshot = copy.deepcopy(working)
+            rows = np.stack(
+                [
+                    np.asarray(individual, dtype=float).copy()
+                    for individual in individuals
+                ]
+            )
+            assert [individual.fitness.valid for individual in individuals] == [
+                False
+            ] * len(individuals)
+            observation = run.observation
+            counts = (
+                observation.gen,
+                observation.fe,
+                run.decision_count,
+                run.ledger.charged,
+            )
+            population = {
+                name: np.array(observation.population.get_array(name), copy=True)
+                for name in ("x", "f", "id", "deap_idx")
+            }
+            if failing:
+                _TELL_FAILURES["remaining"] = 1
+                with pytest.raises(RuntimeError, match="the tell failed"):
+                    run.step()
+                _TELL_FAILURES["remaining"] = 0
+                assert component._working_strategy is working
+                assert component._last_individuals is individuals
+                assert [individual.fitness.valid for individual in individuals] == [
+                    False
+                ] * len(individuals)
+                np.testing.assert_array_equal(
+                    np.stack(
+                        [
+                            np.asarray(individual, dtype=float)
+                            for individual in individuals
+                        ]
+                    ),
+                    rows,
+                )
+                np.testing.assert_array_equal(working.centroid, snapshot.centroid)
+                assert working.sigma == snapshot.sigma
+                after = run.observation
+                assert (
+                    after.gen,
+                    after.fe,
+                    run.decision_count,
+                    run.ledger.charged,
+                ) == counts
+                for name, expected in population.items():
+                    np.testing.assert_array_equal(
+                        after.population.get_array(name), expected
+                    )
+            assert _drive(run)[-1] is StepStatus.FINISHED
+            observation = run.observation
+            arrays = {}
+            for prefix, collection in (
+                ("population", observation.population),
+                ("archive", observation.archive),
+            ):
+                for name in ("x", "f", "g", "cv", "id", "deap_idx"):
+                    arrays[f"{prefix}.{name}"] = np.array(
+                        collection.get_array(name), copy=True
+                    )
+            return (
+                (
+                    observation.gen,
+                    observation.fe,
+                    run.decision_count,
+                    run.ledger.charged,
+                ),
+                arrays,
+            )
+    finally:
+        _TELL_FAILURES["remaining"] = 0
+
+
+def test_tell_failure_after_published_deap_ask_retries_like_a_clean_run() -> None:
+    clean_counts, clean_arrays = _drive_cma_tell_in_later_trial(False)
+    retried_counts, retried_arrays = _drive_cma_tell_in_later_trial(True)
+
+    assert retried_counts == clean_counts
+    for name, expected in clean_arrays.items():
+        np.testing.assert_array_equal(retried_arrays[name], expected)
 
 
 def test_driven_deap_run_leaves_the_user_strategy_unchanged() -> None:

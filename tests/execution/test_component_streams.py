@@ -95,7 +95,7 @@ class FinalizingProblem:
 
     def __del__(self) -> None:
         try:
-            _bind_tree(self.store, build_tree(self.target), _RandomStreams(1), object())
+            _bind_all(self.store, build_tree(self.target), _RandomStreams(1), object())
         except ConfigurationError as error:
             self.codes.append(error.code)
 
@@ -116,7 +116,7 @@ class ReenteringCycle:
             return
         self.attempts.append("reentered during bind")
         try:
-            _bind_tree(
+            _bind_all(
                 self.foreign,
                 build_tree(self.target),
                 _RandomStreams(seed=2),
@@ -158,6 +158,22 @@ def _close_bindings() -> Any:
     _STORES.clear()
 
 
+def _bind_all(
+    store: _BindingStore,
+    tree: Any,
+    streams: _RandomStreams,
+    problem: object,
+    **options: Any,
+) -> None:
+    _bind_tree(
+        store,
+        tree,
+        streams,
+        {position: problem for position in tree},
+        **options,
+    )
+
+
 def _store() -> _BindingStore:
     """Return a store that lives until the test ends."""
     store = _BindingStore()
@@ -179,7 +195,7 @@ def _draws(tree: Any, count: int = 4) -> dict[str, list[float]]:
 
 def _bound_deep(seed: int) -> Any:
     tree = build_tree(Deep())
-    _bind_tree(_store(), tree, _RandomStreams(seed=seed), object())
+    _bind_all(_store(), tree, _RandomStreams(seed=seed), object())
     return tree
 
 
@@ -188,7 +204,7 @@ def test_every_component_gets_the_generator_and_the_problem_of_its_position() ->
     streams = _RandomStreams(seed=11)
     problem = object()
 
-    _bind_tree(_store(), tree, streams, problem)
+    _bind_all(_store(), tree, streams, problem)
 
     for position in tree:
         assert tree[position].rng is streams.stream(position)
@@ -200,7 +216,7 @@ def test_children_inside_a_container_are_bound_at_their_positions() -> None:
     streams = _RandomStreams(seed=12)
     problem = object()
 
-    _bind_tree(_store(), tree, streams, problem)
+    _bind_all(_store(), tree, streams, problem)
 
     assert [str(position) for position in tree] == ["", "items[0]", "items[1]"]
     for position in tree:
@@ -232,9 +248,9 @@ def test_an_explicit_seed_draws_the_same_values_at_any_position_and_run_seed() -
     right_leaf = right.child_attribute("leaf")
 
     first = build_tree(SeededPair())
-    _bind_tree(_store(), first, _RandomStreams(seed=1), object())
+    _bind_all(_store(), first, _RandomStreams(seed=1), object())
     second = build_tree(SeededPair())
-    _bind_tree(_store(), second, _RandomStreams(seed=2), object())
+    _bind_all(_store(), second, _RandomStreams(seed=2), object())
 
     seeded = _draw(first[left], 4)
     assert seeded == _draw(first[right], 4)
@@ -256,7 +272,7 @@ def test_an_attribute_renamed_binds_a_different_stream() -> None:
 
     def draw(name: str) -> list[float]:
         tree = build_tree(Renamed(name))
-        _bind_tree(_store(), tree, _RandomStreams(seed=8), object())
+        _bind_all(_store(), tree, _RandomStreams(seed=8), object())
         return _draw(tree[Position.root().child_attribute(name)], 4)
 
     assert draw("alpha") != draw("beta")
@@ -265,7 +281,7 @@ def test_an_attribute_renamed_binds_a_different_stream() -> None:
 def test_a_component_bound_elsewhere_is_refused_before_anything_is_bound() -> None:
     foreign_root = Pair()
     foreign_streams = _RandomStreams(seed=5)
-    _bind_tree(_store(), build_tree(foreign_root), foreign_streams, object())
+    _bind_all(_store(), build_tree(foreign_root), foreign_streams, object())
     foreign_leaf = foreign_root.second
 
     root = Pair()
@@ -273,7 +289,7 @@ def test_a_component_bound_elsewhere_is_refused_before_anything_is_bound() -> No
     tree = build_tree(root)
 
     with pytest.raises(ConfigurationError) as info:
-        _bind_tree(_store(), tree, _RandomStreams(seed=6), object())
+        _bind_all(_store(), tree, _RandomStreams(seed=6), object())
 
     assert info.value.code == "component_already_bound"
     assert str(Position.root().child_attribute("second")) in str(info.value)
@@ -295,20 +311,20 @@ def test_a_failed_binding_keeps_the_bindings_and_writes_of_the_same_store() -> N
     tree = build_tree(root)
     store = _store()
     streams = _RandomStreams(seed=9)
-    _bind_tree(store, tree, streams, object(), on_external_write=notifier)
+    _bind_all(store, tree, streams, object(), on_external_write=notifier)
 
     root.first.label = "changed"
     assert [operation.name for operation in notifier.pending] == ["label"]
 
     foreign = Pair()
-    _bind_tree(_store(), build_tree(foreign), _RandomStreams(seed=10), object())
+    _bind_all(_store(), build_tree(foreign), _RandomStreams(seed=10), object())
 
     mixed = Pair()
     mixed.first = root.first
     mixed.second = foreign.second
 
     with pytest.raises(ConfigurationError) as info:
-        _bind_tree(store, build_tree(mixed), _RandomStreams(seed=11), object())
+        _bind_all(store, build_tree(mixed), _RandomStreams(seed=11), object())
 
     assert info.value.code == "component_already_bound"
     assert root.first.rng is streams.stream(Position.root().child_attribute("first"))
@@ -323,7 +339,7 @@ def test_a_finalizer_of_a_replaced_binding_runs_after_the_bind_loop() -> None:
     streams = _RandomStreams(seed=2)
     held = HeldWrites()
     codes: list[str] = []
-    _bind_tree(
+    _bind_all(
         store,
         build_tree(first),
         streams,
@@ -333,7 +349,7 @@ def test_a_finalizer_of_a_replaced_binding_runs_after_the_bind_loop() -> None:
     original_stream = first.rng
     first.label = "held"
 
-    _bind_tree(store, build_tree(Two(first, second)), streams, object())
+    _bind_all(store, build_tree(Two(first, second)), streams, object())
 
     assert first.rng is streams.stream(Position.parse("first"))
     assert first.rng is not original_stream
@@ -369,7 +385,7 @@ def test_no_cyclic_collection_runs_between_the_checks_and_the_binds(
     monkeypatch.setattr(_BindingStore, "bind", injecting_bind)
     gc.enable()
     try:
-        _bind_tree(store, tree, streams, object())
+        _bind_all(store, tree, streams, object())
         attempts_inside = list(attempts)
         enabled_after = gc.isenabled()
     finally:
@@ -399,7 +415,7 @@ def test_the_collector_is_enabled_again_when_a_bind_raises(
     gc.enable()
 
     with pytest.raises(ConfigurationError):
-        _bind_tree(_store(), build_tree(root), _RandomStreams(seed=1), object())
+        _bind_all(_store(), build_tree(root), _RandomStreams(seed=1), object())
 
     assert gc.isenabled()
 
@@ -410,7 +426,7 @@ def test_a_subtree_bound_at_its_absolute_position_uses_its_stream() -> None:
     streams = _RandomStreams(seed=23)
     candidate = Branch(Leaf("leaf"))
 
-    _bind_tree(_store(), build_tree(candidate), streams, object(), at=branch)
+    _bind_all(_store(), build_tree(candidate), streams, object(), at=branch)
 
     assert candidate.rng is streams.stream(branch)
     assert candidate.leaf.rng is streams.stream(leaf)
@@ -422,7 +438,7 @@ def test_binding_only_the_new_components_keeps_an_unchanged_binding() -> None:
     streams = _RandomStreams(seed=29)
     problem = object()
     held = HeldWrites()
-    _bind_tree(
+    _bind_all(
         store,
         build_tree(Root(Branch(reused), other)),
         streams,
@@ -436,7 +452,7 @@ def test_binding_only_the_new_components_keeps_an_unchanged_binding() -> None:
     branch = Position.parse("branch")
 
     replacement = Branch(reused)
-    _bind_tree(
+    _bind_all(
         store,
         build_tree(replacement),
         streams,
@@ -455,11 +471,11 @@ def test_binding_only_the_new_components_keeps_an_unchanged_binding() -> None:
 
 def test_the_foreign_binding_check_covers_only_the_selected_positions() -> None:
     foreign_leaf = Leaf("foreign")
-    _bind_tree(_store(), build_tree(foreign_leaf), _RandomStreams(seed=3), object())
+    _bind_all(_store(), build_tree(foreign_leaf), _RandomStreams(seed=3), object())
     branch = Position.parse("branch")
 
     unselected = Branch(foreign_leaf)
-    _bind_tree(
+    _bind_all(
         _store(),
         build_tree(unselected),
         _RandomStreams(seed=4),
@@ -471,7 +487,7 @@ def test_the_foreign_binding_check_covers_only_the_selected_positions() -> None:
 
     selected = Branch(foreign_leaf)
     with pytest.raises(ConfigurationError) as info:
-        _bind_tree(
+        _bind_all(
             _store(),
             build_tree(selected),
             _RandomStreams(seed=5),
@@ -488,7 +504,7 @@ def test_a_position_that_the_tree_does_not_hold_is_refused() -> None:
     tree = build_tree(Pair())
 
     with pytest.raises(ConfigurationError) as info:
-        _bind_tree(
+        _bind_all(
             _store(),
             tree,
             _RandomStreams(seed=1),
@@ -509,7 +525,7 @@ def test_a_string_is_not_a_collection_of_positions(
     tree = build_tree(Pair())
 
     with pytest.raises(ConfigurationError) as info:
-        _bind_tree(
+        _bind_all(
             _store(),
             tree,
             _RandomStreams(seed=1),
@@ -525,7 +541,7 @@ def test_a_string_is_not_a_collection_of_positions(
 
 def test_the_root_of_a_bound_tree_must_be_a_position() -> None:
     with pytest.raises(ConfigurationError) as info:
-        _bind_tree(
+        _bind_all(
             _store(),
             build_tree(Leaf()),
             _RandomStreams(seed=1),
@@ -600,7 +616,7 @@ def test_calls_inside_one_block_continue_the_same_stream() -> None:
 def test_standalone_refuses_a_bound_component_and_leaves_it_bound() -> None:
     root = Pair()
     streams = _RandomStreams(seed=21)
-    _bind_tree(_store(), build_tree(root), streams, object())
+    _bind_all(_store(), build_tree(root), streams, object())
 
     with (
         pytest.raises(ConfigurationError) as info,

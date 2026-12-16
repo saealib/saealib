@@ -322,7 +322,13 @@ def test_ended_frames_in_copied_contexts_do_not_mark_calls_nested() -> None:
     )
     store = _BindingStore(hooks=hooks)
     with closing(store):
-        _bind_tree(store, build_tree(wrapper), _RandomStreams(5), object())
+        wrapper_tree = build_tree(wrapper)
+        _bind_tree(
+            store,
+            wrapper_tree,
+            _RandomStreams(5),
+            {position: object() for position in wrapper_tree},
+        )
         wrapper.crossover_batch(BATCH, BOUNDS)
         events.clear()
         saved_contexts[0].run(wrapper.inner.crossover_batch, BATCH, BOUNDS)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, cast
 
 from saealib.component.base import Component
 from saealib.component.position import Position
@@ -44,3 +44,29 @@ def _optimization_parts(
         owner[position] = current
         buckets[current].append(position)
     return {root: _OptimizationPart(tree, root, tuple(buckets[root])) for root in roots}
+
+
+def _explicit_problem(component: Any) -> Any | None:
+    """Return the problem configured on an optimizer component, if any."""
+    return getattr(component, "_requested_problem", None)
+
+
+def _problem_decided(part: _OptimizationPart) -> bool:
+    """Return whether an optimization's problem is known at construction."""
+    return (
+        part.root == Position.root()
+        or _explicit_problem(part.tree[part.root]) is not None
+    )
+
+
+def _position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position, Any]:
+    """Return the problem every position of a tree is bound to."""
+    problems: dict[Position, Any] = {}
+    for position in tree:
+        parent = tree.parent_of(position)
+        if parent is None:
+            problems[position] = root_problem
+            continue
+        explicit = _explicit_problem(tree[position])
+        problems[position] = problems[parent] if explicit is None else explicit
+    return problems

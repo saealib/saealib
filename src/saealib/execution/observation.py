@@ -24,6 +24,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.population import Population
 from saealib.termination import Termination
@@ -80,6 +81,8 @@ class OptimizationState:
         Whether the run continued from saved state.
     finish_reason : str or None
         Reason the run finished, or ``None`` while it runs.
+    position : Position
+        Position of the optimization the observation belongs to.
     """
 
     __slots__ = (
@@ -94,6 +97,7 @@ class OptimizationState:
         "_n_obj",
         "_pareto_archive",
         "_population",
+        "_position",
         "_problem",
         "_remaining_fe",
         "_resumed",
@@ -109,6 +113,7 @@ class OptimizationState:
     _population: Any
     _archive: Any
     _pareto_archive: Any
+    _position: Position
     _problem: Any
     _direction: Any
     _n_obj: int
@@ -135,6 +140,7 @@ class OptimizationState:
         entropy: Any,
         seed: Any,
         data: dict[str, Any],
+        position: Any,
     ) -> None:
         direction = _frozen_array(direction)
         setters = (
@@ -149,6 +155,7 @@ class OptimizationState:
             ("_population", _read_only_value(population)),
             ("_archive", _read_only_value(archive)),
             ("_pareto_archive", _read_only_value(pareto_archive)),
+            ("_position", position),
             ("_problem", _ReadOnlyProblem(problem, direction, int(n_obj))),
             ("_direction", direction),
             ("_n_obj", int(n_obj)),
@@ -266,6 +273,11 @@ class OptimizationState:
     def finish_reason(self) -> str | None:
         """Return the reason the run finished, or ``None`` while it runs."""
         return self._finish_reason
+
+    @property
+    def position(self) -> Position:
+        """Return the position of the optimization this observation belongs to."""
+        return self._position
 
 
 class _StopPredicate:

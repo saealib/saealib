@@ -726,6 +726,7 @@ def test_optimization_state_requires_remaining_fe() -> None:
             entropy=0,
             seed=0,
             data={},
+            position=Position.root(),
         )
 
 

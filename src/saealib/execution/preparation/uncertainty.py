@@ -6,20 +6,23 @@ from collections.abc import Mapping
 from typing import Any
 
 from saealib.component.position import Position
-from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 from saealib.execution.preparation._common import (
     _MISSING,
     _cannot_verify_requirement,
-    _carries_role,
     _declared_flag,
     _read_declaration,
 )
 
 
-def _role_positions(tree: ComponentTree, role_name: str) -> list[Position]:
+def _role_positions(part: _OptimizationPart, role_name: str) -> list[Position]:
     """Return positions of role-bearing components."""
-    return [position for position in tree if _carries_role(tree[position], role_name)]
+    return [
+        position
+        for position in part.positions
+        if _carries_role(part.tree[position], role_name)
+    ]
 
 
 def _channels(component: object, attribute: str) -> tuple[Mapping[str, object], bool]:
@@ -161,23 +164,20 @@ def _check_pair(
     return diagnostics
 
 
-def _check_acquisition_uncertainty(
-    tree: ComponentTree, problem: Any, evaluator: Any
-) -> tuple[Diagnostic, ...]:
+def _check_acquisition_uncertainty(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     """Return acquisition capability and channel diagnostics for tree components."""
-    del problem, evaluator
-    acquisitions = _role_positions(tree, "acquisition")
-    managers = _role_positions(tree, "surrogate_manager")
+    acquisitions = _role_positions(part, "acquisition")
+    managers = _role_positions(part, "surrogate_manager")
     diagnostics: list[Diagnostic] = []
     for acquisition_position in acquisitions:
-        owner = tree.parent_of(acquisition_position)
+        owner = part.tree.parent_of(acquisition_position)
         for manager_position in managers:
-            if tree.parent_of(manager_position) != owner:
+            if part.tree.parent_of(manager_position) != owner:
                 continue
             diagnostics.extend(
                 _check_pair(
-                    tree[manager_position],
-                    tree[acquisition_position],
+                    part.tree[manager_position],
+                    part.tree[acquisition_position],
                     acquisition_position,
                     manager_position,
                 )

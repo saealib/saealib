@@ -4,20 +4,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic
+from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.commit import _component_replacement_diagnostics
 
 
 def _replacement_checks(
-    tree: ComponentTree, problem: Any, evaluator: Any
+    part: _OptimizationPart, problem: Any
 ) -> tuple[Diagnostic, ...]:
-    """Return the replacement diagnostics of every component in the tree."""
-    del evaluator
+    """Return the replacement diagnostics of every component in the part."""
     return tuple(
         diagnostic
-        for position in tree
+        for position in part.positions
         for diagnostic in _component_replacement_diagnostics(
-            tree[position], position, problem, None
+            part.tree[position], position, problem, None
         )
     )

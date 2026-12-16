@@ -6,13 +6,13 @@ from typing import Any
 
 from saealib.component.position import Position
 from saealib.component.representation import _component_representation_requirement
-from saealib.component.tree import ComponentTree
 from saealib.core.contracts import (
     RepresentationSpec,
     UnificationResult,
     unify_representation_specs,
 )
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation._common import (
     _MISSING,
     _cannot_verify_requirement,
@@ -74,14 +74,13 @@ def _incompatible_representation(
 
 
 def _check_representation(
-    tree: ComponentTree, problem: Any, evaluator: Any
+    part: _OptimizationPart, problem: Any
 ) -> tuple[Diagnostic, ...]:
     """Return representation compatibility diagnostics for tree components."""
-    del evaluator
     space_representation, space_problem = _space_representation(problem)
     diagnostics: list[Diagnostic] = []
     has_requirement = False
-    for position, component in _declaration_positions(tree):
+    for position, component in _declaration_positions(part):
         try:
             requirement = _component_representation_requirement(component)
         except Exception as error:

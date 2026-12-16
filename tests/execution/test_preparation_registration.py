@@ -1,4 +1,4 @@
-"""Registered preparation checks and the evaluator argument."""
+"""Registered preparation checks and the evaluator check."""
 
 from __future__ import annotations
 
@@ -9,42 +9,70 @@ from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import (
     _checks,
+    components,
     preparation_diagnostics,
     validate_preparation,
 )
 
 
-def test_registered_check_receives_tree_problem_and_evaluator(monkeypatch) -> None:
+def test_registered_check_receives_part(monkeypatch) -> None:
     diagnostic = Diagnostic(
         severity=Severity.WARNING,
         code="incompatible_representation",
         message="registered check",
         path=ContractPath(components=("evaluator",)),
     )
-    calls: list[tuple[object, object, object]] = []
+    calls: list[object] = []
 
-    def check(tree, problem, evaluator):
-        calls.append((tree, problem, evaluator))
+    def check(part):
+        calls.append(part)
         return (diagnostic,)
 
     monkeypatch.setattr(_checks, "_CHECKS", (check,))
     problem = _problem()
     root = _root(_ib(problem))
-    evaluator = SerialEvaluator()
 
-    tree, diagnostics = preparation_diagnostics(root, problem, evaluator=evaluator)
+    tree, diagnostics = preparation_diagnostics(root, problem)
 
     assert len(calls) == 1
-    called_tree, called_problem, called_evaluator = calls[0]
-    assert called_tree is tree
-    assert called_problem is problem
-    assert called_evaluator is evaluator
+    called_part = calls[0]
+    assert called_part.tree is tree
+    assert called_part.positions == tuple(tree)
     assert tree.root is root
     assert diagnostic in diagnostics
     assert sum(item == diagnostic for item in diagnostics) == 1
 
 
-def test_validate_entry_passes_evaluator_to_registered_check(monkeypatch) -> None:
+def test_registered_problem_check_receives_part_and_problem(monkeypatch) -> None:
+    diagnostic = Diagnostic(
+        severity=Severity.WARNING,
+        code="incompatible_representation",
+        message="registered problem check",
+        path=ContractPath(components=("problem",)),
+    )
+    calls: list[tuple[object, object]] = []
+
+    def check(part, problem):
+        calls.append((part, problem))
+        return (diagnostic,)
+
+    monkeypatch.setattr(_checks, "_PROBLEM_CHECKS", (check,))
+    problem = _problem()
+    root = _root(_ib(problem))
+
+    tree, diagnostics = preparation_diagnostics(root, problem)
+
+    assert len(calls) == 1
+    called_part, called_problem = calls[0]
+    assert called_part.tree is tree
+    assert called_part.positions == tuple(tree)
+    assert called_problem is problem
+    assert tree.root is root
+    assert diagnostic in diagnostics
+    assert sum(item == diagnostic for item in diagnostics) == 1
+
+
+def test_validate_entry_passes_evaluator_to_evaluator_check(monkeypatch) -> None:
     diagnostic = Diagnostic(
         severity=Severity.ERROR,
         code="inconsistent_evaluator_lifecycle",
@@ -53,12 +81,11 @@ def test_validate_entry_passes_evaluator_to_registered_check(monkeypatch) -> Non
     )
     seen: list[object] = []
 
-    def check(tree, problem, evaluator):
-        del tree, problem
+    def check(evaluator):
         seen.append(evaluator)
         return (diagnostic,)
 
-    monkeypatch.setattr(_checks, "_CHECKS", (check,))
+    monkeypatch.setattr(components, "_evaluator_diagnostics", check)
     problem = _problem()
     root = _root(_ib(problem))
     evaluator = SerialEvaluator()

@@ -158,8 +158,8 @@ def test_entry_orders_diagnostics_canonically_and_removes_exact_duplicates(
         resolutions=("a",),
     )
 
-    def check(tree, problem, evaluator):
-        del tree, problem, evaluator
+    def check(part):
+        del part
         return [
             late,
             encoder,

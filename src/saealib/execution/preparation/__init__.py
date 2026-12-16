@@ -25,7 +25,11 @@ from typing import TYPE_CHECKING, Any
 from saealib.component.position import Position
 from saealib.component.tree import ComponentTree, build_tree
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.execution.preparation import _checks
+from saealib.execution._optimization_parts import (
+    _optimization_parts,
+    _OptimizationPart,
+)
+from saealib.execution.preparation import _checks, components
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
@@ -72,6 +76,17 @@ def _ordered_unique(diagnostics: Iterable[Diagnostic]) -> tuple[Diagnostic, ...]
     return tuple(unique)
 
 
+def _problem_checks(
+    part: _OptimizationPart, problem: Problem
+) -> tuple[Diagnostic, ...]:
+    """Return the diagnostics of one optimization part for its problem."""
+    return tuple(
+        diagnostic
+        for check in _checks._PROBLEM_CHECKS
+        for diagnostic in check(part, problem)
+    )
+
+
 def preparation_diagnostics(
     root: Component,
     problem: Problem,
@@ -105,8 +120,12 @@ def preparation_diagnostics(
     """
     tree = build_tree(root)
     diagnostics: list[Diagnostic] = list(tree.diagnostics)
-    for check in _checks._CHECKS:
-        diagnostics.extend(check(tree, problem, evaluator))
+    diagnostics.extend(components._evaluator_diagnostics(evaluator))
+    parts = _optimization_parts(tree)
+    for part in parts.values():
+        for check in _checks._CHECKS:
+            diagnostics.extend(check(part))
+    diagnostics.extend(_problem_checks(parts[Position.root()], problem))
     return tree, _ordered_unique(diagnostics)
 
 

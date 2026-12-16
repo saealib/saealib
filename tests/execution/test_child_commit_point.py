@@ -587,3 +587,87 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
         assert runtime.optimization.observation is before
     finally:
         runtime.close()
+
+
+@pytest.mark.parametrize("advances", [1, 2])
+def test_a_child_transition_evaluates_in_the_step_of_the_run(
+    advances: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Parent(Optimizer):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            for _ in range(advances):
+                self.child.step_once()
+            return super().propose(
+                population, archive, pareto_archive, progress=progress, limit=limit
+            )
+
+    def run(fail: bool) -> tuple[Any, ...]:
+        problem = _problem(3)
+        child = Optimizer(
+            Strategy(n=2), RandomInitializer(2, 2), max_gen(9), problem=problem
+        )
+        root = Parent(Strategy(n=2), RandomInitializer(2, 2), max_gen(9))
+        root.child = child
+        child.strategy.extra = _Slot()
+        runtime = _Runtime(
+            root, _problem(2), ScriptedEvaluator(), seed=3, on_rejection="stop"
+        )
+        try:
+            for _ in range(3):
+                runtime.step()
+            state = runtime._optimization_for_component(child)
+            ids = _predicted(state.published.population)
+            fe = child.observation.fe
+            issued: list[int] = []
+            issue = runtime.ledger.issue
+
+            def record(*args: Any, step: int, **kwargs: Any) -> Any:
+                issued.append(step)
+                return issue(*args, step=step, **kwargs)
+
+            monkeypatch.setattr(runtime.ledger, "issue", record)
+            position = runtime.tree.position_of(child.strategy.extra)
+            runtime.request(ReplaceComponent(position, _Slot(), transition=_Ask(ids)))
+            if fail:
+                root.strategy.fail_on_call[len(root.strategy.attempts) + 1] = (
+                    RuntimeError("the parent failed")
+                )
+                with pytest.raises(RuntimeError, match="the parent failed"):
+                    runtime.step()
+            runtime.step()
+            assert child.observation.fe == fe + len(ids) + 2 * advances
+            assert set(issued) == {3}
+            runtime.step()
+            assert not runtime.ledger._tickets
+            return (
+                child.observation.fe,
+                runtime.ledger.charged_for(problem),
+                child.observation.population.get_array("x").tolist(),
+                root.observation.population.get_array("x").tolist(),
+            )
+        finally:
+            runtime.close()
+
+    assert run(False) == run(True)
+
+
+def test_a_change_in_a_finished_child_keeps_its_finish_reason() -> None:
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(1), problem=_problem(3)
+    )
+    child.strategy.extra = _Slot()
+    runtime = _Runtime(
+        _TransitionParent(child), _problem(2), ScriptedEvaluator(), seed=3
+    )
+    try:
+        for _ in range(3):
+            runtime.step()
+        before = child.observation
+        assert before.finish_reason == "termination"
+        position = runtime.tree.position_of(child.strategy.extra)
+        runtime.request(ReplaceComponent(position, _Slot()))
+        runtime.step()
+        assert child.observation is not before
+        assert child.observation.finish_reason == "termination"
+    finally:
+        runtime.close()

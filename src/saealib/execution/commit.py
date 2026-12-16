@@ -17,12 +17,12 @@ container and writes the parent attribute, so a shared container is not
 changed; one undo entry is kept per parent attribute.
 
 The commit point never runs user code to try something out: each setter,
-handler, declaration, seed getter, root fact getter, and controller call runs
+handler, declaration, seed getter, fact getter, and controller call runs
 once, for real.  Structure is applied with raw writes and undone by writing the
 recorded values back.  Values come after the structure, so handlers,
 declarations, and fact getters see the new tree.  A failed value change is not
 rolled back: the published facts keep their values, the written values stay,
-and the run stops.  Declarations and root facts read the configuration, as
+and the run stops.  Declarations and facts read the configuration, as
 their docstrings state.
 
 Not protected: an in-place change inside a container a component holds and state
@@ -456,7 +456,6 @@ class _PreparedOptimization:
         self.observation = owner.observation
         self.max_pending = max_pending
         self.in_flight = in_flight
-        self.drives_run = owner is self.runtime.optimization
         self.values: dict[str, Any] = {}
         self.tickets: list[Any] = []
         self.staged: dict[str, StagedColumns] = {}
@@ -627,7 +626,7 @@ class _PreparedOptimization:
                 diagnostic=_diagnostic(self.position, str(failure), _FACTS),
             )
         self.completion = completion
-        read_refill = refill if self.drives_run else self.owner.refill
+        read_refill = refill if self.owner._owns_run else self.owner.refill
         max_pending = self.max_pending
         new_driving = bool(read_refill) and max_pending is not None
         old_driving = bool(self.owner.refill) and max_pending is not None
@@ -811,7 +810,7 @@ class _PreparedOptimization:
         charged = runtime.ledger.charged_for(self.problem) > self.charged_before
         if self.tree_changed or self.collections or self.facts_changed or charged:
             fe = None
-            if self.drives_run:
+            if self.owner._owns_run:
                 fe = (
                     runtime.ledger.charged_for(self.problem)
                     if charged
@@ -824,7 +823,7 @@ class _PreparedOptimization:
                 population=published.population,
                 archive=published.archive,
                 pareto_archive=published.pareto_archive,
-                attempted=not self.drives_run,
+                attempted=not self.owner._owns_run,
                 fe=fe,
             )
             self.observation = owner._observation
@@ -846,7 +845,7 @@ class _PreparedOptimization:
             population=published.population,
             archive=published.archive,
             pareto_archive=published.pareto_archive,
-            attempted=not self.drives_run,
+            attempted=not self.owner._owns_run,
         )
         self.observation = owner._observation
         self.record_history()
@@ -870,11 +869,6 @@ class _PreparedOptimization:
             except BaseException as error:
                 if failure is None:
                     failure = error
-        try:
-            ledger.deliver_pending()
-        except BaseException as error:
-            if failure is None:
-                failure = error
         if failure is not None:
             raise failure
 
@@ -1579,6 +1573,21 @@ class _CommitPoint:
         """Advance the streams, bind the new components, and publish."""
         runtime = self.runtime
         published_tree = runtime.tree
+        # Objects the publication displaces live until it is over, so that no
+        # finalizer of theirs runs in the middle of it.
+        self.keep = (
+            published_tree,
+            [_binding_of(component) for component in published_tree.values()],
+            [
+                (
+                    prepared.owner.published,
+                    prepared.owner.completion,
+                    prepared.owner.refill,
+                    prepared.owner.observation,
+                )
+                for prepared in self.prepared.values()
+            ],
+        )
         runtime.streams._commit_entering(self.seeds, self.numbers, self.generators)
         for component in self.leaving:
             runtime.store.unbind(component)
@@ -1593,18 +1602,6 @@ class _CommitPoint:
         runtime._refresh_optimization_positions()
         version = _mapping_changed(published_tree, self.applied_tree)
         runtime.configuration_version += int(version)
-        self.keep = (
-            published_tree,
-            tuple(
-                (
-                    prepared.owner.published,
-                    prepared.owner.completion,
-                    prepared.owner.refill,
-                    prepared.owner.observation,
-                )
-                for prepared in self.prepared.values()
-            ),
-        )
         for prepared in self.prepared.values():
             prepared.publish_normal()
         self._consume()
@@ -1802,6 +1799,11 @@ class _CommitPoint:
             except BaseException as error:
                 if failure is None:
                     failure = error
+        try:
+            self.runtime.ledger.deliver_pending()
+        except BaseException as error:
+            if failure is None:
+                failure = error
         if failure is not None:
             raise failure
 

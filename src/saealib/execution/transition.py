@@ -665,7 +665,7 @@ def _issue_and_wait(
             plan,
             candidates,
             owner=owner,
-            step=optimization.step_index,
+            step=optimization._run.ledger_step,
             problem=optimization.problem,
             hold=hold,
             terminal_on_failure=True,

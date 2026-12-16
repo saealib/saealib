@@ -694,6 +694,7 @@ class _Request:
     reserved_cost: float
     charged_before: int
     charged_after: int
+    charged_rows: int = 0
     applied_sequence: int = -1
     acknowledged_sequence: int = -1
     applied_ids: set[int] = field(default_factory=set)
@@ -735,6 +736,7 @@ class _PlanTicket:
         self.arrivals: list[_Arrival] = []
         self.state = _TicketState.OPEN
         self.terminal_on_failure = terminal_on_failure
+        self.left_behind = False
 
     @property
     def may_submit(self) -> bool:
@@ -1037,23 +1039,54 @@ class _EvaluationLedger:
         """Return the smallest remaining budget along the chain of *problem*."""
         return self._remaining_for_record(self._record_for(problem))
 
+    @property
+    def ticket_mark(self) -> int:
+        """Return the next ticket identifier, the mark of tickets not yet issued."""
+        return self._next_ticket_id
+
+    def mark_left_behind(self, mark: int) -> None:
+        """Mark every ticket issued at or after *mark* as left behind."""
+        for ticket in self._tickets:
+            if ticket.ticket_id >= mark:
+                ticket.left_behind = True
+
+    def _left_behind_rows(self, record: _ProblemRecord) -> int:
+        """Return the rows charged to *record* by left-behind requests."""
+        return sum(
+            request.charged_rows
+            for ticket in self._tickets
+            if ticket.left_behind
+            for request in ticket.requests
+            if any(node is record for node in self._chain(request.problem_record))
+        )
+
+    def attempt_charged(self, problem: Any) -> int:
+        """Return the charged rows an attempt sees for *problem*."""
+        record = self._record_for(problem)
+        return record.charged - self._left_behind_rows(record)
+
+    def attempt_remaining_fe(self, problem: Any) -> int | None:
+        """Return the remaining budget an attempt sees for *problem*."""
+        return self._remaining_for_record(self._record_for(problem), attempt=True)
+
     def _remaining_for_record(
         self,
         record: _ProblemRecord,
         planned: Mapping[_ProblemRecord, int] | None = None,
+        *,
+        attempt: bool = False,
     ) -> int | None:
         remainders: list[int] = []
         for node in self._chain(record):
             limit = node.problem.hard_max_fe
             if limit is None:
                 continue
-            planned_rows = 0 if planned is None else planned.get(node, 0)
-            remainders.append(
-                max(
-                    0,
-                    int(limit) - node.charged - self._held_rows(node) - planned_rows,
-                )
-            )
+            used = node.charged + self._held_rows(node)
+            if planned is not None:
+                used += planned.get(node, 0)
+            if attempt:
+                used -= self._left_behind_rows(node)
+            remainders.append(max(0, int(limit) - used))
         return min(remainders) if remainders else None
 
     def hold_budget(self, rows: int, *, problem: Any) -> _BudgetHold:
@@ -1541,6 +1574,9 @@ class _EvaluationLedger:
         for key in list(self._plan_serials):
             if key[0] <= step:
                 del self._plan_serials[key]
+        for ticket in self._tickets:
+            if ticket.step <= step:
+                ticket.left_behind = False
         self._sweep()
 
     def rewind(self) -> list[_Arrival]:
@@ -1628,6 +1664,7 @@ class _EvaluationLedger:
                     "key": [ticket.step, str(ticket.owner), ticket.plan_serial],
                     "state": ticket.state.value,
                     "terminal_on_failure": bool(ticket.terminal_on_failure),
+                    "left_behind": bool(ticket.left_behind),
                 }
                 for ticket in self._tickets
             ],
@@ -1832,6 +1869,7 @@ class _EvaluationLedger:
             ticket = ledger._ticket_for(step, owner, plan_serial)
             ticket.state = _TicketState(item["state"])
             ticket.terminal_on_failure = bool(item.get("terminal_on_failure", False))
+            ticket.left_behind = bool(item["left_behind"])
         payloads: list[tuple[_Request, Any]] = []
         for item in state["records"]:
             request = ledger._import_record(_record_image(item))
@@ -1902,6 +1940,8 @@ class _EvaluationLedger:
                 raise ValidationError("the adopted record is no longer retained")
             if record.step != step or record.owner != owner:
                 raise ValidationError("the adopted record belongs to another step")
+            if not record.ticket.left_behind:
+                raise ValidationError("the adopted record was not left behind")
             key = (record.request_index, record.replicate)
             if key in adopted:
                 raise ValidationError("a record is adopted twice")
@@ -2366,6 +2406,7 @@ class _EvaluationLedger:
         request.external_id = external_id
         request.charged_before = charged_before
         request.charged_after = problem_record.charged
+        request.charged_rows += len(rows)
         request.applied_sequence = -1
         request.acknowledged_sequence = -1
         request.applied_ids = set()
@@ -3036,6 +3077,7 @@ class _EvaluationLedger:
             "reserved_cost": float(request.reserved_cost),
             "charged_before": int(request.charged_before),
             "charged_after": int(request.charged_after),
+            "charged_rows": int(request.charged_rows),
             "applied_sequence": int(request.applied_sequence),
             "acknowledged_sequence": int(request.acknowledged_sequence),
             "applied_ids": np.asarray(sorted(request.applied_ids), dtype=np.int64),
@@ -3109,6 +3151,7 @@ class _EvaluationLedger:
             reserved_cost=float(raw["reserved_cost"]),
             charged_before=int(raw["charged_before"]),
             charged_after=int(raw["charged_after"]),
+            charged_rows=int(raw["charged_rows"]),
             applied_sequence=int(raw["applied_sequence"]),
             acknowledged_sequence=int(raw["acknowledged_sequence"]),
             applied_ids={int(value) for value in raw["applied_ids"]},

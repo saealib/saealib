@@ -126,8 +126,10 @@ class _EventTranslator:
             observation,
             position=optimization.position,
             gen=optimization._generation,
-            fe=self._runtime.ledger.charged,
-            remaining_fe=self._runtime.ledger.remaining_fe(optimization.problem),
+            fe=self._runtime.ledger.attempt_charged(optimization.problem),
+            remaining_fe=self._runtime.ledger.attempt_remaining_fe(
+                optimization.problem
+            ),
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,

@@ -520,7 +520,6 @@ def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
             trial_step := runtime.optimization.step_index,
             runtime.optimization._memory.get(trial_step),
             None,
-            frozen=False,
         )
         runtime.optimization._fix_step_records(trial)
         assert entry.ticket.state is _TicketState.SUSPENDED
@@ -541,8 +540,9 @@ def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
     )
     real_receive = runtime.optimization._receive
 
-    def failing_receive(trial: Any, arrivals: list[Any]) -> bool:
-        brought = real_receive(trial, arrivals)
+    def failing_receive(trial: Any) -> bool:
+        arrivals = runtime.optimization._next_arrivals()
+        brought = real_receive(trial)
         if any(arrival.final for arrival in arrivals):
             raise RuntimeError("the collection failed")
         return brought
@@ -834,7 +834,7 @@ def test_a_refill_delivery_failure_makes_no_irreversible_call(
         assert runtime.step() is StepStatus.ADVANCED
         step = runtime.optimization.step_index
         trial = runtime.optimization._begin(
-            step, runtime.optimization._memory.get(step), None, frozen=False
+            step, runtime.optimization._memory.get(step), None
         )
         counts = _count_calls(runtime)
         _prepare_failure(runtime, "_prepare_refill", failure)

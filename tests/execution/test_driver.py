@@ -2880,7 +2880,9 @@ def test_a_retry_adopts_the_earliest_matching_record() -> None:
             step=0,
             problem=runtime.optimization.problem,
         )
-        records = runtime.optimization._adoptable(plan, candidates, 0, set())
+        assert runtime.optimization._adoptable(plan, candidates, 0) == []
+        runtime.ledger.mark_left_behind(0)
+        records = runtime.optimization._adoptable(plan, candidates, 0)
         assert len(records) == 1
         assert records[0] is first.requests[0]
         assert second.requests[0] is not records[0]

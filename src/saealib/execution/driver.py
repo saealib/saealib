@@ -1131,11 +1131,12 @@ class _Optimization:
         self._observation = self._observation_for(
             step=0,
             gen=0,
-            fe=run.ledger.charged,
+            fe=run.ledger.attempt_charged(problem),
             decision_count=0,
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
+            attempt=True,
         )
 
     def step(self) -> StepStatus:
@@ -1302,7 +1303,7 @@ class _Optimization:
                 self._generation_start(step)
             return self._open_refill_trial(step)
         memory = self._memory.get(step)
-        limit = memory.limit if memory is not None else self._limit()
+        limit = self._limit()
         if limit == 0:
             self._stop_cause = "hard_max_fe"
             return self._finish("hard_max_fe")
@@ -1341,15 +1342,13 @@ class _Optimization:
 
     def _limit(self) -> int | None:
         """Return the rows the step may add, or ``None`` without a budget."""
-        return self._run.ledger.remaining_fe(self.problem)
+        return self._run.ledger.attempt_remaining_fe(self.problem)
 
     def _begin(
         self,
         step: int,
         memory: _StepMemory | None,
-        limit: int | None,
-        *,
-        frozen: bool = True,
+        limit: Any,
     ) -> _Trial:
         """Create the working state of one trial and take the queued rows into it.
 
@@ -1368,31 +1367,19 @@ class _Optimization:
         """
         created = memory is None
         if created:
-            memory = _StepMemory(
-                progress=Progress(
-                    step=step,
-                    fe=self._run.ledger.charged,
-                    decision_count=self.decision_count,
-                    gen=self.gen,
-                ),
-                limit=limit if frozen else _UNDECIDED,
-            )
+            memory = _StepMemory()
             self._memory[step] = memory
         rows = _queued_row_count(self._run) if memory.rows is None else memory.rows
         published = self.published
         trial = _Trial(
             step=step,
-            progress=(
-                memory.progress
-                if frozen
-                else Progress(
-                    step=step,
-                    fe=self._run.ledger.charged,
-                    decision_count=self.decision_count,
-                    gen=self.gen,
-                )
+            progress=Progress(
+                step=step,
+                fe=self._run.ledger.attempt_charged(self.problem),
+                decision_count=self.decision_count,
+                gen=self.gen,
             ),
-            limit=memory.limit,
+            limit=limit,
             memory=memory,
             population=_copy_collection(published.population),
             archive=_copy_collection(published.archive),
@@ -1400,6 +1387,7 @@ class _Optimization:
             streams=self._run.streams.snapshot(),
             allocator=self._run.allocator.next_value,
             consumed_serial=self._consumed_serial,
+            ticket_mark=self._run.ledger.ticket_mark,
             stop_cause=self._stop_cause,
             memory_created=created,
             arrivals=len(self._arrivals),
@@ -1420,8 +1408,8 @@ class _Optimization:
     def _propose(self, trial: _Trial) -> None:
         """Call the root for the trial's proposal and check it."""
         memory = trial.memory
-        if memory.limit is _UNDECIDED:
-            memory.limit = self._limit()
+        if trial.limit is _UNDECIDED:
+            trial.limit = self._limit()
         memory.proposed = True
         role = "initialize" if trial.step == 0 else "propose"
         method = getattr(self.root, role)
@@ -1429,8 +1417,8 @@ class _Optimization:
             trial.population,
             trial.archive,
             trial.pareto_archive,
-            progress=memory.progress,
-            limit=memory.limit,
+            progress=trial.progress,
+            limit=trial.limit,
         )
         if not isinstance(proposal, Proposal):
             raise ValidationError(
@@ -1547,15 +1535,13 @@ class _Optimization:
         )
         self._plans[key] = entry
         self._step_plans.setdefault(trial.step, []).append(key)
-        if not self._refilling(trial.step):
-            trial.rounds = self._replay_groups()
         return entry
 
     def _issue(self, trial: _Trial, entry: _Plan) -> None:
         """Issue the trial's plan, adopting records a retry already started."""
         plan = entry.plan
         candidates = entry.candidates
-        adopt = self._adoptable(plan, candidates, trial.step, trial.adopted)
+        adopt = self._adoptable(plan, candidates, trial.step)
         try:
             ticket = self._run.ledger.issue(
                 plan,
@@ -1577,9 +1563,8 @@ class _Optimization:
         plan: EvaluationPlan,
         candidates: Population,
         step: int,
-        adopted: set[int],
     ) -> list[_Request]:
-        """Return the earliest unpublished record of each request's identity."""
+        """Return the earliest left-behind record of each request's identity."""
         records: list[_Request] = []
         for identity in self._run.ledger.identities(
             plan,
@@ -1589,9 +1574,8 @@ class _Optimization:
             problem=self.problem,
         ):
             for record in self._run.ledger.lookup(identity):
-                if id(record) in adopted:
+                if not record.ticket.left_behind:
                     continue
-                adopted.add(id(record))
                 records.append(record)
                 break
         return records
@@ -1630,16 +1614,16 @@ class _Optimization:
             own = self._own_complete(trial, entry)
             if own:
                 self._fix_step_records(trial)
-                if not trial.rounds and self._step_records_complete(trial):
+                if not self._next_arrivals() and self._step_records_complete(trial):
                     status = self._deliver(trial, entry)
                     if status is not None:
                         return status
                     continue
-            if trial.rounds:
-                brought = self._receive(trial, trial.rounds.pop(0))
+            if self._next_arrivals():
+                brought = self._receive(trial)
             else:
                 try:
-                    arrivals = self._run.ledger.poll(wait=False)
+                    self._run.ledger.poll(wait=False)
                 except BaseException as exc:
                     if self._run.ledger.fatal:
                         raise
@@ -1648,7 +1632,7 @@ class _Optimization:
                         raise failure
                     continue
                 self._run._check_close()
-                brought = self._receive(trial, arrivals)
+                brought = self._receive(trial)
             self._continue_plan(trial, entry)
             if not own and self._partial_ready(trial, entry, brought):
                 status = self._deliver(trial, entry)
@@ -1708,14 +1692,28 @@ class _Optimization:
             raise exc
         return None
 
-    def _receive(self, trial: _Trial, arrivals: list[_Arrival]) -> bool:
-        """Incorporate one poll's arrivals; report whether any was new."""
+    def _next_arrivals(self) -> list[_Arrival]:
+        """Return this optimization's next unseen poll group in the ledger log."""
+        arrivals: list[_Arrival] = []
+        poll_index: int | None = None
+        for arrival in self._run.ledger.rewind():
+            if id(arrival) in self._seen:
+                continue
+            if self._arrival_plan(arrival) is None:
+                continue
+            if poll_index is None:
+                poll_index = arrival.poll_index
+            elif arrival.poll_index != poll_index:
+                break
+            arrivals.append(arrival)
+        return arrivals
+
+    def _receive(self, trial: _Trial) -> bool:
+        """Incorporate this optimization's next unseen arrival group."""
+        arrivals = self._next_arrivals()
         brought = False
         for arrival in arrivals:
             self._consumed_serial = max(self._consumed_serial, arrival.serial)
-            owner = self._arrival_plan(arrival)
-            if owner is None:
-                continue
             if self._incorporate(arrival):
                 brought = True
         self._refresh_plan_views()
@@ -1768,7 +1766,7 @@ class _Optimization:
 
     def _open_refill_trial(self, step: int) -> StepStatus:
         """Begin a trial of a refilling run and deliver, propose, and publish."""
-        trial = self._begin(step, self._memory.get(step), None, frozen=False)
+        trial = self._begin(step, self._memory.get(step), _UNDECIDED)
         return self._advance_refill(trial)
 
     def _advance_refill(self, trial: _Trial) -> StepStatus:
@@ -1823,9 +1821,7 @@ class _Optimization:
     def _refill_propose(self, trial: _Trial) -> StepStatus:
         """Propose the step's plan, issue it, and publish without waiting."""
         memory = trial.memory
-        if not memory.proposed and memory.limit is _UNDECIDED:
-            memory.limit = self._limit()
-        if not memory.proposed and memory.limit == 0:
+        if not memory.proposed and self._limit() == 0:
             self._stop_cause = "hard_max_fe"
             return self._close_or_wait(trial)
         self._propose(trial)
@@ -1859,43 +1855,25 @@ class _Optimization:
         return self._finish(cause)
 
     def _refill_round(self, trial: _Trial) -> tuple[bool, bool]:
-        """Incorporate the replayed polls and one new poll, delivering what is due."""
+        """Incorporate ready arrivals and one poll, delivering what is due."""
         brought = False
         delivered = False
-        for arrivals in self._replay_groups():
-            if self._incorporate_all(arrivals):
-                brought = True
-            self._refresh_plan_views()
-            delivered = self._deliver_due(trial) or delivered
         while True:
-            arrivals = self._poll_arrivals(trial)
-            if not self._incorporate_all(arrivals):
-                break
-            brought = True
-            self._refresh_plan_views()
+            if not self._next_arrivals():
+                self._poll_arrivals(trial)
+                if not self._next_arrivals():
+                    break
+            brought = self._receive(trial) or brought
             delivered = self._deliver_due(trial) or delivered
         delivered = self._deliver_due(trial) or delivered
         self._refresh_plan_views()
         return brought, delivered
 
-    def _replay_groups(self) -> list[list[_Arrival]]:
-        """Return the unpublished arrivals grouped by the poll that carried them."""
-        groups: list[list[_Arrival]] = []
-        index: int | None = None
-        for arrival in self._run.ledger.rewind():
-            if self._arrival_plan(arrival) is None:
-                continue
-            if index != arrival.poll_index:
-                groups.append([])
-                index = arrival.poll_index
-            groups[-1].append(arrival)
-        return groups
-
-    def _poll_arrivals(self, trial: _Trial) -> list[_Arrival]:
-        """Return one poll's arrivals, classifying what it raises."""
+    def _poll_arrivals(self, trial: _Trial) -> None:
+        """Poll the ledger once, classifying what it raises."""
         while True:
             try:
-                arrived = self._run.ledger.poll(wait=False)
+                self._run.ledger.poll(wait=False)
             except BaseException as exc:
                 if self._run.ledger.fatal or self._run._close_requested:
                     raise
@@ -1904,7 +1882,7 @@ class _Optimization:
                     raise failure
                 continue
             self._run._check_close()
-            return arrived
+            return
 
     def _refill_poll_failure(
         self, trial: _Trial, exc: BaseException
@@ -2057,13 +2035,6 @@ class _Optimization:
             if arrival.final and arrival.record is not None
         }
         return all(int(record.request_id) in finals for record in entry.records)
-
-    def _incorporate_all(self, arrivals: list[_Arrival]) -> bool:
-        """Append every arrival to the incorporated sequence."""
-        recorded = False
-        for arrival in arrivals:
-            recorded = self._incorporate(arrival) or recorded
-        return recorded
 
     def _note_continuation(self, arrival: _Arrival) -> None:
         """Keep the terminal state of a failed continuation outside rollback."""
@@ -2236,7 +2207,7 @@ class _Optimization:
         if continuation is None:
             return
         plan = EvaluationPlan(requests=(continuation.request,))
-        adopt = self._adoptable(plan, entry.candidates, trial.step, trial.adopted)
+        adopt = self._adoptable(plan, entry.candidates, trial.step)
         high = self._run.ledger.issue(
             plan,
             entry.candidates,
@@ -2427,9 +2398,9 @@ class _Optimization:
         """Incorporate the arrivals the ledger holds but has not returned yet."""
         taken: list[_Arrival] = []
         while self._run.ledger.pending_arrivals():
-            arrivals = self._run.ledger.deliver_pending()
-            taken.extend(arrivals)
-            self._receive(trial, arrivals)
+            taken.extend(self._run.ledger.deliver_pending())
+        while self._next_arrivals():
+            self._receive(trial)
         return taken
 
     def _publish(
@@ -2496,7 +2467,7 @@ class _Optimization:
         observation = self._observation_for(
             step=trial.step,
             gen=gen,
-            fe=self._run.ledger.charged,
+            fe=self._run.ledger.charged_for(self.problem),
             decision_count=decisions,
             population=trial.population,
             archive=trial.archive,
@@ -2551,7 +2522,7 @@ class _Optimization:
         observation = self._observation_for(
             step=step,
             gen=gen,
-            fe=self._run.ledger.charged,
+            fe=self._run.ledger.charged_for(self.problem),
             decision_count=decisions,
             population=trial.population,
             archive=trial.archive,
@@ -2746,11 +2717,12 @@ class _Optimization:
         observation = self._observation_for(
             step=trial.step,
             gen=self.gen,
-            fe=self._run.ledger.charged,
+            fe=self._run.ledger.attempt_charged(self.problem),
             decision_count=self.decision_count,
             population=_copy_collection(trial.population),
             archive=_copy_collection(trial.archive),
             pareto_archive=_copy_collection(trial.pareto_archive),
+            attempt=True,
         )
         self._dispatch_request_events(requests, observation)
 
@@ -2855,6 +2827,7 @@ class _Optimization:
     def _rollback(self, trial: _Trial) -> BaseException | None:
         """Undo what the trial changed and return the first restore failure."""
         failures: list[BaseException] = []
+        self._run.ledger.mark_left_behind(trial.ticket_mark)
         journal = trial.journal
         self._run.hooks.journal = None
         self._journal = None
@@ -2936,14 +2909,21 @@ class _Optimization:
         population: Any,
         archive: Any,
         pareto_archive: Any,
+        attempt: bool = False,
     ) -> OptimizationState:
         """Build one observation from the run's facts and given collections."""
         direction, n_obj = self._facts
+        ledger = self._run.ledger
+        remaining_fe = (
+            ledger.attempt_remaining_fe(self.problem)
+            if attempt
+            else ledger.remaining_fe(self.problem)
+        )
         return OptimizationState(
             step=step,
             gen=gen,
             fe=fe,
-            remaining_fe=self._run.ledger.remaining_fe(self.problem),
+            remaining_fe=remaining_fe,
             decision_count=decision_count,
             population=population,
             archive=archive,
@@ -2985,8 +2965,6 @@ class _PublishedCollections:
 class _StepMemory:
     """What a step keeps across the attempts of its trial."""
 
-    progress: Progress
-    limit: Any
     chunks: Any = _UNDECIDED
     proposed: bool = False
     rows: int | None = None
@@ -3079,6 +3057,7 @@ class _Trial:
     streams: Any
     allocator: int
     consumed_serial: int
+    ticket_mark: int
     stop_cause: str | None = None
     memory_created: bool = False
     journal: Any = None
@@ -3087,8 +3066,6 @@ class _Trial:
     populations: dict[int, Population] = field(default_factory=dict)
     finished: set[int] = field(default_factory=set)
     plan_key: int | None = None
-    adopted: set[int] = field(default_factory=set)
-    rounds: list[list[_Arrival]] = field(default_factory=list)
     evaluated: set[int] = field(default_factory=set)
     arrived: set[int] = field(default_factory=set)
     records_fixed: bool = False

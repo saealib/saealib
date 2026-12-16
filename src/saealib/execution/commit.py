@@ -462,7 +462,7 @@ class _CommitPoint:
         self.current: list[Any] | None = None
         self.controller_source: str | None = None
         self.observation = self.optimization.observation
-        self.charged_before = self.runtime.ledger.charged
+        self.charged_before = self.runtime.ledger.charged_for(self.optimization.problem)
         self.values: dict[str, Any] = {}
         self.tickets: list[Any] = []
         self.outgoing: dict[tuple[Any, ...], Any] = {}
@@ -1376,13 +1376,15 @@ class _CommitPoint:
         runtime.configuration_version += int(version)
         self.optimization.completion = self.completion
         self.optimization.refill = self.refilling
-        charged = runtime.ledger.charged > self.charged_before
+        charged = (
+            runtime.ledger.charged_for(self.optimization.problem) > self.charged_before
+        )
         if version or self.collections or self.facts_changed or charged:
             self.optimization._observation = self.optimization._observation_for(
                 step=self.optimization.observation.step,
                 gen=self.optimization.observation.gen,
                 fe=(
-                    runtime.ledger.charged
+                    runtime.ledger.charged_for(self.optimization.problem)
                     if charged
                     else self.optimization.observation.fe
                 ),
@@ -1540,7 +1542,7 @@ class _CommitPoint:
                         extra.cause if isinstance(extra, _RejectionError) else extra
                     )
 
-        charged = ledger.charged > self.charged_before
+        charged = ledger.charged_for(self.optimization.problem) > self.charged_before
         copies = bool(self.values)
         try:
             if not ledger.fatal:
@@ -1607,7 +1609,7 @@ class _CommitPoint:
         self.optimization._observation = self.optimization._observation_for(
             step=self.optimization.observation.step,
             gen=self.optimization.observation.gen,
-            fe=runtime.ledger.charged,
+            fe=runtime.ledger.charged_for(self.optimization.problem),
             decision_count=self.optimization.observation.decision_count,
             population=published.population,
             archive=published.archive,

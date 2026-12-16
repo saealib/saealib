@@ -104,12 +104,13 @@ def _driven_plain(strategy: Any, problem: Any, algorithm: Any) -> Any:
 
 
 def _driven_generation(strategy: Any, problem: Any, algorithm: Any) -> Any:
-    return strategy._for_driver(problem=problem, algorithm=algorithm)
+    del problem
+    return strategy._for_driver(algorithm=algorithm)
 
 
 def _driven_surrogate(strategy: Any, problem: Any, algorithm: Any) -> Any:
+    del problem
     return strategy._for_driver(
-        problem=problem,
         algorithm=algorithm,
         surrogate_manager=LocalSurrogateManager(
             RBFSurrogate(GaussianKernel())

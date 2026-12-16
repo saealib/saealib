@@ -150,7 +150,7 @@ def _make_ga() -> GA:
 
 
 def _algorithm(problem: Problem) -> _GAComponent:
-    return _make_ga()._for_driver(problem=problem)
+    return _make_ga()._for_driver()
 
 
 def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
@@ -158,11 +158,19 @@ def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
     return _direct_component(n_offspring=n_offspring, algorithm=_algorithm(problem))
 
 
+def _assert_problem_refused(problem: Problem, exception: type, match: str) -> None:
+    evaluator = ScriptedEvaluator()
+    strategy = _direct_component(n_offspring=3, algorithm=_make_ga()._for_driver())
+    root = Optimizer(strategy, RandomInitializer(8, 5), max_gen(2))
+    with pytest.raises(exception, match=match):
+        _Runtime(root, problem, evaluator, seed=5)
+    assert evaluator.submitted == []
+
+
 def _recreate(component: _GAComponent, cls: type, **options: Any) -> Any:
     """Build another algorithm component of ``cls`` with the settings given."""
     return cls(
         **options,
-        bounds=component.bounds,
         crossover=component.crossover,
         mutation=component.mutation,
         parent_selection=component.parent_selection,
@@ -788,9 +796,7 @@ def _driven_strategy(
     **options: Any,
 ) -> Any:
     if algorithm is None:
-        algorithm = _ga_for(crossover=crossover, mutation=mutation)._for_driver(
-            problem=problem
-        )
+        algorithm = _ga_for(crossover=crossover, mutation=mutation)._for_driver()
     return _direct_component(n_offspring=n_offspring, algorithm=algorithm, **options)
 
 
@@ -1512,8 +1518,7 @@ def test_a_missing_algorithm_is_refused_at_assembly() -> None:
 
 
 def test_a_space_without_the_services_the_algorithm_needs_is_refused() -> None:
-    with pytest.raises(ValidationError, match="BoundsService"):
-        _make_ga()._for_driver(problem=_permutation_problem())
+    _assert_problem_refused(_permutation_problem(), ConfigurationError, "BoundsService")
 
 
 def _space_with(bounds: Any, dense: Any = None) -> VectorSpace:
@@ -1535,7 +1540,7 @@ class ShortBounds:
         return np.zeros(1), np.ones(1)
 
 
-def test_bounds_without_a_dense_view_are_refused_at_preparation() -> None:
+def test_bounds_without_a_dense_view_are_refused_before_initial_evaluation() -> None:
     space = VectorSpace(dim=2, lb=LOWER, ub=UPPER)
     problem = Problem(
         func=_sphere,
@@ -1544,11 +1549,10 @@ def test_bounds_without_a_dense_view_are_refused_at_preparation() -> None:
         direction=np.array([-1.0]),
         space=_space_with(space.services.get("BoundsService")),
     )
-    with pytest.raises(ValidationError, match="DenseNumericView"):
-        _make_ga()._for_driver(problem=problem)
+    _assert_problem_refused(problem, ConfigurationError, "DenseNumericView")
 
 
-def test_a_dense_view_without_the_view_method_is_refused_at_preparation() -> None:
+def test_a_dense_view_without_the_view_method_is_refused() -> None:
     space = VectorSpace(dim=2, lb=LOWER, ub=UPPER)
     problem = Problem(
         func=_sphere,
@@ -1557,11 +1561,10 @@ def test_a_dense_view_without_the_view_method_is_refused_at_preparation() -> Non
         direction=np.array([-1.0]),
         space=_space_with(space.services.get("BoundsService"), object()),
     )
-    with pytest.raises(ConfigurationError, match="get_view"):
-        _make_ga()._for_driver(problem=problem)
+    _assert_problem_refused(problem, ConfigurationError, "get_view")
 
 
-def test_bounds_of_another_width_are_refused_at_preparation() -> None:
+def test_bounds_of_another_width_are_refused_before_initial_evaluation() -> None:
     space = VectorSpace(dim=2, lb=LOWER, ub=UPPER)
     problem = Problem(
         func=_sphere,
@@ -1570,8 +1573,7 @@ def test_bounds_of_another_width_are_refused_at_preparation() -> None:
         direction=np.array([-1.0]),
         space=_space_with(ShortBounds(), space.services.get("DenseNumericView")),
     )
-    with pytest.raises(ConfigurationError, match="one lower bound"):
-        _make_ga()._for_driver(problem=problem)
+    _assert_problem_refused(problem, ConfigurationError, "one lower bound")
 
 
 def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> None:
@@ -1584,9 +1586,7 @@ def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> N
         survivor_selection=TruncationSelection(),
         integer_crossover=crossover,
     )
-    strategy = _direct_component(
-        n_offspring=3, algorithm=ga._for_driver(problem=problem)
-    )
+    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
     with pytest.raises(ConfigurationError) as refused:
         _Runtime(
             Optimizer(strategy, RandomInitializer(8, 5)),
@@ -1920,7 +1920,7 @@ def _drawing_component(problem: Problem) -> _GAComponent:
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=SequentialSelection(),
         survivor_selection=AlwaysDrawingTruncation(),
-    )._for_driver(problem=problem)
+    )._for_driver()
 
 
 def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
@@ -2393,9 +2393,7 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
         survivor_selection=TruncationSelection(),
         duplicate_elimination=DuplicateElimination(max_retries=1),
     )
-    strategy = _direct_component(
-        n_offspring=3, algorithm=ga._for_driver(problem=problem)
-    )
+    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
     evaluator = Recorder()
     runtime = _driven_runtime(
         problem,
@@ -2437,9 +2435,7 @@ def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    strategy = _direct_component(
-        n_offspring=3, algorithm=ga._for_driver(problem=problem)
-    )
+    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2631,9 +2627,7 @@ def test_a_mixed_variable_run_varies_typed_bounds_and_repairs(mode: str) -> None
         categorical_mutation=categorical_mutation,
         variation_execution=mode,
     )
-    strategy = _direct_component(
-        n_offspring=3, algorithm=ga._for_driver(problem=problem)
-    )
+    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
     evaluator = Recorder()
     runtime = _driven_runtime(
         problem, evaluator, strategy, initializer=FixedRows(_mixed_rows())
@@ -2725,7 +2719,7 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
     )
     strategy = _direct_component(
         n_offspring=3,
-        algorithm=ga._for_driver(problem=problem),
+        algorithm=ga._for_driver(),
         feedback_builder=builder,
     )
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)

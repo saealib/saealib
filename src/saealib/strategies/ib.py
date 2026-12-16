@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib.acquisition.base import CompositeAcquisition
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import ContractPath, Diagnostic
@@ -125,7 +123,6 @@ class IndividualBasedStrategy(TemplateStrategy):
     def _for_driver(
         self,
         *,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any,
         acquisition: Any,
@@ -137,7 +134,6 @@ class IndividualBasedStrategy(TemplateStrategy):
         _require_own_for_driver(self)
         return _IndividualBasedStrategyComponent(
             evaluation_ratio=self.evaluation_ratio,
-            problem=problem,
             algorithm=algorithm,
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,
@@ -176,62 +172,49 @@ _OWNER = "a driven IndividualBasedStrategy"
 def _require_feature_encoder(encoder: Any, owner: str) -> None:
     """Refuse a feature encoder that offers no callable ``encode`` method."""
     if not callable(getattr(encoder, "encode", None)):
-        raise ConfigurationError(f"{owner} must provide a callable encode() method")
+        raise ConfigurationError(
+            f"{owner} must provide a callable encode() method",
+            code="component_protocol_mismatch",
+        )
 
 
-def _prepare_feature_encoder(
-    problem: Problem, feature_encoder: Any
-) -> tuple[Any, str | None, str | None, tuple[Diagnostic, ...]]:
-    """Return the strategy's feature encoder with provenance and diagnostics."""
+def _select_feature_encoder(space: Any, feature_encoder: Any) -> tuple[Any, str | None]:
+    """Return the feature encoder and the framework-default reason, if any."""
     if feature_encoder is not None:
         _require_feature_encoder(feature_encoder, "the strategy feature_encoder")
-        return feature_encoder, None, None, ()
-    space = problem.space
+        return feature_encoder, None
     service = space.services.get("FeatureEncoder")
     if service is not None:
         _require_feature_encoder(service, "the SearchSpace FeatureEncoder")
-        return service, None, None, ()
+        return service, None
     default = _feature_encoder_default(space)
     if default is None:
         raise ConfigurationError(
             f"no FeatureEncoder is configured for {type(space).__name__} and "
             "the space has no framework default; provide a FeatureEncoder on "
-            "the strategy or the search space"
+            "the strategy or the search space",
+            code="unresolved_service",
         )
     encoder, reason = default
-    source = "framework default"
-    diagnostic = _feature_encoder_default_diagnostic(
-        space,
-        encoder,
-        source=source,
-        reason=reason,
-        path=ContractPath(components=("strategy", "feature_encoder")),
+    return encoder, reason
+
+
+def _feature_encoder_diagnostics(
+    problem: Problem, feature_encoder: Any
+) -> tuple[Diagnostic, ...]:
+    """Return the default-encoder diagnostic for ``problem``."""
+    encoder, reason = _select_feature_encoder(problem.space, feature_encoder)
+    if reason is None:
+        return ()
+    return (
+        _feature_encoder_default_diagnostic(
+            problem.space,
+            encoder,
+            source="framework default",
+            reason=reason,
+            path=ContractPath(components=("feature_encoder",)),
+        ),
     )
-    return encoder, source, reason, (diagnostic,)
-
-
-def _with_problem_direction(acquisition: Any, problem: Problem) -> Any:
-    """Return ``acquisition`` with the problem direction filled, on a copy."""
-    if isinstance(acquisition, CompositeAcquisition):
-        children = {
-            name: _with_problem_direction(child, problem)
-            for name, child in acquisition.acquisitions.items()
-        }
-        if all(
-            children[name] is child for name, child in acquisition.acquisitions.items()
-        ):
-            return acquisition
-        copied = copy.copy(acquisition)
-        copied.acquisitions = children
-        return copied
-    if (
-        getattr(acquisition, "direction_sensitive", True)
-        and getattr(acquisition, "direction", None) is None
-    ):
-        copied = copy.copy(acquisition)
-        copied.direction = problem.direction
-        return copied
-    return acquisition
 
 
 def _apply_completed_results(
@@ -298,7 +281,6 @@ class _ScoredStrategyComponent(OptimizationStrategy):
     def __init__(
         self,
         *,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any,
         acquisition: Any,
@@ -311,21 +293,21 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         self.surrogate_manager: Any = _require_role(
             surrogate_manager, "surrogate_manager", owner=owner
         )
-        self.acquisition: Any = _with_problem_direction(
-            _require_role(acquisition, "acquisition", owner=owner), problem
-        )
+        self.acquisition: Any = _require_role(acquisition, "acquisition", owner=owner)
         self.evaluation_planner: Any = _require_role(
             evaluation_planner, "evaluation_planner", owner=owner
         )
         self.feedback_builder: Any = _require_role(
             feedback_builder, "feedback", owner=owner
         )
-        (
-            self.feature_encoder,
-            self.feature_encoder_source,
-            self.feature_encoder_reason,
-            self.preparation_diagnostics,
-        ) = _prepare_feature_encoder(problem, feature_encoder)
+        self.feature_encoder = feature_encoder
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Return the feature-encoder diagnostics for ``problem``."""
+        del population_size
+        return _feature_encoder_diagnostics(problem, self.feature_encoder)
 
     def _candidate_count(self, population: Any) -> int:
         raise NotImplementedError
@@ -350,6 +332,9 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)
         target = self._candidate_count(population)
+        feature_encoder, _ = _select_feature_encoder(
+            self.problem.space, self.feature_encoder
+        )
         candidates = self.algorithm.ask(
             population, archive, n_offspring=target, comparator=comparator
         )
@@ -364,7 +349,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
                 f"{len(candidates)} for {len(population)} rows"
             )
         candidates_x = _encode_features(
-            self.problem.space, candidates.genomes, self.feature_encoder
+            self.problem.space, candidates.genomes, feature_encoder
         )
         prediction = self.surrogate_manager.predict(
             candidates_x,
@@ -372,7 +357,7 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             refit=True,
             population=population,
             comparator=comparator,
-            feature_encoder=self.feature_encoder,
+            feature_encoder=feature_encoder,
             progress=progress,
         )
         acquisition_result = self.acquisition.evaluate(
@@ -417,7 +402,6 @@ class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
         self,
         *,
         evaluation_ratio: float,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any,
         acquisition: Any,
@@ -452,7 +436,6 @@ class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
                 )
             )
         super().__init__(
-            problem=problem,
             algorithm=algorithm,
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,

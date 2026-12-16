@@ -43,7 +43,7 @@ class MeanPrediction(PointwiseAcquisition):
         Per-objective optimization directions (+1 = maximize, -1 = minimize).
         Used for direction-only scalarization when magnitude does not matter.
         Takes precedence over weights when both are provided. When unset,
-        it is auto-injected from ``problem.direction`` at run start.
+        it is the direction of the problem being solved.
     """
 
     def __init__(
@@ -164,8 +164,8 @@ class CORSDistance(PointwiseAcquisition):
         predicted means. shape: (n_obj,). See :class:`MeanPrediction`.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 =
-        minimize). See :class:`MeanPrediction`. When unset, it is
-        auto-injected from ``problem.direction`` at run start.
+        minimize). See :class:`MeanPrediction`. When unset, it is the
+        direction of the problem being solved.
 
     References
     ----------

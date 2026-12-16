@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from saealib.component.base import Component
+from saealib.component.bindings import _APPLYING, _binding_of
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -89,6 +90,26 @@ class AcquisitionResult:
     artifacts: dict[str, Any] = field(default_factory=dict)
 
 
+class _Direction:
+    """Store an explicit direction and resolve an unset one from the bound problem."""
+
+    def __get__(self, obj: Any, owner: type | None = None) -> Any:
+        if obj is None:
+            return self
+        value = vars(obj).get("direction")
+        frame = _APPLYING.get()
+        if frame is not None and frame.suppresses(obj):
+            return value
+        if value is not None:
+            return value
+        if _binding_of(obj) is None:
+            return None
+        return getattr(obj.problem, "direction", None)
+
+    def __set__(self, obj: Any, value: Any) -> None:
+        vars(obj)["direction"] = value
+
+
 class AcquisitionFunction(Component):
     """
     Abstract base class for acquisition functions (infill criteria).
@@ -106,6 +127,8 @@ class AcquisitionFunction(Component):
     # Optimizer._inject_acquisition_directions() only auto-injects
     # problem.direction into acquisition functions that opt in via this flag.
     direction_sensitive: bool = True
+
+    direction: Any = _Direction()
 
     def contract(self) -> ComponentContract:
         """Return the acquisition contract."""

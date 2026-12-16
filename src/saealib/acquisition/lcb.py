@@ -59,8 +59,8 @@ class LowerConfidenceBound(PointwiseAcquisition):
         Per-objective optimization direction (+1 = maximize, -1 = minimize).
         shape: (n_obj,). The predicted mean is converted to minimize-space
         via ``direction_to_minimize_sign`` before the (minimize-only) LCB
-        formula above runs. ``None`` (default) means already-minimize; when
-        unset, it is auto-injected from ``problem.direction`` at run start.
+        formula above runs. ``None`` (default) uses the direction of the
+        problem being solved.
 
     References
     ----------

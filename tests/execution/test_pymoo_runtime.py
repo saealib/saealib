@@ -150,9 +150,7 @@ def _pymoo(
     allow_partial_tell: bool = False,
 ) -> _PymooComponent:
     engine = PymooGA(pop_size=4) if engine is None else engine
-    return PymooAlgorithm(engine, allow_partial_tell=allow_partial_tell)._for_driver(
-        problem=problem
-    )
+    return PymooAlgorithm(engine, allow_partial_tell=allow_partial_tell)._for_driver()
 
 
 def _ps(
@@ -165,7 +163,6 @@ def _ps(
     feedback_builder: Any = None,
 ) -> Any:
     return PreSelectionStrategy(n_candidates, n_select)._for_driver(
-        problem=problem,
         algorithm=algorithm,
         surrogate_manager=_manager() if manager is None else manager,
         acquisition=MeanPrediction(),
@@ -318,12 +315,12 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     problem = _problem()
     engine = PymooGA(pop_size=4)
     public = PymooAlgorithm(engine, allow_partial_tell=True)
-    component = public._for_driver(problem=problem)
+    component = public._for_driver()
     assert isinstance(component, _PymooComponent)
     assert component.pymoo_algorithm is engine
     assert component._working_engine is None
     assert component.allow_partial_tell is True
-    assert component.bounds is problem.space.services.require("BoundsService")
+    assert not hasattr(component, "bounds")
     assert {role.name for role in roles_of(type(component))} == {
         "algorithm",
         "column_declaration",
@@ -341,9 +338,24 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
         pass
 
     with pytest.raises(ConfigurationError, match="_for_driver"):
-        Derived(PymooGA(pop_size=4))._for_driver(problem=problem)
-    with pytest.raises(ValidationError, match="BoundsService"):
-        PymooAlgorithm(PymooGA(pop_size=4))._for_driver(problem=_permutation_problem())
+        Derived(PymooGA(pop_size=4))._for_driver()
+    evaluator = ScriptedEvaluator()
+    with (
+        pytest.raises(ConfigurationError, match="BoundsService"),
+        _runtime(
+            _permutation_problem(),
+            _direct_component(
+                n_offspring=4,
+                algorithm=PymooAlgorithm(PymooGA(pop_size=4))._for_driver(),
+            ),
+            evaluator,
+            initializer=DrivenRandom(4, 4),
+            termination=max_gen(2),
+            seed=5,
+        ),
+    ):
+        pass
+    assert evaluator.submitted == []
 
 
 def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
@@ -969,7 +981,7 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         mutation=mutation,
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
-    )._for_driver(problem=problem)
+    )._for_driver()
     strategy = _direct_component(n_offspring=4, algorithm=algorithm)
     with _runtime(
         problem,
@@ -1050,11 +1062,10 @@ def _drive_pymoo_tell_in_later_trial(
     failing: bool,
 ) -> tuple[tuple[int, int, int, int], dict[str, np.ndarray]]:
     problem = _problem()
-    public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))._for_driver(problem=problem)
+    public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))._for_driver()
     component = _RefillablePymooComponent(
         pymoo_algorithm=public.pymoo_algorithm,
         allow_partial_tell=public.allow_partial_tell,
-        bounds=public.bounds,
     )
     _FAIL_TELL["remaining"] = 0
     try:

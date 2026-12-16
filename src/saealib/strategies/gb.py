@@ -18,6 +18,7 @@ import numpy as np
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.core.contracts.observation import SURROGATE
+from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import OptimizationStrategy, Proposal
 from saealib.pipeline import ComponentRef, Pipeline, PipelineEntry, Repeat
@@ -52,9 +53,8 @@ from saealib.strategies.direct import (
 )
 from saealib.strategies.ib import (
     _apply_completed_results,
-    _prepare_feature_encoder,
-    _require_feature_encoder,
-    _with_problem_direction,
+    _feature_encoder_diagnostics,
+    _select_feature_encoder,
 )
 from saealib.surrogate.training_set import _require_own_for_driver
 
@@ -131,7 +131,6 @@ class GenerationBasedStrategy(TemplateStrategy):
     def _for_driver(
         self,
         *,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any = None,
         acquisition: Any = None,
@@ -143,7 +142,6 @@ class GenerationBasedStrategy(TemplateStrategy):
         _require_own_for_driver(self)
         return _GenerationBasedStrategyComponent(
             gen_ctrl=self.gen_ctrl,
-            problem=problem,
             algorithm=algorithm,
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,
@@ -252,7 +250,6 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         self,
         *,
         gen_ctrl: int,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any = None,
         acquisition: Any = None,
@@ -271,9 +268,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         self.acquisition: Any = (
             None
             if acquisition is None
-            else _with_problem_direction(
-                _require_role(acquisition, "acquisition", owner=_OWNER), problem
-            )
+            else _require_role(acquisition, "acquisition", owner=_OWNER)
         )
         provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
@@ -308,24 +303,18 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         self.feedback_builder: Any = feedback_builder
         if provenance:
             self._default_component_provenance = tuple(provenance)
-        if self.surrogate_manager is not None:
-            (
-                self.feature_encoder,
-                self.feature_encoder_source,
-                self.feature_encoder_reason,
-                self.preparation_diagnostics,
-            ) = _prepare_feature_encoder(problem, feature_encoder)
-        else:
-            if feature_encoder is not None:
-                _require_feature_encoder(
-                    feature_encoder, "the strategy feature_encoder"
-                )
-            self.feature_encoder = feature_encoder
-            self.feature_encoder_source = None
-            self.feature_encoder_reason = None
-            self.preparation_diagnostics = ()
+        self.feature_encoder = feature_encoder
         if self.gen_ctrl > 0:
             self._require_surrogate_ready()
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Return the feature-encoder diagnostics for ``problem``."""
+        del population_size
+        if self.surrogate_manager is None and self.feature_encoder is None:
+            return ()
+        return _feature_encoder_diagnostics(problem, self.feature_encoder)
 
     def _require_surrogate_ready(self) -> None:
         if self.surrogate_manager is None:
@@ -369,11 +358,14 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
 
         if self.gen_ctrl > 0:
             self._require_surrogate_ready()
+            feature_encoder, _ = _select_feature_encoder(
+                self.problem.space, self.feature_encoder
+            )
             self.surrogate_manager.fit(
                 archive,
                 population=population,
                 comparator=comparator,
-                feature_encoder=self.feature_encoder,
+                feature_encoder=feature_encoder,
                 progress=progress,
             )
             inner_builder = PredictedFeedback()
@@ -394,7 +386,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                         f"carries {len(inner_candidates)} for {len(population)} rows"
                     )
                 inner_x = _encode_features(
-                    self.problem.space, inner_candidates.genomes, self.feature_encoder
+                    self.problem.space, inner_candidates.genomes, feature_encoder
                 )
                 inner_pred = self.surrogate_manager.predict(
                     inner_x,
@@ -402,7 +394,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
                     refit=False,
                     population=population,
                     comparator=comparator,
-                    feature_encoder=self.feature_encoder,
+                    feature_encoder=feature_encoder,
                     progress=inner_progress,
                 )
                 self.acquisition.evaluate(

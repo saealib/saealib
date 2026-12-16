@@ -274,7 +274,7 @@ def _driven_archive(kind: str, problem: Problem) -> Any:
             _ObjectMutation(),
             SequentialSelection(),
             TruncationSelection(),
-        )._for_driver(problem=problem)
+        )._for_driver()
         strategy = _direct_component(n_offspring=2, algorithm=algorithm)
         root = DrivenOptimizer(strategy, GenomeInitializer(4, 2, seed=5), max_gen(0))
     else:
@@ -499,7 +499,7 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
         _ObjectMutation(),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver(problem=driven_problem)
+    )._for_driver()
     driven_strategy = _direct_component(n_offspring=2, algorithm=driven_algorithm)
     runtime = _Runtime(
         DrivenOptimizer(driven_strategy, GenomeInitializer(8, 8, seed=5), max_gen(1)),

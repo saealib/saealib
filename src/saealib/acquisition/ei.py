@@ -42,8 +42,8 @@ class ExpectedImprovement(PointwiseAcquisition):
         shape: (n_obj,). ``archive.f``, a user-supplied ``reference``, and
         the predicted mean are converted to minimize-space via
         ``direction_to_minimize_sign`` before the (minimize-only) EI formula
-        above runs. ``None`` (default) means already-minimize; when unset,
-        it is auto-injected from ``problem.direction`` at run start.
+        above runs. ``None`` (default) uses the direction of the problem
+        being solved.
 
     References
     ----------

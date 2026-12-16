@@ -25,9 +25,6 @@ from saealib.execution.preparation.components import (
     _problem_component_checks,
 )
 from saealib.execution.preparation.delivery import _delivery_checks
-from saealib.execution.preparation.feature_encoder import (
-    _collect_component_diagnostics,
-)
 from saealib.execution.preparation.provenance import (
     _check_default_component_provenance,
 )
@@ -50,7 +47,6 @@ _CHECKS: tuple[_Check, ...] = (
 )
 
 _PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
-    _collect_component_diagnostics,
     _problem_component_checks,
     _check_representation,
     _replacement_checks,

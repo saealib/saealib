@@ -449,13 +449,12 @@ class PymooAlgorithm(AskTellAlgorithm):
             self._eq_idx,
         )
 
-    def _for_driver(self, *, problem: Problem) -> _PymooComponent:
-        """Return this adapter as a driven-run component for ``problem``."""
+    def _for_driver(self) -> _PymooComponent:
+        """Return this adapter as a driven-run component."""
         _require_own_for_driver(self)
         return _PymooComponent(
             pymoo_algorithm=self.pymoo_algorithm,
             allow_partial_tell=self.allow_partial_tell,
-            bounds=_driver_bounds(problem),
         )
 
 
@@ -769,12 +768,10 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
         *,
         pymoo_algorithm: Any,
         allow_partial_tell: bool,
-        bounds: BoundsService,
     ) -> None:
         self.pymoo_algorithm = pymoo_algorithm
         self.allow_partial_tell = bool(allow_partial_tell)
         self._requires_complete_batch = not self.allow_partial_tell
-        self.bounds = bounds
         self._working_engine: Any = None
         self._initialized = False
         self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)
@@ -789,7 +786,8 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
     def _replacement_diagnostics(
         self, problem: Problem, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Check the template can be copied and its size matches before entry."""
+        """Check the problem, the template copy, and the size before entry."""
+        _driver_bounds(problem)
         if _deepcopy_or_none(self.pymoo_algorithm) is None:
             return (
                 _pristine_copy_diagnostic(
@@ -843,7 +841,7 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
                 engine,
                 population,
                 problem,
-                self.bounds.bounds,
+                _driver_bounds(problem).bounds,
                 self.rng,
             )
             self._initialized = True

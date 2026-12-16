@@ -66,7 +66,6 @@ LOWER = [-5.0, -5.0]
 UPPER = [5.0, 5.0]
 
 _GA_FIELDS = (
-    "bounds",
     "crossover",
     "mutation",
     "parent_selection",
@@ -126,7 +125,7 @@ def _recording_ga(
     problem: Problem, *, fail_ask_at: Any = (), fail_tell_at: Any = ()
 ) -> _RecordingGA:
     """Return a recording driven algorithm of the standard settings."""
-    settings = _ga()._for_driver(problem=problem)
+    settings = _ga()._for_driver()
     return _RecordingGA(
         **{name: getattr(settings, name) for name in _GA_FIELDS},
         fail_ask_at=fail_ask_at,
@@ -198,9 +197,8 @@ class _CountingSwarm(_PSOComponent):
 
 
 def _swarm(problem: Problem) -> _CountingSwarm:
-    component = PSO()._for_driver(problem=problem)
+    component = PSO()._for_driver()
     return _CountingSwarm(
-        bounds=component.bounds,
         w=component.w,
         c1=component.c1,
         c2=component.c2,
@@ -211,7 +209,7 @@ def _swarm(problem: Problem) -> _CountingSwarm:
 def _genome_component(problem: Problem) -> _GenomeGAComponent:
     return GenomeGA(
         OrderCrossover(), SwapMutation(), SequentialSelection(), TruncationSelection()
-    )._for_driver(problem=problem)
+    )._for_driver()
 
 
 class _MeanCrossover(Crossover):
@@ -624,7 +622,7 @@ def test_a_driven_steady_state_reaches_the_state_the_template_strategy_reaches(
         SteadyStateStrategy()._for_driver(
             algorithm=_ga(
                 crossover=_MeanCrossover(), mutation=_ShiftMutation()
-            )._for_driver(problem=problem)
+            )._for_driver()
         ),
         termination=max_gen(4),
         max_pending=max_pending,
@@ -749,20 +747,16 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
 
 
 def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
-    problem = _sphere_problem()
     with pytest.raises(ConfigurationError, match="updates every row"):
-        SteadyStateStrategy()._for_driver(algorithm=PSO()._for_driver(problem=problem))
+        SteadyStateStrategy()._for_driver(algorithm=PSO()._for_driver())
     with pytest.raises(ConfigurationError, match="updates every row"):
         _direct_component(
             n_offspring=1,
-            algorithm=PSO()._for_driver(problem=_sphere_problem()),
+            algorithm=PSO()._for_driver(),
             supports_async_refill=True,
         )
     whole = _WholePopulationGA(
-        **{
-            name: getattr(_ga()._for_driver(problem=_sphere_problem()), name)
-            for name in _GA_FIELDS
-        }
+        **{name: getattr(_ga()._for_driver(), name) for name in _GA_FIELDS}
     )
     with pytest.raises(ConfigurationError, match="updates every row"):
         _direct_component(n_offspring=1, algorithm=whole, supports_async_refill=True)
@@ -780,9 +774,7 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
     runtime = _runtime(
         _sphere_problem(),
         SerialEvaluator(),
-        DirectStrategy(1)._for_driver(
-            algorithm=PSO()._for_driver(problem=_sphere_problem())
-        ),
+        DirectStrategy(1)._for_driver(algorithm=PSO()._for_driver()),
     )
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED

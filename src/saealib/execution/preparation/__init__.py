@@ -7,9 +7,7 @@ preparation checks.
 
 Path convention: a diagnostic about a component placed in the tree carries
 that component's `Position`; a diagnostic about a target outside the tree, or
-about a non-component attribute such as a feature encoder, carries a
-`ContractPath` naming that target, for example
-``ContractPath(components=("strategy", "feature_encoder"))``.
+about a non-component attribute, carries a `ContractPath` naming that target.
 
 Diagnostics of every severity are ordered by path (tree positions in canonical
 position order, then contract paths), severity (error, warning, info), code,

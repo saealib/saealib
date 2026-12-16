@@ -54,7 +54,7 @@ def test_entry_returns_tree_diagnostics_and_feature_encoder_diagnostics() -> Non
     assert [(item.severity, item.path) for item in ib_defaults] == [
         (
             Severity.INFO,
-            ContractPath(components=("strategy", "feature_encoder")),
+            Position.parse("strategy"),
         )
     ]
     assert ib_diagnostics == preparation_diagnostics(ib_root, ib_problem)[1]
@@ -74,7 +74,7 @@ def test_entry_returns_tree_diagnostics_and_feature_encoder_diagnostics() -> Non
     assert [(item.severity, item.path) for item in ps_defaults] == [
         (
             Severity.WARNING,
-            ContractPath(components=("strategy", "feature_encoder")),
+            Position.parse("strategy"),
         )
     ]
 

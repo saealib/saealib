@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import enum
 import numbers
+import weakref
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
@@ -41,7 +42,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.component.tree import _instance_dictionary, _slot_values
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.archive_rows import append_archive_rows
 from saealib.execution.bindings import _default_comparator
 from saealib.execution.ledger import EvaluationPlan
@@ -51,6 +52,28 @@ from saealib.population import Population
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
+
+_OPTIMIZER_RUNTIMES: weakref.WeakKeyDictionary[Any, weakref.ReferenceType[Any]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _bind_optimizer_runtime(component: Any, runtime: Any) -> None:
+    """Remember the run an optimizer component belongs to."""
+    _OPTIMIZER_RUNTIMES[component] = weakref.ref(runtime)
+
+
+def _optimizer_runtime(component: Any) -> Any:
+    """Return the run an optimizer component belongs to, or refuse it."""
+    reference = _OPTIMIZER_RUNTIMES.get(component)
+    runtime = None if reference is None else reference()
+    if runtime is None:
+        raise ConfigurationError(
+            f"{type(component).__name__} is not bound to a run",
+            code="component_unbound",
+        )
+    return runtime
+
 
 __all__ = [
     "Initializer",
@@ -439,6 +462,15 @@ class Optimizer(Component):
     def promotion_planner(self) -> bool:
         """Return whether the proposals are built from a promotion planner."""
         return _promotion_planner(self.strategy)
+
+    @property
+    def observation(self) -> OptimizationState:
+        """Return this optimization's last published observation."""
+        return _optimizer_runtime(self)._optimization_for_component(self).observation
+
+    def step_once(self) -> StepStatus:
+        """Advance this optimization by one step inside its parent's method."""
+        return _optimizer_runtime(self)._optimization_for_component(self).step_once()
 
     @updates("termination")
     def _change_termination(self, termination: Any) -> None:

@@ -666,8 +666,8 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
             problem=problem,
         )
     ledger.register_problem(Position.root(), problem)
-    with pytest.raises(ValidationError, match="already registered"):
-        ledger.register_problem(Position.root(), other)
+    ledger.register_problem(Position.root(), other)
+    assert ledger._record_for(other).key == ("", 1)
     with pytest.raises(TypeError):
         _EvaluationLedger(SerialEvaluator(), problem, namespace="counts", hard_max_fe=1)
     with pytest.raises(TypeError):

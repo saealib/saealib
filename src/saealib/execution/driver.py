@@ -56,6 +56,7 @@ import threading
 import time
 import uuid
 from collections.abc import Generator, Iterator, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn, cast
 
@@ -90,7 +91,6 @@ from saealib.component.boundary import (
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
-from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -102,6 +102,7 @@ from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
     _position_problems,
+    _prepare_child_comparators,
     _problem_decided,
 )
 from saealib.execution.commit import (
@@ -111,10 +112,11 @@ from saealib.execution.commit import (
     _accept_command,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
+    _check_optimization,
     _CloseRequestedError,
     _CommitPoint,
-    _component_replacement_diagnostics,
     _config_error,
+    _enclosing_problems,
     _exact_text,
     _injected_rows_refusal,
     _place_key,
@@ -135,6 +137,7 @@ from saealib.execution.driving import (
     Proposal,
     ProposalResults,
     StepStatus,
+    _bind_optimizer_runtime,
     _intake,
 )
 from saealib.execution.evaluator import (
@@ -185,7 +188,6 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
     _same_column_spec,
 )
-from saealib.termination import _MaxFe
 
 _ROLE = "optimization"
 _CLOSED = "runtime_closed"
@@ -196,6 +198,9 @@ _ON_REJECTION = frozenset({"continue", "stop"})
 _INITIAL_CAPACITY = 64
 _UNDECIDED: Any = object()
 _ITERATION_END: Any = object()
+_PARENT_OPTIMIZATIONS: ContextVar[Any] = ContextVar(
+    "saealib_parent_optimization", default=None
+)
 
 
 def _refill_planner_conflict(root: Any) -> bool:
@@ -217,73 +222,6 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
         and not isinstance(in_progress, Exception)
         and not isinstance(in_progress, _CloseRequestedError)
     )
-
-
-def _check_initial_component_hooks(part: _OptimizationPart, problem: Any) -> None:
-    """Raise when a component of the part refuses the problem the part solves."""
-    for position in part.positions:
-        component = part.tree[position]
-        for diagnostic in _component_replacement_diagnostics(
-            component, position, problem, None
-        ):
-            if diagnostic.severity is Severity.ERROR:
-                raise ConfigurationError(
-                    diagnostic.message,
-                    code=diagnostic.code,
-                    diagnostics=(diagnostic,),
-                )
-
-
-def _enclosing_problems(
-    tree: Any, position: Position, problems: dict[Position, Any]
-) -> tuple[Any, ...]:
-    """Return every enclosing optimization's problem and its sources."""
-    found: list[Any] = []
-    parent = tree.parent_of(position)
-    while parent is not None:
-        node = problems[parent]
-        while node is not None:
-            found.append(node)
-            node = getattr(node, "source", None)
-        parent = tree.parent_of(parent)
-    return tuple(found)
-
-
-def _check_child_problem(
-    part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
-) -> None:
-    """Raise when a child's explicit problem keeps another problem's count or budget."""
-    if any(child_problem is problem for problem in enclosing):
-        if any(isinstance(part.tree[position], _MaxFe) for position in part.positions):
-            raise _config_error(
-                part.root,
-                f"{part.root} solves the same problem as its enclosing optimization "
-                "and carries max_fe; give it its own count and budget with "
-                "Problem.derive()",
-                "shared_problem_with_max_fe",
-                (
-                    "Pass problem=<the enclosing problem>.derive(...) to the "
-                    "optimization.",
-                ),
-            )
-        return
-    if getattr(child_problem, "source", None) is not None:
-        return
-    if any(
-        getattr(child_problem, "func", None) is getattr(problem, "func", None)
-        for problem in enclosing
-    ):
-        raise _config_error(
-            part.root,
-            f"{part.root} evaluates the same function in an unrelated problem "
-            "without a source; give it a problem derived from the enclosing "
-            "problem with Problem.derive()",
-            "unrelated_problem_shares_function",
-            (
-                "Pass problem=<the enclosing problem>.derive(...) so the "
-                "evaluation counts toward the enclosing problem.",
-            ),
-        )
 
 
 def _pending_error(component: Any, names: tuple[str, ...]) -> ConfigurationError:
@@ -399,7 +337,9 @@ class _Runtime:
             if _binding_of(root) is not None:
                 raise _already_bound(root, Position.root())
             root._prepare_comparator(problem)
-        self.tree = build_tree(root)
+        tree = build_tree(root)
+        prepared = _prepare_child_comparators(tree, problem)
+        self.tree = build_tree(root) if prepared else tree
         if refilling and _refill_planner_conflict(root):
             raise ConfigurationError(
                 "a refilling root and an evaluation planner that builds "
@@ -409,6 +349,9 @@ class _Runtime:
             refusal = _portable_checkpointing_refusal(self.tree)
             if refusal is not None:
                 raise refusal[1]
+        self._optimizations: dict[Position, _Optimization] = {}
+        self._position_owners: dict[Position, Position] = {}
+        self._refresh_optimization_positions()
         position_problems = _position_problems(self.tree, problem)
         root_problem = _explicit_problem(root)
         if root_problem is not None and root_problem is not problem:
@@ -426,13 +369,12 @@ class _Runtime:
         for root_position, part in parts.items():
             if not _problem_decided(part):
                 continue
-            if root_position != Position.root():
-                _check_child_problem(
-                    part,
-                    position_problems[root_position],
-                    _enclosing_problems(self.tree, root_position, position_problems),
-                )
-            _check_initial_component_hooks(part, position_problems[root_position])
+            enclosing = (
+                ()
+                if root_position == Position.root()
+                else _enclosing_problems(self.tree, root_position, position_problems)
+            )
+            _check_optimization(part, position_problems[root_position], enclosing)
         self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)
@@ -463,6 +405,7 @@ class _Runtime:
         # Row requests wait here until a trial takes them into its collections;
         # an entry is either evaluated already or still waiting for its values.
         self._rows: list[Any] = []
+        self.attempt: _Attempt | None = None
         self._controllers: list[Any] = []
         self._controller_step: int | None = None
         self._commit: _CommitPoint | None = None
@@ -487,8 +430,9 @@ class _Runtime:
                 refill=refill,
                 history_channels=history_channels,
             )
+            self._optimizations[Position.root()] = self.optimization
             for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
-                self.hooks.subscribe(self.optimization._on_role_call, role=role)
+                self.hooks.subscribe(self._route_role_call, role=role)
             if type(on_rejection) is not str or on_rejection not in _ON_REJECTION:
                 raise ValidationError(
                     f"on_rejection must be 'continue' or 'stop', not {on_rejection!r}"
@@ -576,10 +520,12 @@ class _Runtime:
         if not self.callbacks.handlers.get(type(event)):
             return
         token = _ACTIVE_INVOCATION.set(None)
+        parent_token = _PARENT_OPTIMIZATIONS.set(None)
         try:
             with _suspended_role_context():
                 self.callbacks.dispatch(event)
         finally:
+            _PARENT_OPTIMIZATIONS.reset(parent_token)
             _ACTIVE_INVOCATION.reset(token)
 
     def _has_handlers(self, event_type: type) -> bool:
@@ -663,10 +609,7 @@ class _Runtime:
                 self._restore_commit_handler()
                 self._closed = True
                 self._close_requested = False
-                trial = self.optimization._trial
-                failure: BaseException | None = None
-                if trial is not None:
-                    failure = self.optimization._rollback(trial)
+                failure = self._undo_attempt()
                 for entry in list(self.optimization._plans.values()):
                     self.optimization._cancel_ticket(entry, walk)
                 self.ledger.release_handles(walk=walk)
@@ -680,7 +623,6 @@ class _Runtime:
                 self._controllers = []
                 self._controller_step = None
                 self.hooks.journal = None
-                self.optimization._journal = None
                 self.store.close()
         finally:
             self._closing = False
@@ -950,6 +892,75 @@ class _Runtime:
         for key in keys:
             self._records.pop(key)
 
+    def _refresh_optimization_positions(self) -> None:
+        """Index the optimization owning every tree position and map components."""
+        parts = _optimization_parts(self.tree)
+        self._position_owners = {
+            position: root
+            for root, part in parts.items()
+            for position in part.positions
+        }
+        for root in parts:
+            if isinstance(self.tree[root], Optimizer):
+                _bind_optimizer_runtime(self.tree[root], self)
+        for position, optimization in list(self._optimizations.items()):
+            if position == Position.root():
+                continue
+            if position not in parts or self.tree[position] is not optimization.root:
+                self._optimizations.pop(position, None)
+
+    def _route_role_call(self, event: Any) -> None:
+        """Send one role call to the optimization owning its position."""
+        owner = self._position_owners.get(event.position)
+        optimization = None if owner is None else self._optimizations.get(owner)
+        if optimization is not None:
+            optimization._on_role_call(event)
+
+    def _optimization_for_component(self, component: Any) -> _Optimization:
+        """Return the state of one bound optimizer, creating a child on first use."""
+        try:
+            position = self.tree.position_of(component)
+        except KeyError as error:
+            raise ConfigurationError(
+                f"{type(component).__name__} is not bound to a run",
+                code="component_unbound",
+            ) from error
+        if position == Position.root():
+            return self.optimization
+        existing = self._optimizations.get(position)
+        if existing is not None and existing.root is component:
+            return existing
+        parts = _optimization_parts(self.tree)
+        if position not in parts or self.tree[position] is not component:
+            raise ConfigurationError(
+                f"{type(component).__name__} is not an optimization of this run",
+                code="component_unbound",
+            )
+        problems = _position_problems(self.tree, self.optimization.problem)
+        problem = problems[position]
+        _check_optimization(
+            parts[position],
+            problem,
+            _enclosing_problems(self.tree, position, problems),
+        )
+        completion, _refill, failure = _mode_facts(
+            component, None, self.failed_trial_results
+        )
+        if failure is not None:
+            raise failure
+        self.ledger.register_problem(position, problem)
+        optimization = _Optimization(
+            self,
+            component,
+            position,
+            problem,
+            completion=completion,
+            refill=False,
+            history_channels=None,
+        )
+        self._optimizations[position] = optimization
+        return optimization
+
     def _bind(
         self, component: Any, position: Position, generator: Any, problem: Any
     ) -> None:
@@ -1031,8 +1042,7 @@ class _Runtime:
             self.ledger._ensure_not_fatal()
         except EvaluationFatalError as exc:
             error = exc
-        trial = self.optimization._trial
-        restore_failure = None if trial is None else self.optimization._rollback(trial)
+        restore_failure = self._undo_attempt()
         if restore_failure is not None:
             self._raise_rollback_fatal(error or restore_failure, restore_failure)
         assert error is not None
@@ -1066,6 +1076,35 @@ class _Runtime:
         self._fatal = error
         raise error from restore_failure
 
+    @property
+    def open_attempt(self) -> _Attempt:
+        """Return the attempt of the step under way."""
+        assert self.attempt is not None
+        return self.attempt
+
+    def _undo_attempt(self) -> BaseException | None:
+        """Undo the open attempt and return the first restore failure."""
+        attempt = self.attempt
+        if attempt is None:
+            return None
+        failures: list[BaseException] = []
+        self.ledger.mark_left_behind(attempt.ticket_mark)
+        self.hooks.journal = None
+        try:
+            attempt.journal.restore()
+        except BaseException as exc:
+            failures.append(exc)
+        try:
+            self.streams.restore(attempt.streams)
+        except BaseException as exc:
+            failures.append(exc)
+        try:
+            self.allocator._reset(attempt.allocator)
+        except BaseException as exc:
+            failures.append(exc)
+        self.attempt = None
+        return failures[0] if failures else None
+
     def _on_external_write(self, operation: _ExternalWrite) -> None:
         """Refuse a write outside a role; a change goes through ``pending``."""
         raise _pending_error(operation.component, (operation.name,))
@@ -1089,6 +1128,7 @@ class _Optimization:
         self.root = root
         self.position = position
         self.problem = problem
+        self._advancing = False
         self.history = None if history_channels is None else History(history_channels)
         self.refill = refill
         self.completion = completion
@@ -1113,7 +1153,6 @@ class _Optimization:
         self._continuation_state: dict[int, tuple[str, _PlanTicket]] = {}
         self._consumed_serial = 0
         self._trial: _Trial | None = None
-        self._journal: _TrialJournal | None = None
         self._generation = 0
         self._candidates: Population | None = None
         self._translator = _EventTranslator(self)
@@ -1131,13 +1170,103 @@ class _Optimization:
         self._observation = self._observation_for(
             step=0,
             gen=0,
-            fe=run.ledger.attempt_charged(problem),
             decision_count=0,
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
-            attempt=True,
+            attempted=True,
         )
+
+    @property
+    def _owns_run(self) -> bool:
+        """Return whether this optimization owns the run's lifecycle."""
+        return self is self._run.optimization
+
+    def _has_child_optimizations(self) -> bool:
+        """Return whether this optimization holds another optimization below it."""
+        prefix = self.position.parts
+        return any(
+            root != self.position
+            and len(root.parts) > len(prefix)
+            and root.parts[: len(prefix)] == prefix
+            for root in set(self._run._position_owners.values())
+        )
+
+    def step_once(self) -> StepStatus:
+        """Advance this child optimization one step inside a parent method."""
+        if self._owns_run:
+            raise ConfigurationError(
+                "step_once() is not available on the root optimization",
+                code="runtime_reentered",
+            )
+        caller = _PARENT_OPTIMIZATIONS.get()
+        if caller is None:
+            raise ConfigurationError(
+                f"{self.position}: step_once() must be called from the parent's "
+                "initialize, propose, or apply_results itself, not from a "
+                "callback or another thread",
+                code="runtime_reentered",
+            )
+        prefix = caller.position.parts
+        if len(self.position.parts) <= len(prefix) or (
+            self.position.parts[: len(prefix)] != prefix
+        ):
+            raise ConfigurationError(
+                f"{self.position}: step_once() is not below the calling "
+                f"optimization at {caller.position}",
+                code="runtime_reentered",
+            )
+        attempt = self._run.open_attempt
+        if attempt.failure is not None:
+            raise ConfigurationError(
+                f"{self.position}: a child optimization already failed in this step",
+                code="runtime_reentered",
+            )
+        if self._advancing:
+            raise ConfigurationError(
+                f"{self.position}: the optimization is already advancing",
+                code="runtime_reentered",
+            )
+        if self._finished:
+            return StepStatus.FINISHED
+        self._advancing = True
+        attempt.journal.record_restore(
+            lambda old=self._stop_cause: setattr(self, "_stop_cause", old)
+        )
+        token = _PARENT_OPTIMIZATIONS.set(None)
+        try:
+            if self._trial is None:
+                opened = self._open_trial()
+                if opened is not None:
+                    return opened
+            while True:
+                status = self._advance()
+                if status is not StepStatus.WAITING:
+                    return status
+        except _PollFailureError as failure:
+            if attempt.failure is None:
+                attempt.failure = failure.error
+            raise failure.error from None
+        except BaseException as exc:
+            if attempt.failure is None:
+                attempt.failure = exc
+            raise
+        finally:
+            self._advancing = False
+            _PARENT_OPTIMIZATIONS.reset(token)
+
+    def _undo_trial(self, trial: _Trial) -> None:
+        """Put back the bookkeeping one optimization's trial took."""
+        self._trial = None
+        for arrival in self._arrivals[trial.arrivals :]:
+            self._seen.discard(id(arrival))
+        del self._arrivals[trial.arrivals :]
+        self._refresh_plan_views()
+        if trial.memory_created and not trial.memory.proposed:
+            self._memory.pop(trial.step, None)
+        self._consumed_serial = trial.consumed_serial
+        self._stop_cause = trial.stop_cause
+        self._translator.clear_trial()
 
     def step(self) -> StepStatus:
         """Advance one trial of this optimization and publish what it finished."""
@@ -1156,17 +1285,13 @@ class _Optimization:
         except _PollFailureError as failure:
             raise failure.error
         except BaseException as exc:
-            trial = self._trial
-            if trial is not None:
-                restore_failure = self._rollback(trial)
-                if restore_failure is not None:
-                    if self._run._close_requested or isinstance(
-                        exc, _CloseRequestedError
-                    ):
-                        error = _rollback_failure()
-                        self._run._fatal = error
-                        raise error from restore_failure
-                    self._run._raise_rollback_fatal(exc, restore_failure)
+            restore_failure = self._run._undo_attempt()
+            if restore_failure is not None:
+                if self._run._close_requested or isinstance(exc, _CloseRequestedError):
+                    error = _rollback_failure()
+                    self._run._fatal = error
+                    raise error from restore_failure
+                self._run._raise_rollback_fatal(exc, restore_failure)
             if self._run._fatal is None and self._run.ledger.fatal:
                 self._run._enter_fatal(exc)
             raise
@@ -1278,14 +1403,14 @@ class _Optimization:
 
     def _dispatch_run_start(self) -> None:
         """Deliver the start of the run once, after its step-0 initial events."""
-        if self._run._started:
+        if not self._owns_run or self._run._started:
             return
         self._run._dispatch(RunStartEvent(ctx=self._observation))
         self._run._started = True
 
     def _generation_start(self, step: int) -> None:
         """Deliver the start of step ``step`` once, before its first trial."""
-        if step < 1 or step in self._generation_started:
+        if not self._owns_run or step < 1 or step in self._generation_started:
             return
         self._run._dispatch(GenerationStartEvent(ctx=self._observation))
         self._generation_started.add(step)
@@ -1293,11 +1418,12 @@ class _Optimization:
     def _open_trial(self) -> StepStatus | None:
         """Run the commit point and begin, propose, and issue one trial."""
         step = self.step_index
-        self._run._commit_point()
+        if self._owns_run:
+            self._run._commit_point()
         if step >= 1 and self._stop_holds():
             self._stop_cause = "termination"
         if step >= 1 and self._stop_cause is not None and not self._refilling(step):
-            return self._finish("termination")
+            return self._finish(self._stop_cause)
         if self._refilling(step):
             if self._stop_cause is None:
                 self._generation_start(step)
@@ -1313,6 +1439,9 @@ class _Optimization:
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
+            if self._has_child_optimizations():
+                self._publish(trial)
+                return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
             self._publish(trial, finish_reason="empty_proposal")
             return self._finish("empty_proposal")
@@ -1369,7 +1498,24 @@ class _Optimization:
         if created:
             memory = _StepMemory()
             self._memory[step] = memory
-        rows = _queued_row_count(self._run) if memory.rows is None else memory.rows
+        rows = (
+            (_queued_row_count(self._run) if memory.rows is None else memory.rows)
+            if self._owns_run
+            else 0
+        )
+        if self._owns_run:
+            assert self._run.attempt is None
+            attempt = _Attempt(
+                step=step,
+                journal=_TrialJournal(),
+                streams=self._run.streams.snapshot(),
+                allocator=self._run.allocator.next_value,
+                ticket_mark=self._run.ledger.ticket_mark,
+            )
+            self._run.attempt = attempt
+            self._run.hooks.journal = attempt.journal
+        else:
+            attempt = self._run.open_attempt
         published = self.published
         trial = _Trial(
             step=step,
@@ -1384,20 +1530,14 @@ class _Optimization:
             population=_copy_collection(published.population),
             archive=_copy_collection(published.archive),
             pareto_archive=_copy_collection(published.pareto_archive),
-            streams=self._run.streams.snapshot(),
-            allocator=self._run.allocator.next_value,
             consumed_serial=self._consumed_serial,
-            ticket_mark=self._run.ledger.ticket_mark,
             stop_cause=self._stop_cause,
             memory_created=created,
             arrivals=len(self._arrivals),
         )
-        journal = _TrialJournal()
-        self._journal = journal
-        self._run.hooks.journal = journal
-        trial.journal = journal
         self._trial = trial
         self._translator.set_trial(trial)
+        attempt.journal.record_restore(lambda trial=trial: self._undo_trial(trial))
         memory.rows = rows
         if rows:
             _append_evaluated_rows(self._run, trial, rows)
@@ -1413,12 +1553,14 @@ class _Optimization:
         memory.proposed = True
         role = "initialize" if trial.step == 0 else "propose"
         method = getattr(self.root, role)
-        proposal = method(
-            trial.population,
-            trial.archive,
-            trial.pareto_archive,
-            progress=trial.progress,
-            limit=trial.limit,
+        proposal = self._parent_call(
+            lambda: method(
+                trial.population,
+                trial.archive,
+                trial.pareto_archive,
+                progress=trial.progress,
+                limit=trial.limit,
+            )
         )
         if not isinstance(proposal, Proposal):
             raise ValidationError(
@@ -1541,13 +1683,14 @@ class _Optimization:
         """Issue the trial's plan, adopting records a retry already started."""
         plan = entry.plan
         candidates = entry.candidates
-        adopt = self._adoptable(plan, candidates, trial.step)
+        ledger_step = self._run.open_attempt.step
+        adopt = self._adoptable(plan, candidates, ledger_step)
         try:
             ticket = self._run.ledger.issue(
                 plan,
                 candidates,
                 owner=self.position,
-                step=trial.step,
+                step=ledger_step,
                 problem=self.problem,
                 adopt=adopt or None,
             )
@@ -1600,6 +1743,15 @@ class _Optimization:
         record = arrival.record
         ticket = arrival.ticket if record is None else record.ticket
         return None if ticket is None else self._plan_for_ticket(ticket)
+
+    def _arrival_owner(self, arrival: _Arrival) -> _Optimization | None:
+        """Return the optimization one arrival belongs to."""
+        record = arrival.record
+        ticket = arrival.ticket if record is None else record.ticket
+        if ticket is None:
+            return None
+        owner = self._run._position_owners.get(ticket.owner)
+        return None if owner is None else self._run._optimizations.get(owner)
 
     def _advance(self) -> StepStatus:
         """Collect, deliver, and publish the open trial."""
@@ -1723,14 +1875,33 @@ class _Optimization:
         """Return whether every arrival the plan needs was incorporated."""
         return self._final_ready(entry, self._plan_prefix(entry))
 
+    def _parent_call(self, call: Any) -> Any:
+        """Run one parent method with its context and failure propagation."""
+        token = _PARENT_OPTIMIZATIONS.set(self)
+        try:
+            result = call()
+        except BaseException as exc:
+            failure = self._run.open_attempt.failure
+            if failure is not None and exc is not failure:
+                raise failure from None
+            raise
+        finally:
+            _PARENT_OPTIMIZATIONS.reset(token)
+        failure = self._run.open_attempt.failure
+        if failure is not None:
+            raise failure
+        return result
+
     def _apply(self, trial: _Trial, results: ProposalResults) -> None:
         """Call the root's ``apply_results`` once."""
-        self.root.apply_results(
-            results,
-            trial.population,
-            trial.archive,
-            trial.pareto_archive,
-            progress=trial.progress,
+        self._parent_call(
+            lambda: self.root.apply_results(
+                results,
+                trial.population,
+                trial.archive,
+                trial.pareto_archive,
+                progress=trial.progress,
+            )
         )
         self._run._check_close()
 
@@ -1746,7 +1917,7 @@ class _Optimization:
         results = self._plan_results(trial, entry, written, cursor.rows, final)
         trial.arrived = set(written)
         self._refresh_plan_views()
-        if trial.step == 0 and final:
+        if trial.step == 0 and final and self._owns_run:
             self._dispatch_initial_requests(trial)
         self._apply(trial, results)
         if not final:
@@ -1828,6 +1999,9 @@ class _Optimization:
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
+            if self._has_child_optimizations():
+                self._publish_refill(trial, advance=True)
+                return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
             return self._close_or_wait(trial)
         if not entry.plan.requests:
@@ -1965,10 +2139,8 @@ class _Optimization:
             release=release,
             finish_reason=finish_reason,
         )
-        self._commit_publication(publication)
-        self._dispatch_publication(
-            trial.step, publication.requests or (), publication.plans, advance
-        )
+        children = self._commit_publication(publication)
+        self._dispatch_committed(publication, children)
 
     def _prune_plans(self, step: int, finished: set[int]) -> None:
         """Drop the plans of published steps that owe nothing more."""
@@ -2013,8 +2185,11 @@ class _Optimization:
             pareto_archive=trial.pareto_archive,
         )
         if trial.orphan_mapping:
-            mapping = self._orphan_ids.setdefault(trial.step, {})
-            mapping.update(trial.orphan_mapping)
+            existing = self._orphan_ids.get(trial.step, {})
+            self._orphan_ids = {
+                **self._orphan_ids,
+                trial.step: {**existing, **trial.orphan_mapping},
+            }
 
     def _plan_prefix(self, entry: _Plan) -> list[_Arrival]:
         """Return the incorporated arrivals of a plan's records, in order."""
@@ -2207,12 +2382,13 @@ class _Optimization:
         if continuation is None:
             return
         plan = EvaluationPlan(requests=(continuation.request,))
-        adopt = self._adoptable(plan, entry.candidates, trial.step)
+        ledger_step = self._run.open_attempt.step
+        adopt = self._adoptable(plan, entry.candidates, ledger_step)
         high = self._run.ledger.issue(
             plan,
             entry.candidates,
             owner=self.position,
-            step=trial.step,
+            step=ledger_step,
             problem=self.problem,
             adopt=adopt or None,
             terminal_on_failure=True,
@@ -2422,10 +2598,16 @@ class _Optimization:
             left behind.
         """
         publication = self._prepare_publish(trial, finish_reason=finish_reason)
-        self._commit_publication(publication)
-        self._dispatch_publication(
-            trial.step, publication.requests or (), publication.plans, True
-        )
+        if not self._owns_run:
+            self._defer_publication(publication)
+            return
+        children = self._commit_publication(publication)
+        self._dispatch_committed(publication, children)
+
+    def _defer_publication(self, publication: _Publication) -> None:
+        """Show a child's publication and leave its settlement to the root."""
+        self._show_publication(publication)
+        self._run.open_attempt.publications.append(publication)
 
     def _prepare_publish(
         self,
@@ -2464,14 +2646,15 @@ class _Optimization:
         decisions = self.decision_count
         if trial.step >= 1 and entry is not None and entry.plan.requests:
             decisions += 1
+        attempted = not self._owns_run
         observation = self._observation_for(
             step=trial.step,
             gen=gen,
-            fe=self._run.ledger.charged_for(self.problem),
             decision_count=decisions,
             population=trial.population,
             archive=trial.archive,
             pareto_archive=trial.pareto_archive,
+            attempted=attempted,
         )
         requests, plan = self._publication_payloads(trial, entry, cancel)
         self._run._check_close()
@@ -2490,6 +2673,10 @@ class _Optimization:
             decision_count=decisions,
             step_index=trial.step + 1,
             finish_reason=finish_reason,
+            owner=self,
+            generation_start=(
+                self._observation if attempted and trial.step >= 1 else None
+            ),
         )
 
     def _prepare_refill(
@@ -2522,11 +2709,11 @@ class _Optimization:
         observation = self._observation_for(
             step=step,
             gen=gen,
-            fe=self._run.ledger.charged_for(self.problem),
             decision_count=decisions,
             population=trial.population,
             archive=trial.archive,
             pareto_archive=trial.pareto_archive,
+            attempted=False,
         )
         requests, plans = self._refill_payloads(trial)
         self._run._check_close()
@@ -2545,6 +2732,8 @@ class _Optimization:
             decision_count=decisions,
             step_index=trial.step + 1 if advance else self.step_index,
             finish_reason=finish_reason,
+            owner=self,
+            generation_start=None,
         )
 
     def _drop_keys(self, cancel: tuple[int, ...]) -> tuple[int, ...]:
@@ -2555,51 +2744,57 @@ class _Optimization:
             if not plan.published and not plan.ignored and key not in cancel
         )
 
-    def _commit_publication(self, publication: _Publication) -> None:
-        """Close the trial and apply the effects a publication cannot undo."""
+    def _prepare_publication_records(self, publication: _Publication) -> None:
+        """Mark the ignored plans and cancel or release their records."""
+        for key in publication.orphans:
+            entry = self._plans.get(key)
+            if entry is not None:
+                entry.orphan = True
+        for key in publication.cancel:
+            entry = self._plans.get(key)
+            if entry is None:
+                continue
+            entry.ignored = True
+            for ticket in entry.tickets:
+                self._run.ledger.cancel(ticket)
+        for key in publication.release:
+            entry = self._plans.get(key)
+            if entry is None:
+                continue
+            for ticket in entry.tickets:
+                self._run.ledger.release_ticket(ticket)
+
+    def _commit_publication(self, publication: _Publication) -> list[_Publication]:
+        """Close the trial and settle what a publication cannot undo."""
         self._run._commit_interrupt = False
         self._run._commit_sigint_count = 0
         self._run._commit_restore_handler = None
+        attempt = self._run.open_attempt
+        trial = publication.trial
+        assert trial is not None
+        children = list(attempt.publications)
         in_progress: BaseException | None = None
         try:
             try:
                 self._run._install_commit_handler()
                 self._run.hooks.journal = None
-                self._journal = None
                 self._trial = None
                 self._translator.clear_trial()
-                for key in publication.orphans:
-                    entry = self._plans.get(key)
-                    if entry is not None:
-                        entry.orphan = True
-                for key in publication.cancel:
-                    entry = self._plans.get(key)
-                    if entry is not None:
-                        entry.ignored = True
-                for key in publication.cancel:
-                    entry = self._plans.get(key)
-                    if entry is None:
-                        continue
-                    for ticket in entry.tickets:
-                        self._run.ledger.cancel(ticket)
-                for key in publication.release:
-                    entry = self._plans.get(key)
-                    if entry is None:
-                        continue
-                    for ticket in entry.tickets:
-                        self._run.ledger.release_ticket(ticket)
-                arrivals = self._take_pending(publication.trial)
+                for child in children:
+                    child.owner._prepare_publication_records(child)
+                self._prepare_publication_records(publication)
+                arrivals = self._take_pending(trial)
                 if (
                     publication.requests is not None
                     and publication.advances
-                    and not self._refilling(publication.trial.step)
+                    and not self._refilling(trial.step)
                 ):
                     released: list[_Arrival] = []
                     for arrival in arrivals:
                         if not arrival.final or arrival.record is None:
                             continue
                         owner = self._arrival_plan(arrival)
-                        if owner is None or owner.step != publication.trial.step:
+                        if owner is None or owner.step != trial.step:
                             continue
                         released.append(arrival)
                     released.sort(key=lambda arrival: arrival.serial)
@@ -2613,12 +2808,17 @@ class _Optimization:
                     recorded_arrivals = [
                         (arrival, self._arrival_plan(arrival))
                         for arrival in self._run.ledger.rewind()
+                        if self._arrival_owner(arrival) is self
                     ]
                     if publication.decision_count > self.decision_count:
                         recorded_decision = publication.entry
                 serial = max(self._consumed_serial, self._run.ledger.delivered_serial)
                 self._run.ledger.publish(serial, step=publication.step)
-                self._apply_publication(publication)
+                self._show_publication(publication)
+                self._run.attempt = None
+                for child in children:
+                    child.owner._settle_publication(child)
+                self._settle_publication(publication)
                 if history is not None:
                     record_publication(
                         history,
@@ -2627,8 +2827,6 @@ class _Optimization:
                         decision=recorded_decision,
                         arrivals=recorded_arrivals,
                     )
-                if publication.finish_reason is not None:
-                    self._mark_finished(publication.finish_reason)
             except BaseException as error:
                 in_progress = error
                 raise
@@ -2642,31 +2840,88 @@ class _Optimization:
                     raise
         except BaseException as error:
             if self._trial is None:
+                self._run.attempt = None
+                self._run.hooks.journal = None
                 self._run._record_fatal(error)
             raise
         if self._run._commit_interrupt:
             raise KeyboardInterrupt
+        return children
 
-    def _apply_publication(self, publication: _Publication) -> None:
-        """Swap in the published state and clean up after the step."""
+    def _dispatch_committed(
+        self, publication: _Publication, children: list[_Publication]
+    ) -> None:
+        """Deliver the committed publication and its child publications."""
+        for child in children:
+            if child.kind is _PublicationKind.FINISH:
+                continue
+            child.owner._dispatch_publication(
+                child.step,
+                child.requests or (),
+                child.plans,
+                child.advances,
+                observation=child.observation,
+                generation_start=child.generation_start,
+            )
         trial = publication.trial
-        self._swap_published(trial)
-        self.gen = publication.gen
-        self.decision_count = publication.decision_count
-        self.step_index = publication.step_index
+        assert trial is not None
+        self._dispatch_publication(
+            trial.step,
+            publication.requests or (),
+            publication.plans,
+            publication.advances,
+        )
+
+    def _show_publication(self, publication: _Publication) -> None:
+        """Show a published state and register the undo of that visible swap."""
+        journal = self._run.open_attempt.journal
+        for name in (
+            "_published",
+            "_orphan_ids",
+            "gen",
+            "decision_count",
+            "step_index",
+            "_observation",
+            "_finished",
+            "finish_reason",
+        ):
+            journal.record_restore(
+                lambda name=name, old=getattr(self, name): setattr(self, name, old)
+            )
+        trial = publication.trial
+        if publication.finish_reason is not None:
+            publication.observation = publication.observation._with_finish_reason(
+                publication.finish_reason
+            )
+        if trial is not None:
+            self._swap_published(trial)
+            self.gen = publication.gen
+            self.decision_count = publication.decision_count
+            self.step_index = publication.step_index
         self._observation = publication.observation
-        if trial.memory.rows:
-            del self._run._rows[: trial.memory.rows]
-        trial.memory.rows = None
-        if publication.advances and publication.entry is not None:
-            publication.entry.published = True
-        if publication.advances or not trial.memory.proposed:
-            self._memory.pop(trial.step, None)
-        if publication.advances:
-            self._step_plans.pop(trial.step, None)
-        self._prune_plans(publication.step, trial.finished)
-        if publication.advances:
-            self._generation_started.discard(trial.step)
+        if publication.finish_reason is not None:
+            self._mark_finished(publication.finish_reason)
+        self._trial = None
+        self._translator.clear_trial()
+
+    def _settle_publication(self, publication: _Publication) -> None:
+        """Settle what cannot be undone after the root commits a publication."""
+        trial = publication.trial
+        if trial is not None:
+            if trial.memory.rows and self._owns_run:
+                del self._run._rows[: trial.memory.rows]
+            trial.memory.rows = None
+            if publication.advances and publication.entry is not None:
+                publication.entry.published = True
+            if publication.advances or not trial.memory.proposed:
+                self._memory.pop(trial.step, None)
+            if publication.advances:
+                self._step_plans.pop(trial.step, None)
+            self._prune_plans(publication.step, trial.finished)
+            if publication.advances:
+                self._generation_started.discard(trial.step)
+        if publication.finish_reason is not None:
+            self._drop_attempts()
 
     def _final_arrivals(self, trial: _Trial) -> list[_Arrival]:
         """Return the trial's final arrivals from the delivery log."""
@@ -2717,12 +2972,11 @@ class _Optimization:
         observation = self._observation_for(
             step=trial.step,
             gen=self.gen,
-            fe=self._run.ledger.attempt_charged(self.problem),
             decision_count=self.decision_count,
             population=_copy_collection(trial.population),
             archive=_copy_collection(trial.archive),
             pareto_archive=_copy_collection(trial.pareto_archive),
-            attempt=True,
+            attempted=True,
         )
         self._dispatch_request_events(requests, observation)
 
@@ -2798,21 +3052,27 @@ class _Optimization:
         requests: tuple[tuple[Any, ...], ...],
         plans: tuple[tuple[Any, ...], ...],
         advanced: bool,
+        *,
+        observation: Any = None,
+        generation_start: Any = None,
     ) -> None:
         """Deliver the events a publication produces, in publication order."""
+        context = self._observation if observation is None else observation
+        if generation_start is not None:
+            self._run._dispatch(GenerationStartEvent(ctx=generation_start))
         for offspring, candidate_ids, request_id, status in plans:
             self._run._dispatch(
                 PostEvaluationEvent(
-                    ctx=self._observation,
+                    ctx=context,
                     offspring=offspring,
                     candidate_ids=candidate_ids,
                     request_id=request_id,
                     status=status,
                 )
             )
-        self._dispatch_request_events(requests, self._observation)
+        self._dispatch_request_events(requests, context)
         if advanced and step >= 1:
-            self._run._dispatch(GenerationEndEvent(ctx=self._observation))
+            self._run._dispatch(GenerationEndEvent(ctx=context))
         if step == 0 and advanced:
             self._dispatch_run_start()
 
@@ -2824,44 +3084,26 @@ class _Optimization:
             except Exception:
                 continue
 
-    def _rollback(self, trial: _Trial) -> BaseException | None:
-        """Undo what the trial changed and return the first restore failure."""
-        failures: list[BaseException] = []
-        self._run.ledger.mark_left_behind(trial.ticket_mark)
-        journal = trial.journal
-        self._run.hooks.journal = None
-        self._journal = None
-        if journal is not None:
-            try:
-                journal.restore()
-            except BaseException as exc:
-                failures.append(exc)
-        try:
-            self._run.streams.restore(trial.streams)
-        except BaseException as exc:
-            failures.append(exc)
-        try:
-            self._run.allocator._reset(trial.allocator)
-        except BaseException as exc:
-            failures.append(exc)
-        removed = self._arrivals[trial.arrivals :]
-        del self._arrivals[trial.arrivals :]
-        for arrival in removed:
-            self._seen.discard(id(arrival))
-        self._refresh_plan_views()
-        if trial.memory_created and not trial.memory.proposed:
-            self._memory.pop(trial.step, None)
-        self._consumed_serial = trial.consumed_serial
-        self._stop_cause = trial.stop_cause
-        self._trial = None
-        self._translator.clear_trial()
-        return failures[0] if failures else None
-
     def _finish(self, reason: str) -> StepStatus:
-        """Mark the run finished with the cause it decided and return its status."""
-        self._dispatch_run_start()
-        self._mark_finished(reason)
-        self._dispatch_run_end()
+        """Mark the optimization finished with the cause it decided."""
+        if self._owns_run:
+            self._dispatch_run_start()
+            self._mark_finished(reason)
+            self._drop_attempts()
+            self._dispatch_run_end()
+            return StepStatus.FINISHED
+        if not self._finished:
+            publication = _Publication(
+                kind=_PublicationKind.FINISH,
+                observation=self._observation,
+                step=self.step_index,
+                gen=self.gen,
+                decision_count=self.decision_count,
+                step_index=self.step_index,
+                finish_reason=reason,
+                owner=self,
+            )
+            self._defer_publication(publication)
         return StepStatus.FINISHED
 
     def _mark_finished(self, reason: str) -> None:
@@ -2876,8 +3118,8 @@ class _Optimization:
         self._finished = True
         self.finish_reason = reason
         self._observation = self._observation._with_finish_reason(self.finish_reason)
-        self._run._run_end_pending = True
-        self._drop_attempts()
+        if self._owns_run:
+            self._run._run_end_pending = True
 
     def _dispatch_run_end(self) -> None:
         """Deliver the end-of-run event once, when the run finished."""
@@ -2904,19 +3146,25 @@ class _Optimization:
         *,
         step: int,
         gen: int,
-        fe: int,
         decision_count: int,
         population: Any,
         archive: Any,
         pareto_archive: Any,
-        attempt: bool = False,
+        attempted: bool,
+        fe: int | None = None,
     ) -> OptimizationState:
         """Build one observation from the run's facts and given collections."""
         direction, n_obj = self._facts
         ledger = self._run.ledger
+        if fe is None:
+            fe = (
+                ledger.attempt_charged(self.problem)
+                if attempted
+                else ledger.charged_for(self.problem)
+            )
         remaining_fe = (
             ledger.attempt_remaining_fe(self.problem)
-            if attempt
+            if attempted
             else ledger.remaining_fe(self.problem)
         )
         return OptimizationState(
@@ -3044,6 +3292,19 @@ class _Cursor:
 
 
 @dataclass
+class _Attempt:
+    """What one step of the run can take back and what it publishes."""
+
+    step: int
+    journal: _TrialJournal
+    streams: Any
+    allocator: int
+    ticket_mark: int
+    publications: list[_Publication] = field(default_factory=list)
+    failure: BaseException | None = None
+
+
+@dataclass
 class _Trial:
     """The working state of one trial."""
 
@@ -3054,13 +3315,9 @@ class _Trial:
     population: Population
     archive: Archive
     pareto_archive: ParetoArchive
-    streams: Any
-    allocator: int
     consumed_serial: int
-    ticket_mark: int
     stop_cause: str | None = None
     memory_created: bool = False
-    journal: Any = None
     arrivals: int = 0
     delivered: dict[int, _Cursor] = field(default_factory=dict)
     populations: dict[int, Population] = field(default_factory=dict)
@@ -3081,6 +3338,7 @@ class _PublicationKind(enum.Enum):
 
     ADVANCE = "advance"
     DELIVER = "deliver"
+    FINISH = "finish"
 
 
 @dataclass
@@ -3088,19 +3346,21 @@ class _Publication:
     """What a publication decided before its irreversible stage."""
 
     kind: _PublicationKind
-    trial: _Trial
-    entry: _Plan | None
-    observation: Any
-    requests: tuple[tuple[Any, ...], ...] | None
-    plans: tuple[tuple[Any, ...], ...]
-    cancel: tuple[int, ...]
-    release: tuple[int, ...]
-    orphans: tuple[int, ...]
-    step: int
-    gen: int
-    decision_count: int
-    step_index: int
-    finish_reason: str | None
+    trial: _Trial | None = None
+    entry: _Plan | None = None
+    observation: Any = None
+    requests: tuple[tuple[Any, ...], ...] | None = None
+    plans: tuple[tuple[Any, ...], ...] = ()
+    cancel: tuple[int, ...] = ()
+    release: tuple[int, ...] = ()
+    orphans: tuple[int, ...] = ()
+    step: int = 0
+    gen: int = 0
+    decision_count: int = 0
+    step_index: int = 0
+    finish_reason: str | None = None
+    owner: Any = None
+    generation_start: Any = None
 
     @property
     def advances(self) -> bool:

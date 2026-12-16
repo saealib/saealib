@@ -1,0 +1,189 @@
+"""End-to-end parent and cooperative-coevolution examples for child optimizations."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from test_driver import ScriptedEvaluator, Strategy
+
+from saealib import Problem, RandomInitializer, max_gen
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+
+
+class _NoOp(OptimizationStrategy):
+    requires_surrogate = False
+
+
+class _Alternating(Optimizer):
+    def __init__(self, first: Optimizer, second: Optimizer) -> None:
+        super().__init__(_NoOp(), None, max_gen(5))
+        self.first = first
+        self.second = second
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        return Proposal(candidates=population.empty_like())
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        self.first.step_once()
+        self.second.step_once()
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        pass
+
+
+def _problem(dim: int, func: Any | None = None) -> Problem:
+    def default(x: Any) -> np.ndarray:
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    return Problem(
+        func=default if func is None else func,
+        dim=dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * dim,
+        ub=[5.0] * dim,
+    )
+
+
+def test_two_children_of_different_dimensions_advance_alternately() -> None:
+    first = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(1), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(1), problem=_problem(3)
+    )
+    root = _Alternating(first, second)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=3)
+    try:
+        runtime.run()
+        assert first.observation.finish_reason == "termination"
+        assert second.observation.finish_reason == "termination"
+        assert len(first.observation.archive) > 0
+        assert len(second.observation.archive) > 0
+        assert first.observation.archive.get_array("x").shape[1] == 2
+        assert second.observation.archive.get_array("x").shape[1] == 3
+        assert first.observation.position != second.observation.position
+        assert first.observation.fe > 0
+        assert second.observation.fe > 0
+    finally:
+        runtime.close()
+    assert first.observation.finish_reason == "termination"
+    assert second.observation.finish_reason == "termination"
+
+
+class _Cooperative(Optimizer):
+    def __init__(self, fail: dict[str, bool] | None = None) -> None:
+        super().__init__(_NoOp(), None, None)
+        self.shared = np.zeros(4)
+        self.first: Optimizer | None = None
+        self.second: Optimizer | None = None
+        self.fail = fail
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        return Proposal(candidates=population.empty_like())
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        self.first.step_once()
+        self.shared = self._with_block(self.shared, 0, self.first.observation.archive)
+        if self.fail is not None and self.fail["once"]:
+            self.fail["once"] = False
+            raise RuntimeError("the middle of the step failed")
+        self.second.step_once()
+        self.shared = self._with_block(self.shared, 2, self.second.observation.archive)
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        pass
+
+    def should_stop(self, observation: Any) -> bool:
+        return (
+            self.first.observation.finish_reason is not None
+            and self.second.observation.finish_reason is not None
+        )
+
+    @staticmethod
+    def _with_block(shared: np.ndarray, start: int, archive: Any) -> np.ndarray:
+        if not len(archive):
+            return shared
+        best = int(np.argmin(archive.get_array("f")[:, 0]))
+        values = np.asarray(shared, dtype=float).copy()
+        values[start : start + 2] = archive.get_array("x")[best]
+        return values
+
+
+def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
+    target = np.zeros(4)
+    parent = _Cooperative({"once": True} if fail_once else None)
+
+    def block(start: int) -> Any:
+        def objective(x: Any) -> np.ndarray:
+            values = np.asarray(parent.shared, dtype=float).copy()
+            values[start : start + 2] = np.asarray(x, dtype=float)
+            return np.array([float(np.sum((values - target) ** 2))])
+
+        return objective
+
+    first = Optimizer(
+        Strategy(n=2),
+        RandomInitializer(2, 2),
+        max_gen(1),
+        problem=_problem(2, block(0)),
+    )
+    second = Optimizer(
+        Strategy(n=2),
+        RandomInitializer(2, 2),
+        max_gen(1),
+        problem=_problem(2, block(2)),
+    )
+    parent.first = first
+    parent.second = second
+    evaluator = ScriptedEvaluator()
+    runtime = _Runtime(parent, _problem(1), evaluator, seed=7)
+    try:
+        failed = False
+        while True:
+            try:
+                status = runtime.step()
+            except RuntimeError as error:
+                assert str(error) == "the middle of the step failed"
+                failed = True
+                continue
+            if status is StepStatus.FINISHED:
+                break
+        assert failed is fail_once
+        return (
+            parent.shared.tolist(),
+            first.observation.fe,
+            second.observation.fe,
+            first.observation.archive.get_array("id")[
+                : len(first.observation.archive)
+            ].tolist(),
+            second.observation.archive.get_array("id")[
+                : len(second.observation.archive)
+            ].tolist(),
+            first.observation.archive.get_array("x")[
+                : len(first.observation.archive)
+            ].tolist(),
+            second.observation.archive.get_array("x")[
+                : len(second.observation.archive)
+            ].tolist(),
+            runtime.ledger.charged,
+            len(evaluator.submitted),
+        )
+    finally:
+        runtime.close()
+
+
+def test_cooperative_coevolution_matches_after_a_mid_step_failure() -> None:
+    uninterrupted = _cooperative_run(False)
+    interrupted = _cooperative_run(True)
+    assert interrupted == uninterrupted
+    assert any(value != 0.0 for value in uninterrupted[0])

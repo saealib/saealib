@@ -44,7 +44,7 @@ from __future__ import annotations
 import gc
 import types
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn, cast
 from weakref import WeakKeyDictionary
@@ -89,7 +89,9 @@ from saealib.exceptions import (
 )
 from saealib.execution._optimization_parts import (
     _optimization_parts,
+    _OptimizationPart,
     _position_problems,
+    _prepare_child_comparators,
     _problem_decided,
 )
 from saealib.execution.driven_history import record_commit_point
@@ -116,6 +118,7 @@ from saealib.execution.transition import (
 )
 from saealib.execution.transition_evaluation import rows_for
 from saealib.population.population import _same_column_spec
+from saealib.termination import _MaxFe
 
 _VALUE = "value"
 _PLACE = "place"
@@ -741,14 +744,7 @@ class _CommitPoint:
                     position,
                     f"{position} moves a component of the published tree",
                 )
-        self.entering = [
-            position
-            for component_id, position in after.items()
-            if component_id not in before
-        ]
-        self.leaving = [
-            component for component in published.values() if id(component) not in after
-        ]
+        self._compare_with_published(new)
         for position in sorted(self.entering):
             component = new[position]
             if _binding_of(component) is not None:
@@ -768,6 +764,33 @@ class _CommitPoint:
                         f"{record.position} no longer places "
                         f"{type(component).__name__}, which the change targets",
                     )
+        entering = {id(new[position]) for position in self.entering}
+
+        def record(component: Any) -> None:
+            data = component.__dict__
+            for name in ("comparator", "_default_component_provenance"):
+                self.undo.append((data, name, data.get(name, MISSING)))
+
+        if _prepare_child_comparators(
+            new, self.optimization.problem, entering=entering, before=record
+        ):
+            new = build_tree(runtime.tree.root)
+            self.applied_tree = new
+            self._compare_with_published(new)
+
+    def _compare_with_published(self, tree: Any) -> None:
+        """Record which components of *tree* enter and which published ones leave."""
+        published = self.runtime.tree
+        before = {id(component) for component in published.values()}
+        after = {id(component) for component in tree.values()}
+        self.entering = [
+            position
+            for position, component in tree.items()
+            if id(component) not in before
+        ]
+        self.leaving = [
+            component for component in published.values() if id(component) not in after
+        ]
 
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""
@@ -794,48 +817,92 @@ class _CommitPoint:
                     diagnostic=diagnostic,
                     source=self._source_for(diagnostic),
                 )
-        sizes: dict[Position, int | None] = {}
-        for part in _optimization_parts(self.applied_tree).values():
-            if not _problem_decided(part):
+        parts = _optimization_parts(self.applied_tree)
+        owners = {
+            position: root
+            for root, part in parts.items()
+            for position in part.positions
+        }
+        for position, optimization in list(runtime._optimizations.items()):
+            if position == Position.root():
                 continue
-            size = None
-            if part.root == self.optimization.position and (
-                self.optimization.step_index > 0
+            if (
+                position not in parts
+                or self.applied_tree[position] is not optimization.root
+            ) and (
+                optimization.step_index > 0
+                or optimization._finished
+                or optimization._trial is not None
             ):
-                size = len(self.optimization.published.population)
-            sizes.update(dict.fromkeys(part.positions, size))
+                error = _config_error(
+                    position,
+                    f"{position} cannot be removed or replaced after it advanced",
+                    _PLACEMENT,
+                )
+                raise _RejectionError(
+                    position,
+                    error,
+                    diagnostic=error.diagnostics[0],
+                    source=self._source_for(error.diagnostics[0]),
+                )
+        by_part: dict[Position, list[Position]] = {}
         for position in sorted(self.entering):
-            if position not in sizes:
+            owner = owners.get(position)
+            if owner is not None:
+                by_part.setdefault(owner, []).append(position)
+        for root_position, entering in by_part.items():
+            part = parts[root_position]
+            existing = runtime._optimizations.get(root_position)
+            if (
+                existing is not None
+                and existing.root is not self.applied_tree[root_position]
+            ):
+                existing = None
+            if not (_problem_decided(part) or existing is not None):
                 continue
-            component = self.applied_tree[position]
-            problem = self.position_problems[position]
-            findings = self._user_call(
-                position,
-                lambda component=component, position=position, problem=problem: (
-                    _component_replacement_diagnostics(
-                        component, position, problem, sizes[position]
-                    )
-                ),
+            problem = self.position_problems[root_position]
+            enclosing = (
+                ()
+                if root_position == Position.root()
+                else _enclosing_problems(
+                    self.applied_tree, root_position, self.position_problems
+                )
             )
-            for diagnostic in findings:
-                if diagnostic.severity is Severity.ERROR:
-                    error = ConfigurationError(
-                        diagnostic.message,
-                        code=diagnostic.code,
-                        diagnostics=(diagnostic,),
+            size: int | None = None
+            if root_position == self.optimization.position:
+                if self.optimization.step_index > 0:
+                    size = len(self.optimization.published.population)
+            elif existing is not None:
+                size = len(existing.published.population)
+            try:
+                _check_optimization(
+                    part,
+                    problem,
+                    enclosing,
+                    positions=entering,
+                    population_size=size,
+                    call=self._user_call,
+                    warn=True,
+                )
+            except ConfigurationError as error:
+                diagnostic = (
+                    error.diagnostics[0]
+                    if error.diagnostics
+                    else _diagnostic(
+                        root_position, str(error), error.code or _PLACEMENT
                     )
-                    raise _RejectionError(
-                        position,
-                        error,
-                        diagnostic=diagnostic,
-                        source=self._source_for(diagnostic),
-                    )
-                elif diagnostic.severity is Severity.WARNING:
-                    warnings.warn(
-                        f"{position}: {diagnostic.code}: {diagnostic.message}",
-                        RuntimeWarning,
-                        stacklevel=2,
-                    )
+                )
+                position = (
+                    diagnostic.path
+                    if isinstance(diagnostic.path, Position)
+                    else root_position
+                )
+                raise _RejectionError(
+                    position,
+                    error,
+                    diagnostic=diagnostic,
+                    source=self._source_for(diagnostic),
+                ) from error
         for position in sorted(self.entering):
             component = self.applied_tree[position]
             restore = getattr(component, "_restore_construction_state", None)
@@ -1371,6 +1438,7 @@ class _CommitPoint:
             published = replace(published, **self.collections)
         self.optimization._published = published
         runtime.tree = self.applied_tree
+        runtime._refresh_optimization_positions()
         version = _mapping_changed(published_tree, self.applied_tree)
         self.optimization._declared_names = self.declared
         runtime.configuration_version += int(version)
@@ -1392,6 +1460,7 @@ class _CommitPoint:
                 population=published.population,
                 archive=published.archive,
                 pareto_archive=published.pareto_archive,
+                attempted=False,
             )
         self._consume()
         self._record_history()
@@ -1596,7 +1665,6 @@ class _CommitPoint:
         values copies: it publishes the charge alone, with the collections it
         already published.
         """
-        runtime = self.runtime
         values = self.values
         if values:
             self.optimization._published = replace(
@@ -1609,11 +1677,11 @@ class _CommitPoint:
         self.optimization._observation = self.optimization._observation_for(
             step=self.optimization.observation.step,
             gen=self.optimization.observation.gen,
-            fe=runtime.ledger.charged_for(self.optimization.problem),
             decision_count=self.optimization.observation.decision_count,
             population=published.population,
             archive=published.archive,
             pareto_archive=published.pareto_archive,
+            attempted=False,
         )
         self._record_history()
 
@@ -1646,7 +1714,10 @@ class _CommitPoint:
         undo, self.undo = self.undo, []
         try:
             for instance, name, old in reversed(undo):
-                instance[name] = old
+                if old is MISSING:
+                    instance.pop(name, None)
+                else:
+                    instance[name] = old
         except BaseException as raised:
             fatal = TrialRollbackError(
                 "the commit point could not restore its raw writes", trial_error=error
@@ -2163,6 +2234,96 @@ def _component_replacement_diagnostics(
         else replace(diagnostic, path=position)
         for diagnostic in diagnostics
     )
+
+
+def _check_optimization(
+    part: _OptimizationPart,
+    problem: Any,
+    enclosing: tuple[Any, ...] = (),
+    *,
+    positions: Sequence[Position] | None = None,
+    population_size: int | None = None,
+    call: Any = None,
+    warn: bool = False,
+) -> None:
+    """Check one optimization and its selected components against its problem."""
+    if part.root != Position.root() and enclosing:
+        _check_child_problem(part, problem, enclosing)
+    selected = part.positions if positions is None else positions
+    for position in selected:
+        component = part.tree[position]
+
+        def findings(component: Any = component, position: Position = position) -> Any:
+            return _component_replacement_diagnostics(
+                component, position, problem, population_size
+            )
+
+        found = findings() if call is None else call(position, findings)
+        for diagnostic in found:
+            if diagnostic.severity is Severity.ERROR:
+                raise ConfigurationError(
+                    diagnostic.message,
+                    code=diagnostic.code,
+                    diagnostics=(diagnostic,),
+                )
+            if warn and diagnostic.severity is Severity.WARNING:
+                warnings.warn(
+                    f"{position}: {diagnostic.code}: {diagnostic.message}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+
+
+def _enclosing_problems(
+    tree: Any, position: Position, problems: dict[Position, Any]
+) -> tuple[Any, ...]:
+    """Return every enclosing optimization's problem and its sources."""
+    found: list[Any] = []
+    parent = tree.parent_of(position)
+    while parent is not None:
+        node = problems[parent]
+        while node is not None:
+            found.append(node)
+            node = getattr(node, "source", None)
+        parent = tree.parent_of(parent)
+    return tuple(found)
+
+
+def _check_child_problem(
+    part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
+) -> None:
+    """Raise when a child's explicit problem keeps another problem's count or budget."""
+    if any(child_problem is problem for problem in enclosing):
+        if any(isinstance(part.tree[position], _MaxFe) for position in part.positions):
+            raise _config_error(
+                part.root,
+                f"{part.root} solves the same problem as its enclosing optimization "
+                "and carries max_fe; give it its own count and budget with "
+                "Problem.derive()",
+                "shared_problem_with_max_fe",
+                (
+                    "Pass problem=<the enclosing problem>.derive(...) to the "
+                    "optimization.",
+                ),
+            )
+        return
+    if getattr(child_problem, "source", None) is not None:
+        return
+    if any(
+        getattr(child_problem, "func", None) is getattr(problem, "func", None)
+        for problem in enclosing
+    ):
+        raise _config_error(
+            part.root,
+            f"{part.root} evaluates the same function in an unrelated problem "
+            "without a source; give it a problem derived from the enclosing "
+            "problem with Problem.derive()",
+            "unrelated_problem_shares_function",
+            (
+                "Pass problem=<the enclosing problem>.derive(...) so the "
+                "evaluation counts toward the enclosing problem.",
+            ),
+        )
 
 
 def _first_diagnostic(error: Any, fallback: Position) -> Diagnostic:

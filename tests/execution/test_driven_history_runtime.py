@@ -522,7 +522,7 @@ def test_publication_failures_before_commit_leave_history_unchanged(
         def fail_apply(*args: Any, **kwargs: Any) -> Any:
             raise RuntimeError("apply failed")
 
-        monkeypatch.setattr(applied.optimization, "_apply_publication", fail_apply)
+        monkeypatch.setattr(applied.optimization, "_show_publication", fail_apply)
         with pytest.raises(RuntimeError, match="apply failed"):
             applied.step()
         assert applied.optimization.history is not None

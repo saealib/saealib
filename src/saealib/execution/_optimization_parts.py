@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -70,3 +71,29 @@ def _position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position,
         explicit = _explicit_problem(tree[position])
         problems[position] = problems[parent] if explicit is None else explicit
     return problems
+
+
+def _prepare_child_comparators(
+    tree: ComponentTree,
+    root_problem: Any,
+    *,
+    entering: set[int] | None = None,
+    before: Callable[[Any], None] | None = None,
+) -> bool:
+    """Prepare the comparators of nested optimizers selected in ``tree``."""
+    problems = _position_problems(tree, root_problem)
+    prepared = False
+    for position in _optimization_parts(tree):
+        if position == Position.root():
+            continue
+        component = tree[position]
+        if entering is not None and id(component) not in entering:
+            continue
+        prepare = getattr(component, "_prepare_comparator", None)
+        if not callable(prepare):
+            continue
+        if before is not None:
+            before(component)
+        prepare(problems[position])
+        prepared = True
+    return prepared

@@ -55,7 +55,7 @@ def _abandoned(runtime: Any) -> tuple[Any, np.ndarray]:
     assert entry is not None
     runtime.optimization._issue(trial, entry)
     ids = np.asarray(entry.plan.requests[0].candidate_ids, dtype=np.int64).copy()
-    runtime.optimization._rollback(trial)
+    runtime._undo_attempt()
     runtime.optimization._memory.pop(step, None)
     return entry.ticket, ids
 

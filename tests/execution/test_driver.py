@@ -6568,10 +6568,7 @@ def test_a_close_cleanup_with_a_failing_setter_still_releases_the_run() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
-        assert (
-            runtime.optimization._journal is not None
-            and runtime.optimization._journal._entries
-        )
+        assert runtime.attempt is not None and runtime.attempt.journal._entries
         object.__setattr__(node, "refuse", True)
         with pytest.raises(TrialRollbackError) as raised:
             runtime.close()

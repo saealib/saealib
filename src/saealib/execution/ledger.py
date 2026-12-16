@@ -917,28 +917,25 @@ class _EvaluationLedger:
     def register_problem(self, position: Position, problem: Any) -> None:
         """Register *problem* and its source chain under *position*.
 
-        Each problem without a record receives the key ``(position, depth)``
-        along the source chain.  The first registration of a problem keeps its
-        key, and a key already registered for another problem is refused.
+        Each problem without a record receives the next free key
+        ``(position, number)`` under that position, in the order of
+        registration along the source chain.  The first registration of a
+        problem keeps its key.
         """
         if not isinstance(position, Position):
             raise ValidationError("position must be a Position")
         position_text = str(position)
         node = problem
-        depth = 0
         while True:
             if id(node) not in self._problem_records:
-                key = (position_text, depth)
-                if key in self._key_records:
-                    raise ValidationError(
-                        f"problem key {key!r} is already registered for another problem"
-                    )
-                self._add_problem_record(node, key)
+                number = 0
+                while (position_text, number) in self._key_records:
+                    number += 1
+                self._add_problem_record(node, (position_text, number))
             source = node.source
             if source is None:
                 return
             node = source
-            depth += 1
 
     def _add_problem_record(
         self, problem: Any, key: tuple[str, int], *, charged: int = 0
@@ -3271,7 +3268,7 @@ def _problem_key_image(key: tuple[str, int]) -> list[Any]:
 
 
 def _problem_key(raw: Any) -> tuple[str, int]:
-    """Return one exported problem key as ``(position text, source depth)``."""
+    """Return one exported problem key as ``(position text, number)``."""
     if (
         not isinstance(raw, (list, tuple))
         or len(raw) != 2
@@ -3280,7 +3277,7 @@ def _problem_key(raw: Any) -> tuple[str, int]:
         or not isinstance(raw[1], (int, np.integer))
         or int(raw[1]) < 0
     ):
-        _checkpoint_error("a problem key must be [position, depth]")
+        _checkpoint_error("a problem key must be [position, number]")
     return str(raw[0]), int(raw[1])
 
 

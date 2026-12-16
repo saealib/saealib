@@ -42,7 +42,8 @@ class Islands(Optimizer):
 
     The component has no strategy, initializer, termination condition, or
     comparator of its own and publishes empty collections. Its islands are the
-    optimizations in ``islands``.
+    optimizations in ``islands``; hand candidates to one of them, since what this
+    component itself receives reaches no island.
 
     Parameters
     ----------

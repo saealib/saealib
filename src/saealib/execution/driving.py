@@ -484,6 +484,41 @@ class Optimizer(Component):
         """Advance this optimization by one step inside its parent's method."""
         return _optimizer_runtime(self)._optimization_for_component(self).step_once()
 
+    def receive(self, x: Any, target: str = "archive") -> None:
+        """Hand candidate rows to this optimization for its next step.
+
+        Call this where ``step_once()`` may be called: inside the enclosing
+        optimization's ``initialize``, ``propose``, or ``apply_results``.
+
+        Parameters
+        ----------
+        x : array-like, GenomeBatch, or object
+            One candidate or a batch in this optimization's problem space.  In a
+            space of numbers a two-dimensional array is a batch, one row for each
+            candidate; in any other space a batch is a ``GenomeBatch`` and
+            anything else is one candidate.  What the space does not accept, such
+            as a wrong dimension or a value out of bounds, is refused here.
+        target : {"archive", "population"}, optional
+            ``"archive"`` records the evaluated rows in the archives only and
+            needs no special declaration; ``"population"`` also appends them to
+            the population and requires that this optimization takes rows.
+
+        Notes
+        -----
+        The rows are evaluated with this optimization's problem and counted
+        there at the start of its next ``step_once()``, after its stop test,
+        and taken into its collections before the step proposes.  A step that
+        fails drops the rows it received and reuses the rows it already
+        evaluated on retry.  Rows still queued when the optimization finishes
+        are dropped without evaluation or charge.  Rows that need more than
+        the remaining evaluation budget are dropped with a warning before they
+        allocate IDs or evaluate; rows that use the last of the budget are
+        evaluated and charged, and if no evaluation budget remains for that
+        step the step finishes without taking them into the collections.
+        """
+        runtime = _optimizer_runtime(self)
+        runtime._optimization_for_component(self).receive(x, target)
+
     @updates("termination")
     def _change_termination(self, termination: Any) -> None:
         """Validate and take one new stop condition."""

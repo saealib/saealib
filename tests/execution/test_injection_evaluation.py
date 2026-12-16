@@ -1150,6 +1150,24 @@ def test_a_request_that_spends_the_remaining_budget_finishes_the_run() -> None:
         runtime.close()
 
 
+def test_a_dropped_request_does_not_repeat_the_rows_behind_it() -> None:
+    evaluator = RequestsFromSubmit(lambda: _request([3.0, 3.0]))
+    runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6)
+    evaluator.runtime = runtime
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        runtime.request(_request(*([float(i), 1.0] for i in range(1, 6))))
+        runtime.request(_request([1.0, 2.0]))
+        with pytest.warns(RuntimeWarning, match="needs more than the remaining"):
+            runtime._commit_point()
+        assert [type(entry).__name__ for entry in runtime._rows] == [
+            "_AppendEvaluatedRows",
+            "_AppendUnevaluatedRows",
+        ]
+    finally:
+        runtime.close()
+
+
 def test_a_ledger_retry_charges_each_attempt() -> None:
     class FailsFirstAttempt(ScriptedEvaluator):
         def collect(self, handle: Any, *, wait: bool = True) -> Any:

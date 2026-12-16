@@ -1,0 +1,915 @@
+"""Handing candidate rows to a child optimization."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from contextlib import contextmanager
+from typing import Any, ClassVar
+
+import numpy as np
+import pytest
+from test_driver import ScriptedEvaluator, Strategy
+from test_genome_ga_pso_runtime import _genome_algorithm, _permutation_problem
+from test_individual_based_runtime import _ga, _ib
+
+import saealib.execution.driver as driver_module
+from saealib import (
+    PSO,
+    Problem,
+    RandomInitializer,
+    SteadyStateStrategy,
+    max_gen,
+)
+from saealib.callback import (
+    ConfigurationCommittedEvent,
+    PostEvaluationEvent,
+    PostEvaluationRequestEvent,
+)
+from saealib.component import Component
+from saealib.component.position import Position
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Optimizer, Proposal, StepStatus
+from saealib.execution.evaluator import ORIGIN_KIND_APPENDED_ROWS
+from saealib.execution.initializer import GenomeInitializer
+from saealib.population.genome import DenseVectorBatch
+from saealib.strategies.direct import _direct_component
+from saealib.surrogate import GlobalSurrogateManager, RBFSurrogate
+from saealib.surrogate.rbf_kernels import GaussianKernel
+
+
+def _problem(
+    dim: int = 2,
+    *,
+    hard_max_fe: int | None = None,
+    func: Callable[[Any], np.ndarray] | None = None,
+) -> Problem:
+    if func is None:
+
+        def sphere(x: Any) -> np.ndarray:
+            return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+        func = sphere
+    return Problem(
+        func=func,
+        dim=dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * dim,
+        ub=[5.0] * dim,
+        hard_max_fe=hard_max_fe,
+    )
+
+
+class _Relay(Optimizer):
+    _required_children = ()
+
+    def __init__(
+        self,
+        child: Optimizer,
+        *,
+        action: Callable[[Optimizer, int], None] | None = None,
+        after_step: Callable[[int], None] | None = None,
+    ) -> None:
+        super().__init__(None, None, None)
+        self.child = child
+        self.action = action
+        self.after_step = after_step
+        self.step_child = True
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        return Proposal(candidates=population.empty_like())
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        if self.action is not None:
+            self.action(self.child, progress.step)
+        if self.step_child:
+            self.child.step_once()
+        if self.after_step is not None:
+            self.after_step(progress.step)
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        pass
+
+    def should_stop(self, observation: Any) -> bool:
+        return self.child.observation.finish_reason is not None
+
+
+@contextmanager
+def _open(
+    root: Optimizer,
+    problem: Problem,
+    evaluator: Any = None,
+    *,
+    seed: int = 1,
+):
+    runtime = _Runtime(
+        root,
+        problem,
+        ScriptedEvaluator() if evaluator is None else evaluator,
+        seed=seed,
+    )
+    try:
+        yield runtime
+    finally:
+        runtime.close()
+
+
+def _child_strategy(
+    problem: Problem,
+    *,
+    n: int = 2,
+    termination: Any = None,
+) -> tuple[Optimizer, Strategy]:
+    strategy = Strategy(n=n)
+    child = Optimizer(
+        strategy,
+        RandomInitializer(n, n),
+        max_gen(5) if termination is None else termination,
+        problem=problem,
+    )
+    return child, strategy
+
+
+def _rows(collection: Any, name: str) -> list[Any]:
+    return np.asarray(collection.get_array(name)[: len(collection)]).tolist()
+
+
+def _row_values(collection: Any, row: list[float]) -> np.ndarray:
+    values = np.asarray(collection.get_array("x")[: len(collection)])
+    matches = np.flatnonzero(np.all(values == np.asarray(row), axis=1))
+    assert len(matches) == 1
+    return matches[0]
+
+
+def test_receive_evaluates_a_batch_with_the_child_problem_on_its_next_step() -> None:
+    child, _ = _child_strategy(_problem(2))
+    received = [[1.0, 2.0], [3.0, 4.0]]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received)
+
+    evaluator = ScriptedEvaluator()
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1), evaluator) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert child.observation.fe == 2
+        assert runtime.step() is StepStatus.ADVANCED
+        assert child.observation.fe == 2 + len(received) + 2
+        archive = child.observation.archive
+        appended_ids = []
+        for row in received:
+            match = _row_values(archive, row)
+            appended_ids.append(int(archive.get_array("id")[match]))
+            assert float(archive.get_array("f")[match][0]) == float(
+                np.sum(np.asarray(row) ** 2)
+            )
+        appended = [
+            request
+            for request in evaluator.submitted
+            if request.metadata.get("origin_kind") == ORIGIN_KIND_APPENDED_ROWS
+        ]
+        assert len(appended) == 1
+        assert appended[0].candidate_ids.tolist() == appended_ids
+
+
+def test_receive_with_population_target_adds_each_row_once_to_both_collections() -> (
+    None
+):
+    child, _ = _child_strategy(_problem(2))
+    received = [1.0, 2.0]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received, target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        population = child.observation.population
+        archive = child.observation.archive
+        row = _row_values(population, received)
+        candidate_id = int(population.get_array("id")[row])
+        assert (
+            int(archive.get_array("id")[: len(archive)].tolist().count(candidate_id))
+            == 1
+        )
+        before = child.observation.fe
+        assert before == 5
+        assert runtime.step() is StepStatus.ADVANCED
+        assert child.observation.fe == before + 2
+
+
+def test_receive_accepts_a_single_candidate_and_a_two_dimensional_batch() -> None:
+    child, _ = _child_strategy(_problem(2))
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive([1.0, 2.0])
+        if step == 3:
+            target.receive(np.asarray([[3.0, 4.0], [-5.0, 5.0]]))
+            target.receive(DenseVectorBatch([[-1.0, -2.0]]))
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(5):
+            runtime.step()
+        archive = child.observation.archive
+        for row in ([1.0, 2.0], [3.0, 4.0], [-5.0, 5.0], [-1.0, -2.0]):
+            _row_values(archive, row)
+
+
+@pytest.mark.parametrize(
+    ("bad", "match"),
+    [
+        ([1.0], "dimension mismatch"),
+        (["a", 1.0], "not numeric"),
+        ([float("nan"), 1.0], "out of bounds or non-finite"),
+        ([50.0, 1.0], "out of bounds or non-finite"),
+        ({"a": 1}, "not numeric"),
+        ([[[1.0, 2.0]]], "2D array"),
+    ],
+)
+def test_receive_refuses_bad_candidates_in_the_call_with_the_child_position(
+    bad: Any, match: str
+) -> None:
+    child, _ = _child_strategy(_problem(2))
+    errors: list[ValidationError] = []
+    evaluator = ScriptedEvaluator()
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        with pytest.raises(ValidationError, match=match) as raised:
+            target.receive(bad)
+        errors.append(raised.value)
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1), evaluator) as runtime:
+        for _ in range(3):
+            runtime.step()
+        assert errors
+        assert str(child.observation.position) in str(errors[0])
+        assert not any(
+            request.metadata.get("origin_kind") == ORIGIN_KIND_APPENDED_ROWS
+            for request in evaluator.submitted
+        )
+        assert child.observation.fe == 4
+
+
+def test_receive_refuses_a_closed_population_only_for_the_population_target() -> None:
+    class Closed(Component):
+        _assumptions: ClassVar[dict[str, bool]] = {
+            "population.accepts_injected_rows": False
+        }
+
+    child, strategy = _child_strategy(_problem(2))
+    closed = Closed()
+    strategy.extra = closed
+    refused: list[ConfigurationError] = []
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        try:
+            target.receive([1.0, 2.0], target="population")
+        except ConfigurationError as error:
+            refused.append(error)
+        target.receive([1.0, 2.0], target="archive")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(3):
+            runtime.step()
+        assert len(refused) == 1
+        assert refused[0].code == "optimization_takes_no_rows"
+        assert refused[0].diagnostics[0].path == runtime.tree.position_of(closed)
+        _row_values(child.observation.archive, [1.0, 2.0])
+        assert child.observation.fe == 5
+
+
+def test_receive_is_available_where_step_once_is_allowed() -> None:
+    child, _ = _child_strategy(_problem(2))
+    runtime_error: list[ConfigurationError] = []
+    unbound, _ = _child_strategy(_problem(2))
+    with pytest.raises(ConfigurationError, match="not bound"):
+        unbound.receive([1.0, 2.0])
+
+    def action(target: Optimizer, step: int) -> None:
+        del target
+        if step != 2:
+            return
+        with pytest.raises(ConfigurationError) as raised:
+            root.receive([1.0, 2.0])
+        runtime_error.append(raised.value)
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        with pytest.raises(ConfigurationError, match="root optimization"):
+            root.receive([1.0, 2.0])
+        with pytest.raises(ConfigurationError, match="itself, not from a callback"):
+            child.receive([1.0, 2.0])
+        runtime.step()
+        runtime.step()
+        runtime.step()
+        assert runtime_error
+        assert runtime_error[0].code == "runtime_reentered"
+
+
+def test_receive_works_for_a_child_inside_a_child() -> None:
+    grandchild, _ = _child_strategy(_problem(2), n=1)
+
+    class Middle(Optimizer):
+        _required_children = ()
+
+        def __init__(self, inner: Optimizer) -> None:
+            super().__init__(None, None, max_gen(3))
+            self.inner = inner
+
+        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            if progress.step == 1:
+                self.inner.receive([1.0, 2.0], target="population")
+            self.inner.step_once()
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ):
+            pass
+
+        def should_stop(self, observation: Any) -> bool:
+            return self.inner.observation.finish_reason is not None
+
+    middle = Middle(grandchild)
+    root = _Relay(middle)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(4):
+            runtime.step()
+        assert grandchild.observation.fe > 0
+        _row_values(grandchild.observation.population, [1.0, 2.0])
+
+
+def test_receive_from_a_sibling_is_refused() -> None:
+    errors: list[ConfigurationError] = []
+
+    class Reaching(Strategy):
+        def __init__(self, reach: Callable[[], None]) -> None:
+            super().__init__(n=1)
+            self.reach = reach
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            if progress.step == 1:
+                try:
+                    self.reach()
+                except ConfigurationError as error:
+                    errors.append(error)
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    class Two(Optimizer):
+        _required_children = ()
+
+        def __init__(self, first: Optimizer, second: Optimizer) -> None:
+            super().__init__(None, None, None)
+            self.first = first
+            self.second = second
+
+        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            self.first.step_once()
+            self.second.step_once()
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ):
+            pass
+
+        def should_stop(self, observation: Any) -> bool:
+            return all(
+                item.observation.finish_reason is not None
+                for item in (self.first, self.second)
+            )
+
+    second = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    first = Optimizer(
+        Reaching(lambda: second.receive([1.0, 2.0])),
+        RandomInitializer(1, 1),
+        max_gen(1),
+        problem=_problem(2),
+    )
+    evaluator = ScriptedEvaluator()
+    with _open(Two(first, second), _problem(1), evaluator) as runtime:
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        assert any("not below the calling" in str(error) for error in errors)
+        assert not any(
+            request.metadata.get("origin_kind") == ORIGIN_KIND_APPENDED_ROWS
+            for request in evaluator.submitted
+        )
+
+
+def test_received_rows_wait_across_parent_steps_until_the_child_steps() -> None:
+    child, _ = _child_strategy(_problem(2))
+    received = [1.0, 2.0]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received)
+
+    class Patient(_Relay):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            if progress.step == 2:
+                self.step_child = False
+            elif progress.step == 4:
+                self.step_child = True
+            return super().propose(
+                population,
+                archive,
+                pareto_archive,
+                progress=progress,
+                limit=limit,
+            )
+
+    root = Patient(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+        runtime.step()
+        assert child.observation.fe == 2
+        runtime.step()
+        assert child.observation.fe == 5
+        _row_values(child.observation.archive, received)
+
+
+def test_retry_reuses_a_row_queued_before_the_failed_step() -> None:
+    def run(fail_after_step: bool) -> tuple[Any, ...]:
+        child, _ = _child_strategy(_problem(2), n=2, termination=max_gen(4))
+        received = [1.0, 2.0]
+        armed = {"receive": True, "fail": fail_after_step}
+
+        def action(target: Optimizer, step: int) -> None:
+            if step == 2 and armed["receive"]:
+                armed["receive"] = False
+                target.receive(received, target="population")
+
+        def after_step(step: int) -> None:
+            if armed["fail"] and step == 3:
+                armed["fail"] = False
+                raise RuntimeError("after reused evaluation")
+
+        class Delayed(_Relay):
+            def propose(self, population, archive, pareto_archive, *, progress, limit):
+                self.step_child = progress.step != 2
+                return super().propose(
+                    population,
+                    archive,
+                    pareto_archive,
+                    progress=progress,
+                    limit=limit,
+                )
+
+        parent = Delayed(child, action=action, after_step=after_step)
+        evaluator = ScriptedEvaluator()
+        events: list[Any] = []
+        with _open(parent, _problem(1), evaluator, seed=3) as runtime:
+            runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.ADVANCED
+            assert child.observation.fe == 2
+            if fail_after_step:
+                with pytest.raises(RuntimeError, match="reused evaluation"):
+                    runtime.step()
+            else:
+                assert runtime.step() is StepStatus.ADVANCED
+            while runtime.step() is not StepStatus.FINISHED:
+                pass
+            return _failure_snapshot(runtime, child, evaluator, events)
+
+    assert run(True) == run(False)
+
+
+def test_received_rows_are_dropped_when_the_child_stops_without_evaluating() -> None:
+    child, _ = _child_strategy(_problem(2), n=1, termination=max_gen(1))
+    received = [1.0, 2.0]
+    child_state: list[Any] = []
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 3:
+            target.receive(received)
+
+    evaluator = ScriptedEvaluator()
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1), evaluator) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+        child_state.append(runtime._optimizations[child.observation.position])
+        assert child_state[0]._rows == []
+        submitted = len(evaluator.submitted)
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        assert len(evaluator.submitted) == submitted
+        assert child.observation.fe == 2
+        assert child_state[0]._rows == []
+
+
+def test_receive_over_the_remaining_budget_drops_before_allocating() -> None:
+    child, _ = _child_strategy(_problem(2, hard_max_fe=3), n=1, termination=max_gen(4))
+    received = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]
+    evaluator = ScriptedEvaluator()
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received)
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1), evaluator) as runtime:
+        runtime.step()
+        runtime.step()
+        with pytest.warns(RuntimeWarning, match="needs more than the remaining"):
+            runtime.step()
+        assert not any(
+            request.metadata.get("origin_kind") == ORIGIN_KIND_APPENDED_ROWS
+            for request in evaluator.submitted
+        )
+        assert child.observation.fe == 2
+        assert len(child.observation.archive) == 2
+
+
+def test_receive_using_the_last_budget_counts_it_without_taking_the_row() -> None:
+    child, _ = _child_strategy(_problem(2, hard_max_fe=2), n=1, termination=max_gen(4))
+    events: list[Any] = []
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive([1.0, 2.0])
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+        runtime.step()
+        runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
+        assert child.observation.fe == 2
+        assert child.observation.finish_reason == "hard_max_fe"
+        assert child.observation.step == 0
+        assert [1.0, 2.0] not in _rows(child.observation.archive, "x")
+        appended = [
+            event for event in events if event.origin_kind == ORIGIN_KIND_APPENDED_ROWS
+        ]
+        assert len(appended) == 1
+        assert appended[0].size == 1
+
+
+def test_receive_reports_the_request_event_at_the_child_position_once() -> None:
+    child, _ = _child_strategy(_problem(2))
+    events: list[Any] = []
+    committed: list[Any] = []
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive([1.0, 2.0], target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+        runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
+        for _ in range(3):
+            runtime.step()
+        appended = [
+            event for event in events if event.origin_kind == ORIGIN_KIND_APPENDED_ROWS
+        ]
+        assert len(appended) == 1
+        assert appended[0].ctx.position == child.observation.position
+        assert appended[0].size == 1
+        assert committed == []
+
+
+class _FailCollectOnce(ScriptedEvaluator):
+    def __init__(self, error: BaseException) -> None:
+        super().__init__()
+        self.error = error
+        self.armed = False
+
+    def collect(self, handle: Any, *, wait: bool = True) -> Any:
+        if self.armed:
+            self.armed = False
+            raise self.error
+        return super().collect(handle, wait=wait)
+
+
+def _failure_snapshot(
+    runtime: _Runtime,
+    child: Optimizer,
+    evaluator: ScriptedEvaluator,
+    events: list[Any],
+) -> tuple[Any, ...]:
+    observation = child.observation
+    return (
+        observation.step,
+        observation.gen,
+        observation.fe,
+        observation.finish_reason,
+        _rows(observation.population, "id"),
+        _rows(observation.population, "x"),
+        _rows(observation.population, "f"),
+        _rows(observation.archive, "id"),
+        _rows(observation.archive, "x"),
+        _rows(observation.archive, "f"),
+        [
+            (
+                int(request.request_id),
+                request.candidate_ids.tolist(),
+                request.metadata.get("origin_kind"),
+            )
+            for request in evaluator.submitted
+        ],
+        [
+            (
+                int(event.origin_kind),
+                str(event.ctx.position),
+                event.candidate_ids.tolist(),
+                int(event.size),
+            )
+            for event in events
+        ],
+    )
+
+
+def _receive_failure_run(
+    point: str | None, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Any, ...]:
+    child, strategy = _child_strategy(_problem(2), n=2, termination=max_gen(4))
+    received = [1.0, 2.0]
+    evaluator = _FailCollectOnce(RuntimeError("collect failed"))
+    events: list[Any] = []
+    armed = {
+        "receive": point == "after_receive",
+        "append": point == "intake",
+        "evaluation": point == "evaluation",
+        "after_step": point == "after_step",
+    }
+    original_append = driver_module._append_evaluated_rows
+    if point == "intake":
+
+        def failing_append(optimization: Any, trial: Any, count: int) -> None:
+            if armed["append"]:
+                armed["append"] = False
+                raise RuntimeError("intake failed")
+            original_append(optimization, trial, count)
+
+        monkeypatch.setattr(driver_module, "_append_evaluated_rows", failing_append)
+    if point == "propose":
+        strategy.fail_on_call[1] = RuntimeError("proposal failed")
+    if point == "apply":
+        strategy.fail_apply_on[1] = RuntimeError("application failed")
+    if point == "publication":
+        real = driver_module.OptimizationState
+        failed = {"once": True}
+
+        def building(**kwargs: Any) -> Any:
+            if (
+                failed["once"]
+                and kwargs.get("position") == Position.root()
+                and kwargs.get("step") == 2
+            ):
+                failed["once"] = False
+                raise RuntimeError("publication failed")
+            return real(**kwargs)
+
+        monkeypatch.setattr(driver_module, "OptimizationState", building)
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        target.receive(received, target="population")
+        if armed["receive"]:
+            armed["receive"] = False
+            raise RuntimeError("after receive")
+        if armed["evaluation"]:
+            armed["evaluation"] = False
+            evaluator.armed = True
+
+    def after_step(step: int) -> None:
+        if armed["after_step"] and step == 2:
+            armed["after_step"] = False
+            raise RuntimeError("after child step")
+
+    root = _Relay(child, action=action, after_step=after_step)
+    with _open(root, _problem(1), evaluator, seed=2) as runtime:
+        runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        if point is not None:
+            with pytest.raises(RuntimeError):
+                runtime.step()
+        else:
+            assert runtime.step() is StepStatus.ADVANCED
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        return _failure_snapshot(runtime, child, evaluator, events)
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        None,
+        "after_receive",
+        "evaluation",
+        "intake",
+        "propose",
+        "apply",
+        "after_step",
+        "publication",
+    ],
+)
+def test_receive_failure_at_each_point_retries_like_the_uninterrupted_run(
+    point: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = _receive_failure_run(None, monkeypatch)
+    assert _receive_failure_run(point, monkeypatch) == expected
+
+
+def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> None:
+    problem = _problem(2)
+    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    child = Optimizer(strategy, RandomInitializer(4, 4), max_gen(3), problem=problem)
+    received = [1.0, 2.0]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received, target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(3):
+            runtime.step()
+        assert len(child.observation.population) == 5
+        _row_values(child.observation.population, received)
+        _row_values(child.observation.archive, received)
+        runtime.step()
+        assert len(child.observation.population) == 5
+        _row_values(child.observation.population, received)
+
+
+def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> None:
+    problem = _problem(2)
+    base = PSO()._for_driver()
+    algorithm = type(base)(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
+    child = Optimizer(
+        _direct_component(n_offspring=4, algorithm=algorithm),
+        RandomInitializer(4, 4),
+        max_gen(3),
+        problem=problem,
+    )
+    received = [1.0, 2.0]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received, target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(3):
+            runtime.step()
+        population = child.observation.population
+        row = _row_values(population, received)
+        assert len(population) == 5
+        assert _rows(population, "pbest_x")[row] == received
+        assert _rows(population, "pbest_f")[row] == [float(np.sum(np.square(received)))]
+        runtime.step()
+        next_population = child.observation.population
+        next_x = np.asarray(_rows(next_population, "pbest_x"), dtype=float)
+        next_f = np.asarray(_rows(next_population, "pbest_f"), dtype=float)
+        assert len(next_x) == 5
+        np.testing.assert_allclose(
+            np.sum(next_x**2, axis=1)[:, None], next_f, rtol=1e-12, atol=1e-12
+        )
+        assert float(next_f.min()) <= float(np.sum(np.square(received)))
+
+
+def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
+    class RecordingRBF(RBFSurrogate):
+        def __init__(self) -> None:
+            super().__init__(GaussianKernel())
+            self.train_x: list[np.ndarray] = []
+
+        def fit(self, train_x: Any, train_y: Any) -> Any:
+            self.train_x.append(np.array(train_x, dtype=float, copy=True))
+            return super().fit(train_x, train_y)
+
+    problem = _problem(2)
+    surrogate = RecordingRBF()
+    manager = GlobalSurrogateManager(surrogate)._for_driver()
+    strategy = _ib(problem, algorithm=_ga(problem), manager=manager)
+    child = Optimizer(strategy, RandomInitializer(4, 4), max_gen(3), problem=problem)
+    received = [1.0, 2.0]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received, target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(3):
+            runtime.step()
+        assert len(child.observation.population) == 5
+        _row_values(child.observation.population, received)
+        _row_values(child.observation.archive, received)
+        fitted = surrogate.train_x[-1]
+        assert np.any(np.all(fitted == np.asarray(received), axis=1))
+
+
+def test_steady_state_receiver_takes_the_received_row_without_refilling() -> None:
+    problem = _problem(2)
+    strategy = SteadyStateStrategy()._for_driver(algorithm=_ga(problem))
+    child = Optimizer(strategy, RandomInitializer(4, 4), max_gen(3), problem=problem)
+    received = [1.0, 2.0]
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(received, target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(3):
+            runtime.step()
+        assert len(child.observation.population) == 5
+        _row_values(child.observation.population, received)
+        _row_values(child.observation.archive, received)
+        runtime.step()
+        _row_values(child.observation.population, received)
+
+
+def test_a_child_that_finishes_keeps_the_step_it_published_last() -> None:
+    child, _ = _child_strategy(_problem(2), termination=max_gen(2))
+    root = _Relay(child)
+    with _open(root, _problem(1)) as runtime:
+        steps = []
+        while child.observation.finish_reason is None:
+            runtime.step()
+            steps.append(child.observation.step)
+        assert steps == [0, 0, 1, 2, 2]
+
+
+def test_a_received_row_is_reported_before_the_results_of_the_step() -> None:
+    child, _ = _child_strategy(_problem(2))
+    seen: list[Any] = []
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive([1.0, 2.0])
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        runtime.step()
+        runtime.step()
+        runtime.callbacks.register(
+            PostEvaluationRequestEvent, lambda event: seen.append(event.origin_kind)
+        )
+        runtime.callbacks.register(
+            PostEvaluationEvent, lambda event: seen.append("results")
+        )
+        runtime.step()
+    assert seen == [ORIGIN_KIND_APPENDED_ROWS, "results", 0]
+
+
+def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
+    problem = _permutation_problem()
+    child = Optimizer(
+        _direct_component(n_offspring=None, algorithm=_genome_algorithm(problem)),
+        GenomeInitializer(4, 4),
+        max_gen(3),
+        problem=problem,
+    )
+
+    def action(target: Optimizer, step: int) -> None:
+        if step == 2:
+            target.receive(list(range(7)), target="population")
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1)) as runtime:
+        for _ in range(4):
+            runtime.step()
+        assert child.observation.gen == 2
+        assert child.observation.fe == 4 + 1 + 5 + 5

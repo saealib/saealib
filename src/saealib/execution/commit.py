@@ -80,7 +80,6 @@ from saealib.component.tree import (
 )
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import (
-    BudgetExhaustedError,
     ConfigurationError,
     EvaluationFatalError,
     ReplacementRejectedError,
@@ -95,11 +94,7 @@ from saealib.execution._optimization_parts import (
     _problem_decided,
 )
 from saealib.execution.driven_history import record_commit_point
-from saealib.execution.evaluator import (
-    ORIGIN_KIND_APPENDED_ROWS,
-    ORIGIN_KIND_METADATA,
-    request_origin_kind,
-)
+from saealib.execution.evaluator import request_origin_kind
 from saealib.execution.random_streams import _normalize_seed
 from saealib.execution.transition import (
     _ADD,
@@ -110,13 +105,9 @@ from saealib.execution.transition import (
     TransitionContext,
     _added_names,
     _evaluate_request,
-    _issue_and_wait,
-    _outcome,
     _rebuild_values,
-    _split_request,
     _stage_at,
 )
-from saealib.execution.transition_evaluation import rows_for
 from saealib.population.population import _same_column_spec
 from saealib.termination import _MaxFe
 
@@ -731,72 +722,6 @@ class _PreparedOptimization:
                 raise _RejectionError(record.position, error) from error
         self.generator = None
 
-    def evaluate_entry(self, entry: Any) -> Any:
-        runtime = self.runtime
-        ledger = self.tables.ledger
-        row_count = len(entry.genomes)
-        try:
-            hold = ledger.hold_budget(row_count, problem=self.problem)
-        except BudgetExhaustedError:
-            warnings.warn(
-                f"a row request of {row_count} rows needs more than the remaining "
-                f"evaluation budget of {self.owner._limit()} rows; "
-                "it is dropped",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            return None
-        self.commit.hold = hold
-        ids = runtime.allocator.allocate(row_count)
-        rows_owner = self.owner.published.population.empty_like(capacity=row_count)
-        rows_owner._extend_internal(
-            {"id": ids, "genomes": entry.genomes}, preserve_ids=True
-        )
-        plan = _split_request(
-            self.owner,
-            ids,
-            {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
-        )
-        self.commit.after = True
-        _issue_and_wait(
-            self.owner,
-            plan,
-            rows_owner,
-            owner=self.position,
-            hold=hold,
-            tickets=self.tickets,
-            apply=lambda arrival: self._apply_rows(rows_owner, arrival),
-        )
-        ledger.release(hold)
-        self.commit.hold = None
-        outcome = _outcome(rows_owner, ids)
-        kept = outcome.candidate_ids
-        dropped = row_count - len(kept)
-        if dropped:
-            warnings.warn(
-                f"{dropped} of {row_count} rows of a row request did not complete "
-                "and are dropped",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-        if not len(kept):
-            return None
-        return _AppendEvaluatedRows(
-            genomes=rows_owner.genomes.take(rows_for(rows_owner, kept)),
-            f=outcome.f,
-            g=outcome.g,
-            cv=outcome.cv,
-            target=entry.target,
-            candidate_ids=kept,
-        )
-
-    def _apply_rows(self, rows_owner: Any, arrival: Any) -> None:
-        from saealib.execution.driver import _apply_true_rows, _arrival_rows
-
-        rows = _arrival_rows(arrival)
-        if len(rows[0]):
-            _apply_true_rows(rows_owner, rows)
-
     def publish_normal(self) -> None:
         owner = self.owner
         published = owner.published
@@ -1308,8 +1233,16 @@ class _CommitPoint:
                     diagnostic=diagnostic,
                     source=self._source_for(diagnostic),
                 )
-        if any(entry.target == _POPULATION_TARGET for entry in runtime._rows):
-            refusal = _injected_rows_refusal(self.applied_tree, _POPULATION_TARGET)
+        parts = _optimization_parts(self.applied_tree)
+        for opt_position, optimization in list(self.tables.optimizations.items()):
+            if not any(
+                entry.target == _POPULATION_TARGET for entry in optimization._rows
+            ):
+                continue
+            part = parts.get(opt_position)
+            if part is None:
+                continue
+            refusal = _injected_rows_refusal(part, _POPULATION_TARGET)
             if refusal is not None:
                 position, error = refusal
                 diagnostic = _diagnostic(position, str(error), _PLACEMENT)
@@ -1319,7 +1252,6 @@ class _CommitPoint:
                     diagnostic=diagnostic,
                     source=self._source_for(diagnostic),
                 )
-        parts = _optimization_parts(self.applied_tree)
         owners = {
             position: root
             for root, part in parts.items()
@@ -1499,7 +1431,8 @@ class _CommitPoint:
         if self.in_flight:
             return False
         return any(
-            isinstance(entry, _AppendUnevaluatedRows) for entry in self.runtime._rows
+            isinstance(entry, _AppendUnevaluatedRows)
+            for entry in self.optimization._rows
         )
 
     def _evaluate_rows(self) -> None:
@@ -1510,24 +1443,13 @@ class _CommitPoint:
         for a later commit point.  A replaced entry keeps its place and a
         removed one does not skip the next entry.
         """
-        runtime = self.runtime
         prepared = self.prepared[self.optimization.position]
         if prepared.in_flight:
             return
-        end = len(runtime._rows)
-        index = 0
-        while index < end:
-            entry = runtime._rows[index]
-            if not isinstance(entry, _AppendUnevaluatedRows):
-                index += 1
-                continue
-            evaluated = prepared.evaluate_entry(entry)
-            if evaluated is None:
-                del runtime._rows[index]
-                end -= 1
-            else:
-                runtime._rows[index] = evaluated
-                index += 1
+        queue = self.optimization._evaluate_queued_rows(
+            prepared.tickets, on_issue=lambda: setattr(self, "after", True)
+        )
+        self.optimization._rows = queue
 
     # ------------------------------------------------- declarations and facts
 
@@ -1639,7 +1561,7 @@ class _CommitPoint:
         """Dispatch one request event per evaluated physical request, in order."""
         runtime = self.runtime
         for ticket, prepared in self._ordered_tickets():
-            for payload, origin in _request_payloads([ticket]):
+            for payload, origin in _request_payloads(prepared.owner, [ticket]):
                 runtime._dispatch(_request_event(prepared.observation, payload, origin))
 
     def _warn_requests(self) -> None:
@@ -1650,7 +1572,7 @@ class _CommitPoint:
         """
         runtime = self.runtime
         for ticket, prepared in self._ordered_tickets():
-            for payload, origin in _request_payloads([ticket]):
+            for payload, origin in _request_payloads(prepared.owner, [ticket]):
                 if runtime._close_requested or runtime._closed:
                     return
                 try:
@@ -2511,17 +2433,17 @@ def _portable_checkpointing_refusal(
 
 
 def _injected_rows_refusal(
-    tree: Any, target: str
+    part: _OptimizationPart, target: str
 ) -> tuple[Position, ValidationError] | None:
-    """Return the refusal of population rows by a component of the tree."""
+    """Return the refusal of population rows by a component of one optimization."""
     if target != _POPULATION_TARGET:
         return None
-    position = _refuses_injected_rows(_optimization_parts(tree)[Position.root()])
+    position = _refuses_injected_rows(part)
     if position is None:
         return None
     return position, ValidationError(
         f"a row request targets population, but "
-        f"{type(tree[position]).__name__} at {position} declares "
+        f"{type(part.tree[position]).__name__} at {position} declares "
         "population.accepts_injected_rows=False"
     )
 
@@ -2647,14 +2569,18 @@ def _run_commit_point(optimization: Any) -> None:
     _CommitPoint(optimization).run()
 
 
-def _request_payloads(tickets: list[Any]) -> list[tuple[Any, ...]]:
+def _request_payloads(optimization: Any, tickets: list[Any]) -> list[tuple[Any, ...]]:
     """Return one request event payload and origin per final arrival, in order."""
     from saealib.execution.driver import _request_payload
 
     payloads: list[tuple[Any, ...]] = []
     for ticket in tickets:
         final = sorted(
-            (arrival for arrival in ticket.arrivals if arrival.final),
+            (
+                arrival
+                for arrival in optimization._logged_ticket_arrivals(ticket)
+                if arrival.final
+            ),
             key=lambda arrival: (arrival.request_index, arrival.serial),
         )
         payloads.extend(

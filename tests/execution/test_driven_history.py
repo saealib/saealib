@@ -18,7 +18,7 @@ from saealib.execution.driven_history import record_commit_point, record_publica
 from saealib.execution.driving import Progress, StepStatus
 from saealib.execution.evaluator import EvaluationStatus
 from saealib.execution.history import History, record_decision
-from saealib.execution.ledger import EvaluationPlan, _Arrival
+from saealib.execution.ledger import EvaluationPlan, _Arrival, _ProblemRecord
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -176,6 +176,7 @@ def _arrival(
         charged_after=charged_after,
         rows_charged=rows_charged,
         error=None,
+        problem_record=_ProblemRecord(problem=problem, key=("", 0)),
     )
 
 

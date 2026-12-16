@@ -49,7 +49,7 @@ _ATTEMPT_METADATA = "attempt"
 _FIDELITY_METADATA = "fidelity"
 _COST_METADATA = "estimated_cost"
 
-_STATE_VERSION = 4
+_STATE_VERSION = 5
 
 _TERMINAL_STATUSES = frozenset(
     {
@@ -95,12 +95,6 @@ class _ClosingReason(enum.Enum):
     SUBMISSION_FAILED = "submission-failed"
     TIMEOUT = "timeout"
 
-
-_TICKET_STATES_BY_FLAG = {
-    "cancelled": _TicketState.CANCELLED,
-    "released": _TicketState.RELEASED,
-    "suspended": _TicketState.SUSPENDED,
-}
 
 _SUBMITTED_REASONS = frozenset(
     {
@@ -212,7 +206,7 @@ def _checkpoint_error(message: str, cause: BaseException | None = None) -> NoRet
 def _require_fields(
     mapping: Mapping[str, Any], names: tuple[str, ...], where: str
 ) -> None:
-    """Refuse a version 4 state that omitted a required field."""
+    """Refuse a state that omitted a required field."""
     for name in names:
         if name not in mapping:
             _checkpoint_error(f"{where} is missing {name}")
@@ -536,15 +530,28 @@ class EvaluationPlan:
         )
 
 
+@dataclass(eq=False)
+class _ProblemRecord:
+    """Ledger state that belongs to one problem identity."""
+
+    problem: Any
+    key: tuple[str, int]
+    charged: int = 0
+    codec: Any = None
+
+
 class _BudgetHold:
     """Rows of the hard evaluation budget held for one plan."""
 
-    __slots__ = ("hold_id", "limits", "released", "rows")
+    __slots__ = ("hold_id", "limits", "problem_record", "released", "rows")
 
-    def __init__(self, hold_id: int, rows: int, *, limits: bool) -> None:
+    def __init__(
+        self, hold_id: int, rows: int, *, limits: bool, problem_record: _ProblemRecord
+    ) -> None:
         self.hold_id = hold_id
         self.rows = rows
         self.limits = limits
+        self.problem_record = problem_record
         self.released = False
 
     def __repr__(self) -> str:
@@ -608,6 +615,7 @@ class _Arrival:
     charged_after: int
     rows_charged: bool
     error: EvaluationErrorInfo | None
+    problem_record: _ProblemRecord
     record: _Request | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -666,6 +674,7 @@ class _Request:
     replicate: int
     step: int
     owner: Position
+    problem_record: _ProblemRecord
     plan_serial: int
     candidate_ids: np.ndarray
     payload: GenomeBatch | None
@@ -810,8 +819,6 @@ class _EvaluationLedger:
         Largest number of rows submitted requests may reserve.
     max_reserved_cost : float or None, optional
         Largest estimated cost submitted requests may reserve.
-    hard_max_fe : int or None, optional
-        Largest charged row count.
     timeout : float or None, optional
         Seconds after which a submitted request is cancelled or detached.
     retry_limit : int, optional
@@ -827,7 +834,6 @@ class _EvaluationLedger:
         max_pending: int | None = None,
         max_reserved_fe: int | None = None,
         max_reserved_cost: float | None = None,
-        hard_max_fe: int | None = None,
         timeout: float | None = None,
         retry_limit: int = 0,
     ) -> None:
@@ -853,12 +859,6 @@ class _EvaluationLedger:
             raise ValidationError(
                 "max_reserved_cost must be finite and non-negative, or None"
             )
-        if hard_max_fe is not None and (
-            isinstance(hard_max_fe, bool)
-            or not isinstance(hard_max_fe, (int, np.integer))
-            or int(hard_max_fe) < 0
-        ):
-            raise ValidationError("hard_max_fe must be a non-negative integer or None")
         if timeout is not None and (not np.isfinite(timeout) or float(timeout) < 0.0):
             raise ValidationError("timeout must be finite and non-negative, or None")
         if (
@@ -882,10 +882,10 @@ class _EvaluationLedger:
         self.max_reserved_cost = (
             None if max_reserved_cost is None else float(max_reserved_cost)
         )
-        self.hard_max_fe = None if hard_max_fe is None else int(hard_max_fe)
         self.timeout = None if timeout is None else float(timeout)
         self.retry_limit = int(retry_limit)
-        self._charged = 0
+        self._problem_records: dict[int, _ProblemRecord] = {}
+        self._key_records: dict[tuple[str, int], _ProblemRecord] = {}
         self._next_request_id = 1
         self._next_ticket_id = 0
         self._next_hold_id = 0
@@ -909,14 +909,76 @@ class _EvaluationLedger:
         self._evaluator_identity = (
             f"{type(evaluator).__module__}.{type(evaluator).__qualname__}"
         )
-        self._genome_codec = _genome_codec(problem)
 
     # ------------------------------------------------------------------ API
 
+    def register_problem(self, position: Position, problem: Any) -> None:
+        """Register *problem* and its source chain under *position*.
+
+        Each problem without a record receives the key ``(position, depth)``
+        along the source chain.  The first registration of a problem keeps its
+        key, and a key already registered for another problem is refused.
+        """
+        if not isinstance(position, Position):
+            raise ValidationError("position must be a Position")
+        position_text = str(position)
+        node = problem
+        depth = 0
+        while True:
+            if id(node) not in self._problem_records:
+                key = (position_text, depth)
+                if key in self._key_records:
+                    raise ValidationError(
+                        f"problem key {key!r} is already registered for another problem"
+                    )
+                self._add_problem_record(node, key)
+            source = node.source
+            if source is None:
+                return
+            node = source
+            depth += 1
+
+    def _add_problem_record(
+        self, problem: Any, key: tuple[str, int], *, charged: int = 0
+    ) -> _ProblemRecord:
+        """Create and index one problem record."""
+        record = _ProblemRecord(
+            problem=problem, key=key, charged=charged, codec=_genome_codec(problem)
+        )
+        self._problem_records[id(problem)] = record
+        self._key_records[key] = record
+        return record
+
+    def _record_for(self, problem: Any) -> _ProblemRecord:
+        """Return the record of *problem*, refusing an unregistered problem."""
+        record = self._problem_records.get(id(problem))
+        if record is None:
+            raise ValidationError("the problem is not registered in this ledger")
+        return record
+
+    def _record_for_exported_key(self, raw_key: Any) -> _ProblemRecord:
+        """Return the record named by an exported problem key."""
+        key = _problem_key(raw_key)
+        record = self._key_records.get(key)
+        if record is None:
+            _checkpoint_error(f"unknown problem key {key!r}")
+        return record
+
+    def _chain(self, record: _ProblemRecord) -> Iterable[_ProblemRecord]:
+        """Yield *record* and every source record along its chain."""
+        yield record
+        while record.problem.source is not None:
+            record = self._record_for(record.problem.source)
+            yield record
+
     @property
     def charged(self) -> int:
-        """Return the cumulative count of physically submitted rows."""
-        return self._charged
+        """Return the cumulative count of the run's problem."""
+        return self._record_for(self.problem).charged
+
+    def charged_for(self, problem: Any) -> int:
+        """Return the cumulative submitted rows charged to *problem*."""
+        return self._record_for(problem).charged
 
     @property
     def fatal(self) -> bool:
@@ -966,17 +1028,43 @@ class _EvaluationLedger:
         limits: list[int] = []
         if self.max_reserved_fe is not None:
             limits.append(max(0, self.max_reserved_fe - self._reserved_rows()))
-        if self.hard_max_fe is not None:
-            limits.append(max(0, self.hard_max_fe - self._charged - self._held_rows()))
+        remaining = self.remaining_fe(self.problem)
+        if remaining is not None:
+            limits.append(remaining)
         return min(limits) if limits else None
 
-    def hold_budget(self, rows: int) -> _BudgetHold:
-        """Reserve *rows* of the hard evaluation budget for one plan.
+    def remaining_fe(self, problem: Any) -> int | None:
+        """Return the smallest remaining budget along the chain of *problem*."""
+        return self._remaining_for_record(self._record_for(problem))
+
+    def _remaining_for_record(
+        self,
+        record: _ProblemRecord,
+        planned: Mapping[_ProblemRecord, int] | None = None,
+    ) -> int | None:
+        remainders: list[int] = []
+        for node in self._chain(record):
+            limit = node.problem.hard_max_fe
+            if limit is None:
+                continue
+            planned_rows = 0 if planned is None else planned.get(node, 0)
+            remainders.append(
+                max(
+                    0,
+                    int(limit) - node.charged - self._held_rows(node) - planned_rows,
+                )
+            )
+        return min(remainders) if remainders else None
+
+    def hold_budget(self, rows: int, *, problem: Any) -> _BudgetHold:
+        """Reserve *rows* of *problem*'s hard evaluation budget for one plan.
 
         Parameters
         ----------
         rows : int
             First-attempt rows the plan will submit.
+        problem : Problem
+            Registered problem whose chain the hold reserves.
 
         Returns
         -------
@@ -989,6 +1077,7 @@ class _EvaluationLedger:
             If the hard budget cannot cover *rows*.
         """
         self._ensure_not_fatal()
+        record = self._record_for(problem)
         if (
             isinstance(rows, bool)
             or not isinstance(rows, (int, np.integer))
@@ -996,15 +1085,17 @@ class _EvaluationLedger:
         ):
             raise ValidationError("hold rows must be a non-negative integer")
         rows = int(rows)
-        if self.hard_max_fe is None:
-            hold = _BudgetHold(self._next_hold_id, rows, limits=False)
-        else:
-            available = self.hard_max_fe - self._charged - self._held_rows()
-            if rows > available:
-                raise BudgetExhaustedError(
-                    "the hard evaluation budget cannot cover the hold"
-                )
-            hold = _BudgetHold(self._next_hold_id, rows, limits=True)
+        remaining = self._remaining_for_record(record)
+        if remaining is not None and rows > remaining:
+            raise BudgetExhaustedError(
+                "the hard evaluation budget cannot cover the hold"
+            )
+        hold = _BudgetHold(
+            self._next_hold_id,
+            rows,
+            limits=remaining is not None,
+            problem_record=record,
+        )
         self._next_hold_id += 1
         self._holds[hold.hold_id] = hold
         return hold
@@ -1047,6 +1138,7 @@ class _EvaluationLedger:
         *,
         owner: Position,
         step: int,
+        problem: Any,
         hold: _BudgetHold | None = None,
         adopt: _Request | Iterable[_Request] | None = None,
         terminal_on_failure: bool = False,
@@ -1069,6 +1161,8 @@ class _EvaluationLedger:
             Issuing position in the component tree.
         step : int
             Step the plan belongs to, a non-negative integer.
+        problem : Problem
+            Registered problem the plan evaluates.
         hold : _BudgetHold or None, optional
             Rows of the hard budget reserved for this plan.
         adopt : _Request or iterable of _Request or None, optional
@@ -1108,13 +1202,18 @@ class _EvaluationLedger:
             raise ValidationError("step must be a non-negative integer")
         if step <= self._published_mark:
             raise ValidationError("the step is already published")
+        problem_record = self._record_for(problem)
         if hold is not None:
             if not isinstance(hold, _BudgetHold) or hold.hold_id not in self._holds:
                 raise ValidationError("hold was not created by this ledger")
             if hold.released:
                 raise ValidationError("hold was already released")
+            if hold.problem_record is not problem_record:
+                raise ValidationError("the hold belongs to another problem")
         adopted = self._adopted_records(adopt, step=step, owner=owner)
-        entries = self._resolve_requests(plan, candidates, step, owner, adopted)
+        entries = self._resolve_requests(
+            plan, candidates, step, owner, adopted, problem_record
+        )
         new_rows = sum(
             len(candidate_ids)
             for _, _, _, candidate_ids, _, _, _, record in entries
@@ -1157,6 +1256,7 @@ class _EvaluationLedger:
                 identity=identity,
                 input_digest=input_digest,
                 hold=hold,
+                problem_record=problem_record,
             )
             ticket.requests.append(record)
         if hold is not None and hold.limits:
@@ -1170,7 +1270,13 @@ class _EvaluationLedger:
         return ticket
 
     def identities(
-        self, plan: EvaluationPlan, candidates: Any, *, owner: Position, step: int
+        self,
+        plan: EvaluationPlan,
+        candidates: Any,
+        *,
+        owner: Position,
+        step: int,
+        problem: Any,
     ) -> tuple[str | None, ...]:
         """Return the logical identity of every request of *plan*.
 
@@ -1189,6 +1295,8 @@ class _EvaluationLedger:
             Issuing position the plan will use.
         step : int
             Step the plan will use.
+        problem : Problem
+            Registered problem the plan evaluates.
 
         Returns
         -------
@@ -1205,6 +1313,7 @@ class _EvaluationLedger:
         step = int(step)
         if step < 0:
             raise ValidationError("step must be a non-negative integer")
+        problem_record = self._record_for(problem)
         identities: list[str | None] = []
         for request_index, request in enumerate(plan.requests):
             for replicate in range(request.replicates):
@@ -1215,6 +1324,7 @@ class _EvaluationLedger:
                     owner=owner,
                     request_index=request_index,
                     replicate=replicate,
+                    problem_record=problem_record,
                 )
                 identities.append(identity)
         return tuple(identities)
@@ -1477,7 +1587,6 @@ class _EvaluationLedger:
             "version": _STATE_VERSION,
             "namespace": self.namespace,
             "counters": {
-                "charged": int(self._charged),
                 "next_request_id": int(self._next_request_id),
                 "next_ticket_id": int(self._next_ticket_id),
                 "next_hold_id": int(self._next_hold_id),
@@ -1490,10 +1599,17 @@ class _EvaluationLedger:
                 "max_pending": self.max_pending,
                 "max_reserved_fe": self.max_reserved_fe,
                 "max_reserved_cost": self.max_reserved_cost,
-                "hard_max_fe": self.hard_max_fe,
                 "timeout": self.timeout,
                 "retry_limit": self.retry_limit,
             },
+            "problems": [
+                {
+                    "key": _problem_key_image(record.key),
+                    "fe": int(record.charged),
+                    "hard_max_fe": record.problem.hard_max_fe,
+                }
+                for record in self._problem_records.values()
+            ],
             "plan_serials": [
                 {"step": step, "owner": owner, "next": next_serial}
                 for (step, owner), next_serial in self._plan_serials.items()
@@ -1503,6 +1619,7 @@ class _EvaluationLedger:
                     "id": int(hold.hold_id),
                     "rows": int(hold.rows),
                     "limits": bool(hold.limits),
+                    "problem": _problem_key_image(hold.problem_record.key),
                 }
                 for hold in self._holds.values()
             ],
@@ -1529,28 +1646,43 @@ class _EvaluationLedger:
 
     @classmethod
     def from_state(
-        cls, state: Mapping[str, Any], evaluator: Evaluator, problem: Any
+        cls,
+        state: Mapping[str, Any],
+        evaluator: Evaluator,
+        problems: Mapping[tuple[str, int], Any],
     ) -> _EvaluationLedger:
         """Rebuild a ledger from :meth:`export_state` and reattach its work.
+
+        Parameters
+        ----------
+        state : mapping
+            Portable state returned by :meth:`export_state`.
+        evaluator : Evaluator
+            Backend the ledger submits to and collects from.
+        problems : mapping of (str, int) to Problem
+            Problems of the restored configuration keyed by the key stored in
+            the state.
 
         Raises
         ------
         CheckpointError
-            When the state cannot be interpreted.
+            When the state or the problem mapping cannot be interpreted.
         EvaluationFatalError
             When the state records a fatal ledger.
         """
         if not isinstance(state, Mapping):
             _checkpoint_error("evaluation ledger state is malformed")
+        if not isinstance(problems, Mapping):
+            _checkpoint_error("evaluation ledger problems must be a mapping")
         try:
-            ledger, payloads = cls._restored(state, evaluator, problem)
+            ledger, payloads = cls._restored(state, evaluator, problems)
         except (CheckpointError, EvaluationFatalError):
             raise
         except (KeyError, TypeError, ValueError) as exc:
             _checkpoint_error("evaluation ledger state is malformed", exc)
         batches: list[tuple[_Request, GenomeBatch]] = []
         for request, stored in payloads:
-            batch = ledger._decode_genomes(stored)
+            batch = ledger._decode_genomes(stored, request.problem_record.problem)
             request.payload = batch
             batches.append((request, batch))
         try:
@@ -1568,7 +1700,7 @@ class _EvaluationLedger:
                 _checkpoint_error(
                     f"evaluator cannot reattach request {int(request.request_id)}"
                 )
-            request.handle = evaluator.reattach(pending, problem)
+            request.handle = evaluator.reattach(pending, request.problem_record.problem)
             request.handle_pending = False
             ledger._record_event(
                 "reattach",
@@ -1581,65 +1713,111 @@ class _EvaluationLedger:
 
     @classmethod
     def _restored(
-        cls, state: Mapping[str, Any], evaluator: Evaluator, problem: Any
+        cls,
+        state: Mapping[str, Any],
+        evaluator: Evaluator,
+        problems: Mapping[tuple[str, int], Any],
     ) -> tuple[_EvaluationLedger, list[tuple[_Request, Any]]]:
         """Return the ledger an exported state describes and its genome payloads."""
         version = state.get("version")
-        if type(version) is not int or version not in {3, 4}:
+        if type(version) is not int or version != _STATE_VERSION:
             _checkpoint_error("evaluation ledger state is malformed")
         limits = state.get("limits")
         counters = state.get("counters")
         if not isinstance(limits, Mapping) or not isinstance(counters, Mapping):
             _checkpoint_error("evaluation ledger state is malformed")
-        if version >= 4:
-            _require_fields(state, ("waiting",), "evaluation ledger state")
-            if "published_steps" in state:
-                _checkpoint_error("a version 4 state carries no published_steps")
-            for item in state.get("tickets", ()):
-                _require_fields(
-                    item,
-                    ("state", "terminal_on_failure"),
-                    "evaluation ledger ticket",
+        _require_fields(state, ("waiting", "problems"), "evaluation ledger state")
+        if "published_steps" in state:
+            _checkpoint_error("an evaluation ledger state carries no published_steps")
+        for item in state.get("tickets", ()):
+            _require_fields(
+                item,
+                ("state", "terminal_on_failure"),
+                "evaluation ledger ticket",
+            )
+        for item in state.get("log", ()):
+            _require_fields(
+                item,
+                ("block_ids", "block_status", "cost", "noise", "problem"),
+                "evaluation ledger arrival",
+            )
+        stored_problems = state["problems"]
+        if not isinstance(stored_problems, (list, tuple)):
+            _checkpoint_error("evaluation ledger problems are malformed")
+        entries: list[tuple[tuple[str, int], Any, int]] = []
+        seen_keys: set[tuple[str, int]] = set()
+        for item in stored_problems:
+            if not isinstance(item, Mapping):
+                _checkpoint_error("evaluation ledger problems are malformed")
+            _require_fields(
+                item, ("key", "fe", "hard_max_fe"), "evaluation ledger problem"
+            )
+            key = _problem_key(item["key"])
+            if key in seen_keys:
+                _checkpoint_error(f"duplicate problem key {key!r}")
+            seen_keys.add(key)
+            if key not in problems:
+                _checkpoint_error(f"missing problem for key {key!r}")
+            problem = problems[key]
+            charged = item["fe"]
+            if isinstance(charged, bool) or not isinstance(charged, (int, np.integer)):
+                _checkpoint_error("a problem count must be a non-negative integer")
+            if int(charged) < 0:
+                _checkpoint_error("a problem count must be a non-negative integer")
+            if item["hard_max_fe"] != problem.hard_max_fe:
+                _checkpoint_error(
+                    f"the budget of problem key {key!r} does not match the state"
                 )
-            for item in state.get("log", ()):
-                _require_fields(
-                    item,
-                    ("block_ids", "block_status", "cost", "noise"),
-                    "evaluation ledger arrival",
-                )
+            entries.append((key, problem, int(charged)))
+        root_entry = next((entry for entry in entries if entry[0] == ("", 0)), None)
+        if root_entry is None:
+            _checkpoint_error("evaluation ledger state has no root problem")
         ledger = cls(
             evaluator,
-            problem,
+            root_entry[1],
             namespace=state["namespace"],
             max_pending=limits.get("max_pending"),
             max_reserved_fe=limits.get("max_reserved_fe"),
             max_reserved_cost=limits.get("max_reserved_cost"),
-            hard_max_fe=limits.get("hard_max_fe"),
             timeout=limits.get("timeout"),
             retry_limit=limits.get("retry_limit", 0),
         )
-        ledger._charged = int(counters["charged"])
         ledger._next_request_id = int(counters["next_request_id"])
         ledger._next_ticket_id = int(counters["next_ticket_id"])
         ledger._next_hold_id = int(counters.get("next_hold_id", 0))
         ledger._poll_index = int(counters["poll_index"])
         ledger._delivered_serial = int(counters["delivered_serial"])
         ledger._published_serial = int(counters["published_serial"])
+        ledger._published_mark = int(counters["published_mark"])
         ledger._plan_serials = {
             (int(item["step"]), str(item["owner"])): int(item["next"])
             for item in state.get("plan_serials", [])
         }
-        mark = counters.get("published_mark")
-        ledger._published_mark = (
-            int(mark)
-            if mark is not None or version >= 4
-            else max(
-                (int(step) for step in state.get("published_steps", [])), default=-1
-            )
-        )
+        for key, problem, charged in entries:
+            if id(problem) in ledger._problem_records:
+                _checkpoint_error(
+                    f"the same problem object is named by more than one key near "
+                    f"{key!r}"
+                )
+            ledger._add_problem_record(problem, key, charged=charged)
+        for record in ledger._key_records.values():
+            source = record.problem.source
+            if source is not None and id(source) not in ledger._problem_records:
+                _checkpoint_error(
+                    f"the source problem of key {record.key!r} is missing "
+                    "from the state"
+                )
         for item in state.get("holds", []):
+            _require_fields(
+                item,
+                ("id", "rows", "limits", "problem"),
+                "evaluation ledger hold",
+            )
             hold = _BudgetHold(
-                int(item["id"]), int(item["rows"]), limits=bool(item["limits"])
+                int(item["id"]),
+                int(item["rows"]),
+                limits=bool(item["limits"]),
+                problem_record=ledger._record_for_exported_key(item["problem"]),
             )
             ledger._holds[hold.hold_id] = hold
         ledger._events = [dict(event) for event in state.get("events", [])]
@@ -1652,22 +1830,11 @@ class _EvaluationLedger:
         for item in state.get("tickets", []):
             step, owner, plan_serial = _ticket_key(item)
             ticket = ledger._ticket_for(step, owner, plan_serial)
-            ticket.state = (
-                _TicketState(item["state"])
-                if version >= 4
-                else next(
-                    (
-                        state
-                        for flag, state in _TICKET_STATES_BY_FLAG.items()
-                        if item.get(flag)
-                    ),
-                    _TicketState.OPEN,
-                )
-            )
+            ticket.state = _TicketState(item["state"])
             ticket.terminal_on_failure = bool(item.get("terminal_on_failure", False))
         payloads: list[tuple[_Request, Any]] = []
         for item in state["records"]:
-            request = ledger._import_record(_record_image(item, version))
+            request = ledger._import_record(_record_image(item))
             ledger._records.append(request)
             ledger._tickets_by_key[request.ticket.key] = request.ticket
             if request.identity is not None:
@@ -1684,8 +1851,7 @@ class _EvaluationLedger:
                 key=lambda request: (request.request_index, request.replicate)
             )
         ledger._rebuild_membership()
-        if version >= 4:
-            ledger._restore_waiting_order(state.get("waiting", []))
+        ledger._restore_waiting_order(state.get("waiting", []))
         for request in ledger._records:
             if request.final_produced != request.final_delivered:
                 _checkpoint_error(
@@ -1751,6 +1917,7 @@ class _EvaluationLedger:
         owner: Position,
         request_index: int,
         replicate: int,
+        problem_record: _ProblemRecord,
     ) -> tuple[GenomeBatch | None, str | None, str]:
         """Return the payload, identity and input digest of one request."""
         candidate_ids = request.candidate_ids
@@ -1764,7 +1931,7 @@ class _EvaluationLedger:
                 )
             rows = _rows_for(candidates, candidate_ids)
             payload = genomes.take(rows)
-            genome_digest = _genome_digest(payload, self._genome_codec)
+            genome_digest = _genome_digest(payload, problem_record.codec)
         input_digest = self._request_input_digest(
             step=step,
             owner=owner,
@@ -1774,6 +1941,7 @@ class _EvaluationLedger:
             fidelity=request.fidelity,
             metadata=request.metadata,
             genome_digest=genome_digest,
+            problem_key=problem_record.key,
         )
         identity = (
             None if genome_digest is None and len(candidate_ids) else input_digest
@@ -1787,6 +1955,7 @@ class _EvaluationLedger:
         step: int,
         owner: Position,
         adopted: Mapping[tuple[int, int], _Request],
+        problem_record: _ProblemRecord,
     ) -> list[
         tuple[
             int,
@@ -1824,6 +1993,7 @@ class _EvaluationLedger:
                     owner=owner,
                     request_index=request_index,
                     replicate=replicate,
+                    problem_record=problem_record,
                 )
                 if record is not None:
                     if record.input_digest != input_digest:
@@ -1876,11 +2046,13 @@ class _EvaluationLedger:
         fidelity: int | float | str | None,
         metadata: Mapping[str, PortableValue],
         genome_digest: str | None,
+        problem_key: tuple[str, int],
     ) -> str:
         """Return the digest of the identity inputs of one request."""
         return _digest(
             _encode(step, where="step", error=ValidationError),
             _encode(owner, where="owner", error=ValidationError),
+            _encode(problem_key, where="problem key", error=ValidationError),
             _encode(
                 self._evaluator_identity,
                 where="evaluator",
@@ -1910,6 +2082,7 @@ class _EvaluationLedger:
         identity: str | None,
         input_digest: str,
         hold: _BudgetHold | None,
+        problem_record: _ProblemRecord,
     ) -> _Request:
         """Create one waiting request record."""
         request_id = np.int64(self._next_request_id)
@@ -1922,6 +2095,7 @@ class _EvaluationLedger:
             replicate=replicate,
             step=ticket.step,
             owner=ticket.owner,
+            problem_record=problem_record,
             plan_serial=ticket.plan_serial,
             candidate_ids=candidate_ids,
             payload=payload,
@@ -2065,7 +2239,7 @@ class _EvaluationLedger:
         planned_slots = 0
         planned_rows = 0
         planned_cost = 0.0
-        planned_budget = 0
+        planned_budget: dict[_ProblemRecord, int] = {}
         for request in tuple(self._waiting):
             if request.state is not _RequestState.WAITING:
                 self._discard_waiting(request)
@@ -2097,7 +2271,10 @@ class _EvaluationLedger:
             planned_rows += len(request.rows)
             planned_cost += request.reserved_cost
             if not self._draws_hold(request):
-                planned_budget += len(request.rows)
+                for node in self._chain(request.problem_record):
+                    planned_budget[node] = planned_budget.get(node, 0) + len(
+                        request.rows
+                    )
             if limit is not None and len(wave) >= limit:
                 break
         return wave
@@ -2133,16 +2310,17 @@ class _EvaluationLedger:
             and not request.hold.released
         )
 
-    def _budget_refused(self, request: _Request, *, planned_budget: int = 0) -> bool:
+    def _budget_refused(
+        self,
+        request: _Request,
+        *,
+        planned_budget: Mapping[_ProblemRecord, int] | None = None,
+    ) -> bool:
         """Return whether the hard budget refuses *request* outright."""
-        if self.hard_max_fe is None:
-            return False
         if self._draws_hold(request):
             return False
-        return (
-            self._charged + self._held_rows() + planned_budget + len(request.rows)
-            > self.hard_max_fe
-        )
+        remaining = self._remaining_for_record(request.problem_record, planned_budget)
+        return remaining is not None and len(request.rows) > remaining
 
     def _refuse_budget(self, request: _Request) -> None:
         """Record a request the hard budget will not let run."""
@@ -2181,18 +2359,20 @@ class _EvaluationLedger:
         definition = EvaluationRequest(
             np.int64(request.request_id), rows, payload, metadata=metadata
         )
-        charged_before = self._charged
-        self._charged = charged_before + len(rows)
+        problem_record = request.problem_record
+        charged_before = problem_record.charged
+        for node in self._chain(problem_record):
+            node.charged += len(rows)
         request.external_id = external_id
         request.charged_before = charged_before
-        request.charged_after = self._charged
+        request.charged_after = problem_record.charged
         request.applied_sequence = -1
         request.acknowledged_sequence = -1
         request.applied_ids = set()
         request.applied_digests = {}
         if request.drawn_rows:
             request.drawn_rows -= len(rows)
-        handle = self.evaluator.submit(definition, self.problem)
+        handle = self.evaluator.submit(definition, problem_record.problem)
         request.handle = handle
         request.state = _RequestState.LIVE
         self._discard_waiting(request)
@@ -2395,8 +2575,9 @@ class _EvaluationLedger:
             ):
                 self._malformed("result candidate IDs do not match the update")
             n_rows = len(update.candidate_ids)
-            n_obj = int(self.problem.n_obj)
-            n_constraints = int(self.problem.n_constraints)
+            problem = request.problem_record.problem
+            n_obj = int(problem.n_obj)
+            n_constraints = int(problem.n_constraints)
             if (
                 update.result.f.shape != (n_rows, n_obj)
                 or update.result.g.shape != (n_rows, n_constraints)
@@ -2542,8 +2723,9 @@ class _EvaluationLedger:
             else np.asarray(block_ids, dtype=np.int64)
         )
         count = len(block)
-        f = np.full((count, int(self.problem.n_obj)), np.nan, dtype=np.float64)
-        g = np.full((count, int(self.problem.n_constraints)), np.nan, dtype=np.float64)
+        problem = request.problem_record.problem
+        f = np.full((count, int(problem.n_obj)), np.nan, dtype=np.float64)
+        g = np.full((count, int(problem.n_constraints)), np.nan, dtype=np.float64)
         cv = np.full(count, np.nan, dtype=np.float64)
         cost = np.full(count, np.nan, dtype=np.float64)
         noise = np.full(f.shape, np.nan, dtype=np.float64)
@@ -2580,11 +2762,12 @@ class _EvaluationLedger:
             sequence=int(sequence),
             poll_index=0,
             serial=-1,
-            charged=self._charged,
+            charged=request.problem_record.charged,
             charged_before=int(charged_before),
             charged_after=int(charged_after),
             rows_charged=rows_charged,
             error=error,
+            problem_record=request.problem_record,
             record=request,
         )
 
@@ -2631,8 +2814,9 @@ class _EvaluationLedger:
             status = EvaluationStatus.CANCELLED
             error = EvaluationErrorInfo("Cancelled", "evaluation cancelled")
         charged = failure is not None or reason in _SUBMITTED_REASONS
-        charged_before = request.charged_before if charged else self._charged
-        charged_after = request.charged_after if charged else self._charged
+        current = request.problem_record.charged
+        charged_before = request.charged_before if charged else current
+        charged_after = request.charged_after if charged else current
         if not charged:
             attempt = request.attempt
         return self._build_arrival(
@@ -2725,20 +2909,24 @@ class _EvaluationLedger:
         """Return the cost the submitted requests reserve."""
         return fsum(request.reserved_cost for request in self._live)
 
-    def _held_rows(self) -> int:
-        """Return the rows reserved by holds and not yet charged."""
-        total = sum(
-            hold.rows
-            for hold in self._holds.values()
-            if hold.limits and not hold.released
-        )
-        total += sum(
-            request.drawn_rows
-            for request in self._records
-            if request.drawn_rows
-            and request.hold is not None
-            and not request.hold.released
-        )
+    def _held_rows(self, record: _ProblemRecord) -> int:
+        """Return the rows reserved for *record* and not yet charged."""
+        total = 0
+        for hold in self._holds.values():
+            if (
+                hold.limits
+                and not hold.released
+                and any(node is record for node in self._chain(hold.problem_record))
+            ):
+                total += hold.rows
+        for request in self._records:
+            if (
+                request.drawn_rows
+                and request.hold is not None
+                and not request.hold.released
+                and any(node is record for node in self._chain(request.problem_record))
+            ):
+                total += request.drawn_rows
         return int(total)
 
     def _pending_record(self, request: _Request) -> PendingEvaluation:
@@ -2830,6 +3018,7 @@ class _EvaluationLedger:
             "identity": request.identity,
             "input_digest": request.input_digest,
             "request_id": int(request.request_id),
+            "problem": _problem_key_image(request.problem_record.key),
             "external_id": request.external_id,
             "attempt": int(request.attempt),
             "state": request.state.value,
@@ -2837,7 +3026,7 @@ class _EvaluationLedger:
             "candidate_ids": np.array(request.candidate_ids, copy=True),
             "payload": None
             if request.payload is None
-            else _encode_genomes(request.payload, self._genome_codec),
+            else _encode_genomes(request.payload, request.problem_record.codec),
             "fidelity": request.fidelity,
             "metadata": dict(request.metadata),
             "estimated_cost": float(request.estimated_cost),
@@ -2877,12 +3066,14 @@ class _EvaluationLedger:
             _checkpoint_error("the genome payload must be a mapping")
         hold_id = raw["hold"]
         hold = None if hold_id is None else self._holds.get(int(hold_id))
+        problem_record = self._record_for_exported_key(raw["problem"])
         request = _Request(
             ticket=ticket,
             request_index=int(raw["request_index"]),
             replicate=int(raw["replicate"]),
             step=step,
             owner=owner,
+            problem_record=problem_record,
             plan_serial=plan_serial,
             candidate_ids=_read_only(
                 raw["candidate_ids"],
@@ -2952,11 +3143,6 @@ class _EvaluationLedger:
             )
         if remaining is not None and not remaining:
             _checkpoint_error("a settled record owes a retry with no rows left")
-        if (
-            raw.get("pending_retry_rows") is not None
-            and [int(value) for value in raw["pending_retry_rows"]] != remaining
-        ):
-            _checkpoint_error("a version 3 record's retry rows do not match its state")
         ticket.requests.append(request)
         return request
 
@@ -2976,18 +3162,19 @@ class _EvaluationLedger:
             self._tickets_by_key[key] = ticket
         return ticket
 
-    def _decode_genomes(self, payload: Any) -> GenomeBatch:
-        """Decode one exported genome payload.
+    def _decode_genomes(self, payload: Any, problem: Any) -> GenomeBatch:
+        """Decode one exported genome payload with *problem*'s codec.
 
         Whatever the codec raises while reading this payload is what makes the
         payload malformed, so it is reported as one.
         """
-        if self._genome_codec is None:
+        codec = self._record_for(problem).codec
+        if codec is None:
             _checkpoint_error(
                 "missing_genome_codec: the problem search space offers no GenomeCodec"
             )
         try:
-            return self._genome_codec.decode(payload)
+            return codec.decode(payload)
         except ValidationError as exc:
             _checkpoint_error(f"genome payload is malformed: {exc}", exc)
 
@@ -3035,37 +3222,35 @@ def _ticket_key(raw: Mapping[str, Any]) -> tuple[int, Position, int]:
     return int(step), Position.parse(str(owner)), int(plan_serial)
 
 
-def _record_image(raw: Mapping[str, Any], version: int) -> Mapping[str, Any]:
-    """Return one exported record read by its own version's format.
+def _problem_key_image(key: tuple[str, int]) -> list[Any]:
+    """Return one problem key as portable primitives."""
+    return [key[0], int(key[1])]
 
-    A version 4 record carries the stored failure and states its retry through
-    the record state, so it has no retry rows of its own; a version 3 record
-    names the rows its retry will submit in ``pending_retry_rows``.  Reading a
-    version keeps to its own keys: the other version's keys are refused, and a
-    version 3 record is read as the current format with no stored failure.
-    """
-    if version >= 4:
-        _require_fields(
-            raw,
-            ("closing_reason", "retry_failure", "result_rows", "has_handle"),
-            "evaluation ledger record",
-        )
-        if "pending_retry_rows" in raw:
-            _checkpoint_error("a version 4 record carries no pending_retry_rows")
-        return raw
-    _require_fields(raw, ("pending_retry_rows",), "evaluation ledger record")
-    if "retry_failure" in raw:
-        _checkpoint_error("a version 3 record carries no stored failure")
-    owes_retry = (
-        raw["state"] == _RequestState.SETTLED_OPEN.value and not raw["final_produced"]
+
+def _problem_key(raw: Any) -> tuple[str, int]:
+    """Return one exported problem key as ``(position text, source depth)``."""
+    if (
+        not isinstance(raw, (list, tuple))
+        or len(raw) != 2
+        or not isinstance(raw[0], str)
+        or isinstance(raw[1], bool)
+        or not isinstance(raw[1], (int, np.integer))
+        or int(raw[1]) < 0
+    ):
+        _checkpoint_error("a problem key must be [position, depth]")
+    return str(raw[0]), int(raw[1])
+
+
+def _record_image(raw: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Return one exported record after checking its fields."""
+    _require_fields(
+        raw,
+        ("closing_reason", "retry_failure", "result_rows", "has_handle", "problem"),
+        "evaluation ledger record",
     )
-    if (raw["pending_retry_rows"] is not None) != owes_retry:
-        _checkpoint_error("a version 3 record's retry rows do not match its state")
-    return {
-        **raw,
-        "retry_failure": None,
-        "has_handle": raw["state"] in {"live", "settled-open"},
-    }
+    if "pending_retry_rows" in raw:
+        _checkpoint_error("an evaluation ledger record carries no pending_retry_rows")
+    return raw
 
 
 def _replace_arrival(arrival: _Arrival, **changes: Any) -> _Arrival:
@@ -3088,6 +3273,7 @@ def _export_arrival(arrival: _Arrival) -> dict[str, Any]:
         "request_index": int(arrival.request_index),
         "replicate": int(arrival.replicate),
         "request_id": int(arrival.request_id),
+        "problem": _problem_key_image(arrival.problem_record.key),
         "external_id": arrival.external_id,
         "attempt": int(arrival.attempt),
         "identity": arrival.identity,
@@ -3218,5 +3404,6 @@ def _import_arrival(
     step, owner, plan_serial = _ticket_key(raw)
     ticket = ledger._ticket_for(step, owner, plan_serial)
     payload = _import_arrival_payload(raw)
+    payload["problem_record"] = ledger._record_for_exported_key(raw["problem"])
     record = records.get(int(payload["request_id"]))
     return _Arrival(ticket=ticket, record=record, **payload)

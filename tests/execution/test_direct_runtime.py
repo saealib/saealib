@@ -486,7 +486,7 @@ def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> No
     problem = _problem()
     evaluator = ScriptedEvaluator()
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, evaluator, seed=5, hard_max_fe=9)
+    runtime = _Runtime(root, problem.derive(hard_max_fe=9), evaluator, seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -807,6 +807,9 @@ def _driven_runtime(
         RandomInitializer(8, 5) if initializer is None else initializer,
         max_gen(2),
     )
+    hard_max_fe = options.pop("hard_max_fe", None)
+    if hard_max_fe is not None:
+        problem = problem.derive(hard_max_fe=hard_max_fe)
     return _Runtime(root, problem, evaluator, seed=5, **options)
 
 

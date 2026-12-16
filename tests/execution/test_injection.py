@@ -274,12 +274,14 @@ def _make(
     hard_max_fe: int | None = None,
     on_rejection: str = "continue",
 ) -> _Runtime:
+    chosen = _problem() if problem is None else problem
+    if hard_max_fe is not None:
+        chosen = chosen.derive(hard_max_fe=hard_max_fe)
     return _Runtime(
         ScriptedOptimizer(Node()),
-        _problem() if problem is None else problem,
+        chosen,
         SerialEvaluator() if evaluator is None else evaluator,
         seed=11,
-        hard_max_fe=hard_max_fe,
         on_rejection=on_rejection,
     )
 

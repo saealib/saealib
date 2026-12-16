@@ -664,6 +664,7 @@ def _issue_and_wait(
             candidates,
             owner=owner,
             step=runtime.step_index,
+            problem=runtime.problem,
             hold=hold,
             terminal_on_failure=True,
         )
@@ -740,7 +741,7 @@ def _evaluate_request(
     if not len(remaining):
         return _empty_outcome(runtime.problem, refused=False)
     try:
-        hold = ledger.hold_budget(len(remaining))
+        hold = ledger.hold_budget(len(remaining), problem=runtime.problem)
     except BudgetExhaustedError:
         return _empty_outcome(runtime.problem, refused=True)
     runtime._commit.hold = hold

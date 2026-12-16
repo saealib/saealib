@@ -390,9 +390,13 @@ def _make(
         if isinstance(node, Optimizer)
         else ScriptedOptimizer(node, termination=termination)
     )
+    problem = _problem()
+    hard_max_fe = options.pop("hard_max_fe", None)
+    if hard_max_fe is not None:
+        problem = problem.derive(hard_max_fe=hard_max_fe)
     return _Runtime(
         root,
-        _problem(),
+        problem,
         PollEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 13),
         **options,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Hashable, Sequence
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from scipy.spatial import cKDTree  # type: ignore
@@ -371,6 +371,31 @@ class VectorSpace:
     def services(self) -> ServiceRegistry:
         """Return ServiceRegistry offered by this vector space."""
         return self._services
+
+    def _with_bounds(self, lb: Any, ub: Any) -> VectorSpace:
+        """Return a vector space on new bounds, keeping unrelated services."""
+        if type(self) is not VectorSpace:
+            raise ValidationError(
+                "a VectorSpace subclass must implement _with_bounds itself"
+            )
+        bound = {
+            "SamplingService": DerivedSamplingService,
+            "ValidationService": DerivedValidationService,
+            "BoundsService": _VectorBoundsService,
+        }
+        for name, own in bound.items():
+            if type(self._services.get(name)) is not own:
+                raise ValidationError(
+                    f"cannot rebuild a VectorSpace with a custom {name}"
+                )
+        rebuilt = VectorSpace(self._dim, lb, ub, atol=self._atol, rtol=self._rtol)
+        for name in self._services.names():
+            if name in bound:
+                continue
+            service = self._services.get(name)
+            assert service is not None
+            rebuilt._services.register(name, service)
+        return rebuilt
 
     def sample(
         self, n: int, rng: np.random.Generator | None = None

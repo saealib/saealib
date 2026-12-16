@@ -1018,7 +1018,7 @@ class _CommitPoint:
         ledger = runtime.ledger
         rows = len(entry.genomes)
         try:
-            hold = ledger.hold_budget(rows)
+            hold = ledger.hold_budget(rows, problem=runtime.problem)
         except BudgetExhaustedError:
             warnings.warn(
                 f"a row request of {rows} rows needs more than the remaining "

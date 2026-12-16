@@ -41,7 +41,7 @@ from saealib.problem import InequalityConstraint, Problem
 from saealib.space import SequenceSpace
 
 
-def _problem() -> Problem:
+def _problem(hard_max_fe: int | None = None) -> Problem:
     return Problem(
         func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
         dim=2,
@@ -50,6 +50,7 @@ def _problem() -> Problem:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
         constraints=[InequalityConstraint(lambda x: x[0] - 1.0)],
+        hard_max_fe=hard_max_fe,
     )
 
 
@@ -293,15 +294,24 @@ def _owner() -> Position:
 
 
 def _assert_cap(ledger: _EvaluationLedger) -> None:
-    if ledger.hard_max_fe is not None:
-        assert ledger.charged <= ledger.hard_max_fe
+    limit = getattr(ledger.problem, "hard_max_fe", None)
+    if limit is not None:
+        assert ledger.charged <= limit
+
+
+def _restore(state: Any, evaluator: Evaluator, problem: Problem) -> _EvaluationLedger:
+    return _EvaluationLedger.from_state(state, evaluator, {("", 0): problem})
 
 
 def _ledger(evaluator: Evaluator, **kwargs: Any) -> _EvaluationLedger:
-    ledger = _EvaluationLedger(evaluator, _problem(), namespace="run-a", **kwargs)
+    hard_max_fe = kwargs.pop("hard_max_fe", None)
+    problem = _problem(hard_max_fe=hard_max_fe)
+    ledger = _EvaluationLedger(evaluator, problem, namespace="run-a", **kwargs)
+    ledger.register_problem(Position.root(), problem)
     original_issue = ledger.issue
 
     def issue(*args: Any, **call: Any) -> Any:
+        call.setdefault("problem", problem)
         ticket = original_issue(*args, **call)
         _assert_cap(ledger)
         return ticket
@@ -313,8 +323,22 @@ def _ledger(evaluator: Evaluator, **kwargs: Any) -> _EvaluationLedger:
         _assert_cap(ledger)
         return arrivals
 
+    original_hold = ledger.hold_budget
+
+    def hold_budget(*args: Any, **call: Any) -> Any:
+        call.setdefault("problem", problem)
+        return original_hold(*args, **call)
+
+    original_identities = ledger.identities
+
+    def identities(*args: Any, **call: Any) -> Any:
+        call.setdefault("problem", problem)
+        return original_identities(*args, **call)
+
     ledger.issue = issue  # type: ignore[method-assign]
     ledger.poll = poll  # type: ignore[method-assign]
+    ledger.hold_budget = hold_budget  # type: ignore[method-assign]
+    ledger.identities = identities  # type: ignore[method-assign]
     return ledger
 
 
@@ -821,7 +845,7 @@ def test_incompatible_result_channels_are_fatal_before_state_advances() -> None:
     assert state["fatal"] is not None
     assert state["records"][0]["applied_sequence"] == -1
     with pytest.raises(EvaluationFatalError):
-        _EvaluationLedger.from_state(state, evaluator, _problem())
+        _restore(state, evaluator, _problem())
 
 
 def test_a_sequence_gap_is_fatal() -> None:
@@ -1166,7 +1190,7 @@ def test_a_timeout_that_cannot_be_stopped_is_fatal_and_keeps_the_reservation() -
     state = ledger.export_state()
     assert state["fatal"] is not None
     with pytest.raises(EvaluationFatalError):
-        _EvaluationLedger.from_state(state, evaluator, _problem())
+        _restore(state, evaluator, _problem())
 
 
 def test_a_settled_open_final_request_closes_through_the_timeout() -> None:
@@ -1413,7 +1437,7 @@ def test_a_rollback_capable_wave_never_exceeds_the_hard_budget() -> None:
         step=0,
     )
 
-    assert ledger.charged == 3 <= ledger.hard_max_fe
+    assert ledger.charged == 3 <= ledger.problem.hard_max_fe
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [
         [1, 2, 3]
     ]
@@ -1462,7 +1486,7 @@ def test_a_retry_cannot_spend_held_rows_and_release_returns_them() -> None:
     assert ticket.settled
 
     ledger.release(hold)
-    assert ledger._held_rows() == 0
+    assert ledger._held_rows(ledger._record_for(ledger.problem)) == 0
     other = ledger.issue(_ids([3]), _Candidates([3]), owner=_owner(), step=1)
     evaluator.available = 1
     ledger.poll()
@@ -1621,7 +1645,7 @@ def test_adopt_moves_the_record_to_the_new_ticket() -> None:
 
     state = ledger.export_state()
     assert state["records"][0]["key"] == [0, "strategy", 1]
-    restored = _EvaluationLedger.from_state(state, evaluator, _problem())
+    restored = _restore(state, evaluator, _problem())
     assert adopted.key in restored._tickets_by_key
 
     ledger.cancel(original)
@@ -1702,7 +1726,7 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
 ) -> None:
     def run(step_count: int) -> tuple[int, int, dict[str, int]]:
         if synchronous:
-            ledger = _EvaluationLedger(SerialEvaluator(), _problem(), namespace="run-a")
+            ledger = _ledger(SerialEvaluator())
         else:
             ledger = _ledger(_ScriptedEvaluator())
         candidates = _Candidates([1])
@@ -1834,12 +1858,18 @@ def test_the_exported_retirement_watermark_survives_the_sweep() -> None:
     ledger.publish(arrivals[-1].serial, step=5)
 
     state = ledger.export_state()
-    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+    restored = _restore(state, evaluator, ledger.problem)
 
     assert state["counters"]["published_mark"] == 5
     assert restored._published_mark == 5
     with pytest.raises(ValidationError, match="already published"):
-        restored.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=2)
+        restored.issue(
+            _ids([2]),
+            _Candidates([2]),
+            owner=_owner(),
+            step=2,
+            problem=restored.problem,
+        )
 
 
 def test_a_restored_ledger_refuses_a_request_at_a_retired_step() -> None:
@@ -1847,14 +1877,18 @@ def test_a_restored_ledger_refuses_a_request_at_a_retired_step() -> None:
     ledger = _ledger(evaluator)
     ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=5)
     ledger.publish(0, step=5)
-    restored = _EvaluationLedger.from_state(
-        ledger.export_state(), evaluator, ledger.problem
-    )
+    restored = _restore(ledger.export_state(), evaluator, ledger.problem)
 
     restored.publish(0, step=6)
 
     with pytest.raises(ValidationError, match="already published"):
-        restored.issue(_ids([2]), _Candidates([2]), owner=_owner(), step=2)
+        restored.issue(
+            _ids([2]),
+            _Candidates([2]),
+            owner=_owner(),
+            step=2,
+            problem=restored.problem,
+        )
 
 
 def test_publish_rejects_a_serial_beyond_the_delivered_serial() -> None:
@@ -1948,9 +1982,7 @@ def test_reattaching_a_restored_request_records_an_event_and_uses_the_saved_id()
     ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
     charged = ledger.charged
 
-    restored = _EvaluationLedger.from_state(
-        ledger.export_state(), evaluator, _problem()
-    )
+    restored = _restore(ledger.export_state(), evaluator, _problem())
 
     assert restored.charged == charged
     assert evaluator.reattached == [ticket.external_ids[0]]
@@ -2026,7 +2058,7 @@ def test_a_fatal_state_restores_before_reattaching() -> None:
         calls.append(int(pending.request.request_id))
     )
     with pytest.raises(EvaluationFatalError):
-        _EvaluationLedger.from_state(state, resumed, _problem())
+        _restore(state, resumed, _problem())
     assert calls == []
 
 
@@ -2039,9 +2071,7 @@ def test_restore_keeps_the_sequence_counter() -> None:
     first = ledger.poll()
     assert [arrival.sequence for arrival in first] == [0]
 
-    restored = _EvaluationLedger.from_state(
-        ledger.export_state(), evaluator, _problem()
-    )
+    restored = _restore(ledger.export_state(), evaluator, _problem())
     restored_ticket = restored._tickets[-1]
     restored.cancel(restored_ticket)
     arrivals = restored.poll()
@@ -2089,11 +2119,15 @@ def test_a_restored_sequence_run_continues_with_the_same_channels_and_order() ->
                 request, problem
             )
         )
+        problem = _sequence_problem()
         ledger = _EvaluationLedger(
-            evaluator, _sequence_problem(), namespace="sequence", max_pending=1
+            evaluator, problem, namespace="sequence", max_pending=1
         )
+        ledger.register_problem(Position.root(), problem)
         plan = _ids([1], [2])
-        ledger.issue(plan, _sequence_candidates(), owner=_owner(), step=0)
+        ledger.issue(
+            plan, _sequence_candidates(), owner=_owner(), step=0, problem=problem
+        )
         evaluator.available = 1
         first = ledger.poll()
         assert [arrival.size for arrival in first] == [1]
@@ -2102,7 +2136,7 @@ def test_a_restored_sequence_run_continues_with_the_same_channels_and_order() ->
             _walk_portable(state)
             assert isinstance(state["records"][0]["payload"]["items"], list)
             assert state["records"][0]["payload"]["items"] == [["a"]]
-            ledger = _EvaluationLedger.from_state(state, evaluator, _sequence_problem())
+            ledger = _restore(state, evaluator, problem)
         evaluator.available = 2
         second = ledger.poll()
         return [*first, *second]
@@ -2146,18 +2180,22 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
             value, value, value[:, 0], candidate_ids=request.candidate_ids
         )
 
-    problem = SimpleNamespace(
+    problem = Problem(
+        func=lambda x: np.zeros(1),
+        dim=1,
         n_obj=1,
-        n_constraints=1,
+        direction=np.array([-1.0]),
+        constraints=[InequalityConstraint(lambda x: 0.0)],
         space=SimpleNamespace(services={"GenomeCodec": Codec()}),
     )
 
     def run(interrupt: bool) -> list[Any]:
         evaluator = _GatedEvaluator(evaluate)
         ledger = _EvaluationLedger(evaluator, problem, namespace="codec", max_pending=1)
+        ledger.register_problem(Position.root(), problem)
         plan = _ids([1], [2])
         candidates = SimpleNamespace(ids=[1, 2], genomes=Batch([(2.0,), (7.0,)]))
-        ledger.issue(plan, candidates, owner=_owner(), step=0)
+        ledger.issue(plan, candidates, owner=_owner(), step=0, problem=problem)
         evaluator.available = 1
         first = ledger.poll()
         assert [arrival.f[0, 0] for arrival in first] == [2.0]
@@ -2165,7 +2203,7 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
             state = ledger.export_state()
             _walk_portable(state)
             assert isinstance(state["records"][0]["payload"]["items"], list)
-            ledger = _EvaluationLedger.from_state(state, evaluator, problem)
+            ledger = _restore(state, evaluator, problem)
         evaluator.available = 2
         second = ledger.poll()
         return [*first, *second]
@@ -2195,7 +2233,7 @@ def test_a_restored_log_matches_the_original_rewind() -> None:
         if interrupt:
             state = ledger.export_state()
             assert len(state["log"]) == len(log_before)
-            restored = _EvaluationLedger.from_state(state, evaluator, _problem())
+            restored = _restore(state, evaluator, _problem())
             evaluator.available = 2
             second = restored.poll()
             return [*first, *second], restored.rewind(), log_before
@@ -2239,9 +2277,7 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
     )
     assert delivered.record is adopted.requests[0]
 
-    restored = _EvaluationLedger.from_state(
-        ledger.export_state(), evaluator, _problem()
-    )
+    restored = _restore(ledger.export_state(), evaluator, _problem())
     (logged,) = restored.rewind()
     assert logged.record is not None
     assert int(logged.record.request_id) == int(logged.request_id)
@@ -2263,7 +2299,7 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
     restored_image = restored.export_state()
     assert log_and_records(restored_image) == log_and_records(original_image)
 
-    again = _EvaluationLedger.from_state(restored_image, evaluator, _problem())
+    again = _restore(restored_image, evaluator, _problem())
     (logged_again,) = again.rewind()
     assert int(logged_again.request_id) == int(delivered.request_id)
     assert logged_again.record is not None
@@ -2591,9 +2627,7 @@ def test_a_released_ticket_state_survives_export_and_restore() -> None:
     ledger = _ledger(evaluator, retry_limit=1)
     ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
     ledger.release_ticket(ticket)
-    restored = _EvaluationLedger.from_state(
-        ledger.export_state(), evaluator, ledger.problem
-    )
+    restored = _restore(ledger.export_state(), evaluator, ledger.problem)
 
     released = [entry for entry in restored._tickets if entry.closed]
     assert len(released) == 1
@@ -2755,9 +2789,7 @@ def test_the_ending_on_failure_flag_survives_export_and_restore() -> None:
         terminal_on_failure=True,
     )
     assert ticket.terminal_on_failure
-    restored = _EvaluationLedger.from_state(
-        ledger.export_state(), evaluator, _problem()
-    )
+    restored = _restore(ledger.export_state(), evaluator, _problem())
     assert restored._records
     assert all(record.ticket.terminal_on_failure for record in restored._records)
 
@@ -3123,7 +3155,7 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
     assert abandoned.closed
 
     state = ledger.export_state()
-    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+    restored = _restore(state, evaluator, ledger.problem)
     restored_suspended = next(
         ticket for ticket in restored._tickets if ticket.key == suspended.key
     )
@@ -3162,123 +3194,6 @@ def test_a_suspended_failure_checkpoint_restores_order_lookup_and_closings() -> 
         assert (copy.closing_reason is None) == (original.closing_reason is None)
 
 
-def _version_three_image(ledger: _EvaluationLedger) -> dict[str, Any]:
-    """Return *ledger*'s state in the version 3 field format."""
-    state = ledger.export_state()
-    state["version"] = 3
-    state.pop("waiting", None)
-    mark = state["counters"].pop("published_mark")
-    state["published_steps"] = list(range(mark + 1))
-    for ticket in state["tickets"]:
-        value = ticket.pop("state")
-        ticket["released"] = value in {"released", "cancelled"}
-        ticket["cancelled"] = value == "cancelled"
-    for record in state["records"]:
-        record.pop("closing_reason", None)
-        record.pop("has_handle", None)
-        record.pop("retry_failure")
-        applied = {int(value) for value in record["applied_ids"]}
-        if record["state"] == "settled-open" and not record["final_produced"]:
-            record["pending_retry_rows"] = np.asarray(
-                [int(value) for value in record["rows"] if int(value) not in applied],
-                dtype=np.int64,
-            )
-        else:
-            record["pending_retry_rows"] = None
-    return state
-
-
-def _ledger_with_a_published_retry() -> tuple[_EvaluationLedger, _ScriptedEvaluator]:
-    """Return a ledger that published step 0 and owes a retry at step 1."""
-    evaluator = _ScriptedEvaluator()
-    ledger = _ledger(evaluator, max_pending=1, retry_limit=1)
-    ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
-    evaluator.available = 1
-    ledger.publish(ledger.poll()[0].serial, step=0)
-    ledger.issue(_ids([2, 3]), _Candidates([2, 3]), owner=_owner(), step=1)
-    evaluator.steps[2] = [("fail_rows", 1)]
-    evaluator.ack_failures[2] = 1
-    evaluator.available = 1
-    with pytest.raises(RuntimeError):
-        ledger.poll()
-    assert [arrival.final for arrival in ledger.poll()] == [False]
-    return ledger, evaluator
-
-
-def test_a_version_three_checkpoint_keeps_its_published_mark_and_pending_retry() -> (
-    None
-):
-    ledger, _ = _ledger_with_a_published_retry()
-    record = ledger._tickets[-1].requests[0]
-    assert record.state.value == "settled-open"
-    assert not record.final_produced
-    assert record.closing_reason is None
-
-    state = _version_three_image(ledger)
-    saved = next(item for item in state["records"] if item["state"] == "settled-open")
-    assert saved["pending_retry_rows"].tolist() == [3]
-
-    restored = _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
-
-    assert restored._published_mark == 0
-    with pytest.raises(ValidationError, match="already published"):
-        restored.issue(_ids([4]), _Candidates([4]), owner=_owner(), step=0)
-    restored_ticket = restored._tickets[-1]
-    restored_record = restored_ticket.requests[0]
-    assert restored_record.state.value == "settled-open"
-    assert not restored_record.final_produced
-    assert restored_record.handle is not None
-
-    restored.cancel(restored_ticket)
-    closing = next(arrival for arrival in restored.poll() if arrival.final)
-    assert closing.block_status is EvaluationStatus.CANCELLED
-    assert closing.candidate_ids.tolist() == [3]
-    assert closing.block_ids.tolist() == [2]
-    assert closing.size == 0
-    assert closing.rows_charged is True
-    assert restored.outstanding() == 0
-
-
-def test_a_version_three_record_without_its_retry_rows_is_refused() -> None:
-    ledger, _ = _ledger_with_a_published_retry()
-    state = _version_three_image(ledger)
-    saved = next(item for item in state["records"] if item["state"] == "settled-open")
-    saved.pop("pending_retry_rows")
-
-    with pytest.raises(CheckpointError, match="missing pending_retry_rows"):
-        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
-
-
-def test_a_version_three_record_that_owns_a_retry_cannot_declare_none() -> None:
-    ledger, _ = _ledger_with_a_published_retry()
-    state = _version_three_image(ledger)
-    saved = next(item for item in state["records"] if item["state"] == "settled-open")
-    saved["pending_retry_rows"] = None
-
-    with pytest.raises(CheckpointError, match="retry rows do not match"):
-        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
-
-
-def test_a_version_four_record_carries_no_version_three_retry_rows() -> None:
-    ledger, _ = _ledger_with_a_published_retry()
-    state = ledger.export_state()
-    saved = next(item for item in state["records"] if item["state"] == "settled-open")
-    saved["pending_retry_rows"] = np.asarray([3], dtype=np.int64)
-
-    with pytest.raises(CheckpointError, match="a version 4 record carries no"):
-        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
-
-
-def test_a_version_four_state_does_not_fall_back_to_the_version_three_mark() -> None:
-    ledger, _ = _ledger_with_a_published_retry()
-    state = ledger.export_state()
-    state["counters"]["published_mark"] = None
-    state["published_steps"] = [31]
-
-    with pytest.raises(CheckpointError, match="a version 4 state carries no"):
-        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
-
-
 def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
     evaluator = _ScriptedEvaluator()
     ledger = _ledger(evaluator, retry_limit=0)
@@ -3296,12 +3211,12 @@ def test_a_record_that_delivered_a_final_arrival_also_produced_it() -> None:
     record["final_produced"] = False
 
     with pytest.raises(CheckpointError, match="final arrival does not match"):
-        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+        _restore(state, _ScriptedEvaluator(), ledger.problem)
 
     record["final_delivered"] = False
 
     with pytest.raises(CheckpointError, match="logged final arrival"):
-        _EvaluationLedger.from_state(state, _ScriptedEvaluator(), ledger.problem)
+        _restore(state, _ScriptedEvaluator(), ledger.problem)
 
 
 def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() -> None:
@@ -3322,7 +3237,7 @@ def test_a_published_record_without_a_log_still_cancels_without_a_new_arrival() 
     finished = next(item for item in state["records"] if item["has_handle"])
     assert finished["final_produced"] and finished["final_delivered"]
 
-    restored = _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+    restored = _restore(state, evaluator, ledger.problem)
     restored_ticket = restored._tickets[0]
     restored.cancel(restored_ticket)
 
@@ -3355,7 +3270,7 @@ def test_an_image_that_the_reattach_record_refuses_is_a_checkpoint_error() -> No
         change(state["records"][-1])
         evaluator = Counting()
         with pytest.raises(CheckpointError) as raised:
-            _EvaluationLedger.from_state(state, evaluator, ledger.problem)
+            _restore(state, evaluator, ledger.problem)
         assert raised.value.__cause__ is not None
         assert evaluator.calls == []
 

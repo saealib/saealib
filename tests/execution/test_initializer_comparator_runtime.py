@@ -301,16 +301,19 @@ def test_a_builtin_initializer_publishes_step_zero_and_hands_step_one_its_popula
     node, runtime = _run(initializer)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        observation = runtime.observation
+        observation = runtime.optimization.observation
         assert (observation.step, observation.gen, observation.decision_count) == (
             0,
             0,
             0,
         )
         assert runtime.ledger.charged == initializer.n_init_archive
-        assert len(runtime.published.archive) == initializer.n_init_archive
-        assert len(runtime.published.population) == initializer.n_init_population
-        adopted = _ids_of(runtime.published.population)
+        assert len(runtime.optimization.published.archive) == initializer.n_init_archive
+        assert (
+            len(runtime.optimization.published.population)
+            == initializer.n_init_population
+        )
+        adopted = _ids_of(runtime.optimization.published.population)
         assert runtime.step() is StepStatus.FINISHED
         assert node.proposed == [(1, adopted)]
         assert node.applied == []
@@ -324,15 +327,17 @@ def test_a_genome_run_samples_the_space_without_an_x_column() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 6
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert "x" not in collection.schema
             assert len(collection.genomes) == len(collection)
-        assert len(runtime.published.population) == 3
+        assert len(runtime.optimization.published.population) == 3
         assert runtime.step() is StepStatus.FINISHED
-        assert node.proposed == [(1, _ids_of(runtime.published.population))]
+        assert node.proposed == [
+            (1, _ids_of(runtime.optimization.published.population))
+        ]
     finally:
         runtime.close()
 
@@ -346,10 +351,12 @@ def test_a_spea2_run_declares_its_fitness_at_the_comparator_position() -> None:
     )
     try:
         position = Position.parse("comparator")
-        assert runtime._declared_names[position] == frozenset({"spea2_fitness"})
+        assert runtime.optimization._declared_names[position] == frozenset(
+            {"spea2_fitness"}
+        )
         assert runtime.step() is StepStatus.ADVANCED
-        archive = runtime.published.archive
-        population = runtime.published.population
+        archive = runtime.optimization.published.archive
+        population = runtime.optimization.published.population
         fitness = dict(
             zip(_ids_of(archive), archive.get_array("spea2_fitness")[: len(archive)])
         )
@@ -375,7 +382,7 @@ def test_the_pareto_archive_keys_every_built_in_run_by_candidate_id() -> None:
         _, runtime = _run(initializer, problem)
         try:
             assert runtime.step() is StepStatus.ADVANCED
-            assert runtime.published.pareto_archive.key_attr == "id"
+            assert runtime.optimization.published.pareto_archive.key_attr == "id"
         finally:
             runtime.close()
 
@@ -386,9 +393,11 @@ def test_a_duplicate_genome_keeps_the_first_row_while_pareto_keeps_by_id() -> No
     try:
         assert kept.step() is StepStatus.ADVANCED
         assert kept.ledger.charged == 0
-        assert len(kept.published.archive) == 1
-        assert kept.published.archive.get_array("f")[:1].tolist() == [[99.0]]
-        pareto = kept.published.pareto_archive
+        assert len(kept.optimization.published.archive) == 1
+        assert kept.optimization.published.archive.get_array("f")[:1].tolist() == [
+            [99.0]
+        ]
+        pareto = kept.optimization.published.pareto_archive
         assert _ids_of(pareto) == [1]
         assert pareto.get_array("f")[:1].tolist() == [[0.0]]
     finally:
@@ -396,8 +405,8 @@ def test_a_duplicate_genome_keeps_the_first_row_while_pareto_keeps_by_id() -> No
     _, tied = _run(PreparedRows([{"x": x, "f": [99.0]}, {"x": x, "f": [99.0]}]))
     try:
         assert tied.step() is StepStatus.ADVANCED
-        assert len(tied.published.archive) == 1
-        assert _ids_of(tied.published.pareto_archive) == [0, 1]
+        assert len(tied.optimization.published.archive) == 1
+        assert _ids_of(tied.optimization.published.pareto_archive) == [0, 1]
     finally:
         tied.close()
 
@@ -411,10 +420,10 @@ def test_the_step_zero_reorder_keeps_every_archive_id() -> None:
     _, runtime = _run(PreparedRows(rows), _minimize())
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        ids = _ids_of(runtime.published.archive)
+        ids = _ids_of(runtime.optimization.published.archive)
         assert ids == [1, 2, 0]
         assert sorted(ids) == [0, 1, 2]
-        assert _ids_of(runtime.published.population) == ids
+        assert _ids_of(runtime.optimization.published.population) == ids
     finally:
         runtime.close()
 
@@ -436,13 +445,13 @@ def test_a_budget_below_the_initial_population_is_refused_before_drawing(
         before = runtime.streams.export_state()
         with pytest.raises(ValidationError, match="evaluation budget"):
             runtime.step()
-        assert runtime.step_index == 0
-        assert runtime.open_step is None
+        assert runtime.optimization.step_index == 0
+        assert runtime.optimization.open_step is None
         assert runtime.ledger.charged == 0
         assert runtime.allocator.next_value == 0
         assert runtime.streams.export_state() == before
         assert evaluator.submitted == []
-        assert len(runtime.published.archive) == 0
+        assert len(runtime.optimization.published.archive) == 0
     finally:
         runtime.close()
 
@@ -461,8 +470,8 @@ def test_a_budget_below_the_archive_size_limits_the_sample(
         assert (
             sum(len(request.candidate_ids) for request in evaluator.submitted) == rows
         )
-        assert len(runtime.published.archive) == rows
-        assert len(runtime.published.population) == min(rows, 3)
+        assert len(runtime.optimization.published.archive) == rows
+        assert len(runtime.optimization.published.population) == min(rows, 3)
     finally:
         runtime.close()
 
@@ -475,7 +484,7 @@ def test_a_zero_budget_finishes_without_calling_the_initialization_role() -> Non
     try:
         before = runtime.streams.export_state()
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert evaluator.submitted == []
         assert runtime.ledger.charged == 0
         assert runtime.streams.export_state() == before
@@ -505,10 +514,10 @@ def test_a_zero_count_initializer_proposes_nothing(
     _, runtime = _run(initializer, target, evaluator=evaluator)
     try:
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "empty_proposal"
         assert runtime.ledger.charged == 0
         assert evaluator.submitted == []
-        assert len(runtime.published.population) == 0
+        assert len(runtime.optimization.published.population) == 0
     finally:
         runtime.close()
 
@@ -528,9 +537,9 @@ def test_only_the_issued_rows_are_billed_and_every_valid_row_is_adopted() -> Non
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 2
-        assert len(runtime.published.archive) == 3
-        adopted = runtime.published.population
-        assert _ids_of(adopted) == _ids_of(runtime.published.archive)
+        assert len(runtime.optimization.published.archive) == 3
+        adopted = runtime.optimization.published.population
+        assert _ids_of(adopted) == _ids_of(runtime.optimization.published.archive)
         assert adopted.get_array("f")[:3].tolist() == [[1.0], [2.0], [8.0]]
     finally:
         runtime.close()
@@ -553,8 +562,8 @@ def test_a_failed_evaluation_leaves_the_archive_empty_and_ranks_nothing() -> Non
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 2
-        assert len(runtime.published.archive) == 0
-        assert len(runtime.published.population) == 0
+        assert len(runtime.optimization.published.archive) == 0
+        assert len(runtime.optimization.published.population) == 0
         assert sizes == []
     finally:
         runtime.close()
@@ -575,7 +584,7 @@ def test_a_partial_delivery_reaches_the_root_and_the_final_one_ranks_once() -> N
         assert root.deliveries == [(0, False), (0, True)]
         assert sizes == [4]
         assert strategy.applied == []
-        assert len(runtime.published.population) == 2
+        assert len(runtime.optimization.published.population) == 2
     finally:
         runtime.close()
 
@@ -591,12 +600,12 @@ def _evaluated_rows(problem: Problem) -> list[dict[str, Any]]:
 def _assert_step_zero_refused(runtime: _Runtime, error: str, charged: int) -> None:
     with pytest.raises(ValidationError, match=error):
         runtime.step()
-    assert runtime.step_index == 0
-    assert runtime.open_step is None
+    assert runtime.optimization.step_index == 0
+    assert runtime.optimization.open_step is None
     assert runtime.ledger.charged == charged
-    assert len(runtime.published.population) == 0
-    assert len(runtime.published.archive) == 0
-    assert len(runtime.published.pareto_archive) == 0
+    assert len(runtime.optimization.published.population) == 0
+    assert len(runtime.optimization.published.archive) == 0
+    assert len(runtime.optimization.published.pareto_archive) == 0
 
 
 @pytest.mark.parametrize(
@@ -667,7 +676,7 @@ def test_an_initializer_seed_gives_the_same_candidates_under_other_masters() -> 
         try:
             assert runtime.step() is StepStatus.ADVANCED
             collected.append(
-                np.asarray(runtime.published.archive.get_array("x")[:6])
+                np.asarray(runtime.optimization.published.archive.get_array("x")[:6])
                 .round(12)
                 .tolist()
             )
@@ -692,7 +701,7 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
         )
         try:
             position = str(Position.parse("comparator"))
-            bound = runtime.root.comparator
+            bound = runtime.optimization.root.comparator
             assert bound.seed == 0
             assert bound.comparator.seed == 0
             before = runtime.streams.export_state()
@@ -710,13 +719,13 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
                 if entry["position"] != position
             }
             bound_states.append(_stream_state(before, position))
-            order = _ids_of(runtime.published.archive)
+            order = _ids_of(runtime.optimization.published.archive)
             probe = NSGA3Comparator(reference_points, direction=direction)
             generator = np.random.default_rng()
             generator.bit_generator.state = initial
             probe.rng = generator
-            intake = runtime.published.archive.extract(
-                np.argsort(_ids_of(runtime.published.archive))
+            intake = runtime.optimization.published.archive.extract(
+                np.argsort(_ids_of(runtime.optimization.published.archive))
             )
             assert [order.index(value) for value in _ids_of(intake)] == (
                 probe.sort_population(intake).tolist()
@@ -747,16 +756,16 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
         before = runtime.streams.export_state()
         with pytest.raises(RuntimeError, match="comparison refused"):
             runtime.step()
-        assert runtime.step_index == 0
+        assert runtime.optimization.step_index == 0
         assert runtime.ledger.charged == 8
-        assert len(runtime.published.archive) == 0
+        assert len(runtime.optimization.published.archive) == 0
         assert runtime.streams.export_state() == before
         assert runtime.step() is StepStatus.ADVANCED
         assert sizes == [8, 8]
         assert len(evaluator.rows) == 1
         assert len(evaluator.submitted) == 1
-        drawn = np.asarray(runtime.published.archive.get_array("x")[:8])
-        order = np.argsort(_ids_of(runtime.published.archive))
+        drawn = np.asarray(runtime.optimization.published.archive.get_array("x")[:8])
+        order = np.argsort(_ids_of(runtime.optimization.published.archive))
         assert np.allclose(drawn[order], evaluator.rows[0])
         assert runtime.streams.export_state()["streams"]
     finally:
@@ -780,7 +789,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
         position = Position.parse("comparator")
         runtime.request(SetParameter(position, "eps_cv", 2.0))
         assert runtime.step() is StepStatus.ADVANCED
-        adopted = runtime.published.population
+        adopted = runtime.optimization.published.population
         assert adopted.get_array("cv")[:2].tolist() == [1.0, 0.0]
         assert adopted.get_array("f")[:2].tolist() == [[1.0], [2.0]]
         component = root.comparator
@@ -867,7 +876,7 @@ def test_a_ranking_uses_the_comparators_own_rank_population() -> None:
     _, runtime = _run(PreparedRows(rows), comparator=ReversingRank())
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert _ids_of(runtime.published.population) == [2, 1, 0]
+        assert _ids_of(runtime.optimization.published.population) == [2, 1, 0]
     finally:
         runtime.close()
 
@@ -884,14 +893,14 @@ def test_the_default_comparator_uses_the_problem_tolerances(maximization: bool) 
     _, runtime = _run(PreparedRows(rows), problem)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        component = runtime.root.comparator
+        component = runtime.optimization.root.comparator
         assert component.eps_cv == 0.5
         assert component.eps_obj == 0.25
         assert component.compare(np.array([1.0]), 0.0, np.array([1.2]), 0.0) == 0
         assert component.compare(np.array([1.0]), 0.0, np.array([1.3]), 0.0) == (
             1 if maximization else -1
         )
-        adopted = runtime.published.population.get_array("f")[:2].tolist()
+        adopted = runtime.optimization.published.population.get_array("f")[:2].tolist()
         assert adopted == ([[2.0], [1.0]] if maximization else [[1.0], [2.0]])
     finally:
         runtime.close()
@@ -972,7 +981,7 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
         adopted: list[int] = []
 
         def fail_before_commit(trial, entry, cancel):
-            assert runtime._trial is trial
+            assert runtime.optimization._trial is trial
             assert len(trial.population) == 3
             assert len(trial.archive) == 6
             after = runtime.streams.export_state()
@@ -983,28 +992,30 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
             raise RuntimeError("the publication preparation refused")
 
         with monkeypatch.context() as context:
-            context.setattr(runtime, "_publication_payloads", fail_before_commit)
+            context.setattr(
+                runtime.optimization, "_publication_payloads", fail_before_commit
+            )
             with pytest.raises(RuntimeError, match="publication preparation refused"):
                 runtime.step()
         assert len(adopted) == 3
-        assert runtime.step_index == 0
-        assert runtime.open_step is None
+        assert runtime.optimization.step_index == 0
+        assert runtime.optimization.open_step is None
         assert runtime.ledger.charged == 6
         assert runtime.allocator.next_value == 0
         assert runtime.streams.export_state() == before
         assert len(evaluator.submitted) == 1
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert len(collection) == 0
         assert runtime.step() is StepStatus.ADVANCED
         assert root.deliveries == [(0, True), (0, True)]
-        assert _ids_of(runtime.published.population) == adopted
+        assert _ids_of(runtime.optimization.published.population) == adopted
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 6
-        assert len(runtime.published.archive) == 6
+        assert len(runtime.optimization.published.archive) == 6
     finally:
         runtime.close()
 
@@ -1016,7 +1027,7 @@ def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
         with pytest.raises(ConfigurationError) as refused:
             _Runtime(root, _minimize(), ScriptedEvaluator(), seed=92)
         assert refused.value.code == "component_already_bound"
-        assert first.root is root
+        assert first.optimization.root is root
         assert root.comparator is not None
     finally:
         first.close()
@@ -1028,7 +1039,7 @@ def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
         with pytest.raises(
             ValidationError, match=r"no argument refers to \(comparator"
         ):
-            capture_configuration(build_tree(runtime.root)).to_spec()
+            capture_configuration(build_tree(runtime.optimization.root)).to_spec()
     finally:
         runtime.close()
 
@@ -1039,7 +1050,9 @@ def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> Non
     runtime = _Runtime(root, _maximize(), ScriptedEvaluator(), seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.published.population.get_array("f")[:2].tolist() == [
+        assert runtime.optimization.published.population.get_array("f")[
+            :2
+        ].tolist() == [
             [2.0],
             [1.0],
         ]
@@ -1048,7 +1061,9 @@ def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> Non
     runtime = _Runtime(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.published.population.get_array("f")[:2].tolist() == [
+        assert runtime.optimization.published.population.get_array("f")[
+            :2
+        ].tolist() == [
             [1.0],
             [2.0],
         ]
@@ -1072,7 +1087,7 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
             assert comparator.direction is None
         else:
             assert comparator.direction.tolist() == [direction]
-        component = runtime.root.comparator
+        component = runtime.optimization.root.comparator
         settings = component.comparator
         assert settings is not comparator
         assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
@@ -1082,8 +1097,13 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
         assert component.eps_cv == 0.0
         assert comparator.direction.tolist() == [-1.0]
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.published.population.get_array("f")[:2].tolist() == expected
-        assert runtime.published.population.get_array("cv")[:2].tolist() == [0.0, 0.0]
+        assert (
+            runtime.optimization.published.population.get_array("f")[:2].tolist()
+            == expected
+        )
+        assert runtime.optimization.published.population.get_array("cv")[
+            :2
+        ].tolist() == [0.0, 0.0]
     finally:
         runtime.close()
 
@@ -1119,10 +1139,10 @@ def test_a_custom_initializer_that_varies_after_a_failure_adopts_only_the_retry(
         assert runtime.step() is StepStatus.ADVANCED
         assert attempted == [1, 2]
         assert sizes == [2, 2]
-        adopted = runtime.published.population
+        adopted = runtime.optimization.published.population
         assert len(adopted) == 2
         assert adopted.get_array("x")[:2, 0].tolist() == [2.0, 3.0]
-        assert len(runtime.published.archive) > len(adopted)
+        assert len(runtime.optimization.published.archive) > len(adopted)
     finally:
         runtime.close()
 
@@ -1203,8 +1223,8 @@ def test_fixed_samples_give_the_same_initial_rows_in_both_entries(monkeypatch) -
         assert len(driven_evaluator.inputs) == 1
         assert np.array_equal(public_evaluator.inputs[0], driven_evaluator.inputs[0])
         assert np.array_equal(public_evaluator.inputs[0], FIXED)
-        archive = runtime.published.archive
-        population = runtime.published.population
+        archive = runtime.optimization.published.archive
+        population = runtime.optimization.published.population
         assert state.fe == runtime.ledger.charged == 6
         assert len(state.archive) == len(archive) == 6
         assert len(state.population) == len(population) == 3
@@ -1227,7 +1247,7 @@ def test_the_runtime_prepares_a_comparator_for_the_built_in_root() -> None:
     runtime = _Runtime(root, _minimize(2), ScriptedEvaluator(), seed=91)
     try:
         assert root.comparator is not None
-        assert Position.parse("comparator") in runtime._declared_names
+        assert Position.parse("comparator") in runtime.optimization._declared_names
     finally:
         runtime.close()
 
@@ -1242,7 +1262,9 @@ def test_the_chosen_default_ranks_a_multi_objective_archive_by_pareto_front() ->
     _, runtime = _run(PreparedRows(rows), _minimize(2))
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.published.population.get_array("f")[:4].tolist() == [
+        assert runtime.optimization.published.population.get_array("f")[
+            :4
+        ].tolist() == [
             [0.0, 4.0],
             [4.0, 0.0],
             [2.0, 2.0],

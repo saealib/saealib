@@ -126,14 +126,14 @@ def test_a_root_replacement_is_refused_and_a_root_value_is_accepted() -> None:
         assert raised.value.code == "component_placement_changed"
         runtime.request(SetParameter(Position.root(), "tag", 2))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.tag == 2
+        assert runtime.optimization.root.tag == 2
     finally:
         runtime.close()
 
 
 def test_a_slot_is_not_a_place() -> None:
     runtime = _make(first=Slotted())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         with pytest.raises(ConfigurationError) as raised:
             target.pending.hidden = Leaf("new")
@@ -144,7 +144,7 @@ def test_a_slot_is_not_a_place() -> None:
 
 def test_a_property_is_not_a_place() -> None:
     runtime = _make(first=Propertied())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         with pytest.raises(ConfigurationError):
             target.pending.hidden = Leaf("new")
@@ -154,7 +154,7 @@ def test_a_property_is_not_a_place() -> None:
 
 def test_a_delete_only_descriptor_hides_its_instance_entry() -> None:
     runtime = _make(first=Described())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         with pytest.raises(ConfigurationError):
             target.pending.x = Leaf("new")
@@ -164,7 +164,7 @@ def test_a_delete_only_descriptor_hides_its_instance_entry() -> None:
 
 def test_a_class_only_attribute_is_not_a_place() -> None:
     runtime = _make(first=ClassOnly())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         with pytest.raises(ConfigurationError):
             target.pending.spare = Leaf("new")
@@ -174,7 +174,7 @@ def test_a_class_only_attribute_is_not_a_place() -> None:
 
 def test_an_empty_attribute_and_a_component_less_container_are_not_places() -> None:
     runtime = _make(first=Empty())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         with pytest.raises(ConfigurationError):
             target.pending.nothing = Leaf("new")
@@ -186,7 +186,7 @@ def test_an_empty_attribute_and_a_component_less_container_are_not_places() -> N
 
 def test_a_metaclass_equality_with_list_does_not_make_a_container() -> None:
     runtime = _make(first=Box())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         with pytest.raises(ConfigurationError):
             target.pending.parts = Fake()
@@ -204,14 +204,14 @@ def test_a_declared_name_cannot_be_replaced_but_can_be_changed_by_a_request() ->
         assert raised.value.code == "parameter_change_structural"
         runtime.request(SetParameter("strategy.first", "scale", 3.0))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.first.scale == 3.0
+        assert runtime.optimization.root.strategy.first.scale == 3.0
     finally:
         runtime.close()
 
 
 def test_an_unbound_target_is_refused_at_the_request() -> None:
     runtime = _make()
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.store.unbind(target)
@@ -319,7 +319,7 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
 
 def test_an_event_handler_may_hold_a_change_for_the_next_commit_point() -> None:
     runtime = _make()
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     seen: list[Any] = []
 
     def handler(event: ConfigurationCommittedEvent) -> None:
@@ -336,14 +336,14 @@ def test_an_event_handler_may_hold_a_change_for_the_next_commit_point() -> None:
         assert len(runtime._records.take()) == 2
         assert runtime.step() is StepStatus.ADVANCED
         assert target.scale == 4.0
-        assert runtime.root.strategy.second.scale == 5.0
+        assert runtime.optimization.root.strategy.second.scale == 5.0
     finally:
         runtime.close()
 
 
 def test_a_non_conforming_dict_from_a_whole_record_is_undone() -> None:
     runtime = _make(first=Box(), on_rejection="stop")
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     original = box.parts
     candidate = {"kept": Leaf("kept"), BadKey(): 1}
     BadKey.calls = 0
@@ -364,7 +364,7 @@ def test_a_candidate_cycle_without_a_component_is_accepted() -> None:
     cycle.append(cycle)
     candidate = [Leaf("incoming"), cycle]
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", candidate))
         assert runtime.step() is StepStatus.ADVANCED
@@ -393,7 +393,7 @@ def test_a_candidate_holding_a_component_in_an_unsupported_container_is_refused(
 def test_a_nested_builtin_container_candidate_is_applied() -> None:
     value = [[Leaf("inner")]]
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", value))
         assert runtime.step() is StepStatus.ADVANCED
@@ -410,7 +410,7 @@ def test_a_candidate_holding_a_component_in_a_wrapper_is_accepted() -> None:
 
     wrapper, leaf = Wrapper(), Leaf("placed")
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     try:
         runtime.request(ReplaceComponent("strategy.first.parts", [wrapper, leaf]))
         assert runtime.step() is StepStatus.ADVANCED

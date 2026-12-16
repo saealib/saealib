@@ -88,7 +88,7 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
     )
     seen: list[int] = []
     try:
-        history = runtime.history
+        history = runtime.optimization.history
         assert history is not None
 
         def on_generation(event: Any) -> None:
@@ -156,11 +156,13 @@ def test_direct_run_records_all_channels_and_result_history() -> None:
             for block in history.blocks("surrogate_accuracy", "predicted")
         )
 
-        result = _result_from_observation(runtime.observation, history=history)
+        result = _result_from_observation(
+            runtime.optimization.observation, history=history
+        )
         assert result.history is history
         assert (result.fe, result.gen) == (
-            runtime.observation.fe,
-            runtime.observation.gen,
+            runtime.optimization.observation.fe,
+            runtime.optimization.observation.gen,
         )
         assert result.f.shape == (1,)
         assert result.x is not None and result.x.shape == (2,)
@@ -211,7 +213,7 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
             if status is StepStatus.FINISHED:
                 break
         assert loop[-1] is StepStatus.FINISHED
-        epoch = runtime.history
+        epoch = runtime.optimization.history
         assert epoch is not None
         assert any(not advances for advances, _, _ in calls)
         assert any(not advances and count > 0 for advances, _, count in calls)
@@ -219,7 +221,7 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
         assert summary_gens == [gen for advances, gen, _ in calls if advances]
         assert len(epoch.channel("evaluation")["request_id"]) > 0
         assert len(epoch.channel("decision_candidates")["decision_count"]) == (
-            runtime.decision_count
+            runtime.optimization.decision_count
         )
     finally:
         runtime.close()
@@ -229,11 +231,11 @@ def test_transition_commit_point_records_evaluation_immediately_and_once() -> No
     runtime = _make(HistoryStrategy(n=6), history_channels=_ALL_CHANNELS)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.history is not None
+        assert runtime.optimization.history is not None
         ids = _predicted(runtime)
         _replace(runtime, Asker(ids))
         runtime._commit_point()
-        history = runtime.history
+        history = runtime.optimization.history
         evaluation = history.channel("evaluation")
         rows = np.flatnonzero(evaluation["origin_kind"] == 1)
         assert len(rows) == 1
@@ -270,7 +272,7 @@ def test_append_row_commit_point_records_origin_two_and_deduplicates() -> None:
         assert _settle(runtime) is StepStatus.ADVANCED
         runtime.request(_append_request([1.0, 1.0]))
         runtime._commit_point()
-        history = runtime.history
+        history = runtime.optimization.history
         assert history is not None
         evaluation = history.channel("evaluation")
         rows = np.flatnonzero(evaluation["origin_kind"] == 2)
@@ -305,7 +307,7 @@ def test_failed_attempt_and_retry_record_both_arrivals_once() -> None:
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        history = runtime.history
+        history = runtime.optimization.history
         assert history is not None
         channel = history.channel("evaluation")
         assert channel["request_id"].tolist() == [1, 1]
@@ -344,7 +346,7 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
         history_channels=["decision_candidates", "evaluation", "surrogate_accuracy"],
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        history = run.history
+        history = run.optimization.history
         assert history is not None
         evaluation = history.channel("evaluation")
         assert len(evaluation["request_id"]) == len(evaluator.submitted) == 3
@@ -385,7 +387,7 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
         history_channels=["decision_candidates", "evaluation", "surrogate_accuracy"],
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        history = run.history
+        history = run.optimization.history
         assert history is not None
         evaluation = history.channel("evaluation")
         assert len(evaluation["request_id"]) == len(evaluator.submitted) == 3
@@ -437,7 +439,7 @@ def test_generation_based_decision_has_no_surrogate_prediction() -> None:
         history_channels=["decision_candidates"],
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        history = run.history
+        history = run.optimization.history
         assert history is not None
         prediction = history.blocks("decision_candidates", "prediction_mean")[0]
         assert prediction.shape == (5, 1)
@@ -456,7 +458,7 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        history = runtime.history
+        history = runtime.optimization.history
         assert history is not None
         assert len(history.channel("summary")["gen"]) == 1
         ids = _predicted(runtime)
@@ -483,7 +485,7 @@ def test_commit_cleanup_records_confirmed_values_and_rejection_keeps_history() -
     )
     try:
         assert _settle(rejected) is StepStatus.ADVANCED
-        history = rejected.history
+        history = rejected.optimization.history
         assert history is not None
         evaluation_before = len(history.channel("evaluation")["request_id"])
         summary_before = history.channel("summary")["gen"].tolist()
@@ -505,12 +507,12 @@ def test_publication_failures_before_commit_leave_history_unchanged(
         def fail_prepare(*args: Any, **kwargs: Any) -> Any:
             raise RuntimeError("prepare failed")
 
-        monkeypatch.setattr(prepared, "_prepare_publish", fail_prepare)
+        monkeypatch.setattr(prepared.optimization, "_prepare_publish", fail_prepare)
         with pytest.raises(RuntimeError, match="prepare failed"):
             prepared.step()
-        assert prepared.history is not None
+        assert prepared.optimization.history is not None
         for channel in _ALL_CHANNELS:
-            assert prepared.history.channel(channel) == {}
+            assert prepared.optimization.history.channel(channel) == {}
     finally:
         prepared.close()
 
@@ -520,12 +522,12 @@ def test_publication_failures_before_commit_leave_history_unchanged(
         def fail_apply(*args: Any, **kwargs: Any) -> Any:
             raise RuntimeError("apply failed")
 
-        monkeypatch.setattr(applied, "_apply_publication", fail_apply)
+        monkeypatch.setattr(applied.optimization, "_apply_publication", fail_apply)
         with pytest.raises(RuntimeError, match="apply failed"):
             applied.step()
-        assert applied.history is not None
+        assert applied.optimization.history is not None
         for channel in _ALL_CHANNELS:
-            assert applied.history.channel(channel) == {}
+            assert applied.optimization.history.channel(channel) == {}
     finally:
         applied.close()
 
@@ -535,14 +537,20 @@ def test_history_off_keeps_runtime_values_equal_to_a_recorded_run() -> None:
     default = _make(HistoryStrategy(n=2))
     recording = _make(HistoryStrategy(n=2), history_channels=_ALL_CHANNELS)
     try:
-        assert off.history is None
-        assert default.history is None
+        assert off.optimization.history is None
+        assert default.optimization.history is None
         _run(off, 2)
         _run(default, 2)
         _run(recording, 2)
-        assert _rows(off.published.population) == _rows(default.published.population)
-        assert _rows(off.published.population) == _rows(recording.published.population)
-        assert _rows(off.published.archive) == _rows(recording.published.archive)
+        assert _rows(off.optimization.published.population) == _rows(
+            default.optimization.published.population
+        )
+        assert _rows(off.optimization.published.population) == _rows(
+            recording.optimization.published.population
+        )
+        assert _rows(off.optimization.published.archive) == _rows(
+            recording.optimization.published.archive
+        )
         assert off.ledger.charged == default.ledger.charged == recording.ledger.charged
     finally:
         off.close()

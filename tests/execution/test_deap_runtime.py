@@ -224,7 +224,7 @@ def test_direct_cma_run_completes_with_counts_and_population_replacement() -> No
         assert algorithm._fitness_class is None
         assert run.step() is StepStatus.ADVANCED
         assert algorithm._fitness_class is None
-        initial = run.observation
+        initial = run.optimization.observation
         assert len(initial.population) == 8
         np.testing.assert_array_equal(
             initial.population.get_array("deap_idx"),
@@ -236,8 +236,8 @@ def test_direct_cma_run_completes_with_counts_and_population_replacement() -> No
         )
         assert run.step() is StepStatus.ADVANCED
         assert algorithm._fitness_class is not None
-        first = run.observation
-        assert (first.gen, first.fe, run.decision_count) == (1, 12, 1)
+        first = run.optimization.observation
+        assert (first.gen, first.fe, run.optimization.decision_count) == (1, 12, 1)
         assert len(first.population) == 4
         np.testing.assert_array_equal(
             first.population.get_array("deap_idx"), np.arange(4, dtype=np.int64)
@@ -259,8 +259,8 @@ def test_direct_cma_run_completes_with_counts_and_population_replacement() -> No
         )
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.FINISHED
-        final = run.observation
-        assert (final.gen, final.fe, run.decision_count) == (2, 16, 2)
+        final = run.optimization.observation
+        assert (final.gen, final.fe, run.optimization.decision_count) == (2, 16, 2)
         assert len(final.population) == 4
 
 
@@ -282,8 +282,12 @@ def test_requested_offspring_count_does_not_change_the_cma_batch(
         seed=5,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.observation
-        assert (observation.gen, observation.fe, run.decision_count) == (2, 12, 2)
+        observation = run.optimization.observation
+        assert (observation.gen, observation.fe, run.optimization.decision_count) == (
+            2,
+            12,
+            2,
+        )
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
             4,
             4,
@@ -304,13 +308,13 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
         seed=11,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        ids = _ids(run.observation.population)
+        ids = _ids(run.optimization.observation.population)
         with pytest.raises(
             ConfigurationError, match="received 2 of 4 generated candidates"
         ):
             run.step()
-        assert (run.ledger.charged, run.observation.gen) == (6, 0)
-        assert _ids(run.observation.population) == ids
+        assert (run.ledger.charged, run.optimization.observation.gen) == (6, 0)
+        assert _ids(run.optimization.observation.population) == ids
 
     recording = _RecordingCma([0.3, 0.3], 1.0, lambda_=4)
     allowed = DeapGenerateUpdateAlgorithm(
@@ -326,8 +330,12 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.observation
-        assert (observation.gen, observation.fe, run.decision_count) == (1, 6, 1)
+        observation = run.optimization.observation
+        assert (observation.gen, observation.fe, run.optimization.decision_count) == (
+            1,
+            6,
+            1,
+        )
         assert len(observation.population) == 2
         working = allowed._working_strategy
         assert isinstance(working, _RecordingCma)
@@ -369,7 +377,10 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
         ):
             run.step()
         assert (run.ledger.charged, len(direct_evaluator.submitted)) == (4, 1)
-        assert (run.observation.gen, run.decision_count) == (0, 0)
+        assert (run.optimization.observation.gen, run.optimization.decision_count) == (
+            0,
+            0,
+        )
 
     capped_evaluator = ScriptedEvaluator()
     capped = DeapGenerateUpdateAlgorithm(
@@ -385,8 +396,12 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
         hard_max_fe=6,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.observation
-        assert (run.finish_reason, observation.gen, run.ledger.charged) == (
+        observation = run.optimization.observation
+        assert (
+            run.optimization.finish_reason,
+            observation.gen,
+            run.ledger.charged,
+        ) == (
             "hard_max_fe",
             1,
             6,
@@ -414,7 +429,7 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
             ConfigurationError, match="received 2 of 4 generated candidates"
         ):
             run.step()
-        assert (run.ledger.charged, run.observation.gen) == (6, 0)
+        assert (run.ledger.charged, run.optimization.observation.gen) == (6, 0)
         assert [
             len(request.candidate_ids) for request in refused_evaluator.submitted
         ] == [4, 2]
@@ -448,8 +463,8 @@ def test_driven_deap_matches_public_run_on_fixed_inputs(monkeypatch: Any) -> Non
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.observation
-        assert (observation.gen, observation.fe, run.decision_count) == (
+        observation = run.optimization.observation
+        assert (observation.gen, observation.fe, run.optimization.decision_count) == (
             public_state.gen,
             public_state.fe,
             public_state.decision_count,
@@ -530,7 +545,7 @@ def test_driven_ask_repairs_candidates_and_told_individuals(
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        observation = run.observation
+        observation = run.optimization.observation
         working = algorithm._working_strategy
         assert isinstance(working, _RecordingCma)
         raw = np.asarray(working.generated[-1], dtype=float)
@@ -570,7 +585,7 @@ def test_driven_ask_refuses_empty_and_wrong_shape_generation(
         assert run.step() is StepStatus.ADVANCED
         with pytest.raises(ConfigurationError, match=message):
             run.step()
-        assert (run.ledger.charged, run.observation.gen) == (4, 0)
+        assert (run.ledger.charged, run.optimization.observation.gen) == (4, 0)
 
 
 def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None:
@@ -636,8 +651,8 @@ def test_generation_based_deap_run_completes() -> None:
         seed=23,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.observation
-        assert (observation.gen, run.decision_count) == (3, 1)
+        observation = run.optimization.observation
+        assert (observation.gen, run.optimization.decision_count) == (3, 1)
         assert len(observation.population) == 4
         np.testing.assert_array_equal(
             observation.population.get_array("deap_idx"), np.arange(4, dtype=np.int64)
@@ -740,7 +755,7 @@ def test_driven_tell_rejects_invalid_deap_index(corruption: Any, message: str) -
         assert run.step() is StepStatus.ADVANCED
         with pytest.raises(ConfigurationError, match=message):
             run.step()
-        assert (run.ledger.charged, run.observation.gen) == (8, 0)
+        assert (run.ledger.charged, run.optimization.observation.gen) == (8, 0)
 
 
 def test_split_reversed_delivery_keeps_deap_index_mapping_and_order() -> None:
@@ -781,7 +796,7 @@ def test_split_reversed_delivery_keeps_deap_index_mapping_and_order() -> None:
                 evaluator.reverse = True
                 delivered = evaluator
             assert _drive(run)[-1] is StepStatus.FINISHED
-            observations[mode] = run.observation
+            observations[mode] = run.optimization.observation
         if mode == "reversed":
             assert delivered.delivered == [1, 2, 4, 3, 5, 6]
 
@@ -847,7 +862,7 @@ def test_deap_operators_run_on_driven_ga_with_runtime_prob_update() -> None:
         assert refused.value.code == "parameter_not_settable"
         assert algorithm.mutation.prob == 1.0
         assert _drive(run)[-1] is StepStatus.FINISHED
-        assert np.isfinite(run.observation.population.get_array("f")).all()
+        assert np.isfinite(run.optimization.observation.population.get_array("f")).all()
 
 
 def _drive_cma_with_optional_tell_failure(
@@ -873,7 +888,7 @@ def _drive_cma_with_optional_tell_failure(
                 with pytest.raises(RuntimeError, match="the tell failed"):
                     run.step()
             assert run.step() is StepStatus.ADVANCED
-            observation = run.observation
+            observation = run.optimization.observation
             arrays = {
                 name: np.array(observation.population.get_array(name), copy=True)
                 for name in ("x", "f", "id", "deap_idx")
@@ -881,7 +896,7 @@ def _drive_cma_with_optional_tell_failure(
             return (
                 observation.gen,
                 run.ledger.charged,
-                run.decision_count,
+                run.optimization.decision_count,
                 arrays,
             )
     finally:
@@ -934,11 +949,11 @@ def _drive_cma_tell_in_later_trial(
             assert [individual.fitness.valid for individual in individuals] == [
                 False
             ] * len(individuals)
-            observation = run.observation
+            observation = run.optimization.observation
             counts = (
                 observation.gen,
                 observation.fe,
-                run.decision_count,
+                run.optimization.decision_count,
                 run.ledger.charged,
             )
             population = {
@@ -966,11 +981,11 @@ def _drive_cma_tell_in_later_trial(
                 )
                 np.testing.assert_array_equal(working.centroid, snapshot.centroid)
                 assert working.sigma == snapshot.sigma
-                after = run.observation
+                after = run.optimization.observation
                 assert (
                     after.gen,
                     after.fe,
-                    run.decision_count,
+                    run.optimization.decision_count,
                     run.ledger.charged,
                 ) == counts
                 for name, expected in population.items():
@@ -978,7 +993,7 @@ def _drive_cma_tell_in_later_trial(
                         after.population.get_array(name), expected
                     )
             assert _drive(run)[-1] is StepStatus.FINISHED
-            observation = run.observation
+            observation = run.optimization.observation
             arrays = {}
             for prefix, collection in (
                 ("population", observation.population),
@@ -992,7 +1007,7 @@ def _drive_cma_tell_in_later_trial(
                 (
                     observation.gen,
                     observation.fe,
-                    run.decision_count,
+                    run.optimization.decision_count,
                     run.ledger.charged,
                 ),
                 arrays,
@@ -1057,7 +1072,7 @@ def test_reinserted_used_deap_component_restarts_from_the_template() -> None:
         expected_stream = _derive_stream(run.streams._entropy, position, None, numbers)
         expected_rows = _expected_cma_rows(template, expected_stream)
         np.testing.assert_array_equal(
-            run.observation.population.get_array("x"), expected_rows
+            run.optimization.observation.population.get_array("x"), expected_rows
         )
 
 
@@ -1080,7 +1095,7 @@ def test_reinserted_unused_deap_component_keeps_the_current_strategy() -> None:
         run.request(ReplaceComponent(position, algorithm))
         assert run.step() is StepStatus.ADVANCED
         np.testing.assert_array_equal(
-            run.observation.population.get_array("x"),
+            run.optimization.observation.population.get_array("x"),
             np.asarray(template.rows, dtype=float),
         )
 
@@ -1182,7 +1197,7 @@ def test_non_copyable_deap_strategy_is_refused_at_replacement() -> None:
         position = run.tree.position_of(direct.algorithm)
         original = direct.algorithm
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -1197,11 +1212,11 @@ def test_non_copyable_deap_strategy_is_refused_at_replacement() -> None:
         ]
         assert error.diagnostics[0].path == position
         assert run.configuration_version == version
-        assert run.published is published
+        assert run.optimization.published is published
         assert run.tree[position] is original
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
 
 
@@ -1221,7 +1236,7 @@ def test_injected_population_rows_are_refused_by_deap_component(kind: str) -> No
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -1237,10 +1252,10 @@ def test_injected_population_rows_are_refused_by_deap_component(kind: str) -> No
         assert "population.accepts_injected_rows=False" in str(raised.value)
         assert run._rows == []
         assert run.configuration_version == version
-        assert run.published is published
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert run.optimization.published is published
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
 
 
@@ -1290,7 +1305,7 @@ def test_portable_saving_refuses_a_deap_replacement() -> None:
         position = run.tree.position_of(direct.algorithm)
         original = direct.algorithm
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -1303,9 +1318,9 @@ def test_portable_saving_refuses_a_deap_replacement() -> None:
         assert [item.code for item in error.diagnostics] == ["state_not_checkpointable"]
         assert error.diagnostics[0].path == position
         assert run.configuration_version == version
-        assert run.published is published
+        assert run.optimization.published is published
         assert run.tree[position] is original
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged

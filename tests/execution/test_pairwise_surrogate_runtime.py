@@ -45,7 +45,7 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
     try:
         statuses = _drive(runtime)
         assert statuses[-1] is StepStatus.FINISHED
-        archive = runtime.observation.archive
+        archive = runtime.optimization.observation.archive
         np.testing.assert_array_equal(
             archive.get_array("objective_source"),
             np.full(len(archive), OBJECTIVE_SOURCE_CODES[TRUE]),

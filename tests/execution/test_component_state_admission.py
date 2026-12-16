@@ -79,7 +79,7 @@ def test_a_non_portable_run_accepts_a_non_checkpointable_component() -> None:
         replacement = Unsavable()
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.second is replacement
+        assert runtime.optimization.root.strategy.second is replacement
 
 
 def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
@@ -87,9 +87,9 @@ def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
         _make(first=Box(), on_rejection="stop", portable_checkpointing=True)
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.root.strategy.second
+        original = runtime.optimization.root.strategy.second
         version = runtime.configuration_version
-        published = runtime.published
+        published = runtime.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -103,11 +103,11 @@ def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
         assert error.diagnostics[0].path == Position.parse("strategy.second")
         assert error.version == version
         assert runtime.configuration_version == version
-        assert runtime.published is published
-        assert runtime.root.strategy.second is original
-        assert len(runtime.published.population) == population_rows
-        assert len(runtime.published.archive) == archive_rows
-        assert list(runtime.published.population.schema) == columns
+        assert runtime.optimization.published is published
+        assert runtime.optimization.root.strategy.second is original
+        assert len(runtime.optimization.published.population) == population_rows
+        assert len(runtime.optimization.published.archive) == archive_rows
+        assert list(runtime.optimization.published.population.schema) == columns
         assert runtime.ledger.charged == charged
 
 
@@ -149,7 +149,7 @@ def test_population_row_requests_are_refused_at_acceptance() -> None:
     with closing(_make(first=Box(second=ClosedPopulation()))) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
-        published = runtime.published
+        published = runtime.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -159,10 +159,10 @@ def test_population_row_requests_are_refused_at_acceptance() -> None:
                 runtime.request(command)
             assert runtime._rows == []
         assert runtime.configuration_version == version
-        assert runtime.published is published
-        assert len(runtime.published.population) == population_rows
-        assert len(runtime.published.archive) == archive_rows
-        assert list(runtime.published.population.schema) == columns
+        assert runtime.optimization.published is published
+        assert len(runtime.optimization.published.population) == population_rows
+        assert len(runtime.optimization.published.archive) == archive_rows
+        assert list(runtime.optimization.published.population.schema) == columns
         assert runtime.ledger.charged == charged
 
 
@@ -174,16 +174,16 @@ def test_archive_row_requests_are_accepted_and_published(build: Any) -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert any(
             np.array_equal(row, [1.0, 1.0])
-            for row in _values(runtime.published.archive, "x")
+            for row in _values(runtime.optimization.published.archive, "x")
         )
 
 
 def test_a_pending_population_row_refuses_an_incoming_closed_component() -> None:
     with closing(_make(first=Box(), on_rejection="stop")) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.root.strategy.second
+        original = runtime.optimization.root.strategy.second
         version = runtime.configuration_version
-        published = runtime.published
+        published = runtime.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -203,11 +203,11 @@ def test_a_pending_population_row_refuses_an_incoming_closed_component() -> None
         assert "population.accepts_injected_rows=False" in str(error.__cause__)
         assert error.version == version
         assert runtime.configuration_version == version
-        assert runtime.published is published
-        assert runtime.root.strategy.second is original
-        assert len(runtime.published.population) == population_rows
-        assert len(runtime.published.archive) == archive_rows
-        assert list(runtime.published.population.schema) == columns
+        assert runtime.optimization.published is published
+        assert runtime.optimization.root.strategy.second is original
+        assert len(runtime.optimization.published.population) == population_rows
+        assert len(runtime.optimization.published.archive) == archive_rows
+        assert list(runtime.optimization.published.population.schema) == columns
         assert runtime.ledger.charged == charged
         assert len(runtime._rows) == 1
         assert isinstance(runtime._rows[0], _AppendUnevaluatedRows)
@@ -220,8 +220,8 @@ def test_a_pending_archive_row_accepts_an_incoming_closed_component() -> None:
         replacement = ClosedPopulation()
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.second is replacement
+        assert runtime.optimization.root.strategy.second is replacement
         assert any(
             np.array_equal(row, [1.0, 1.0])
-            for row in _values(runtime.published.archive, "x")
+            for row in _values(runtime.optimization.published.archive, "x")
         )

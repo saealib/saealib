@@ -38,7 +38,7 @@ def test_a_combination_sits_at_the_condition_positions() -> None:
                 (
                     str(event.position),
                     event.method,
-                    event.inputs["state"] is runtime.observation,
+                    event.inputs["state"] is runtime.optimization.observation,
                 )
             )
 
@@ -75,9 +75,9 @@ def test_a_termination_saved_with_its_composed_condition_runs_in_the_driver() ->
             StepStatus.ADVANCED,
             StepStatus.FINISHED,
         ]
-        assert runtime.observation.fe == 6
-        assert runtime.observation.gen == 2
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.observation.fe == 6
+        assert runtime.optimization.observation.gen == 2
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -91,7 +91,7 @@ def test_setting_a_value_threshold_at_the_commit_point_changes_the_next_decision
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(SetParameter("termination.conditions[0].left", "value", 2))
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert condition.left.value == 2
     finally:
         runtime.close()
@@ -114,8 +114,8 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert (stall._best, stall._stall_gen) == (0.0, 2)
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
-        assert runtime.observation.gen == 6
+        assert runtime.optimization.finish_reason == "termination"
+        assert runtime.optimization.observation.gen == 6
         assert (stall.window, stall.tol) == (4, 0.5)
         assert to_spec(stall) == {
             "type": "stalled",
@@ -144,7 +144,7 @@ def test_the_stagnation_history_is_written_inside_the_condition_role() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -169,7 +169,7 @@ def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> Non
         assert (stall._best, stall._stall_gen) == (0.0, 0)
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.observation.gen == 2
+        assert runtime.optimization.observation.gen == 2
     finally:
         runtime.close()
 

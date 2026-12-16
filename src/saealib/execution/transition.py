@@ -508,7 +508,7 @@ def _not_true(population: Any, rows: np.ndarray) -> np.ndarray:
 
 
 def _split_request(
-    runtime: Any, ids: np.ndarray, metadata: Mapping[str, object]
+    optimization: Any, ids: np.ndarray, metadata: Mapping[str, object]
 ) -> EvaluationPlan:
     """Return the plan of one evaluation request, split by the batch limits.
 
@@ -518,6 +518,7 @@ def _split_request(
     """
     from saealib.execution.driver import _split_plan
 
+    runtime = optimization._run
     plan = EvaluationPlan.of(ids, metadata=dict(metadata))
     limit = runtime.ledger.max_pending
     if limit is None:
@@ -529,12 +530,12 @@ def _split_request(
     return _split_plan(plan, -(-len(ids) // limit))
 
 
-def _copy_values(runtime: Any, values: dict[str, Any]) -> None:
-    """Fill *values* with copies of the run's published collections."""
+def _copy_values(optimization: Any, values: dict[str, Any]) -> None:
+    """Fill *values* with copies of the optimization's published collections."""
     from saealib.execution.driver import _copy_collection
 
     for slot in _SLOTS:
-        values[slot] = _copy_collection(getattr(runtime.published, slot))
+        values[slot] = _copy_collection(getattr(optimization.published, slot))
 
 
 def _apply_arrival(values: dict[str, Any], arrival: Any) -> None:
@@ -613,7 +614,7 @@ def _failed(arrival: Any) -> bool:
 
 
 def _issue_and_wait(
-    runtime: Any,
+    optimization: Any,
     plan: Any,
     candidates: Any,
     *,
@@ -635,8 +636,8 @@ def _issue_and_wait(
 
     Parameters
     ----------
-    runtime : _Runtime
-        Run the commit point belongs to.
+    optimization : _Optimization
+        Optimization whose commit point asks for the evaluation.
     plan : EvaluationPlan
         Physical requests to issue, already split.
     candidates : object
@@ -657,14 +658,15 @@ def _issue_and_wait(
         Whatever the ledger, the evaluator, the run's close condition, or
         *apply* raises.
     """
+    runtime = optimization._run
     ledger = runtime.ledger
     try:
         ticket = ledger.issue(
             plan,
             candidates,
             owner=owner,
-            step=runtime.step_index,
-            problem=runtime.problem,
+            step=optimization.step_index,
+            problem=optimization.problem,
             hold=hold,
             terminal_on_failure=True,
         )
@@ -679,7 +681,9 @@ def _issue_and_wait(
         arrivals = ledger.poll(wait=False)
         runtime._check_close()
         for arrival in arrivals:
-            runtime._consumed_serial = max(runtime._consumed_serial, arrival.serial)
+            optimization._consumed_serial = max(
+                optimization._consumed_serial, arrival.serial
+            )
             if arrival.ticket is not ticket:
                 continue
             apply(arrival)
@@ -688,7 +692,7 @@ def _issue_and_wait(
 
 
 def _evaluate_request(
-    runtime: Any,
+    optimization: Any,
     position: Position,
     request: EvaluateRequest,
     values: dict[str, Any],
@@ -704,8 +708,8 @@ def _evaluate_request(
 
     Parameters
     ----------
-    runtime : _Runtime
-        Run the commit point belongs to.
+    optimization : _Optimization
+        Optimization whose commit point asks for the evaluation.
     position : Position
         Position of the record whose transition asked.
     request : EvaluateRequest
@@ -732,21 +736,22 @@ def _evaluate_request(
     BaseException
         Whatever the ledger, the evaluator, or the run's close condition raises.
     """
+    runtime = optimization._run
     ledger = runtime.ledger
     population = values.get("population")
     if population is None:
-        population = runtime.published.population
+        population = optimization.published.population
     ids = _request_rows(population, request)
     remaining = ids[_not_true(population, rows_for(population, ids))]
     if not len(remaining):
-        return _empty_outcome(runtime.problem, refused=False)
+        return _empty_outcome(optimization.problem, refused=False)
     try:
-        hold = ledger.hold_budget(len(remaining), problem=runtime.problem)
+        hold = ledger.hold_budget(len(remaining), problem=optimization.problem)
     except BudgetExhaustedError:
-        return _empty_outcome(runtime.problem, refused=True)
+        return _empty_outcome(optimization.problem, refused=True)
     runtime._commit.hold = hold
     if not values:
-        _copy_values(runtime, values)
+        _copy_values(optimization, values)
 
     def apply(arrival: Any) -> None:
         _apply_arrival(values, arrival)
@@ -760,8 +765,8 @@ def _evaluate_request(
         ORIGIN_KIND_METADATA: ORIGIN_KIND_TRANSITION,
     }
     _issue_and_wait(
-        runtime,
-        _split_request(runtime, remaining, metadata),
+        optimization,
+        _split_request(optimization, remaining, metadata),
         values["population"],
         owner=position,
         hold=hold,
@@ -774,13 +779,13 @@ def _evaluate_request(
     return outcome
 
 
-def _rebuild_values(runtime: Any, tickets: Iterable[Any]) -> dict[str, Any]:
+def _rebuild_values(optimization: Any, tickets: Iterable[Any]) -> dict[str, Any]:
     """Rebuild the values copies from the published collections and own arrivals.
 
     Parameters
     ----------
-    runtime : _Runtime
-        Run the commit point belongs to.
+    optimization : _Optimization
+        Optimization whose commit point asks for the evaluation.
     tickets : iterable
         Tickets this commit point issued, in issue order; each keeps the
         arrivals it already received.
@@ -793,7 +798,7 @@ def _rebuild_values(runtime: Any, tickets: Iterable[Any]) -> dict[str, Any]:
         are left out: the rows never belong to the published collections.
     """
     values: dict[str, Any] = {}
-    _copy_values(runtime, values)
+    _copy_values(optimization, values)
     for ticket in tickets:
         for arrival in ticket.arrivals:
             if request_origin_kind(arrival) == ORIGIN_KIND_APPENDED_ROWS:

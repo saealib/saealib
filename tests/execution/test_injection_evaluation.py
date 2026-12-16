@@ -85,7 +85,7 @@ def _x_values(collection: Any) -> list[list[float]]:
 
 
 def _true_ids(runtime: Any) -> set[int]:
-    collection = runtime.published.population
+    collection = runtime.optimization.published.population
     source = _column(collection, OBJECTIVE_SOURCE_COLUMN)
     return {
         int(candidate_id)
@@ -95,7 +95,7 @@ def _true_ids(runtime: Any) -> set[int]:
 
 
 def _true_archive_ids(runtime: Any) -> set[int]:
-    collection = runtime.published.archive
+    collection = runtime.optimization.published.archive
     source = _column(collection, OBJECTIVE_SOURCE_COLUMN)
     return {
         int(candidate_id)
@@ -105,7 +105,7 @@ def _true_archive_ids(runtime: Any) -> set[int]:
 
 
 def _archive_has(runtime: Any, *rows: list[float]) -> None:
-    archive = runtime.published.archive
+    archive = runtime.optimization.published.archive
     values = _x_values(archive)
     for row in rows:
         assert row in values
@@ -113,7 +113,7 @@ def _archive_has(runtime: Any, *rows: list[float]) -> None:
 
 def _told(runtime: Any) -> set[int]:
     seen: set[int] = set()
-    for call in runtime.root.strategy.applied:
+    for call in runtime.optimization.root.strategy.applied:
         seen.update(int(value) for value in call["ids"])
     return seen
 
@@ -139,7 +139,7 @@ class Events:
         if self.origin is not None and event.origin_kind != self.origin:
             return
         self.events.append(event)
-        self.live.append(event.ctx is self.runtime.observation)
+        self.live.append(event.ctx is self.runtime.optimization.observation)
 
 
 class TwoStep(ScriptedEvaluator):
@@ -307,7 +307,7 @@ class Asker(Transition):
 
 def _predicted(runtime: Any) -> np.ndarray:
     """Mark every published population row as a prediction and return its ID."""
-    population = runtime.published.population
+    population = runtime.optimization.published.population
     ids = np.asarray(
         population.get_array("id")[: len(population)], dtype=np.int64
     ).copy()
@@ -341,17 +341,21 @@ def test_a_queued_request_holds_the_genomes_it_validated() -> None:
     runtime = _make(Strategy(n=2))
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        borrowed = runtime.published.archive.genomes
+        borrowed = runtime.optimization.published.archive.genomes
         original = np.asarray(borrowed.array).copy().tolist()
         runtime.request(_AppendUnevaluatedRows(borrowed, target="population"))
-        runtime.published.archive.update_array(
-            "x", np.full_like(_column(runtime.published.archive, "x"), 50.0)
+        runtime.optimization.published.archive.update_array(
+            "x",
+            np.full_like(_column(runtime.optimization.published.archive, "x"), 50.0),
         )
         runtime._commit_point()
         entry = runtime._rows[0]
         assert entry.genomes.array.tolist() == original
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert _x_values(runtime.published.population)[: len(original)] == original
+        assert (
+            _x_values(runtime.optimization.published.population)[: len(original)]
+            == original
+        )
     finally:
         runtime.close()
 
@@ -383,7 +387,7 @@ def test_an_invalid_value_is_refused_before_the_space_validates(
 ) -> None:
     runtime = _make(Strategy(n=2))
     calls: list[int] = []
-    space_type = type(runtime.problem.space)
+    space_type = type(runtime.optimization.problem.space)
     validate = space_type.validate
 
     def counted(self: Any, genomes: Any) -> Any:
@@ -507,9 +511,9 @@ def test_evaluated_rows_join_the_next_trial_with_their_request_ids() -> None:
         assert len(kept) == len(rows)
         assert events.live == [True]
         assert runtime.ledger.charged == charged + len(rows)
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert _settle(runtime) is StepStatus.ADVANCED
-        archive = runtime.published.archive
+        archive = runtime.optimization.published.archive
         assert set(kept) <= set(_ids(archive))
         for row, candidate_id in zip(rows, kept, strict=True):
             index = _row_of(archive, candidate_id)
@@ -544,14 +548,14 @@ def test_a_population_target_also_appends_the_rows_to_the_population() -> None:
         entry = runtime._rows[0]
         assert entry.genomes.array.tolist() == rows
         assert _settle(runtime) is StepStatus.ADVANCED
-        population = runtime.published.population
+        population = runtime.optimization.published.population
         values = _x_values(population)
         for row in rows:
             assert row in values
         assert set(entry.candidate_ids) <= set(_ids(population))
         assert _true_ids(runtime) >= set(entry.candidate_ids)
         for row in rows:
-            assert row in _x_values(runtime.published.archive)
+            assert row in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -565,7 +569,7 @@ def test_evaluated_rows_carry_the_constraint_values() -> None:
     try:
         runtime.request(_request(*rows, target="population"))
         assert runtime.step() is StepStatus.ADVANCED
-        archive = runtime.published.archive
+        archive = runtime.optimization.published.archive
         values = _x_values(archive)
         for row, expected_g, expected_cv in zip(
             rows, [1.0, -3.0], [1.0, 0.0], strict=True
@@ -603,7 +607,7 @@ def test_an_asynchronous_run_splits_the_rows_by_its_capacity() -> None:
         requests = _row_requests(evaluator)
         assert [len(request.candidate_ids) for request in requests] == [3, 3]
         kept = [int(value) for request in requests for value in request.candidate_ids]
-        assert set(kept) <= set(_ids(runtime.published.archive))
+        assert set(kept) <= set(_ids(runtime.optimization.published.archive))
         assert len(set(kept)) == len(rows)
     finally:
         runtime.close()
@@ -658,7 +662,7 @@ def test_a_partial_then_failed_request_keeps_the_confirmed_rows() -> None:
             runtime._commit_point()
         assert _settle(runtime) is StepStatus.ADVANCED
         _archive_has(runtime, rows[0])
-        assert rows[1] not in _x_values(runtime.published.archive)
+        assert rows[1] not in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -674,7 +678,7 @@ def test_a_partial_then_cancelled_request_keeps_the_confirmed_rows() -> None:
             runtime._commit_point()
         assert _settle(runtime) is StepStatus.ADVANCED
         _archive_has(runtime, rows[0])
-        assert rows[1] not in _x_values(runtime.published.archive)
+        assert rows[1] not in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -694,7 +698,7 @@ def test_a_failed_later_submission_drops_its_rows_and_keeps_the_others() -> None
         assert runtime.ledger.holds == ()
         assert not runtime.fatal
         assert _settle(runtime) is StepStatus.ADVANCED
-        values = _x_values(runtime.published.archive)
+        values = _x_values(runtime.optimization.published.archive)
         for row in rows[:3]:
             assert row in values
         for row in rows[3:]:
@@ -714,8 +718,8 @@ def test_rows_that_all_fail_remove_the_request() -> None:
         assert runtime._rows == []
         assert _settle(runtime) is StepStatus.ADVANCED
         rows = [[2.0, 3.0], [0.5, -1.0]]
-        assert rows[0] not in _x_values(runtime.published.archive)
-        assert rows[1] not in _x_values(runtime.published.archive)
+        assert rows[0] not in _x_values(runtime.optimization.published.archive)
+        assert rows[1] not in _x_values(runtime.optimization.published.archive)
         assert not runtime.fatal
     finally:
         runtime.close()
@@ -778,23 +782,23 @@ def test_a_commit_point_without_records_publishes_only_the_charge(
         calls = _count_configuration_reads(monkeypatch)
         before = (
             runtime.tree,
-            runtime._declared_names,
-            runtime.completion,
-            runtime.refill,
+            runtime.optimization._declared_names,
+            runtime.optimization.completion,
+            runtime.optimization.refill,
         )
-        published = runtime.published
+        published = runtime.optimization.published
         version = runtime.configuration_version
         charged = runtime.ledger.charged
         runtime.request(_request([2.0, 3.0], [0.5, -1.0]))
         runtime._commit_point()
         assert calls == []
         assert runtime.tree is before[0]
-        assert runtime._declared_names is before[1]
-        assert runtime.completion is before[2]
-        assert runtime.refill is before[3]
-        assert runtime.published is published
+        assert runtime.optimization._declared_names is before[1]
+        assert runtime.optimization.completion is before[2]
+        assert runtime.optimization.refill is before[3]
+        assert runtime.optimization.published is published
         assert runtime.configuration_version == version
-        assert runtime.observation.fe == charged + 2
+        assert runtime.optimization.observation.fe == charged + 2
         assert len(events.events) == 1
         assert events.live == [True]
         assert committed == []
@@ -815,7 +819,7 @@ def test_a_value_only_commit_point_publishes_a_new_tree_object() -> None:
         assert runtime.tree is not before
         assert runtime.configuration_version == version
         assert committed == []
-        assert runtime.root.strategy.target.value == 2
+        assert runtime.optimization.root.strategy.target.value == 2
     finally:
         runtime.close()
 
@@ -826,7 +830,7 @@ def test_a_same_value_place_record_does_not_stop_the_row_evaluation() -> None:
     runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        target = runtime.root.strategy.target
+        target = runtime.optimization.root.strategy.target
         charged = runtime.ledger.charged
         runtime.request(ReplaceComponent("strategy.target", target))
         runtime.request(_request([2.0, 3.0]))
@@ -864,10 +868,12 @@ def _in_flight_runtime() -> Any:
     """Return a run whose next trial retries a step that failed while proposing."""
     runtime = _make(Strategy(n=2))
     assert _settle(runtime) is StepStatus.ADVANCED
-    runtime.root.strategy.fail_on_call[2] = RuntimeError("the proposal failed")
+    runtime.optimization.root.strategy.fail_on_call[2] = RuntimeError(
+        "the proposal failed"
+    )
     with pytest.raises(RuntimeError):
         runtime.step()
-    assert runtime._memory[1].proposed
+    assert runtime.optimization._memory[1].proposed
     return runtime
 
 
@@ -886,11 +892,11 @@ def test_rows_wait_for_a_retry_of_a_failed_proposal() -> None:
             "_AppendEvaluatedRows",
         ]
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert rows[0] not in _x_values(runtime.published.population)
-        assert [1.0, 1.0] not in _x_values(runtime.published.population)
+        assert rows[0] not in _x_values(runtime.optimization.published.population)
+        assert [1.0, 1.0] not in _x_values(runtime.optimization.published.population)
         assert isinstance(runtime._rows[0], _AppendUnevaluatedRows)
         assert _settle(runtime) is StepStatus.ADVANCED
-        population = _x_values(runtime.published.population)
+        population = _x_values(runtime.optimization.published.population)
         assert rows[0] in population
         assert [1.0, 1.0] in population
         assert population.index(rows[0]) < population.index([1.0, 1.0])
@@ -907,14 +913,14 @@ def test_a_retry_that_takes_no_rows_waits_for_the_next_commit_point() -> None:
         runtime._commit_point()
         assert isinstance(runtime._rows[0], _AppendUnevaluatedRows)
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert rows[0] not in _x_values(runtime.published.population)
+        assert rows[0] not in _x_values(runtime.optimization.published.population)
         assert isinstance(runtime._rows[0], _AppendUnevaluatedRows)
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert rows[0] in _x_values(runtime.published.population)
+        assert rows[0] in _x_values(runtime.optimization.published.population)
         assert (
-            _ids(runtime.published.population).count(
-                _ids(runtime.published.population)[
-                    _x_values(runtime.published.population).index(rows[0])
+            _ids(runtime.optimization.published.population).count(
+                _ids(runtime.optimization.published.population)[
+                    _x_values(runtime.optimization.published.population).index(rows[0])
                 ]
             )
             == 1
@@ -930,7 +936,10 @@ def _refill_with_published_flow() -> Any:
 
     runtime = _refill_make(RefillNode(n=2), PollEvaluator(delay=1), max_pending=4)
     for _ in range(8):
-        if runtime._outstanding(None) and runtime.open_step is None:
+        if (
+            runtime.optimization._outstanding(None)
+            and runtime.optimization.open_step is None
+        ):
             return runtime
         runtime.step()
     runtime.close()
@@ -944,7 +953,7 @@ def test_rows_wait_while_a_published_flow_evaluation_is_outstanding() -> None:
         _genomes([1.0, 1.0]), np.array([[-5.0]]), target="population"
     )
     try:
-        assert runtime._outstanding(None)
+        assert runtime.optimization._outstanding(None)
         assert runtime.ledger.outstanding()
         runtime.request(_request(*rows, target="population"))
         runtime.request(evaluated)
@@ -954,8 +963,8 @@ def test_rows_wait_while_a_published_flow_evaluation_is_outstanding() -> None:
             "_AppendEvaluatedRows",
         ]
         runtime.step()
-        assert rows[0] not in _x_values(runtime.published.population)
-        assert [1.0, 1.0] not in _x_values(runtime.published.population)
+        assert rows[0] not in _x_values(runtime.optimization.published.population)
+        assert [1.0, 1.0] not in _x_values(runtime.optimization.published.population)
         assert [type(entry).__name__ for entry in runtime._rows] == [
             "_AppendUnevaluatedRows",
             "_AppendEvaluatedRows",
@@ -1014,7 +1023,7 @@ def test_a_request_made_while_the_rows_are_evaluated_waits(source: Any) -> None:
             "_AppendEvaluatedRows",
             "_AppendUnevaluatedRows",
         ]
-        assert [3.0, 3.0] not in _x_values(runtime.published.archive)
+        assert [3.0, 3.0] not in _x_values(runtime.optimization.published.archive)
         runtime._commit_point()
         assert all(isinstance(entry, _AppendEvaluatedRows) for entry in runtime._rows)
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -1079,8 +1088,8 @@ def test_a_refused_a_failed_and_a_successful_request_are_handled_once_in_order()
         assert runtime.ledger.charged == 2 + 2 + 1
         assert _settle(runtime) is StepStatus.ADVANCED
         _archive_has(runtime, [4.0, 4.0])
-        assert runtime.observation.fe == runtime.ledger.charged
-        assert [1.0, 2.0] not in _x_values(runtime.published.archive)
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
+        assert [1.0, 2.0] not in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -1090,7 +1099,7 @@ def test_a_request_made_before_the_first_step_is_evaluated_at_step_zero() -> Non
     try:
         runtime.request(_request([2.0, 3.0], target="population"))
         assert runtime.step() is StepStatus.ADVANCED
-        assert [2.0, 3.0] in _x_values(runtime.published.population)
+        assert [2.0, 3.0] in _x_values(runtime.optimization.published.population)
         assert runtime.ledger.charged == 2
     finally:
         runtime.close()
@@ -1106,7 +1115,7 @@ def test_a_request_over_the_remaining_budget_is_dropped_before_it_allocates(
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         allocated = runtime.allocator.next_value
-        population_type = type(runtime.published.population)
+        population_type = type(runtime.optimization.published.population)
         calls: list[Any] = []
         original = population_type.empty_like
 
@@ -1134,9 +1143,9 @@ def test_a_request_that_spends_the_remaining_budget_finishes_the_run() -> None:
         assert _settle(runtime) is StepStatus.ADVANCED
         runtime.request(_request([1.0, 1.0], [2.0, 2.0]))
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
-        assert [1.0, 1.0] not in _x_values(runtime.published.archive)
-        assert runtime.observation.fe == runtime.ledger.charged == 4
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert [1.0, 1.0] not in _x_values(runtime.optimization.published.archive)
+        assert runtime.optimization.observation.fe == runtime.ledger.charged == 4
     finally:
         runtime.close()
 
@@ -1177,7 +1186,7 @@ def _fail_before_issue(
     if where == "allocate":
         monkeypatch.setattr(runtime.allocator, "allocate", lambda rows: _raise(error))
         return
-    population_type = type(runtime.published.population)
+    population_type = type(runtime.optimization.published.population)
     original = population_type.empty_like
 
     def failing(self: Any, capacity: Any = None) -> Any:
@@ -1253,7 +1262,7 @@ def test_a_failure_inside_the_issue_stops_the_run_after_the_change() -> None:
         assert runtime.ledger.charged == charged
         assert runtime.ledger.holds == ()
         assert runtime.ledger.outstanding() == 0
-        assert [2.0, 3.0] not in _x_values(runtime.published.archive)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.archive)
         with pytest.raises(EvaluationFatalError):
             runtime.step()
     finally:
@@ -1280,12 +1289,12 @@ def test_a_failure_before_the_issue_after_a_transition_goes_through_the_cleanup(
         assert raised.value is error
         assert transition.outcomes[0].candidate_ids.tolist() == ids.tolist()
         assert set(ids.tolist()) <= _true_archive_ids(runtime) | set(
-            _ids(runtime.published.archive)
+            _ids(runtime.optimization.published.archive)
         )
-        assert [2.0, 3.0] not in _x_values(runtime.published.archive)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.archive)
         assert runtime.configuration_version == version
         assert committed == []
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert runtime.ledger.holds == ()
         assert runtime.fatal
     finally:
@@ -1309,9 +1318,11 @@ def test_a_poll_failure_during_the_row_evaluation_stops_the_run(name: str) -> No
             runtime.step()
         assert raised.value is error
         assert runtime.fatal
-        assert runtime.observation.fe == runtime.ledger.charged == charged + 2
+        assert (
+            runtime.optimization.observation.fe == runtime.ledger.charged == charged + 2
+        )
         assert runtime.ledger.holds == ()
-        assert [2.0, 3.0] not in _x_values(runtime.published.archive)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -1321,15 +1332,17 @@ def test_an_interrupt_while_evaluating_rows_publishes_the_charge() -> None:
     runtime = _make(Strategy(n=2), evaluator)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        before = runtime.published
+        before = runtime.optimization.published
         charged = runtime.ledger.charged
         runtime.request(_request([2.0, 3.0], [0.5, -1.0]))
         with pytest.raises(KeyboardInterrupt) as raised:
             runtime.step()
         assert raised.value is evaluator.interrupt
         assert runtime.fatal
-        assert runtime.observation.fe == runtime.ledger.charged == charged + 2
-        assert runtime.published is before
+        assert (
+            runtime.optimization.observation.fe == runtime.ledger.charged == charged + 2
+        )
+        assert runtime.optimization.published is before
         assert runtime.ledger.holds == ()
         assert runtime.ledger.outstanding() == 0
         assert isinstance(runtime._rows[0], _AppendUnevaluatedRows)
@@ -1356,10 +1369,10 @@ def test_an_interrupt_after_a_transition_publishes_the_transition_values() -> No
         assert raised.value is evaluator.interrupt
         assert transition.outcomes[0].candidate_ids.tolist() == ids.tolist()
         assert set(ids.tolist()) <= _true_ids(runtime)
-        assert [2.0, 3.0] not in _x_values(runtime.published.population)
-        assert [2.0, 3.0] not in _x_values(runtime.published.archive)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.population)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.archive)
         assert runtime.configuration_version == version
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert runtime.ledger.holds == ()
         assert len(events.events) == 1
         assert runtime.fatal
@@ -1385,11 +1398,11 @@ def test_a_declaration_failure_after_the_rows_keeps_their_rows_out() -> None:
         assert raised.value.recoverable is False
         assert transition.outcomes[0].candidate_ids.tolist() == ids.tolist()
         assert set(ids.tolist()) <= _true_ids(runtime)
-        assert [2.0, 3.0] not in _x_values(runtime.published.population)
-        assert [2.0, 3.0] not in _x_values(runtime.published.archive)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.population)
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.archive)
         assert runtime.configuration_version == version
         assert committed == []
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert runtime.ledger.holds == ()
         assert runtime.fatal
         chain: list[BaseException] = []
@@ -1427,8 +1440,8 @@ def test_a_broken_ledger_calls_no_ledger_api_in_the_cleanup(
         assert runtime.ledger.fatal
         assert runtime.fatal
         assert calls == []
-        assert runtime.observation.fe == runtime.ledger.charged
-        assert [2.0, 3.0] not in _x_values(runtime.published.archive)
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
+        assert [2.0, 3.0] not in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -1515,7 +1528,9 @@ def test_a_transition_and_rows_publish_once_and_report_in_issue_order() -> None:
 
 
 def _entry_candidates(runtime: Any, entry: Any) -> Any:
-    owner = runtime.published.population.empty_like(capacity=len(entry.genomes))
+    owner = runtime.optimization.published.population.empty_like(
+        capacity=len(entry.genomes)
+    )
     owner._extend_internal(
         {"id": entry.candidate_ids, "genomes": entry.genomes}, preserve_ids=True
     )
@@ -1532,11 +1547,16 @@ def test_a_flow_plan_does_not_adopt_the_records_of_a_row_request() -> None:
         assert isinstance(entry, _AppendEvaluatedRows)
         owner = _entry_candidates(runtime, entry)
         plan = EvaluationPlan.of(entry.candidate_ids)
-        assert runtime._adoptable(plan, owner, runtime.step_index, set()) == []
-        adopted = runtime._adoptable(
+        assert (
+            runtime.optimization._adoptable(
+                plan, owner, runtime.optimization.step_index, set()
+            )
+            == []
+        )
+        adopted = runtime.optimization._adoptable(
             EvaluationPlan.of(entry.candidate_ids, metadata={ORIGIN_KIND_METADATA: 2}),
             owner,
-            runtime.step_index,
+            runtime.optimization.step_index,
             set(),
         )
         assert adopted
@@ -1564,7 +1584,7 @@ def test_duplicate_genomes_follow_the_archive_policy() -> None:
     runtime = _make(Strategy(n=2))
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        existing = _x_values(runtime.published.archive)[0]
+        existing = _x_values(runtime.optimization.published.archive)[0]
         duplicate = [4.5, 4.5]
         runtime.request(_request(duplicate, duplicate, existing))
         events = Events(runtime, origin=ORIGIN_KIND_APPENDED_ROWS)
@@ -1573,11 +1593,11 @@ def test_duplicate_genomes_follow_the_archive_policy() -> None:
         kept = [int(value) for value in runtime._rows[0].candidate_ids]
         assert len(kept) == 3
         assert _settle(runtime) is StepStatus.ADVANCED
-        values = _x_values(runtime.published.archive)
+        values = _x_values(runtime.optimization.published.archive)
         assert values.count(duplicate) == 1
         assert values.count(existing) == 1
-        assert _ids(runtime.published.archive).count(kept[0]) == 1
-        assert kept[1] not in _ids(runtime.published.archive)
+        assert _ids(runtime.optimization.published.archive).count(kept[0]) == 1
+        assert kept[1] not in _ids(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -1596,8 +1616,10 @@ def test_rows_evaluated_with_an_orphan_arrival_keep_it_for_the_next_trial() -> N
         runtime._commit_point()
         assert [arrival for arrival in _replayed(runtime) if arrival.ticket is ticket]
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert set(foreign.tolist()) <= set(_ids(runtime.published.archive))
-        assert [2.0, 3.0] in _x_values(runtime.published.archive)
+        assert set(foreign.tolist()) <= set(
+            _ids(runtime.optimization.published.archive)
+        )
+        assert [2.0, 3.0] in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -1611,13 +1633,17 @@ def test_a_failed_trial_keeps_the_orphan_for_its_retry_after_the_rows() -> None:
         ticket, foreign = _abandoned(runtime)
         runtime.request(_request([2.0, 3.0]))
         runtime._commit_point()
-        runtime.root.strategy.fail_apply_on[2] = RuntimeError("the delivery failed")
+        runtime.optimization.root.strategy.fail_apply_on[2] = RuntimeError(
+            "the delivery failed"
+        )
         with pytest.raises(RuntimeError):
             _settle(runtime)
         assert [arrival for arrival in _replayed(runtime) if arrival.ticket is ticket]
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert set(foreign.tolist()) <= set(_ids(runtime.published.archive))
-        assert [2.0, 3.0] in _x_values(runtime.published.archive)
+        assert set(foreign.tolist()) <= set(
+            _ids(runtime.optimization.published.archive)
+        )
+        assert [2.0, 3.0] in _x_values(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -1638,7 +1664,9 @@ def test_a_refilling_run_keeps_what_a_run_without_the_rows_keeps() -> None:
                 runtime._commit_point()
             for _ in range(3):
                 runtime.step()
-            return set(foreign.tolist()), set(_ids(runtime.published.archive))
+            return set(foreign.tolist()), set(
+                _ids(runtime.optimization.published.archive)
+            )
         finally:
             runtime.close()
 
@@ -1654,7 +1682,9 @@ def test_a_retry_after_the_rows_joined_uses_the_same_ids_once() -> None:
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         runtime.request(_request(*rows, target="population"))
-        runtime.root.strategy.fail_apply_on[2] = RuntimeError("the delivery failed")
+        runtime.optimization.root.strategy.fail_apply_on[2] = RuntimeError(
+            "the delivery failed"
+        )
         with pytest.raises(RuntimeError):
             runtime.step()
         entry = runtime._rows[0]
@@ -1662,14 +1692,14 @@ def test_a_retry_after_the_rows_joined_uses_the_same_ids_once() -> None:
         ids = [int(value) for value in entry.candidate_ids]
         submitted = len(runtime.evaluator.submitted)
         assert _settle(runtime) is StepStatus.ADVANCED
-        population_ids = _ids(runtime.published.population)
+        population_ids = _ids(runtime.optimization.published.population)
         for candidate_id in ids:
             assert population_ids.count(candidate_id) == 1
         assert not any(
             set(request.candidate_ids.tolist()) & set(ids)
             for request in runtime.evaluator.submitted[submitted:]
         )
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert runtime._rows == []
     finally:
         runtime.close()

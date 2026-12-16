@@ -432,8 +432,9 @@ class _RejectionError(Exception):
 class _CommitPoint:
     """One run of the commit point over the records of one step."""
 
-    def __init__(self, runtime: Any) -> None:
-        self.runtime = runtime
+    def __init__(self, optimization: Any) -> None:
+        self.optimization = optimization
+        self.runtime = optimization._run
         self.after = False
         self.user_called = False
         self.taken: list[_Record] = []
@@ -456,8 +457,8 @@ class _CommitPoint:
         self.finished: list[list[Any]] = []
         self.current: list[Any] | None = None
         self.controller_source: str | None = None
-        self.observation = runtime.observation
-        self.charged_before = runtime.ledger.charged
+        self.observation = self.optimization.observation
+        self.charged_before = self.runtime.ledger.charged
         self.values: dict[str, Any] = {}
         self.tickets: list[Any] = []
         self.outgoing: dict[tuple[Any, ...], Any] = {}
@@ -493,9 +494,9 @@ class _CommitPoint:
                     if not self._row_work():
                         return
                     self.applied_tree = runtime.tree
-                    self.declared = runtime._declared_names
-                    self.completion = runtime.completion
-                    self.refilling = runtime.refill
+                    self.declared = self.optimization._declared_names
+                    self.completion = self.optimization.completion
+                    self.refilling = self.optimization.refill
                 self._evaluate_rows()
                 if configured:
                     self._declare_facts()
@@ -533,7 +534,7 @@ class _CommitPoint:
         runtime = self.runtime
         if not runtime._controllers_due():
             return
-        runtime._controller_step = runtime.step_index
+        runtime._controller_step = self.optimization.step_index
         try:
             for index, controller in enumerate(list(runtime._controllers)):
                 runtime._check_close()
@@ -541,7 +542,7 @@ class _CommitPoint:
                 self.controller_source = source
                 operations: list[Any] = []
                 self.current = operations
-                returned = controller.decide(runtime.observation)
+                returned = controller.decide(self.optimization.observation)
                 runtime._check_close()
                 if returned is None:
                     self.finished.append(operations)
@@ -643,8 +644,8 @@ class _CommitPoint:
         """Take the store, decide whether structure waits, and elide no-ops."""
         runtime = self.runtime
         snapshot = runtime._records.take()
-        memory = runtime._memory.get(runtime.step_index)
-        self.in_flight = runtime._outstanding(None) or bool(
+        memory = self.optimization._memory.get(self.optimization.step_index)
+        self.in_flight = self.optimization._outstanding(None) or bool(
             memory is not None and memory.proposed
         )
         self.taken = [
@@ -714,7 +715,7 @@ class _CommitPoint:
         try:
             new = build_tree(runtime.tree.root)
         except ConfigurationError as error:
-            diagnostic = _first_diagnostic(error, runtime.position)
+            diagnostic = _first_diagnostic(error, self.optimization.position)
             raise _RejectionError(
                 cast(Position, diagnostic.path),
                 error,
@@ -786,7 +787,9 @@ class _CommitPoint:
                     source=self._source_for(diagnostic),
                 )
         population_size = (
-            len(runtime.published.population) if runtime.step_index > 0 else None
+            len(self.optimization.published.population)
+            if self.optimization.step_index > 0
+            else None
         )
         for position in sorted(self.entering):
             component = self.applied_tree[position]
@@ -794,7 +797,7 @@ class _CommitPoint:
                 position,
                 lambda component=component, position=position: (
                     _component_replacement_diagnostics(
-                        component, position, runtime.problem, population_size
+                        component, position, self.optimization.problem, population_size
                     )
                 ),
             )
@@ -897,7 +900,7 @@ class _CommitPoint:
         ]
         if not records:
             return
-        published = self.runtime.published
+        published = self.optimization.published
         staged = {
             slot: StagedColumns(getattr(published, slot))
             for slot in ("population", "archive", "pareto_archive")
@@ -907,7 +910,7 @@ class _CommitPoint:
             component = self.applied_tree.get(record.position)
             context = TransitionContext(
                 observation=self.observation,
-                problem=self.runtime.problem,
+                problem=self.optimization.problem,
                 position=record.position,
                 outgoing=self.outgoing.get(record.key(), MISSING),
                 incoming=record.value,
@@ -955,7 +958,7 @@ class _CommitPoint:
                 raise _RejectionError(record.position, error) from error
             try:
                 outcome = _evaluate_request(
-                    self.runtime,
+                    self.optimization,
                     record.position,
                     value,
                     self.values,
@@ -1018,30 +1021,31 @@ class _CommitPoint:
         ledger = runtime.ledger
         rows = len(entry.genomes)
         try:
-            hold = ledger.hold_budget(rows, problem=runtime.problem)
+            hold = ledger.hold_budget(rows, problem=self.optimization.problem)
         except BudgetExhaustedError:
             warnings.warn(
                 f"a row request of {rows} rows needs more than the remaining "
-                f"evaluation budget of {runtime._limit()} rows; it is dropped",
+                f"evaluation budget of {self.optimization._limit()} rows; "
+                "it is dropped",
                 RuntimeWarning,
                 stacklevel=2,
             )
             return None
         self.hold = hold
         ids = runtime.allocator.allocate(rows)
-        owner = runtime.published.population.empty_like(capacity=rows)
+        owner = self.optimization.published.population.empty_like(capacity=rows)
         owner._extend_internal({"id": ids, "genomes": entry.genomes}, preserve_ids=True)
         plan = _split_request(
-            runtime,
+            self.optimization,
             ids,
             {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
         )
         self.after = True
         _issue_and_wait(
-            runtime,
+            self.optimization,
             plan,
             owner,
-            owner=runtime.position,
+            owner=self.optimization.position,
             hold=hold,
             tickets=self.tickets,
             apply=lambda arrival: self._apply_rows(owner, arrival),
@@ -1083,10 +1087,9 @@ class _CommitPoint:
         """Read the declarations and the root facts of the new configuration."""
         from saealib.execution.driver import _columns
 
-        runtime = self.runtime
-        part = _optimization_parts(self.applied_tree)[Position.root()]
+        part = _optimization_parts(self.applied_tree)[self.optimization.position]
         attributes, declared, first = _columns(
-            runtime.problem, part, call=self._user_call
+            self.optimization.problem, part, call=self._user_call
         )
         self.declared = declared
         self._migrate(attributes, declared, first)
@@ -1114,12 +1117,18 @@ class _CommitPoint:
         declared_before: set[str] = set()
         for component in self.leaving:
             position = runtime.tree.position_of(component)
-            declared_before |= runtime._declared_names.get(position, frozenset())
+            declared_before |= self.optimization._declared_names.get(
+                position, frozenset()
+            )
         leaving = declared_before - declared_now
         copies = bool(self.values)
         replaced: dict[str, Any] = {}
         for slot in ("population", "archive", "pareto_archive"):
-            base = self.values[slot] if copies else getattr(runtime.published, slot)
+            base = (
+                self.values[slot]
+                if copies
+                else getattr(self.optimization.published, slot)
+            )
             staged = self.staged.get(slot)
             operations = () if staged is None else staged._operations
             copy = None
@@ -1237,7 +1246,7 @@ class _CommitPoint:
         from saealib.execution.driver import _mode_facts, _refill_planner_conflict
 
         runtime = self.runtime
-        root = runtime.root
+        root = self.optimization.root
         completion, refill, failure = _mode_facts(
             root,
             runtime.ledger.max_pending,
@@ -1254,7 +1263,7 @@ class _CommitPoint:
         self.refilling = refill
         max_pending = runtime.ledger.max_pending
         new_driving = bool(refill) and max_pending is not None
-        old_driving = bool(runtime.refill) and max_pending is not None
+        old_driving = bool(self.optimization.refill) and max_pending is not None
         if new_driving and not old_driving:
             conflict = self._user_call(
                 Position.root(), lambda: _refill_planner_conflict(root)
@@ -1267,17 +1276,18 @@ class _CommitPoint:
                 raise _RejectionError(
                     Position.root(), error, diagnostic=error.diagnostics[0]
                 )
-        if completion is runtime.completion:
+        if completion is self.optimization.completion:
             changed = False
         else:
             changed = self._user_call(
-                Position.root(), lambda: bool(completion != runtime.completion)
+                Position.root(),
+                lambda: bool(completion != self.optimization.completion),
             )
-        if refill is runtime.refill:
+        if refill is self.optimization.refill:
             refill_changed = False
         else:
             refill_changed = self._user_call(
-                Position.root(), lambda: bool(refill != runtime.refill)
+                Position.root(), lambda: bool(refill != self.optimization.refill)
             )
         self.facts_changed = bool(changed or refill_changed)
         if self.facts_changed and self.in_flight:
@@ -1321,7 +1331,7 @@ class _CommitPoint:
         """Advance the streams, bind the new components, and publish."""
         runtime = self.runtime
         published_tree = runtime.tree
-        published = runtime.published
+        published = self.optimization.published
         old_bindings = [_binding_of(component) for component in published_tree.values()]
         runtime.streams._commit_entering(self.seeds, self.numbers, self.generators)
         for component in self.leaving:
@@ -1331,31 +1341,36 @@ class _CommitPoint:
                 self.applied_tree[position],
                 position,
                 self.generators[position],
+                self.optimization.problem,
             )
         self.keep = (
             published_tree,
             old_bindings,
             published,
-            runtime.completion,
-            runtime.refill,
-            runtime.observation,
+            self.optimization.completion,
+            self.optimization.refill,
+            self.optimization.observation,
         )
         if self.collections:
             published = replace(published, **self.collections)
-        runtime._published[runtime.position] = published
+        self.optimization._published = published
         runtime.tree = self.applied_tree
         version = _mapping_changed(published_tree, self.applied_tree)
-        runtime._declared_names = self.declared
+        self.optimization._declared_names = self.declared
         runtime.configuration_version += int(version)
-        runtime.completion = self.completion
-        runtime.refill = self.refilling
+        self.optimization.completion = self.completion
+        self.optimization.refill = self.refilling
         charged = runtime.ledger.charged > self.charged_before
         if version or self.collections or self.facts_changed or charged:
-            runtime._observation = runtime._observation_for(
-                step=runtime.observation.step,
-                gen=runtime.observation.gen,
-                fe=(runtime.ledger.charged if charged else runtime.observation.fe),
-                decision_count=runtime.observation.decision_count,
+            self.optimization._observation = self.optimization._observation_for(
+                step=self.optimization.observation.step,
+                gen=self.optimization.observation.gen,
+                fe=(
+                    runtime.ledger.charged
+                    if charged
+                    else self.optimization.observation.fe
+                ),
+                decision_count=self.optimization.observation.decision_count,
                 population=published.population,
                 archive=published.archive,
                 pareto_archive=published.pareto_archive,
@@ -1366,13 +1381,12 @@ class _CommitPoint:
 
     def _record_history(self) -> None:
         """Record the committed arrivals of this commit point into the history."""
-        runtime = self.runtime
-        history = runtime.history
+        history = self.optimization.history
         if history is None:
             return
         arrivals = [arrival for ticket in self.tickets for arrival in ticket.arrivals]
         if arrivals:
-            record_commit_point(history, runtime.observation, arrivals)
+            record_commit_point(history, self.optimization.observation, arrivals)
 
     def _dispatch(self) -> None:
         """Dispatch the published configuration once."""
@@ -1389,7 +1403,7 @@ class _CommitPoint:
         )
         runtime._dispatch(
             ConfigurationCommittedEvent(
-                ctx=runtime.observation,
+                ctx=self.optimization.observation,
                 version=runtime.configuration_version,
                 changes=changes,
             )
@@ -1399,7 +1413,9 @@ class _CommitPoint:
         """Dispatch one request event per evaluated physical request, in order."""
         runtime = self.runtime
         for payload, origin in _request_payloads(self.tickets):
-            runtime._dispatch(_request_event(runtime.observation, payload, origin))
+            runtime._dispatch(
+                _request_event(self.optimization.observation, payload, origin)
+            )
 
     def _warn_requests(self) -> None:
         """Report the request events of a stopped commit point.
@@ -1413,7 +1429,7 @@ class _CommitPoint:
                 return
             try:
                 runtime._deliver_event(
-                    _request_event(runtime.observation, payload, origin)
+                    _request_event(self.optimization.observation, payload, origin)
                 )
             except Exception as error:
                 warnings.warn(
@@ -1516,7 +1532,7 @@ class _CommitPoint:
                 if copies:
                     attempt(
                         lambda: self.values.update(
-                            _rebuild_values(runtime, self.tickets)
+                            _rebuild_values(self.optimization, self.tickets)
                         )
                     )
             generator = self.generator
@@ -1565,18 +1581,18 @@ class _CommitPoint:
         runtime = self.runtime
         values = self.values
         if values:
-            runtime._published[runtime.position] = replace(
-                runtime.published,
+            self.optimization._published = replace(
+                self.optimization.published,
                 population=values["population"],
                 archive=values["archive"],
                 pareto_archive=values["pareto_archive"],
             )
-        published = runtime.published
-        runtime._observation = runtime._observation_for(
-            step=runtime.observation.step,
-            gen=runtime.observation.gen,
+        published = self.optimization.published
+        self.optimization._observation = self.optimization._observation_for(
+            step=self.optimization.observation.step,
+            gen=self.optimization.observation.gen,
             fe=runtime.ledger.charged,
-            decision_count=runtime.observation.decision_count,
+            decision_count=self.optimization.observation.decision_count,
             population=published.population,
             archive=published.archive,
             pareto_archive=published.pareto_archive,
@@ -2301,9 +2317,9 @@ def _raise(error: BaseException, cause: BaseException | None) -> NoReturn:
     raise error from cause
 
 
-def _run_commit_point(runtime: Any) -> None:
+def _run_commit_point(optimization: Any) -> None:
     """Run the commit point at the start of one trial."""
-    _CommitPoint(runtime).run()
+    _CommitPoint(optimization).run()
 
 
 def _request_payloads(tickets: list[Any]) -> list[tuple[Any, ...]]:

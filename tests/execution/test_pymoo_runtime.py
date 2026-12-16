@@ -370,8 +370,8 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
         seed=17,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        assert run.finish_reason == "termination"
-        obs = run.observation
+        assert run.optimization.finish_reason == "termination"
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (3, 16, 3)
         assert len(obs.population) == 4
         assert len(obs.archive) == 16
@@ -420,8 +420,8 @@ def test_generation_based_pymoo_run_completes() -> None:
         seed=23,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.observation
-        assert (observation.gen, run.decision_count) == (3, 1)
+        observation = run.optimization.observation
+        assert (observation.gen, run.optimization.decision_count) == (3, 1)
         assert len(observation.population) == 4
         _assert_mirrored(observation.population, strategy)
         assert set(_sources(observation.population)) <= {_TRUE, _SURROGATE}
@@ -441,7 +441,7 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
         seed=13,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (2, 12, 2)
         assert len(obs.archive) == 12 and len(obs.pareto_archive) > 0
         _assert_mirrored(obs.population, component)
@@ -464,7 +464,7 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
         seed=19,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 8, 1)
         _assert_mirrored(obs.population, component)
         for collection in (obs.population, obs.archive):
@@ -501,7 +501,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
         seed=7,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (2, 12, 2)
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
             4,
@@ -647,7 +647,7 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 6, 1)
         initial_ids = evaluator.submitted[0].candidate_ids.tolist()
         selected_ids = evaluator.submitted[1].candidate_ids.tolist()
@@ -671,7 +671,7 @@ def test_partial_tell_is_refused_by_default_and_allowed_when_opted_in() -> None:
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (1, 8, 1)
         _assert_mirrored(obs.population, component)
 
@@ -694,7 +694,7 @@ def test_mixed_feedback_carries_pymoo_survivor_objective_sources() -> None:
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         sources = _sources(obs.population)
         assert _TRUE in sources and _SURROGATE in sources
         assert all(source == _TRUE for source in _sources(obs.archive))
@@ -739,7 +739,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         hard_max_fe=5,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert obs.finish_reason == "hard_max_fe"
         assert (obs.fe, obs.decision_count) == (5, 1)
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
@@ -790,7 +790,7 @@ def test_driven_pymoo_matches_public_optimizer_on_fixed_inputs(monkeypatch) -> N
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (
             public_state.gen,
             public_state.fe,
@@ -840,20 +840,20 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
         seed=5,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        assert "pymoo_idx" not in run.published.population.schema
+        assert "pymoo_idx" not in run.optimization.published.population.schema
         engine = _RecordingPymooGA(pop_size=4)
         pymoo = _pymoo(problem, engine)
         position = run.tree.position_of(strategy.algorithm)
         run.request(ReplaceComponent(position, pymoo))
         assert run.step() is StepStatus.ADVANCED
-        assert "pymoo_idx" in run.published.population.schema
-        assert "pymoo_idx" in run.published.archive.schema
-        _assert_mirrored(run.observation.population, pymoo)
+        assert "pymoo_idx" in run.optimization.published.population.schema
+        assert "pymoo_idx" in run.optimization.published.archive.schema
+        _assert_mirrored(run.optimization.observation.population, pymoo)
         assert engine.setup_seeds == []
         run.request(ReplaceComponent(position, _ga(problem)))
         assert run.step() is StepStatus.ADVANCED
-        assert "pymoo_idx" not in run.published.population.schema
-        assert "pymoo_idx" not in run.published.archive.schema
+        assert "pymoo_idx" not in run.optimization.published.population.schema
+        assert "pymoo_idx" not in run.optimization.published.archive.schema
         run.request(ReplaceComponent(position, pymoo))
         assert run.step() is StepStatus.ADVANCED
         assert pymoo._initialized is True
@@ -887,7 +887,7 @@ def test_mismatched_replacement_is_rejected_before_publication() -> None:
         original = strategy.algorithm
         position = run.tree.position_of(original)
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -901,11 +901,11 @@ def test_mismatched_replacement_is_rejected_before_publication() -> None:
         assert error.diagnostics[0].path == position
         assert error.version == version
         assert run.configuration_version == version
-        assert run.published is published
+        assert run.optimization.published is published
         assert strategy.algorithm is original
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == 8
 
 
@@ -960,7 +960,7 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
                 assert evaluator.delivered == [1, 2, 4, 3]
             else:
                 assert _drive(run)[-1] is StepStatus.FINISHED
-            obs = run.observation
+            obs = run.optimization.observation
             assert (obs.fe, obs.decision_count) == (6, 1)
             observations.append(obs)
     for other in observations[1:]:
@@ -998,7 +998,7 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
             run.request(SetParameter(run.tree.position_of(mutation), "prob", 0.5))
         assert refused.value.code == "parameter_not_settable"
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe) == (2, 12)
         _assert_rows(problem, obs.population)
 
@@ -1028,7 +1028,7 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
                         assert "tell failed" in str(error)
                 assert status is StepStatus.ADVANCED
                 assert _drive(runtime)[-1] is StepStatus.FINISHED
-                observation = runtime.observation
+                observation = runtime.optimization.observation
                 return (
                     observation,
                     observation.population.extract(
@@ -1087,11 +1087,11 @@ def _drive_pymoo_tell_in_later_trial(
             assert engine is not None and infills is not None
             assert engine.asked is infills
             infills_state = _pymoo_pop_state(infills)
-            observation = run.observation
+            observation = run.optimization.observation
             counts = (
                 observation.gen,
                 observation.fe,
-                run.decision_count,
+                run.optimization.decision_count,
                 run.ledger.charged,
             )
             population = {
@@ -1107,11 +1107,11 @@ def _drive_pymoo_tell_in_later_trial(
                 assert component._infills is infills
                 assert engine.asked is infills
                 assert _pymoo_pop_state(infills) == infills_state
-                after = run.observation
+                after = run.optimization.observation
                 assert (
                     after.gen,
                     after.fe,
-                    run.decision_count,
+                    run.optimization.decision_count,
                     run.ledger.charged,
                 ) == counts
                 for name, expected in population.items():
@@ -1121,7 +1121,7 @@ def _drive_pymoo_tell_in_later_trial(
             assert _drive(run)[-1] is StepStatus.FINISHED
             assert component._working_engine is not None
             assert all(component._working_engine.told_asked)
-            observation = run.observation
+            observation = run.optimization.observation
             arrays = {}
             for prefix, collection in (
                 ("population", observation.population),
@@ -1135,7 +1135,7 @@ def _drive_pymoo_tell_in_later_trial(
                 (
                     observation.gen,
                     observation.fe,
-                    run.decision_count,
+                    run.optimization.decision_count,
                     run.ledger.charged,
                 ),
                 arrays,
@@ -1252,7 +1252,7 @@ def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> No
         original = strategy.algorithm
         position = run.tree.position_of(original)
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -1268,11 +1268,11 @@ def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> No
         assert error.diagnostics[0].path == position
         assert error.version == version
         assert run.configuration_version == version
-        assert run.published is published
+        assert run.optimization.published is published
         assert strategy.algorithm is original
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
 
 
@@ -1407,7 +1407,7 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
         assert run.step() is StepStatus.ADVANCED
         position = run.tree.position_of(component)
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -1430,10 +1430,10 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
             assert "population.accepts_injected_rows=False" in str(raised.value)
             assert run._rows == []
         assert run.configuration_version == version
-        assert run.published is published
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert run.optimization.published is published
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged
 
 
@@ -1474,7 +1474,7 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
         original = strategy.algorithm
         position = run.tree.position_of(original)
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -1488,9 +1488,9 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
         assert error.diagnostics[0].path == position
         assert error.version == version
         assert run.configuration_version == version
-        assert run.published is published
+        assert run.optimization.published is published
         assert strategy.algorithm is original
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged

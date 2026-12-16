@@ -22,7 +22,7 @@ def _events(runtime: Any) -> list[ConfigurationCommittedEvent]:
 
 def test_each_place_record_reports_the_objects_it_replaced() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     first, second = Leaf("new-first"), Leaf("new-second")
     seen = _events(runtime)
     try:
@@ -49,7 +49,7 @@ def test_each_place_record_reports_the_objects_it_replaced() -> None:
 
 def test_a_no_op_record_publishes_no_event_and_no_version() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     seen = _events(runtime)
     version = runtime.configuration_version
     try:
@@ -68,10 +68,10 @@ def test_the_event_context_is_the_new_observation() -> None:
 
     def handler(event: ConfigurationCommittedEvent) -> None:
         seen.append(event)
-        same.append(event.ctx is runtime.observation)
+        same.append(event.ctx is runtime.optimization.observation)
 
     runtime.callbacks.register(ConfigurationCommittedEvent, handler)
-    before = runtime.observation
+    before = runtime.optimization.observation
     try:
         runtime.request(ReplaceComponent("strategy.second", Tuned()))
         assert runtime.step() is StepStatus.ADVANCED
@@ -85,7 +85,7 @@ def test_the_event_context_is_the_new_observation() -> None:
 
 def test_a_same_key_overwrite_moves_the_record_to_the_end() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     seen = _events(runtime)
     final = Leaf("final")
     try:
@@ -106,7 +106,7 @@ def test_a_same_key_overwrite_moves_the_record_to_the_end() -> None:
 
 def test_a_record_overwritten_by_a_later_key_keeps_its_own_references() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     seen = _events(runtime)
     replacement = (Leaf("a"), Leaf("b"))
     final = Leaf("final")
@@ -127,7 +127,7 @@ def test_a_record_overwritten_by_a_later_key_keeps_its_own_references() -> None:
 
 def test_a_value_only_or_rejected_commit_point_publishes_no_event() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     seen = _events(runtime)
     version = runtime.configuration_version
     try:
@@ -156,14 +156,14 @@ def test_a_structural_record_from_an_event_reaches_the_next_version() -> None:
     seen: list[tuple[int, bool]] = []
 
     def enqueue(event: ConfigurationCommittedEvent) -> None:
-        seen.append((event.version, runtime._outstanding(None)))
+        seen.append((event.version, runtime.optimization._outstanding(None)))
         if event.version == 1:
             strategy.first.pending.second = Leaf("scheduled by event")
 
     runtime.callbacks.register(ConfigurationCommittedEvent, enqueue)
     try:
         _to_step(runtime, 1)
-        assert not runtime._outstanding(None)
+        assert not runtime.optimization._outstanding(None)
         strategy.first.pending.first = Leaf("initial")
         _to_step(runtime, 2)
         assert seen[0] == (1, False)

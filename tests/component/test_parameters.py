@@ -644,7 +644,7 @@ def test_updates_on_a_class_using_the_component_metaclass_is_rejected() -> None:
 
 
 def test_updates_on_a_class_without_the_component_metaclass_is_rejected() -> None:
-    size = len(_CLASS_DECLARATIONS)
+    declared = set(_CLASS_DECLARATIONS)
 
     with pytest.raises((ConfigurationError, RuntimeError)) as info:
 
@@ -655,7 +655,7 @@ def test_updates_on_a_class_without_the_component_metaclass_is_rejected() -> Non
 
     error = _declaration_error(info.value)
     assert "ComponentMeta" in str(error)
-    assert len(_CLASS_DECLARATIONS) == size
+    assert set(_CLASS_DECLARATIONS) <= declared
 
 
 @pytest.mark.parametrize("wrapper", ["staticmethod", "classmethod", "property"])

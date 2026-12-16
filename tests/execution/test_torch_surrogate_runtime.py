@@ -123,7 +123,7 @@ def test_portable_checkpointing_refuses_a_torch_surrogate_as_a_replacement() -> 
         position = run.tree.position_of(strategy.surrogate_manager)
         original = strategy.surrogate_manager
         version = run.configuration_version
-        published = run.published
+        published = run.optimization.published
         population_rows = len(published.population)
         archive_rows = len(published.archive)
         columns = list(published.population.schema)
@@ -139,9 +139,9 @@ def test_portable_checkpointing_refuses_a_torch_surrogate_as_a_replacement() -> 
         )
         assert error.version == version
         assert run.configuration_version == version
-        assert run.published is published
+        assert run.optimization.published is published
         assert strategy.surrogate_manager is original
-        assert len(run.published.population) == population_rows
-        assert len(run.published.archive) == archive_rows
-        assert list(run.published.population.schema) == columns
+        assert len(run.optimization.published.population) == population_rows
+        assert len(run.optimization.published.archive) == archive_rows
+        assert list(run.optimization.published.population.schema) == columns
         assert run.ledger.charged == charged

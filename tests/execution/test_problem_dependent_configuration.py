@@ -99,7 +99,7 @@ def _run_direct(algorithm: Any, problem: Problem) -> Any:
     runtime = _Runtime(root, problem, SerialEvaluator(), seed=5)
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        return runtime.observation
+        return runtime.optimization.observation
     finally:
         runtime.close()
 
@@ -157,7 +157,7 @@ def test_surrogate_strategies_use_bound_problems_default_encoder(kind: str) -> N
         seed=7,
     ) as runtime:
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        archive = runtime.published.archive
+        archive = runtime.optimization.published.archive
         assert len(archive) > 0
         assert target.space.validate(archive.genomes).valid
 
@@ -405,7 +405,7 @@ def test_strategy_without_usable_encoder_is_refused_when_entering_running_run() 
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
-        published = runtime.published
+        published = runtime.optimization.published
         charged = runtime.ledger.charged
         bad = _ib(problem, feature_encoder=object())
         runtime.request(ReplaceComponent(runtime.tree.position_of(strategy), bad))
@@ -415,9 +415,9 @@ def test_strategy_without_usable_encoder_is_refused_when_entering_running_run() 
             "component_protocol_mismatch"
         ]
         assert raised.value.diagnostics[0].path == Position.parse("strategy")
-        assert runtime.root.strategy is strategy
+        assert runtime.optimization.root.strategy is strategy
         assert runtime.configuration_version == version
-        assert runtime.published is published
+        assert runtime.optimization.published is published
         assert runtime.ledger.charged == charged
 
 
@@ -445,7 +445,7 @@ def test_default_encoder_for_permutation_warns_when_entering_running_run() -> No
         )
         with pytest.warns(RuntimeWarning, match="feature_encoder_default_selected"):
             assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy is replacement
+        assert runtime.optimization.root.strategy is replacement
         assert runtime.configuration_version == version + 1
 
 
@@ -519,7 +519,7 @@ def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
         )
         with pytest.raises(ReplacementRejectedError, match="one objective"):
             runtime.step()
-        assert runtime.root.strategy.algorithm is algorithm
+        assert runtime.optimization.root.strategy.algorithm is algorithm
         assert runtime.configuration_version == version
     finally:
         runtime.close()
@@ -553,7 +553,7 @@ def test_genome_ga_rejects_problem_without_codec_when_entering_running_run() -> 
         )
         with pytest.raises(ReplacementRejectedError, match=r"encode|GenomeCodec"):
             runtime.step()
-        assert runtime.root.strategy.algorithm is algorithm
+        assert runtime.optimization.root.strategy.algorithm is algorithm
         assert runtime.configuration_version == version
     finally:
         runtime.close()
@@ -593,7 +593,7 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         assert described(initial.value.diagnostics) == expected
         assert unused.submitted == []
 
-        current = runtime.root.strategy.algorithm
+        current = runtime.optimization.root.strategy.algorithm
         runtime.request(
             ReplaceComponent(
                 runtime.tree.position_of(current), _genome_algorithm(problem)
@@ -602,6 +602,6 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         with pytest.raises(ReplacementRejectedError) as entering:
             runtime.step()
         assert described(entering.value.diagnostics) == expected
-        assert runtime.root.strategy.algorithm is current
+        assert runtime.optimization.root.strategy.algorithm is current
     finally:
         runtime.close()

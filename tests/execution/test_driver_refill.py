@@ -27,7 +27,7 @@ from saealib.component import (
 )
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driver import _Runtime
+from saealib.execution.driver import _Optimization, _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
     Optimizer,
@@ -415,11 +415,11 @@ def _rows(collection: Any) -> dict[str, Any]:
 
 def _published(runtime: _Runtime) -> dict[str, Any]:
     return {
-        "population": _rows(runtime.published.population),
-        "archive": _rows(runtime.published.archive),
-        "pareto_archive": _rows(runtime.published.pareto_archive),
-        "decision_count": runtime.decision_count,
-        "step": runtime.step_index,
+        "population": _rows(runtime.optimization.published.population),
+        "archive": _rows(runtime.optimization.published.archive),
+        "pareto_archive": _rows(runtime.optimization.published.pareto_archive),
+        "decision_count": runtime.optimization.decision_count,
+        "step": runtime.optimization.step_index,
     }
 
 
@@ -462,10 +462,12 @@ def _step_until(
 def _to_step(runtime: _Runtime, step: int, cap: int = 60) -> None:
     """Drive the run until it published *step* steps."""
     for _ in range(cap):
-        if runtime.step_index >= step:
+        if runtime.optimization.step_index >= step:
             return
         runtime.step()
-    raise AssertionError(f"the run reached step {runtime.step_index}, not {step}")
+    raise AssertionError(
+        f"the run reached step {runtime.optimization.step_index}, not {step}"
+    )
 
 
 def _promotions(
@@ -517,29 +519,31 @@ def test_a_refilling_step_publishes_without_waiting_for_its_plan() -> None:
     evaluator = PollEvaluator(delay=2)
     runtime = _make(node, evaluator, max_pending=2)
     try:
-        assert runtime.refill
+        assert runtime.optimization.refill
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         assert node.proposed == [0, 1]
-        assert runtime.decision_count == 1
-        assert runtime.plans and not runtime.plans[-1].complete
-        waiting = runtime.plans[-1]
+        assert runtime.optimization.decision_count == 1
+        assert (
+            runtime.optimization.plans and not runtime.optimization.plans[-1].complete
+        )
+        waiting = runtime.optimization.plans[-1]
         waiting_ids = {
             int(value)
             for value in waiting.candidates.get_array("id")[: len(waiting.candidates)]
         }
         published_ids = {
             int(value)
-            for value in runtime.published.population.get_array("id")[
-                : len(runtime.published.population)
+            for value in runtime.optimization.published.population.get_array("id")[
+                : len(runtime.optimization.published.population)
             ]
         }
         assert not (waiting_ids & published_ids)
         assert runtime.ledger.rewind() == []
-        assert _rows(runtime.published.archive)["id"] == [0]
-        assert _rows(runtime.published.population)["id"] == [0]
+        assert _rows(runtime.optimization.published.archive)["id"] == [0]
+        assert _rows(runtime.optimization.published.population)["id"] == [0]
     finally:
         runtime.close()
 
@@ -575,11 +579,11 @@ def test_a_refilling_trial_waits_when_a_poll_brings_nothing() -> None:
             if status is not StepStatus.WAITING:
                 break
             waiting += 1
-            assert runtime.open_step == 2
-            assert runtime.step_index == 2
+            assert runtime.optimization.open_step == 2
+            assert runtime.optimization.step_index == 2
         assert status is StepStatus.ADVANCED
         assert waiting == 3
-        assert runtime.step_index == 3
+        assert runtime.optimization.step_index == 3
         assert node.proposed == [0, 1, 2]
     finally:
         runtime.close()
@@ -593,17 +597,19 @@ def test_a_closed_gate_publishes_what_the_closing_trial_delivered() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.hold[2] = 3
         assert runtime.step() is StepStatus.ADVANCED
-        assert _rows(runtime.published.population)["id"] == [0]
+        assert _rows(runtime.optimization.published.population)["id"] == [0]
         assert runtime.ledger.outstanding() == 1
         status = StepStatus.WAITING
         for _ in range(20):
-            before = _rows(runtime.published.population)
+            before = _rows(runtime.optimization.published.population)
             status = runtime.step()
             if status is StepStatus.FINISHED:
                 break
         assert status is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
-        assert _rows(runtime.published.population)["id"] == before["id"] + [1]
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert _rows(runtime.optimization.published.population)["id"] == before[
+            "id"
+        ] + [1]
         assert runtime.ledger.rewind() == []
         assert runtime.ledger.outstanding() == 0
         assert [entry["plan"] for entry in node.applied] == [0, 1]
@@ -626,8 +632,8 @@ def test_a_rollback_keeps_the_carried_arrivals_of_a_published_plan() -> None:
                 if (
                     inject
                     and not injected
-                    and runtime.step_index == 3
-                    and runtime.open_step is None
+                    and runtime.optimization.step_index == 3
+                    and runtime.optimization.open_step is None
                 ):
                     node.fail_on_propose[len(node.proposed) + 1] = RuntimeError("boom")
                     injected = True
@@ -637,7 +643,11 @@ def test_a_rollback_keeps_the_carried_arrivals_of_a_published_plan() -> None:
                     continue
                 if status is StepStatus.FINISHED:
                     break
-            return runtime.finish_reason, len(node.applied), _published(runtime)
+            return (
+                runtime.optimization.finish_reason,
+                len(node.applied),
+                _published(runtime),
+            )
         finally:
             runtime.close()
 
@@ -665,8 +675,8 @@ def test_a_delivery_failure_restores_every_outstanding_plan_and_its_rows() -> No
     runtime = _make(node, PollEvaluator(delay=1), max_pending=2, seed=21)
     try:
         _to_step(runtime, 3)
-        assert runtime.step_index == 3
-        assert len(runtime.plans) == 2
+        assert runtime.optimization.step_index == 3
+        assert len(runtime.optimization.plans) == 2
 
         def snapshot() -> list[dict[str, Any]]:
             return [
@@ -687,7 +697,7 @@ def test_a_delivery_failure_restores_every_outstanding_plan_and_its_rows() -> No
                         .sum()
                     ),
                 }
-                for plan in runtime.plans
+                for plan in runtime.optimization.plans
             ]
 
         before = snapshot()
@@ -698,7 +708,7 @@ def test_a_delivery_failure_restores_every_outstanding_plan_and_its_rows() -> No
             for _ in range(10):
                 runtime.step()
         assert raised.value is error
-        assert runtime.open_step is None
+        assert runtime.optimization.open_step is None
         assert snapshot() == before
         assert _published(runtime) == before_rows
         assert runtime.ledger.rewind()
@@ -777,9 +787,9 @@ def test_a_candidates_only_refill_publishes_its_proposal_in_its_own_trial() -> N
     runtime = _make(node, PollEvaluator(delay=0), max_pending=2)
     try:
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         delivers = [entry for entry in node.applied[-1:]]
         assert len(delivers) == 1
         assert delivers[0]["plan"] is None
@@ -787,7 +797,7 @@ def test_a_candidates_only_refill_publishes_its_proposal_in_its_own_trial() -> N
         assert len(delivers[0]["ids"]) == 2
         assert delivers[0]["evaluated"] == []
         assert runtime.ledger.outstanding() == 0
-        assert runtime.plans == ()
+        assert runtime.optimization.plans == ()
         assert runtime.ledger.rewind() == []
     finally:
         runtime.close()
@@ -798,7 +808,7 @@ def test_a_proposal_reports_the_rows_charged_at_its_trial_begin() -> None:
     runtime = _make(node, PollEvaluator(delay=1), max_pending=2)
     try:
         for _ in range(40):
-            fresh = runtime.open_step is None
+            fresh = runtime.optimization.open_step is None
             charged = runtime.ledger.charged
             before = len(node.progress_seen)
             runtime.step()
@@ -815,14 +825,17 @@ def test_a_refilling_run_keeps_the_outstanding_requests_within_capacity() -> Non
         runtime = _make(node, PollEvaluator(delay=2), max_pending=max_pending)
         try:
             for _ in range(120):
-                idle = runtime.open_step is None and runtime.step_index >= 1
+                idle = (
+                    runtime.optimization.open_step is None
+                    and runtime.optimization.step_index >= 1
+                )
                 outstanding = runtime.ledger.outstanding()
                 assert outstanding <= max_pending
                 status = runtime.step()
                 assert runtime.ledger.outstanding() <= max_pending
                 if idle and outstanding < max_pending:
                     assert status is StepStatus.ADVANCED
-                if runtime.step_index >= 12:
+                if runtime.optimization.step_index >= 12:
                     break
         finally:
             runtime.close()
@@ -835,18 +848,18 @@ def test_a_step_without_the_refill_declaration_waits_for_its_own_plan() -> None:
     node = Waiting(n=1)
     runtime = _make(node, PollEvaluator(delay=2), max_pending=2)
     try:
-        assert not runtime.refill
+        assert not runtime.optimization.refill
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
-        assert runtime.plans == ()
+        assert runtime.optimization.step_index == 1
+        assert runtime.optimization.plans == ()
         assert runtime.step() is StepStatus.WAITING
-        assert runtime.step_index == 1
-        assert runtime.open_step == 1
+        assert runtime.optimization.step_index == 1
+        assert runtime.optimization.open_step == 1
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         for entry in node.applied:
             assert entry["step"] == entry["plan"]
-        assert runtime.plans == ()
+        assert runtime.optimization.plans == ()
     finally:
         runtime.close()
 
@@ -861,12 +874,12 @@ def test_a_non_refilling_run_leaves_nothing_outstanding_at_every_publication() -
         for _ in range(30):
             status = runtime.step()
             if status is StepStatus.ADVANCED:
-                assert runtime.plans == ()
+                assert runtime.optimization.plans == ()
                 assert runtime.ledger.outstanding() == 0
                 assert runtime.ledger.rewind() == []
-            if runtime.step_index >= 6:
+            if runtime.optimization.step_index >= 6:
                 break
-        assert runtime.step_index == 6
+        assert runtime.optimization.step_index == 6
     finally:
         runtime.close()
 
@@ -1005,8 +1018,8 @@ def test_a_refilling_root_refuses_a_promotion_plan() -> None:
         _step_until(runtime, StepStatus.ADVANCED)
         with pytest.raises(ConfigurationError, match="fidelity_promotion"):
             runtime.step()
-        assert runtime.open_step is None
-        assert runtime.step_index == 1
+        assert runtime.optimization.open_step is None
+        assert runtime.optimization.step_index == 1
         assert runtime.ledger.outstanding() == 0
         assert runtime.ledger.charged == 1
     finally:
@@ -1020,7 +1033,7 @@ def test_a_continuation_submission_failure_delivers_the_low_fidelity_rows() -> N
     runtime = _make(node, evaluator, seed=31)
     try:
         _to_step(runtime, 2)
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         lows, highs = _promotions(evaluator)
         assert len(lows) == 1
         assert highs == []
@@ -1106,8 +1119,10 @@ def test_a_closing_run_releases_the_outstanding_plans_of_every_step() -> None:
     runtime = _make(node, evaluator, max_pending=2)
     try:
         _to_step(runtime, 3, cap=20)
-        assert runtime.step_index == 3
-        assert len([plan for plan in runtime.plans if not plan.complete]) == 2
+        assert runtime.optimization.step_index == 3
+        assert (
+            len([plan for plan in runtime.optimization.plans if not plan.complete]) == 2
+        )
         runtime.close()
         assert runtime.closed
         assert evaluator.cancelled
@@ -1126,12 +1141,12 @@ def test_a_refilling_run_reads_every_arrival_before_it_publishes() -> None:
     try:
         for _ in range(200):
             status = runtime.step()
-            if runtime.open_step is None:
+            if runtime.optimization.open_step is None:
                 assert runtime.ledger.rewind() == []
                 assert runtime.ledger.pending_arrivals() == 0
-            if runtime.step_index >= 8 or status is StepStatus.FINISHED:
+            if runtime.optimization.step_index >= 8 or status is StepStatus.FINISHED:
                 break
-        assert runtime.step_index == 8
+        assert runtime.optimization.step_index == 8
     finally:
         runtime.close()
 
@@ -1165,16 +1180,22 @@ def test_a_refilling_run_admits_a_proposal_whose_requests_exceed_capacity(
     runtime = _make(node, PollEvaluator(delay=1), max_pending=1)
     try:
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         assert runtime.ledger.outstanding() == 3
         proposed = len(node.proposed)
         for _ in range(40):
             runtime.step()
-            if runtime.ledger.outstanding() >= 1 and runtime.step_index == 2:
+            if (
+                runtime.ledger.outstanding() >= 1
+                and runtime.optimization.step_index == 2
+            ):
                 assert len(node.proposed) == proposed
-            if runtime.step_index >= 2 and runtime.ledger.outstanding() == 0:
+            if (
+                runtime.optimization.step_index >= 2
+                and runtime.ledger.outstanding() == 0
+            ):
                 break
         for _ in range(10):
             if len(node.proposed) > proposed:
@@ -1225,11 +1246,11 @@ def test_a_refill_replicate_delivery_publishes_the_mean() -> None:
         published = {
             int(identifier): float(np.asarray(value).reshape(-1)[0])
             for identifier, value in zip(
-                runtime.published.population.get_array("id")[
-                    : len(runtime.published.population)
+                runtime.optimization.published.population.get_array("id")[
+                    : len(runtime.optimization.published.population)
                 ],
-                runtime.published.population.get_array("f")[
-                    : len(runtime.published.population)
+                runtime.optimization.published.population.get_array("f")[
+                    : len(runtime.optimization.published.population)
                 ],
             )
         }
@@ -1259,9 +1280,9 @@ def test_a_refilling_step_with_no_budget_left_finishes_at_that_step() -> None:
     runtime = _make(node, PollEvaluator(delay=0), max_pending=1, hard_max_fe=2)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert runtime.ledger.charged == 2
     finally:
         runtime.close()
@@ -1346,11 +1367,11 @@ def test_finishing_leaves_no_plan_or_step_behind() -> None:
         release = True
         target[0] = len(node.applied) + 1
         assert _step_until(runtime, StepStatus.FINISHED)[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
-        assert runtime.plans == ()
-        assert runtime._step_plans == {}
-        assert runtime._memory == {}
-        assert runtime._arrivals == []
+        assert runtime.optimization.finish_reason == "termination"
+        assert runtime.optimization.plans == ()
+        assert runtime.optimization._step_plans == {}
+        assert runtime.optimization._memory == {}
+        assert runtime.optimization._arrivals == []
     finally:
         runtime.close()
 
@@ -1380,7 +1401,7 @@ def test_a_promotion_retry_submits_the_high_request_once() -> None:
         _to_step(runtime, 1)
         assert runtime.step() is StepStatus.WAITING
         release = True
-        initial = runtime.step_index
+        initial = runtime.optimization.step_index
         node.fail_on_apply[2] = ValueError("promotion delivery interrupted")
         with pytest.raises(ValueError):
             runtime.step()
@@ -1415,17 +1436,17 @@ def test_a_promotion_orphan_keeps_the_combined_row() -> None:
             runtime.step()
         node.fail_on_apply.clear()
         _to_step(runtime, 2)
-        mapping = runtime.orphan_ids(1)
+        mapping = runtime.optimization.orphan_ids(1)
         archive_ids = [
             int(value)
-            for value in runtime.published.archive.get_array("id")[
-                : len(runtime.published.archive)
+            for value in runtime.optimization.published.archive.get_array("id")[
+                : len(runtime.optimization.published.archive)
             ]
         ]
         archive_values = [
             float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.published.archive.get_array("f")[
-                : len(runtime.published.archive)
+            for value in runtime.optimization.published.archive.get_array("f")[
+                : len(runtime.optimization.published.archive)
             ]
         ]
         assert mapping
@@ -1474,14 +1495,14 @@ def test_a_continued_promotion_plan_publishes_the_high_values() -> None:
                 )
         published_ids = [
             int(value)
-            for value in runtime.published.population.get_array("id")[
-                : len(runtime.published.population)
+            for value in runtime.optimization.published.population.get_array("id")[
+                : len(runtime.optimization.published.population)
             ]
         ]
         published_values = [
             float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.published.population.get_array("f")[
-                : len(runtime.published.population)
+            for value in runtime.optimization.published.population.get_array("f")[
+                : len(runtime.optimization.published.population)
             ]
         ]
         published = dict(zip(published_ids, published_values))
@@ -1553,7 +1574,7 @@ def test_a_budget_exception_from_a_promotion_leaves_no_pending_arrival() -> None
     runtime = _make(node, Eval(delay=0))
     try:
         _to_step(runtime, 2)
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         assert runtime.ledger.pending_arrivals() == 0
         assert runtime.ledger.rewind() == []
         assert [entry["plan"] for entry in node.applied] == [0, 1]
@@ -1598,8 +1619,8 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
         release = True
         runtime.step()
         assert [ids for _, ids in observations] == [[0], [0, 1], [0, 1, 2]]
-        assert runtime.published.population.get_array("id")[
-            : len(runtime.published.population)
+        assert runtime.optimization.published.population.get_array("id")[
+            : len(runtime.optimization.published.population)
         ].tolist() == [
             0,
             1,
@@ -1655,7 +1676,9 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert evaluator.cancelled == [2]
         assert runtime.ledger.outstanding() == 1
-        plan_entry = next(entry for entry in runtime.plans if entry.step == 1)
+        plan_entry = next(
+            entry for entry in runtime.optimization.plans if entry.step == 1
+        )
         assert plan_entry.ticket.request_ids == (4, 3)
     finally:
         runtime.close()
@@ -1712,8 +1735,8 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
         _to_step(runtime, 3)
         values = [
             float(np.asarray(value).reshape(-1)[0])
-            for value in runtime.published.archive.get_array("f")[
-                : len(runtime.published.archive)
+            for value in runtime.optimization.published.archive.get_array("f")[
+                : len(runtime.optimization.published.archive)
             ]
         ]
         physical = {
@@ -1759,7 +1782,7 @@ def _replay_twice(shots: dict[int, BaseException]) -> tuple[dict[str, Any], list
             except RuntimeError:
                 raised += 1
                 continue
-            if status is StepStatus.FINISHED or runtime.step_index >= 3:
+            if status is StepStatus.FINISHED or runtime.optimization.step_index >= 3:
                 break
         published = _published(runtime)
         return (
@@ -1830,10 +1853,10 @@ def test_a_delivery_with_the_gate_closed_publishes_without_advancing() -> None:
         while len(node.applied) < 2:
             status = runtime.step()
         assert status is StepStatus.WAITING
-        assert runtime.step_index == 4
-        assert runtime.open_step is None
+        assert runtime.optimization.step_index == 4
+        assert runtime.optimization.open_step is None
         assert runtime.ledger._published_mark == 3
-        assert 4 not in runtime._memory
+        assert 4 not in runtime.optimization._memory
         assert [entry["plan"] for entry in node.applied] == [0, 1]
     finally:
         runtime.close()
@@ -1849,8 +1872,8 @@ def test_a_stop_does_not_block_a_delivery_already_due() -> None:
             status = runtime.step()
         assert status is StepStatus.WAITING
         assert [entry["plan"] for entry in node.applied] == [0, 1, 2]
-        assert runtime.step_index == 4
-        assert runtime.open_step is None
+        assert runtime.optimization.step_index == 4
+        assert runtime.optimization.open_step is None
     finally:
         runtime.close()
 
@@ -1875,11 +1898,11 @@ def test_a_rollback_forgets_the_stop_of_its_trial(
         failing[0] = True
         with pytest.raises(RuntimeError, match="observation build failed"):
             runtime.step()
-        assert runtime._stop_cause is None
-        assert runtime.finish_reason is None
-        assert runtime.open_step is None
+        assert runtime.optimization._stop_cause is None
+        assert runtime.optimization.finish_reason is None
+        assert runtime.optimization.open_step is None
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
     finally:
         monkeypatch.setattr(driver_module, "OptimizationState", real)
         runtime.close()
@@ -1935,7 +1958,7 @@ def test_a_retry_proposes_when_a_wave_interrupt_leaves_one_slot() -> None:
         with pytest.raises(KeyboardInterrupt):
             runtime.step()
         assert runtime.ledger.outstanding() == 1
-        assert runtime._refill_capacity() == 1
+        assert runtime.optimization._refill_capacity() == 1
         assert runtime.ledger.fatal is False
         assert runtime.step() is StepStatus.ADVANCED
         assert node.proposed == [0, 1, 1]
@@ -1952,11 +1975,11 @@ def test_a_retry_proposes_when_no_capacity_is_free() -> None:
         ),
     )
     runtime = _make(node, evaluator, max_pending=2)
-    payloads = runtime._refill_payloads
-    may_propose = _Runtime._may_propose
+    payloads = runtime.optimization._refill_payloads
+    may_propose = _Optimization._may_propose
     capacity: list[int] = []
 
-    def recording(self: _Runtime, trial: Any) -> bool:
+    def recording(self: _Optimization, trial: Any) -> bool:
         capacity.append(self._refill_capacity())
         return may_propose(self, trial)
 
@@ -1967,24 +1990,24 @@ def test_a_retry_proposes_when_no_capacity_is_free() -> None:
 
     try:
         _to_step(runtime, 1)
-        runtime._refill_payloads = failing
+        runtime.optimization._refill_payloads = failing
         with pytest.raises(RuntimeError) as raised:
             runtime.step()
         assert raised.value is failure
         assert runtime.ledger.outstanding() == runtime.ledger.max_pending
-        assert runtime._refill_capacity() == 0
+        assert runtime.optimization._refill_capacity() == 0
         assert runtime.ledger.charged == 3
         submitted = len(evaluator.submitted)
-        runtime._refill_payloads = payloads
+        runtime.optimization._refill_payloads = payloads
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(_Runtime, "_may_propose", recording)
+            patch.setattr(_Optimization, "_may_propose", recording)
             assert runtime.step() is StepStatus.ADVANCED
         assert capacity[-1] == 0
         assert len(evaluator.submitted) == submitted
         assert runtime.ledger.charged == 3
         assert node.proposed == [0, 1, 1]
     finally:
-        runtime._refill_payloads = payloads
+        runtime.optimization._refill_payloads = payloads
         runtime.close()
 
 
@@ -2048,7 +2071,7 @@ def test_a_closing_step_releases_the_records_a_failed_attempt_left() -> None:
         object.__setattr__(node, "n", 0)
         object.__setattr__(node, "plan_factory", lambda ids, progress: EvaluationPlan())
         assert _step_until(runtime, StepStatus.FINISHED)[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "empty_proposal"
         assert evaluator.cancelled
         assert runtime.ledger.outstanding() == 0
         assert runtime.ledger.rewind() == []
@@ -2063,15 +2086,15 @@ def test_a_refill_declaration_without_a_pending_limit_waits_like_one_trial() -> 
     node = Node(n=1)
     runtime = _make(node, PollEvaluator(delay=2))
     try:
-        assert not runtime._refilling_run
+        assert not runtime.optimization._refilling_run
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.WAITING
-        assert runtime.step_index == 1
-        assert runtime.open_step == 1
+        assert runtime.optimization.step_index == 1
+        assert runtime.optimization.open_step == 1
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 2
-        assert runtime.plans == ()
+        assert runtime.optimization.step_index == 2
+        assert runtime.optimization.plans == ()
         assert runtime.ledger.outstanding() == 0
     finally:
         runtime.close()
@@ -2084,16 +2107,16 @@ def test_a_pending_write_waits_for_the_next_trial_after_a_refill_wait() -> None:
         _step_until(runtime, StepStatus.ADVANCED)
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.WAITING
-        assert runtime.open_step is not None
+        assert runtime.optimization.open_step is not None
         node.recorder.pending.value = 7
         assert runtime._records
         assert node.recorder.value == 0
         for _ in range(20):
-            if runtime.open_step is None:
+            if runtime.optimization.open_step is None:
                 break
             runtime.step()
             assert node.recorder.value == 0
-        assert runtime.open_step is None
+        assert runtime.optimization.open_step is None
         assert node.recorder.value == 0
         runtime.step()
         assert node.recorder.value == 7
@@ -2135,11 +2158,11 @@ def test_a_repeated_plan_refills_after_a_silent_poll() -> None:
     try:
         _step_until(runtime, StepStatus.ADVANCED)
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 2
-        plan = next(entry for entry in runtime.plans if entry.step == 1)
+        assert runtime.optimization.step_index == 2
+        plan = next(entry for entry in runtime.optimization.plans if entry.step == 1)
         assert plan.replicate and not plan.complete
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 3
+        assert runtime.optimization.step_index == 3
         assert node.proposed[:3] == [0, 1, 2]
         for _ in range(30):
             if [entry for entry in node.applied if entry["plan"] == 1]:
@@ -2177,7 +2200,7 @@ def test_a_stop_keeps_delivering_a_plan_that_is_still_outstanding() -> None:
         assert node.applied[0]["plan"] == 0
         stops = [entry for entry in node.applied if entry["plan"] == 1]
         assert stops[0]["step"] == 3
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert runtime.ledger.rewind() == []
     finally:
         runtime.close()
@@ -2203,7 +2226,7 @@ def test_a_delivery_reports_the_rows_charged_at_its_trial_begin() -> None:
     runtime = _make(node, PollEvaluator(delay=1), max_pending=2)
     try:
         for _ in range(30):
-            begins = runtime.open_step is None
+            begins = runtime.optimization.open_step is None
             charged = runtime.ledger.charged
             before = len(node.applied)
             runtime.step()
@@ -2224,15 +2247,15 @@ def test_a_publication_reads_the_arrival_a_refused_request_queued() -> None:
     runtime = _make(node, PollEvaluator(delay=0), max_pending=2, hard_max_fe=2)
     try:
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         for _ in range(40):
             status = runtime.step()
-            if runtime.open_step is None:
+            if runtime.optimization.open_step is None:
                 assert runtime.ledger.rewind() == []
                 assert runtime.ledger.pending_arrivals() == 0
             if status is StepStatus.FINISHED:
                 break
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert [entry["plan"] for entry in node.applied] == [0, 1]
         assert runtime.ledger.charged == 2
     finally:
@@ -2245,7 +2268,7 @@ def test_a_rollback_restores_the_undelivered_arrivals_of_a_plan() -> None:
     runtime = _make(node, evaluator, max_pending=1)
     try:
         _to_step(runtime, 2)
-        plan = next(entry for entry in runtime.plans if entry.step == 1)
+        plan = next(entry for entry in runtime.optimization.plans if entry.step == 1)
         assert len(plan.ticket.requests) == 2
         for _ in range(20):
             if plan.arrivals:
@@ -2276,16 +2299,16 @@ def test_a_rollback_restores_the_fold_of_a_repeated_plan() -> None:
     runtime = _make(node, PollEvaluator(delay=0), max_pending=3)
     try:
         _to_step(runtime, 2)
-        plan = next(entry for entry in runtime.plans if entry.step == 1)
+        plan = next(entry for entry in runtime.optimization.plans if entry.step == 1)
         assert plan.replicate
         error = RuntimeError("the delivery refused")
-        archived = _rows(runtime.published.archive)["id"]
+        archived = _rows(runtime.optimization.published.archive)["id"]
         node.pending.fail_on_apply = {2: error}
         with pytest.raises(RuntimeError) as raised:
             for _ in range(20):
                 runtime.step()
         assert raised.value is error
-        assert _rows(runtime.published.archive)["id"] == archived
+        assert _rows(runtime.optimization.published.archive)["id"] == archived
         node.pending.fail_on_apply = {}
         for _ in range(30):
             if [entry for entry in node.applied if entry["plan"] == 1]:
@@ -2327,7 +2350,7 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
         }
         assert combined.result is not None
         for name in ("population", "archive"):
-            collection = getattr(runtime.published, name)
+            collection = getattr(runtime.optimization.published, name)
             identifiers = np.asarray(collection.get_array("id")[: len(collection)])
             values = np.asarray(collection.get_array("f")[: len(collection)])
             cvs = np.asarray(collection.get_array("cv")[: len(collection)])
@@ -2336,7 +2359,7 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
                 assert len(found) == 1
                 np.testing.assert_allclose(values[found[0]], combined.result.f[row])
                 np.testing.assert_allclose(cvs[found[0]], combined.result.cv[row])
-        pareto = runtime.published.pareto_archive
+        pareto = runtime.optimization.published.pareto_archive
         identifiers = np.asarray(pareto.get_array("id")[: len(pareto)])
         values = np.asarray(pareto.get_array("f")[: len(pareto)])
         assert len(identifiers) == 1
@@ -2521,10 +2544,10 @@ def test_an_empty_refill_proposal_finishes_in_the_same_call() -> None:
     runtime = _make(node, PollEvaluator(delay=0), max_pending=2)
     try:
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.step_index == 1
+        assert runtime.optimization.step_index == 1
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
-        assert runtime.plans == ()
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.plans == ()
         assert runtime.ledger.outstanding() == 0
     finally:
         runtime.close()
@@ -2588,7 +2611,7 @@ def test_a_collect_failure_follows_the_close_request_of_the_evaluator(
             with pytest.raises(ValueError) as raised:
                 runtime.step()
             assert raised.value is original
-            assert runtime.open_step == 2
+            assert runtime.optimization.open_step == 2
         assert _published(runtime) == before
     finally:
         trigger[0] = False
@@ -2611,8 +2634,8 @@ def test_a_single_trial_budget_run_prunes_the_released_plan_after_publication() 
         with pytest.raises(RuntimeError):
             runtime.step()
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.plans == ()
-        assert runtime.orphan_ids(0)
+        assert runtime.optimization.plans == ()
+        assert runtime.optimization.orphan_ids(0)
         assert runtime.ledger.outstanding() == 0
     finally:
         runtime.close()
@@ -2633,12 +2656,12 @@ def test_publications_leave_no_arrival_unread_in_failed_and_closing_trials() -> 
                 status = runtime.step()
             except ValueError:
                 continue
-            if runtime.open_step is None:
+            if runtime.optimization.open_step is None:
                 assert runtime.ledger.rewind() == []
                 assert runtime.ledger.pending_arrivals() == 0
             if status is StepStatus.FINISHED:
                 break
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert runtime.ledger.rewind() == []
     finally:
         runtime.close()
@@ -2657,7 +2680,9 @@ def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
     ended: list[str | None] = []
 
     def plan(event: Any) -> None:
-        delivered.append((event.ctx.step, event.ctx.finish_reason, runtime.finished))
+        delivered.append(
+            (event.ctx.step, event.ctx.finish_reason, runtime.optimization.finished)
+        )
         raise error
 
     runtime.callbacks.register(PostEvaluationEvent, plan)
@@ -2676,8 +2701,8 @@ def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
         assert raised_error is error
         assert delivered == [(1, "termination", True)]
         assert ended == []
-        assert runtime.finished is True
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finished is True
+        assert runtime.optimization.finish_reason == "termination"
         applied = len(node.applied)
         assert runtime.step() is StepStatus.FINISHED
         assert ended == ["termination"]
@@ -2694,12 +2719,12 @@ def test_a_refill_plan_whose_record_never_arrives_stays_undelivered() -> None:
         _step_until(runtime, StepStatus.ADVANCED)
         evaluator.hold = {2: 100}
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.step_index == 2
+        assert runtime.optimization.step_index == 2
         for _ in range(10):
             assert runtime.step() is StepStatus.WAITING
-            assert runtime.step_index == 2
+            assert runtime.optimization.step_index == 2
         assert [entry["plan"] for entry in node.applied] == [0]
-        pending = [entry for entry in runtime.plans if entry.step == 1]
+        pending = [entry for entry in runtime.optimization.plans if entry.step == 1]
         assert len(pending) == 1
         assert pending[0].records
         assert runtime.ledger.rewind() == []
@@ -2730,21 +2755,21 @@ def test_a_stop_condition_stops_refilling_and_delivers_every_published_plan() ->
     try:
         rows: list[tuple[StepStatus, bool, int, int]] = []
         for _ in range(200):
-            before = runtime.observation
+            before = runtime.optimization.observation
             status = runtime.step()
-            after = runtime.observation
+            after = runtime.optimization.observation
             rows.append((status, after is not before, after.step, after.gen))
             if status is StepStatus.WAITING:
-                assert runtime.waiting_on == "evaluations"
+                assert runtime.optimization.waiting_on == "evaluations"
             if status is StepStatus.FINISHED:
                 break
         assert rows[-1][0] is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
-        assert runtime.observation.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
+        assert runtime.optimization.observation.finish_reason == "termination"
         assert len(node.proposed) == proposals_at_stop[0] == 3
         assert sorted(entry["plan"] for entry in node.applied) == node.proposed
         assert runtime.ledger.outstanding() == 0
-        assert runtime.waiting_on is None
+        assert runtime.optimization.waiting_on is None
         delivery_only = [row for row in rows if row[0] is StepStatus.WAITING and row[1]]
         assert delivery_only
         assert all(step == 2 and gen == 2 for _, _, step, gen in delivery_only)
@@ -2766,7 +2791,7 @@ def test_run_on_a_refilling_run_returns_the_stopped_observation() -> None:
     try:
         yielded = [observation.step for observation in _bounded(runtime.iterate())]
         assert yielded == [0, 1, 2, 3]
-        final = runtime.observation
+        final = runtime.optimization.observation
         assert final.finish_reason == "termination"
         assert final.step == 3
         assert final.fe == runtime.ledger.charged
@@ -2841,7 +2866,7 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
         delivered = [ids for name, _, ids in events if name == "PostEvaluationEvent"]
         assert delivered == [entry["ids"] for entry in node.applied[1:]]
         assert events[-1][1] == 2
-        assert runtime.observation.finish_reason == "termination"
+        assert runtime.optimization.observation.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -2864,11 +2889,11 @@ def test_an_empty_refilling_proposal_counts_its_reported_generations() -> None:
     )
     try:
         _step_until(runtime, StepStatus.ADVANCED)
-        assert runtime.observation.gen == 0
+        assert runtime.optimization.observation.gen == 0
 
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
-        assert runtime.observation.gen == 7
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.observation.gen == 7
     finally:
         runtime.close()
 
@@ -2918,8 +2943,8 @@ def test_a_failed_refill_publication_keeps_the_records_a_retry_adopts(
         (step_one,) = [entry for entry in node.applied if entry["plan"] == 1]
         assert step_one["evaluated"] == step_one["ids"]
         assert not np.isnan(step_one["f"]).any()
-        archived = runtime.published.archive.get_array("id")[
-            : len(runtime.published.archive)
+        archived = runtime.optimization.published.archive.get_array("id")[
+            : len(runtime.optimization.published.archive)
         ].tolist()
         assert set(step_one["ids"]) <= set(archived)
     finally:
@@ -2945,7 +2970,7 @@ def test_a_draining_run_does_not_consult_the_stop_condition_again() -> None:
         statuses = _step_until(runtime, StepStatus.FINISHED, cap=200)
 
         assert statuses[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert calls == [(0, 1), (1, 1), (2, 1)]
         assert len(node.applied) == 3
         assert calls[-1][1] < len(node.applied)
@@ -3001,8 +3026,8 @@ def test_a_retry_before_the_stop_adopts_its_plan_without_charging_again(
 
         (step_two,) = [entry for entry in node.applied if entry["plan"] == 2]
         assert step_two["evaluated"] == step_two["ids"]
-        archived = runtime.published.archive.get_array("id")[
-            : len(runtime.published.archive)
+        archived = runtime.optimization.published.archive.get_array("id")[
+            : len(runtime.optimization.published.archive)
         ].tolist()
         assert set(step_two["ids"]) <= set(archived)
     finally:
@@ -3050,7 +3075,7 @@ def test_close_cancels_the_continuation_ticket_of_a_later_plan() -> None:
         with pytest.raises(ValueError):
             runtime.step()
         assert runtime.step() is StepStatus.WAITING
-        high = list(runtime._plans.values())[-1].continuation_ticket
+        high = list(runtime.optimization._plans.values())[-1].continuation_ticket
         assert high is not None
         record = high.requests[0]
         assert record.state.value == "live"

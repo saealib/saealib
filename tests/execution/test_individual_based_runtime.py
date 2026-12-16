@@ -556,7 +556,7 @@ def test_ratio_component_validates_selects_and_sanitizes() -> None:
     assert (planner.ratio, planner.sanitize_nonfinite) == (0.4, True)
     with _runtime(problem, _ib(problem), termination=max_gen(0)) as run:
         assert run.step() is StepStatus.ADVANCED
-        candidates = run.observation.archive.extract(np.arange(5))
+        candidates = run.optimization.observation.archive.extract(np.arange(5))
     scores = AcquisitionResult(scores=np.array([1.0, np.nan, 3.0, 2.0, 0.5]))
     assert planner.plan(candidates, scores).requests[0].candidate_ids.tolist() == [
         _ids(candidates)[2],
@@ -584,10 +584,10 @@ def test_builtin_ga_rbf_mixed_run_completes_with_counts_and_hooks() -> None:
             assert run.step() is StepStatus.ADVANCED
             counters.append(
                 (
-                    run.observation.gen,
-                    run.decision_count,
+                    run.optimization.observation.gen,
+                    run.optimization.decision_count,
                     run.ledger.charged,
-                    len(run.observation.archive),
+                    len(run.optimization.observation.archive),
                 )
             )
         assert counters == [
@@ -596,10 +596,16 @@ def test_builtin_ga_rbf_mixed_run_completes_with_counts_and_hooks() -> None:
             (2, 2, 12, 12),
             (3, 3, 14, 14),
         ]
-        assert run.step() is StepStatus.FINISHED and run.finish_reason == "termination"
-        for collection in (run.observation.archive, run.observation.pareto_archive):
+        assert (
+            run.step() is StepStatus.FINISHED
+            and run.optimization.finish_reason == "termination"
+        )
+        for collection in (
+            run.optimization.observation.archive,
+            run.optimization.observation.pareto_archive,
+        ):
             assert all(source == _TRUE for source in _sources(collection))
-        pop = run.observation.population
+        pop = run.optimization.observation.population
         assert set(_sources(pop)) <= {_TRUE, _SURROGATE}
         for row, source in enumerate(_sources(pop)):
             if source == _TRUE:
@@ -618,7 +624,9 @@ def test_local_and_constrained_composite_managers_complete() -> None:
         problem, _ib(problem, manager=manager), termination=max_gen(2)
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED and run.ledger.charged == 12
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
     constrained = _problem(constrained=True)
     composite = CompositeSurrogateManager(
         {
@@ -646,7 +654,7 @@ def test_local_and_constrained_composite_managers_complete() -> None:
         termination=max_gen(2),
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         for collection in (obs.archive, obs.pareto_archive):
             assert all(source == _TRUE for source in _sources(collection))
             for row in range(len(collection)):
@@ -673,7 +681,7 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
         termination=max_gen(1),
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        pop = run.observation.population
+        pop = run.optimization.observation.population
         assert len(pop) == 5 and set(_sources(pop)) == {_TRUE, _SURROGATE}
         true_ids = [
             cid for cid, source in zip(_ids(pop), _sources(pop)) if source == _TRUE
@@ -691,14 +699,17 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
         termination=max_gen(1),
     ) as skip:
         assert skip.step() is StepStatus.ADVANCED
-        initial_population = _ids(skip.observation.population)
-        initial_archive = _ids(skip.observation.archive)
+        initial_population = _ids(skip.optimization.observation.population)
+        initial_archive = _ids(skip.optimization.observation.archive)
         assert skip.step() is StepStatus.ADVANCED
-        assert _ids(skip.observation.population) == initial_population
-        assert len(skip.observation.archive) > len(initial_archive)
-        assert set(initial_archive) < set(_ids(skip.observation.archive))
-        assert all(source == _TRUE for source in _sources(skip.observation.archive))
-        assert manager.ends == [(1, len(skip.observation.archive))]
+        assert _ids(skip.optimization.observation.population) == initial_population
+        assert len(skip.optimization.observation.archive) > len(initial_archive)
+        assert set(initial_archive) < set(_ids(skip.optimization.observation.archive))
+        assert all(
+            source == _TRUE
+            for source in _sources(skip.optimization.observation.archive)
+        )
+        assert manager.ends == [(1, len(skip.optimization.observation.archive))]
 
 
 def test_permutation_run_and_default_encoder_diagnostics() -> None:
@@ -716,9 +727,11 @@ def test_permutation_run_and_default_encoder_diagnostics() -> None:
     ) as run:
         assert (
             _drive(run)[-1] is StepStatus.FINISHED
-            and len(run.observation.archive) == 10
+            and len(run.optimization.observation.archive) == 10
         )
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
     for problem, severity in (
         (_problem(), Severity.INFO),
         (_sequence_problem(), Severity.WARNING),
@@ -906,7 +919,7 @@ def test_driven_pso_matches_public_run_with_fixed_inputs(monkeypatch) -> None:
             Position.parse("strategy.algorithm")
         ).bit_generator.state = captured[0]
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.fe, obs.decision_count) == (
             public_state.gen,
             public_state.fe,
@@ -968,7 +981,7 @@ def test_driven_ga_matches_public_run_up_to_tell(monkeypatch, mixed: bool) -> No
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert [r.candidate_ids.tolist() for r in evaluator_public.submitted] == [
             r.candidate_ids.tolist() for r in evaluator_driven.submitted[1:]
         ]
@@ -1033,7 +1046,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
                     assert evaluator.delivered == [1, 2, 4, 3]
                 else:
                     assert _drive(run)[-1] is StepStatus.FINISHED
-                observations.append(run.observation)
+                observations.append(run.optimization.observation)
         for other in observations[1:]:
             for name in ("population", "archive"):
                 _same(
@@ -1068,7 +1081,7 @@ def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
             seed=29,
         ) as run:
             assert _drive(run)[-1] is StepStatus.FINISHED
-            obs = run.observation
+            obs = run.optimization.observation
             assert len(obs.archive) == (9 if mode == "partial" else 8)
             assert len(feedback.calls) == 1
             ids, evaluated = feedback.calls[0]
@@ -1096,8 +1109,10 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert _IMPUTED in feedback.sources[0]
-        assert np.isfinite(run.observation.archive.get_array("f")).all()
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert np.isfinite(run.optimization.observation.archive.get_array("f")).all()
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
     with _runtime(
         problem,
         _ib(
@@ -1110,9 +1125,9 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         seed=31,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        worst = float(np.max(run.observation.population.get_array("f")))
+        worst = float(np.max(run.optimization.observation.population.get_array("f")))
         assert run.step() is StepStatus.ADVANCED
-        pop = run.observation.population
+        pop = run.optimization.observation.population
         imputed = [
             row for row, source in enumerate(_sources(pop)) if source == _IMPUTED
         ]
@@ -1135,7 +1150,9 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert _SURROGATE in feedback.sources[0]
         assert np.isnan(feedback.values[0][feedback.sources[0].index(_SURROGATE)])
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
 
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
@@ -1155,10 +1172,15 @@ def test_default_ratio_planner_caps_true_evaluations_to_remaining_budget(
         hard_max_fe=9,
     ) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.ADVANCED
-        assert run.ledger.charged == 9 and len(run.observation.archive) == 9
+        assert (
+            run.ledger.charged == 9 and len(run.optimization.observation.archive) == 9
+        )
         assert len(evaluator.submitted[1].candidate_ids) == 1
         assert len(feedback.calls[0][0]) == 5
-        assert run.step() is StepStatus.FINISHED and run.finish_reason == "hard_max_fe"
+        assert (
+            run.step() is StepStatus.FINISHED
+            and run.optimization.finish_reason == "hard_max_fe"
+        )
 
 
 @pytest.mark.parametrize(
@@ -1220,7 +1242,11 @@ def test_explicit_planner_refusals_before_issuing(build, message) -> None:
         submitted = len(evaluator.submitted)
         with pytest.raises(ValidationError, match=message):
             run.step()
-        assert (run.ledger.charged, run.observation.step, run.decision_count) == (
+        assert (
+            run.ledger.charged,
+            run.optimization.observation.step,
+            run.optimization.decision_count,
+        ) == (
             8,
             0,
             0,
@@ -1243,10 +1269,12 @@ def test_a_plan_naming_a_candidate_outside_the_proposal_is_refused() -> None:
         seed=43,
     ) as outside:
         assert outside.step() is StepStatus.ADVANCED
-        submitted = len(outside.plans)
+        submitted = len(outside.optimization.plans)
         with pytest.raises(ValidationError, match="999"):
             outside.step()
-        assert outside.ledger.charged == 8 and len(outside.plans) == submitted
+        assert (
+            outside.ledger.charged == 8 and len(outside.optimization.plans) == submitted
+        )
 
 
 def test_feedback_outside_proposal_and_non_final_delivery() -> None:
@@ -1260,7 +1288,7 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
         assert run.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match="did not evaluate"):
             run.step()
-        assert run.decision_count == 0
+        assert run.optimization.decision_count == 0
     algorithm, manager = _ga(problem, cls=_RecordingGA), _manager(recording=True)
     strategy = _ib(problem, algorithm=algorithm, manager=manager)
     results = ProposalResults(
@@ -1294,7 +1322,11 @@ def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
         seed=53,
     ) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.FINISHED
-        assert (run.finish_reason, run.gen, run.decision_count) == (
+        assert (
+            run.optimization.finish_reason,
+            run.optimization.gen,
+            run.optimization.decision_count,
+        ) == (
             "empty_proposal",
             0,
             0,
@@ -1308,7 +1340,11 @@ def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
         seed=53,
     ) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.FINISHED
-        assert (run.finish_reason, run.gen, run.decision_count) == (
+        assert (
+            run.optimization.finish_reason,
+            run.optimization.gen,
+            run.optimization.decision_count,
+        ) == (
             "empty_proposal",
             0,
             0,
@@ -1328,10 +1364,10 @@ def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.ADVANCED
         assert (
-            run.gen,
-            run.decision_count,
+            run.optimization.gen,
+            run.optimization.decision_count,
             run.ledger.charged,
-            len(run.observation.archive),
+            len(run.optimization.observation.archive),
         ) == (1, 0, 8, 8)
         assert manager.ends == [(1, 8)]
 
@@ -1369,7 +1405,7 @@ def test_retry_after_each_stage_failure_restores_state_and_charges_once() -> Non
             charged, submitted, population = (
                 run.ledger.charged,
                 len(evaluator.submitted),
-                _ids(run.observation.population),
+                _ids(run.optimization.observation.population),
             )
             with pytest.raises(
                 RuntimeError,
@@ -1384,7 +1420,7 @@ def test_retry_after_each_stage_failure_restores_state_and_charges_once() -> Non
                 after_charge,
                 after_submitted,
             )
-            assert _ids(run.observation.population) == population
+            assert _ids(run.optimization.observation.population) == population
             assert surrogate.post_fit_count == 0 and surrogate.n_features_in_ is None
             assert run.step() is StepStatus.ADVANCED
             assert (
@@ -1464,7 +1500,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         )
         assert (
             run.step() is StepStatus.ADVANCED
-            and run.root.strategy is replacement_strategy
+            and run.optimization.root.strategy is replacement_strategy
         )
     for ratio in (-0.25, 1.5, np.nan, np.inf, True, np.bool_(True), "0.4", None):
         with pytest.raises(ValidationError):
@@ -1515,7 +1551,7 @@ def test_pso_parameter_and_runtime_acquisition_replacement() -> None:
                     )
                 )
             assert run.step() is StepStatus.ADVANCED
-            observations.append(run.observation)
+            observations.append(run.optimization.observation)
     for name in ("population", "archive"):
         _same(
             getattr(observations[0], name),
@@ -1590,8 +1626,10 @@ def test_acquisition_prepare_receives_progress_with_beta_schedule() -> None:
     )
     with _runtime(problem, strategy, termination=max_gen(1), seed=89) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        assert len(run.observation.archive) == 10
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert len(run.optimization.observation.archive) == 10
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
 
 
 def test_propose_and_apply_results_require_a_comparator_and_full_swarm() -> None:
@@ -1619,7 +1657,7 @@ def test_propose_and_apply_results_require_a_comparator_and_full_swarm() -> None
         assert run.step() is StepStatus.ADVANCED
         with pytest.raises(ValidationError, match="one candidate per row"):
             run.step()
-        assert run.ledger.charged == 8 and run.decision_count == 0
+        assert run.ledger.charged == 8 and run.optimization.decision_count == 0
 
 
 def test_waiting_step_applies_queued_changes_after_the_open_plan() -> None:
@@ -1671,11 +1709,11 @@ def test_empty_feedback_still_calls_on_generation_end() -> None:
         seed=103,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        population = _ids(run.observation.population)
+        population = _ids(run.optimization.observation.population)
         assert run.step() is StepStatus.ADVANCED
         assert algorithm.tells == []
-        assert _ids(run.observation.population) == population
-        assert len(run.observation.archive) == 10
+        assert _ids(run.optimization.observation.population) == population
+        assert len(run.optimization.observation.archive) == 10
         assert manager.ends == [(1, 10)]
 
 

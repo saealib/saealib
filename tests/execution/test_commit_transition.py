@@ -77,15 +77,15 @@ def _settled(runtime: _Runtime) -> StepStatus:
 
 def test_a_transition_runs_once_after_the_values_and_sees_the_new_tree() -> None:
     runtime = _make(first=Box(first=Tuned()))
-    box = runtime.root.strategy.first
-    published = runtime.observation
+    box = runtime.optimization.root.strategy.first
+    published = runtime.optimization.observation
     transition = Recorder()
     replacement = Leaf("new")
     scale = box.first
     original = box.second
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        published = runtime.observation
+        published = runtime.optimization.observation
         runtime.request(
             ReplaceComponent("strategy.first.second", replacement, transition)
         )
@@ -99,7 +99,7 @@ def test_a_transition_runs_once_after_the_values_and_sees_the_new_tree() -> None
         assert context.outgoing is original
         assert box.second is replacement
         assert scale.scale == 4.0
-        assert context.problem is runtime.problem
+        assert context.problem is runtime.optimization.problem
     finally:
         runtime.close()
 
@@ -117,9 +117,9 @@ def test_a_transition_stages_a_column_into_the_three_collections() -> None:
         )
         assert _settled(runtime) is StepStatus.ADVANCED
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert "transition_score" in collection.schema
             assert np.all(np.asarray(collection.get_array("transition_score")) == 0.0)
@@ -139,7 +139,7 @@ def test_a_transition_on_a_controller_command_runs() -> None:
             ]
 
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     runtime.add_controller(Controller())
     try:
         runtime.step()
@@ -163,14 +163,14 @@ def test_a_same_key_later_record_without_a_transition_replaces_the_earlier_one()
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("second")))
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts == []
-        assert runtime.root.strategy.first.second.name == "second"
+        assert runtime.optimization.root.strategy.first.second.name == "second"
     finally:
         runtime.close()
 
 
 def test_a_record_skipped_as_a_no_op_does_not_run_its_transition() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     transition = Recorder()
     try:
         runtime.step()
@@ -293,13 +293,13 @@ def test_a_yielded_value_that_is_not_an_evaluation_request_is_rejected() -> None
     version = runtime.configuration_version
     try:
         runtime.step()
-        published = runtime.published
+        published = runtime.optimization.published
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("new"), Bad()))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
         assert runtime.configuration_version == version
-        assert runtime.published is published
+        assert runtime.optimization.published is published
     finally:
         runtime.close()
 
@@ -313,14 +313,14 @@ def test_a_transition_that_raises_before_any_request_stops_the_run() -> None:
     version = runtime.configuration_version
     try:
         runtime.step()
-        published = runtime.published
+        published = runtime.optimization.published
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("new"), Boom()))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         error = raised.value
         assert error.recoverable is False
         assert isinstance(error.__cause__, RuntimeError)
-        assert runtime.published is published
+        assert runtime.optimization.published is published
         assert runtime.configuration_version == version
         with pytest.raises(ReplacementRejectedError) as again:
             runtime.step()
@@ -366,7 +366,7 @@ def test_outgoing_is_missing_for_a_child_an_earlier_record_opened() -> None:
 
 def test_outgoing_is_missing_for_a_grown_tuple_element() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     transition = Recorder()
     try:
         runtime.step()
@@ -385,7 +385,7 @@ def test_outgoing_is_missing_for_a_grown_tuple_element() -> None:
 
 def test_outgoing_is_missing_for_a_new_dict_key() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     transition = Recorder()
     try:
         runtime.step()
@@ -434,7 +434,7 @@ def test_outgoing_is_captured_before_a_parent_replacement() -> None:
         changes = {str(change.position): change for change in seen[-1].changes}
         child_change = changes["strategy.first.first"]
         assert child_change.previous is incoming_child
-        assert runtime.root.strategy.first.first.name == "D"
+        assert runtime.optimization.root.strategy.first.first.name == "D"
     finally:
         runtime.close()
 
@@ -528,7 +528,7 @@ def test_a_staged_drop_of_a_declared_column_is_rejected_at_the_record() -> None:
     version = runtime.configuration_version
     try:
         runtime.step()
-        assert "score" in runtime.published.population.schema
+        assert "score" in runtime.optimization.published.population.schema
         runtime.request(
             ReplaceComponent("strategy.first.first", Leaf("new"), transition)
         )
@@ -539,7 +539,7 @@ def test_a_staged_drop_of_a_declared_column_is_rejected_at_the_record() -> None:
         assert error.diagnostics[0].code == "column_declaration_failed"
         assert error.diagnostics[0].path == Position.parse("strategy.first.first")
         assert runtime.configuration_version == version
-        assert "score" in runtime.published.population.schema
+        assert "score" in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -553,7 +553,7 @@ def test_a_staged_drop_of_the_last_declarer_column_removes_it() -> None:
             ReplaceComponent("strategy.first.second", Leaf("plain"), transition)
         )
         assert runtime.step() is StepStatus.ADVANCED
-        assert "score" not in runtime.published.population.schema
+        assert "score" not in runtime.optimization.published.population.schema
         assert "score" in transition.contexts[0].population.schema
     finally:
         runtime.close()
@@ -569,7 +569,7 @@ def test_a_staged_add_keeps_the_column_of_a_leaving_declarer() -> None:
             ReplaceComponent("strategy.first.second", Leaf("plain"), transition)
         )
         assert runtime.step() is StepStatus.ADVANCED
-        assert "score" in runtime.published.population.schema
+        assert "score" in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -584,7 +584,7 @@ def test_an_add_in_one_record_and_a_drop_in_another_share_the_operation_list() -
         runtime.request(ReplaceComponent("strategy.first.first", Leaf("a"), adding))
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("b"), dropping))
         assert runtime.step() is StepStatus.ADVANCED
-        assert "extra" not in runtime.published.population.schema
+        assert "extra" not in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -609,7 +609,7 @@ def test_an_incompatible_double_add_is_rejected_at_the_second_record() -> None:
         assert raised.value.diagnostics[0].path == Position.parse(
             "strategy.first.second"
         )
-        assert "extra" not in runtime.published.population.schema
+        assert "extra" not in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -641,7 +641,7 @@ def test_a_staged_drop_of_a_reserved_column_is_rejected() -> None:
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
-        assert "f" in runtime.published.population.schema
+        assert "f" in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -661,7 +661,7 @@ def test_a_staged_change_that_leaves_the_schema_swaps_nothing() -> None:
         runtime = _make(first=Box())
         try:
             runtime.step()
-            base = runtime.published.population
+            base = runtime.optimization.published.population
             runtime.request(
                 ReplaceComponent(
                     "strategy.first.second",
@@ -670,8 +670,10 @@ def test_a_staged_change_that_leaves_the_schema_swaps_nothing() -> None:
                 )
             )
             runtime._commit_point()
-            assert runtime.published.population is base
-            assert list(runtime.published.population.schema) == list(base.schema)
+            assert runtime.optimization.published.population is base
+            assert list(runtime.optimization.published.population.schema) == list(
+                base.schema
+            )
         finally:
             runtime.close()
 
@@ -698,7 +700,7 @@ def test_a_dropped_and_re_added_column_publishes_its_spec_and_default(
     runtime = _make(first=Box())
     try:
         runtime.step()
-        base = getattr(runtime.published, slot)
+        base = getattr(runtime.optimization.published, slot)
         base.add_columns([PopulationAttribute("retained", np.float64, (), 0.0)])
         base.update_array("retained", np.full(len(base), 7.0))
         spec = PopulationAttribute("retained", dtype, (), 0)
@@ -708,7 +710,7 @@ def test_a_dropped_and_re_added_column_publishes_its_spec_and_default(
             )
         )
         runtime._commit_point()
-        after = getattr(runtime.published, slot)
+        after = getattr(runtime.optimization.published, slot)
         assert after is not base
         assert np.dtype(after.schema["retained"].dtype) == np.dtype(dtype)
         assert np.all(np.asarray(after.get_array("retained")[: len(after)]) == 0)

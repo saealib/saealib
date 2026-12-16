@@ -144,7 +144,7 @@ class _CandidateOffsetEvaluator(ScriptedEvaluator):
 def _candidate_batch(problem):
     with _runtime(problem, _ps(problem), termination=max_gen(0)) as run:
         assert run.step() is StepStatus.ADVANCED
-        return run.observation.archive.extract(np.arange(5))
+        return run.optimization.observation.archive.extract(np.arange(5))
 
 
 # --------------------------------------------------------------- components
@@ -340,8 +340,8 @@ def test_direct_runs_each_planner_to_termination() -> None:
             seed=15,
         ) as run:
             assert _drive(run)[-1] is StepStatus.FINISHED
-            obs = run.observation
-            assert run.finish_reason == "termination"
+            obs = run.optimization.observation
+            assert run.optimization.finish_reason == "termination"
             assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, expected_fe)
             assert run.ledger.charged == expected_fe
             assert all(source == _TRUE for source in _sources(obs.archive))
@@ -374,7 +374,7 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 18)
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [
             8,
@@ -389,7 +389,11 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
         run.request(SetParameter(run.tree.position_of(planner), "replicates", 3))
         assert run.step() is StepStatus.ADVANCED
         assert (strategy.gen_ctrl, planner.replicates) == (1, 3)
-        assert (run.observation.gen, run.decision_count, run.observation.fe) == (
+        assert (
+            run.optimization.observation.gen,
+            run.optimization.decision_count,
+            run.optimization.observation.fe,
+        ) == (
             5,
             2,
             33,
@@ -403,7 +407,9 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
             5,
         ]
         assert _drive(run)[-1] is StepStatus.FINISHED
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
 
 
 def test_generation_based_promotion_completes_inside_step() -> None:
@@ -419,8 +425,8 @@ def test_generation_based_promotion_completes_inside_step() -> None:
         seed=15,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
-        assert run.finish_reason == "termination"
+        obs = run.optimization.observation
+        assert run.optimization.finish_reason == "termination"
         assert (obs.gen, obs.decision_count, obs.fe) == (3, 1, 14)
         step_requests = evaluator.submitted[1:]
         assert [len(request.candidate_ids) for request in step_requests] == [5, 1]
@@ -459,9 +465,9 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
         max_pending=2,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
-        assert run.finish_reason == "termination"
-        assert (obs.gen, run.decision_count, obs.fe) == (3, 3, expected_fe)
+        obs = run.optimization.observation
+        assert run.optimization.finish_reason == "termination"
+        assert (obs.gen, run.optimization.decision_count, obs.fe) == (3, 3, expected_fe)
         assert run.ledger.charged == expected_fe
         assert len(evaluator.submitted) == 2 + 3 * requests_per_step
         assert len(obs.archive) == 11
@@ -515,8 +521,8 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(
         seed=17,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
-        assert run.finish_reason == "termination"
+        obs = run.optimization.observation
+        assert run.optimization.finish_reason == "termination"
         assert (obs.gen, obs.decision_count, obs.fe) == (2, 2, expected_fe)
         assert run.ledger.charged == expected_fe
         assert len(obs.archive) == 18
@@ -605,7 +611,7 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.observation
+        obs = run.optimization.observation
         assert (obs.gen, obs.decision_count, obs.fe) == (1, 1, 18)
         assert run.ledger.charged == 18
         assert len(evaluator.submitted) == 3
@@ -665,8 +671,8 @@ def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
         assert len(evaluator.submitted) == 1
         assert run.step() is StepStatus.ADVANCED
         assert len(evaluator.submitted) == 3
-        obs = run.observation
-        assert (obs.gen, run.decision_count, obs.fe) == (1, 1, 14)
+        obs = run.optimization.observation
+        assert (obs.gen, run.optimization.decision_count, obs.fe) == (1, 1, 14)
         assert run.ledger.charged == 14
         low, high = evaluator.submitted[1:]
         assert low.metadata["fidelity"] == 0
@@ -727,7 +733,7 @@ def test_promotion_fraction_selects_ceil_rows_for_min_and_max(maximize: bool) ->
             kind="stable",
         )[:2]
         assert high.candidate_ids.tolist() == [low_ids[index] for index in order]
-        archive_values = _f_by_id(run.observation.archive)
+        archive_values = _f_by_id(run.optimization.observation.archive)
         promoted = set(high.candidate_ids.tolist())
         for candidate_id, low_value in low_by_id.items():
             expected = low_value + (10.0 if candidate_id in promoted else 0.0)
@@ -741,8 +747,8 @@ def test_promotion_high_failure_keeps_low_values() -> None:
     with _direct_promotion_runtime(problem, evaluator) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        obs = run.observation
-        assert (obs.gen, run.decision_count, obs.fe) == (1, 1, 11)
+        obs = run.optimization.observation
+        assert (obs.gen, run.optimization.decision_count, obs.fe) == (1, 1, 11)
         assert len(evaluator.submitted) == 2
         low_values = _update_f_by_id(evaluator, int(evaluator.submitted[1].request_id))
         archive_values = _f_by_id(obs.archive)
@@ -758,8 +764,8 @@ def test_promotion_budget_refusal_keeps_low_values() -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        obs = run.observation
-        assert (obs.gen, run.decision_count, obs.fe) == (1, 1, 10)
+        obs = run.optimization.observation
+        assert (obs.gen, run.optimization.decision_count, obs.fe) == (1, 1, 10)
         assert run.ledger.charged == 10
         assert len(evaluator.submitted) == 2
         low_values = _update_f_by_id(evaluator, int(evaluator.submitted[1].request_id))
@@ -767,7 +773,7 @@ def test_promotion_budget_refusal_keeps_low_values() -> None:
         for candidate_id, low_value in low_values.items():
             assert archive_values[candidate_id] == pytest.approx(low_value, rel=1e-12)
         assert run.step() is StepStatus.FINISHED
-        assert run.finish_reason == "hard_max_fe"
+        assert run.optimization.finish_reason == "hard_max_fe"
 
 
 def test_promotion_low_failure_leaves_no_true_rows() -> None:
@@ -775,16 +781,16 @@ def test_promotion_low_failure_leaves_no_true_rows() -> None:
     evaluator = _FidelityOffsetEvaluator()
     with _direct_promotion_runtime(problem, evaluator) as run:
         assert run.step() is StepStatus.ADVANCED
-        initial_ids = _ids(run.observation.archive)
+        initial_ids = _ids(run.optimization.observation.archive)
         evaluator.script[2] = [("fail", 0)]
         assert run.step() is StepStatus.ADVANCED
-        assert _ids(run.observation.archive) == initial_ids
+        assert _ids(run.optimization.observation.archive) == initial_ids
         assert (
-            _ids(run.observation.population)
-            == initial_ids[: len(run.observation.population)]
+            _ids(run.optimization.observation.population)
+            == initial_ids[: len(run.optimization.observation.population)]
         )
         assert len(evaluator.submitted) == 2
-        assert run.decision_count == 1
+        assert run.optimization.decision_count == 1
 
 
 @pytest.mark.parametrize(
@@ -856,8 +862,8 @@ def test_malformed_promotion_and_over_limit_plans_are_refused_with_no_charge(
             run.step()
         assert len(evaluator.submitted) == 1
         assert run.ledger.charged == 8
-        assert run.observation.step == 0
-        assert run.decision_count == 0
+        assert run.optimization.observation.step == 0
+        assert run.optimization.decision_count == 0
 
 
 def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing() -> (
@@ -888,8 +894,8 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
             run.step()
         assert len(evaluator.submitted) == 1
         assert run.ledger.charged == 8
-        assert run.observation.step == 0
-        assert run.decision_count == 0
+        assert run.optimization.observation.step == 0
+        assert run.optimization.decision_count == 0
 
 
 def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
@@ -920,16 +926,16 @@ def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
         before = (
             runtime.ledger.charged,
             len(evaluator.submitted),
-            runtime.observation.step,
-            runtime.decision_count,
+            runtime.optimization.observation.step,
+            runtime.optimization.decision_count,
         )
         with pytest.raises(ConfigurationError, match="fidelity_promotion"):
             _settle(runtime)
         assert (
             runtime.ledger.charged,
             len(evaluator.submitted),
-            runtime.observation.step,
-            runtime.decision_count,
+            runtime.optimization.observation.step,
+            runtime.optimization.decision_count,
         ) == before
 
 
@@ -974,10 +980,14 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert len(evaluator.submitted) == submitted
         held_submissions = [r.candidate_ids.tolist() for r in evaluator.submitted]
-        held_population = run.observation.population
-        held_archive = run.observation.archive
-        held_pareto = run.observation.pareto_archive
-        held_counts = (run.observation.gen, run.observation.fe, run.decision_count)
+        held_population = run.optimization.observation.population
+        held_archive = run.optimization.observation.archive
+        held_pareto = run.optimization.observation.pareto_archive
+        held_counts = (
+            run.optimization.observation.gen,
+            run.optimization.observation.fe,
+            run.optimization.decision_count,
+        )
 
     sync_evaluator = _RequestOffsetEvaluator()
     sync_strategy = DirectStrategy(2)._for_driver(
@@ -995,17 +1005,17 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert held_counts == (
-            run.observation.gen,
-            run.observation.fe,
-            run.decision_count,
+            run.optimization.observation.gen,
+            run.optimization.observation.fe,
+            run.optimization.decision_count,
         )
         assert held_submissions == [
             request.candidate_ids.tolist() for request in sync_evaluator.submitted
         ]
         columns = ("x", "f", "g", "cv", "objective_source", "id")
-        _same(held_population, run.observation.population, columns)
-        _same(held_archive, run.observation.archive, columns)
-        _same(held_pareto, run.observation.pareto_archive, columns)
+        _same(held_population, run.optimization.observation.population, columns)
+        _same(held_archive, run.optimization.observation.archive, columns)
+        _same(held_pareto, run.optimization.observation.pareto_archive, columns)
 
 
 @pytest.mark.parametrize(
@@ -1029,7 +1039,7 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         submitted = len(evaluator.submitted)
-        initial_ids = _ids(run.observation.archive)
+        initial_ids = _ids(run.optimization.observation.archive)
         evaluator.hold_new = True
         assert run.step() is StepStatus.WAITING
         held_ids = list(evaluator.held)
@@ -1048,15 +1058,15 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
         ]
         assert update_ids == held_ids
         assert len(evaluator.submitted) == submitted + 2
-        assert run.decision_count == 1
-        assert run.observation.fe == 12
+        assert run.optimization.decision_count == 1
+        assert run.optimization.observation.fe == 12
         if fail_last:
-            assert _ids(run.observation.archive) == initial_ids
+            assert _ids(run.optimization.observation.archive) == initial_ids
         else:
-            assert len(run.observation.archive) > len(initial_ids)
+            assert len(run.optimization.observation.archive) > len(initial_ids)
             success_id = next(value for value in held_ids if value != fail_id)
             success_values = _update_f_by_id(evaluator, success_id)
-            archive_values = _f_by_id(run.observation.archive)
+            archive_values = _f_by_id(run.optimization.observation.archive)
             for candidate_id, value in success_values.items():
                 assert archive_values[candidate_id] == pytest.approx(value, rel=1e-12)
 
@@ -1079,18 +1089,20 @@ def test_tell_failure_retry_does_not_charge_twice() -> None:
         seed=59,
     ) as run:
         assert run.step() is StepStatus.ADVANCED
-        population = _ids(run.observation.population)
-        archive_len = len(run.observation.archive)
+        population = _ids(run.optimization.observation.population)
+        archive_len = len(run.optimization.observation.archive)
         with pytest.raises(RuntimeError, match="the feedback was refused"):
             run.step()
         assert (run.ledger.charged, len(evaluator.submitted)) == (18, 3)
-        assert _ids(run.observation.population) == population
-        assert len(run.observation.archive) == archive_len
+        assert _ids(run.optimization.observation.population) == population
+        assert len(run.optimization.observation.archive) == archive_len
         assert run.step() is StepStatus.ADVANCED
         assert (run.ledger.charged, len(evaluator.submitted)) == (18, 3)
-        assert len(run.observation.archive) == archive_len + 5
+        assert len(run.optimization.observation.archive) == archive_len + 5
         assert len(algorithm.tells) == 2
-        assert all(source == _TRUE for source in _sources(run.observation.archive))
+        assert all(
+            source == _TRUE for source in _sources(run.optimization.observation.archive)
+        )
 
 
 def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic() -> (
@@ -1116,7 +1128,10 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         )
         assert run.step() is StepStatus.ADVANCED
         assert planner.replicates == 3 and type(planner.replicates) is int
-        assert (run.observation.fe, run.decision_count) == (14, 1)
+        assert (run.optimization.observation.fe, run.optimization.decision_count) == (
+            14,
+            1,
+        )
         assert len(evaluator.submitted) == 4
         assert all(
             len(request.candidate_ids) == 2 for request in evaluator.submitted[1:]
@@ -1172,7 +1187,7 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         )
         assert run.step() is StepStatus.ADVANCED
         assert planner.replicates == 4 and type(planner.replicates) is int
-        assert run.observation.fe == 16
+        assert run.optimization.observation.fe == 16
         assert len(evaluator.submitted) == 5
 
 
@@ -1207,11 +1222,11 @@ def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
         status = run.step()
         assert status is StepStatus.ADVANCED
         assert planner.replicates == 2
-        assert run.observation.fe == 12
+        assert run.optimization.observation.fe == 12
         assert len(evaluator.submitted) == 10
         assert run.step() is StepStatus.ADVANCED
         assert planner.replicates == 3
-        assert run.observation.fe == 18
+        assert run.optimization.observation.fe == 18
         assert len(evaluator.submitted) == 13
 
 
@@ -1232,7 +1247,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
-        assert (run.observation.gen, run.ledger.charged) == (1, 18)
+        assert (run.optimization.observation.gen, run.ledger.charged) == (1, 18)
         replacement_planner = FidelityEvaluation(2)._for_driver()
         run.request(
             ReplaceComponent(
@@ -1242,7 +1257,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         )
         assert run.step() is StepStatus.ADVANCED
         assert strategy.evaluation_planner is replacement_planner
-        assert (run.observation.gen, run.ledger.charged) == (2, 23)
+        assert (run.optimization.observation.gen, run.ledger.charged) == (2, 23)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 2
         replacement_ps = _ps(
             problem,
@@ -1253,8 +1268,8 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         )
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ps))
         assert run.step() is StepStatus.ADVANCED
-        assert run.root.strategy is replacement_ps
-        assert (run.observation.gen, run.ledger.charged) == (3, 29)
+        assert run.optimization.root.strategy is replacement_ps
+        assert (run.optimization.observation.gen, run.ledger.charged) == (3, 29)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 1
         assert "promotion_of" in evaluator.submitted[-1].metadata
     for planner in (
@@ -1323,7 +1338,7 @@ def test_public_and_driven_repeated_and_fidelity_match_on_fixed_inputs(
         for _ in range(3):
             public = next(iterator)
             assert run.step() is StepStatus.ADVANCED
-            driven = run.observation
+            driven = run.optimization.observation
             assert (
                 public.step,
                 public.gen,
@@ -1338,7 +1353,7 @@ def test_public_and_driven_repeated_and_fidelity_match_on_fixed_inputs(
             for name in ("population", "archive", "pareto_archive"):
                 _same(getattr(public, name), getattr(driven, name), columns)
         assert run.step() is StepStatus.FINISHED
-        assert run.finish_reason == "termination"
+        assert run.optimization.finish_reason == "termination"
         assert [r.candidate_ids.tolist() for r in public_evaluator.submitted] == [
             r.candidate_ids.tolist() for r in driven_evaluator.submitted[1:]
         ]
@@ -1377,7 +1392,7 @@ def test_public_and_driven_promotion_match_each_generation_and_run_end_differs(
         for _ in range(2):
             public = next(iterator)
             assert run.step() is StepStatus.ADVANCED
-            driven = run.observation
+            driven = run.optimization.observation
             driven_states.append(driven)
             assert (
                 public.step,
@@ -1396,9 +1411,9 @@ def test_public_and_driven_promotion_match_each_generation_and_run_end_differs(
             next(iterator)
         public_final = stopped.value.value
         assert run.step() is StepStatus.ADVANCED
-        driven_states.append(run.observation)
+        driven_states.append(run.optimization.observation)
         assert run.step() is StepStatus.FINISHED
-        assert run.finish_reason == "termination"
+        assert run.optimization.finish_reason == "termination"
         assert [r.candidate_ids.tolist() for r in public_evaluator.submitted[:2]] == [
             r.candidate_ids.tolist() for r in driven_evaluator.submitted[1:3]
         ]

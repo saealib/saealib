@@ -375,20 +375,20 @@ def test_a_randominitializer_and_three_offspring_publish_two_generations() -> No
         counters = []
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
-            publication = runtime.observation
+            publication = runtime.optimization.observation
             counters.append(
                 (
                     publication.step,
-                    runtime.gen,
-                    runtime.decision_count,
+                    runtime.optimization.gen,
+                    runtime.optimization.decision_count,
                     runtime.ledger.charged,
-                    len(runtime.published.archive),
+                    len(runtime.optimization.published.archive),
                 )
             )
-            assert len(runtime.published.population) == 5
+            assert len(runtime.optimization.published.population) == 5
         assert counters == [(0, 0, 0, 8, 8), (1, 1, 1, 11, 11), (2, 2, 2, 14, 14)]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -417,7 +417,7 @@ def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
-            archive = runtime.published.archive
+            archive = runtime.optimization.published.archive
             ids = _ids(archive)
             assert len(set(ids)) == len(ids)
             archive_rows = {
@@ -433,8 +433,8 @@ def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
             ):
                 assert np.allclose(np.asarray(f)[0], _sphere(x)[0])
             for collection in (
-                runtime.published.population,
-                runtime.published.pareto_archive,
+                runtime.optimization.published.population,
+                runtime.optimization.published.pareto_archive,
             ):
                 for candidate_id, x, f in zip(
                     _ids(collection),
@@ -454,10 +454,10 @@ def test_the_population_keeps_the_best_evaluated_rows_of_each_generation() -> No
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
-            archive = runtime.published.archive
-            order = runtime.root.comparator.rank_population(archive)
+            archive = runtime.optimization.published.archive
+            order = runtime.optimization.root.comparator.rank_population(archive)
             expected = [_ids(archive)[int(row)] for row in order[:5]]
-            assert _ids(runtime.published.population) == expected
+            assert _ids(runtime.optimization.published.population) == expected
     finally:
         runtime.close()
 
@@ -484,8 +484,8 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
         assert runtime.step() is StepStatus.ADVANCED
         assert len(evaluator.submitted[-1].candidate_ids) == expected
         assert runtime.ledger.charged == 8 + expected
-        assert len(runtime.published.archive) == 8 + expected
-        assert len(runtime.published.population) == min(5, 8 + expected)
+        assert len(runtime.optimization.published.archive) == 8 + expected
+        assert len(runtime.optimization.published.population) == min(5, 8 + expected)
     finally:
         runtime.close()
 
@@ -501,9 +501,9 @@ def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> No
         assert len(evaluator.submitted[-1].candidate_ids) == 1
         assert runtime.ledger.charged == 9
         evaluated = int(evaluator.submitted[-1].candidate_ids[0])
-        assert evaluated in _ids(runtime.published.archive)
+        assert evaluated in _ids(runtime.optimization.published.archive)
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert len(evaluator.submitted) == 2
     finally:
         runtime.close()
@@ -520,13 +520,13 @@ def test_initial_evaluations_that_all_fail_finish_with_an_empty_proposal() -> No
     runtime = _Runtime(root, problem, evaluator, seed=5, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert len(runtime.published.population) == 0
-        assert len(runtime.published.archive) == 0
+        assert len(runtime.optimization.published.population) == 0
+        assert len(runtime.optimization.published.archive) == 0
         assert runtime.ledger.charged == 8
         evaluator.default_script = [("complete", 0)]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
-        assert (runtime.gen, runtime.decision_count) == (0, 0)
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (0, 0)
         assert _role_calls(runtime, "algorithm") == []
     finally:
         runtime.close()
@@ -545,11 +545,11 @@ def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 0
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.gen == 1
-        assert runtime.decision_count == 0
+        assert runtime.optimization.gen == 1
+        assert runtime.optimization.decision_count == 0
         assert runtime.ledger.charged == 0
         assert len(evaluator.submitted) == 0
-        assert len(runtime.published.archive) == 3
+        assert len(runtime.optimization.published.archive) == 3
         assert algorithm.tells == 0
     finally:
         runtime.close()
@@ -580,9 +580,9 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "empty_proposal"
         assert planner.calls == 0
-        assert (runtime.gen, runtime.decision_count) == (0, 0)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (0, 0)
         assert len(evaluator.submitted) == 0
     finally:
         runtime.close()
@@ -596,14 +596,14 @@ def test_the_driven_evaluate_all_plans_no_request_for_no_candidates() -> None:
         planner = EvaluateAll()._for_driver()
         assert (
             planner.plan(
-                runtime.published.population.empty_like(capacity=0), None
+                runtime.optimization.published.population.empty_like(capacity=0), None
             ).requests
             == ()
         )
-        plan = planner.plan(runtime.published.population, None)
+        plan = planner.plan(runtime.optimization.published.population, None)
         assert len(plan.requests) == 1
         assert plan.requests[0].candidate_ids.tolist() == _ids(
-            runtime.published.population
+            runtime.optimization.published.population
         )
     finally:
         runtime.close()
@@ -625,10 +625,10 @@ def test_a_plan_with_an_empty_request_is_refused_before_issuing() -> None:
             runtime.step()
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 8
-        assert runtime.observation.step == 0
-        assert runtime.decision_count == 0
-        assert runtime._next_plan_key == 1
-        assert not runtime._plans
+        assert runtime.optimization.observation.step == 0
+        assert runtime.optimization.decision_count == 0
+        assert runtime.optimization._next_plan_key == 1
+        assert not runtime.optimization._plans
     finally:
         runtime.close()
 
@@ -910,7 +910,7 @@ def test_a_fixed_input_direct_run_matches_the_public_direct_run(monkeypatch) -> 
         seen_requests = seen_calls = 0
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
-            if runtime.observation.step == 0:
+            if runtime.optimization.observation.step == 0:
                 requests = [{"ids": None, "x": driven_evaluator.requests[0]["x"]}]
             else:
                 requests = driven_evaluator.requests[seen_requests:]
@@ -919,13 +919,13 @@ def test_a_fixed_input_direct_run_matches_the_public_direct_run(monkeypatch) -> 
             seen_calls = len(driven_builder.calls)
             driven.append(
                 _step_record(
-                    runtime.observation.step,
-                    runtime.gen,
-                    runtime.decision_count,
+                    runtime.optimization.observation.step,
+                    runtime.optimization.gen,
+                    runtime.optimization.decision_count,
                     runtime.ledger.charged,
-                    runtime.published.population,
-                    runtime.published.archive,
-                    runtime.published.pareto_archive,
+                    runtime.optimization.published.population,
+                    runtime.optimization.published.archive,
+                    runtime.optimization.published.pareto_archive,
                     requests,
                     calls,
                 )
@@ -974,9 +974,9 @@ def test_each_path_keys_its_pareto_archive_as_its_own_collections_do(
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.published.pareto_archive.key_attr == "id"
-        archive = runtime.published.archive
-        pareto = runtime.published.pareto_archive
+        assert runtime.optimization.published.pareto_archive.key_attr == "id"
+        archive = runtime.optimization.published.archive
+        pareto = runtime.optimization.published.pareto_archive
         assert len(archive) == 8
         assert len(pareto) == 3
         offspring = [8, 9, 10]
@@ -995,12 +995,12 @@ def test_each_path_keys_its_pareto_archive_as_its_own_collections_do(
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert _ids(runtime.published.pareto_archive) == [0]
+        assert _ids(runtime.optimization.published.pareto_archive) == [0]
         assert runtime.step() is StepStatus.ADVANCED
-        pareto = runtime.published.pareto_archive
+        pareto = runtime.optimization.published.pareto_archive
         assert 0 not in _ids(pareto)
         assert set(_ids(pareto)) == {5, 6}
-        assert set(range(5)) <= set(_ids(runtime.published.archive))
+        assert set(range(5)) <= set(_ids(runtime.optimization.published.archive))
     finally:
         runtime.close()
 
@@ -1110,7 +1110,7 @@ def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        template = runtime.published.population
+        template = runtime.optimization.published.population
         candidates = template.empty_like(capacity=3)
         candidates.extend({"x": np.asarray([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])})
         candidates.update_array("f", np.asarray([[0.05], [0.25], [0.61]]))
@@ -1128,9 +1128,9 @@ def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
         strategy.apply_results(
             results,
             template,
-            runtime.published.archive,
+            runtime.optimization.published.archive,
             progress=Progress(step=1, fe=8, decision_count=0, gen=0),
-            comparator=runtime.root.comparator,
+            comparator=runtime.optimization.root.comparator,
         )
         call = builder.calls[0]
         assert call["ids"] == [12]
@@ -1161,7 +1161,7 @@ def test_an_explicit_builder_receives_the_successful_rows_of_the_delivery() -> N
         assert request["ids"] == [5, 6, 7]
         payload = np.asarray(request["x"])
         assert call["prediction"] is None
-        assert call["comparator"] is runtime.root.comparator
+        assert call["comparator"] is runtime.optimization.root.comparator
         true_values = np.asarray([_sphere(row) for row in payload])
         assert np.allclose(call["evaluation"].f, true_values)
         assert np.array_equal(
@@ -1197,7 +1197,7 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
     runtime = _driven_runtime(problem, evaluator, strategy, initializer=_initial_five())
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        before = _ids(runtime.published.population)
+        before = _ids(runtime.optimization.published.population)
         assert runtime.step() is StepStatus.ADVANCED
         rows = algorithm.rows[0]
         assert rows["feedback"] == [7, 5]
@@ -1213,15 +1213,15 @@ def test_a_reversed_subset_changes_the_selection_but_not_the_archived_values() -
             np.asarray(rows["g"]), np.zeros((2, problem.n_constraints))
         )
         assert np.array_equal(np.asarray(rows["cv"]), np.zeros(2))
-        assert _ids(runtime.published.population) == before
-        archive = runtime.published.archive
+        assert _ids(runtime.optimization.published.population) == before
+        archive = runtime.optimization.published.archive
         for candidate_id in (5, 6, 7):
             row = _ids(archive).index(candidate_id)
             true = _sphere(np.asarray(archive.get_array("x"))[row])[0]
             assert np.asarray(archive.get_array("f"))[row, 0] == pytest.approx(
                 true, rel=1e-12
             )
-        pareto = runtime.published.pareto_archive
+        pareto = runtime.optimization.published.pareto_archive
         assert _ids(pareto)
         for row in range(len(pareto)):
             true = _sphere(np.asarray(pareto.get_array("x"))[row])[0]
@@ -1261,8 +1261,8 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        parents = _ids(runtime.published.population)
-        assert _ids(runtime.published.pareto_archive) == [0]
+        parents = _ids(runtime.optimization.published.population)
+        assert _ids(runtime.optimization.published.pareto_archive) == [0]
         assert runtime.step() is StepStatus.ADVANCED
         request = evaluator.requests[-1]
         assert request["x"] == [[0.5, 0.0]]
@@ -1270,18 +1270,18 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
         assert child == 5
         assert builder.calls[0]["ids"] == [5]
         assert np.allclose(np.asarray(builder.calls[0]["evaluation"].f), [[0.25]])
-        assert _ids(runtime.published.population) == parents
+        assert _ids(runtime.optimization.published.population) == parents
         assert algorithm.tells == [[5]]
         for collection in (
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             row = _ids(collection).index(child)
             assert np.allclose(np.asarray(collection.get_array("x"))[row], [[0.5, 0.0]])
             assert np.asarray(collection.get_array("f"))[row, 0] == pytest.approx(
                 0.25, rel=1e-12
             )
-        assert _ids(runtime.published.pareto_archive) == [5]
+        assert _ids(runtime.optimization.published.pareto_archive) == [5]
     finally:
         runtime.close()
 
@@ -1350,7 +1350,7 @@ def test_a_builder_can_change_the_selection_constraints_while_archives_keep_true
         assert len(rows["ids"]) == 3
         assert np.allclose(np.asarray(rows["g"])[:, 0], true_g + 10.0)
         assert np.allclose(np.asarray(rows["cv"]), true_cv + 1.0)
-        archive = runtime.published.archive
+        archive = runtime.optimization.published.archive
         for row in range(len(archive)):
             stored = np.asarray(archive.get_array("x"))[row]
             assert np.allclose(
@@ -1390,9 +1390,9 @@ def test_a_feedback_id_the_delivery_did_not_evaluate_is_refused(choose) -> None:
         with pytest.raises(ValidationError):
             runtime.step()
         assert algorithm.rows == []
-        assert runtime.observation.step == 0
-        assert runtime.decision_count == 0
-        assert _ids(runtime.published.population) == [0, 1, 2, 3, 4]
+        assert runtime.optimization.observation.step == 0
+        assert runtime.optimization.decision_count == 0
+        assert _ids(runtime.optimization.published.population) == [0, 1, 2, 3, 4]
     finally:
         runtime.close()
 
@@ -1450,8 +1450,8 @@ def test_a_plan_the_direct_step_cannot_finish_is_refused_before_issuing(
             runtime.step()
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 8
-        assert runtime.observation.step == 0
-        assert runtime._next_plan_key == 1
+        assert runtime.optimization.observation.step == 0
+        assert runtime.optimization._next_plan_key == 1
     finally:
         runtime.close()
 
@@ -1471,9 +1471,9 @@ def test_a_plan_over_the_remaining_limit_is_refused_before_issuing() -> None:
             runtime.step()
         assert len(evaluator.submitted) == 1
         assert runtime.ledger.charged == 8
-        assert runtime.observation.step == 0
-        assert runtime.decision_count == 0
-        assert runtime._next_plan_key == 1
+        assert runtime.optimization.observation.step == 0
+        assert runtime.optimization.decision_count == 0
+        assert runtime.optimization._next_plan_key == 1
     finally:
         runtime.close()
 
@@ -1603,7 +1603,7 @@ def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
         with pytest.raises(
             ValidationError, match=r"no argument refers to \(comparator"
         ):
-            capture_configuration(build_tree(runtime.root)).to_spec()
+            capture_configuration(build_tree(runtime.optimization.root)).to_spec()
     finally:
         runtime.close()
 
@@ -1728,17 +1728,17 @@ def test_a_partial_delivery_waits_and_feeds_back_at_the_completion() -> None:
     runtime = _driven_runtime(problem, evaluator, strategy, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        parents = _rows(runtime.published.population, "id", "x")
+        parents = _rows(runtime.optimization.published.population, "id", "x")
         evaluator.hold = True
         assert runtime.step() is StepStatus.WAITING
         assert _role_calls(runtime, "feedback") == []
         assert algorithm.rows == []
-        assert runtime.observation.step == 0
-        assert _rows(runtime.published.population, "id", "x") == parents
+        assert runtime.optimization.observation.step == 0
+        assert _rows(runtime.optimization.published.population, "id", "x") == parents
         assert len(evaluator.submitted) == 2
         evaluator.released.add(int(evaluator.submitted[-1].request_id))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.observation.step == 1
+        assert runtime.optimization.observation.step == 1
         assert _role_calls(runtime, "feedback") == ["build"]
         assert len(algorithm.rows) == 1
         assert builder.calls[0]["ids"] == [8, 9, 10]
@@ -1760,8 +1760,8 @@ def test_a_split_plan_delivered_in_reverse_order_feeds_back_every_row() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.reverse = True
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.observation.step == 1
-        assert not runtime.refill
+        assert runtime.optimization.observation.step == 1
+        assert not runtime.optimization.refill
         assert _role_calls(runtime, "algorithm") == ["ask", "tell"]
         submitted = [
             (int(request.request_id), request.candidate_ids.tolist())
@@ -1793,12 +1793,12 @@ def test_a_completed_request_feeds_back_while_its_partner_fails() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.scripts = [[("complete", 0)], [("fail", 0)]]
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.observation.step == 1
+        assert runtime.optimization.observation.step == 1
         assert len(algorithm.rows) == 1
         assert algorithm.rows[0]["ids"] == [8, 9]
         assert algorithm.rows[0]["feedback"] == [8, 9]
-        assert len(runtime.published.archive) == 10
-        assert 10 not in _ids(runtime.published.archive)
+        assert len(runtime.optimization.published.archive) == 10
+        assert 10 not in _ids(runtime.optimization.published.archive)
         assert runtime.ledger.charged == 11
     finally:
         runtime.close()
@@ -1818,15 +1818,15 @@ def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
     runtime = _driven_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        parents = _rows(runtime.published.population, "id", "x")
+        parents = _rows(runtime.optimization.published.population, "id", "x")
         evaluator.scripts = [[("fail", 0)], [("fail", 0)]]
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.observation.step == 1
+        assert runtime.optimization.observation.step == 1
         assert algorithm.rows == []
         assert builder.calls[0]["ids"] == []
         assert builder.calls[0]["evaluation"] is None
-        assert _rows(runtime.published.population, "id", "x") == parents
-        assert len(runtime.published.archive) == 8
+        assert _rows(runtime.optimization.published.population, "id", "x") == parents
+        assert len(runtime.optimization.published.archive) == 8
     finally:
         runtime.close()
 
@@ -1840,11 +1840,13 @@ def test_an_explicit_empty_feedback_leaves_the_population_and_skips_selection() 
     runtime = _driven_runtime(problem, ScriptedEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        parents = _rows(runtime.published.population, "id", "x", "f")
+        parents = _rows(runtime.optimization.published.population, "id", "x", "f")
         assert runtime.step() is StepStatus.ADVANCED
         assert algorithm.calls["tell"] == 0
-        assert _rows(runtime.published.population, "id", "x", "f") == parents
-        assert len(runtime.published.archive) == 11
+        assert (
+            _rows(runtime.optimization.published.population, "id", "x", "f") == parents
+        )
+        assert len(runtime.optimization.published.archive) == 11
     finally:
         runtime.close()
 
@@ -1868,46 +1870,48 @@ def test_an_ask_failure_rolls_back_and_the_retry_matches_an_unfailed_run() -> No
     try:
         assert failing_runtime.step() is StepStatus.ADVANCED
         assert plain_runtime.step() is StepStatus.ADVANCED
-        parents = _published(failing_runtime.published.population)
-        archive = _published(failing_runtime.published.archive)
-        pareto = _published(failing_runtime.published.pareto_archive)
+        parents = _published(failing_runtime.optimization.published.population)
+        archive = _published(failing_runtime.optimization.published.archive)
+        pareto = _published(failing_runtime.optimization.published.pareto_archive)
         counters = (
-            failing_runtime.observation.step,
-            failing_runtime.gen,
-            failing_runtime.decision_count,
+            failing_runtime.optimization.observation.step,
+            failing_runtime.optimization.gen,
+            failing_runtime.optimization.decision_count,
             failing_runtime.ledger.charged,
         )
         failing.ask_failures.append(1)
         with pytest.raises(RuntimeError):
             failing_runtime.step()
-        assert _published(failing_runtime.published.population) == parents
-        assert _published(failing_runtime.published.archive) == archive
-        assert _published(failing_runtime.published.pareto_archive) == pareto
+        assert _published(failing_runtime.optimization.published.population) == parents
+        assert _published(failing_runtime.optimization.published.archive) == archive
         assert (
-            failing_runtime.observation.step,
-            failing_runtime.gen,
-            failing_runtime.decision_count,
+            _published(failing_runtime.optimization.published.pareto_archive) == pareto
+        )
+        assert (
+            failing_runtime.optimization.observation.step,
+            failing_runtime.optimization.gen,
+            failing_runtime.optimization.decision_count,
             failing_runtime.ledger.charged,
         ) == counters
         assert failing.calls["ask"] == 1
         assert failing_runtime.step() is StepStatus.ADVANCED
         assert plain_runtime.step() is StepStatus.ADVANCED
         for name in ("population", "archive", "pareto_archive"):
-            assert _published(getattr(failing_runtime.published, name)) == _published(
-                getattr(plain_runtime.published, name)
-            )
+            assert _published(
+                getattr(failing_runtime.optimization.published, name)
+            ) == _published(getattr(plain_runtime.optimization.published, name))
         assert (
-            failing_runtime.observation.step,
-            failing_runtime.gen,
-            failing_runtime.decision_count,
+            failing_runtime.optimization.observation.step,
+            failing_runtime.optimization.gen,
+            failing_runtime.optimization.decision_count,
             failing_runtime.ledger.charged,
         ) == (
-            plain_runtime.observation.step,
-            plain_runtime.gen,
-            plain_runtime.decision_count,
+            plain_runtime.optimization.observation.step,
+            plain_runtime.optimization.gen,
+            plain_runtime.optimization.decision_count,
             plain_runtime.ledger.charged,
         )
-        assert _published(failing_runtime.published.population) != parents
+        assert _published(failing_runtime.optimization.published.population) != parents
     finally:
         failing_runtime.close()
         plain_runtime.close()
@@ -1955,26 +1959,26 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert plain_runtime.step() is StepStatus.ADVANCED
-        parents = _published(runtime.published.population)
-        archive = _published(runtime.published.archive)
-        pareto = _published(runtime.published.pareto_archive)
+        parents = _published(runtime.optimization.published.population)
+        archive = _published(runtime.optimization.published.archive)
+        pareto = _published(runtime.optimization.published.pareto_archive)
         counters = (
-            runtime.observation.step,
-            runtime.gen,
-            runtime.decision_count,
+            runtime.optimization.observation.step,
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
         )
         algorithm.tell_failures.append(1)
         with pytest.raises(RuntimeError):
             runtime.step()
         assert algorithm.calls["tell"] == 1
         assert len(algorithm.survivor_selection.draws) == 1
-        assert _published(runtime.published.population) == parents
-        assert _published(runtime.published.archive) == archive
-        assert _published(runtime.published.pareto_archive) == pareto
+        assert _published(runtime.optimization.published.population) == parents
+        assert _published(runtime.optimization.published.archive) == archive
+        assert _published(runtime.optimization.published.pareto_archive) == pareto
         assert (
-            runtime.observation.step,
-            runtime.gen,
-            runtime.decision_count,
+            runtime.optimization.observation.step,
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
         ) == counters
         assert runtime.ledger.charged == 9
         first_id = int(evaluator.submitted[-1].request_id)
@@ -1986,18 +1990,18 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
         assert strategy.limits == [(1, 1), (1, 1)]
         assert len(evaluator.submitted) == 2
         for name in ("population", "archive", "pareto_archive"):
-            assert _published(getattr(runtime.published, name)) == _published(
-                getattr(plain_runtime.published, name)
-            )
+            assert _published(
+                getattr(runtime.optimization.published, name)
+            ) == _published(getattr(plain_runtime.optimization.published, name))
         assert (
-            runtime.observation.step,
-            runtime.gen,
-            runtime.decision_count,
+            runtime.optimization.observation.step,
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
             runtime.ledger.charged,
         ) == (
-            plain_runtime.observation.step,
-            plain_runtime.gen,
-            plain_runtime.decision_count,
+            plain_runtime.optimization.observation.step,
+            plain_runtime.optimization.gen,
+            plain_runtime.optimization.decision_count,
             plain_runtime.ledger.charged,
         )
         assert algorithm.asked[-1] == plain.asked[-1]
@@ -2031,7 +2035,7 @@ def test_a_parameter_change_requested_while_waiting_lands_after_the_open_plan() 
         evaluator.released.add(int(evaluator.submitted[-1].request_id))
         assert runtime.step() is StepStatus.ADVANCED
         assert crossover.prob == 1.0
-        parents = np.asarray(runtime.published.population.get_array("x"))
+        parents = np.asarray(runtime.optimization.published.population.get_array("x"))
         evaluator.hold = False
         assert runtime.step() is StepStatus.ADVANCED
         assert crossover.prob == 0.0
@@ -2406,7 +2410,7 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        parents = np.asarray(runtime.published.population.get_array("x"))
+        parents = np.asarray(runtime.optimization.published.population.get_array("x"))
         assert runtime.step() is StepStatus.ADVANCED
         assert crossover.calls == 2
         first, second = crossover.returned
@@ -2667,7 +2671,7 @@ def test_a_changed_crossover_probability_gates_the_next_proposal() -> None:
     runtime = _driven_runtime(problem, evaluator, strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        parents = np.asarray(runtime.published.population.get_array("x"))
+        parents = np.asarray(runtime.optimization.published.population.get_array("x"))
         runtime.request(
             SetParameter(Position.parse("strategy.algorithm.crossover"), "prob", 0.0)
         )
@@ -2728,11 +2732,11 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert parent_selection.comparators
         assert survivor_selection.comparators
-        assert builder.calls[0]["comparator"] is runtime.root.comparator
+        assert builder.calls[0]["comparator"] is runtime.optimization.root.comparator
         for comparator in (
             *parent_selection.comparators,
             *survivor_selection.comparators,
         ):
-            assert comparator is runtime.root.comparator
+            assert comparator is runtime.optimization.root.comparator
     finally:
         runtime.close()

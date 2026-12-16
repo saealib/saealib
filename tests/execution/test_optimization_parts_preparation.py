@@ -243,7 +243,7 @@ def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
     root = _root(outer_strategy)
 
     with closing(_Runtime(root, problem, SerialEvaluator(), seed=7)) as runtime:
-        schema = runtime.published.population.schema
+        schema = runtime.optimization.published.population.schema
         assert "outer_only" in schema
         assert "nested_only" not in schema
         assert np.dtype(schema["score"].dtype) == np.dtype(np.float64)

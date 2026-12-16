@@ -804,7 +804,10 @@ def _assert_state(
         expected = _payload_value(
             payload, position, evaluator.variants[request_id], evaluator.problem
         )
-        for collection in (runtime.published.population, runtime.published.archive):
+        for collection in (
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+        ):
             ids = collection.get_array("id")[: len(collection)]
             values = collection.get_array("f")[: len(collection)]
             for row, value in zip(ids, values):
@@ -831,11 +834,11 @@ def _run(script: Script, *, cap: int = 40) -> list[dict[str, Any]]:
         for call in range(cap):
             calls[0] = call
             evaluator.call = call
-            step_before = runtime.step_index
+            step_before = runtime.optimization.step_index
             status = runtime.step()
             statuses[call] = status
             _assert_state(call, script, evaluator, node, runtime)
-            if runtime.step_index > step_before:
+            if runtime.optimization.step_index > step_before:
                 assert runtime.ledger.pending_arrivals() == 0, ("pending", call)
             _assert_timing(call, script, evaluator, node, statuses)
             expected = reference_deliveries(
@@ -863,7 +866,7 @@ def _run(script: Script, *, cap: int = 40) -> list[dict[str, Any]]:
                     np.testing.assert_allclose(
                         entry["f"][position], value, rtol=1e-12, atol=0.0
                     )
-            if runtime.open_step is None:
+            if runtime.optimization.open_step is None:
                 assert runtime.ledger.rewind() == []
                 assert runtime.ledger.pending_arrivals() == 0
             if status is StepStatus.FINISHED:
@@ -878,9 +881,9 @@ def _run(script: Script, *, cap: int = 40) -> list[dict[str, Any]]:
             allocated += len(ids)
         expected_steps = len(script.shapes)
         assert status is StepStatus.FINISHED or (
-            runtime.step_index >= expected_steps
+            runtime.optimization.step_index >= expected_steps
         ), (
-            f"the run ended at {status}, step_index {runtime.step_index}, "
+            f"the run ended at {status}, step_index {runtime.optimization.step_index}, "
             f"expected FINISHED or {expected_steps} steps within {cap} calls"
         )
         return node.delivery_log

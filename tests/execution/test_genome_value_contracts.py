@@ -46,7 +46,7 @@ def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> N
     runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        collection = runtime.published.population
+        collection = runtime.optimization.published.population
         borrowed = collection.genomes
         selected = borrowed.take([0])
         joined = type(borrowed).concat([selected, borrowed.take([1])])
@@ -71,7 +71,7 @@ def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
     runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        collection = runtime.published.population
+        collection = runtime.optimization.published.population
         columns_before = {
             name: np.array(collection.get_array(name), copy=True)
             for name in collection.schema
@@ -103,13 +103,13 @@ def test_non_dense_driven_population_refuses_x_view() -> None:
     runtime, _ = _sequence_runtime(SerialEvaluator())
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        population = runtime.published.population
+        population = runtime.optimization.published.population
         with pytest.raises(AttributeError, match="DenseNumericView"):
             _ = population.x
         with pytest.raises(AttributeError, match="DenseNumericView"):
             _ = population.get_array("x")
         with pytest.raises(AttributeError, match="DenseNumericView"):
-            _ = runtime.observation.population.get_array("x")
+            _ = runtime.optimization.observation.population.get_array("x")
     finally:
         runtime.close()
 
@@ -127,21 +127,25 @@ def test_non_vector_async_sequence_run_completes() -> None:
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         evaluator.max_active = 0
         assert _drive(runtime)[-1] is StepStatus.FINISHED
         assert evaluator.max_active >= 2
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert runtime.ledger.outstanding() == 0
-        assert (runtime.gen, runtime.decision_count, runtime.ledger.charged) == (
+        assert (
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
+            runtime.ledger.charged,
+        ) == (
             3,
             3,
             11,
         )
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert problem.space.validate(collection.genomes).valid
             genomes = collection.genomes.sequences

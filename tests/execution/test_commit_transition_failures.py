@@ -56,7 +56,7 @@ class LiveEvents:
         if event.origin_kind != 1:
             return
         self.events.append(event)
-        self.live.append(event.ctx is self.runtime.observation)
+        self.live.append(event.ctx is self.runtime.optimization.observation)
 
 
 class AskThen(Transition):
@@ -112,7 +112,7 @@ class Asker(Transition):
 
 
 def _predicted(runtime: Any) -> np.ndarray:
-    population = runtime.published.population
+    population = runtime.optimization.published.population
     ids = np.asarray(
         population.get_array("id")[: len(population)], dtype=np.int64
     ).copy()
@@ -128,13 +128,13 @@ def _replace(runtime: Any, transition: Transition) -> None:
 
 
 def _archive(runtime: Any) -> set[int]:
-    archive = runtime.published.archive
+    archive = runtime.optimization.published.archive
     return set(np.asarray(archive.get_array("id")[: len(archive)]).tolist())
 
 
 def _true_ids(runtime: Any) -> set[int]:
     """Return the published rows that carry a true evaluation."""
-    population = runtime.published.population
+    population = runtime.optimization.published.population
     ids = np.asarray(population.get_array("id")[: len(population)]).tolist()
     source = np.asarray(
         population.get_array(OBJECTIVE_SOURCE_COLUMN)[: len(population)]
@@ -183,7 +183,7 @@ def test_a_transition_that_raises_after_evaluating_publishes_the_values_once(
         assert _settle(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
         version = runtime.configuration_version
-        published = runtime.published
+        published = runtime.optimization.published
         transition = AskThen(ids, lambda: _raise(RuntimeError("after")))
         _replace(runtime, transition)
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -193,9 +193,9 @@ def test_a_transition_that_raises_after_evaluating_publishes_the_values_once(
         assert isinstance(error.__cause__, RuntimeError)
         assert published_calls == [1]
         assert runtime.configuration_version == version
-        assert runtime.published is not published
+        assert runtime.optimization.published is not published
         assert set(ids.tolist()) <= _archive(runtime)
-        population = runtime.published.population
+        population = runtime.optimization.published.population
         rows = np.flatnonzero(
             np.isin(
                 np.asarray(population.get_array("id")[: len(population)]).tolist(),
@@ -205,7 +205,7 @@ def test_a_transition_that_raises_after_evaluating_publishes_the_values_once(
         assert np.all(
             np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))[rows] == 0
         )
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert events == []
         assert transition.finished == ["closed"]
         assert runtime.ledger.outstanding() == 0
@@ -252,15 +252,15 @@ def test_the_hold_is_released_after_the_values_are_published(
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
-        before = runtime.published
+        before = runtime.optimization.published
         _replace(runtime, Asker(ids))
 
         def recording(hold: Any) -> None:
-            published.append(runtime.published is not before)
+            published.append(runtime.optimization.published is not before)
             release(hold)
 
         def generated(self: Any) -> None:
-            closed.append(runtime.published is not before)
+            closed.append(runtime.optimization.published is not before)
             publish(self)
 
         monkeypatch.setattr(runtime.ledger, "release", recording)

@@ -240,7 +240,7 @@ def test_driven_columns_own_g_without_cost_or_noise_and_keep_defaults() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         for name in ("population", "archive", "pareto_archive"):
-            collection = getattr(runtime.published, name)
+            collection = getattr(runtime.optimization.published, name)
             assert "g" in collection.schema
             assert collection.schema["g"].dtype == np.dtype(np.float64)
             assert collection.schema["g"].shape == (1,)
@@ -252,7 +252,7 @@ def test_driven_columns_own_g_without_cost_or_noise_and_keep_defaults() -> None:
         assert result.g.shape == (len(result.candidate_ids), 1)
         assert not hasattr(result, "cost")
         assert not hasattr(result, "noise")
-        empty = runtime.published.population.empty_like(capacity=1)
+        empty = runtime.optimization.published.population.empty_like(capacity=1)
         empty.append({})
         assert np.isnan(empty.get_array("f")).all()
         np.testing.assert_array_equal(empty.get_array("g"), np.zeros((1, 1)))

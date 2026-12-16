@@ -76,7 +76,7 @@ class Sequence(Transition):
 
 def _predicted(runtime: Any) -> np.ndarray:
     """Mark every published population row as a prediction and return its ID."""
-    population = runtime.published.population
+    population = runtime.optimization.published.population
     ids = np.asarray(
         population.get_array("id")[: len(population)], dtype=np.int64
     ).copy()
@@ -93,12 +93,12 @@ def _replace(runtime: Any, transition: Transition) -> None:
 
 def _forget_archived(runtime: Any) -> None:
     """Empty both archives so a new true row is visible in them."""
-    runtime.published.archive.truncate(0)
-    runtime.published.pareto_archive.truncate(0)
+    runtime.optimization.published.archive.truncate(0)
+    runtime.optimization.published.pareto_archive.truncate(0)
 
 
 def _pareto(runtime: Any) -> set[int]:
-    archive = runtime.published.pareto_archive
+    archive = runtime.optimization.published.pareto_archive
     return set(np.asarray(archive.get_array("id")[: len(archive)]).tolist())
 
 
@@ -152,7 +152,7 @@ class LiveEvents:
         if event.origin_kind != 1:
             return
         self.events.append(event)
-        self.live.append(event.ctx is self.runtime.observation)
+        self.live.append(event.ctx is self.runtime.optimization.observation)
         self.contexts.append(id(event.ctx))
 
 
@@ -177,19 +177,21 @@ def test_a_synchronous_request_evaluates_the_rows_in_one_request() -> None:
         outcome = transition.outcomes[0]
         assert outcome.candidate_ids.tolist() == ids.tolist()
         assert outcome.refused is False
-        population = runtime.published.population
+        population = runtime.optimization.published.population
         rows = rows_for(population, ids)
         assert np.allclose(outcome.f, population.get_array("f")[rows])
         assert np.allclose(outcome.cv, population.get_array("cv")[rows])
         assert np.all(
             np.asarray(population.get_array(OBJECTIVE_SOURCE_COLUMN))[rows] == 0
         )
-        archived = set(np.asarray(runtime.published.archive.get_array("id")).tolist())
+        archived = set(
+            np.asarray(runtime.optimization.published.archive.get_array("id")).tolist()
+        )
         assert archived == set(ids.tolist())
         pareto = _pareto(runtime)
         assert pareto
         assert pareto <= archived
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert events.live == [True]
         reported = events.events
         assert len(reported) == 1
@@ -271,7 +273,7 @@ def test_two_sequential_requests_keep_the_observation_and_use_the_outcomes() -> 
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         ids = _predicted(runtime)
-        published = runtime.observation
+        published = runtime.optimization.observation
         transition = Derived(ids)
         _replace(runtime, transition)
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -294,7 +296,7 @@ def test_two_sequential_requests_keep_the_observation_and_use_the_outcomes() -> 
         )
         assert reported[0].candidate_ids.tolist() == ids[:3].tolist()
         assert reported[1].candidate_ids.tolist() == ids[3:].tolist()
-        assert runtime.observation.fe == runtime.ledger.charged
+        assert runtime.optimization.observation.fe == runtime.ledger.charged
     finally:
         runtime.close()
 
@@ -359,11 +361,11 @@ def test_repeating_the_replacement_evaluates_no_row_twice() -> None:
         first = Asker(ids)
         _replace(runtime, first)
         assert _settle(runtime) is StepStatus.ADVANCED
-        fe = runtime.observation.fe
+        fe = runtime.optimization.observation.fe
         second = Asker(ids)
         _replace(runtime, second)
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.observation.fe == fe + 6
+        assert runtime.optimization.observation.fe == fe + 6
         assert second.outcomes[0].candidate_ids.tolist() == []
         assert second.outcomes[0].refused is False
     finally:
@@ -398,8 +400,8 @@ def test_transition_evaluations_ending_the_budget_finish_the_run() -> None:
         transition = Asker(ids[:2])
         _replace(runtime, transition)
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.observation.finish_reason == "hard_max_fe"
-        assert runtime.step_index == 1
+        assert runtime.optimization.observation.finish_reason == "hard_max_fe"
+        assert runtime.optimization.step_index == 1
         assert transition.outcomes[0].candidate_ids.tolist() == ids[:2].tolist()
         assert runtime.ledger.charged == 8
     finally:
@@ -410,17 +412,17 @@ def test_a_termination_on_the_evaluation_count_sees_the_new_observation() -> Non
     runtime = _make(Strategy(n=6), termination=Termination(lambda state: state.fe >= 8))
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.observation.fe == 6
+        assert runtime.optimization.observation.fe == 6
         ids = _predicted(runtime)
         before = len(runtime.evaluator.submitted)
         transition = Asker(ids[:2])
         _replace(runtime, transition)
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.observation.finish_reason == "termination"
-        assert runtime.step_index == 1
+        assert runtime.optimization.observation.finish_reason == "termination"
+        assert runtime.optimization.step_index == 1
         assert transition.outcomes[0].candidate_ids.tolist() == ids[:2].tolist()
         assert len(runtime.evaluator.submitted) - before == 1
-        assert runtime.observation.fe == 8
+        assert runtime.optimization.observation.fe == 8
     finally:
         runtime.close()
 
@@ -478,14 +480,14 @@ def test_a_value_only_commit_point_keeps_the_evaluation_count_of_the_publication
         strategy.fail_apply_on[2] = RuntimeError("the trial failed after charging")
         with pytest.raises(RuntimeError):
             _settle(runtime)
-        assert runtime.ledger.charged > runtime.observation.fe
-        published_fe = runtime.observation.fe
+        assert runtime.ledger.charged > runtime.optimization.observation.fe
+        published_fe = runtime.optimization.observation.fe
         runtime.request(SetParameter(runtime.tree.position_of(columns), "active", True))
         strategy.fail_on_call[3] = RuntimeError("stop after the value-only commit")
         with pytest.raises(RuntimeError):
             _settle(runtime)
-        assert "probe_score" in runtime.published.population.schema
-        assert runtime.observation.fe == published_fe
+        assert "probe_score" in runtime.optimization.published.population.schema
+        assert runtime.optimization.observation.fe == published_fe
         assert runtime.ledger.charged > published_fe
     finally:
         runtime.close()

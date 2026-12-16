@@ -133,7 +133,7 @@ def test_root_comparator_rank_emits_initial_end_only_at_step_zero() -> None:
         (event,) = ends
         assert event.ctx.step == 0
         assert event.archive is event.ctx.archive
-        assert event.ctx.comparator is runtime.root.comparator
+        assert event.ctx.comparator is runtime.optimization.root.comparator
         ranks = [
             record
             for record in runtime.hooks.trace or []
@@ -167,7 +167,7 @@ def test_initial_evaluation_context_is_a_read_only_pre_rank_snapshot() -> None:
         assert event.ctx.step == 0
         assert event.ctx.gen == 0
         assert event.ctx.fe == 6
-        assert event.ctx.comparator is runtime.root.comparator
+        assert event.ctx.comparator is runtime.optimization.root.comparator
         assert event.archive.get_array("id").flags.writeable is False
         with pytest.raises(AttributeError):
             event.archive.delete([0])
@@ -182,7 +182,7 @@ def test_initial_evaluation_context_is_a_read_only_pre_rank_snapshot() -> None:
         assert len(captured[0].ctx.archive) == 6
         assert len(captured[1].ctx.population) == 0
         assert len(captured[1].ctx.archive) == 6
-        assert len(runtime.published.archive) == 6
+        assert len(runtime.optimization.published.archive) == 6
 
 
 def test_surrogate_and_acquisition_events_carry_expected_fields() -> None:
@@ -246,7 +246,7 @@ def test_surrogate_and_acquisition_events_carry_expected_fields() -> None:
             assert event.ctx.fe == 8
             assert len(event.ctx.population) == 5
             assert len(event.ctx.archive) == 8
-            assert event.ctx.comparator is runtime.root.comparator
+            assert event.ctx.comparator is runtime.optimization.root.comparator
 
 
 def test_nested_acquisition_calls_emit_one_translated_event() -> None:
@@ -273,9 +273,9 @@ def test_role_event_handler_failure_fails_and_rolls_back_the_trial() -> None:
         with pytest.raises(RuntimeError) as info:
             runtime.step()
         assert info.value is error
-        assert runtime.step_index == 0
-        assert runtime.open_step is None
-        assert len(runtime.published.population) == 0
+        assert runtime.optimization.step_index == 0
+        assert runtime.optimization.open_step is None
+        assert len(runtime.optimization.published.population) == 0
         runtime.callbacks.unregister(AcquisitionStartEvent, fail)
         assert runtime.step() is StepStatus.ADVANCED
 
@@ -295,9 +295,9 @@ def test_initial_request_handler_failure_is_fatal_before_ranking() -> None:
             runtime.step()
         assert info.value.__cause__ is error
         assert runtime.fatal is True
-        assert runtime.step_index == 0
+        assert runtime.optimization.step_index == 0
         assert ends == []
-        assert len(runtime.published.archive) == 0
+        assert len(runtime.optimization.published.archive) == 0
         with pytest.raises(EvaluationFatalError) as again:
             runtime.step()
         assert again.value is info.value
@@ -619,7 +619,7 @@ def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
         for event in events:
             assert event.ctx.step == 0
             assert event.ctx.gen == 1
-            assert event.ctx.comparator is runtime.root.comparator
+            assert event.ctx.comparator is runtime.optimization.root.comparator
             _assert_unwritable_chain(event.candidates)
 
 

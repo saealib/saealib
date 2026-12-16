@@ -2152,3 +2152,30 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
     assert failed_failures == ["outer failed"]
     assert clean == [expected]
     assert failed == [expected, expected]
+
+
+def test_a_branch_takes_the_candidates_its_caller_hands_over() -> None:
+    inner = _template(2, 2)
+    found: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        run = strategy.branch(
+            strategy.inner,
+            key="seeded",
+            problem=_inner_problem(),
+            evaluator=SerialEvaluator(),
+        )
+        run.step_once()
+        run.receive([0.0] * run.observation.problem.dim)
+        run.step_once()
+        found.append((run.observation.fe, run.observation.archive.get_array("x")))
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    try:
+        _drive(runtime)
+    finally:
+        runtime.close()
+    assert found
+    for fe, x in found:
+        assert fe == 5
+        assert (x == 0.0).all(axis=1).any()

@@ -55,6 +55,7 @@ import signal
 import threading
 import time
 import uuid
+import warnings
 import weakref
 from collections.abc import Generator, Iterator, Sequence
 from contextvars import ContextVar
@@ -94,6 +95,7 @@ from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
+    BudgetExhaustedError,
     ConfigurationError,
     EvaluationFatalError,
     TrialRollbackError,
@@ -127,7 +129,9 @@ from saealib.execution.commit import (
     _record_pending,
     _RecordStore,
     _refuses_injected_rows,
+    _request_payloads,
     _rollback_failure,
+    _row_target,
     _run_commit_point,
     _value_key,
 )
@@ -145,6 +149,8 @@ from saealib.execution.driving import (
     _intake,
 )
 from saealib.execution.evaluator import (
+    ORIGIN_KIND_APPENDED_ROWS,
+    ORIGIN_KIND_METADATA,
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
@@ -180,6 +186,7 @@ from saealib.execution.observation import (
 )
 from saealib.execution.preparation.components import _required_component_diagnostics
 from saealib.execution.random_streams import _RandomStreams
+from saealib.execution.transition import _issue_and_wait, _outcome, _split_request
 from saealib.execution.transition_evaluation import apply_true_rows, rows_for
 from saealib.identity import IDAllocator
 from saealib.policies.evaluation import (
@@ -187,7 +194,7 @@ from saealib.policies.evaluation import (
     _combine_plan_updates,
 )
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
-from saealib.population.genome import DenseVectorBatch
+from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
@@ -680,9 +687,6 @@ class _Runtime:
         self._commit_restore_handler: Any = None
         self._closing = False
         self._records = _RecordStore()
-        # Row requests wait here until a trial takes them into its collections;
-        # an entry is either evaluated already or still waiting for its values.
-        self._rows: list[Any] = []
         self.attempt: _Attempt | None = None
         self._controllers: list[Any] = []
         self._controller_step: int | None = None
@@ -708,6 +712,11 @@ class _Runtime:
     def optimization(self) -> _Optimization:
         """Return the optimization at the root of the run's tree."""
         return self._tables.optimization
+
+    @property
+    def _rows(self) -> list[Any]:
+        """Return the root optimization's row queue."""
+        return self.optimization._rows
 
     @property
     def tree(self) -> Any:
@@ -917,7 +926,8 @@ class _Runtime:
                     raise rollback_error from failure
             finally:
                 self._records.clear()
-                self._rows = []
+                for optimization in self._optimizations.values():
+                    optimization._rows = []
                 self._controllers = []
                 self._controller_step = None
                 self.hooks.journal = None
@@ -1094,7 +1104,7 @@ class _Runtime:
             rows = _owned_rows_request(self.optimization, command)
             self._refuse_unusable_request()
             if len(rows.genomes):
-                self._rows.append(rows)
+                self.optimization._rows = [*self.optimization._rows, rows]
             return
         self._refuse_commit_window()
         record = _accept_command(self, command, self._commit_source(), self._earlier)
@@ -1375,6 +1385,7 @@ class _Optimization:
         self._continuation_state: dict[int, tuple[str, _PlanTicket]] = {}
         self._consumed_serial = 0
         self._trial: _Trial | None = None
+        self._rows: list[Any] = []
         self._generation = 0
         self._candidates: Population | None = None
         self._translator = _EventTranslator(self)
@@ -1419,22 +1430,50 @@ class _Optimization:
             for root in set(self.tables.position_owners.values())
         )
 
-    def step_once(self) -> StepStatus:
-        """Advance this child optimization one step inside a parent method."""
+    def _require_child_call(self, method: str) -> _Attempt:
+        """Return the open attempt when a parent role calls this child."""
         if self._owns_run:
             raise ConfigurationError(
-                "step_once() is not available on the root optimization",
+                f"{method} is not available on the root optimization",
                 code="runtime_reentered",
             )
-        caller = _require_parent_optimization(self.position, "step_once()")
-        _require_below(self.position, caller, "step_once()")
+        caller = _require_parent_optimization(self.position, method)
+        _require_below(self.position, caller, method)
         attempt = self._run.open_attempt
         if self._advancing:
             raise ConfigurationError(
                 f"{self.position}: the optimization is already advancing",
                 code="runtime_reentered",
             )
+        return attempt
+
+    def receive(self, x: Any, target: str = "archive") -> None:
+        """Queue candidate rows for this optimization's next step."""
+        _row_target(target)
+        attempt = self._require_child_call("receive()")
+        if target == _POPULATION_TARGET:
+            self._check_takes_rows()
+        genomes = _receive_genomes(self, x)
+        if not len(genomes) or self._finished:
+            return
+        entry = _AppendUnevaluatedRows(genomes=genomes, target=target)
+        old = self._rows
+        attempt.journal.record_restore(lambda old=old: setattr(self, "_rows", old))
+        self._rows = [*old, entry]
+
+    def _discard_rows(self, attempt: _Attempt) -> None:
+        """Drop this optimization's queued rows with the attempt's undo."""
+        old = self._rows
+        if not old:
+            return
+        attempt.journal.record_restore(lambda old=old: setattr(self, "_rows", old))
+        self._rows = []
+
+    def step_once(self) -> StepStatus:
+        """Advance this child optimization one step inside a parent method."""
+        attempt = self._require_child_call("step_once()")
         if self._finished:
+            self._discard_rows(attempt)
             return StepStatus.FINISHED
         self._advancing = True
         attempt.journal.record_restore(
@@ -1664,13 +1703,17 @@ class _Optimization:
             if self._stop_cause is None:
                 self._generation_start(step)
             return self._open_refill_trial(step)
+        row_requests: tuple[tuple[Any, ...], ...] = ()
+        if not self._owns_run:
+            row_requests = self._evaluate_child_rows()
         memory = self._memory.get(step)
         limit = self._limit()
         if limit == 0:
             self._stop_cause = "hard_max_fe"
-            return self._finish("hard_max_fe")
+            return self._finish("hard_max_fe", row_requests=row_requests)
         self._generation_start(step)
         trial = self._begin(step, memory, limit)
+        trial.row_requests = row_requests
         self._propose(trial)
         self._run._check_close()
         entry = self._plan_of(trial)
@@ -1734,11 +1777,7 @@ class _Optimization:
         if created:
             memory = _StepMemory()
             self._memory[step] = memory
-        rows = (
-            (_queued_row_count(self._run) if memory.rows is None else memory.rows)
-            if self._owns_run
-            else 0
-        )
+        rows = _queued_row_count(self) if memory.rows is None else memory.rows
         if self._owns_run:
             assert self._run.attempt is None
             attempt = _Attempt(
@@ -1775,7 +1814,7 @@ class _Optimization:
         attempt.journal.record_restore(lambda trial=trial: self._undo_trial(trial))
         memory.rows = rows
         if rows:
-            _append_evaluated_rows(self._run, trial, rows)
+            _append_evaluated_rows(self, trial, rows)
             self._run._check_close()
             self._run._check_fatal()
         return trial
@@ -1977,14 +2016,12 @@ class _Optimization:
 
     def _arrival_plan(self, arrival: _Arrival) -> _Plan | None:
         """Return the plan entry one arrival belongs to."""
-        record = arrival.record
-        ticket = arrival.ticket if record is None else record.ticket
+        ticket = _arrival_ticket(arrival)
         return None if ticket is None else self._plan_for_ticket(ticket)
 
     def _arrival_owner(self, arrival: _Arrival) -> _Optimization | None:
         """Return the optimization one arrival belongs to."""
-        record = arrival.record
-        ticket = arrival.ticket if record is None else record.ticket
+        ticket = _arrival_ticket(arrival)
         if ticket is None:
             return None
         owner = self.tables.position_owners.get(ticket.owner)
@@ -2081,15 +2118,30 @@ class _Optimization:
             raise exc
         return None
 
+    def _unseen_logged(self, accept: Any, seen: set[int]) -> list[_Arrival]:
+        """Return the delivery-log arrivals *seen* excludes and *accept* keeps."""
+        return [
+            arrival
+            for arrival in self.tables.ledger.rewind()
+            if id(arrival) not in seen and accept(arrival)
+        ]
+
+    def _logged_ticket_arrivals(
+        self, ticket: _PlanTicket, seen: set[int] | None = None
+    ) -> list[_Arrival]:
+        """Return the log arrivals of one ticket that *seen* does not hold."""
+        marker = set() if seen is None else seen
+        return self._unseen_logged(
+            lambda arrival: _arrival_ticket(arrival) is ticket, marker
+        )
+
     def _next_arrivals(self) -> list[_Arrival]:
         """Return this optimization's next unseen poll group in the ledger log."""
         arrivals: list[_Arrival] = []
         poll_index: int | None = None
-        for arrival in self.tables.ledger.rewind():
-            if id(arrival) in self._seen:
-                continue
-            if self._arrival_plan(arrival) is None:
-                continue
+        for arrival in self._unseen_logged(
+            lambda item: self._arrival_plan(item) is not None, self._seen
+        ):
             if poll_index is None:
                 poll_index = arrival.poll_index
             elif arrival.poll_index != poll_index:
@@ -2107,6 +2159,103 @@ class _Optimization:
                 brought = True
         self._refresh_plan_views()
         return brought
+
+    def _evaluate_queued_rows(
+        self,
+        tickets: list[Any],
+        *,
+        on_issue: Any = None,
+    ) -> list[Any]:
+        """Return a new queue with every unevaluated entry evaluated."""
+        initial = self._rows
+        queue: list[Any] = []
+        for entry in initial:
+            if isinstance(entry, _AppendUnevaluatedRows):
+                entry = self._evaluate_row_entry(entry, tickets, on_issue=on_issue)
+                if entry is None:
+                    continue
+            queue.append(entry)
+        return [*queue, *self._rows[len(initial) :]]
+
+    def _evaluate_row_entry(
+        self,
+        entry: Any,
+        tickets: list[Any],
+        *,
+        on_issue: Any = None,
+    ) -> Any:
+        """Evaluate one queued row request and return its evaluated entry."""
+        ledger = self.tables.ledger
+        row_count = len(entry.genomes)
+        try:
+            hold = ledger.hold_budget(row_count, problem=self.problem)
+        except BudgetExhaustedError:
+            warnings.warn(
+                f"a row request of {row_count} rows needs more than the remaining "
+                f"evaluation budget of {self._limit()} rows; it is dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            return None
+        try:
+            ids = self._run.allocator.allocate(row_count)
+            rows_owner = self.published.population.empty_like(capacity=row_count)
+            rows_owner._extend_internal(
+                {"id": ids, "genomes": entry.genomes}, preserve_ids=True
+            )
+            plan = _split_request(
+                self,
+                ids,
+                {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
+            )
+            adopt = self._adoptable(plan, rows_owner, self.tables.ledger_step)
+            if on_issue is not None:
+                on_issue()
+            _issue_and_wait(
+                self,
+                plan,
+                rows_owner,
+                owner=self.position,
+                hold=hold,
+                tickets=tickets,
+                apply=lambda arrival: _apply_row_arrival(rows_owner, arrival),
+                adopt=adopt or None,
+            )
+            outcome = _outcome(rows_owner, ids)
+        finally:
+            if not ledger.fatal:
+                ledger.release(hold)
+        kept = outcome.candidate_ids
+        dropped = row_count - len(kept)
+        if dropped:
+            warnings.warn(
+                f"{dropped} of {row_count} rows of a row request did not complete "
+                "and are dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        if not len(kept):
+            return None
+        return _AppendEvaluatedRows(
+            genomes=rows_owner.genomes.take(rows_for(rows_owner, kept)),
+            f=outcome.f,
+            g=outcome.g,
+            cv=outcome.cv,
+            target=entry.target,
+            candidate_ids=kept,
+        )
+
+    def _evaluate_child_rows(self) -> tuple[tuple[Any, ...], ...]:
+        """Evaluate this child's queued rows and return their event payloads."""
+        if not any(isinstance(entry, _AppendUnevaluatedRows) for entry in self._rows):
+            return ()
+        attempt = self._run.open_attempt
+        old = self._rows
+        attempt.journal.record_restore(lambda old=old: setattr(self, "_rows", old))
+        tickets: list[Any] = []
+        queue = self._evaluate_queued_rows(tickets)
+        self._rows = queue
+        return tuple(_request_payloads(self, tickets))
 
     def _own_complete(self, trial: _Trial, entry: _Plan) -> bool:
         """Return whether every arrival the plan needs was incorporated."""
@@ -2954,6 +3103,7 @@ class _Optimization:
             entry=entry,
             observation=observation,
             requests=requests,
+            row_requests=trial.row_requests,
             plans=() if plan is None else (plan,),
             cancel=cancel,
             release=release,
@@ -3145,8 +3295,6 @@ class _Optimization:
     ) -> None:
         """Deliver the committed publication and its child publications."""
         for child in children:
-            if child.kind is _PublicationKind.FINISH:
-                continue
             child.owner._dispatch_publication(
                 child.step,
                 child.requests or (),
@@ -3154,6 +3302,7 @@ class _Optimization:
                 child.advances,
                 observation=child.observation,
                 generation_start=child.generation_start,
+                row_requests=child.row_requests,
             )
         trial = publication.trial
         assert trial is not None
@@ -3201,8 +3350,8 @@ class _Optimization:
         """Settle what cannot be undone after the root commits a publication."""
         trial = publication.trial
         if trial is not None:
-            if trial.memory.rows and self._owns_run:
-                del self._run._rows[: trial.memory.rows]
+            if trial.memory.rows:
+                self._rows = self._rows[trial.memory.rows :]
             trial.memory.rows = None
             if publication.advances and publication.entry is not None:
                 publication.entry.published = True
@@ -3233,6 +3382,8 @@ class _Optimization:
         self,
         requests: tuple[tuple[Any, ...], ...],
         observation: OptimizationState,
+        *,
+        origin_kind: int = 0,
     ) -> None:
         for request_id, candidate_ids, size, status in requests:
             try:
@@ -3243,7 +3394,7 @@ class _Optimization:
                         candidate_ids=candidate_ids,
                         size=size,
                         status=status,
-                        origin_kind=0,
+                        origin_kind=origin_kind,
                     )
                 )
             except Exception as error:
@@ -3348,11 +3499,14 @@ class _Optimization:
         *,
         observation: Any = None,
         generation_start: Any = None,
+        row_requests: tuple[tuple[Any, ...], ...] = (),
     ) -> None:
         """Deliver the events a publication produces, in publication order."""
         context = self._observation if observation is None else observation
         if generation_start is not None:
             self._run._dispatch(GenerationStartEvent(ctx=generation_start))
+        for payload, origin in row_requests:
+            self._dispatch_request_events((payload,), context, origin_kind=origin)
         for offspring, candidate_ids, request_id, status in plans:
             self._run._dispatch(
                 PostEvaluationEvent(
@@ -3377,7 +3531,12 @@ class _Optimization:
             except Exception:
                 continue
 
-    def _finish(self, reason: str) -> StepStatus:
+    def _finish(
+        self,
+        reason: str,
+        *,
+        row_requests: tuple[tuple[Any, ...], ...] = (),
+    ) -> StepStatus:
         """Mark the optimization finished with the cause it decided."""
         if self._owns_run:
             self._dispatch_run_start()
@@ -3386,9 +3545,22 @@ class _Optimization:
             self._dispatch_run_end()
             return StepStatus.FINISHED
         if not self._finished:
+            self._discard_rows(self._run.open_attempt)
+            observation = self._observation
+            if row_requests:
+                observation = self._observation_for(
+                    step=observation.step,
+                    gen=self.gen,
+                    decision_count=self.decision_count,
+                    population=self._published.population,
+                    archive=self._published.archive,
+                    pareto_archive=self._published.pareto_archive,
+                    attempted=True,
+                )
             publication = _Publication(
                 kind=_PublicationKind.FINISH,
-                observation=self._observation,
+                observation=observation,
+                row_requests=row_requests,
                 step=self.step_index,
                 gen=self.gen,
                 decision_count=self.decision_count,
@@ -3626,6 +3798,7 @@ class _Trial:
     reported_requests: set[int] = field(default_factory=set)
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
     orphans: set[int] = field(default_factory=set)
+    row_requests: tuple[tuple[Any, ...], ...] = ()
 
 
 class _PublicationKind(enum.Enum):
@@ -3645,6 +3818,7 @@ class _Publication:
     entry: _Plan | None = None
     observation: Any = None
     requests: tuple[tuple[Any, ...], ...] | None = None
+    row_requests: tuple[tuple[Any, ...], ...] = ()
     plans: tuple[tuple[Any, ...], ...] = ()
     cancel: tuple[int, ...] = ()
     release: tuple[int, ...] = ()
@@ -4023,6 +4197,52 @@ def _new_pareto_archive(
     return archive
 
 
+def _arrival_ticket(arrival: _Arrival) -> _PlanTicket | None:
+    """Return the current ticket of one arrival's request record."""
+    record = arrival.record
+    return arrival.ticket if record is None else record.ticket
+
+
+def _apply_row_arrival(rows_owner: Any, arrival: _Arrival) -> None:
+    """Apply the confirmed rows of one arrival to a row request owner."""
+    rows = _arrival_rows(arrival)
+    if len(rows[0]):
+        _apply_true_rows(rows_owner, rows)
+
+
+def _receive_genomes(optimization: Any, x: Any) -> Any:
+    """Return the detached genome batch a child receive request names."""
+    space = optimization.problem.space
+    batch = type(optimization.published.population.genomes)
+    try:
+        if isinstance(x, GenomeBatch):
+            genomes = x
+        elif space.services.get("DenseNumericView") is not None:
+            array = np.asarray(x)
+            if array.dtype.kind not in "iuf":
+                raise ValidationError("the values are not numeric")
+            genomes = batch(np.atleast_2d(array))
+        else:
+            genomes = batch([x])
+        genomes = genomes.take(np.arange(len(genomes), dtype=np.intp))
+        _check_row_genomes(space, genomes)
+        return genomes
+    except (ValidationError, TypeError, ValueError) as error:
+        raise ValidationError(
+            f"{optimization.position}: receive refused x: {error}"
+        ) from error
+
+
+def _check_row_genomes(space: Any, genomes: Any) -> None:
+    """Refuse the genomes of a row request the problem space does not accept."""
+    result = space.validate(genomes)
+    if not result.valid:
+        reasons = "; ".join(result.errors) or "one or more rows are invalid"
+        raise ValidationError(
+            f"a row request needs genomes the problem space accepts: {reasons}"
+        )
+
+
 def _owned_rows_request(optimization: Any, command: Any) -> Any:
     """Return the row request the run holds for the next trial.
 
@@ -4063,7 +4283,8 @@ def _owned_rows_request(optimization: Any, command: Any) -> Any:
             f"{commit.controller_source} cannot add rows: a controller changes "
             "components and parameters only"
         )
-    refusal = _injected_rows_refusal(runtime._tables.tree, command.target)
+    part = _optimization_parts(runtime._tables.tree)[optimization.position]
+    refusal = _injected_rows_refusal(part, command.target)
     if refusal is not None:
         raise refusal[1]
     problem = optimization.problem
@@ -4085,12 +4306,7 @@ def _owned_rows_request(optimization: Any, command: Any) -> Any:
             g = np.zeros((rows, 0))
             cv = np.zeros(rows)
         values = (f, g, cv)
-    result = problem.space.validate(genomes)
-    if not result.valid:
-        reasons = "; ".join(result.errors) or "one or more rows are invalid"
-        raise ValidationError(
-            f"a row request needs genomes the problem space accepts: {reasons}"
-        )
+    _check_row_genomes(problem.space, genomes)
     if values is None:
         return _AppendUnevaluatedRows(genomes=genomes, target=command.target)
     f, g, cv = values
@@ -4120,7 +4336,7 @@ def _rows_value(value: Any, shape: tuple[int, ...], name: str) -> Any:
     return array
 
 
-def _queued_row_count(runtime: Any) -> int:
+def _queued_row_count(optimization: Any) -> int:
     """Return how many queue entries a fresh trial takes.
 
     A trial takes the evaluated entries at the head of the queue and stops at
@@ -4128,14 +4344,14 @@ def _queued_row_count(runtime: Any) -> int:
     held back keeps the request order of everything behind it.
     """
     count = 0
-    for request in runtime._rows:
+    for request in optimization._rows:
         if isinstance(request, _AppendUnevaluatedRows):
             break
         count += 1
     return count
 
 
-def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> None:
+def _append_evaluated_rows(optimization: Any, trial: Any, count: int) -> None:
     """Record the first ``count`` queued rows in one trial's working collections.
 
     The range is fixed by the caller before it runs any callout, so a request
@@ -4145,12 +4361,12 @@ def _append_evaluated_rows(runtime: Any, trial: Any, count: int) -> None:
     without evaluating or charging it.  The trial is the unit of the change: its
     rollback discards these rows, and its publication retires them.
     """
-    requests = runtime._rows[:count]
+    requests = optimization._rows[:count]
     for request in requests:
         rows = len(request.genomes)
         ids = request.candidate_ids
         if ids is None:
-            ids = runtime.allocator.allocate(rows)
+            ids = optimization._run.allocator.allocate(rows)
         owner = trial.population.empty_like(capacity=rows)
         owner._extend_internal(
             {"id": ids, "genomes": request.genomes}, preserve_ids=True

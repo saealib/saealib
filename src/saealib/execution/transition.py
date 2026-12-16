@@ -622,6 +622,7 @@ def _issue_and_wait(
     hold: Any,
     tickets: list[Any],
     apply: Callable[[Any], None],
+    adopt: Any = None,
 ) -> None:
     """Issue one plan and apply the arrivals of its own ticket as they come.
 
@@ -669,6 +670,7 @@ def _issue_and_wait(
             step=tables.ledger_step,
             problem=optimization.problem,
             hold=hold,
+            adopt=adopt,
             terminal_on_failure=True,
         )
     except BaseException as error:
@@ -677,19 +679,28 @@ def _issue_and_wait(
             tickets.append(ticket)
         raise
     tickets.append(ticket)
-    while not ticket.complete:
+    seen: set[int] = set()
+    while True:
         runtime._check_close()
-        arrivals = ledger.poll(wait=False)
-        runtime._check_close()
+        arrivals = optimization._logged_ticket_arrivals(ticket, seen)
+        polled: list[Any] = []
+        if not arrivals:
+            if ticket.complete:
+                break
+            polled = ledger.poll(wait=False)
+            runtime._check_close()
+            arrivals = optimization._logged_ticket_arrivals(ticket, seen)
         for arrival in arrivals:
+            seen.add(id(arrival))
             optimization._consumed_serial = max(
                 optimization._consumed_serial, arrival.serial
             )
-            if arrival.ticket is not ticket:
-                continue
             apply(arrival)
         if not arrivals:
-            time.sleep(0.001)
+            if ticket.complete:
+                break
+            if not polled:
+                time.sleep(0.001)
 
 
 def _evaluate_request(

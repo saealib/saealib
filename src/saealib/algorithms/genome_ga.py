@@ -104,7 +104,9 @@ def _offspring_batch(
         rng=selection_rng,
         comparator=comparator,
     )
-    parents = population.genomes.take(np.asarray(parent_indices).reshape(-1))
+    parents = population.genomes.take(
+        np.asarray(parent_indices).reshape(-1) % len(population)
+    )
     offspring = _crossover_genomes(
         crossover, parents, n_pair=n_pair, n_parents=n_parents, rng=crossover_rng
     )

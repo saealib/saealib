@@ -41,10 +41,12 @@ def _problem(dim: int, func: Any | None = None) -> Problem:
 
 
 class _Parent(Optimizer):
+    _required_children = ()
+
     def __init__(
         self, first: Optimizer, second: Optimizer, state: dict[str, Any] | None = None
     ) -> None:
-        super().__init__(_NoOp(), None, None)
+        super().__init__(None, None, None)
         self.first = first
         self.second = second
         self.state = {} if state is None else state
@@ -227,10 +229,12 @@ def test_events_of_children_are_published_after_root_publication() -> None:
 
 
 class _RetryParent(Optimizer):
+    _required_children = ()
+
     def __init__(
         self, first: Optimizer, second: Optimizer, fail: dict[str, Any], point: str
     ) -> None:
-        super().__init__(_NoOp(), None, None)
+        super().__init__(None, None, None)
         self.shared = np.zeros(4)
         self.first = first
         self.second = second
@@ -395,8 +399,10 @@ def test_each_failure_point_retries_to_the_uninterrupted_result(
 
 
 class _ChildHolder(Optimizer):
+    _required_children = ()
+
     def __init__(self, grandchild: Optimizer, termination: Any) -> None:
-        super().__init__(_NoOp(), None, termination)
+        super().__init__(None, None, termination)
         self.grandchild = grandchild
 
     def initialize(self, population, archive, pareto_archive, *, progress, limit):
@@ -548,7 +554,7 @@ def test_child_under_refilling_root_and_refilling_child_waits_itself() -> None:
         Refilling(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
     )
     root = _Parent(first, second)
-    root.strategy.supports_async_refill = True
+    root.strategy = Refilling()
     runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=15, max_pending=2)
     try:
         runtime.run()

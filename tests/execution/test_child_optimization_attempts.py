@@ -16,16 +16,7 @@ from saealib.component.base import Component
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driver import _Runtime
-from saealib.execution.driving import (
-    OptimizationStrategy,
-    Optimizer,
-    Proposal,
-    StepStatus,
-)
-
-
-class _NoOp(OptimizationStrategy):
-    requires_surrogate = False
+from saealib.execution.driving import Optimizer, Proposal, StepStatus
 
 
 def _problem(dim: int, *, n_obj: int = 1) -> Problem:
@@ -44,10 +35,12 @@ def _problem(dim: int, *, n_obj: int = 1) -> Problem:
 
 
 class _Parent(Optimizer):
+    _required_children = ()
+
     def __init__(
         self, first: Optimizer, second: Optimizer, state: dict[str, Any] | None = None
     ) -> None:
-        super().__init__(_NoOp(), None, None)
+        super().__init__(None, None, None)
         self.first = first
         self.second = second
         self.state = {} if state is None else state

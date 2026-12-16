@@ -9,21 +9,14 @@ from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import Problem, RandomInitializer, max_gen
 from saealib.execution.driver import _Runtime
-from saealib.execution.driving import (
-    OptimizationStrategy,
-    Optimizer,
-    Proposal,
-    StepStatus,
-)
-
-
-class _NoOp(OptimizationStrategy):
-    requires_surrogate = False
+from saealib.execution.driving import Optimizer, Proposal, StepStatus
 
 
 class _Alternating(Optimizer):
+    _required_children = ()
+
     def __init__(self, first: Optimizer, second: Optimizer) -> None:
-        super().__init__(_NoOp(), None, max_gen(5))
+        super().__init__(None, None, max_gen(5))
         self.first = first
         self.second = second
 
@@ -80,8 +73,10 @@ def test_two_children_of_different_dimensions_advance_alternately() -> None:
 
 
 class _Cooperative(Optimizer):
+    _required_children = ()
+
     def __init__(self, fail: dict[str, bool] | None = None) -> None:
-        super().__init__(_NoOp(), None, None)
+        super().__init__(None, None, None)
         self.shared = np.zeros(4)
         self.first: Optimizer | None = None
         self.second: Optimizer | None = None

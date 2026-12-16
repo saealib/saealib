@@ -1,0 +1,919 @@
+"""Islands component: stepping order, migration, refusals and retries."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any, ClassVar
+
+import numpy as np
+import pytest
+from pymoo.algorithms.soo.nonconvex.ga import GA
+from test_driver import CandidateSource, ScriptedEvaluator, Strategy
+
+from saealib import (
+    InequalityConstraint,
+    IslandModel,
+    Problem,
+    PymooAlgorithm,
+    max_fe,
+    max_gen,
+)
+from saealib.comparators import SingleObjectiveComparator
+from saealib.component import Component
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.commit import ReplaceComponent
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
+from saealib.execution.initializer import RandomInitializer
+from saealib.execution.islands import Islands, _migration_values
+from saealib.execution.preparation import validate_preparation
+from saealib.population import Population, PopulationAttribute
+from saealib.population.population import (
+    OBJECTIVE_SOURCE_COLUMN,
+    UNKNOWN_SOURCE_CODE,
+)
+from saealib.strategies.direct import _direct_component
+
+
+class FixedInitializer(Initializer):
+    """Return fixed design rows as the initial population."""
+
+    def __init__(self, rows: Any) -> None:
+        self.rows = np.asarray(rows, dtype=float)
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        del archive, progress, limit
+        candidates = population.empty_like(capacity=len(self.rows))
+        for _ in range(len(self.rows)):
+            candidates.append({})
+        candidates.update_array("x", self.rows)
+        return candidates
+
+
+class FixedDrawer(CandidateSource):
+    """Return a fixed row for each proposed candidate, advancing on each call."""
+
+    def __init__(self, row: Any) -> None:
+        self.row = np.asarray(row, dtype=float)
+        self.index = 0
+
+    def fill(self, candidates) -> None:
+        values = np.asarray(
+            [
+                self.row + 100.0 * (self.index + offset)
+                for offset in range(len(candidates))
+            ],
+            dtype=float,
+        )
+        self.index += len(candidates)
+        candidates.update_array("x", values)
+
+
+class FixedStrategy(Strategy):
+    """Advance the generation without changing the population."""
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        del results, population, archive, progress, comparator
+
+
+class RecordingInitializer(FixedInitializer):
+    """Record each initial-population call in a shared event list."""
+
+    def __init__(self, rows: Any, name: str, events: list[str]) -> None:
+        super().__init__(rows)
+        self.name = name
+        self.events = events
+
+    def initial_candidates(self, population, archive, *, progress, limit):
+        self.events.append(f"init:{self.name}")
+        return super().initial_candidates(
+            population, archive, progress=progress, limit=limit
+        )
+
+
+class RecordingStrategy(FixedStrategy):
+    """Record each proposal call in a shared event list."""
+
+    def __init__(self, name: str, events: list[str]) -> None:
+        super().__init__(n=1)
+        self.name = name
+        self.events = events
+        self.generator = FixedDrawer([1.0, 1.0])
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        self.events.append(f"step:{self.name}:{progress.step}")
+        return super().propose(
+            population,
+            archive,
+            progress=progress,
+            limit=limit,
+            comparator=comparator,
+        )
+
+
+class _CannotTakeRows(Component):
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "population.accepts_injected_rows": False
+    }
+
+
+class _Neutral(Component):
+    pass
+
+
+def _problem(
+    dim: int = 2,
+    *,
+    n_obj: int = 1,
+    func: Any | None = None,
+    constraints: list[Any] | None = None,
+    lb: float = -5.0,
+    ub: float = 5.0,
+) -> Problem:
+    if func is None:
+
+        def func(x: Any) -> np.ndarray:
+            values = np.asarray(x, dtype=float)
+            return np.asarray(
+                [float(np.sum(values**2)) + index for index in range(n_obj)],
+                dtype=float,
+            )
+
+    return Problem(
+        func=func,
+        dim=dim,
+        n_obj=n_obj,
+        direction=np.array([-1.0] * n_obj),
+        lb=[lb] * dim,
+        ub=[ub] * dim,
+        constraints=[] if constraints is None else constraints,
+    )
+
+
+def _island(
+    problem: Problem,
+    rows: Any,
+    *,
+    generations: int = 2,
+    max_evaluations: int | None = None,
+    comparator: Any | None = None,
+    strategy: Strategy | None = None,
+    draw: Any | None = None,
+) -> Optimizer:
+    selected = FixedStrategy(n=1) if strategy is None else strategy
+    if draw is not None:
+        selected.generator = FixedDrawer(draw)
+    termination = (
+        max_fe(max_evaluations) if max_evaluations is not None else max_gen(generations)
+    )
+    return Optimizer(
+        selected,
+        FixedInitializer(rows),
+        termination,
+        problem=problem,
+        comparator=comparator,
+    )
+
+
+def _snapshot(island: Optimizer) -> tuple[Any, ...]:
+    observation = island.observation
+    population = observation.population
+    return (
+        observation.step,
+        observation.gen,
+        observation.fe,
+        observation.finish_reason,
+        population.get_array("id").tolist(),
+        population.get_array("x").tolist(),
+        population.get_array("f").tolist(),
+        population.get_array("g").tolist(),
+        population.get_array("cv").tolist(),
+        population.get_array(OBJECTIVE_SOURCE_COLUMN).tolist(),
+        observation.archive.get_array("id").tolist(),
+    )
+
+
+def _run(root: Islands, problem: Problem, evaluator: Any = None, seed: int = 3):
+    runtime = _Runtime(
+        root,
+        problem,
+        ScriptedEvaluator() if evaluator is None else evaluator,
+        seed=seed,
+    )
+    try:
+        runtime.run()
+        return [_snapshot(island) for island in root.islands]
+    finally:
+        runtime.close()
+
+
+def _copy_population(population: Any) -> Population:
+    return population.extract(np.arange(len(population), dtype=np.intp))
+
+
+class _OldIsland:
+    """Old IslandModel island yielding precomputed generation boundaries."""
+
+    def __init__(self, states: list[SimpleNamespace], comparator: Any) -> None:
+        self.states = states
+        self.comparator = comparator
+        self.strategy = object()
+        self.problem = None
+
+    def iterate(self):
+        yield self.states[0]
+        yield from self.states[1:]
+
+
+def _compare_with_island_model(
+    rows_per_island: list[Any],
+    generations_per_island: list[int],
+    *,
+    topology: Any = "ring",
+    adjacency: Any = None,
+    migration_interval: int = 1,
+    migration_size: int = 1,
+    n_obj: int = 1,
+    constraints: list[Any] | None = None,
+) -> None:
+    base = _problem(n_obj=n_obj, constraints=constraints)
+    islands = [
+        _island(
+            base.derive(),
+            rows,
+            generations=generations,
+        )
+        for rows, generations in zip(
+            rows_per_island, generations_per_island, strict=True
+        )
+    ]
+    root = Islands(
+        islands,
+        topology=topology,
+        adjacency=adjacency,
+        migration_interval=migration_interval,
+        migration_size=migration_size,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=7)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        initial = [
+            _copy_population(island.observation.population) for island in islands
+        ]
+        comparators = [island.comparator.comparator for island in islands]
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        new_final = [
+            _copy_population(island.observation.population) for island in islands
+        ]
+        new_events = list(root.migration_events)
+    finally:
+        runtime.close()
+    old_islands = []
+    for population, comparator, generations in zip(
+        initial, comparators, generations_per_island, strict=True
+    ):
+        states = [SimpleNamespace(population=population, comparator=comparator, gen=0)]
+        for generation in range(1, generations + 1):
+            states.append(
+                SimpleNamespace(
+                    population=population, comparator=comparator, gen=generation
+                )
+            )
+        old_islands.append(_OldIsland(states, comparator))
+    model = IslandModel(
+        tuple(old_islands),  # type: ignore[arg-type]
+        topology=topology,
+        adjacency=adjacency,
+        migration_interval=migration_interval,
+        migration_size=migration_size,
+    )
+    model.run()
+    assert new_events == model.migration_events
+    for new_population, old_population in zip(new_final, initial, strict=True):
+        for column in ("id", "x", "f", "g", "cv", OBJECTIVE_SOURCE_COLUMN):
+            np.testing.assert_array_equal(
+                new_population.get_array(column),
+                old_population.get_array(column),
+            )
+
+
+def test_initial_populations_precede_generations_in_island_order() -> None:
+    base = _problem()
+    events: list[str] = []
+    islands = [
+        Optimizer(
+            RecordingStrategy("a", events),
+            RecordingInitializer([[0.0, 0.0]], "a", events),
+            max_gen(1),
+            problem=base.derive(),
+        ),
+        Optimizer(
+            RecordingStrategy("b", events),
+            RecordingInitializer([[1.0, 0.0]], "b", events),
+            max_gen(2),
+            problem=base.derive(),
+        ),
+    ]
+    root = Islands(islands, migration_interval=0)
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+    finally:
+        runtime.close()
+    assert events == ["init:a", "init:b", "step:a:1", "step:b:1", "step:b:2"]
+
+
+@pytest.mark.parametrize(
+    ("topology", "interval", "size"),
+    [
+        ("ring", 1, 1),
+        ("ring", 2, 2),
+        ([[0, 1, 0], [0, 0, 0], [0, 0, 0]], 1, 1),
+        ("fully_connected", 1, 2),
+    ],
+)
+def test_migration_rows_and_events_match_island_model(
+    topology: Any, interval: int, size: int
+) -> None:
+    _compare_with_island_model(
+        [
+            [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
+            [[4.0, 0.0], [5.0, 0.0], [6.0, 0.0], [7.0, 0.0]],
+            [[8.0, 0.0], [9.0, 0.0], [10.0, 0.0], [11.0, 0.0]],
+        ],
+        [3, 3, 3],
+        topology=topology,
+        migration_interval=interval,
+        migration_size=size,
+    )
+
+
+@pytest.mark.parametrize("n_obj", [1, 2])
+def test_migration_with_constraints_and_two_objectives_matches_island_model(
+    n_obj: int,
+) -> None:
+    constraints = [InequalityConstraint(lambda x: float(np.sum(x)) - 1.0)]
+    _compare_with_island_model(
+        [
+            [[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]],
+            [[-1.0, -1.0], [-0.5, -0.5], [0.2, 0.2]],
+            [[0.4, -0.4], [0.6, 0.6], [-0.8, 0.1]],
+        ],
+        [3, 3, 3],
+        topology="ring",
+        migration_interval=1,
+        migration_size=1,
+        n_obj=n_obj,
+        constraints=constraints,
+    )
+
+
+def test_islands_end_at_different_times_and_finished_island_skips_later_edges() -> None:
+    _compare_with_island_model(
+        [
+            [[0.0, 0.0], [1.0, 0.0]],
+            [[2.0, 0.0], [3.0, 0.0]],
+            [[4.0, 0.0], [5.0, 0.0]],
+        ],
+        [1, 2, 3],
+        topology="ring",
+        migration_interval=1,
+        migration_size=1,
+    )
+    base = _problem()
+    islands = [
+        _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
+        _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2),
+        _island(base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=3),
+    ]
+    root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=7)
+    try:
+        runtime.run()
+        assert root.observation.finish_reason == "termination"
+        assert all(island.observation.finish_reason is not None for island in islands)
+        assert len(root.observation.population) == 0
+        assert len(root.observation.archive) == 0
+        assert len(root.observation.pareto_archive) == 0
+        assert root.migration_events
+    finally:
+        runtime.close()
+
+
+def test_migration_reads_all_edges_before_writing_any() -> None:
+    base = _problem()
+    islands = [
+        _island(
+            base.derive(),
+            [[0.0, 0.0], [1.0, 0.0]],
+            generations=1,
+        ),
+        _island(
+            base.derive(),
+            [[3.0, 0.0], [10.0, 0.0]],
+            generations=1,
+        ),
+    ]
+    root = Islands(
+        islands,
+        topology=[[0, 1], [1, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=3)
+    try:
+        runtime.run()
+        # If the second edge read the first edge's write, island 0 would
+        # receive value 0 instead of island 1's pre-write best value 9.
+        np.testing.assert_array_equal(
+            root.islands[0].observation.population.get_array("f")[:, 0],
+            [0.0, 9.0],
+        )
+        np.testing.assert_array_equal(
+            root.islands[1].observation.population.get_array("f")[:, 0],
+            [9.0, 0.0],
+        )
+        assert root.migration_events == [(0, 1), (1, 0)]
+    finally:
+        runtime.close()
+
+
+def test_migration_uses_each_islands_own_comparator() -> None:
+    base = _problem(func=lambda x: np.asarray([float(x[0])]))
+    maximizing = SingleObjectiveComparator(direction=1.0)
+    source = _island(
+        base.derive(),
+        [[0.0, 0.0], [1.0, 0.0]],
+        generations=1,
+    )
+    target = _island(
+        base.derive(),
+        [[10.0, 0.0], [20.0, 0.0]],
+        generations=1,
+        comparator=maximizing,
+    )
+    root = Islands(
+        [source, target],
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+        np.testing.assert_array_equal(
+            target.observation.population.get_array("f")[:, 0], [20.0, 0.0]
+        )
+    finally:
+        runtime.close()
+
+
+def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
+    base = _problem()
+    islands = [
+        _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),
+        _island(base.derive(), [[3.0, 0.0], [10.0, 0.0]], generations=1),
+    ]
+    root = Islands(
+        islands,
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=3)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        target_ids = root.islands[1].observation.population.get_array("id").copy()
+        runtime.run()
+        observation = root.islands[1].observation
+        np.testing.assert_array_equal(
+            observation.population.get_array("id"), target_ids
+        )
+        np.testing.assert_array_equal(
+            observation.population.get_array("x")[1], [0.0, 0.0]
+        )
+        np.testing.assert_array_equal(
+            observation.population.get_array("f")[:, 0], [9.0, 0.0]
+        )
+    finally:
+        runtime.close()
+
+
+def test_migration_values_columns_follow_source_and_target_schemas() -> None:
+    source_attrs = [
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("x", np.float64, (2,)),
+        PopulationAttribute("f", np.float64, (1,)),
+        PopulationAttribute("g", np.float64, (0,)),
+        PopulationAttribute("cv", np.float64, (), default=0.0),
+    ]
+    target_attrs = [
+        *source_attrs,
+        PopulationAttribute(OBJECTIVE_SOURCE_COLUMN, np.uint8, (), default=0),
+        PopulationAttribute("extra", np.int64, (), default=5),
+    ]
+    source = Population(source_attrs, 2)
+    source._extend_internal(
+        {
+            "id": np.asarray([10, 11], dtype=np.int64),
+            "x": np.asarray([[1.0, 2.0], [3.0, 4.0]], dtype=np.float64),
+            "f": np.asarray([[0.5], [1.5]], dtype=np.float64),
+            "g": np.empty((2, 0), dtype=np.float64),
+            "cv": np.zeros(2, dtype=np.float64),
+        },
+        preserve_ids=True,
+    )
+    target = Population(target_attrs, 2)
+    target._extend_internal(
+        {
+            "id": np.asarray([20, 21], dtype=np.int64),
+            "x": np.full((2, 2), 9.0, dtype=np.float64),
+            "f": np.full((2, 1), 9.0, dtype=np.float64),
+            "g": np.empty((2, 0), dtype=np.float64),
+            "cv": np.full(2, 7.0, dtype=np.float64),
+            OBJECTIVE_SOURCE_COLUMN: np.asarray([1, 2], dtype=np.uint8),
+            "extra": np.asarray([50, 51], dtype=np.int64),
+        },
+        preserve_ids=True,
+    )
+    values = _migration_values((0, 1), source, target, np.asarray([1]))
+    assert "id" not in values
+    assert "extra" not in values
+    assert values[OBJECTIVE_SOURCE_COLUMN].tolist() == [UNKNOWN_SOURCE_CODE]
+    assert values["x"].tolist() == [[3.0, 4.0]]
+    assert values["f"].tolist() == [[1.5]]
+    bad_attrs = [
+        PopulationAttribute("id", np.int64, (), default=-1),
+        PopulationAttribute("x", np.float64, (3,)),
+    ]
+    bad_target = Population(bad_attrs, 1)
+    bad_target._extend_internal(
+        {"id": np.asarray([1], dtype=np.int64), "x": np.zeros((1, 3))},
+        preserve_ids=True,
+    )
+    with pytest.raises(ValidationError, match="column 'x' shape"):
+        _migration_values((0, 1), source, bad_target, np.asarray([0]))
+
+
+def test_failed_step_after_migration_retries_to_the_uninterrupted_run() -> None:
+    def run(fail: bool) -> tuple[Any, ...]:
+        base = _problem()
+        strategies = [FixedStrategy(n=1) for _ in range(3)]
+        for strategy in strategies:
+            strategy.generator = FixedDrawer([1.0, 1.0])
+        if fail:
+            strategies[2].fail_on_call = {1: RuntimeError("third island failed")}
+        islands = [
+            Optimizer(
+                strategy,
+                FixedInitializer([[float(index), 0.0], [float(index) + 0.5, 0.5]]),
+                max_gen(2),
+                problem=base.derive(),
+            )
+            for index, strategy in enumerate(strategies)
+        ]
+        root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
+        runtime = _Runtime(root, base, ScriptedEvaluator(), seed=5)
+        failures = 0
+        try:
+            while True:
+                try:
+                    status = runtime.step()
+                except RuntimeError as error:
+                    assert str(error) == "third island failed"
+                    failures += 1
+                    assert root.migration_events == []
+                    for island in islands:
+                        assert island.observation.finish_reason is None
+                        assert island.observation.step == 0
+                    continue
+                if status is StepStatus.FINISHED:
+                    break
+            return (
+                failures,
+                list(root.migration_events),
+                [_snapshot(island) for island in islands],
+                runtime.ledger.charged,
+                len(runtime.evaluator.submitted),
+            )
+        finally:
+            runtime.close()
+
+    uninterrupted = run(False)
+    failed = run(True)
+    assert failed[0] == 1
+    assert failed[1:] == uninterrupted[1:]
+
+
+def test_migration_events_and_rows_are_undone_when_a_later_island_fails() -> None:
+    base = _problem()
+    strategies = [FixedStrategy(n=1) for _ in range(3)]
+    strategies[2].fail_on_call = {1: RuntimeError("third island failed")}
+    islands = [
+        Optimizer(
+            strategies[index],
+            FixedInitializer([[float(index), 0.0], [float(index) + 0.5, 0.5]]),
+            max_gen(2),
+            problem=base.derive(),
+        )
+        for index in range(3)
+    ]
+    root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=5)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        before = [_snapshot(island) for island in islands]
+        # Advance island 0 and 1, then fail island 2 after the first migration
+        # checked after island 1 advanced.
+        with pytest.raises(RuntimeError, match="third island failed"):
+            runtime.step()
+        assert root.migration_events == []
+        assert [_snapshot(island) for island in islands] == before
+    finally:
+        runtime.close()
+
+
+def test_islands_reject_bool_and_invalid_numbers_and_topology() -> None:
+    base = _problem()
+    island = _island(base.derive(), [[0.0, 0.0]])
+    for interval in (True, False, 1.5, "1"):
+        with pytest.raises(ValidationError, match="migration_interval"):
+            Islands([island], migration_interval=interval)
+    for size in (True, False, 0, -1, 1.5):
+        with pytest.raises(ValidationError, match="migration_size"):
+            Islands([island], migration_size=size)
+    with pytest.raises(ValidationError, match="either topology or adjacency"):
+        Islands(
+            [island],
+            topology="fully_connected",
+            adjacency=[[0, 0], [0, 0]],
+        )
+    for topology in ("unknown", [[1, 0, 0], [0, 1, 0]], [["yes", 0]]):
+        with pytest.raises(ValidationError):
+            Islands([island, island], topology=topology)
+
+
+def test_empty_islands_is_accepted_and_finishes_without_children() -> None:
+    base = _problem()
+    root = Islands([])
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        state = runtime.run()
+        assert state.finish_reason is not None
+        assert len(state.population) == 0
+        assert len(state.archive) == 0
+        assert root.migration_events == []
+    finally:
+        runtime.close()
+
+
+def test_migration_allows_different_problems_when_nothing_migrates() -> None:
+    base = _problem(dim=2)
+    other = _problem(dim=3, n_obj=2)
+    root = Islands(
+        [
+            _island(base.derive(), [[0.0, 0.0]], generations=1),
+            _island(other, [[0.0, 0.0, 0.0]], generations=1),
+        ],
+        migration_interval=0,
+    )
+    observations = _run(root, base)
+    assert observations
+    assert root.migration_events == []
+    assert root.islands[1].observation.problem.dim == 3
+    assert root.islands[1].observation.problem.n_obj == 2
+
+
+def test_islands_refuse_problem_mismatch_on_enabled_edge_with_position() -> None:
+    base = _problem(dim=2)
+    other = _problem(
+        dim=2,
+        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float)))]),
+    )
+    islands = [
+        _island(base.derive(), [[0.0, 0.0]], generations=1),
+        _island(other.derive(), [[1.0, 0.0]], generations=1),
+    ]
+    evaluator = ScriptedEvaluator()
+    root = Islands(islands, migration_interval=1)
+    runtime = _Runtime(root, base, evaluator, seed=1)
+    try:
+        with pytest.raises(ConfigurationError) as raised:
+            runtime.run()
+        assert raised.value.diagnostics[0].path == islands[1].observation.position
+        assert evaluator.submitted == []
+    finally:
+        runtime.close()
+
+
+def test_derived_bounds_may_differ_for_connected_islands() -> None:
+    base = _problem()
+    narrow = base.derive(lb=[-1.0, -1.0], ub=[1.0, 1.0])
+    islands = [
+        _island(base.derive(), [[0.0, 0.0], [2.0, 0.0]], generations=1),
+        _island(narrow, [[3.0, 0.0], [4.0, 0.0]], generations=1),
+    ]
+    root = Islands(
+        islands, topology=[[0, 1], [0, 0]], migration_interval=1, migration_size=1
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+        # The moved source row 0.0 lies inside the target bounds; a source row
+        # outside them would also move, as bounds are not part of compatibility.
+        assert root.migration_events == [(0, 1)]
+    finally:
+        runtime.close()
+
+
+def test_islands_refuse_migration_when_own_component_declares_no_injected_rows() -> (
+    None
+):
+    base = _problem()
+    first = _island(base.derive(), [[0.0, 0.0]], generations=1)
+    second = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    second.strategy.extra = _CannotTakeRows()
+    root = Islands([first, second], migration_interval=1)
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        with pytest.raises(ConfigurationError) as raised:
+            runtime.run()
+        assert "population.accepts_injected_rows=False" in str(raised.value)
+        assert raised.value.diagnostics[0].path == (
+            second.observation.position.child_attribute("strategy").child_attribute(
+                "extra"
+            )
+        )
+    finally:
+        runtime.close()
+
+
+def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
+    base = _problem()
+    algorithm = PymooAlgorithm(GA(pop_size=2))._for_driver()
+    pymoo_island = Optimizer(
+        _direct_component(n_offspring=2, algorithm=algorithm),
+        RandomInitializer(2, 2),
+        max_gen(1),
+        problem=base.derive(),
+    )
+    other = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    root = Islands([pymoo_island, other], migration_interval=1)
+    evaluator = ScriptedEvaluator()
+    runtime = _Runtime(root, base, evaluator, seed=1)
+    try:
+        with pytest.raises(ConfigurationError) as raised:
+            runtime.run()
+        assert "population.accepts_injected_rows=False" in str(raised.value)
+        assert raised.value.diagnostics[0].path == runtime.tree.position_of(algorithm)
+        assert evaluator.submitted == []
+    finally:
+        runtime.close()
+
+
+def test_an_island_that_only_gives_rows_may_decline_to_take_them() -> None:
+    base = _problem()
+    giver = _island(base.derive(), [[0.0, 0.0]], generations=2)
+    giver.strategy.extra = _CannotTakeRows()
+    taker = _island(base.derive(), [[2.0, 0.0]], generations=2)
+    root = Islands([giver, taker], topology=[[0, 1], [0, 0]])
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+        assert root.migration_events
+    finally:
+        runtime.close()
+
+
+def test_islands_refuse_anything_but_optimizers() -> None:
+    with pytest.raises(ValidationError, match="island 1 must be an Optimizer"):
+        Islands([_island(_problem(), [[0.0, 0.0]], generations=1), _Neutral()])
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_an_optimizer_without_a_strategy_is_refused_before_any_evaluation(
+    nested: bool,
+) -> None:
+    bare = Optimizer(None, RandomInitializer(2, 2), max_gen(2))
+    root = Islands([bare]) if nested else bare
+    evaluator = ScriptedEvaluator()
+    with pytest.raises(ConfigurationError, match="strategy is not set") as raised:
+        _Runtime(root, _problem(), evaluator, seed=1)
+    path = "islands[0].strategy" if nested else "strategy"
+    assert str(raised.value.diagnostics[0].path) == path
+    assert evaluator.submitted == []
+
+
+def test_declaration_false_is_allowed_when_migration_is_disabled() -> None:
+    base = _problem()
+    first = _island(base.derive(), [[0.0, 0.0]], generations=1)
+    first.strategy.extra = _CannotTakeRows()
+    second = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    root = Islands([first, second], migration_interval=0)
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+        assert root.migration_events == []
+    finally:
+        runtime.close()
+
+
+def test_an_island_without_edges_may_declare_that_it_takes_no_rows() -> None:
+    base = _problem()
+    alone = _island(base.derive(), [[0.0, 0.0]], generations=1)
+    alone.strategy.extra = _CannotTakeRows()
+    runtime = _Runtime(Islands([alone]), base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+        assert alone.observation.gen == 1
+    finally:
+        runtime.close()
+
+
+def test_inner_template_declaring_no_injected_rows_does_not_refuse_island() -> None:
+    base = _problem()
+    template = _island(base.derive(), [[9.0, 9.0]], generations=1)
+    template.strategy.extra = _CannotTakeRows()
+    first = _island(base.derive(), [[0.0, 0.0]], generations=2)
+    first.strategy.inner_template = template
+    second = _island(base.derive(), [[2.0, 0.0]], generations=2)
+    root = Islands(
+        [first, second],
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        runtime.run()
+        assert root.migration_events
+    finally:
+        runtime.close()
+
+
+def test_operation_refuses_target_after_component_replacement_declares_no_rows() -> (
+    None
+):
+    base = _problem()
+    first = _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
+    second = _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
+    second.strategy.extra = _Neutral()
+    root = Islands(
+        [first, second],
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        position = runtime.tree.position_of(second.strategy.extra)
+        runtime.request(ReplaceComponent(position, _CannotTakeRows()))
+        with pytest.raises(
+            ConfigurationError, match=r"population\.accepts_injected_rows=False"
+        ):
+            runtime.run()
+    finally:
+        runtime.close()
+
+
+def test_subclass_overriding_only_propose_works() -> None:
+    base = _problem()
+    source = _island(base.derive(), [[0.0, 0.0]], generations=1)
+    target = _island(base.derive(), [[1.0, 0.0]], generations=1)
+    calls: list[str] = []
+
+    class Transfer(Islands):
+        def __init__(self, source: Optimizer, target: Optimizer) -> None:
+            super().__init__([source, target], migration_interval=0)
+            self.every = 1
+
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            del archive, pareto_archive, progress, limit
+            source, target = self.islands
+            source.step_once()
+            calls.append("source")
+            target.step_once()
+            calls.append("target")
+            return Proposal(candidates=population.empty_like())
+
+    root = Transfer(source, target)
+    _run(root, base)
+    assert calls[:2] == ["source", "target"]
+    assert set(calls) == {"source", "target"}
+    assert source.observation.finish_reason is not None
+    assert target.observation.finish_reason is not None
+    assert root.migration_events == []
+
+
+def test_islands_preparation_passes_and_root_collections_are_empty() -> None:
+    base = _problem()
+    root = Islands([_island(base.derive(), [[0.0, 0.0]], generations=1)])
+    assert validate_preparation(root, base) == []
+    observations = _run(root, base)
+    assert observations
+    observation = root.observation
+    assert len(observation.population) == 0
+    assert len(observation.archive) == 0
+    assert len(observation.pareto_archive) == 0

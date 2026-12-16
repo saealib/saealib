@@ -814,6 +814,21 @@ for _runtime_name, _runtime_description in (
         "A child optimization evaluates the enclosing optimization's function "
         "in an unrelated problem without a source.",
     ),
+    (
+        "island_without_comparator",
+        "An island has no comparator to rank rows for migration.",
+    ),
+    (
+        "optimization_takes_no_rows",
+        "A component of the optimization declares that it cannot take rows added from "
+        "outside its own proposals.",
+    ),
+    (
+        "island_problem_mismatch",
+        "Migration joins islands whose problems differ in their objective "
+        "function, evaluation adapter, constraints, direction, dimension, or "
+        "objective count.",
+    ),
 ):
     DIAGNOSTIC_CODES.register(
         _runtime_name,

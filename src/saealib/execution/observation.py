@@ -189,6 +189,14 @@ class OptimizationState:
         object.__setattr__(clone, "_finish_reason", reason)
         return clone
 
+    def _with_population(self, population: Any) -> OptimizationState:
+        """Return an instance of this observation that shows ``population``."""
+        clone = object.__new__(OptimizationState)
+        for name in OptimizationState.__slots__:
+            object.__setattr__(clone, name, object.__getattribute__(self, name))
+        object.__setattr__(clone, "_population", _read_only_value(population))
+        return clone
+
     @property
     def step(self) -> int:
         """Return the last published step number."""

@@ -62,7 +62,9 @@ def _abandoned(runtime: Any) -> tuple[Any, np.ndarray]:
 
 def _replayed(runtime: Any) -> list[Any]:
     return [
-        arrival for group in runtime.optimization._replay_groups() for arrival in group
+        arrival
+        for arrival in runtime.ledger.rewind()
+        if runtime.optimization._arrival_plan(arrival) is not None
     ]
 
 

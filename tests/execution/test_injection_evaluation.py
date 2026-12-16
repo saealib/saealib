@@ -1549,17 +1549,20 @@ def test_a_flow_plan_does_not_adopt_the_records_of_a_row_request() -> None:
         plan = EvaluationPlan.of(entry.candidate_ids)
         assert (
             runtime.optimization._adoptable(
-                plan, owner, runtime.optimization.step_index, set()
+                plan, owner, runtime.optimization.step_index
             )
             == []
         )
-        adopted = runtime.optimization._adoptable(
-            EvaluationPlan.of(entry.candidate_ids, metadata={ORIGIN_KIND_METADATA: 2}),
-            owner,
-            runtime.optimization.step_index,
-            set(),
+        assert (
+            runtime.optimization._adoptable(
+                EvaluationPlan.of(
+                    entry.candidate_ids, metadata={ORIGIN_KIND_METADATA: 2}
+                ),
+                owner,
+                runtime.optimization.step_index,
+            )
+            == []
         )
-        assert adopted
     finally:
         runtime.close()
 

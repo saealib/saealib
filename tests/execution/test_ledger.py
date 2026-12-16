@@ -1634,6 +1634,7 @@ def test_adopt_moves_the_record_to_the_new_ticket() -> None:
     record = original.requests[0]
     assert ledger.lookup(record.identity) == [record]
 
+    ledger.mark_left_behind(0)
     adopted = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0, adopt=record)
 
     assert original.requests == []
@@ -1665,6 +1666,7 @@ def test_adopting_a_terminal_record_keeps_the_flag_on_the_new_ticket() -> None:
     )
     record = original.requests[0]
 
+    ledger.mark_left_behind(0)
     adopted = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0, adopt=record)
 
     assert original.terminal_on_failure is True
@@ -1678,6 +1680,7 @@ def test_adopting_a_record_with_different_inputs_raises() -> None:
     original = ledger.issue(_ids([1]), candidates, owner=_owner(), step=0)
     record = original.requests[0]
 
+    ledger.mark_left_behind(0)
     with pytest.raises(ValidationError):
         ledger.issue(_ids([2]), candidates, owner=_owner(), step=0, adopt=record)
     assert ledger.charged == 1
@@ -2272,6 +2275,7 @@ def test_a_restored_arrival_keeps_the_record_it_was_delivered_for() -> None:
     evaluator.available = 1
     (delivered,) = ledger.poll()
     assert delivered.final
+    ledger.mark_left_behind(0)
     adopted = ledger.issue(
         plan, candidates, owner=_owner(), step=0, adopt=original.requests[0]
     )
@@ -2570,6 +2574,7 @@ def test_an_unavailable_hold_does_not_move_an_adopted_record() -> None:
         )
     )
 
+    ledger.mark_left_behind(0)
     with pytest.raises(BudgetExhaustedError):
         ledger.issue(plan, candidates, owner=_owner(), step=0, hold=hold, adopt=record)
 
@@ -2863,6 +2868,7 @@ def test_adopting_a_suspended_record_submits_only_the_remaining_retry_rows() -> 
     assert record.state.value == "waiting"
     assert record.retry_failure is not None
 
+    ledger.mark_left_behind(0)
     adopted = ledger.issue(
         _ids([1, 2]),
         _Candidates([1, 2]),
@@ -3289,6 +3295,7 @@ def test_a_budget_refusal_after_adopting_a_suspended_retry_keeps_its_reason() ->
     assert record.retry_failure is not None
     assert record.state.value == "waiting"
 
+    ledger.mark_left_behind(0)
     ledger.issue(plan, candidates, owner=_owner(), step=0, adopt=record)
 
     assert record.retry_failure is None

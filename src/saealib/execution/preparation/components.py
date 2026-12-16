@@ -65,22 +65,33 @@ def _required_component_diagnostics(
     part: _OptimizationPart,
 ) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
-    strategy_position = part.root.child_attribute("strategy")
-    strategy = part.tree.get(strategy_position)
-    if strategy is None:
-        return (_missing_component("strategy", strategy_position),)
     required_children, warning = _declaration(
-        strategy,
-        strategy_position,
+        part.tree[part.root],
+        part.root,
         "_required_children",
         "required child declaration",
     )
     if warning is not None:
         diagnostics.append(warning)
     for name in required_children:
-        position = strategy_position.child_attribute(name)
+        position = part.root.child_attribute(name)
         if part.tree.get(position) is None:
             diagnostics.append(_missing_component(name, position))
+    strategy_position = part.root.child_attribute("strategy")
+    strategy = part.tree.get(strategy_position)
+    if strategy is not None:
+        strategy_required, warning = _declaration(
+            strategy,
+            strategy_position,
+            "_required_children",
+            "required child declaration",
+        )
+        if warning is not None:
+            diagnostics.append(warning)
+        for name in strategy_required:
+            position = strategy_position.child_attribute(name)
+            if part.tree.get(position) is None:
+                diagnostics.append(_missing_component(name, position))
     return tuple(diagnostics)
 
 

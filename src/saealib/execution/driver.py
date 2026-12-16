@@ -91,6 +91,7 @@ from saealib.component.boundary import (
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
+from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -123,6 +124,7 @@ from saealib.execution.commit import (
     _portable_checkpointing_refusal,
     _record_pending,
     _RecordStore,
+    _refuses_injected_rows,
     _rollback_failure,
     _run_commit_point,
     _value_key,
@@ -174,6 +176,7 @@ from saealib.execution.observation import (
     immutable_seed,
     problem_facts,
 )
+from saealib.execution.preparation.components import _required_component_diagnostics
 from saealib.execution.random_streams import _RandomStreams
 from saealib.execution.transition_evaluation import apply_true_rows, rows_for
 from saealib.identity import IDAllocator
@@ -487,6 +490,13 @@ class _Runtime:
             )
         parts = _optimization_parts(tree)
         for root_position, part in parts.items():
+            for diagnostic in _required_component_diagnostics(part):
+                if diagnostic.severity is Severity.ERROR:
+                    raise ConfigurationError(
+                        diagnostic.message,
+                        code=diagnostic.code,
+                        diagnostics=(diagnostic,),
+                    )
             if not _problem_decided(part):
                 continue
             enclosing = (
@@ -2666,6 +2676,43 @@ class _Optimization:
         while self._next_arrivals():
             self._receive(trial)
         return taken
+
+    def _check_takes_rows(self) -> None:
+        """Refuse when a component of this optimization takes no outside rows."""
+        tree = self.tables.tree
+        position = _refuses_injected_rows(_optimization_parts(tree)[self.position])
+        if position is not None:
+            raise _config_error(
+                position,
+                f"{type(tree[position]).__name__} at {position} declares "
+                "population.accepts_injected_rows=False, so "
+                f"the optimization at {self.position} cannot take rows from outside",
+                "optimization_takes_no_rows",
+            )
+
+    def _place_rows(
+        self,
+        indices: np.ndarray,
+        values: dict[str, np.ndarray],
+    ) -> None:
+        """Overwrite rows of this optimization's published population."""
+        self._check_takes_rows()
+        old_published = self._published
+        old_observation = self._observation
+        population = _copy_collection(old_published.population)
+        population.update_rows(indices, values)
+        self._published = _PublishedCollections(
+            population=population,
+            archive=old_published.archive,
+            pareto_archive=old_published.pareto_archive,
+        )
+        self._observation = old_observation._with_population(population)
+
+        def restore() -> None:
+            self._published = old_published
+            self._observation = old_observation
+
+        self._run.open_attempt.journal.record_restore(restore)
 
     def _publish(
         self,

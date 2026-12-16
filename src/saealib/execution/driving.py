@@ -26,7 +26,7 @@ import numbers
 import weakref
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
@@ -376,12 +376,15 @@ class Optimizer(Component):
     The optimizer holds the initializer that produces the candidates of step 0,
     the strategy that describes one generation's flow, and the condition the run
     stops on.  A subclass may replace any of them, or override the four role
-    methods.
+    methods.  One that has no strategy passes ``None`` for it and declares
+    ``_required_children = ()``; without that declaration a missing strategy is
+    refused when the run starts.
 
     Parameters
     ----------
-    strategy : OptimizationStrategy
-        Component that describes one generation's flow.
+    strategy : OptimizationStrategy or None, optional
+        Component that describes one generation's flow.  ``None`` is for a
+        component that implements the role methods itself and has no strategy.
     initializer : Initializer or None, optional
         Component that produces the candidates of step 0.  ``None`` starts the
         run from the population it is given, with nothing to evaluate.
@@ -431,9 +434,11 @@ class Optimizer(Component):
     collection.
     """
 
+    _required_children: ClassVar[tuple[str, ...]] = ("strategy",)
+
     def __init__(
         self,
-        strategy: OptimizationStrategy,
+        strategy: OptimizationStrategy | None = None,
         initializer: Initializer | None = None,
         termination: Any = None,
         *,
@@ -451,16 +456,22 @@ class Optimizer(Component):
     @property
     def completion(self) -> Any:
         """Return how the run delivers results, as the strategy declares it."""
+        if self.strategy is None:
+            return "complete_batch"
         return self.strategy.completion
 
     @property
     def refill(self) -> bool:
         """Return whether the strategy lets a plan outlive its step."""
+        if self.strategy is None:
+            return False
         return bool(self.strategy.supports_async_refill)
 
     @property
     def promotion_planner(self) -> bool:
         """Return whether the proposals are built from a promotion planner."""
+        if self.strategy is None:
+            return False
         return _promotion_planner(self.strategy)
 
     @property
@@ -490,6 +501,9 @@ class Optimizer(Component):
         """
         requested = self._requested_comparator
         if requested is None:
+            if self.strategy is None:
+                self.comparator = None
+                return
             selected = cast(Comparator, _default_comparator(problem))
             self.comparator = _comparator_component(selected, problem)
             self._default_component_provenance = (
@@ -554,6 +568,10 @@ class Optimizer(Component):
         The strategy builds its proposal from the population and the archive;
         the Pareto archive belongs to this node and is not passed on.
         """
+        if self.strategy is None:
+            raise ConfigurationError(
+                "the optimizer has no strategy to propose candidates with"
+            )
         return self.strategy.propose(
             population,
             archive,
@@ -579,6 +597,10 @@ class Optimizer(Component):
         the Pareto archive belongs to this node and is not passed on.
         """
         if progress.step >= 1:
+            if self.strategy is None:
+                raise ConfigurationError(
+                    "the optimizer has no strategy to apply results with"
+                )
             self.strategy.apply_results(
                 results,
                 population,

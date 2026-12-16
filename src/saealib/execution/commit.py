@@ -2417,6 +2417,11 @@ def _enclosing_problems(
     return tuple(found)
 
 
+def _same_evaluation_function(left: Any, right: Any) -> bool:
+    """Return whether two problems evaluate the same objective function."""
+    return getattr(left, "func", None) is getattr(right, "func", None)
+
+
 def _check_child_problem(
     part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
 ) -> None:
@@ -2437,10 +2442,7 @@ def _check_child_problem(
         return
     if getattr(child_problem, "source", None) is not None:
         return
-    if any(
-        getattr(child_problem, "func", None) is getattr(problem, "func", None)
-        for problem in enclosing
-    ):
+    if any(_same_evaluation_function(child_problem, problem) for problem in enclosing):
         raise _config_error(
             part.root,
             f"{part.root} evaluates the same function in an unrelated problem "
@@ -2506,15 +2508,23 @@ def _injected_rows_refusal(
     """Return the refusal of population rows by a component of the tree."""
     if target != _POPULATION_TARGET:
         return None
-    for position in tree:
-        component = tree[position]
-        if _declares_assumption_false(component, "population.accepts_injected_rows"):
-            message = (
-                f"a row request targets population, but "
-                f"{type(component).__name__} at {position} declares "
-                "population.accepts_injected_rows=False"
-            )
-            return position, ValidationError(message)
+    position = _refuses_injected_rows(_optimization_parts(tree)[Position.root()])
+    if position is None:
+        return None
+    return position, ValidationError(
+        f"a row request targets population, but "
+        f"{type(tree[position]).__name__} at {position} declares "
+        "population.accepts_injected_rows=False"
+    )
+
+
+def _refuses_injected_rows(part: _OptimizationPart) -> Position | None:
+    """Return the place in *part* whose component takes no rows from outside."""
+    for position in part.positions:
+        if _declares_assumption_false(
+            part.tree[position], "population.accepts_injected_rows"
+        ):
+            return position
     return None
 
 

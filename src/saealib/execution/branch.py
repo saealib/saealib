@@ -288,6 +288,7 @@ def _create_branch(
                 f"{owner.step_index}-{template_position}-{key!r}"
             ),
             counts=run._problem_counts,
+            raise_submit_errors=True,
         )
     scope = f"{owner.position}/{template_position}/{key!r}"
     if tables.problem_scope is not None:

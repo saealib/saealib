@@ -883,6 +883,9 @@ class _EvaluationLedger:
         Seconds after which a submitted request is cancelled or detached.
     retry_limit : int, optional
         Physical retries a failed request may receive.
+    raise_submit_errors : bool, optional
+        Let every ``submit`` exception leave the ledger, also one a ticket asks
+        to have turned into a failed arrival.
     """
 
     def __init__(
@@ -897,6 +900,7 @@ class _EvaluationLedger:
         timeout: float | None = None,
         retry_limit: int = 0,
         counts: Any = None,
+        raise_submit_errors: bool = False,
     ) -> None:
         if not isinstance(namespace, str) or not namespace:
             raise ValidationError("namespace must be a non-empty string")
@@ -936,6 +940,7 @@ class _EvaluationLedger:
                 "timeout requires an evaluator with cancellation or detach support"
             )
         self.evaluator = evaluator
+        self._raise_submit_errors = raise_submit_errors
         self.problem = problem
         self.namespace = namespace
         self.max_pending = None if max_pending is None else int(max_pending)
@@ -2447,7 +2452,7 @@ class _EvaluationLedger:
         """Return whether a submit exception became a terminal arrival."""
         if self._fatal is not None or not isinstance(exc, Exception):
             return False
-        if isinstance(exc, EvaluationFatalError):
+        if self._raise_submit_errors or isinstance(exc, EvaluationFatalError):
             return False
         if failed is None or failed.ticket is None:
             return False

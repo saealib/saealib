@@ -33,6 +33,7 @@ from saealib.core.state import (
     StatePatch,
     StateView,
 )
+from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
 from saealib.operators.crossover import (
     Crossover,
@@ -1001,15 +1002,9 @@ class GA(AskTellAlgorithm):
         )
         return StatePatch(writes={POPULATIONS_MAIN: population})
 
-    def _for_driver(self, *, problem: Problem) -> _GAComponent:
-        """Return this algorithm's settings as a driven-run algorithm component.
-
-        ``problem`` is the problem the component is prepared for; its named
-        bounds service and dense numeric view are resolved and checked here,
-        before the run evaluates anything.
-        """
+    def _for_driver(self) -> _GAComponent:
+        """Return this algorithm's settings as a driven-run algorithm component."""
         return _GAComponent(
-            bounds=_driver_bounds(problem),
             crossover=self.crossover,
             mutation=self.mutation,
             parent_selection=self.parent_selection,
@@ -1026,10 +1021,9 @@ class GA(AskTellAlgorithm):
 class _GAComponent(_AlgorithmComponent):
     """The built-in genetic algorithm as a driven-run algorithm component.
 
-    Holds one GA configuration's operators, each at one attribute, and the
-    bounds service of the problem it was prepared for.  The crossover gate
-    draws from this component's position stream and every operator and
-    selection from the stream bound to its own position.
+    Holds one GA configuration's operators, each at one attribute.  The
+    crossover gate draws from this component's position stream and every
+    operator and selection from the stream bound to its own position.
     """
 
     _representation_requirement = RepresentationSpec(kind="vector")
@@ -1037,7 +1031,6 @@ class _GAComponent(_AlgorithmComponent):
     def __init__(
         self,
         *,
-        bounds: BoundsService,
         crossover: Crossover,
         mutation: Mutation,
         parent_selection: ParentSelection,
@@ -1051,7 +1044,6 @@ class _GAComponent(_AlgorithmComponent):
             Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
         ) = "batch",
     ) -> None:
-        self.bounds = bounds
         self.crossover = crossover
         self.mutation = mutation
         self.parent_selection = parent_selection
@@ -1064,6 +1056,14 @@ class _GAComponent(_AlgorithmComponent):
         self.variation_execution = variation_execution
         _resolve_variation_execution(self.variation_execution, "crossover")
         _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Check the bound problem's bounds before the component enters."""
+        del population_size
+        _driver_bounds(problem)
+        return ()
 
     def ask(
         self,
@@ -1078,7 +1078,7 @@ class _GAComponent(_AlgorithmComponent):
         target = n_offspring if n_offspring is not None else len(population)
         cand = _offspring_genomes(
             self.problem,
-            self.bounds.bounds,
+            _driver_bounds(self.problem).bounds,
             population,
             comparator,
             target=target,

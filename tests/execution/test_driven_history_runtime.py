@@ -424,7 +424,6 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
 def test_generation_based_decision_has_no_surrogate_prediction() -> None:
     problem = _problem()
     strategy = GenerationBasedStrategy(1)._for_driver(
-        problem=problem,
         algorithm=_ga(problem, deterministic=True),
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),

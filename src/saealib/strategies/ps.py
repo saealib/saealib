@@ -34,7 +34,6 @@ from saealib.surrogate.training_set import _require_own_for_driver
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
-    from saealib.problem import Problem
 
 
 def build_ps_template(n_candidates: int) -> Pipeline:
@@ -103,7 +102,6 @@ class PreSelectionStrategy(TemplateStrategy):
     def _for_driver(
         self,
         *,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any,
         acquisition: Any,
@@ -116,7 +114,6 @@ class PreSelectionStrategy(TemplateStrategy):
         return _PreSelectionStrategyComponent(
             n_candidates=self.n_candidates,
             n_select=self.n_select,
-            problem=problem,
             algorithm=algorithm,
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,
@@ -174,7 +171,6 @@ class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
         *,
         n_candidates: int,
         n_select: int,
-        problem: Problem,
         algorithm: Any,
         surrogate_manager: Any,
         acquisition: Any,
@@ -210,7 +206,6 @@ class _PreSelectionStrategyComponent(_ScoredStrategyComponent):
                 )
             )
         super().__init__(
-            problem=problem,
             algorithm=algorithm,
             surrogate_manager=surrogate_manager,
             acquisition=acquisition,

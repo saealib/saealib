@@ -191,7 +191,7 @@ def _genome_ga(crossover: Any = None, mutation: Any = None) -> GenomeGA:
 
 
 def _genome_algorithm(problem: Problem, mutation: Any = None) -> Any:
-    return _genome_ga(mutation=mutation)._for_driver(problem=problem)
+    return _genome_ga(mutation=mutation)._for_driver()
 
 
 def _failing_genome(problem: Problem) -> Any:
@@ -211,16 +211,15 @@ def _sequence_algorithm(problem: Problem) -> Any:
         SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver(problem=problem)
+    )._for_driver()
 
 
 def _swarm(problem: Problem, cls: type = _PSOComponent, **options: Any) -> Any:
     """Return a driven swarm of ``cls`` with the settings given to ``PSO``."""
-    component = PSO(**options)._for_driver(problem=problem)
+    component = PSO(**options)._for_driver()
     if cls is _PSOComponent:
         return component
     return cls(
-        bounds=component.bounds,
         w=component.w,
         c1=component.c1,
         c2=component.c2,
@@ -258,6 +257,15 @@ def _settle(runtime: _Runtime) -> StepStatus:
         if status is not StepStatus.WAITING:
             return status
     raise AssertionError("the trial stayed open")
+
+
+def _assert_problem_refused(
+    problem: Problem, algorithm: Any, exception: type, match: str
+) -> None:
+    evaluator = ScriptedEvaluator()
+    with pytest.raises(exception, match=match):
+        _runtime(problem, evaluator, _strategy(algorithm))
+    assert evaluator.submitted == []
 
 
 class _PairSwapCrossover(OrderCrossover):
@@ -817,54 +825,63 @@ def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
 
 
 def test_operators_a_driven_genome_algorithm_cannot_vary_with_are_refused() -> None:
-    problem = _permutation_problem()
     with pytest.raises(ConfigurationError, match="'crossover' position"):
-        _genome_ga(crossover=_DuckCrossover())._for_driver(problem=problem)
+        _genome_ga(crossover=_DuckCrossover())._for_driver()
     with pytest.raises(ConfigurationError, match="'crossover' position"):
-        _genome_ga(crossover=_BareComponent())._for_driver(problem=problem)
+        _genome_ga(crossover=_BareComponent())._for_driver()
     with pytest.raises(ConfigurationError, match="offers neither"):
-        _genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))._for_driver(
-            problem=problem
-        )
+        _genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))._for_driver()
     with pytest.raises(ConfigurationError, match="'mutation' position"):
-        _genome_ga(mutation=_BareComponent())._for_driver(problem=problem)
+        _genome_ga(mutation=_BareComponent())._for_driver()
     with pytest.raises(ConfigurationError, match="offers neither"):
         GenomeGA(
             OrderCrossover(),
             MutationUniform(prob_var=0.5),
             SequentialSelection(),
             TruncationSelection(),
-        )._for_driver(problem=problem)
+        )._for_driver()
     with pytest.raises(ConfigurationError, match="'parent_selection' position"):
         GenomeGA(
             OrderCrossover(),
             SwapMutation(),
             _BareComponent(),
             TruncationSelection(),
-        )._for_driver(problem=problem)
+        )._for_driver()
     with pytest.raises(ConfigurationError, match="'survivor_selection' position"):
         GenomeGA(
             OrderCrossover(),
             SwapMutation(),
             SequentialSelection(),
             _BareComponent(),
-        )._for_driver(problem=problem)
+        )._for_driver()
 
 
-def test_a_space_without_a_genome_codec_is_refused_at_preparation() -> None:
-    with pytest.raises(ValidationError, match="GenomeCodec"):
-        _genome_ga()._for_driver(problem=_object_problem())
+def test_a_space_without_a_genome_codec_is_refused_before_initial_evaluation() -> None:
+    _assert_problem_refused(
+        _object_problem(),
+        _genome_ga()._for_driver(),
+        ConfigurationError,
+        "GenomeCodec",
+    )
     space = PermutationSpace(4)
     space.services.register("GenomeCodec", object())
     problem = Problem(
         func=_tour, dim=space.dim, n_obj=1, direction=np.array([-1.0]), space=space
     )
-    with pytest.raises(ConfigurationError, match="no encode method"):
-        _genome_ga()._for_driver(problem=problem)
+    _assert_problem_refused(
+        problem,
+        _genome_ga()._for_driver(),
+        ConfigurationError,
+        "no encode method",
+    )
     problem = _permutation_problem()
     problem.space.services.register("GenomeCodec", None)
-    with pytest.raises(ConfigurationError, match="no encode method"):
-        _genome_algorithm(problem)
+    _assert_problem_refused(
+        problem,
+        _genome_algorithm(problem),
+        ConfigurationError,
+        "no encode method",
+    )
 
 
 # ----------------------------------------------------------- driven swarm runs
@@ -1468,7 +1485,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
-    )._for_driver(problem=problem)
+    )._for_driver()
     strategy = _strategy(genome)
     evaluator = ScriptedEvaluator()
     runtime = _runtime(
@@ -1561,15 +1578,30 @@ def test_a_crossover_replaced_mid_run_is_read_at_the_next_ask() -> None:
 # ------------------------------------------------------------- preparation
 
 
-def test_a_problem_the_swarm_does_not_drive_is_refused_at_preparation() -> None:
-    with pytest.raises(ConfigurationError, match="one objective"):
-        _swarm(_sphere_problem(n_obj=2))
-    with pytest.raises(ConfigurationError, match="continuous"):
-        _swarm(_mixed_problem())
-    with pytest.raises(ConfigurationError, match="continuous"):
-        _swarm(_categorical_problem())
-    with pytest.raises(ValidationError, match="BoundsService"):
-        _swarm(_permutation_problem())
+def test_a_problem_the_swarm_does_not_drive_is_refused_before_initial_evaluation() -> (
+    None
+):
+    _assert_problem_refused(
+        _sphere_problem(n_obj=2),
+        _swarm(_sphere_problem()),
+        ConfigurationError,
+        "one objective",
+    )
+    _assert_problem_refused(
+        _mixed_problem(), _swarm(_sphere_problem()), ConfigurationError, "continuous"
+    )
+    _assert_problem_refused(
+        _categorical_problem(),
+        _swarm(_sphere_problem()),
+        ConfigurationError,
+        "continuous",
+    )
+    _assert_problem_refused(
+        _permutation_problem(),
+        _swarm(_sphere_problem()),
+        ConfigurationError,
+        "BoundsService",
+    )
 
 
 # ------------------------------------------------------- shared position update
@@ -1698,7 +1730,7 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
         mutation.seed = seeds["mutation"]
         algorithm = GenomeGA(
             crossover, mutation, parent_selection, survivor_selection
-        )._for_driver(problem=problem)
+        )._for_driver()
         algorithm.seed = seeds["algorithm"]
         evaluator = ScriptedEvaluator()
         runtime = _runtime(
@@ -1737,7 +1769,7 @@ def test_the_genome_methods_win_and_receive_their_own_streams() -> None:
     crossover, mutation = _SelfRngCrossover(), _SelfRngMutation()
     algorithm = GenomeGA(
         crossover, mutation, SequentialSelection(), TruncationSelection()
-    )._for_driver(problem=problem)
+    )._for_driver()
     runtime = _runtime(
         problem,
         ScriptedEvaluator(),
@@ -1761,7 +1793,7 @@ def test_operator_genomes_are_checked_before_they_are_evaluated() -> None:
         SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver(problem=problem)
+    )._for_driver()
     evaluator = ScriptedEvaluator()
     runtime = _runtime(
         problem,
@@ -1949,7 +1981,7 @@ def test_a_replayed_permutation_run_matches_the_public_genome_algorithm() -> Non
         driven_mutation,
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver(problem=problem)
+    )._for_driver()
     driven_evaluator = ScriptedEvaluator()
     runtime = _runtime(
         problem,

@@ -177,15 +177,14 @@ def test_vector_operators_match_vector_spaces_and_reject_other_kinds(
 
 
 def test_genetic_and_particle_swarm_components_declare_vector_requirement() -> None:
-    problem = _vector_problem(3)
     components = (
         GA(
             CrossoverSBX(0.9, 15.0),
             MutationUniform(),
             SequentialSelection(),
             TruncationSelection(),
-        )._for_driver(problem=problem),
-        PSO()._for_driver(problem=problem),
+        )._for_driver(),
+        PSO()._for_driver(),
     )
     matching = _vector_space(3).representation
     mismatching = PermutationSpace(3).representation
@@ -199,8 +198,7 @@ def test_pymoo_component_declares_vector_requirement() -> None:
     pytest.importorskip("pymoo")
     from pymoo.algorithms.soo.nonconvex import ga as pymoo_ga
 
-    problem = _vector_problem(3)
-    component = PymooAlgorithm(pymoo_ga.GA(pop_size=4))._for_driver(problem=problem)
+    component = PymooAlgorithm(pymoo_ga.GA(pop_size=4))._for_driver()
     requirement = _component_representation_requirement(component)
     assert requirement == RepresentationSpec(kind="vector")
     _assert_matches_and_rejects(
@@ -214,10 +212,9 @@ def test_deap_component_declares_vector_requirement() -> None:
     pytest.importorskip("deap")
     from deap import cma
 
-    problem = _vector_problem(3)
     component = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     requirement = _component_representation_requirement(component)
     assert requirement == RepresentationSpec(kind="vector")
     _assert_matches_and_rejects(

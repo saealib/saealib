@@ -28,6 +28,7 @@ from saealib.core.contracts import (
     ServiceRequirement,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
+from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
@@ -146,6 +147,20 @@ def _updated_pbest(
             pbest_f[i] = f_new[i]
             pbest_cv[i] = cv_new[i]
     return pbest_x, pbest_f, pbest_cv
+
+
+def _pso_problem_refusal(problem: Problem) -> str | None:
+    """Return why a driven swarm cannot optimise ``problem``, or ``None``."""
+    if problem.n_obj != 1:
+        return (
+            f"a driven PSO optimises one objective, and the problem has {problem.n_obj}"
+        )
+    if problem.integer_mask.any() or problem.categorical_mask.any():
+        return (
+            "a driven PSO moves continuous particle positions, and the "
+            "problem has integer or categorical variables"
+        )
+    return None
 
 
 @register()
@@ -457,26 +472,9 @@ class PSO(AskTellAlgorithm):
         sorted_idx = ctx.comparator.sort_population(pbest_pop)
         return pbest_x[sorted_idx[0]]
 
-    def _for_driver(self, *, problem: Problem) -> _PSOComponent:
-        """Return this swarm's settings as a driven-run algorithm component.
-
-        ``problem`` is the problem the component is prepared for.  The driven
-        swarm moves continuous positions of one objective against the problem's
-        named bounds service, and refuses any other problem here, before the
-        run evaluates anything.
-        """
-        if problem.n_obj != 1:
-            raise ConfigurationError(
-                "a driven PSO optimises one objective, and the problem has "
-                f"{problem.n_obj}"
-            )
-        if problem.integer_mask.any() or problem.categorical_mask.any():
-            raise ConfigurationError(
-                "a driven PSO moves continuous particle positions, and the "
-                "problem has integer or categorical variables"
-            )
+    def _for_driver(self) -> _PSOComponent:
+        """Return this swarm's settings as a driven-run algorithm component."""
         return _PSOComponent(
-            bounds=_driver_bounds(problem),
             w=self.w,
             c1=self.c1,
             c2=self.c2,
@@ -488,11 +486,10 @@ class PSO(AskTellAlgorithm):
 class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
     """The built-in particle swarm as a driven-run algorithm component.
 
-    Holds one configuration's coefficients and the bounds service of the
-    problem it was prepared for.  ``ask`` moves every particle from the
-    positions of the working population and ``tell`` writes the next particle
-    state in particle order, so the component updates from a proposal whose
-    rows all arrived.
+    Holds one configuration's coefficients.  ``ask`` moves every particle from
+    the positions of the working population and ``tell`` writes the next
+    particle state in particle order, so the component updates from a proposal
+    whose rows all arrived.
     """
 
     _requires_full_population = True
@@ -501,13 +498,11 @@ class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
     def __init__(
         self,
         *,
-        bounds: BoundsService,
         w: float,
         c1: float,
         c2: float,
         v_max: float | None,
     ) -> None:
-        self.bounds = bounds
         self.w = w
         self.c1 = c1
         self.c2 = c2
@@ -516,6 +511,27 @@ class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the particle-state columns the driven collections carry."""
         return _particle_columns(problem)
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a bound problem the swarm does not drive before entry."""
+        del population_size
+        refusal = _pso_problem_refusal(problem)
+        if refusal is not None:
+            return (
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=refusal,
+                    path=ContractPath(components=("algorithm",)),
+                    resolutions=(
+                        "Use a single-objective continuous problem for a driven PSO.",
+                    ),
+                ),
+            )
+        _driver_bounds(problem)
+        return ()
 
     def ask(
         self,
@@ -556,7 +572,7 @@ class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
             c2=self.c2,
             v_max=self.v_max,
             problem=self.problem,
-            bounds=self.bounds.bounds,
+            bounds=_driver_bounds(self.problem).bounds,
         )
 
         candidates = population.empty_like(capacity=popsize)

@@ -2107,16 +2107,27 @@ def _component_replacement_diagnostics(
     problem: Any,
     population_size: int | None,
 ) -> tuple[Diagnostic, ...]:
-    """Return the replacement diagnostics of one component at its position."""
+    """Return the replacement diagnostics of one component at its position.
+
+    The hook is asked during preparation, before step 0, and when a component
+    enters a running run.  It returns diagnostics, or raises
+    ``ConfigurationError`` or ``ValidationError`` to refuse the problem; the
+    refusal becomes one ERROR diagnostic at ``position`` with the error's
+    message, and its code when it names one.
+    """
     check = getattr(component, "_replacement_diagnostics", None)
     if not callable(check):
         return ()
-    findings = check(problem, population_size)
+    try:
+        diagnostics = check(problem, population_size)
+    except (ConfigurationError, ValidationError) as error:
+        code = getattr(error, "code", None) or "component_protocol_mismatch"
+        return (_diagnostic(position, str(error), code),)
     return tuple(
         diagnostic
         if diagnostic.path == position
         else replace(diagnostic, path=position)
-        for diagnostic in findings
+        for diagnostic in diagnostics
     )
 
 

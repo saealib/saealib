@@ -116,7 +116,7 @@ def _pymoo(problem: Any, *, allow_partial_tell: bool = False) -> Any:
 
     return PymooAlgorithm(
         GA(pop_size=4), allow_partial_tell=allow_partial_tell
-    )._for_driver(problem=problem)
+    )._for_driver()
 
 
 def _single(root: Any, problem: Any, code: str) -> Any:

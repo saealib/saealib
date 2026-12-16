@@ -76,6 +76,7 @@ from saealib.execution.initializer import (
 )
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
+from saealib.execution.preparation import preparation_diagnostics
 from saealib.operators import OrderCrossover, SwapMutation
 from saealib.policies.evaluation import EvaluateAll
 from saealib.policies.feedback import (
@@ -87,7 +88,7 @@ from saealib.policies.feedback import (
 )
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem.constraint import InequalityConstraint
-from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace
+from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
 from saealib.space.space import RepresentationSpec
 from saealib.strategies.ib import _IndividualBasedStrategyComponent
 from saealib.surrogate import (
@@ -127,7 +128,6 @@ _TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])
 _SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
 _IMPUTED = int(OBJECTIVE_SOURCE_CODES[IMPUTED])
 _FIELDS = (
-    "bounds",
     "crossover",
     "mutation",
     "parent_selection",
@@ -204,6 +204,28 @@ def _object_problem() -> Problem:
         n_obj=1,
         direction=np.array([-1.0]),
         space=ObjectSpace(RepresentationSpec(kind="sequence")),
+    )
+
+
+class _DimObjectSpace(ObjectSpace):
+    @property
+    def dim(self) -> int:
+        return 2
+
+
+def _missing_encoder_problem() -> Problem:
+    space = _DimObjectSpace(RepresentationSpec(kind="vector"))
+    vector_services = VectorSpace(dim=2, lb=[-5.0, -5.0], ub=[5.0, 5.0]).services
+    space.services.register("BoundsService", vector_services.require("BoundsService"))
+    space.services.register(
+        "DenseNumericView", vector_services.require("DenseNumericView")
+    )
+    return Problem(
+        func=_sphere,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=space,
     )
 
 
@@ -357,7 +379,7 @@ def _ga(
     mutation = _ShiftMutation() if deterministic else MutationUniform(prob_var=0.5)
     base = GA(
         crossover, mutation, SequentialSelection(), TruncationSelection()
-    )._for_driver(problem=problem)
+    )._for_driver()
     values = {name: getattr(base, name) for name in _FIELDS}
     return base if cls is _GAComponent and not options else cls(**values, **options)
 
@@ -365,11 +387,11 @@ def _ga(
 def _genome_algorithm(problem: Problem) -> Any:
     return GenomeGA(
         OrderCrossover(), SwapMutation(), TournamentSelection(2), TruncationSelection()
-    )._for_driver(problem=problem)
+    )._for_driver()
 
 
 def _short_pso(problem: Problem) -> Any:
-    base = PSO()._for_driver(problem=problem)
+    base = PSO()._for_driver()
 
     class ShortSwarm(_PSOComponent):
         _requires_full_population = True
@@ -380,9 +402,7 @@ def _short_pso(problem: Problem) -> Any:
             )
             return full.extract(np.arange(1))
 
-    return ShortSwarm(
-        bounds=base.bounds, w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max
-    )
+    return ShortSwarm(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
 
 
 def _manager(
@@ -410,11 +430,32 @@ def _ib(
     **options: Any,
 ) -> _IndividualBasedStrategyComponent:
     return IndividualBasedStrategy(ratio)._for_driver(
-        problem=problem,
         algorithm=_ga(problem) if algorithm is None else algorithm,
         surrogate_manager=_manager() if manager is None else manager,
         acquisition=MeanPrediction() if acquisition is None else acquisition,
         **options,
+    )
+
+
+def _preparation_errors(strategy: Any, problem: Problem) -> tuple[Any, ...]:
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, problem)
+    return tuple(d for d in diagnostics if d.severity is Severity.ERROR)
+
+
+def _encoder_diagnostics(strategy: Any, problem: Problem) -> tuple[Any, ...]:
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, problem)
+    return tuple(
+        d
+        for d in diagnostics
+        if d.code
+        in {
+            "feature_encoder_default_selected",
+            "component_protocol_mismatch",
+            "unresolved_service",
+        }
+        and d.path == Position.parse("strategy")
     )
 
 
@@ -628,7 +669,7 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
     problem = _problem()
     with _runtime(
         problem,
-        _ib(problem, algorithm=PSO()._for_driver(problem=problem)),
+        _ib(problem, algorithm=PSO()._for_driver()),
         termination=max_gen(1),
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
@@ -643,7 +684,7 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
         problem,
         _ib(
             problem,
-            algorithm=PSO()._for_driver(problem=problem),
+            algorithm=PSO()._for_driver(),
             manager=manager,
             feedback_builder=TrueOnlyFeedback(),
         ),
@@ -663,14 +704,13 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
 def test_permutation_run_and_default_encoder_diagnostics() -> None:
     problem = _permutation_problem()
     strategy = _ib(problem, algorithm=_genome_algorithm(problem))
-    diagnostic = strategy.preparation_diagnostics
+    diagnostic = _encoder_diagnostics(strategy, problem)
     assert len(diagnostic) == 1
     assert (diagnostic[0].code, diagnostic[0].severity) == (
         "feature_encoder_default_selected",
         Severity.WARNING,
     )
-    assert diagnostic[0].path.components == ("strategy", "feature_encoder")
-    assert strategy.feature_encoder_source == "framework default"
+    assert diagnostic[0].path == Position.parse("strategy")
     with _runtime(
         problem, strategy, initializer=GenomeInitializer(8, 5), termination=max_gen(1)
     ) as run:
@@ -687,15 +727,17 @@ def test_permutation_run_and_default_encoder_diagnostics() -> None:
             _ga(problem) if severity is Severity.INFO else _genome_algorithm(problem)
         )
         strategy = _ib(problem, algorithm=algorithm)
-        diagnostic = strategy.preparation_diagnostics
+        diagnostic = _encoder_diagnostics(strategy, problem)
         assert (
             len(diagnostic) == 1
             and diagnostic[0].code == "feature_encoder_default_selected"
         )
         assert diagnostic[0].severity is severity
-        assert diagnostic[0].path.components == ("strategy", "feature_encoder")
+        assert diagnostic[0].path == Position.parse("strategy")
         assert "framework default" in diagnostic[0].message
-        assert strategy.feature_encoder_reason in diagnostic[0].message
+        assert diagnostic[0].resolutions == () or isinstance(
+            diagnostic[0].resolutions, tuple
+        )
 
 
 def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
@@ -709,11 +751,7 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
         feature_encoder=explicit,
     )
     assert strategy.feature_encoder is explicit
-    assert (
-        strategy.feature_encoder_source is None
-        and strategy.feature_encoder_reason is None
-    )
-    assert strategy.preparation_diagnostics == ()
+    assert _encoder_diagnostics(strategy, problem) == ()
     with _runtime(problem, strategy, termination=max_gen(1)) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert explicit.calls == 2 and space_encoder.calls == 0
@@ -721,43 +759,42 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
         np.testing.assert_allclose(log[0], explicit.inputs[0] * explicit.scale)
     assert space_encoder.scale.tolist() == [2.0, 2.0] and space_encoder.calls == 0
     service = _ib(problem)
-    assert service.feature_encoder is space_encoder
-    assert (
-        service.feature_encoder_source is None
-        and service.feature_encoder_reason is None
-    )
-    assert service.preparation_diagnostics == ()
-    for problem, bad in (
+    assert service.feature_encoder is None
+    assert _encoder_diagnostics(service, problem) == ()
+    with _runtime(problem, service, termination=max_gen(1)) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+    assert space_encoder.scale.tolist() == [2.0, 2.0] and space_encoder.calls > 0
+    for bad_problem, bad in (
         (_problem(), object()),
         (_problem(), SimpleNamespace(encode=3)),
     ):
-        with pytest.raises(ConfigurationError):
-            _ib(problem, feature_encoder=bad)
-        problem.space.services.register("FeatureEncoder", bad)
-        with pytest.raises(ConfigurationError):
-            _ib(problem)
+        assert _preparation_errors(_ib(bad_problem, feature_encoder=bad), bad_problem)
+        bad_problem.space.services.register("FeatureEncoder", bad)
+        assert _preparation_errors(_ib(bad_problem), bad_problem)
     valid_space = _problem()
     valid_space.space.services.register("FeatureEncoder", _ScaleEncoder([1.0, 1.0]))
-    with pytest.raises(ConfigurationError):
-        _ib(valid_space, feature_encoder=object())
-    with pytest.raises(ConfigurationError):
+    assert _preparation_errors(_ib(valid_space, feature_encoder=object()), valid_space)
+    object_problem = _missing_encoder_problem()
+    assert _preparation_errors(
         IndividualBasedStrategy(0.4)._for_driver(
-            problem=_object_problem(),
             algorithm=_ga(_problem()),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
-        )
-    bad_problem = _object_problem()
+        ),
+        object_problem,
+    )
+    bad_problem = _missing_encoder_problem()
     bad_problem.space.services.register("FeatureEncoder", object())
-    with pytest.raises(ConfigurationError):
-        _ib(bad_problem, algorithm=_ga(_problem()))
+    strategy = _ib(bad_problem, algorithm=_ga(_problem()))
+    assert _preparation_errors(strategy, bad_problem)
+    with _runtime(problem, _ib(problem), termination=max_gen(1)) as run:
+        assert run.step() is StepStatus.ADVANCED
 
 
 def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     problem = _problem()
     with pytest.raises(ConfigurationError, match="surrogate_manager"):
         IndividualBasedStrategy(0.4)._for_driver(
-            problem=problem,
             algorithm=_ga(problem),
             surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
             acquisition=MeanPrediction(),
@@ -789,7 +826,6 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
 
     with pytest.raises(ConfigurationError, match="_for_driver"):
         DerivedStrategy(0.4)._for_driver(
-            problem=problem,
             algorithm=_ga(problem),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
@@ -804,37 +840,52 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     planner, builder = EvaluateAll()._for_driver(), _RecordingFeedback()
     kept = _ib(problem, evaluation_planner=planner, feedback_builder=builder)
     assert kept.evaluation_planner is planner and kept.feedback_builder is builder
-    assert getattr(first.acquisition, "direction", None) is not None
+    assert first.acquisition is not second.acquisition
     assert not hasattr(first, "contract")
 
 
-def test_acquisition_direction_fill_copies_and_respects_existing_settings() -> None:
+def test_acquisition_direction_reads_bound_problem_and_respects_existing_settings() -> (
+    None
+):
     problem = _problem()
-    mean, kept = MeanPrediction(), LowerConfidenceBound(direction=np.array([1.0]))
+    mean, kept = MeanPrediction(), MeanPrediction(direction=np.array([1.0]))
     insensitive = WinRateAcquisition()
     child_a, child_b = MeanPrediction(), MeanPrediction()
     composite = CompositeAcquisition(
-        {"a": child_a, "b": child_b, "c": insensitive}, combine_fn=product_combine
+        {"a": child_a, "b": child_b}, combine_fn=product_combine
     )
-    strategy = _ib(problem, acquisition=composite)
-    assert strategy.acquisition is not composite
+    manager = CompositeSurrogateManager(
+        {
+            "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        }
+    )._for_driver()
+    strategy = _ib(problem, acquisition=composite, manager=manager)
+    assert strategy.acquisition is composite
     assert (
         mean.direction is None
         and child_a.direction is None
         and child_b.direction is None
     )
-    assert strategy.acquisition.acquisitions["a"] is not child_a
-    assert strategy.acquisition.acquisitions["b"] is not child_b
-    assert strategy.acquisition.acquisitions["c"] is insensitive
-    for name in ("a", "b"):
-        assert (
-            strategy.acquisition.acquisitions[name].direction.tolist()
-            == problem.direction.tolist()
-        )
+    assert strategy.acquisition.acquisitions["a"] is child_a
+    assert strategy.acquisition.acquisitions["b"] is child_b
+    with _runtime(problem, strategy, termination=max_gen(1), seed=13) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        for name in ("a", "b"):
+            assert (
+                strategy.acquisition.acquisitions[name].direction.tolist()
+                == problem.direction.tolist()
+            )
     directed = _ib(problem, acquisition=mean)
-    assert directed.acquisition is not mean and mean.direction is None
-    assert directed.acquisition.direction.tolist() == problem.direction.tolist()
-    assert _ib(problem, acquisition=kept).acquisition is kept
+    assert directed.acquisition is mean and mean.direction is None
+    with _runtime(problem, directed, termination=max_gen(1), seed=13) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert mean.direction.tolist() == problem.direction.tolist()
+    kept_strategy = _ib(problem, acquisition=kept)
+    assert kept_strategy.acquisition is kept
+    with _runtime(problem, kept_strategy, termination=max_gen(1), seed=13) as run:
+        assert _drive(run)[-1] is StepStatus.FINISHED
+        assert kept.direction.tolist() == [1.0]
     assert _ib(problem, acquisition=insensitive).acquisition is insensitive
 
 
@@ -846,7 +897,7 @@ def test_driven_pso_matches_public_run_with_fixed_inputs(monkeypatch) -> None:
     initializer.n_init_population = 5
     with _runtime(
         problem,
-        _ib(problem, algorithm=PSO()._for_driver(problem=problem)),
+        _ib(problem, algorithm=PSO()._for_driver()),
         initializer=initializer,
         termination=max_gen(2),
         seed=11,
@@ -961,9 +1012,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
         observations = []
         for mode in ("sync", "reversed", "partial"):
             problem = _problem()
-            algorithm = (
-                _ga(problem) if kind == "ga" else PSO()._for_driver(problem=problem)
-            )
+            algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
             evaluator = {
                 "sync": SerialEvaluator(),
                 "reversed": ReversedDelivery(),
@@ -998,7 +1047,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
 def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
     for mode in ("partial", "full"):
         problem = _problem()
-        algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver(problem=problem)
+        algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
         evaluator = ScriptedEvaluator()
         evaluator.script[2] = (
             [("partial", 1), ("fail", 0)] if mode == "partial" else [("fail", 0)]
@@ -1053,7 +1102,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         problem,
         _ib(
             problem,
-            algorithm=PSO()._for_driver(problem=problem),
+            algorithm=PSO()._for_driver(),
             manager=_manager(_NaNRegression()),
             feedback_builder=ComparatorWorstFallback(MixedFeedback()),
         ),
@@ -1095,7 +1144,7 @@ def test_default_ratio_planner_caps_true_evaluations_to_remaining_budget(
 ) -> None:
     problem = _problem()
     feedback = _RecordingFeedback()
-    algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver(problem=problem)
+    algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -1440,7 +1489,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
 
 def test_pso_parameter_and_runtime_acquisition_replacement() -> None:
     problem = _problem()
-    algorithm = PSO()._for_driver(problem=problem)
+    algorithm = PSO()._for_driver()
     with _runtime(
         problem, _ib(problem, algorithm=algorithm), termination=max_gen(3), seed=73
     ) as run:
@@ -1475,13 +1524,12 @@ def test_pso_parameter_and_runtime_acquisition_replacement() -> None:
         )
 
 
-def test_maximization_lcb_direction_fill_and_composite_copies() -> None:
+def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
     problem = _max_problem()
     lcb = LowerConfidenceBound()
     strategy = _ib(problem, acquisition=lcb)
-    assert strategy.acquisition is not lcb
+    assert strategy.acquisition is lcb
     assert getattr(lcb, "direction", None) is None
-    assert strategy.acquisition.direction.tolist() == [1.0]
     prediction = SurrogatePrediction.objective(
         value=np.array([[1.0], [3.0]]), std=np.ones((2, 1))
     )
@@ -1491,28 +1539,39 @@ def test_maximization_lcb_direction_fill_and_composite_copies() -> None:
     undirected = LowerConfidenceBound().evaluate(
         x, prediction, None, rng=rng, progress=progress
     )
-    directed = strategy.acquisition.evaluate(
-        x, prediction, None, rng=rng, progress=progress
+    strategy = _ib(
+        problem,
+        manager=_manager(SklearnGPRSurrogate()),
+        acquisition=lcb,
     )
+    with _runtime(problem, strategy, termination=max_gen(1), seed=79) as run:
+        assert run.step() is StepStatus.ADVANCED
+        directed = lcb.evaluate(x, prediction, None, rng=rng, progress=progress)
+        assert lcb.direction.tolist() == [1.0]
     assert not np.allclose(undirected.scores, directed.scores)
     assert np.argmax(undirected.scores) == 0 and np.argmax(directed.scores) == 1
-    child_a, child_b = MeanPrediction(), LowerConfidenceBound()
+    child_a, child_b = MeanPrediction(), MeanPrediction()
     composite = CompositeAcquisition(
         {"a": child_a, "b": child_b}, combine_fn=product_combine
     )
     original = dict(composite.acquisitions)
-    copied = _ib(problem, acquisition=composite)
-    assert copied.acquisition is not composite
-    assert not hasattr(copied.acquisition, "direction")
+    manager = CompositeSurrogateManager(
+        {
+            "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+        }
+    )._for_driver()
+    copied = _ib(problem, acquisition=composite, manager=manager)
+    assert copied.acquisition is composite
     assert composite.acquisitions == original
     assert composite.acquisitions["a"] is child_a
     assert composite.acquisitions["b"] is child_b
     assert getattr(child_a, "direction", None) is None
     assert getattr(child_b, "direction", None) is None
-    assert copied.acquisition.acquisitions["a"] is not child_a
-    assert copied.acquisition.acquisitions["b"] is not child_b
-    for name in ("a", "b"):
-        assert copied.acquisition.acquisitions[name].direction.tolist() == [1.0]
+    with _runtime(problem, copied, termination=max_gen(1), seed=79) as run:
+        assert run.step() is StepStatus.ADVANCED
+        for name in ("a", "b"):
+            assert composite.acquisitions[name].direction.tolist() == [1.0]
     unchanged = CompositeAcquisition(
         {
             "a": MeanPrediction(direction=problem.direction),

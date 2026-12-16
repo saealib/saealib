@@ -1,0 +1,607 @@
+"""Components read problem-derived values from the bound problem."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
+from test_driver import ScriptedEvaluator
+from test_genome_ga_pso_runtime import (
+    _genome_algorithm,
+    _mixed_problem,
+    _permutation_problem,
+    _sequence_algorithm,
+    _sphere_problem,
+)
+from test_individual_based_runtime import (
+    _drive,
+    _ga,
+    _ib,
+    _manager,
+    _max_problem,
+    _missing_encoder_problem,
+    _problem,
+    _runtime,
+)
+
+from saealib import (
+    PSO,
+    DirectStrategy,
+    GenerationBasedStrategy,
+    IndividualBasedStrategy,
+    PreSelectionStrategy,
+    Problem,
+    max_gen,
+)
+from saealib.acquisition import (
+    AcquisitionFunction,
+    MeanPrediction,
+    ProbabilityOfFeasibility,
+    WinRateAcquisition,
+)
+from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.component.base import Component
+from saealib.component.bindings import _observe
+from saealib.component.config import capture_configuration
+from saealib.component.position import Position
+from saealib.component.tree import build_tree
+from saealib.diagnostics import Severity
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.execution._optimization_parts import _optimization_parts
+from saealib.execution.commit import ReplaceComponent
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.initializer import GenomeInitializer
+from saealib.execution.initializer import RandomInitializer as DrivenRandom
+from saealib.execution.preparation import _problem_checks, preparation_diagnostics
+from saealib.space import PermutationSpace, SequenceSpace
+from saealib.strategies.direct import _direct_component
+from saealib.surrogate import SklearnGPRSurrogate
+
+
+def _box_problem(dim: int, low: float, high: float, direction: float = -1.0) -> Problem:
+    return Problem(
+        func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=dim,
+        n_obj=1,
+        direction=np.asarray([direction]),
+        lb=[low] * dim,
+        ub=[high] * dim,
+    )
+
+
+def _sequence_box_problem(max_length: int) -> Problem:
+    space = SequenceSpace(tuple(range(8)), 2, max_length)
+    return Problem(
+        func=lambda g: np.asarray([float(sum(g))]),
+        dim=space.dim,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        space=space,
+    )
+
+
+def _algorithm_for_source(kind: str, source: Problem) -> Any:
+    if kind == "ga":
+        return _ga(source)
+    if kind == "pso":
+        return PSO()._for_driver()
+    assert kind == "pymoo"
+    return PymooAlgorithm(PymooGA(pop_size=4))._for_driver()
+
+
+def _run_direct(algorithm: Any, problem: Problem) -> Any:
+    strategy = DirectStrategy(4)._for_driver(algorithm=algorithm)
+    root = Optimizer(strategy, DrivenRandom(4, 4), max_gen(2))
+    runtime = _Runtime(root, problem, SerialEvaluator(), seed=5)
+    try:
+        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        return runtime.observation
+    finally:
+        runtime.close()
+
+
+def _sequence_strategy(kind: str, source: Problem) -> Any:
+    algorithm = _sequence_algorithm(source)
+    if kind == "ib":
+        return IndividualBasedStrategy(0.4)._for_driver(
+            algorithm=algorithm,
+            surrogate_manager=_manager(),
+            acquisition=MeanPrediction(),
+        )
+    if kind == "ps":
+        return PreSelectionStrategy(6, 2)._for_driver(
+            algorithm=algorithm,
+            surrogate_manager=_manager(),
+            acquisition=MeanPrediction(),
+        )
+    assert kind == "gb"
+    return GenerationBasedStrategy(1)._for_driver(
+        algorithm=algorithm,
+        surrogate_manager=_manager(),
+        acquisition=MeanPrediction(),
+    )
+
+
+@pytest.mark.parametrize("kind", ["ga", "pso", "pymoo"])
+def test_algorithm_configuration_uses_each_bound_problems_bounds(kind: str) -> None:
+    source = _box_problem(2, -5.0, 5.0)
+    targets = (
+        _box_problem(2, 100.0, 101.0),
+        _box_problem(2, -100.0, 100.0),
+        _box_problem(3, -5.0, 5.0),
+    )
+    for target in targets:
+        algorithm = _algorithm_for_source(kind, source)
+        observation = _run_direct(algorithm, target)
+        for collection in (observation.archive, observation.population):
+            x = np.asarray(collection.get_array("x"))
+            assert x.shape[1] == target.dim
+            assert np.all(x >= target.lb)
+            assert np.all(x <= target.ub)
+
+
+@pytest.mark.parametrize("kind", ["ib", "ps", "gb"])
+def test_surrogate_strategies_use_bound_problems_default_encoder(kind: str) -> None:
+    source = _sequence_box_problem(2)
+    target = _sequence_box_problem(6)
+    strategy = _sequence_strategy(kind, source)
+    with _runtime(
+        target,
+        strategy,
+        initializer=GenomeInitializer(9, 6),
+        termination=max_gen(2),
+        seed=7,
+    ) as runtime:
+        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        archive = runtime.published.archive
+        assert len(archive) > 0
+        assert target.space.validate(archive.genomes).valid
+
+
+def test_preparation_reports_default_encoder_of_given_problem() -> None:
+    target = _sequence_box_problem(6)
+    strategy = IndividualBasedStrategy(0.4)._for_driver(
+        algorithm=_sequence_algorithm(target),
+        surrogate_manager=_manager(),
+        acquisition=MeanPrediction(),
+    )
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, target)
+    selected = [
+        item
+        for item in diagnostics
+        if item.code == "feature_encoder_default_selected"
+        and item.path == Position.parse("strategy")
+    ]
+    assert len(selected) == 1
+    assert selected[0].severity is Severity.WARNING
+
+
+def test_preparation_reports_missing_encoder_as_error() -> None:
+    object_problem = _missing_encoder_problem()
+    strategy = IndividualBasedStrategy(0.4)._for_driver(
+        algorithm=_ga(_problem()),
+        surrogate_manager=_manager(),
+        acquisition=MeanPrediction(),
+    )
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, object_problem)
+    selected = [
+        item
+        for item in diagnostics
+        if item.severity is Severity.ERROR and item.path == Position.parse("strategy")
+    ]
+    assert len(selected) == 1
+    assert selected[0].code == "unresolved_service"
+    assert "FeatureEncoder" in selected[0].message
+
+
+class _RecordingDirection(MeanPrediction):
+    def __init__(self) -> None:
+        super().__init__()
+        self.read_directions: list[np.ndarray] = []
+
+    def score(self, prediction: Any, reference: Any = None, rng: Any = None) -> Any:
+        self.read_directions.append(np.asarray(self.direction, dtype=float).copy())
+        return super().score(prediction, reference, rng=rng)
+
+
+def test_user_acquisition_reads_bound_problem_direction_when_unset() -> None:
+    for problem in (_problem(), _max_problem()):
+        acquisition = _RecordingDirection()
+        strategy = _ib(
+            problem,
+            manager=_manager(SklearnGPRSurrogate()),
+            acquisition=acquisition,
+        )
+        with _runtime(problem, strategy, termination=max_gen(1), seed=29) as runtime:
+            assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert acquisition.read_directions
+        for direction in acquisition.read_directions:
+            np.testing.assert_array_equal(direction, problem.direction)
+
+
+class _DefaultDirectionAcquisition(MeanPrediction):
+    direction = np.asarray([3.0])
+
+    def __init__(self) -> None:
+        self.weights = None
+        self.reference = None
+
+
+def test_acquisition_subclass_class_direction_default_is_kept() -> None:
+    problem = _problem()
+    acquisition = _DefaultDirectionAcquisition()
+    assert acquisition.direction.tolist() == [3.0]
+    strategy = _ib(problem, acquisition=acquisition)
+    with _runtime(problem, strategy, termination=max_gen(1), seed=31) as runtime:
+        assert _drive(runtime)[-1] is StepStatus.FINISHED
+        assert acquisition.direction.tolist() == [3.0]
+
+
+class _DirectionWriteThenFail(MeanPrediction):
+    def __init__(self, attempts: list[int]) -> None:
+        super().__init__()
+        self.attempts = attempts
+
+    def evaluate(
+        self,
+        candidates_x: Any,
+        prediction: Any,
+        archive: Any,
+        rng: Any = None,
+        *,
+        prepared: Any = None,
+        progress: Any,
+    ) -> Any:
+        self.direction = np.asarray([9.0])
+        self.attempts.append(1)
+        if len(self.attempts) == 1:
+            raise RuntimeError("direction write failed")
+        return super().evaluate(
+            candidates_x, prediction, archive, rng, prepared=prepared, progress=progress
+        )
+
+
+class _AbsentDirectionWriteThenFail(AcquisitionFunction):
+    direction_sensitive = False
+
+    def __init__(self, attempts: list[int]) -> None:
+        self.attempts = attempts
+
+    def prepare(self, archive: Any, rng: Any = None, *, progress: Any) -> Any:
+        return None
+
+    def evaluate(
+        self,
+        candidates_x: Any,
+        prediction: Any,
+        archive: Any,
+        rng: Any = None,
+        *,
+        prepared: Any = None,
+        progress: Any,
+    ) -> Any:
+        self.direction = np.asarray([7.0])
+        self.attempts.append(1)
+        raise RuntimeError("direction write failed")
+
+
+def test_direction_write_rollback_restores_stored_value_and_absence() -> None:
+    problem = _problem()
+    attempts: list[int] = []
+    acquisition = _DirectionWriteThenFail(attempts)
+    strategy = _ib(problem, acquisition=acquisition)
+    with _runtime(problem, strategy, termination=max_gen(1), seed=13) as runtime:
+        with pytest.raises(RuntimeError, match="direction write failed"):
+            _drive(runtime)
+        assert vars(acquisition)["direction"] is None
+
+    absent_attempts: list[int] = []
+    absent = _AbsentDirectionWriteThenFail(absent_attempts)
+    strategy = _ib(problem, manager=_manager(), acquisition=absent)
+    with _runtime(problem, strategy, termination=max_gen(1), seed=13) as runtime:
+        with pytest.raises(RuntimeError, match="direction write failed"):
+            _drive(runtime)
+        assert vars(absent).get("direction") is None
+
+
+def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
+    source = _box_problem(2, -5.0, 5.0)
+    for algorithm in (
+        _ga(source),
+        PSO()._for_driver(),
+        PymooAlgorithm(PymooGA(pop_size=4))._for_driver(),
+    ):
+        parameters = dict(
+            capture_configuration(build_tree(algorithm))[Position.root()].parameters
+        )
+        assert "bounds" not in parameters
+    acquisition = MeanPrediction()
+    strategy = IndividualBasedStrategy(0.4)._for_driver(
+        algorithm=_ga(source),
+        surrogate_manager=_manager(),
+        acquisition=acquisition,
+    )
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    configuration = capture_configuration(build_tree(root))
+    strategy_parameters = dict(configuration[Position.parse("strategy")].parameters)
+    assert "problem" not in strategy_parameters
+    acquisition_parameters = dict(
+        configuration[Position.parse("strategy.acquisition")].parameters
+    )
+    assert acquisition_parameters["direction"] is None
+    with _runtime(source, strategy, termination=max_gen(1), seed=5) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert acquisition.direction.tolist() == [-1.0]
+        bound = capture_configuration(runtime.tree)
+        stored = dict(bound[runtime.tree.position_of(acquisition)].parameters)
+        assert stored["direction"] is None
+
+
+def test_each_optimization_is_checked_against_the_problem_it_solves() -> None:
+    problem = _problem()
+    outer = _ib(problem)
+    outer.inner = Optimizer(_ib(problem), DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(outer, DrivenRandom(8, 5), max_gen(2))
+    parts = _optimization_parts(build_tree(root))
+    selected = {
+        str(position): [
+            str(item.path)
+            for item in _problem_checks(part, problem)
+            if item.code == "feature_encoder_default_selected"
+        ]
+        for position, part in parts.items()
+    }
+    assert selected == {
+        str(Position.root()): ["strategy"],
+        "strategy.inner": ["strategy.inner.strategy"],
+    }
+
+
+def test_an_inner_optimization_is_not_refused_for_the_outer_problem() -> None:
+    problem = _sphere_problem(n_obj=2)
+    outer = _direct_component(n_offspring=3, algorithm=_ga(problem))
+    outer.inner = Optimizer(
+        _direct_component(n_offspring=3, algorithm=PSO()._for_driver()),
+        DrivenRandom(8, 5),
+        max_gen(2),
+    )
+    root = Optimizer(outer, DrivenRandom(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, problem)
+    assert [item for item in diagnostics if item.severity is Severity.ERROR] == []
+    runtime = _Runtime(root, problem, SerialEvaluator(), seed=5)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+    finally:
+        runtime.close()
+
+
+def test_strategy_without_usable_encoder_is_refused_before_initial_evaluation() -> None:
+    problem = _problem()
+    strategy = _ib(problem, feature_encoder=object())
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    evaluator = ScriptedEvaluator()
+    with pytest.raises(ConfigurationError) as raised:
+        _Runtime(root, problem, evaluator, seed=5)
+    assert raised.value.code == "component_protocol_mismatch"
+    assert raised.value.diagnostics[0].path == Position.parse("strategy")
+    assert evaluator.submitted == []
+
+
+def test_strategy_without_usable_encoder_is_refused_when_entering_running_run() -> None:
+    problem = _problem()
+    strategy = _ib(problem)
+    with _runtime(
+        problem,
+        strategy,
+        termination=max_gen(2),
+        seed=23,
+        on_rejection="stop",
+    ) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        published = runtime.published
+        charged = runtime.ledger.charged
+        bad = _ib(problem, feature_encoder=object())
+        runtime.request(ReplaceComponent(runtime.tree.position_of(strategy), bad))
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert [item.code for item in raised.value.diagnostics] == [
+            "component_protocol_mismatch"
+        ]
+        assert raised.value.diagnostics[0].path == Position.parse("strategy")
+        assert runtime.root.strategy is strategy
+        assert runtime.configuration_version == version
+        assert runtime.published is published
+        assert runtime.ledger.charged == charged
+
+
+def test_default_encoder_for_permutation_warns_when_entering_running_run() -> None:
+    problem = Problem(
+        func=lambda g: np.asarray([float(sum(g))]),
+        dim=4,
+        n_obj=1,
+        direction=np.asarray([-1.0]),
+        space=PermutationSpace(4),
+    )
+    strategy = _ib(problem, algorithm=_genome_algorithm(problem))
+    with _runtime(
+        problem,
+        strategy,
+        initializer=GenomeInitializer(10, 10),
+        termination=max_gen(2),
+        seed=17,
+    ) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        replacement = _ib(problem, algorithm=_genome_algorithm(problem))
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(strategy), replacement)
+        )
+        with pytest.warns(RuntimeWarning, match="feature_encoder_default_selected"):
+            assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.root.strategy is replacement
+        assert runtime.configuration_version == version + 1
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [WinRateAcquisition(), ProbabilityOfFeasibility()],
+    ids=lambda acquisition: type(acquisition).__name__,
+)
+def test_direction_insensitive_acquisition_has_no_direction_length_warning(
+    acquisition: AcquisitionFunction,
+) -> None:
+    problem = _problem()
+    strategy = _ib(problem, acquisition=acquisition)
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, problem)
+    assert not any(
+        item.code == "cannot_verify_direction_length"
+        and item.path == Position.parse("strategy.acquisition")
+        for item in diagnostics
+    )
+
+
+class _ReadingOtherComponent(Component):
+    def __init__(self, acquisition: AcquisitionFunction) -> None:
+        self.acquisition = acquisition
+
+    @property
+    def reading(self) -> Any:
+        return self.acquisition.direction
+
+
+def test_direction_read_while_another_component_is_observed_uses_bound_problem() -> (
+    None
+):
+    problem = _problem()
+    acquisition = MeanPrediction()
+    strategy = _ib(problem, acquisition=acquisition)
+    other = _ReadingOtherComponent(acquisition)
+    with _runtime(problem, strategy, termination=max_gen(1), seed=5) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        observed = _observe(other, "reading").value
+        np.testing.assert_array_equal(observed, problem.direction)
+
+
+def test_swarm_rejects_incompatible_bound_problem_before_initial_evaluation() -> None:
+    for problem, match in (
+        (_sphere_problem(n_obj=2), "one objective"),
+        (_mixed_problem(), "continuous"),
+    ):
+        algorithm = PSO()._for_driver()
+        strategy = _direct_component(n_offspring=4, algorithm=algorithm)
+        root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+        evaluator = ScriptedEvaluator()
+        with pytest.raises(ConfigurationError, match=match):
+            _Runtime(root, problem, evaluator, seed=5)
+        assert evaluator.submitted == []
+
+
+def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
+    problem = _sphere_problem(n_obj=2)
+    algorithm = _ga(problem)
+    strategy = _direct_component(n_offspring=4, algorithm=algorithm)
+    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(3))
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop")
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        replacement = PSO()._for_driver()
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
+        )
+        with pytest.raises(ReplacementRejectedError, match="one objective"):
+            runtime.step()
+        assert runtime.root.strategy.algorithm is algorithm
+        assert runtime.configuration_version == version
+    finally:
+        runtime.close()
+
+
+def test_genome_ga_rejects_problem_without_codec_before_initial_evaluation() -> None:
+    component = _genome_algorithm(_permutation_problem())
+    problem = _permutation_problem()
+    problem.space.services.register("GenomeCodec", None)
+    strategy = _direct_component(n_offspring=3, algorithm=component)
+    root = Optimizer(strategy, GenomeInitializer(8, 5), max_gen(2))
+    evaluator = ScriptedEvaluator()
+    with pytest.raises(ConfigurationError, match=r"encode|GenomeCodec"):
+        _Runtime(root, problem, evaluator, seed=5)
+    assert evaluator.submitted == []
+
+
+def test_genome_ga_rejects_problem_without_codec_when_entering_running_run() -> None:
+    problem = _permutation_problem()
+    algorithm = _genome_algorithm(problem)
+    strategy = _direct_component(n_offspring=3, algorithm=algorithm)
+    root = Optimizer(strategy, GenomeInitializer(8, 5), max_gen(3))
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop")
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        problem.space.services.register("GenomeCodec", None)
+        version = runtime.configuration_version
+        replacement = _genome_algorithm(_permutation_problem())
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
+        )
+        with pytest.raises(ReplacementRejectedError, match=r"encode|GenomeCodec"):
+            runtime.step()
+        assert runtime.root.strategy.algorithm is algorithm
+        assert runtime.configuration_version == version
+    finally:
+        runtime.close()
+
+
+def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
+    message = "Required service 'GenomeCodec' is not provided by this SearchSpace"
+
+    def described(diagnostics: Any) -> list[tuple[Any, ...]]:
+        return [
+            (item.code, str(item.path), item.message)
+            for item in diagnostics
+            if item.severity is Severity.ERROR
+        ]
+
+    def root_for(problem: Problem) -> Optimizer:
+        strategy = _direct_component(
+            n_offspring=3, algorithm=_genome_algorithm(problem)
+        )
+        return Optimizer(strategy, GenomeInitializer(8, 5), max_gen(3))
+
+    expected = [("component_protocol_mismatch", "strategy.algorithm", message)]
+    problem = _permutation_problem()
+    evaluator = ScriptedEvaluator()
+    runtime = _Runtime(
+        root_for(problem), problem, evaluator, seed=5, on_rejection="stop"
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        del problem.space.services._services["GenomeCodec"]
+        assert expected[0] in described(
+            preparation_diagnostics(root_for(problem), problem)[1]
+        )
+        unused = ScriptedEvaluator()
+        with pytest.raises(ConfigurationError) as initial:
+            _Runtime(root_for(problem), problem, unused, seed=5)
+        assert described(initial.value.diagnostics) == expected
+        assert unused.submitted == []
+
+        current = runtime.root.strategy.algorithm
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(current), _genome_algorithm(problem)
+            )
+        )
+        with pytest.raises(ReplacementRejectedError) as entering:
+            runtime.step()
+        assert described(entering.value.diagnostics) == expected
+        assert runtime.root.strategy.algorithm is current
+    finally:
+        runtime.close()

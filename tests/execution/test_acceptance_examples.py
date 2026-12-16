@@ -395,7 +395,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
-    )._for_driver(problem=problem)
+    )._for_driver()
     manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()), training_set=training_set
     )._for_driver()

@@ -25,6 +25,7 @@ from saealib.core.contracts import (
     ProposalRelations,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
+from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population.genome import GenomeBatch
 
@@ -126,6 +127,18 @@ def _candidate_rows(
         }
     )
     return candidates
+
+
+def _require_genome_codec(problem: Problem) -> None:
+    """Refuse a bound problem whose search space has no usable genome codec."""
+    codec = problem.space.services.require("GenomeCodec")
+    if not callable(getattr(codec, "encode", None)):
+        raise ConfigurationError(
+            "a driven GenomeGA reuses the rows of a retried plan, so the "
+            f"GenomeCodec of the problem's search space must encode genomes, "
+            f"and {type(codec).__name__} offers no encode method",
+            code="missing_genome_codec",
+        )
 
 
 class GenomeGA(AskTellAlgorithm):
@@ -241,26 +254,12 @@ class GenomeGA(AskTellAlgorithm):
         )
         return StatePatch(writes={POPULATIONS_MAIN: population})
 
-    def _for_driver(self, *, problem: Problem) -> _GenomeGAComponent:
-        """Return this algorithm's operators as a driven-run algorithm component.
-
-        ``problem`` is the problem the component is prepared for.  The operators
-        must be components that carry their role and offer the genome variation
-        entry point or ``apply``, and the problem's search space must encode its
-        genomes, since a retried plan reuses the rows of the proposal it was
-        built from.
-        """
+    def _for_driver(self) -> _GenomeGAComponent:
+        """Return this algorithm's operators as a driven-run algorithm component."""
         _require_genome_operator(self.crossover, "crossover", "crossover_genomes")
         _require_genome_operator(self.mutation, "mutation", "mutate_genomes")
         _require_role(self.parent_selection, "parent_selection", owner=_OWNER)
         _require_role(self.survivor_selection, "survivor_selection", owner=_OWNER)
-        codec = problem.space.services.require("GenomeCodec")
-        if not callable(getattr(codec, "encode", None)):
-            raise ConfigurationError(
-                "a driven GenomeGA reuses the rows of a retried plan, so the "
-                f"GenomeCodec of the problem's search space must encode genomes, "
-                f"and {type(codec).__name__} offers no encode method"
-            )
         return _GenomeGAComponent(
             crossover=self.crossover,
             mutation=self.mutation,
@@ -312,6 +311,14 @@ class _GenomeGAComponent(_AlgorithmComponent):
         self.mutation = mutation
         self.parent_selection = parent_selection
         self.survivor_selection = survivor_selection
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a bound problem whose search space has no usable genome codec."""
+        del population_size
+        _require_genome_codec(problem)
+        return ()
 
     def ask(
         self,

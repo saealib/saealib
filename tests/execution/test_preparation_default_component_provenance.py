@@ -17,7 +17,7 @@ from saealib.component.bindings import _binding_of
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.diagnostics import ContractPath, Severity
+from saealib.diagnostics import Severity
 from saealib.execution.driving import OptimizationStrategy, Optimizer
 from saealib.execution.preparation import (
     preparation_diagnostics,
@@ -226,10 +226,10 @@ def test_default_provenance_is_collected_with_feature_encoder_diagnostic() -> No
         in {"component_binding_selected", "feature_encoder_default_selected"}
     ]
     assert relevant == [
-        (Position.parse("strategy.evaluation_planner"), "component_binding_selected"),
-        (Position.parse("strategy.feedback_builder"), "component_binding_selected"),
         (
-            ContractPath(components=("strategy", "feature_encoder")),
+            Position.parse("strategy"),
             "feature_encoder_default_selected",
         ),
+        (Position.parse("strategy.evaluation_planner"), "component_binding_selected"),
+        (Position.parse("strategy.feedback_builder"), "component_binding_selected"),
     ]

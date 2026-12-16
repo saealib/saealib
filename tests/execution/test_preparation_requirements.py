@@ -219,7 +219,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     feature_info = (
         "feature_encoder_default_selected",
         "info",
-        "strategy.feature_encoder",
+        "strategy",
     )
     planner_info = (
         "component_binding_selected",
@@ -236,11 +236,11 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     explicit_feedback_expected = [*root_warnings, planner_info, *termination]
     feature_expected = [
         *root_warnings,
+        feature_info,
         planner_info,
         feedback_info,
         *surrogate_warnings,
         *termination,
-        feature_info,
     ]
     extra = "strategy.extra"
     extra_warnings = [("uninferable_attribute", "warning", extra)]

@@ -46,9 +46,8 @@ class SMSEGOAcquisition(PointwiseAcquisition):
         a 10 % margin.
     direction : np.ndarray or None
         Per-objective optimization direction (+1 = maximize, -1 = minimize).
-        shape: (n_obj,). ``None`` (default) means already-minimize, so
-        behaviour for existing minimize-only callers is unchanged; when
-        unset, it is auto-injected from ``problem.direction`` at run start.
+        shape: (n_obj,). ``None`` (default) uses the direction of the
+        problem being solved.
     """
 
     requires_uncertainty: bool = True

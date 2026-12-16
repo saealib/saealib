@@ -214,10 +214,10 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
     )
 
 
-def _check_initial_component_hooks(tree: Any, problem: Any) -> None:
-    """Raise on an error diagnostic of an initial component's hook."""
-    for position in tree:
-        component = tree[position]
+def _check_initial_component_hooks(part: _OptimizationPart, problem: Any) -> None:
+    """Raise when a component of the part refuses the problem the part solves."""
+    for position in part.positions:
+        component = part.tree[position]
         for diagnostic in _component_replacement_diagnostics(
             component, position, problem, None
         ):
@@ -358,7 +358,9 @@ class _Runtime:
             refusal = _portable_checkpointing_refusal(self.tree)
             if refusal is not None:
                 raise refusal[1]
-        _check_initial_component_hooks(self.tree, problem)
+        _check_initial_component_hooks(
+            _optimization_parts(self.tree)[Position.root()], problem
+        )
         self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)

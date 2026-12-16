@@ -329,10 +329,9 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         _adopt_offspring(ctx.population, offspring, told, self.strategy)
         return StatePatch(writes={POPULATIONS_MAIN: ctx.population})
 
-    def _for_driver(self, *, problem: Problem) -> _DeapComponent:
+    def _for_driver(self) -> _DeapComponent:
         """Return this adapter's settings as a driven-run algorithm component."""
         _require_own_for_driver(self)
-        _check_problem(problem)
         return _DeapComponent(
             strategy=self.strategy,
             allow_partial_tell=self.allow_partial_tell,
@@ -379,8 +378,9 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
     def _replacement_diagnostics(
         self, problem: Problem, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Refuse a strategy whose template cannot be deep-copied."""
-        del problem, population_size
+        """Refuse an unsupported problem or a strategy that cannot be copied."""
+        del population_size
+        _check_problem(problem)
         if _deepcopy_or_none(self.strategy) is None:
             return (
                 _pristine_copy_diagnostic(
@@ -416,7 +416,7 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the generation-order column this component consumes."""
-        _check_problem(problem)
+        del problem
         return [PopulationAttribute("deap_idx", np.int64, (), default=-1)]
 
     def ask(
@@ -430,7 +430,6 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
         """Return the strategy's next generated individuals, repaired."""
         del archive, n_offspring, comparator
         problem = self.problem
-        _check_problem(problem)
         if self._fitness_class is None:
             self._fitness_class = _new_fitness_class(self, problem)
         assert self._fitness_class is not None

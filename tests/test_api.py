@@ -281,7 +281,10 @@ class TestResolvedConfiguration:
                 {
                     "algorithm": ga,
                     "surrogate_manager": pairwise,
-                    "acquisition": {"type": "WinRateAcquisition"},
+                    "acquisition": {
+                        "type": "WinRateAcquisition",
+                        "direction": None,
+                    },
                     "strategy": {
                         "type": "IndividualBasedStrategy",
                         "evaluation_ratio": 0.1,

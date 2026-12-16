@@ -58,7 +58,6 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
 from saealib.execution.initializer import (
@@ -71,7 +70,6 @@ from saealib.execution.preparation import (
 from saealib.execution.random_streams import _derive_stream
 from saealib.operators import DeapCrossover, DeapMutation
 from saealib.operators._deap_rng import seeded_global_numpy_random
-from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import _direct_component
@@ -213,7 +211,7 @@ def _assert_told_matches(
 def test_direct_cma_run_completes_with_counts_and_population_replacement() -> None:
     problem = _problem()
     strategy = _RecordingCma([0.3, 0.3], 1.0, lambda_=4)
-    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver(problem=problem)
+    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -273,7 +271,7 @@ def test_requested_offspring_count_does_not_change_the_cma_batch(
     problem = _problem()
     algorithm = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -297,7 +295,7 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
     problem = _problem()
     refused = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _ps(problem, algorithm=refused, n_candidates=4, n_select=2),
@@ -317,7 +315,7 @@ def test_pre_selection_requires_opt_in_for_partial_deap_tell() -> None:
     recording = _RecordingCma([0.3, 0.3], 1.0, lambda_=4)
     allowed = DeapGenerateUpdateAlgorithm(
         recording, allow_partial_tell=True
-    )._for_driver(problem=problem)
+    )._for_driver()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -353,7 +351,7 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
     direct_evaluator = ScriptedEvaluator()
     direct = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=direct),
@@ -376,7 +374,7 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
     capped_evaluator = ScriptedEvaluator()
     capped = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4), allow_partial_tell=True
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _ps(problem, algorithm=capped, n_candidates=4, n_select=3),
@@ -401,7 +399,7 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
     refused_evaluator = ScriptedEvaluator()
     refused = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _ps(problem, algorithm=refused, n_candidates=4, n_select=3),
@@ -440,7 +438,7 @@ def test_driven_deap_matches_public_run_on_fixed_inputs(monkeypatch: Any) -> Non
     driven_evaluator = ScriptedEvaluator()
     algorithm = DeapGenerateUpdateAlgorithm(
         _FixedCma([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -468,7 +466,7 @@ def test_driven_deap_matches_public_run_on_fixed_inputs(monkeypatch: Any) -> Non
 def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> None:
     problem = _problem()
     recording = _SeedCma([0.3, 0.3], 1.0, lambda_=4)
-    algorithm = DeapGenerateUpdateAlgorithm(recording)._for_driver(problem=problem)
+    algorithm = DeapGenerateUpdateAlgorithm(recording)._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -496,7 +494,7 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
 
     failing = DeapGenerateUpdateAlgorithm(
         _FailingCma([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=failing),
@@ -521,7 +519,7 @@ def test_driven_ask_repairs_candidates_and_told_individuals(
         problem, "repair", lambda values: np.asarray(values, dtype=float) + 1.0
     )
     strategy = _RecordingCma([10.0, 10.0], 1.0, lambda_=4)
-    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver(problem=problem)
+    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -560,9 +558,7 @@ def test_driven_ask_refuses_empty_and_wrong_shape_generation(
     rows: list[Any], message: str
 ) -> None:
     problem = _problem()
-    algorithm = DeapGenerateUpdateAlgorithm(_StaticStrategy(rows))._for_driver(
-        problem=problem
-    )
+    algorithm = DeapGenerateUpdateAlgorithm(_StaticStrategy(rows))._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -583,7 +579,7 @@ def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None
         SteadyStateStrategy()._for_driver(
             algorithm=DeapGenerateUpdateAlgorithm(
                 cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-            )._for_driver(problem=problem)
+            )._for_driver()
         )
     first = _ga(problem)
     strategy = SteadyStateStrategy()._for_driver(algorithm=first)
@@ -599,7 +595,7 @@ def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None
         assert _settle(run) is StepStatus.ADVANCED
         replacement = DeapGenerateUpdateAlgorithm(
             cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-        )._for_driver(problem=problem)
+        )._for_driver()
         charged = run.ledger.charged
         submitted = len(evaluator.submitted)
         run.request(ReplaceComponent(run.tree.position_of(first), replacement))
@@ -608,7 +604,7 @@ def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None
         assert (run.ledger.charged, len(evaluator.submitted)) == (charged, submitted)
 
 
-def test_driven_deap_ask_checks_the_problem_when_called_directly() -> None:
+def test_the_deap_hook_checks_the_problem_when_it_enters() -> None:
     multi_objective = Problem(
         func=lambda x: np.asarray([float(np.sum(x)), float(np.sum(x))]),
         dim=2,
@@ -623,25 +619,15 @@ def test_driven_deap_ask_checks_the_problem_when_called_directly() -> None:
             strategy=cma.Strategy([0.3, 0.3], 1.0, lambda_=4),
             allow_partial_tell=False,
         )
-        population = Population(
-            [
-                PopulationAttribute("x", float, (problem.dim,), default=np.nan),
-                PopulationAttribute("deap_idx", np.int64, (), default=-1),
-            ],
-            init_capacity=4,
-        )
-        with (
-            _standalone(component, problem, seed=5),
-            pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"),
-        ):
-            component.ask(population, None, n_offspring=4, comparator=None)
+        with pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"):
+            component._replacement_diagnostics(problem, None)
 
 
 def test_generation_based_deap_run_completes() -> None:
     problem = _problem()
     strategy = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _gb(problem, gen_ctrl=2, algorithm=strategy),
@@ -667,7 +653,7 @@ def test_column_roles_subclass_and_problem_checks() -> None:
     public = DeapGenerateUpdateAlgorithm(cma.Strategy([0.3, 0.3], 1.0, lambda_=4))
     with pytest.raises(ConfigurationError, match="algorithm"):
         _direct_component(n_offspring=4, algorithm=public)
-    component = public._for_driver(problem=problem)
+    component = public._for_driver()
     assert [role.name for role in roles_of(type(component))] == [
         "algorithm",
         "column_declaration",
@@ -689,7 +675,7 @@ def test_column_roles_subclass_and_problem_checks() -> None:
         pass
 
     with pytest.raises(ConfigurationError, match="_for_driver"):
-        Derived(cma.Strategy([0.3, 0.3], 1.0, lambda_=4))._for_driver(problem=problem)
+        Derived(cma.Strategy([0.3, 0.3], 1.0, lambda_=4))._for_driver()
     multi_objective = Problem(
         func=lambda x: np.asarray([float(np.sum(x)), float(np.sum(x))]),
         dim=2,
@@ -699,12 +685,18 @@ def test_column_roles_subclass_and_problem_checks() -> None:
         ub=[5.0, 5.0],
     )
     for unsupported in (_problem(constrained=True), multi_objective):
-        with pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"):
-            DeapGenerateUpdateAlgorithm(
-                cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-            )._for_driver(problem=unsupported)
-        with pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"):
-            component.get_required_attrs(unsupported)
+        evaluator = ScriptedEvaluator()
+        with (
+            pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"),
+            _runtime(
+                unsupported,
+                _direct_component(n_offspring=4, algorithm=component),
+                evaluator,
+                seed=5,
+            ),
+        ):
+            pass
+        assert evaluator.submitted == []
     assert component._fitness_class is None
 
 
@@ -731,7 +723,7 @@ def test_driven_tell_rejects_invalid_deap_index(corruption: Any, message: str) -
 
     algorithm = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -774,7 +766,7 @@ def test_split_reversed_delivery_keeps_deap_index_mapping_and_order() -> None:
             }
         algorithm = DeapGenerateUpdateAlgorithm(
             cma.Strategy([0.3, 0.3], 1.0, lambda_=4)
-        )._for_driver(problem=problem)
+        )._for_driver()
         with _runtime(
             problem,
             _direct_component(n_offspring=4, algorithm=algorithm, **options),
@@ -832,7 +824,7 @@ def test_deap_operators_run_on_driven_ga_with_runtime_prob_update() -> None:
         DeapMutation(toolbox.mutate),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -1023,7 +1015,7 @@ def test_driven_deap_run_leaves_the_user_strategy_unchanged() -> None:
     strategy = cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
     centroid = np.array(strategy.centroid, copy=True)
     sigma = strategy.sigma
-    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver(problem=problem)
+    algorithm = DeapGenerateUpdateAlgorithm(strategy)._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -1044,7 +1036,7 @@ def test_driven_deap_run_leaves_the_user_strategy_unchanged() -> None:
 def test_reinserted_used_deap_component_restarts_from_the_template() -> None:
     problem = _problem()
     template = cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
-    algorithm = DeapGenerateUpdateAlgorithm(template)._for_driver(problem=problem)
+    algorithm = DeapGenerateUpdateAlgorithm(template)._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -1072,7 +1064,7 @@ def test_reinserted_used_deap_component_restarts_from_the_template() -> None:
 def test_reinserted_unused_deap_component_keeps_the_current_strategy() -> None:
     problem = _problem()
     template = _StaticStrategy([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0], [4.0, 4.0]])
-    algorithm = DeapGenerateUpdateAlgorithm(template)._for_driver(problem=problem)
+    algorithm = DeapGenerateUpdateAlgorithm(template)._for_driver()
     template.rows = [[-1.0, -1.0], [-2.0, -2.0], [-3.0, -3.0], [-4.0, -4.0]]
     direct = _direct_component(n_offspring=4, algorithm=_ga(problem))
     with _runtime(
@@ -1097,7 +1089,7 @@ def test_restoring_a_deap_component_drops_working_and_run_state() -> None:
     problem = _problem()
     component = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     component._restore_construction_state()
     assert component._working_strategy is None
     assert component._fitness_class is None
@@ -1129,9 +1121,7 @@ def test_restoring_a_deap_component_drops_working_and_run_state() -> None:
 
 def test_non_copyable_deap_strategy_is_refused_at_run_construction() -> None:
     problem = _problem()
-    component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver(
-        problem=problem
-    )
+    component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver()
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
@@ -1161,9 +1151,7 @@ def test_non_copyable_deap_strategy_is_refused_at_run_construction() -> None:
 
 def test_non_copyable_deap_strategy_is_refused_by_preparation() -> None:
     problem = _problem()
-    component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver(
-        problem=problem
-    )
+    component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver()
     root = DrivenOptimizer(
         _direct_component(n_offspring=4, algorithm=component),
         DrivenRandom(8, 5),
@@ -1180,9 +1168,7 @@ def test_non_copyable_deap_strategy_is_refused_by_preparation() -> None:
 def test_non_copyable_deap_strategy_is_refused_at_replacement() -> None:
     problem = _problem()
     direct = _direct_component(n_offspring=4, algorithm=_ga(problem))
-    replacement = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver(
-        problem=problem
-    )
+    replacement = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver()
     with _runtime(
         problem,
         direct,
@@ -1224,7 +1210,7 @@ def test_injected_population_rows_are_refused_by_deap_component(kind: str) -> No
     problem = _problem()
     algorithm = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         _direct_component(n_offspring=4, algorithm=algorithm),
@@ -1262,7 +1248,7 @@ def test_portable_saving_refuses_a_deap_initial_component() -> None:
     problem = _problem()
     component = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
@@ -1289,7 +1275,7 @@ def test_portable_saving_refuses_a_deap_replacement() -> None:
     direct = _direct_component(n_offspring=4, algorithm=_ga(problem))
     replacement = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.3, 0.3], 0.2, lambda_=4)
-    )._for_driver(problem=problem)
+    )._for_driver()
     with _runtime(
         problem,
         direct,

@@ -449,10 +449,11 @@ class _PreparedOptimization:
     ) -> None:
         self.commit = commit
         self.runtime = commit.runtime
+        self.tables = commit.tables
         self.owner = owner
         self.position = owner.position
         self.problem = owner.problem
-        self.charged_before = self.runtime.ledger.charged_for(self.problem)
+        self.charged_before = self.tables.ledger.charged_for(self.problem)
         self.observation = owner.observation
         self.max_pending = max_pending
         self.in_flight = in_flight
@@ -488,14 +489,13 @@ class _PreparedOptimization:
     ) -> None:
         from saealib.execution.driver import _copy_collection
 
-        runtime = self.runtime
         declared_now = (
             frozenset().union(*declared.values()) if declared else frozenset()
         )
         declared_before: set[str] = set()
         for component in self.commit.leaving:
-            position = runtime.tree.position_of(component)
-            if runtime._position_owners.get(position) != self.position:
+            position = self.tables.tree.position_of(component)
+            if self.tables.position_owners.get(position) != self.position:
                 continue
             declared_before |= self.owner._declared_names.get(position, frozenset())
         leaving = declared_before - declared_now
@@ -733,7 +733,7 @@ class _PreparedOptimization:
 
     def evaluate_entry(self, entry: Any) -> Any:
         runtime = self.runtime
-        ledger = runtime.ledger
+        ledger = self.tables.ledger
         row_count = len(entry.genomes)
         try:
             hold = ledger.hold_budget(row_count, problem=self.problem)
@@ -799,7 +799,6 @@ class _PreparedOptimization:
 
     def publish_normal(self) -> None:
         owner = self.owner
-        runtime = self.runtime
         published = owner.published
         if self.collections:
             published = replace(published, **self.collections)
@@ -807,12 +806,12 @@ class _PreparedOptimization:
         owner._declared_names = self.declared
         owner.completion = self.completion
         owner.refill = self.refilling
-        charged = runtime.ledger.charged_for(self.problem) > self.charged_before
+        charged = self.tables.ledger.charged_for(self.problem) > self.charged_before
         if self.tree_changed or self.collections or self.facts_changed or charged:
             fe = None
             if self.owner._owns_run:
                 fe = (
-                    runtime.ledger.charged_for(self.problem)
+                    self.tables.ledger.charged_for(self.problem)
                     if charged
                     else self.observation.fe
                 )
@@ -859,7 +858,7 @@ class _PreparedOptimization:
             record_commit_point(history, self.owner.observation, arrivals)
 
     def release_tickets(self) -> None:
-        ledger = self.runtime.ledger
+        ledger = self.tables.ledger
         failure: BaseException | None = None
         for ticket in self.tickets:
             if ticket.complete:
@@ -879,6 +878,7 @@ class _CommitPoint:
     def __init__(self, optimization: Any) -> None:
         self.optimization = optimization
         self.runtime = optimization._run
+        self.tables = optimization.tables
         self.after = False
         self.user_called = False
         self.taken: list[_Record] = []
@@ -905,7 +905,7 @@ class _CommitPoint:
         root_prepared = _PreparedOptimization(
             self,
             optimization,
-            max_pending=self.runtime.ledger.max_pending,
+            max_pending=self.tables.ledger.max_pending,
             in_flight=False,
         )
         self.prepared: dict[Position, _PreparedOptimization] = {
@@ -932,15 +932,15 @@ class _CommitPoint:
                 configured = self._prepare_entering()
                 if configured:
                     self._create_prepared_optimizations()
-                    self.numbers, self.generators = runtime.streams._prepare_entering(
-                        self.entering, self.seeds
+                    self.numbers, self.generators = (
+                        self.tables.streams._prepare_entering(self.entering, self.seeds)
                     )
                     self._apply_values()
                     self._run_transitions()
                 else:
                     if not self._row_work():
                         return
-                    self.applied_tree = runtime.tree
+                    self.applied_tree = self.tables.tree
                     root_prepared = self.prepared[self.optimization.position]
                     root_prepared.declared = self.optimization._declared_names
                     root_prepared.completion = self.optimization.completion
@@ -1128,8 +1128,7 @@ class _CommitPoint:
 
     def _apply_structure(self) -> None:
         """Write every place record in arrival order, recording its undo."""
-        runtime = self.runtime
-        root = runtime.tree.root
+        root = self.tables.tree.root
         for record in self.places:
             if record.transition is None:
                 continue
@@ -1145,7 +1144,7 @@ class _CommitPoint:
                     source=record.source,
                 )
             owner, instance, name, old, current, tail = place
-            if _bound_elsewhere(runtime.store, owner):
+            if _bound_elsewhere(self.tables.store, owner):
                 _reject(
                     record.position,
                     f"{record.position} is held by a component of another run",
@@ -1160,9 +1159,8 @@ class _CommitPoint:
 
     def _check_structure(self) -> None:
         """Build the new tree once and check moves, owners, and value targets."""
-        runtime = self.runtime
         try:
-            new = build_tree(runtime.tree.root)
+            new = build_tree(self.tables.tree.root)
         except ConfigurationError as error:
             diagnostic = _first_diagnostic(error, self.optimization.position)
             raise _RejectionError(
@@ -1172,7 +1170,7 @@ class _CommitPoint:
                 source=self._source_for(diagnostic),
             ) from error
         self.applied_tree = new
-        published = runtime.tree
+        published = self.tables.tree
         before = {id(component): position for position, component in published.items()}
         after = {id(component): position for position, component in new.items()}
         for component_id, position in after.items():
@@ -1195,7 +1193,7 @@ class _CommitPoint:
                 component = record.component
                 if (
                     new.get(record.position) is not component
-                    or _stored_binding(runtime.store, component) is None
+                    or _stored_binding(self.tables.store, component) is None
                 ):
                     self._reject_with_source(
                         record.position,
@@ -1212,13 +1210,13 @@ class _CommitPoint:
         if _prepare_child_comparators(
             new, self.optimization.problem, entering=entering, before=record
         ):
-            new = build_tree(runtime.tree.root)
+            new = build_tree(self.tables.tree.root)
             self.applied_tree = new
             self._compare_with_published(new)
 
     def _compare_with_published(self, tree: Any) -> None:
         """Record which components of *tree* enter and which published ones leave."""
-        published = self.runtime.tree
+        published = self.tables.tree
         before = {id(component) for component in published.values()}
         after = {id(component) for component in tree.values()}
         self.entering = [
@@ -1231,9 +1229,9 @@ class _CommitPoint:
         ]
 
     def _owner_tree_changed(self, owner_position: Position) -> bool:
-        old_tree = self.runtime.tree
+        old_tree = self.tables.tree
         new_tree = self.applied_tree
-        old_owners = self.runtime._position_owners
+        old_owners = self.tables.position_owners
         new_owners = self._applied_owners
         positions = {
             position
@@ -1256,7 +1254,6 @@ class _CommitPoint:
         its state is read from the new tree on its first use.  A transition
         needs the state now, so it is created here and dropped on a rejection.
         """
-        runtime = self.runtime
         self._applied_owners = {
             position: root
             for root, part in _optimization_parts(self.applied_tree).items()
@@ -1274,12 +1271,12 @@ class _CommitPoint:
             if effective
         }
         for position in sorted(changed - set(self.prepared)):
-            state = runtime._optimizations.get(position)
+            state = self.tables.optimizations.get(position)
             if state is None and position in with_transition:
-                self.undo.append((runtime._optimizations, position, MISSING))
+                self.undo.append((self.tables.optimizations, position, MISSING))
                 state = self._user_call(
                     position,
-                    lambda position=position: runtime._optimization_for_component(
+                    lambda position=position: self.tables._optimization_for_component(
                         self.applied_tree[position]
                     ),
                 )
@@ -1328,7 +1325,7 @@ class _CommitPoint:
             for root, part in parts.items()
             for position in part.positions
         }
-        for position, optimization in list(runtime._optimizations.items()):
+        for position, optimization in list(self.tables.optimizations.items()):
             if position == Position.root():
                 continue
             if (
@@ -1357,7 +1354,7 @@ class _CommitPoint:
                 by_part.setdefault(owner, []).append(position)
         for root_position, entering in by_part.items():
             part = parts[root_position]
-            existing = runtime._optimizations.get(root_position)
+            existing = self.tables.optimizations.get(root_position)
             if (
                 existing is not None
                 and existing.root is not self.applied_tree[root_position]
@@ -1543,9 +1540,8 @@ class _CommitPoint:
 
     def _final_placement(self) -> None:
         """Check the placement once more before the publication."""
-        runtime = self.runtime
         try:
-            new = build_tree(runtime.tree.root)
+            new = build_tree(self.tables.tree.root)
         except ConfigurationError as error:
             self.after = True
             diagnostic = _first_diagnostic(error, Position.root())
@@ -1562,7 +1558,7 @@ class _CommitPoint:
             error = _config_error(position, message, _PLACEMENT)
             raise _RejectionError(position, error, diagnostic=error.diagnostics[0])
         for position in sorted(self.entering):
-            if _bound_elsewhere(runtime.store, new[position]):
+            if _bound_elsewhere(self.tables.store, new[position]):
                 self._reject_with_source(
                     position, f"{position} is bound to another run"
                 )
@@ -1572,7 +1568,7 @@ class _CommitPoint:
     def _publish(self) -> bool:
         """Advance the streams, bind the new components, and publish."""
         runtime = self.runtime
-        published_tree = runtime.tree
+        published_tree = self.tables.tree
         # Objects the publication displaces live until it is over, so that no
         # finalizer of theirs runs in the middle of it.
         self.keep = (
@@ -1588,18 +1584,18 @@ class _CommitPoint:
                 for prepared in self.prepared.values()
             ],
         )
-        runtime.streams._commit_entering(self.seeds, self.numbers, self.generators)
+        self.tables.streams._commit_entering(self.seeds, self.numbers, self.generators)
         for component in self.leaving:
-            runtime.store.unbind(component)
+            self.tables.store.unbind(component)
         for position in sorted(self.entering):
-            runtime._bind(
+            self.tables._bind(
                 self.applied_tree[position],
                 position,
                 self.generators[position],
                 self.position_problems[position],
             )
-        runtime.tree = self.applied_tree
-        runtime._refresh_optimization_positions()
+        self.tables.tree = self.applied_tree
+        self.tables._refresh_optimization_positions()
         version = _mapping_changed(published_tree, self.applied_tree)
         runtime.configuration_version += int(version)
         for prepared in self.prepared.values():
@@ -1715,10 +1711,10 @@ class _CommitPoint:
         """
         hold = self.hold
         self.hold = None
-        if hold is None or self.runtime.ledger.fatal:
+        if hold is None or self.tables.ledger.fatal:
             return None
         try:
-            self.runtime.ledger.release(hold)
+            self.tables.ledger.release(hold)
         except BaseException as error:
             return error
         return None
@@ -1739,7 +1735,7 @@ class _CommitPoint:
             The first failure the cleanup met besides ``error``.
         """
         runtime = self.runtime
-        ledger = runtime.ledger
+        ledger = self.tables.ledger
         secondary: BaseException | None = None
 
         def attempt(action: Callable[[], None]) -> None:
@@ -1800,7 +1796,7 @@ class _CommitPoint:
                 if failure is None:
                     failure = error
         try:
-            self.runtime.ledger.deliver_pending()
+            self.tables.ledger.deliver_pending()
         except BaseException as error:
             if failure is None:
                 failure = error
@@ -1812,7 +1808,7 @@ class _CommitPoint:
         for prepared in self.prepared.values():
             if (
                 prepared.values
-                or self.runtime.ledger.charged_for(prepared.problem)
+                or self.tables.ledger.charged_for(prepared.problem)
                 > prepared.charged_before
             ):
                 prepared.publish_values()
@@ -1832,7 +1828,7 @@ class _CommitPoint:
         if self.after or self.applied_tree is None or not self.user_called:
             return
         try:
-            current = build_tree(self.runtime.tree.root)
+            current = build_tree(self.tables.tree.root)
         except ConfigurationError:
             self.after = True
             return
@@ -1953,7 +1949,7 @@ def _accept_command(
     """Return the record one command asks for, or refuse it."""
     if isinstance(command, SetParameter):
         position = command.parsed
-        component = runtime.tree.get(position)
+        component = runtime._tables.tree.get(position)
         if component is None:
             raise _config_error(
                 position,
@@ -1978,7 +1974,7 @@ def _record_pending(
     """Return the record one pending write asks for, or refuse it."""
     name = _exact_text(name)
     try:
-        position = runtime.tree.position_of(component)
+        position = runtime._tables.tree.position_of(component)
     except KeyError:
         raise _config_error(
             getattr(_binding_of(component), "position", None) or Position.root(),
@@ -2057,7 +2053,7 @@ def _place_record(
             "a place change needs a component, None, or a built-in container of them",
             _PLACEMENT,
         )
-    failure, _place = _walk(runtime.tree.root, position)
+    failure, _place = _walk(runtime._tables.tree.root, position)
     if failure is not None and not any(
         len(other) <= failure + 1 and position.parts[: len(other)] == other.parts
         for other in earlier()
@@ -2075,7 +2071,7 @@ def _structural(runtime: Any, position: Position, name: str, value: Any) -> bool
     if _holds_component(value, set()):
         return True
     placed = len(position.parts)
-    for child in runtime.tree.children_of(position):
+    for child in runtime._tables.tree.children_of(position):
         segment = child.parts[placed]
         if type(segment) is Attribute and segment.name == name:
             return True

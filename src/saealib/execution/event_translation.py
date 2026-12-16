@@ -85,6 +85,7 @@ class _EventTranslator:
     def __init__(self, optimization: Any) -> None:
         self._optimization = optimization
         self._runtime = optimization._run
+        self._tables = optimization.tables
 
     def set_trial(self, trial: Any) -> None:
         """Record the trial whose role calls the builders translate."""
@@ -126,10 +127,8 @@ class _EventTranslator:
             observation,
             position=optimization.position,
             gen=optimization._generation,
-            fe=self._runtime.ledger.attempt_charged(optimization.problem),
-            remaining_fe=self._runtime.ledger.attempt_remaining_fe(
-                optimization.problem
-            ),
+            fe=self._tables.ledger.attempt_charged(optimization.problem),
+            remaining_fe=self._tables.ledger.attempt_remaining_fe(optimization.problem),
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
@@ -141,7 +140,7 @@ class _EventTranslator:
         if comparator is None:
             return None
         try:
-            return self._runtime.tree.position_of(comparator)
+            return self._tables.tree.position_of(comparator)
         except KeyError:
             return None
 

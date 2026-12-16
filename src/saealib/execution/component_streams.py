@@ -89,7 +89,7 @@ def _bind_tree(
     store: _BindingStore,
     tree: ComponentTree,
     streams: _StreamSource,
-    problem: object,
+    problems: Mapping[Position, object],
     *,
     at: Position = Position.root(),
     positions: Iterable[Position] | None = None,
@@ -109,8 +109,8 @@ def _bind_tree(
         Tree to bind, iterated in canonical position order.
     streams : _StreamSource
         Stream table of the run.
-    problem : object
-        Problem the run evaluates.
+    problems : mapping of Position to object
+        Problem each tree position is bound to.
     at : Position, optional
         Absolute position of the root of ``tree`` in the run.  A tree position
         is bound at ``at`` joined with it, and its stream is requested there.
@@ -159,26 +159,27 @@ def _bind_tree(
             "The root position of a bound tree must be a Position",
             code=_INVALID_STREAM_POSITION,
         )
-    planned: list[tuple[Position, Component, np.random.Generator]] = []
+    planned: list[tuple[Position, Component, np.random.Generator, object]] = []
     for position in _selected(tree, positions):
         component = tree[position]
         absolute = _absolute(at, position)
         generator = streams.stream(absolute, explicit_seed=component.seed)
-        planned.append((absolute, component, generator))
+        bound_problem = problems[position]
+        planned.append((absolute, component, generator, bound_problem))
     collecting = gc.isenabled()
     try:
         if collecting:
             gc.disable()
-        for absolute, component, _ in planned:
+        for absolute, component, _, _ in planned:
             if _bound_elsewhere(store, component):
                 raise _already_bound(component, absolute)
-        replaced = [_stored_binding(store, component) for _, component, _ in planned]
-        for absolute, component, generator in planned:
+        replaced = [_stored_binding(store, component) for _, component, _, _ in planned]
+        for absolute, component, generator, bound_problem in planned:
             store.bind(
                 component,
                 position=absolute,
                 rng=generator,
-                problem=problem,
+                problem=bound_problem,
                 on_external_write=on_external_write,
                 notify_previous=notify_previous,
                 on_set_params=on_set_params,
@@ -231,7 +232,7 @@ def _standalone(
     streams = _RandomStreams(seed)
     store = _BindingStore(hooks=_RoleHooks())
     try:
-        _bind_tree(store, tree, streams, problem)
+        _bind_tree(store, tree, streams, {position: problem for position in tree})
         yield streams
     finally:
         store.close()

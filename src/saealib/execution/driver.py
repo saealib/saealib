@@ -98,8 +98,11 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution._optimization_parts import (
+    _explicit_problem,
     _optimization_parts,
     _OptimizationPart,
+    _position_problems,
+    _problem_decided,
 )
 from saealib.execution.commit import (
     _POPULATION_TARGET,
@@ -111,6 +114,7 @@ from saealib.execution.commit import (
     _CloseRequestedError,
     _CommitPoint,
     _component_replacement_diagnostics,
+    _config_error,
     _exact_text,
     _injected_rows_refusal,
     _place_key,
@@ -181,6 +185,7 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
     _same_column_spec,
 )
+from saealib.termination import _MaxFe
 
 _ROLE = "optimization"
 _CLOSED = "runtime_closed"
@@ -227,6 +232,58 @@ def _check_initial_component_hooks(part: _OptimizationPart, problem: Any) -> Non
                     code=diagnostic.code,
                     diagnostics=(diagnostic,),
                 )
+
+
+def _enclosing_problems(
+    tree: Any, position: Position, problems: dict[Position, Any]
+) -> tuple[Any, ...]:
+    """Return every enclosing optimization's problem and its sources."""
+    found: list[Any] = []
+    parent = tree.parent_of(position)
+    while parent is not None:
+        node = problems[parent]
+        while node is not None:
+            found.append(node)
+            node = getattr(node, "source", None)
+        parent = tree.parent_of(parent)
+    return tuple(found)
+
+
+def _check_child_problem(
+    part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
+) -> None:
+    """Raise when a child's explicit problem keeps another problem's count or budget."""
+    if any(child_problem is problem for problem in enclosing):
+        if any(isinstance(part.tree[position], _MaxFe) for position in part.positions):
+            raise _config_error(
+                part.root,
+                f"{part.root} solves the same problem as its enclosing optimization "
+                "and carries max_fe; give it its own count and budget with "
+                "Problem.derive()",
+                "shared_problem_with_max_fe",
+                (
+                    "Pass problem=<the enclosing problem>.derive(...) to the "
+                    "optimization.",
+                ),
+            )
+        return
+    if getattr(child_problem, "source", None) is not None:
+        return
+    if any(
+        getattr(child_problem, "func", None) is getattr(problem, "func", None)
+        for problem in enclosing
+    ):
+        raise _config_error(
+            part.root,
+            f"{part.root} evaluates the same function in an unrelated problem "
+            "without a source; give it a problem derived from the enclosing "
+            "problem with Problem.derive()",
+            "unrelated_problem_shares_function",
+            (
+                "Pass problem=<the enclosing problem>.derive(...) so the "
+                "evaluation counts toward the enclosing problem.",
+            ),
+        )
 
 
 def _pending_error(component: Any, names: tuple[str, ...]) -> ConfigurationError:
@@ -352,9 +409,30 @@ class _Runtime:
             refusal = _portable_checkpointing_refusal(self.tree)
             if refusal is not None:
                 raise refusal[1]
-        _check_initial_component_hooks(
-            _optimization_parts(self.tree)[Position.root()], problem
-        )
+        position_problems = _position_problems(self.tree, problem)
+        root_problem = _explicit_problem(root)
+        if root_problem is not None and root_problem is not problem:
+            raise _config_error(
+                Position.root(),
+                "the root optimization is configured with a problem other than "
+                "the problem of the run",
+                "root_problem_mismatch",
+                (
+                    "Build the root optimization without a problem, or with the "
+                    "problem of the run.",
+                ),
+            )
+        parts = _optimization_parts(self.tree)
+        for root_position, part in parts.items():
+            if not _problem_decided(part):
+                continue
+            if root_position != Position.root():
+                _check_child_problem(
+                    part,
+                    position_problems[root_position],
+                    _enclosing_problems(self.tree, root_position, position_problems),
+                )
+            _check_initial_component_hooks(part, position_problems[root_position])
         self.on_rejection = on_rejection
         self.streams = _RandomStreams(seed)
         self.seed = immutable_seed(seed)
@@ -393,7 +471,7 @@ class _Runtime:
                 self.store,
                 self.tree,
                 self.streams,
-                problem,
+                position_problems,
                 on_external_write=self._on_external_write,
                 notify_previous=False,
                 on_set_params=self._on_set_params,
@@ -2876,6 +2954,7 @@ class _Optimization:
             entropy=self._run.streams.entropy,
             seed=self._run.seed,
             data=self._run.data,
+            position=self.position,
         )
 
 

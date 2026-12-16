@@ -799,6 +799,21 @@ for _runtime_name, _runtime_description in (
         "runtime_reentered",
         "A call-out of a guarded run region tried to start another guarded region.",
     ),
+    (
+        "root_problem_mismatch",
+        "The root optimization is configured with a problem other than the "
+        "problem of the run.",
+    ),
+    (
+        "shared_problem_with_max_fe",
+        "A child optimization solves its enclosing optimization's problem and "
+        "carries max_fe, which would share the enclosing evaluation count.",
+    ),
+    (
+        "unrelated_problem_shares_function",
+        "A child optimization evaluates the enclosing optimization's function "
+        "in an unrelated problem without a source.",
+    ),
 ):
     DIAGNOSTIC_CODES.register(
         _runtime_name,

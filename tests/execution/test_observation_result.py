@@ -10,6 +10,7 @@ import pytest
 
 from saealib import EqualityConstraint, Problem
 from saealib.comparators import ParetoComparator, WeightedSumComparator
+from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution.history import History
 from saealib.execution.observation import OptimizationState, _ReadOnlyCollection
@@ -81,6 +82,7 @@ def _observation(
         entropy=0,
         seed=0,
         data={},
+        position=Position.root(),
     )
 
 

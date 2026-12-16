@@ -87,7 +87,11 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
-from saealib.execution._optimization_parts import _optimization_parts
+from saealib.execution._optimization_parts import (
+    _optimization_parts,
+    _position_problems,
+    _problem_decided,
+)
 from saealib.execution.driven_history import record_commit_point
 from saealib.execution.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
@@ -468,6 +472,7 @@ class _CommitPoint:
         self.generator: Any = None
         self.generator_position: Position | None = None
         self.hold: Any = None
+        self.position_problems: dict[Position, Any] = {}
 
     # ---------------------------------------------------------------- driving
 
@@ -482,6 +487,9 @@ class _CommitPoint:
                     return
                 self._apply_structure()
                 self._check_structure()
+                self.position_problems = _position_problems(
+                    self.applied_tree, self.optimization.problem
+                )
                 self._check_entering()
                 configured = self._prepare_entering()
                 if configured:
@@ -786,18 +794,26 @@ class _CommitPoint:
                     diagnostic=diagnostic,
                     source=self._source_for(diagnostic),
                 )
-        population_size = (
-            len(self.optimization.published.population)
-            if self.optimization.step_index > 0
-            else None
-        )
+        sizes: dict[Position, int | None] = {}
+        for part in _optimization_parts(self.applied_tree).values():
+            if not _problem_decided(part):
+                continue
+            size = None
+            if part.root == self.optimization.position and (
+                self.optimization.step_index > 0
+            ):
+                size = len(self.optimization.published.population)
+            sizes.update(dict.fromkeys(part.positions, size))
         for position in sorted(self.entering):
+            if position not in sizes:
+                continue
             component = self.applied_tree[position]
+            problem = self.position_problems[position]
             findings = self._user_call(
                 position,
-                lambda component=component, position=position: (
+                lambda component=component, position=position, problem=problem: (
                     _component_replacement_diagnostics(
-                        component, position, self.optimization.problem, population_size
+                        component, position, problem, sizes[position]
                     )
                 ),
             )
@@ -1341,7 +1357,7 @@ class _CommitPoint:
                 self.applied_tree[position],
                 position,
                 self.generators[position],
-                self.optimization.problem,
+                self.position_problems[position],
             )
         self.keep = (
             published_tree,

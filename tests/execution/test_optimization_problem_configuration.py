@@ -1,0 +1,431 @@
+"""Per-optimization problem configuration, binding, and position context."""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+import numpy as np
+import pytest
+from test_driver import ScriptedEvaluator, Strategy, _problem, _settle
+from test_genome_ga_pso_runtime import _sphere_problem
+from test_individual_based_runtime import _ga, _ib
+from test_optimization_parts_preparation import _InnerStrategy
+from test_problem_dependent_configuration import _sequence_box_problem
+
+from saealib import PSO, Problem, RandomInitializer, max_fe, max_gen
+from saealib.callback import InitialEvaluationStartEvent
+from saealib.component.config import capture_configuration
+from saealib.component.position import Position
+from saealib.component.tree import build_tree
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
+from saealib.execution._optimization_parts import _explicit_problem
+from saealib.execution.commit import ReplaceComponent
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.observation import OptimizationState
+from saealib.execution.preparation import preparation_diagnostics
+from saealib.strategies.direct import _direct_component
+
+
+def _with_inner(
+    inner_problem: Any = None,
+    *,
+    root_problem: Any = None,
+    inner_termination: Any = None,
+    inner_strategy: Any = None,
+) -> tuple[Optimizer, Optimizer, Problem]:
+    root_problem = _problem() if root_problem is None else root_problem
+    strategy = Strategy(n=1) if inner_strategy is None else inner_strategy
+    inner = Optimizer(
+        strategy,
+        None,
+        max_gen(1) if inner_termination is None else inner_termination,
+        problem=inner_problem,
+    )
+    outer = Strategy(n=1)
+    outer.inner = inner
+    root = Optimizer(outer, None, max_gen(1))
+    return root, inner, root_problem
+
+
+def test_observation_and_role_event_context_report_optimization_position() -> None:
+    root = Optimizer(
+        Strategy(n=2),
+        RandomInitializer(2, 2, seed=5),
+        max_gen(1),
+    )
+    runtime = _Runtime(root, _problem(), ScriptedEvaluator(), seed=3)
+    events: list[Any] = []
+    try:
+        runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert runtime.optimization.observation.position == Position.root()
+        assert events
+        assert events[0].ctx.position == Position.root()
+    finally:
+        runtime.close()
+
+
+def test_optimizer_problem_survives_set_params_copy_and_configuration() -> None:
+    problem = _problem()
+    optimizer = Optimizer(Strategy(n=1), None, max_gen(2), problem=problem)
+    captured = capture_configuration(build_tree(optimizer))[Position.root()]
+    assert "problem" in captured.parameters
+    assert _explicit_problem(optimizer) is problem
+
+    shallow = copy.copy(optimizer)
+    deep = copy.deepcopy(optimizer)
+    assert _explicit_problem(shallow) is problem
+    deep_problem = _explicit_problem(deep)
+    assert isinstance(deep_problem, Problem)
+    assert deep_problem.dim == problem.dim
+    np.testing.assert_allclose(
+        deep_problem.evaluate(np.zeros(problem.dim)),
+        problem.evaluate(np.zeros(problem.dim)),
+    )
+
+    optimizer.set_params(termination=max_gen(3))
+    assert _explicit_problem(optimizer) is problem
+    updated = capture_configuration(build_tree(optimizer))[Position.root()]
+    assert "problem" in updated.parameters
+
+
+def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
+    root_problem = _problem()
+    child_problem = _problem()
+    root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
+    runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    try:
+        assert runtime.optimization.root.strategy.problem is root_problem
+        assert runtime.optimization.root.strategy.generator.problem is root_problem
+        assert inner.problem is child_problem
+        assert inner.strategy.problem is child_problem
+        assert inner.strategy.generator.problem is child_problem
+    finally:
+        runtime.close()
+
+
+def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
+    root_problem = _problem()
+    root, inner, _ = _with_inner(None, root_problem=root_problem)
+    runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    try:
+        assert inner.strategy.problem is root_problem
+        assert inner.strategy.generator.problem is root_problem
+    finally:
+        runtime.close()
+
+
+def test_preparation_checks_an_explicit_child_problem() -> None:
+    root_problem = _problem()
+    child_problem = _sequence_box_problem(2)
+    inner = Optimizer(_ib(child_problem), None, max_gen(2), problem=child_problem)
+    root = Optimizer(_InnerStrategy(inner=inner), RandomInitializer(8, 5), max_gen(2))
+    _, diagnostics = preparation_diagnostics(root, root_problem)
+    selected = [
+        str(item.path)
+        for item in diagnostics
+        if item.code == "feature_encoder_default_selected"
+    ]
+    assert "strategy.inner.strategy" in selected
+
+
+def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
+    root_problem = _sphere_problem(n_obj=2)
+    child_problem = _sphere_problem(n_obj=1)
+    strategy = _direct_component(n_offspring=3, algorithm=PSO()._for_driver())
+    inner = Optimizer(strategy, None, max_gen(1), problem=child_problem)
+    root = Optimizer(_InnerStrategy(inner=inner), None, max_gen(1))
+
+    runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    runtime.close()
+
+    bad_problem = _sphere_problem(n_obj=2)
+    bad_inner = Optimizer(
+        _direct_component(n_offspring=3, algorithm=PSO()._for_driver()),
+        None,
+        max_gen(1),
+        problem=bad_problem,
+    )
+    bad_root = Optimizer(_InnerStrategy(inner=bad_inner), None, max_gen(1))
+    with pytest.raises(ConfigurationError, match="one objective") as raised:
+        _Runtime(bad_root, _sphere_problem(n_obj=1), SerialEvaluator(), seed=5)
+    assert raised.value.diagnostics
+    assert all(
+        str(diagnostic.path).startswith("strategy.inner")
+        for diagnostic in raised.value.diagnostics
+    )
+
+
+def test_child_sharing_the_enclosing_problem_with_max_fe_is_refused() -> None:
+    root_problem = _problem()
+    root, inner, _ = _with_inner(
+        root_problem,
+        root_problem=root_problem,
+        inner_termination=max_fe(4),
+    )
+    with pytest.raises(ConfigurationError, match="derive") as raised:
+        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    assert raised.value.diagnostics
+    assert str(raised.value.diagnostics[0].path) == str(
+        build_tree(root).position_of(inner)
+    )
+
+    allowed_root, _, _ = _with_inner(
+        root_problem,
+        root_problem=root_problem,
+        inner_termination=max_gen(2),
+    )
+    runtime = _Runtime(allowed_root, root_problem, SerialEvaluator(), seed=5)
+    runtime.close()
+
+
+def test_unrelated_problem_with_the_same_function_is_refused() -> None:
+    def score(x: Any) -> np.ndarray:
+        return np.array([float(np.sum(np.asarray(x) ** 2))])
+
+    def problem() -> Problem:
+        return Problem(
+            func=score,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+        )
+
+    root_problem = problem()
+    child_problem = problem()
+    root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
+    with pytest.raises(ConfigurationError, match="derive") as raised:
+        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    assert raised.value.diagnostics
+    assert str(raised.value.diagnostics[0].path) == str(
+        build_tree(root).position_of(inner)
+    )
+
+    derived_root, _, _ = _with_inner(root_problem.derive(), root_problem=root_problem)
+    runtime = _Runtime(derived_root, root_problem, SerialEvaluator(), seed=5)
+    runtime.close()
+
+
+def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem() -> (
+    None
+):
+    root_problem = _sphere_problem(n_obj=2)
+    child_problem = _sphere_problem(n_obj=1)
+    algorithm = _ga(child_problem)
+    inner = Optimizer(
+        _direct_component(n_offspring=2, algorithm=algorithm),
+        None,
+        max_gen(2),
+        problem=child_problem,
+    )
+    outer = Strategy(n=1)
+    outer.inner = inner
+    root = Optimizer(outer, RandomInitializer(2, 2), max_gen(2))
+    runtime = _Runtime(
+        root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        replacement = PSO()._for_driver()
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
+        )
+        for _ in range(20):
+            if runtime.step() is not StepStatus.WAITING:
+                break
+        assert runtime.tree.position_of(replacement)
+        assert replacement.problem is child_problem
+    finally:
+        runtime.close()
+
+
+def test_entering_incompatible_child_component_is_refused_with_child_problem() -> None:
+    root_problem = _sphere_problem(n_obj=1)
+    child_problem = _sphere_problem(n_obj=2)
+    algorithm = _ga(child_problem)
+    inner = Optimizer(
+        _direct_component(n_offspring=2, algorithm=algorithm),
+        None,
+        max_gen(2),
+        problem=child_problem,
+    )
+    outer = Strategy(n=1)
+    outer.inner = inner
+    root = Optimizer(outer, RandomInitializer(2, 2), max_gen(2))
+    runtime = _Runtime(
+        root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(algorithm), PSO()._for_driver())
+        )
+        with pytest.raises(ReplacementRejectedError, match="one objective"):
+            for _ in range(20):
+                if runtime.step() is not StepStatus.WAITING:
+                    break
+    finally:
+        runtime.close()
+
+
+def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None:
+    root_problem = _sphere_problem(n_obj=2)
+    algorithm = _ga(root_problem)
+    inner = Optimizer(
+        _direct_component(n_offspring=2, algorithm=algorithm), None, max_gen(2)
+    )
+    outer = Strategy(n=1)
+    outer.inner = inner
+    root = Optimizer(outer, RandomInitializer(2, 2), max_gen(2))
+    runtime = _Runtime(
+        root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        replacement = PSO()._for_driver()
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
+        )
+        runtime.step()
+        assert inner.strategy.algorithm is replacement
+    finally:
+        runtime.close()
+
+
+def test_only_components_of_an_optimization_see_its_population_size() -> None:
+    seen: dict[str, int | None] = {}
+
+    class Recording(Strategy):
+        def _replacement_diagnostics(
+            self, problem: Any, population_size: int | None
+        ) -> tuple[Any, ...]:
+            seen[self.label] = population_size
+            return ()
+
+    def labelled(label: str) -> Recording:
+        strategy = Recording(n=1)
+        strategy.label = label
+        return strategy
+
+    problem = _sphere_problem()
+    child_problem = problem.derive()
+    inner = Optimizer(labelled("first"), None, max_gen(2), problem=child_problem)
+    outer = labelled("outer")
+    outer.inner = inner
+    outer.note = labelled("first")
+    root = Optimizer(outer, RandomInitializer(3, 3), max_gen(2))
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop")
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        for old, label in ((inner.strategy, "child"), (outer.note, "root")):
+            runtime.request(
+                ReplaceComponent(runtime.tree.position_of(old), labelled(label))
+            )
+        runtime.step()
+        assert (seen["child"], seen["root"]) == (None, 3)
+    finally:
+        runtime.close()
+
+
+def test_optimization_state_requires_position() -> None:
+    problem = _problem()
+    with pytest.raises(TypeError):
+        OptimizationState(
+            step=0,
+            gen=0,
+            fe=0,
+            remaining_fe=None,
+            decision_count=0,
+            population=None,
+            archive=None,
+            pareto_archive=None,
+            problem=problem,
+            direction=problem.direction,
+            n_obj=problem.n_obj,
+            entropy=0,
+            seed=0,
+            data={},
+        )
+
+
+def test_root_optimizer_problem_must_match_the_run_problem() -> None:
+    root_problem = _problem()
+    other_problem = _problem()
+    root = Optimizer(Strategy(n=1), None, max_gen(1), problem=other_problem)
+    with pytest.raises(ConfigurationError, match="root optimization") as raised:
+        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    assert raised.value.diagnostics
+    assert raised.value.diagnostics[0].path == Position.root()
+
+    same = Optimizer(Strategy(n=1), None, max_gen(1), problem=root_problem)
+    runtime = _Runtime(same, root_problem, SerialEvaluator(), seed=5)
+    runtime.close()
+
+
+def test_child_problem_is_compared_with_every_enclosing_optimization() -> None:
+    root_problem = _problem()
+    middle_problem = _problem()
+
+    grandchild = Optimizer(Strategy(n=1), None, max_fe(3), problem=root_problem)
+    middle_strategy = Strategy(n=1)
+    middle_strategy.inner = grandchild
+    middle = Optimizer(middle_strategy, None, max_gen(1), problem=middle_problem)
+    outer = Strategy(n=1)
+    outer.inner = middle
+    root = Optimizer(outer, None, max_gen(1))
+    with pytest.raises(ConfigurationError, match="derive") as raised:
+        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    assert raised.value.diagnostics
+    assert str(raised.value.diagnostics[0].path) == str(
+        build_tree(root).position_of(grandchild)
+    )
+
+    def score(x: Any) -> np.ndarray:
+        return np.array([float(np.sum(np.asarray(x) ** 2))])
+
+    root_score_problem = Problem(
+        func=score,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    unrelated = Problem(
+        func=score,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+
+    def different(x: Any) -> np.ndarray:
+        return np.array([float(np.sum(np.asarray(x) ** 2)) + 1.0])
+
+    middle_other = Problem(
+        func=different,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    grandchild = Optimizer(Strategy(n=1), None, max_gen(1), problem=unrelated)
+    middle_strategy = Strategy(n=1)
+    middle_strategy.inner = grandchild
+    middle = Optimizer(middle_strategy, None, max_gen(1), problem=middle_other)
+    outer = Strategy(n=1)
+    outer.inner = middle
+    root = Optimizer(outer, None, max_gen(1))
+    with pytest.raises(ConfigurationError, match="derive") as raised:
+        _Runtime(root, root_score_problem, SerialEvaluator(), seed=5)
+    assert raised.value.diagnostics
+    assert str(raised.value.diagnostics[0].path) == str(
+        build_tree(root).position_of(grandchild)
+    )

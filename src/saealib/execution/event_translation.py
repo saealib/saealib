@@ -45,6 +45,7 @@ class _RoleEventContext(OptimizationState):
         self,
         observation: OptimizationState,
         *,
+        position: Any,
         gen: int,
         fe: int,
         remaining_fe: int | None,
@@ -68,6 +69,7 @@ class _RoleEventContext(OptimizationState):
             entropy=observation.entropy,
             seed=observation.seed,
             data=observation.data,
+            position=position,
         )
         object.__setattr__(self, "_comparator", comparator)
 
@@ -122,6 +124,7 @@ class _EventTranslator:
             pareto_archive = _copy_collection(trial.pareto_archive)
         return _RoleEventContext(
             observation,
+            position=optimization.position,
             gen=optimization._generation,
             fe=self._runtime.ledger.charged,
             remaining_fe=self._runtime.ledger.remaining_fe(optimization.problem),

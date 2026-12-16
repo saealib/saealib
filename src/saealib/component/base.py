@@ -473,10 +473,12 @@ class Component(metaclass=ComponentMeta):
         this method is over; an observation taken from it stays readable.  Call
         this inside ``initialize``, ``propose``, or ``apply_results``.  An
         exception inside the copy fails the whole step, also when it is caught.
+        The rows a copy evaluates stay in its own archive until :meth:`take`.
         A copy made by ``branch`` or ``solve`` takes no pending change; a
         component keeps what it adapts in its own attributes.  The copy shares
         ``Problem`` objects, functions, and what a closure refers to with the
-        template; everything else is copied.
+        template; everything else is copied.  What a function or closure shares
+        is not put back when a step fails; attributes of components are.
 
         Parameters
         ----------
@@ -492,13 +494,13 @@ class Component(metaclass=ComponentMeta):
             ``Problem`` object for as long as the run uses it, so a problem kept
             over several steps keeps its count: give ``max_fe`` a new problem,
             or one from ``derive()``, each time.
-        evaluator : Evaluator
-            Evaluator that computes at once, in this call; one that overrides
-            ``submit`` is refused.  Its evaluations are not counted in the run's
-            ``fe``.  A Problem and its sources are counted either by the run's
-            ledger or by given evaluators, never both: a branch refuses a
-            Problem whose function, or a source of it, the run evaluates, and
-            the run refuses a Problem or source a given evaluator has counted.
+        evaluator : Evaluator or None, optional
+            ``None`` evaluates with the run's evaluator through the run's ledger
+            and counts in the evaluation count of the problem.  An evaluator
+            passed here computes at once, in this call; one that overrides
+            ``submit`` is refused, and its evaluations are not counted in the
+            run's ledger.  A Problem and its sources are counted by the run or
+            by given evaluators, never both.
         common : str, int, or None, optional
             Copies made by one optimization in one step with the same value draw
             the same random numbers, whatever their template and key.
@@ -534,8 +536,9 @@ class Component(metaclass=ComponentMeta):
             Name of the copy among those of the same template in one step.
         problem : Problem or None, optional
             Problem to solve.
-        evaluator : Evaluator
-            Evaluator that computes at once.
+        evaluator : Evaluator or None, optional
+            ``None`` uses the run's evaluator; otherwise an evaluator that
+            computes at once.
         common : str, int, or None, optional
             Value that makes copies draw the same random numbers.
 
@@ -575,6 +578,47 @@ class Component(metaclass=ComponentMeta):
         from saealib.component.parameters import _set_parameters
 
         _set_parameters(self, changes)
+
+    def take(self, result: Any) -> None:
+        """Take the evaluated rows of an inner optimization into this one.
+
+        Every row of ``result.archive`` enters the archive and the Pareto
+        archive of the optimization this component belongs to, in order and with
+        its identifier.  A row whose identifier the archive already holds is
+        skipped; a genome the archive already holds follows the archive's
+        duplicate policy.  The population does not change: whether a row belongs
+        there is for the strategy to decide.  ``fe`` does not change either,
+        because the rows were counted when they were evaluated.  Call this where
+        :meth:`branch` may be called.
+
+        Parameters
+        ----------
+        result : OptimizationState
+            What :meth:`solve` returned, or the ``observation`` of an inner or a
+            child optimization of the same run.  Its problem must evaluate the
+            same function under the same constraints with the same dimension,
+            number of objectives, and direction as the problem of this
+            optimization; its bounds may differ.
+
+        Raises
+        ------
+        ValidationError
+            If *result* is not an observation of this run.
+        ConfigurationError
+            If the problems differ, or if a row was not truly evaluated.  Nothing
+            is taken then.
+
+        Examples
+        --------
+        Inside ``propose``::
+
+            result = self.solve(self.local_search, key="local")
+            self.take(result)
+            self.surrogate_manager.fit(archive, population=population)
+        """
+        from saealib.execution.driver import _take_from_component
+
+        _take_from_component(self, result)
 
 
 _bind_component_base(Component)

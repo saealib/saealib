@@ -680,16 +680,24 @@ def _issue_and_wait(
         raise
     tickets.append(ticket)
     seen: set[int] = set()
+
+    def unseen() -> list[Any]:
+        return [
+            arrival
+            for arrival in ledger.logged_arrivals([ticket])
+            if id(arrival) not in seen
+        ]
+
     while True:
         runtime._check_close()
-        arrivals = optimization._logged_ticket_arrivals(ticket, seen)
+        arrivals = unseen()
         polled: list[Any] = []
         if not arrivals:
             if ticket.complete:
                 break
             polled = ledger.poll(wait=False)
             runtime._check_close()
-            arrivals = optimization._logged_ticket_arrivals(ticket, seen)
+            arrivals = unseen()
         for arrival in arrivals:
             seen.add(id(arrival))
             optimization._consumed_serial = max(

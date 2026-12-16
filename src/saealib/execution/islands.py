@@ -10,7 +10,7 @@ import numpy as np
 from saealib.exceptions import ValidationError
 from saealib.execution.commit import (
     _config_error,
-    _same_evaluation_function,
+    _same_evaluated_problem,
 )
 from saealib.execution.driving import (
     Optimizer,
@@ -232,7 +232,7 @@ class Islands(Optimizer):
                     "island_without_comparator",
                 )
         for source, target in edges:
-            if not _same_migration_problem(
+            if not _same_evaluated_problem(
                 self.islands[source].problem, self.islands[target].problem
             ):
                 position = self.islands[target].observation.position
@@ -290,19 +290,6 @@ class Islands(Optimizer):
         self.migration_events = events
         for target_index, worst, values in migrations:
             _state_of(self.islands[target_index])._place_rows(worst, values)
-
-
-def _same_migration_problem(left: Any, right: Any) -> bool:
-    """Return whether rows of two problems carry the same values."""
-    return (
-        _same_evaluation_function(left, right)
-        and left.evaluation_adapter is right.evaluation_adapter
-        and left.dim == right.dim
-        and left.n_obj == right.n_obj
-        and np.array_equal(left.direction, right.direction)
-        and [id(item) for item in left.constraints]
-        == [id(item) for item in right.constraints]
-    )
 
 
 def _state_of(island: Any) -> Any:

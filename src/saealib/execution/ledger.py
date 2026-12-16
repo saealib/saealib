@@ -530,19 +530,47 @@ class EvaluationPlan:
         )
 
 
+_COUNT_RUN = "run"
+_COUNT_GIVEN = "given"
+
+
+def _same_problem_registration(left: Any, right: Any) -> bool:
+    """Return whether two problems share evaluation, sources, and budget."""
+    from saealib.execution.commit import _same_evaluation_problem
+
+    if not _same_evaluation_problem(left, right):
+        return False
+    if getattr(left, "hard_max_fe", None) != getattr(right, "hard_max_fe", None):
+        return False
+    left_sources: list[Any] = []
+    node = getattr(left, "source", None)
+    while node is not None:
+        left_sources.append(node)
+        node = getattr(node, "source", None)
+    right_sources: list[Any] = []
+    node = getattr(right, "source", None)
+    while node is not None:
+        right_sources.append(node)
+        node = getattr(node, "source", None)
+    return len(left_sources) == len(right_sources) and all(
+        a is b for a, b in zip(left_sources, right_sources, strict=True)
+    )
+
+
 class _ProblemCount:
     """One mutable count of a problem, shared by ledgers that evaluate it."""
 
-    __slots__ = ("value",)
+    __slots__ = ("owner", "value")
 
-    def __init__(self, value: int = 0) -> None:
+    def __init__(self, value: int = 0, owner: str | None = None) -> None:
         self.value = value
+        self.owner = owner
 
 
 class _ProblemRecord:
     """Ledger state that belongs to one problem identity."""
 
-    __slots__ = ("codec", "count", "key", "problem")
+    __slots__ = ("branch", "codec", "count", "key", "problem")
 
     def __init__(
         self,
@@ -552,11 +580,13 @@ class _ProblemRecord:
         codec: Any = None,
         *,
         count: _ProblemCount | None = None,
+        branch: bool = False,
     ) -> None:
         self.problem = problem
         self.key = key
         self.count = _ProblemCount(charged) if count is None else count
         self.codec = codec
+        self.branch = branch
 
     @property
     def charged(self) -> int:
@@ -944,36 +974,104 @@ class _EvaluationLedger:
 
     # ------------------------------------------------------------------ API
 
-    def register_problem(self, position: Position, problem: Any) -> None:
+    def register_problem(
+        self,
+        position: Position,
+        problem: Any,
+        *,
+        branch: bool = False,
+        journal: Any = None,
+        scope: str | None = None,
+    ) -> None:
         """Register *problem* and its source chain under *position*.
 
-        Each problem without a record receives the next free key
-        ``(position, number)`` under that position, in the order of
-        registration along the source chain.  The first registration of a
-        problem keeps its key.
+        *scope* names the branch whose table set registers it.  Each problem
+        without an active record receives the first free or compatible
+        vacated key ``(position, number)`` under that position, in the order
+        of registration along the source chain.  A branch record is vacated
+        by its undo without losing its key, and a retry takes it over only for
+        a compatible problem with no other count.
         """
         if not isinstance(position, Position):
             raise ValidationError("position must be a Position")
-        position_text = str(position)
+        position_text = str(position) if scope is None else f"{scope}/{position}"
+        undo: list[Any] = []
         node = problem
         while True:
-            if id(node) not in self._problem_records:
-                number = 0
-                while (position_text, number) in self._key_records:
-                    number += 1
-                self._add_problem_record(node, (position_text, number))
+            record = self._problem_records.get(id(node))
+            if record is not None:
+                if not branch and record.branch:
+                    record.branch = False
+            else:
+                self._claim_problem(position_text, node, branch, undo)
             source = node.source
             if source is None:
-                return
+                break
             node = source
+        if journal is not None and undo:
+
+            def restore() -> None:
+                for action in reversed(undo):
+                    action()
+
+            journal.record_restore(restore)
+
+    def _claim_problem(
+        self,
+        position_text: str,
+        problem: Any,
+        branch: bool,
+        undo: list[Any],
+    ) -> None:
+        """Claim the first usable key under *position_text* for one problem."""
+        number = 0
+        while True:
+            key = (position_text, number)
+            record = self._key_records.get(key)
+            if record is None or (
+                branch
+                and record.branch
+                and self._problem_records.get(id(record.problem)) is not record
+                and _same_problem_registration(record.problem, problem)
+                and self._counts.get(problem) in (None, record.count)
+            ):
+                if record is None:
+                    record = self._add_problem_record(problem, key, branch=branch)
+                else:
+                    record.problem = problem
+                    record.codec = _genome_codec(problem)
+                    self._problem_records[id(problem)] = record
+                    self._counts.setdefault(problem, record.count)
+                if branch:
+
+                    def vacate(
+                        record: _ProblemRecord = record, problem: Any = problem
+                    ) -> None:
+                        if not record.branch:
+                            return
+                        if self._problem_records.get(id(problem)) is record:
+                            del self._problem_records[id(problem)]
+
+                    undo.append(vacate)
+                return
+            number += 1
 
     def _add_problem_record(
-        self, problem: Any, key: tuple[str, int], *, charged: int = 0
+        self,
+        problem: Any,
+        key: tuple[str, int],
+        *,
+        charged: int = 0,
+        branch: bool = False,
     ) -> _ProblemRecord:
         """Create and index one problem record."""
         count = self._counts.setdefault(problem, _ProblemCount(charged))
         record = _ProblemRecord(
-            problem=problem, key=key, count=count, codec=_genome_codec(problem)
+            problem=problem,
+            key=key,
+            count=count,
+            codec=_genome_codec(problem),
+            branch=branch,
         )
         self._problem_records[id(problem)] = record
         self._key_records[key] = record
@@ -987,12 +1085,16 @@ class _EvaluationLedger:
         return record
 
     def _knows_problem_or_function(self, problem: Any) -> bool:
-        """Return whether the ledger holds *problem* or its function."""
+        """Return whether the ledger holds *problem* or a non-branch function."""
         function = getattr(problem, "func", None)
         for record in self._problem_records.values():
             known = record.problem
-            if known is problem or (
-                function is not None and getattr(known, "func", None) is function
+            if known is problem:
+                return True
+            if (
+                not record.branch
+                and function is not None
+                and getattr(known, "func", None) is function
             ):
                 return True
         return False
@@ -1617,10 +1719,41 @@ class _EvaluationLedger:
             if ticket.step <= step:
                 ticket.left_behind = False
         self._sweep()
+        for record in list(self._key_records.values()):
+            if not record.branch:
+                continue
+            if self._problem_records.get(id(record.problem)) is record:
+                del self._problem_records[id(record.problem)]
+            if self._key_records.get(record.key) is record:
+                del self._key_records[record.key]
 
     def rewind(self) -> list[_Arrival]:
         """Return the delivered arrivals after the last published mark."""
         return [arrival for arrival in self._log]
+
+    def logged_arrivals(
+        self,
+        tickets: Iterable[_PlanTicket],
+        *,
+        include_published: bool = False,
+    ) -> list[_Arrival]:
+        """Return the delivered arrivals of *tickets*, in delivery order.
+
+        By default only the unpublished arrivals are returned; pass
+        ``include_published=True`` to include earlier delivered arrivals.
+        """
+        floor = -1 if include_published else self._published_serial
+        arrivals: list[_Arrival] = []
+        checked: set[int] = set()
+        for ticket in tickets:
+            if id(ticket) in checked:
+                continue
+            checked.add(id(ticket))
+            arrivals.extend(
+                arrival for arrival in ticket.arrivals if arrival.serial > floor
+            )
+        arrivals.sort(key=lambda arrival: arrival.serial)
+        return arrivals
 
     def lookup(self, identity: str | None) -> list[_Request]:
         """Return every unpublished retained record with *identity*, in issue order.
@@ -1922,7 +2055,13 @@ class _EvaluationLedger:
             int(request.request_id): request for request in ledger._records
         }
         for item in state["log"]:
-            ledger._log.append(_import_arrival(ledger, item, records_by_id))
+            arrival = _import_arrival(ledger, item, records_by_id)
+            ledger._log.append(arrival)
+            owner_ticket = (
+                arrival.ticket if arrival.record is None else arrival.record.ticket
+            )
+            if owner_ticket is not None:
+                owner_ticket.arrivals.append(arrival)
         for ticket in ledger._tickets:
             ticket.requests.sort(
                 key=lambda request: (request.request_index, request.replicate)
@@ -2211,6 +2350,13 @@ class _EvaluationLedger:
         former = record.ticket
         if record in former.requests:
             former.requests.remove(record)
+        moved = [arrival for arrival in former.arrivals if arrival.record is record]
+        if moved:
+            former.arrivals = [
+                arrival for arrival in former.arrivals if arrival.record is not record
+            ]
+            ticket.arrivals.extend(moved)
+            ticket.arrivals.sort(key=lambda arrival: arrival.serial)
         record.ticket = ticket
         record.step = ticket.step
         record.owner = ticket.owner
@@ -2941,12 +3087,12 @@ class _EvaluationLedger:
                 poll_index=self._poll_index,
             )
             self._log.append(copy)
-            if copy.ticket is not None:
-                copy.ticket.arrivals.append(copy)
+            owner_ticket = copy.ticket if copy.record is None else copy.record.ticket
+            if owner_ticket is not None:
+                owner_ticket.arrivals.append(copy)
             if copy.final and copy.record is not None:
                 copy.record.final_delivered = True
             delivered.append(copy)
-        self._sweep()
         return delivered
 
     # -------------------------------------------------------------- helpers

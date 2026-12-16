@@ -518,12 +518,12 @@ def _split_request(
     """
     from saealib.execution.driver import _split_plan
 
-    runtime = optimization._run
+    tables = optimization.tables
     plan = EvaluationPlan.of(ids, metadata=dict(metadata))
-    limit = runtime.ledger.max_pending
+    limit = tables.ledger.max_pending
     if limit is None:
         return plan
-    reserved = runtime.ledger.max_reserved_fe
+    reserved = tables.ledger.max_reserved_fe
     if reserved is not None:
         limit = min(limit, reserved)
     limit = max(1, min(limit, len(ids)))
@@ -659,13 +659,14 @@ def _issue_and_wait(
         *apply* raises.
     """
     runtime = optimization._run
-    ledger = runtime.ledger
+    tables = optimization.tables
+    ledger = tables.ledger
     try:
         ticket = ledger.issue(
             plan,
             candidates,
             owner=owner,
-            step=optimization._run.ledger_step,
+            step=tables.ledger_step,
             problem=optimization.problem,
             hold=hold,
             terminal_on_failure=True,
@@ -737,7 +738,7 @@ def _evaluate_request(
         Whatever the ledger, the evaluator, or the run's close condition raises.
     """
     runtime = optimization._run
-    ledger = runtime.ledger
+    ledger = optimization.tables.ledger
     population = values.get("population")
     if population is None:
         population = optimization.published.population

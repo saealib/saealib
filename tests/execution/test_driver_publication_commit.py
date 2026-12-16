@@ -122,26 +122,27 @@ def _raise_stage(*args: Any, **kwargs: Any) -> Any:
 
 def _prepare_failure(runtime: _Runtime, name: str, failure: str) -> None:
     """Fail one first-stage operation of the named preparation."""
-    original = getattr(runtime, name)
+    optimization = runtime.optimization
+    original = getattr(optimization, name)
 
     def failing(*args: Any, **kwargs: Any) -> Any:
         restores: list[tuple[Any, str, Any]] = []
         if failure == "take":
-            restores.append((runtime, "_take_pending", runtime._take_pending))
-            runtime._take_pending = _raise_stage
+            restores.append((optimization, "_take_pending", optimization._take_pending))
+            optimization._take_pending = _raise_stage
         elif failure == "keep":
             restores.append(
-                (runtime, "_keep_released_rows", runtime._keep_released_rows)
+                (optimization, "_keep_released_rows", optimization._keep_released_rows)
             )
-            runtime._keep_released_rows = _raise_stage
+            optimization._keep_released_rows = _raise_stage
         elif failure == "payload":
             target = (
                 "_publication_payloads"
                 if name == "_prepare_publish"
                 else "_refill_payloads"
             )
-            restores.append((runtime, target, getattr(runtime, target)))
-            setattr(runtime, target, _raise_stage)
+            restores.append((optimization, target, getattr(optimization, target)))
+            setattr(optimization, target, _raise_stage)
         elif failure == "observation":
             restores.append(
                 (driver_module, "OptimizationState", driver_module.OptimizationState)
@@ -158,7 +159,7 @@ def _prepare_failure(runtime: _Runtime, name: str, failure: str) -> None:
             for owner, attribute, value in restores:
                 setattr(owner, attribute, value)
 
-    setattr(runtime, name, failing)
+    setattr(optimization, name, failing)
 
 
 def _closing_node(node: Strategy) -> Strategy:
@@ -190,7 +191,7 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
     elif name == "refill-release":
         runtime = _make(_refill_node(), max_pending=2)
         assert runtime.step() is StepStatus.ADVANCED
-        _closing_node(runtime.root.strategy)
+        _closing_node(runtime.optimization.root.strategy)
     elif name == "refill-wait":
         evaluator = ScriptedEvaluator()
         runtime = _make(_refill_node(), evaluator, max_pending=2)
@@ -198,7 +199,7 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
         evaluator.delays[2] = 20
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        _closing_node(runtime.root.strategy)
+        _closing_node(runtime.optimization.root.strategy)
         evaluator.delays[2] = 0
         evaluator.delays[3] = 20
     elif name == "refill-close":
@@ -207,7 +208,7 @@ def _first_stage_entry(name: str) -> tuple[_Runtime, str, dict[str, int]]:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.delays[2] = 20
         assert runtime.step() is StepStatus.ADVANCED
-        _closing_node(runtime.root.strategy)
+        _closing_node(runtime.optimization.root.strategy)
     else:
         raise AssertionError(name)
     counts = _count_calls(runtime)
@@ -237,7 +238,7 @@ def test_a_first_stage_failure_makes_no_irreversible_call(
             runtime.step()
         assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
         if entry in {"advance", "empty"}:
-            assert runtime.step_index == 0
+            assert runtime.optimization.step_index == 0
     finally:
         runtime.close()
 
@@ -250,7 +251,7 @@ def test_a_budget_publication_failure_before_keeping_rows_calls_nothing() -> Non
         with pytest.raises(RuntimeError, match="first stage failed"):
             runtime.step()
         assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
-        assert runtime.step_index == 0
+        assert runtime.optimization.step_index == 0
     finally:
         runtime.close()
 
@@ -266,7 +267,7 @@ def test_a_trial_suspends_the_unadopted_tickets_instead_of_closing_them() -> Non
     try:
         with pytest.raises(RuntimeError):
             runtime.step()
-        old = runtime.plans[0]
+        old = runtime.optimization.plans[0]
         assert old.ticket is not None and old.ticket.state is not _TicketState.SUSPENDED
         with pytest.raises(RuntimeError):
             runtime.step()
@@ -295,7 +296,7 @@ def test_a_suspended_retry_is_not_submitted_by_a_later_plan() -> None:
             runtime.step()
         evaluator.delays[1] = 2
         _fail_step(runtime, error)
-        old = runtime.plans[0]
+        old = runtime.optimization.plans[0]
         assert old.ticket is not None and old.ticket.state is _TicketState.SUSPENDED
         record = old.ticket.requests[0]
         assert record.closing_reason is None
@@ -329,7 +330,7 @@ def test_a_later_plan_adopts_a_suspended_retry_and_submits_only_its_rest() -> No
             runtime.step()
         evaluator.delays[1] = 2
         _fail_step(runtime, error)
-        old = runtime.plans[0]
+        old = runtime.optimization.plans[0]
         assert old.ticket is not None and old.ticket.state is _TicketState.SUSPENDED
         request_id = int(old.ticket.requests[0].request_id)
         submitted = len(evaluator.submitted)
@@ -460,7 +461,7 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
             runtime.step()
         evaluator.delays[1] = 2
         _fail_step(runtime, error)
-        record = runtime.plans[0].ticket.requests[0]
+        record = runtime.optimization.plans[0].ticket.requests[0]
         assert record.closing_reason is None
         assert record.ticket.state is _TicketState.SUSPENDED
         node.pending.n = 0
@@ -484,13 +485,22 @@ def test_a_suspended_replicate_record_projects_a_status_without_rows() -> None:
             ticket=ticket,
         )
         entry = SimpleNamespace(tickets=(ticket,), records=(record,))
-        assert runtime._projected_final_status(entry) is EvaluationStatus.CANCELLED
+        assert (
+            runtime.optimization._projected_final_status(entry)
+            is EvaluationStatus.CANCELLED
+        )
         record.retry_failure = SimpleNamespace(status=EvaluationStatus.FAILED)
-        assert runtime._projected_final_status(entry) is EvaluationStatus.FAILED
+        assert (
+            runtime.optimization._projected_final_status(entry)
+            is EvaluationStatus.FAILED
+        )
         record.state = _RequestState.WAITING
-        assert runtime._projected_final_status(entry) is EvaluationStatus.FAILED
+        assert (
+            runtime.optimization._projected_final_status(entry)
+            is EvaluationStatus.FAILED
+        )
         ticket.state = _TicketState.OPEN
-        assert runtime._projected_final_status(entry) is None
+        assert runtime.optimization._projected_final_status(entry) is None
     finally:
         runtime.close()
 
@@ -503,20 +513,20 @@ def test_a_suspended_continuation_ticket_is_marked_and_closed() -> None:
     try:
         with pytest.raises(RuntimeError, match="node refused"):
             runtime.step()
-        entry = runtime.plans[0]
+        entry = runtime.optimization.plans[0]
         assert entry.continuation_ticket is not None
         entry.ticket.requests.clear()
-        trial = runtime._begin(
-            trial_step := runtime.step_index,
-            runtime._memory.get(trial_step),
+        trial = runtime.optimization._begin(
+            trial_step := runtime.optimization.step_index,
+            runtime.optimization._memory.get(trial_step),
             None,
             frozen=False,
         )
-        runtime._fix_step_records(trial)
+        runtime.optimization._fix_step_records(trial)
         assert entry.ticket.state is _TicketState.SUSPENDED
         assert entry.continuation_ticket.state is _TicketState.SUSPENDED
         assert trial.orphans == {entry.key}
-        runtime._publish(trial, finish_reason="empty_proposal")
+        runtime.optimization._publish(trial, finish_reason="empty_proposal")
         assert entry.continuation_ticket.closed is True
     finally:
         runtime.close()
@@ -529,7 +539,7 @@ def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
     runtime = _make(
         node, evaluator, max_pending=1, retry_limit=1, failed_trial_results="budget"
     )
-    real_receive = runtime._receive
+    real_receive = runtime.optimization._receive
 
     def failing_receive(trial: Any, arrivals: list[Any]) -> bool:
         brought = real_receive(trial, arrivals)
@@ -538,11 +548,11 @@ def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
         return brought
 
     try:
-        runtime._receive = failing_receive
+        runtime.optimization._receive = failing_receive
         with pytest.raises(RuntimeError, match="collection failed"):
             runtime.step()
-        runtime._receive = real_receive
-        entry = runtime.plans[0]
+        runtime.optimization._receive = real_receive
+        entry = runtime.optimization.plans[0]
         waiting = entry.ticket.requests[1]
         waiting.state = _RequestState.WAITING
         if waiting in runtime.ledger._live:
@@ -575,7 +585,7 @@ def test_a_suspended_record_at_the_head_does_not_block_later_records() -> None:
         assert later
         assert waiting.state.name == "WAITING"
     finally:
-        runtime._receive = real_receive
+        runtime.optimization._receive = real_receive
         runtime.close()
 
 
@@ -588,10 +598,15 @@ def _failed_attempts(node: Strategy, runtime: _Runtime, count: int) -> None:
 
 
 def _signal_inside(runtime: _Runtime, attribute: str, *, times: int = 1) -> None:
-    original_commit = runtime._commit_publication
+    original_commit = runtime.optimization._commit_publication
 
     def commit(publication: Any) -> None:
-        target = runtime.ledger if hasattr(runtime.ledger, attribute) else runtime
+        if hasattr(runtime.ledger, attribute):
+            target = runtime.ledger
+        elif hasattr(runtime.optimization, attribute):
+            target = runtime.optimization
+        else:
+            target = runtime
         original = getattr(target, attribute)
         fired: list[int] = []
 
@@ -608,7 +623,7 @@ def _signal_inside(runtime: _Runtime, attribute: str, *, times: int = 1) -> None
         finally:
             setattr(target, attribute, original)
 
-    runtime._commit_publication = commit
+    runtime.optimization._commit_publication = commit
 
 
 @pytest.mark.parametrize(
@@ -651,7 +666,7 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         GenerationEndEvent,
     ):
         runtime.callbacks.register(event_type, events.append)
-    before = runtime.step_index
+    before = runtime.optimization.step_index
     attribute = {
         "cancel": "cancel",
         "release": "release_ticket",
@@ -667,8 +682,8 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
             while status is StepStatus.WAITING:
                 status = runtime.step()
         assert runtime.fatal is False
-        assert runtime.step_index == before + 1
-        assert runtime.open_step is None
+        assert runtime.optimization.step_index == before + 1
+        assert runtime.optimization.open_step is None
         assert all(
             isinstance(event, PostEvaluationRequestEvent) and event.ctx.step == 0
             for event in events
@@ -679,7 +694,7 @@ def test_a_sigint_at_each_commit_stage_finishes_the_publication(
         )
         assert runtime.ledger._published_mark >= before
         if position == "finish":
-            assert runtime.finished is True
+            assert runtime.optimization.finished is True
     finally:
         runtime.close()
 
@@ -757,14 +772,14 @@ def test_a_base_exception_from_a_closing_call_makes_the_run_fatal() -> None:
     events: list[Any] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
     original = runtime.ledger.cancel
-    before = runtime.step_index
+    before = runtime.optimization.step_index
     runtime.ledger.cancel = lambda ticket: (_ for _ in ()).throw(SystemExit("stop"))
     try:
         with pytest.raises(SystemExit):
             runtime.step()
         assert runtime.fatal is True
-        assert runtime.open_step is None
-        assert runtime.step_index == before
+        assert runtime.optimization.open_step is None
+        assert runtime.optimization.step_index == before
         assert runtime.ledger._published_mark < before + 1
         assert events == []
     finally:
@@ -803,7 +818,7 @@ def test_a_publication_takes_the_arrivals_its_closing_produced() -> None:
         state = runtime.ledger.export_state()
         assert state["version"] == 5
         rebuilt = _EvaluationLedger.from_state(
-            state, evaluator, {("", 0): runtime.problem}
+            state, evaluator, {("", 0): runtime.optimization.problem}
         )
         assert rebuilt.charged == runtime.ledger.charged
     finally:
@@ -817,12 +832,14 @@ def test_a_refill_delivery_failure_makes_no_irreversible_call(
     runtime = _make(_refill_node(), max_pending=2)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        step = runtime.step_index
-        trial = runtime._begin(step, runtime._memory.get(step), None, frozen=False)
+        step = runtime.optimization.step_index
+        trial = runtime.optimization._begin(
+            step, runtime.optimization._memory.get(step), None, frozen=False
+        )
         counts = _count_calls(runtime)
         _prepare_failure(runtime, "_prepare_refill", failure)
         with pytest.raises(RuntimeError, match="first stage failed"):
-            runtime._publish_refill(trial, advance=False)
+            runtime.optimization._publish_refill(trial, advance=False)
         assert counts == {"cancel": 0, "release_ticket": 0, "publish": 0}
     finally:
         runtime.close()
@@ -840,7 +857,7 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
     try:
         with pytest.raises(RuntimeError, match="acknowledgement failed"):
             runtime.step()
-        entry = runtime.plans[0]
+        entry = runtime.optimization.plans[0]
         unfinished = next(
             record for record in entry.records if not record.final_produced
         )
@@ -851,14 +868,14 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
                 status=EvaluationStatus.FAILED,
                 error=unfinished.arrivals[-1].error,
             )
-        runtime._rollback(runtime._trial)
+        runtime.optimization._rollback(runtime.optimization._trial)
         for ticket in entry.tickets:
             runtime.ledger.suspend_ticket(ticket)
-        _closing_node(runtime.root.strategy)
+        _closing_node(runtime.optimization.root.strategy)
         statuses: list[EvaluationStatus | None] = []
         kept: list[tuple[int, ...]] = []
-        original_status = runtime._projected_final_status
-        original_keep = runtime._keep_released_rows
+        original_status = runtime.optimization._projected_final_status
+        original_keep = runtime.optimization._keep_released_rows
 
         def project(plan: Any) -> EvaluationStatus | None:
             status = original_status(plan)
@@ -869,17 +886,17 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
             kept.append(keys)
             return original_keep(trial, keys)
 
-        runtime._projected_final_status = project
-        runtime._keep_released_rows = keep
+        runtime.optimization._projected_final_status = project
+        runtime.optimization._keep_released_rows = keep
         assert runtime.step() is StepStatus.FINISHED
         expected = (
             EvaluationStatus.FAILED if stored_failure else EvaluationStatus.CANCELLED
         )
         assert expected in statuses
         assert any(entry.key in keys for keys in kept)
-        assert runtime.orphan_ids(0) == {}
-        assert _rows(runtime.published.archive)["id"] == []
-        assert _rows(runtime.published.population)["id"] == []
+        assert runtime.optimization.orphan_ids(0) == {}
+        assert _rows(runtime.optimization.published.archive)["id"] == []
+        assert _rows(runtime.optimization.published.population)["id"] == []
     finally:
         runtime.close()
 
@@ -1124,8 +1141,8 @@ def test_the_proposal_snapshot_keeps_events_stable_under_strategy_writes(
             runtime.callbacks.register(PostEvaluationEvent, events.append)
         try:
             assert _run(runtime, 3) == [StepStatus.ADVANCED] * 3
-            assert runtime.step_index == 3
-            population = runtime.published.population
+            assert runtime.optimization.step_index == 3
+            population = runtime.optimization.published.population
             for event in events:
                 ids = np.asarray(event.candidate_ids, dtype=np.int64)
                 match = next(
@@ -1788,7 +1805,7 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
             caught = raised
         assert caught is error
         assert getattr(caught, "ticket", None) is not None
-        assert [len(entry.records) for entry in runtime.plans] == [3]
+        assert [len(entry.records) for entry in runtime.optimization.plans] == [3]
 
         assert _settle(runtime) is StepStatus.ADVANCED
 
@@ -1808,7 +1825,7 @@ def test_an_interrupted_first_issue_keeps_its_records_in_the_published_plan() ->
             6,
         ]
         assert runtime.ledger.charged == 5
-        assert _rows(runtime.published.archive)["id"] == [0, 1, 2, 3]
+        assert _rows(runtime.optimization.published.archive)["id"] == [0, 1, 2, 3]
     finally:
         runtime.close()
 

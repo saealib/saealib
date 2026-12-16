@@ -92,7 +92,7 @@ def _run_state(root, problem) -> tuple[Any, ...]:
     run = _Runtime(root, problem, SerialEvaluator(), seed=23)
     try:
         statuses = _drive(run)
-        observation = run.observation
+        observation = run.optimization.observation
         counters = (
             observation.step,
             observation.gen,

@@ -65,7 +65,7 @@ def test_a_declared_name_named_like_the_view_reference_is_forwarded() -> None:
 
 def test_a_pending_read_returns_the_held_value_before_the_current_one() -> None:
     runtime = _make(first=Tuned())
-    component = runtime.root.strategy.first
+    component = runtime.optimization.root.strategy.first
     try:
         component.pending.scale = 2.0
         assert component.pending.scale == 2.0
@@ -76,7 +76,7 @@ def test_a_pending_read_returns_the_held_value_before_the_current_one() -> None:
 
 def test_a_pending_cancel_removes_the_record_of_its_key() -> None:
     runtime = _make(first=Tuned())
-    component = runtime.root.strategy.first
+    component = runtime.optimization.root.strategy.first
     try:
         component.pending.scale = 2.0
         component.pending.scale = 9.0
@@ -91,7 +91,7 @@ def test_a_pending_cancel_removes_the_record_of_its_key() -> None:
 
 def test_a_pending_write_on_a_fatal_run_raises_the_fatal_error() -> None:
     runtime = _make(first=Breaks(RuntimeError("refused")))
-    component = runtime.root.strategy.first
+    component = runtime.optimization.root.strategy.first
     try:
         runtime.request(SetParameter("strategy.first", "level", 3))
         with pytest.raises(ReplacementRejectedError):

@@ -29,8 +29,8 @@ def test_a_command_that_fails_acceptance_drops_that_controller_only() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.warns(RuntimeWarning):
             assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.first.scale == 2.0
-        assert runtime.root.strategy.second.scale == 4.0
+        assert runtime.optimization.root.strategy.first.scale == 2.0
+        assert runtime.optimization.root.strategy.second.scale == 4.0
         assert len(later.observations) == 1
     finally:
         runtime.close()
@@ -61,7 +61,7 @@ def test_a_valid_command_then_an_iterator_failure_keeps_the_store_and_state() ->
         assert raised.value is error
         assert not runtime._records
         assert failing.marks == 1
-        assert runtime._controller_step == runtime.step_index
+        assert runtime._controller_step == runtime.optimization.step_index
         assert runtime.step() is StepStatus.ADVANCED
         assert failing.marks == 1
     finally:
@@ -80,7 +80,7 @@ def test_another_controllers_earlier_record_survives_a_dropped_list() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.warns(RuntimeWarning):
             assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.first.scale == 5.0
+        assert runtime.optimization.root.strategy.first.scale == 5.0
     finally:
         runtime.close()
 
@@ -102,7 +102,7 @@ def test_a_descriptor_that_serves_iter_is_iterated() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.first.scale == 3.0
+        assert runtime.optimization.root.strategy.first.scale == 3.0
     finally:
         runtime.close()
 
@@ -110,7 +110,7 @@ def test_a_descriptor_that_serves_iter_is_iterated() -> None:
 def test_a_later_controller_can_fill_a_position_an_earlier_one_opened() -> None:
     class Grow:
         def decide(self, observation: Any) -> list[Any]:
-            box = runtime.root.strategy.first
+            box = runtime.optimization.root.strategy.first
             return [ReplaceComponent("strategy.first.parts", (*box.parts, Leaf("x")))]
 
     class Fill:
@@ -120,7 +120,7 @@ def test_a_later_controller_can_fill_a_position_an_earlier_one_opened() -> None:
     runtime = _make(first=Box())
     runtime.add_controller(Grow())
     runtime.add_controller(Fill())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -163,7 +163,7 @@ def test_a_declared_child_cannot_be_removed_and_a_root_value_change_is_accepted(
         assert raised.value.code == "parameter_change_structural"
         runtime.request(SetParameter(Position.root(), "tag", 2))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.tag == 2
+        assert runtime.optimization.root.tag == 2
     finally:
         runtime.close()
 
@@ -172,7 +172,7 @@ def test_a_controllers_own_request_and_pending_write_are_its_commands() -> None:
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
             runtime.request(SetParameter("strategy.first", "scale", 2.0))
-            runtime.root.strategy.second.pending.scale = 4.0
+            runtime.optimization.root.strategy.second.pending.scale = 4.0
             return []
 
     runtime = _make()
@@ -180,8 +180,8 @@ def test_a_controllers_own_request_and_pending_write_are_its_commands() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.root.strategy.first.scale == 2.0
-        assert runtime.root.strategy.second.scale == 4.0
+        assert runtime.optimization.root.strategy.first.scale == 2.0
+        assert runtime.optimization.root.strategy.second.scale == 4.0
     finally:
         runtime.close()
 
@@ -199,7 +199,7 @@ def test_a_returned_value_that_is_not_a_command_is_a_validation_error() -> None:
 
 def test_a_cancel_in_a_controller_that_raises_keeps_the_store() -> None:
     runtime = _make(first=Tuned())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
 
     class Controller:
         def decide(self, observation: Any) -> None:
@@ -221,7 +221,7 @@ def test_a_cancel_in_a_controller_that_raises_keeps_the_store() -> None:
 
 def test_a_cancel_in_a_controller_after_a_write_removes_it() -> None:
     runtime = _make(first=Tuned())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
     seen: list[Any] = []
 
     class Controller:
@@ -244,7 +244,7 @@ def test_a_cancel_in_a_controller_after_a_write_removes_it() -> None:
 
 def test_a_cancelled_place_removes_the_earlier_position() -> None:
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
 
     class Cancel:
         def decide(self, observation: Any) -> list[Any]:
@@ -304,7 +304,7 @@ def test_a_structural_command_asks_for_earlier_places_only_when_its_walk_fails(
     from saealib.execution.commit import _CommitPoint
 
     runtime = _make(first=Box())
-    box = runtime.root.strategy.first
+    box = runtime.optimization.root.strategy.first
 
     class GrowThenFill:
         def decide(self, observation: Any) -> list[Any]:
@@ -336,7 +336,7 @@ def test_a_pending_read_during_consultation_does_not_rebuild_the_store(
     from saealib.execution.commit import _CommitPoint
 
     runtime = _make(first=Tuned())
-    target = runtime.root.strategy.first
+    target = runtime.optimization.root.strategy.first
 
     class Controller:
         def decide(self, observation: Any) -> None:

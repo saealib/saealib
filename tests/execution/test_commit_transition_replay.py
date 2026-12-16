@@ -35,7 +35,7 @@ class Asker(Transition):
 
 
 def _predicted(runtime: Any) -> np.ndarray:
-    population = runtime.published.population
+    population = runtime.optimization.published.population
     ids = np.asarray(
         population.get_array("id")[: len(population)], dtype=np.int64
     ).copy()
@@ -48,20 +48,22 @@ def _predicted(runtime: Any) -> np.ndarray:
 
 def _abandoned(runtime: Any) -> tuple[Any, np.ndarray]:
     """Begin a trial, issue its plan, and roll the trial back."""
-    step = runtime.step_index
-    trial = runtime._begin(step, None, None)
-    runtime._propose(trial)
-    entry = runtime._plan_of(trial)
+    step = runtime.optimization.step_index
+    trial = runtime.optimization._begin(step, None, None)
+    runtime.optimization._propose(trial)
+    entry = runtime.optimization._plan_of(trial)
     assert entry is not None
-    runtime._issue(trial, entry)
+    runtime.optimization._issue(trial, entry)
     ids = np.asarray(entry.plan.requests[0].candidate_ids, dtype=np.int64).copy()
-    runtime._rollback(trial)
-    runtime._memory.pop(step, None)
+    runtime.optimization._rollback(trial)
+    runtime.optimization._memory.pop(step, None)
     return entry.ticket, ids
 
 
 def _replayed(runtime: Any) -> list[Any]:
-    return [arrival for group in runtime._replay_groups() for arrival in group]
+    return [
+        arrival for group in runtime.optimization._replay_groups() for arrival in group
+    ]
 
 
 def _replace(runtime: Any, ids: np.ndarray, position: str = "strategy.target") -> Asker:
@@ -79,8 +81,8 @@ def test_the_commit_point_leaves_a_foreign_arrival_to_the_next_trial() -> None:
         transition = _replace(runtime, ids)
         archive = set(
             np.asarray(
-                runtime.published.archive.get_array("id")[
-                    : len(runtime.published.archive)
+                runtime.optimization.published.archive.get_array("id")[
+                    : len(runtime.optimization.published.archive)
                 ]
             ).tolist()
         )
@@ -88,13 +90,15 @@ def test_the_commit_point_leaves_a_foreign_arrival_to_the_next_trial() -> None:
         assert transition.outcomes[0].candidate_ids.tolist() == ids.tolist()
         replayed = _replayed(runtime)
         assert [arrival for arrival in replayed if arrival.ticket is ticket]
-        assert not any(runtime._arrival_plan(arrival) is None for arrival in replayed)
+        assert not any(
+            runtime.optimization._arrival_plan(arrival) is None for arrival in replayed
+        )
         assert (
             not set(foreign_ids.tolist())
             & set(
                 np.asarray(
-                    runtime.published.archive.get_array("id")[
-                        : len(runtime.published.archive)
+                    runtime.optimization.published.archive.get_array("id")[
+                        : len(runtime.optimization.published.archive)
                     ]
                 ).tolist()
             )
@@ -113,7 +117,9 @@ def test_a_failed_trial_keeps_the_foreign_arrival_for_its_retry() -> None:
         _replace(runtime, _predicted(runtime))
         runtime._commit_point()
         assert [arrival for arrival in _replayed(runtime) if arrival.ticket is ticket]
-        runtime.root.strategy.fail_apply_on[2] = RuntimeError("the delivery failed")
+        runtime.optimization.root.strategy.fail_apply_on[2] = RuntimeError(
+            "the delivery failed"
+        )
         with pytest.raises(RuntimeError):
             _settle(runtime)
         assert [arrival for arrival in _replayed(runtime) if arrival.ticket is ticket]
@@ -141,8 +147,10 @@ def _refill_archive(transitioned: bool) -> list[int]:
             del ids
         runtime.step()
         if transitioned:
-            assert any(arrival.ticket is ticket for arrival in runtime._arrivals)
-        archive = runtime.published.archive
+            assert any(
+                arrival.ticket is ticket for arrival in runtime.optimization._arrivals
+            )
+        archive = runtime.optimization.published.archive
         return sorted(np.asarray(archive.get_array("id")[: len(archive)]).tolist())
     finally:
         runtime.close()
@@ -166,19 +174,21 @@ def test_the_trial_after_the_commit_point_archives_what_the_flow_archives() -> N
         assert _settle(transitioned) is StepStatus.ADVANCED
         assert set(ids.tolist()) <= set(
             np.asarray(
-                transitioned.published.archive.get_array("id")[
-                    : len(transitioned.published.archive)
+                transitioned.optimization.published.archive.get_array("id")[
+                    : len(transitioned.optimization.published.archive)
                 ]
             ).tolist()
         )
         assert sorted(
             np.asarray(
-                plain.published.archive.get_array("id")[: len(plain.published.archive)]
+                plain.optimization.published.archive.get_array("id")[
+                    : len(plain.optimization.published.archive)
+                ]
             ).tolist()
         ) == sorted(
             np.asarray(
-                transitioned.published.archive.get_array("id")[
-                    : len(transitioned.published.archive)
+                transitioned.optimization.published.archive.get_array("id")[
+                    : len(transitioned.optimization.published.archive)
                 ]
             ).tolist()
         )

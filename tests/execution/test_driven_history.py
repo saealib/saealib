@@ -820,17 +820,17 @@ def test_decision_proposal_carries_acquisition_scores() -> None:
     problem = _problem()
     with _driven_runtime(problem, _ib(problem), termination=None) as run:
         assert run.step() is StepStatus.ADVANCED
-        proposal = run.root.strategy.propose(
-            run.published.population,
-            run.published.archive,
+        proposal = run.optimization.root.strategy.propose(
+            run.optimization.published.population,
+            run.optimization.published.archive,
             progress=Progress(
                 step=1,
                 fe=run.ledger.charged,
-                decision_count=run.decision_count,
-                gen=run.gen,
+                decision_count=run.optimization.decision_count,
+                gen=run.optimization.gen,
             ),
             limit=None,
-            comparator=run.root.comparator,
+            comparator=run.optimization.root.comparator,
         )
     assert proposal.scores is not None
     assert proposal.scores.shape == (len(proposal.candidates),)

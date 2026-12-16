@@ -294,8 +294,8 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
         assert _role_calls(runtime, "algorithm") == []
 
         def check_published() -> None:
-            population = runtime.published.population
-            archive = runtime.published.archive
+            population = runtime.optimization.published.population
+            archive = runtime.optimization.published.archive
             population_ids = _ids(population)
             archive_ids = _ids(archive)
             assert len(set(population_ids)) == len(population_ids)
@@ -320,41 +320,43 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
         check_published()
         counters.append(
             (
-                runtime.observation.gen,
-                runtime.decision_count,
+                runtime.optimization.observation.gen,
+                runtime.optimization.decision_count,
                 runtime.ledger.charged,
             )
         )
-        seen_archive_ids = set(_ids(runtime.published.archive))
-        seen_population_ids = set(_ids(runtime.published.population))
+        seen_archive_ids = set(_ids(runtime.optimization.published.archive))
+        seen_population_ids = set(_ids(runtime.optimization.published.population))
 
         assert runtime.step() is StepStatus.ADVANCED
         check_published()
         counters.append(
             (
-                runtime.observation.gen,
-                runtime.decision_count,
+                runtime.optimization.observation.gen,
+                runtime.optimization.decision_count,
                 runtime.ledger.charged,
             )
         )
         assert _role_calls(runtime, "algorithm") == ["ask", "tell"]
-        new_archive_ids = set(_ids(runtime.published.archive)) - seen_archive_ids
-        new_population_ids = (
-            set(_ids(runtime.published.population)) - seen_population_ids
+        new_archive_ids = (
+            set(_ids(runtime.optimization.published.archive)) - seen_archive_ids
         )
-        assert seen_archive_ids <= set(_ids(runtime.published.archive))
+        new_population_ids = (
+            set(_ids(runtime.optimization.published.population)) - seen_population_ids
+        )
+        assert seen_archive_ids <= set(_ids(runtime.optimization.published.archive))
         assert new_population_ids and new_population_ids <= new_archive_ids
 
-        seen_archive_ids = set(_ids(runtime.published.archive))
-        seen_population_ids = set(_ids(runtime.published.population))
+        seen_archive_ids = set(_ids(runtime.optimization.published.archive))
+        seen_population_ids = set(_ids(runtime.optimization.published.population))
         assert algorithm.F == 0.5
         runtime.request(SetParameter("strategy.algorithm", "F", 0.2))
         assert runtime.step() is StepStatus.ADVANCED
         check_published()
         counters.append(
             (
-                runtime.observation.gen,
-                runtime.decision_count,
+                runtime.optimization.observation.gen,
+                runtime.optimization.decision_count,
                 runtime.ledger.charged,
             )
         )
@@ -363,16 +365,18 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
         assert _role_calls(runtime, "algorithm") == ["ask", "tell", "ask", "tell"]
         assert len(algorithm.asked_ids) == 2
         assert all(set(ids) == {-1} for ids in algorithm.asked_ids)
-        new_archive_ids = set(_ids(runtime.published.archive)) - seen_archive_ids
-        new_population_ids = (
-            set(_ids(runtime.published.population)) - seen_population_ids
+        new_archive_ids = (
+            set(_ids(runtime.optimization.published.archive)) - seen_archive_ids
         )
-        assert seen_archive_ids <= set(_ids(runtime.published.archive))
+        new_population_ids = (
+            set(_ids(runtime.optimization.published.population)) - seen_population_ids
+        )
+        assert seen_archive_ids <= set(_ids(runtime.optimization.published.archive))
         assert new_population_ids and new_population_ids <= new_archive_ids
         assert counters == [(0, 0, 6), (1, 1, 11), (2, 2, 16)]
 
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert algorithm.problem is problem
         assert algorithm.bounds is bounds
         assert not hasattr(algorithm, "allocator")
@@ -413,29 +417,31 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
         for _ in range(3):
             before.append(
                 (
-                    run.step_index,
+                    run.optimization.step_index,
                     run.ledger.charged,
-                    run.decision_count,
-                    run.gen,
+                    run.optimization.decision_count,
+                    run.optimization.gen,
                 )
             )
             assert run.step() is StepStatus.ADVANCED
             counters.append(
                 (
-                    run.observation.gen,
-                    run.decision_count,
+                    run.optimization.observation.gen,
+                    run.optimization.decision_count,
                     run.ledger.charged,
                 )
             )
             population_sources.extend(
                 np.asarray(
-                    run.observation.population.get_array(OBJECTIVE_SOURCE_COLUMN),
+                    run.optimization.observation.population.get_array(
+                        OBJECTIVE_SOURCE_COLUMN
+                    ),
                     dtype=np.uint8,
                 ).tolist()
             )
         assert counters == [(0, 0, 8), (1, 1, 10), (2, 2, 12)]
         assert run.step() is StepStatus.FINISHED
-        root_comparator = run.root.comparator
+        root_comparator = run.optimization.root.comparator
         assert parent_selection.comparators
         assert all(
             comparator is root_comparator for comparator in parent_selection.comparators
@@ -458,12 +464,15 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
         ]
         assert prepared == before[1:]
         assert all(rng is acquisition.rng for _, rng in acquisition.preparations)
-        population = run.observation.population
+        population = run.optimization.observation.population
         population_ids = _ids(population)
         assert len(set(population_ids)) == len(population_ids)
         assert all(value >= 0 for value in population_ids)
         assert _SURROGATE in population_sources
-        for collection in (run.observation.archive, run.observation.pareto_archive):
+        for collection in (
+            run.optimization.observation.archive,
+            run.optimization.observation.pareto_archive,
+        ):
             archive_ids = _ids(collection)
             assert len(set(archive_ids)) == len(archive_ids)
             assert all(value >= 0 for value in archive_ids)
@@ -501,9 +510,9 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
 
     def check_published() -> None:
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert SequenceSpace.validate(space, collection.genomes).valid
             sources = np.asarray(
@@ -521,7 +530,8 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
         ]
         assert space.validations == [(space.sampled[-1], True)]
         published_sequences = {
-            tuple(sequence) for sequence in runtime.published.archive.genomes.sequences
+            tuple(sequence)
+            for sequence in runtime.optimization.published.archive.genomes.sequences
         }
         assert published_sequences == set(space.sampled[-1])
         check_published()
@@ -593,13 +603,13 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
         status = runtime.step()
         assert status is StepStatus.ADVANCED
         initial = np.asarray(
-            runtime.published.population.get_array("f"), dtype=float
+            runtime.optimization.published.population.get_array("f"), dtype=float
         ).min()
         while status is StepStatus.ADVANCED:
             status = runtime.step()
         assert status is StepStatus.FINISHED
         final = np.asarray(
-            runtime.observation.population.get_array("f"), dtype=float
+            runtime.optimization.observation.population.get_array("f"), dtype=float
         ).min()
         assert final < initial
 
@@ -676,7 +686,7 @@ def test_a_population_size_change_is_refused_and_keeps_the_published_config() ->
         assert runtime.step() is StepStatus.ADVANCED
         position = runtime.tree.position_of(algorithm)
         version = runtime.configuration_version
-        published = runtime.published
+        published = runtime.optimization.published
         weights = algorithm.weights.copy()
         with pytest.raises(ConfigurationError) as refused:
             runtime.request(SetParameter(position, "pop_size", 8))
@@ -686,7 +696,7 @@ def test_a_population_size_change_is_refused_and_keeps_the_published_config() ->
         assert "@runtime_parameters" in message
         assert "@updates" in message
         assert runtime.configuration_version == version
-        assert runtime.published is published
+        assert runtime.optimization.published is published
         assert algorithm.pop_size == 6
         np.testing.assert_array_equal(algorithm.weights, weights)
         assert runtime.step() is StepStatus.ADVANCED

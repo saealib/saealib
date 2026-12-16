@@ -72,7 +72,7 @@ def test_a_parent_declaration_reads_its_new_child() -> None:
     try:
         runtime.request(ReplaceComponent("strategy.first.second.child", Leaf("newcol")))
         assert runtime.step() is StepStatus.ADVANCED
-        assert "newcol" in runtime.published.population.schema
+        assert "newcol" in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -84,7 +84,7 @@ def test_one_of_two_declarers_leaving_keeps_the_column() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(ReplaceComponent("strategy.first.parts[0]", Leaf("plain")))
         assert runtime.step() is StepStatus.ADVANCED
-        assert "shared" in runtime.published.population.schema
+        assert "shared" in runtime.optimization.published.population.schema
     finally:
         runtime.close()
 
@@ -94,12 +94,12 @@ def test_the_last_declarer_leaving_drops_the_column() -> None:
     runtime = _make(first=box)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert "alone" in runtime.published.population.schema
+        assert "alone" in runtime.optimization.published.population.schema
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("plain")))
         assert runtime.step() is StepStatus.ADVANCED
-        assert "alone" not in runtime.published.population.schema
-        assert "alone" not in runtime.published.archive.schema
-        assert "alone" not in runtime.published.pareto_archive.schema
+        assert "alone" not in runtime.optimization.published.population.schema
+        assert "alone" not in runtime.optimization.published.archive.schema
+        assert "alone" not in runtime.optimization.published.pareto_archive.schema
     finally:
         runtime.close()
 
@@ -109,11 +109,11 @@ def test_a_drop_applies_only_to_the_collections_that_carry_the_column() -> None:
     runtime = _make(first=box)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.published.archive.drop_columns(["partial"])
+        runtime.optimization.published.archive.drop_columns(["partial"])
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("plain")))
         assert runtime.step() is StepStatus.ADVANCED
-        assert "partial" not in runtime.published.population.schema
-        assert "partial" not in runtime.published.archive.schema
+        assert "partial" not in runtime.optimization.published.population.schema
+        assert "partial" not in runtime.optimization.published.archive.schema
     finally:
         runtime.close()
 
@@ -232,14 +232,14 @@ def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -
         )
     node = FactNode()
     runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
-    old = runtime.completion
+    old = runtime.optimization.completion
     try:
         node.pending.completion = "bad"
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is False
         assert node.completion == "bad"
-        assert runtime.completion is old
+        assert runtime.optimization.completion is old
     finally:
         runtime.close()
 
@@ -273,7 +273,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version == version
         assert seen == []
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         from saealib.component.position import Position
 
         assert runtime.tree[Position.parse("strategy.parts[0]")] is keep
@@ -309,10 +309,10 @@ def test_the_root_facts_are_stored_as_the_getters_return_them() -> None:
             max_pending=max_pending,
         )
         try:
-            assert runtime.refill is refill
+            assert runtime.optimization.refill is refill
             runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
             assert runtime.step() is StepStatus.ADVANCED
-            assert runtime.refill is refill
+            assert runtime.optimization.refill is refill
         finally:
             runtime.close()
 

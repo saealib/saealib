@@ -688,23 +688,23 @@ def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
             lambda event: seen.append((event.ctx.fe, event.ctx.remaining_fe)),
         )
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.observation.fe == 2
-        assert runtime.observation.remaining_fe == 2
+        assert runtime.optimization.observation.fe == 2
+        assert runtime.optimization.observation.remaining_fe == 2
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
-        final = runtime.observation
+        final = runtime.optimization.observation
         assert final.fe == 4
         assert final.remaining_fe == 0
         assert final.finish_reason == "hard_max_fe"
         assert [call[1].fe for call in node.calls] == [0, 2]
         assert seen == [(4, 0)]
-        assert runtime.history is not None
-        summary = runtime.history.channel("summary")
+        assert runtime.optimization.history is not None
+        summary = runtime.optimization.history.channel("summary")
         assert summary["fe"].tolist() == [2, 4]
-        evaluation = runtime.history.channel("evaluation")
+        evaluation = runtime.optimization.history.channel("evaluation")
         assert evaluation["fe_before"].tolist() == [0, 2]
         assert evaluation["fe_after"].tolist() == [2, 4]
-        assert runtime.ledger.remaining_fe(runtime.problem) == 0
+        assert runtime.ledger.remaining_fe(runtime.optimization.problem) == 0
     finally:
         runtime.close()
 
@@ -765,7 +765,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     with _run_out(_Runtime(root, problem, evaluator, seed=1)) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
-        observation = runtime.observation
+        observation = runtime.optimization.observation
         assert observation.fe == 6
         assert observation.remaining_fe == 0
         assert observation.finish_reason == "hard_max_fe"
@@ -783,7 +783,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     with _run_out(_Runtime(root, budgeted, SerialEvaluator(), seed=1)) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
-        observation = runtime.observation
+        observation = runtime.optimization.observation
         assert observation.fe == 10
         assert observation.remaining_fe == 0
         assert observation.finish_reason == "hard_max_fe"
@@ -797,7 +797,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     with _run_out(_Runtime(root, capped_problem, SerialEvaluator(), seed=1)) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
-        observation = runtime.observation
+        observation = runtime.optimization.observation
         assert observation.fe == 12
         assert observation.remaining_fe is None
         assert observation.finish_reason == "termination"

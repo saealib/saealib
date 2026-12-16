@@ -111,7 +111,7 @@ def test_a_builder_without_a_problem_reads_the_bound_one() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert node.unbound == "component_unbound"
         assert node.result.f.shape == (0, 1)
-        assert node.builder.problem is runtime.problem
+        assert node.builder.problem is runtime.optimization.problem
     finally:
         runtime.close()
 

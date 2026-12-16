@@ -287,7 +287,7 @@ def _driven_archive(kind: str, problem: Problem) -> Any:
     runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5)
     try:
         assert runtime.step() is not StepStatus.WAITING
-        return _copy_collection(runtime.published.archive)
+        return _copy_collection(runtime.optimization.published.archive)
     finally:
         runtime.close()
 
@@ -433,7 +433,7 @@ def test_copied_or_replaced_driven_archive_keeps_identity_settings() -> None:
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.published.archive
+        original = runtime.optimization.published.archive
         original_equivalence = original._equivalence_service
         original_distance = original._distance_service
         assert _identity_settings(original) == {
@@ -461,7 +461,7 @@ def test_copied_or_replaced_driven_archive_keeps_identity_settings() -> None:
             ],
         ) == (2, [1.0, 2.0], [100, 101])
 
-        pareto = runtime.published.pareto_archive
+        pareto = runtime.optimization.published.pareto_archive
         expected_pareto = {
             "mode": None,
             "atol": 0.0,
@@ -517,7 +517,7 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
             if status is StepStatus.FINISHED:
                 break
         assert status is StepStatus.FINISHED
-        driven_items = runtime.published.archive.genomes.items
+        driven_items = runtime.optimization.published.archive.genomes.items
         public_items = public_state.archive.genomes.items
         assert driven_items == tuple("abcdefgh")
         assert public_items == driven_items
@@ -572,7 +572,7 @@ def test_driven_archive_adds_ten_thousand_rows_through_fingerprint_index(
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        archive = _copy_collection(runtime.published.archive)
+        archive = _copy_collection(runtime.optimization.published.archive)
         archive.clear()
         service = archive._fingerprint_service
         create_calls = 0

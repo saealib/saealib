@@ -1,10 +1,10 @@
 """Translation of role boundaries into callback events for driven runs.
 
-The translation table maps role method calls to callback events.  Each driven
-run owns one translator that keeps the trial state the translation needs: the
-current trial, the generation counter, and the candidates returned by the most
-recent algorithm ask.  Builders registered in the table are stateless delegates
-to the active run's translator.
+The translation table maps role method calls to callback events.  Each
+optimization owns one translator; the trial, generation counter, and candidates
+returned by the most recent algorithm ask stay on that optimization.  Builders
+registered in the table are stateless delegates to the active optimization's
+translator.
 """
 
 from __future__ import annotations
@@ -78,24 +78,20 @@ class _RoleEventContext(OptimizationState):
 
 
 class _EventTranslator:
-    """Per-run state behind the role-event builders."""
+    """State behind the role-event builders for one optimization."""
 
-    def __init__(self, runtime: Any) -> None:
-        self._runtime = runtime
-        self._trial: Any = None
-        self._generation = 0
-        self._candidates: Population | None = None
+    def __init__(self, optimization: Any) -> None:
+        self._optimization = optimization
+        self._runtime = optimization._run
 
     def set_trial(self, trial: Any) -> None:
         """Record the trial whose role calls the builders translate."""
-        self._trial = trial
-        self._generation = trial.progress.gen
-        self._candidates = None
+        self._optimization._generation = trial.progress.gen
+        self._optimization._candidates = None
 
     def clear_trial(self) -> None:
         """Forget the closed or rolled-back trial."""
-        self._trial = None
-        self._candidates = None
+        self._optimization._candidates = None
 
     def observe_role_call(self, event: Any) -> None:
         """Update translator state for one role call before translation."""
@@ -104,15 +100,16 @@ class _EventTranslator:
         if event._role_nested:
             return
         if event.phase == "before":
-            self._candidates = None
-            self._generation += 1
+            self._optimization._candidates = None
+            self._optimization._generation += 1
         else:
-            self._candidates = (
+            self._optimization._candidates = (
                 event.output if isinstance(event.output, Population) else None
             )
 
     def _context(self, observation: OptimizationState) -> _RoleEventContext:
-        trial = self._trial
+        optimization = self._optimization
+        trial = optimization._trial
         if trial is None:
             population = observation.population
             archive = observation.archive
@@ -125,17 +122,17 @@ class _EventTranslator:
             pareto_archive = _copy_collection(trial.pareto_archive)
         return _RoleEventContext(
             observation,
-            gen=self._generation,
+            gen=optimization._generation,
             fe=self._runtime.ledger.charged,
-            remaining_fe=self._runtime.ledger.remaining_fe(self._runtime.problem),
+            remaining_fe=self._runtime.ledger.remaining_fe(optimization.problem),
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
-            comparator=getattr(self._runtime.root, "comparator", None),
+            comparator=getattr(optimization.root, "comparator", None),
         )
 
     def _root_comparator_position(self) -> Position | None:
-        comparator = getattr(self._runtime.root, "comparator", None)
+        comparator = getattr(self._optimization.root, "comparator", None)
         if comparator is None:
             return None
         try:
@@ -148,7 +145,7 @@ class _EventTranslator:
     ) -> Any:
         """Remember and publish the candidates the algorithm returned."""
         del inputs, output, position, receiver
-        candidates = self._candidates
+        candidates = self._optimization._candidates
         if candidates is None or "x" not in candidates.schema:
             return None
         x = np.asarray(candidates.get_array("x")[: len(candidates)])
@@ -203,7 +200,7 @@ class _EventTranslator:
         self, observation: Any, inputs: Any, output: Any, position: Any, receiver: Any
     ) -> Any:
         del inputs, output, receiver
-        trial = self._trial
+        trial = self._optimization._trial
         if trial is None or trial.step != 0:
             return None
         if position != self._root_comparator_position():
@@ -226,7 +223,7 @@ class _EventTranslator:
         del inputs, output, position, receiver
         return SurrogateStartEvent(
             ctx=self._context(observation),
-            offspring=self._candidates,
+            offspring=self._optimization._candidates,
         )
 
     def surrogate_manager_predict_after(
@@ -247,7 +244,7 @@ class _EventTranslator:
             events.append(
                 SurrogateEndEvent(
                     ctx=self._context(observation),
-                    offspring=self._candidates,
+                    offspring=self._optimization._candidates,
                 )
             )
         return tuple(events)
@@ -258,7 +255,7 @@ class _EventTranslator:
         del inputs, output, position, receiver
         return AcquisitionStartEvent(
             ctx=self._context(observation),
-            offspring=self._candidates,
+            offspring=self._optimization._candidates,
         )
 
     def acquisition_evaluate_after(
@@ -267,7 +264,7 @@ class _EventTranslator:
         del inputs, position, receiver
         return AcquisitionEndEvent(
             ctx=self._context(observation),
-            offspring=self._candidates,
+            offspring=self._optimization._candidates,
             result=output,
         )
 

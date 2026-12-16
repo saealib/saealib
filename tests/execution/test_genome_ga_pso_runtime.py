@@ -654,9 +654,9 @@ def test_a_permutation_run_generates_three_children_for_two_generations() -> Non
             records.append(
                 {
                     "fe": runtime.ledger.charged,
-                    "gen": runtime.gen,
-                    "decision_count": runtime.decision_count,
-                    "rows": len(runtime.published.population),
+                    "gen": runtime.optimization.gen,
+                    "decision_count": runtime.optimization.decision_count,
+                    "rows": len(runtime.optimization.published.population),
                 }
             )
         assert [record["fe"] for record in records] == [8, 11, 14]
@@ -664,8 +664,8 @@ def test_a_permutation_run_generates_three_children_for_two_generations() -> Non
         assert [record["decision_count"] for record in records] == [0, 1, 2]
         assert [record["rows"] for record in records] == [5, 5, 5]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
-        published = runtime.published
+        assert runtime.optimization.finish_reason == "termination"
+        published = runtime.optimization.published
         for collection in (
             published.population,
             published.archive,
@@ -701,14 +701,20 @@ def test_a_variable_length_sequence_run_generates_two_generations() -> None:
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
-            seen.append((runtime.ledger.charged, runtime.gen, runtime.decision_count))
+            seen.append(
+                (
+                    runtime.ledger.charged,
+                    runtime.optimization.gen,
+                    runtime.optimization.decision_count,
+                )
+            )
         assert seen == [(8, 0, 0), (11, 1, 1), (14, 2, 2)]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert problem.space.validate(collection.genomes).valid
     finally:
@@ -754,7 +760,7 @@ def test_every_published_row_maps_a_genome_to_its_value_and_its_id(
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
-        published = runtime.published
+        published = runtime.optimization.published
         population = _genome_rows_by_id(published.population)
         archive = _genome_rows_by_id(published.archive)
         pareto = _genome_rows_by_id(published.pareto_archive)
@@ -791,14 +797,14 @@ def test_repeated_genomes_are_billed_under_separate_ids_and_kept_once() -> None:
         genomes = _genome_rows(request.payload)
         assert len(billed) == 3
         assert len({tuple(row) for row in genomes}) == 1
-        archive = runtime.published.archive
+        archive = runtime.optimization.published.archive
         matching = [
             candidate
             for candidate, genome in zip(_ids(archive), _genome_rows(archive.genomes))
             if tuple(genome) == tuple(genomes[0])
         ]
         assert matching == [min(billed)]
-        assert len(runtime.published.population) == 5
+        assert len(runtime.optimization.published.population) == 5
     finally:
         runtime.close()
 
@@ -819,7 +825,7 @@ def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 1]
         assert runtime.ledger.charged == 9
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
     finally:
         runtime.close()
 
@@ -902,10 +908,10 @@ def test_a_swarm_generates_one_generation_of_five_particles_per_step() -> None:
             records.append(
                 {
                     "fe": runtime.ledger.charged,
-                    "gen": runtime.gen,
-                    "decision_count": runtime.decision_count,
-                    "rows": len(runtime.published.population),
-                    "ids": _ids(runtime.published.population),
+                    "gen": runtime.optimization.gen,
+                    "decision_count": runtime.optimization.decision_count,
+                    "rows": len(runtime.optimization.published.population),
+                    "ids": _ids(runtime.optimization.published.population),
                 }
             )
         assert [record["fe"] for record in records] == [8, 13, 18]
@@ -915,7 +921,7 @@ def test_a_swarm_generates_one_generation_of_five_particles_per_step() -> None:
         assert records[1]["ids"] == [8, 9, 10, 11, 12]
         assert records[2]["ids"] == [13, 14, 15, 16, 17]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -942,7 +948,7 @@ def test_a_remaining_budget_below_the_swarm_size_ends_with_an_empty_proposal() -
         allocated = runtime.allocator.next_value
         assert len(evaluator.submitted) == 1
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "empty_proposal"
         assert _swarm_state(runtime) == before
         assert swarm.asks == []
         assert evaluated == []
@@ -967,9 +973,9 @@ def test_a_remaining_budget_of_the_swarm_size_completes_a_generation() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 5]
         assert runtime.ledger.charged == 13
-        assert (runtime.gen, runtime.decision_count) == (1, 1)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "hard_max_fe"
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert len(evaluator.submitted) == 2
     finally:
         runtime.close()
@@ -1039,12 +1045,12 @@ def test_a_split_plan_with_a_reversed_builder_keeps_the_particle_order() -> None
         for _ in range(2):
             assert _settle(runtime) is StepStatus.ADVANCED
             assert plain.step() is StepStatus.ADVANCED
-            assert _rows(runtime.published.population, "id", "x", "f") == _rows(
-                plain.published.population, "id", "x", "f"
-            )
-            assert _rows(runtime.published.population, "velocity", "pbest_x") == _rows(
-                plain.published.population, "velocity", "pbest_x"
-            )
+            assert _rows(
+                runtime.optimization.published.population, "id", "x", "f"
+            ) == _rows(plain.optimization.published.population, "id", "x", "f")
+            assert _rows(
+                runtime.optimization.published.population, "velocity", "pbest_x"
+            ) == _rows(plain.optimization.published.population, "velocity", "pbest_x")
         assert returned == [[12, 11, 10, 9, 8], [17, 16, 15, 14, 13]]
         assert evaluator.delivered == [1, 3, 2, 5, 4]
     finally:
@@ -1058,7 +1064,7 @@ def test_a_split_plan_with_a_reversed_builder_keeps_the_particle_order() -> None
 def _swarm_population(runtime: _Runtime) -> dict[str, Any]:
     """Return the particle state of the working population."""
     return _rows(
-        runtime.published.population,
+        runtime.optimization.published.population,
         "id",
         "x",
         "f",
@@ -1073,15 +1079,18 @@ def _swarm_state(runtime: _Runtime) -> dict[str, Any]:
     """Return the particle state, both archives and the generation counters."""
     return {
         "population": _swarm_population(runtime),
-        "archive": _rows(runtime.published.archive, "id", "x", "f"),
-        "pareto": _rows(runtime.published.pareto_archive, "id", "x", "f"),
-        "counters": (runtime.gen, runtime.decision_count),
+        "archive": _rows(runtime.optimization.published.archive, "id", "x", "f"),
+        "pareto": _rows(runtime.optimization.published.pareto_archive, "id", "x", "f"),
+        "counters": (runtime.optimization.gen, runtime.optimization.decision_count),
     }
 
 
 def _archive_genomes(runtime: _Runtime) -> list[tuple[float, ...]]:
     """Return the archived genomes of a genome-valued run."""
-    return [tuple(row) for row in _genome_rows(runtime.published.archive.genomes)]
+    return [
+        tuple(row)
+        for row in _genome_rows(runtime.optimization.published.archive.genomes)
+    ]
 
 
 def _submitted_genomes(evaluator: Any, index: int = -1) -> list[tuple[float, ...]]:
@@ -1151,13 +1160,14 @@ def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> N
         evaluator.script[3] = [("fail", 0)]
         assert runtime.step() is StepStatus.ADVANCED
         assert _swarm_population(runtime) == before
-        assert (runtime.gen, runtime.decision_count) == (1, 1)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         assert runtime.ledger.charged == 13
         succeeded = set(int(value) for value in evaluator.submitted[1].candidate_ids)
         failed = set(int(value) for value in evaluator.submitted[2].candidate_ids)
         assert (len(succeeded), len(failed)) == (3, 2)
         archived_ids = set(
-            int(value) for value in runtime.published.archive.get_array("id")
+            int(value)
+            for value in runtime.optimization.published.archive.get_array("id")
         )
         assert len(succeeded & archived_ids) == 2
         assert failed.isdisjoint(archived_ids)
@@ -1191,7 +1201,7 @@ def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
         before = _swarm_population(runtime)
         assert runtime.step() is StepStatus.ADVANCED
         assert _swarm_population(runtime) == before
-        assert (runtime.gen, runtime.decision_count) == (1, 1)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         assert runtime.ledger.charged == 13
         archived = set(_archive_genomes(runtime))
         for genome in _submitted_genomes(evaluator):
@@ -1246,13 +1256,13 @@ def test_a_completed_row_without_a_finite_value_leaves_the_swarm() -> None:
         evaluator.nan = True
         assert runtime.step() is StepStatus.ADVANCED
         assert _swarm_population(runtime) == before
-        assert (runtime.gen, runtime.decision_count) == (1, 1)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         assert swarm.tells == []
         evaluator.nan = False
         assert runtime.step() is StepStatus.ADVANCED
         assert swarm.tells == [[13, 14, 15, 16, 17]]
-        assert (runtime.gen, runtime.decision_count) == (2, 2)
-        assert _ids(runtime.published.population) == [13, 14, 15, 16, 17]
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (2, 2)
+        assert _ids(runtime.optimization.published.population) == [13, 14, 15, 16, 17]
     finally:
         runtime.close()
 
@@ -1343,17 +1353,17 @@ def test_a_genome_tell_failure_retries_the_same_request_with_one_billing() -> No
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert plain.step() is StepStatus.ADVANCED
-        before = _rows(runtime.published.population, "id", "f")
+        before = _rows(runtime.optimization.published.population, "id", "f")
         failing.fail_tell.append(1)
         with pytest.raises(RuntimeError):
             runtime.step()
-        assert _rows(runtime.published.population, "id", "f") == before
+        assert _rows(runtime.optimization.published.population, "id", "f") == before
         assert runtime.ledger.charged == 11
         assert len(evaluator.submitted) == 2
         assert runtime.step() is StepStatus.ADVANCED
         assert plain.step() is StepStatus.ADVANCED
-        assert _rows(runtime.published.population, "id", "f") == _rows(
-            plain.published.population, "id", "f"
+        assert _rows(runtime.optimization.published.population, "id", "f") == _rows(
+            plain.optimization.published.population, "id", "f"
         )
         assert [int(request.request_id) for request in evaluator.submitted] == [
             int(request.request_id) for request in plain_evaluator.submitted
@@ -1389,7 +1399,7 @@ def test_replacing_the_swarm_while_waiting_lands_after_the_open_plan() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version > version
         assert (len(first.asks), len(second.asks)) == (1, 1)
-        assert _ids(runtime.published.population) == [13, 14, 15, 16, 17]
+        assert _ids(runtime.optimization.published.population) == [13, 14, 15, 16, 17]
     finally:
         runtime.close()
 
@@ -1415,12 +1425,12 @@ def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
     replacement = _swarm(problem, cls=_RecordingSwarm, w=0.0)
 
     def replace_swarm(runtime: _Runtime) -> None:
-        runtime.root.strategy.pending.algorithm = replacement
+        runtime.optimization.root.strategy.pending.algorithm = replacement
 
     runtime = _staged_swarm_run(problem, replace_swarm)
     evaluator = runtime.evaluator
     try:
-        vehicle = runtime.published.population
+        vehicle = runtime.optimization.published.population
         carried_pbest_f = _rows(vehicle, "pbest_f")["pbest_f"]
         assert np.all(np.isfinite(vehicle.get_array("pbest_f")))
         assert runtime.step() is StepStatus.ADVANCED
@@ -1433,7 +1443,8 @@ def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
             np.asarray(evaluator.submitted[-1].payload.array), expected
         )
         assert (
-            _rows(runtime.published.population, "pbest_f")["pbest_f"] != carried_pbest_f
+            _rows(runtime.optimization.published.population, "pbest_f")["pbest_f"]
+            != carried_pbest_f
         )
     finally:
         runtime.close()
@@ -1446,12 +1457,12 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
         problem, lambda runtime: runtime.request(SetParameter(position, "w", 0.0))
     )
     plain = _staged_swarm_run(problem, lambda runtime: None)
-    changed_algorithm = changed.root.strategy.algorithm
-    plain_algorithm = plain.root.strategy.algorithm
+    changed_algorithm = changed.optimization.root.strategy.algorithm
+    plain_algorithm = plain.optimization.root.strategy.algorithm
     try:
-        vehicle = changed.published.population
+        vehicle = changed.optimization.published.population
         assert _rows(vehicle, "x", "velocity", "pbest_f") == _rows(
-            plain.published.population, "x", "velocity", "pbest_f"
+            plain.optimization.published.population, "x", "velocity", "pbest_f"
         )
         assert (changed_algorithm.w, plain_algorithm.w) == (0.7, 0.7)
         version = changed.configuration_version
@@ -1470,7 +1481,7 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
                 w=weight,
                 c1=1.5,
                 c2=1.5,
-                rng_state=run.root.strategy.algorithm.entries[-1],
+                rng_state=run.optimization.root.strategy.algorithm.entries[-1],
             )
             np.testing.assert_allclose(submitted, expected)
     finally:
@@ -1500,7 +1511,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
 
     def declared(runtime: _Runtime) -> dict[str, set[str]]:
         return {
-            name: columns & set(getattr(runtime.published, name).schema)
+            name: columns & set(getattr(runtime.optimization.published, name).schema)
             for name in collections
         }
 
@@ -1513,15 +1524,17 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
         strategy.pending.algorithm = _swarm(problem)
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == present
-        assert np.all(np.isfinite(runtime.published.population.get_array("pbest_x")))
+        assert np.all(
+            np.isfinite(runtime.optimization.published.population.get_array("pbest_x"))
+        )
         strategy.pending.algorithm = genome
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == absent
-        before = np.asarray(runtime.published.population.get_array("x"))
+        before = np.asarray(runtime.optimization.published.population.get_array("x"))
         strategy.pending.algorithm = _swarm(problem)
         assert runtime.step() is StepStatus.ADVANCED
         assert declared(runtime) == present
-        published = runtime.published.population
+        published = runtime.optimization.published.population
         pbest_x = np.asarray(published.get_array("pbest_x"))
         x_new = np.asarray(published.get_array("x"))
         for row in range(len(published)):
@@ -1536,7 +1549,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
             5,
         ]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.finish_reason == "empty_proposal"
+        assert runtime.optimization.finish_reason == "empty_proposal"
         assert len(evaluator.submitted) == 4
     finally:
         runtime.close()
@@ -1561,7 +1574,7 @@ def test_a_crossover_replaced_mid_run_is_read_at_the_next_ask() -> None:
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert [len(request.candidate_ids) for request in evaluator.submitted] == [8, 3]
-        assert (runtime.gen, runtime.decision_count) == (1, 1)
+        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (1, 1)
         runtime.request(
             ReplaceComponent(
                 Position.parse("strategy.algorithm.crossover"),
@@ -1614,9 +1627,9 @@ def test_velocity_clipping_keeps_the_clipped_value() -> None:
     runtime = _runtime(problem, evaluator, _strategy(swarm))
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        start = runtime.published.population
+        start = runtime.optimization.published.population
         assert runtime.step() is StepStatus.ADVANCED
-        vehicle = runtime.published.population
+        vehicle = runtime.optimization.published.population
         expected = _expected_velocity(
             start, w=0.7, c1=1.5, c2=1.5, v_max=0.05, rng_state=swarm.entries[0]
         )
@@ -1641,9 +1654,9 @@ def test_a_constraint_handler_repairs_the_positions_it_evaluates() -> None:
     runtime = _runtime(problem, evaluator, _strategy(swarm), hard_max_fe=13)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        start = runtime.published.population
+        start = runtime.optimization.published.population
         assert runtime.step() is StepStatus.ADVANCED
-        vehicle = runtime.published.population
+        vehicle = runtime.optimization.published.population
         x = np.asarray(vehicle.get_array("x"))
         expected = _expected_velocity(
             start, w=0.7, c1=1.5, c2=1.5, v_max=None, rng_state=swarm.entries[0]
@@ -1745,7 +1758,7 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
             return {
                 "parents": crossover.parents_seen,
                 "children": _request_rows(evaluator)[1:],
-                "survivors": _ids(runtime.published.population),
+                "survivors": _ids(runtime.optimization.published.population),
             }
         finally:
             runtime.close()
@@ -1847,8 +1860,8 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
             assert runtime.step() is StepStatus.ADVANCED
             assert runtime.step() is StepStatus.ADVANCED
             for collection in (
-                runtime.published.population,
-                runtime.published.archive,
+                runtime.optimization.published.population,
+                runtime.optimization.published.archive,
             ):
                 np.testing.assert_array_equal(
                     np.asarray(collection.get_array(OBJECTIVE_SOURCE_COLUMN)),
@@ -1999,7 +2012,9 @@ def test_a_replayed_permutation_run_matches_the_public_genome_algorithm() -> Non
             records = [] if step == 0 else _submitted(driven_evaluator)
             driven.append(
                 _genome_record(
-                    runtime.published.population, runtime.published.archive, records
+                    runtime.optimization.published.population,
+                    runtime.optimization.published.archive,
+                    records,
                 )
             )
         assert driven_crossover.entries == public_crossover.entries
@@ -2055,8 +2070,8 @@ def test_a_replayed_swarm_run_matches_the_public_particle_swarm() -> None:
             records = [] if step == 0 else _submitted(driven_evaluator)
             driven.append(
                 _swarm_record(
-                    runtime.published.population,
-                    runtime.published.archive,
+                    runtime.optimization.published.population,
+                    runtime.optimization.published.archive,
                     records,
                 )
             )

@@ -295,7 +295,7 @@ def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
     assert info.value is error
     assert node.target.value == 0
     assert len(runtime._records.take()) == 1
-    assert runtime.step_index == 1
+    assert runtime.optimization.step_index == 1
 
     assert runtime.step() is StepStatus.ADVANCED
 
@@ -351,7 +351,7 @@ def test_a_failed_run_start_after_a_finishing_publication_is_retried() -> None:
         with pytest.raises(RuntimeError) as info:
             runtime.step()
         assert info.value is error
-        assert runtime.finished is True
+        assert runtime.optimization.finished is True
         assert calls == [1]
         assert events == [RunStartEvent]
         assert node.target.value == 0
@@ -394,7 +394,7 @@ def test_generation_start_is_not_repeated_on_a_retry() -> None:
     _settle(runtime)
 
     assert len(events) == 1
-    assert runtime.step_index == 2
+    assert runtime.optimization.step_index == 2
 
 
 def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None:
@@ -421,7 +421,7 @@ def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None
     assert info.value is error
     assert node.target.value == 0
     assert len(runtime._records.take()) == 1
-    assert runtime.open_step is None
+    assert runtime.optimization.open_step is None
 
     assert runtime.step() is StepStatus.ADVANCED
     assert node.target.value == 9
@@ -434,7 +434,7 @@ def test_a_generation_start_handler_sees_no_open_trial() -> None:
     seen: list[int | None] = []
 
     def handler(event: GenerationStartEvent) -> None:
-        seen.append(runtime.open_step)
+        seen.append(runtime.optimization.open_step)
 
     runtime.callbacks.register(GenerationStartEvent, handler)
     runtime.step()
@@ -595,7 +595,7 @@ def test_an_empty_failed_block_reports_no_result_rows() -> None:
     assert event.status is EvaluationStatus.FAILED
     assert event.size == 0
     assert len(event.candidate_ids) == 0
-    assert len(runtime.published.archive) == 0
+    assert len(runtime.optimization.published.archive) == 0
 
 
 def test_a_failed_block_without_results_reports_no_rows() -> None:
@@ -655,7 +655,9 @@ def test_orphan_requests_are_reported_in_both_result_modes() -> None:
 
         assert sorted(seen) == [1, 2]
         if mode == "budget":
-            orphan_ids = {request_id for request_id, _ in runtime.orphan_ids(0)}
+            orphan_ids = {
+                request_id for request_id, _ in runtime.optimization.orphan_ids(0)
+            }
             assert orphan_ids == {1}
 
 
@@ -838,8 +840,8 @@ def test_a_run_end_failure_leaves_the_run_finished() -> None:
         runtime.step()
 
     assert info.value is error
-    assert runtime.finished is True
-    assert runtime.step_index == 1
+    assert runtime.optimization.finished is True
+    assert runtime.optimization.step_index == 1
     assert seen == [1]
 
     assert runtime.step() is StepStatus.FINISHED
@@ -865,9 +867,9 @@ def test_a_generation_failure_after_an_empty_proposal_keeps_finished() -> None:
         runtime.step()
 
     assert info.value is error
-    assert runtime.finished is True
-    assert runtime.finish_reason == "empty_proposal"
-    assert runtime.step_index == 2
+    assert runtime.optimization.finished is True
+    assert runtime.optimization.finish_reason == "empty_proposal"
+    assert runtime.optimization.step_index == 2
     assert end == []
 
     assert runtime.step() is StepStatus.FINISHED
@@ -953,7 +955,7 @@ def test_closing_from_each_lifecycle_event_stops_later_call_outs(
         assert len(calls) == 1
         assert later == []
         assert nested == []
-        assert (runtime.step_index, len(node.calls)) == expected
+        assert (runtime.optimization.step_index, len(node.calls)) == expected
         applied = len(node.applied)
         with pytest.raises(ConfigurationError):
             runtime.step()
@@ -964,7 +966,9 @@ def test_closing_from_each_lifecycle_event_stops_later_call_outs(
     entry_runtime = _make()
     entry_runtime._close_requested = True
     with pytest.raises(_CloseRequestedError):
-        entry_runtime._dispatch(RunStartEvent(ctx=entry_runtime._observation))
+        entry_runtime._dispatch(
+            RunStartEvent(ctx=entry_runtime.optimization._observation)
+        )
     entry_runtime.close()
 
     exit_runtime = _make()
@@ -974,7 +978,9 @@ def test_closing_from_each_lifecycle_event_stops_later_call_outs(
 
     exit_runtime.callbacks.register(RunStartEvent, exit_handler)
     with pytest.raises(_CloseRequestedError):
-        exit_runtime._dispatch(RunStartEvent(ctx=exit_runtime._observation))
+        exit_runtime._dispatch(
+            RunStartEvent(ctx=exit_runtime.optimization._observation)
+        )
     exit_runtime.close()
 
 
@@ -1008,7 +1014,7 @@ def test_closing_from_a_translated_before_handler_stops_the_role_body() -> None:
             runtime.step()
         assert info.value.code == "runtime_closed"
         assert log == ["close"]
-        assert runtime.step_index == 0
+        assert runtime.optimization.step_index == 0
     finally:
         unregister_role_event("event_probe", "touch", "before")
 
@@ -1038,7 +1044,7 @@ def test_closing_from_a_translated_after_handler_stops_publication() -> None:
             runtime.step()
         assert info.value.code == "runtime_closed"
         assert log == ["close"]
-        assert runtime.step_index == 0
+        assert runtime.optimization.step_index == 0
     finally:
         unregister_role_event("event_probe", "touch", "after")
 
@@ -1066,7 +1072,7 @@ def test_a_builder_close_stops_before_the_handler() -> None:
             runtime[0].step()
         assert info.value.code == "runtime_closed"
         assert log == ["builder"]
-        assert runtime[0].step_index == 0
+        assert runtime[0].optimization.step_index == 0
     finally:
         unregister_role_event("event_probe", "touch", "before")
 
@@ -1275,7 +1281,9 @@ def test_dispatch_delivers_a_configuration_event() -> None:
     runtime = _make()
     seen: list[Event] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
-    event = ConfigurationCommittedEvent(ctx=runtime._observation, version=1, changes=())
+    event = ConfigurationCommittedEvent(
+        ctx=runtime.optimization._observation, version=1, changes=()
+    )
 
     runtime._dispatch(event)
 
@@ -1317,7 +1325,7 @@ def test_events_of_an_interrupted_run_match_an_uninterrupted_run() -> None:
     assert [str(error) for error in failures] == ["the delivery was refused"]
     assert _event_facts(failed_log) == _event_facts(clean_log)
     assert _published(failed) == _published(clean)
-    assert failed.step_index == clean.step_index
+    assert failed.optimization.step_index == clean.optimization.step_index
     assert failed.allocator.next_value == clean.allocator.next_value
     assert _stream_states(failed) == _stream_states(clean)
 
@@ -1359,13 +1367,13 @@ def test_a_rolled_back_trial_repeats_only_the_delivered_request_event() -> None:
         runtime.step()
 
     assert _names(log) == ["PostEvaluationRequestEvent"]
-    assert runtime.step_index == 0
-    assert len(runtime.published.population) == 0
+    assert runtime.optimization.step_index == 0
+    assert len(runtime.optimization.published.population) == 0
 
     _settle(runtime)
 
     assert _names(log) == ["PostEvaluationRequestEvent", "PostEvaluationRequestEvent"]
-    assert runtime.step_index == 1
+    assert runtime.optimization.step_index == 1
 
 
 def test_a_handler_write_during_a_publication_waits_for_the_commit_point() -> None:
@@ -1425,15 +1433,15 @@ def test_an_observation_failure_happens_before_publication(
         runtime.step()
 
     assert info.value is error
-    assert runtime.step_index == 0
-    assert len(runtime.published.population) == 0
+    assert runtime.optimization.step_index == 0
+    assert len(runtime.optimization.published.population) == 0
     assert runtime.allocator.next_value == initial
 
     armed[0] = False
     monkeypatch.setattr(driver_module, "OptimizationState", real)
     assert runtime.step() is StepStatus.ADVANCED
-    assert runtime.step_index == 1
-    assert len(runtime.published.population) > 0
+    assert runtime.optimization.step_index == 1
+    assert len(runtime.optimization.published.population) > 0
 
 
 def test_a_translated_namedtuple_keeps_its_fields() -> None:
@@ -1482,8 +1490,8 @@ def test_a_failing_request_event_handler_makes_the_run_fatal() -> None:
     assert info.value.__cause__ is error
     assert "post-evaluation-request callback failed" in str(info.value)
     assert runtime.fatal is True
-    assert runtime.step_index == 0
-    assert len(runtime.published.archive) == 0
+    assert runtime.optimization.step_index == 0
+    assert len(runtime.optimization.published.archive) == 0
 
     with pytest.raises(EvaluationFatalError) as again:
         runtime.step()
@@ -1519,7 +1527,7 @@ def test_close_from_a_role_body_stops_the_step() -> None:
         holder[0].step()
 
     assert info.value.code == "runtime_closed"
-    assert holder[0].step_index == 0
+    assert holder[0].optimization.step_index == 0
     assert holder[0].closed is True
 
 
@@ -1542,8 +1550,8 @@ def test_close_from_an_observation_build_stops_before_publication(
         runtime.step()
 
     assert info.value.code == "runtime_closed"
-    assert runtime.step_index == 0
-    assert len(runtime.published.population) == 0
+    assert runtime.optimization.step_index == 0
+    assert len(runtime.optimization.published.population) == 0
 
 
 def test_an_object_column_is_an_independent_readable_copy() -> None:
@@ -1635,7 +1643,7 @@ def test_schema_names_that_collide_with_members_are_read_as_columns() -> None:
     assert runtime.step() is StepStatus.ADVANCED
     assert runtime.step() is StepStatus.ADVANCED
 
-    assert len(runtime.published.population) == 8
+    assert len(runtime.optimization.published.population) == 8
 
 
 def test_initial_observation_failure_releases_the_binding(
@@ -1948,9 +1956,9 @@ def test_callable_members_do_not_expose_the_collection() -> None:
     def handler(event: PostEvaluationRequestEvent) -> None:
         view = event.ctx.population
         targets = (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         )
         for member in (view.get_array, view.extract, view.__len__):
             _assert_callable_does_not_expose_collection(member, targets)
@@ -2018,12 +2026,18 @@ def test_no_earlier_step_plan_survives_a_publication() -> None:
         runtime.step()
     assert _settle(runtime) is StepStatus.ADVANCED
 
-    assert all(plan.step >= runtime.step_index for plan in runtime.plans)
+    assert all(
+        plan.step >= runtime.optimization.step_index
+        for plan in runtime.optimization.plans
+    )
     assert runtime.ledger.rewind() == []
 
     assert runtime.step() is StepStatus.ADVANCED
 
-    assert all(plan.step >= runtime.step_index for plan in runtime.plans)
+    assert all(
+        plan.step >= runtime.optimization.step_index
+        for plan in runtime.optimization.plans
+    )
     assert runtime.ledger.rewind() == []
     assert seen
 
@@ -2115,10 +2129,13 @@ def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> No
     events: list[PostEvaluationEvent] = []
     runtime.callbacks.register(PostEvaluationEvent, events.append)
     for _ in range(40):
-        if runtime.step() is StepStatus.ADVANCED and runtime.step_index == 2:
+        if (
+            runtime.step() is StepStatus.ADVANCED
+            and runtime.optimization.step_index == 2
+        ):
             break
 
-    archive = runtime.published.archive
+    archive = runtime.optimization.published.archive
     rows = {
         int(key): row for row, key in enumerate(archive.get_array("id")[: len(archive)])
     }
@@ -2189,7 +2206,10 @@ def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -
     )
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
     for _ in range(40):
-        if runtime.step() is StepStatus.ADVANCED and runtime.step_index == 2:
+        if (
+            runtime.step() is StepStatus.ADVANCED
+            and runtime.optimization.step_index == 2
+        ):
             break
 
     (plan,) = plans
@@ -2387,7 +2407,7 @@ def _offspring_columns(event: PostEvaluationEvent) -> dict[str, np.ndarray]:
 
 def _archived_column(runtime: _Runtime, name: str, ids: Any) -> np.ndarray:
     """Return one archived column of *ids*, in the given order."""
-    archive = runtime.published.archive
+    archive = runtime.optimization.published.archive
     known = np.asarray(archive.get_array("id")[: len(archive)], dtype=np.int64)
     values = np.asarray(archive.get_array(name)[: len(archive)])
     position = {int(key): row for row, key in enumerate(known)}
@@ -2406,10 +2426,12 @@ def _proposal_for(node: Any, ids: Any) -> Any:
 def _published_step(runtime: _Runtime, step: int) -> None:
     """Drive the runtime until it published *step* steps."""
     for _ in range(80):
-        if runtime.step_index >= step:
+        if runtime.optimization.step_index >= step:
             return
         runtime.step()
-    raise AssertionError(f"the run reached step {runtime.step_index}, not {step}")
+    raise AssertionError(
+        f"the run reached step {runtime.optimization.step_index}, not {step}"
+    )
 
 
 def _delivered_facts(node: Any, runtime: _Runtime) -> dict[str, np.ndarray]:
@@ -2449,7 +2471,7 @@ def _drive_for_events(node: Any, runtime: _Runtime, count: int) -> None:
 
 def _assert_refilling_delivered(node: Any, runtime: _Runtime, count: int) -> None:
     """Check the first *count* refilling plan events against the delivered values."""
-    assert runtime.refill
+    assert runtime.optimization.refill
     assert len(node.plan_events) >= count
     for event in node.plan_events[:count]:
         columns = _offspring_columns(event)
@@ -2693,7 +2715,7 @@ def test_a_refilling_plan_event_keeps_unset_objectives_of_unreached_rows() -> No
         if any(event.status is EvaluationStatus.FAILED for event in node.plan_events):
             break
 
-    assert runtime.refill
+    assert runtime.optimization.refill
     (event,) = [
         item for item in node.plan_events if item.status is EvaluationStatus.FAILED
     ][:1]
@@ -2734,5 +2756,5 @@ def test_a_split_plan_archives_its_parts_in_request_order() -> None:
     planned = columns["id"].tolist()
     published = [ids for step, ids in order if step == 1]
     assert published == [planned[2:], planned[:2]]
-    archived = _rows_of(runtime.published.archive, "id").tolist()
+    archived = _rows_of(runtime.optimization.published.archive, "id").tolist()
     assert archived[-4:] == planned

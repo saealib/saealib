@@ -438,7 +438,11 @@ def test_a_steady_state_refill_tells_each_candidate_on_arrival() -> None:
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert (runtime.gen, runtime.decision_count, runtime.ledger.charged) == (
+        assert (
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
+            runtime.ledger.charged,
+        ) == (
             0,
             0,
             8,
@@ -479,15 +483,19 @@ def test_a_steady_state_refill_tells_each_candidate_on_arrival() -> None:
         assert runtime.step() is StepStatus.FINISHED
         assert algorithm.tells == [[10], [9], [8], [11], [12]]
         assert runtime.ledger.outstanding() == 0
-        assert (runtime.gen, runtime.decision_count, runtime.ledger.charged) == (
+        assert (
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
+            runtime.ledger.charged,
+        ) == (
             5,
             5,
             13,
         )
-        assert runtime.finish_reason == "termination"
-        assert len(runtime.observation.archive) == 13
-        assert len(runtime.observation.population) == 5
-        _assert_true_values(runtime.observation)
+        assert runtime.optimization.finish_reason == "termination"
+        assert len(runtime.optimization.observation.archive) == 13
+        assert len(runtime.optimization.observation.population) == 5
+        _assert_true_values(runtime.optimization.observation)
     finally:
         runtime.close()
 
@@ -530,7 +538,7 @@ def test_a_stop_cause_drains_the_open_plans(
     gen, decision_count, charged, reason, tells = expected
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         evaluator.max_active = 0
         if holds:
             evaluator.hold_new = True
@@ -539,21 +547,25 @@ def test_a_stop_cause_drains_the_open_plans(
             assert runtime.ledger.outstanding() == 3
             assert runtime.step() is StepStatus.WAITING
             assert runtime.ledger.outstanding() == 3
-            assert runtime.finish_reason is None
+            assert runtime.optimization.finish_reason is None
             evaluator.hold_new = False
             for request_id in evaluator.held:
                 evaluator.release(request_id)
         assert _drive(runtime)[-1] is StepStatus.FINISHED
         assert evaluator.max_active >= 2
-        assert (runtime.gen, runtime.decision_count, runtime.ledger.charged) == (
+        assert (
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
+            runtime.ledger.charged,
+        ) == (
             gen,
             decision_count,
             charged,
         )
-        assert runtime.finish_reason == reason
+        assert runtime.optimization.finish_reason == reason
         assert runtime.ledger.outstanding() == 0
         assert algorithm.tells == tells
-        _assert_true_values(runtime.observation)
+        _assert_true_values(runtime.optimization.observation)
     finally:
         runtime.close()
 
@@ -573,22 +585,26 @@ def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> N
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         evaluator.max_active = 0
         assert _drive(runtime)[-1] is StepStatus.FINISHED
         assert evaluator.max_active >= 2
-        assert (runtime.gen, runtime.decision_count, runtime.ledger.charged) == (
+        assert (
+            runtime.optimization.gen,
+            runtime.optimization.decision_count,
+            runtime.ledger.charged,
+        ) == (
             4,
             4,
             12,
         )
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         assert runtime.ledger.outstanding() == 0
-        assert len(runtime.published.archive) == 12
+        assert len(runtime.optimization.published.archive) == 12
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert problem.space.validate(collection.genomes).valid
             genomes = collection.genomes.array
@@ -630,14 +646,14 @@ def test_a_driven_steady_state_reaches_the_state_the_template_strategy_reaches(
     try:
         _replay_initializer(runtime, 5)
         assert _settle(runtime) is StepStatus.ADVANCED
-        driven = [_state_record(runtime.observation)]
+        driven = [_state_record(runtime.optimization.observation)]
         while True:
             status = runtime.step()
             if status is StepStatus.FINISHED:
                 break
             if status is StepStatus.ADVANCED:
-                driven.append(_state_record(runtime.observation))
-        assert _state_record(runtime.observation) == reference[-1]
+                driven.append(_state_record(runtime.optimization.observation))
+        assert _state_record(runtime.optimization.observation) == reference[-1]
         if max_pending is None:
             assert driven == reference
         else:
@@ -697,7 +713,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
         evaluator.hold_new = True
         for _ in range(2):
             assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         assert runtime.ledger.outstanding() == 4
         assert evaluator.max_active == 4
         assert algorithm.asks == [2, 2]
@@ -705,7 +721,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
         for request_id in evaluator.held:
             evaluator.release(request_id)
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -738,7 +754,7 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
                     assert runtime.ledger.outstanding() == 0
                     advanced += 1
             assert algorithm.asks == [n_offspring, n_offspring]
-            assert runtime.refill is False
+            assert runtime.optimization.refill is False
         finally:
             runtime.close()
 
@@ -778,8 +794,8 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
     )
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        assert (runtime.gen, runtime.ledger.charged) == (2, 18)
-        assert runtime.finish_reason == "termination"
+        assert (runtime.optimization.gen, runtime.ledger.charged) == (2, 18)
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -834,13 +850,13 @@ def test_a_published_full_population_algorithm_refuses_every_later_step() -> Non
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         with pytest.raises(ConfigurationError, match="updates every row"):
             runtime.step()
-        assert isinstance(runtime.root.strategy.algorithm, _CountingSwarm)
+        assert isinstance(runtime.optimization.root.strategy.algorithm, _CountingSwarm)
         assert runtime.configuration_version == version + 1
         charged = runtime.ledger.charged
         submitted = len(runtime.evaluator.submitted)
         published = (
-            _rows(runtime.observation.population, "id", "f"),
-            _rows(runtime.observation.archive, "id", "f"),
+            _rows(runtime.optimization.observation.population, "id", "f"),
+            _rows(runtime.optimization.observation.archive, "id", "f"),
         )
         runtime.request(
             ReplaceComponent(Position.parse("strategy.algorithm"), recovery)
@@ -853,8 +869,8 @@ def test_a_published_full_population_algorithm_refuses_every_later_step() -> Non
         assert runtime.ledger.charged == charged
         assert len(runtime.evaluator.submitted) == submitted
         assert (
-            _rows(runtime.observation.population, "id", "f"),
-            _rows(runtime.observation.archive, "id", "f"),
+            _rows(runtime.optimization.observation.population, "id", "f"),
+            _rows(runtime.optimization.observation.archive, "id", "f"),
         ) == published
     finally:
         runtime.close()
@@ -876,7 +892,7 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert len(runtime.published.population) == 5
+        assert len(runtime.optimization.published.population) == 5
         assert runtime.ledger.charged == 8
         runtime.request(
             ReplaceComponent(
@@ -885,7 +901,7 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
         )
         with pytest.raises(ConfigurationError, match="updates every row"):
             runtime.step()
-        assert runtime.finish_reason is None
+        assert runtime.optimization.finish_reason is None
     finally:
         runtime.close()
 
@@ -904,12 +920,12 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
     swarm = _swarm(_sphere_problem())
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert len(runtime.published.population) == 0
-        assert len(runtime.published.archive) == 8
+        assert len(runtime.optimization.published.population) == 0
+        assert len(runtime.optimization.published.archive) == 8
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         with pytest.raises(ConfigurationError, match="updates every row"):
             runtime.step()
-        assert runtime.finish_reason is None
+        assert runtime.optimization.finish_reason is None
     finally:
         runtime.close()
 
@@ -988,12 +1004,12 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
         **accepted_options,
     )
     try:
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         if finishes:
-            assert runtime._refilling_run is False
+            assert runtime.optimization._refilling_run is False
             assert _drive(runtime)[-1] is StepStatus.FINISHED
-            assert (runtime.gen, runtime.ledger.charged) == (2, 10)
-            assert runtime.finish_reason == "termination"
+            assert (runtime.optimization.gen, runtime.ledger.charged) == (2, 10)
+            assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -1085,8 +1101,10 @@ def _assert_retried_identically(
     assert _drive(reference_runtime)[-1] is StepStatus.FINISHED
     for name in ("population", "archive"):
         assert _rows(
-            getattr(failing_runtime.observation, name), "id", "x", "f"
-        ) == _rows(getattr(reference_runtime.observation, name), "id", "x", "f")
+            getattr(failing_runtime.optimization.observation, name), "id", "x", "f"
+        ) == _rows(
+            getattr(reference_runtime.optimization.observation, name), "id", "x", "f"
+        )
     assert failing_runtime.ledger.charged == reference_runtime.ledger.charged
     assert [int(request.request_id) for request in failing_evaluator.submitted] == [
         int(request.request_id) for request in reference_evaluator.submitted
@@ -1098,13 +1116,15 @@ def test_an_ask_failure_with_plans_in_flight_rolls_back_and_retries() -> None:
     algorithm, evaluator, runtime = failing_pair
     _, _, reference_runtime = reference_pair
     try:
-        population = _rows(runtime.observation.population, "id", "f")
+        population = _rows(runtime.optimization.observation.population, "id", "f")
         charged = runtime.ledger.charged
         submitted = len(evaluator.submitted)
         with pytest.raises(RuntimeError, match="the generation refused"):
             runtime.step()
         assert algorithm.asks == [1, 1, 1]
-        assert _rows(runtime.observation.population, "id", "f") == population
+        assert (
+            _rows(runtime.optimization.observation.population, "id", "f") == population
+        )
         assert runtime.ledger.charged == charged
         assert len(evaluator.submitted) == submitted
         assert runtime.step() is StepStatus.ADVANCED
@@ -1161,14 +1181,14 @@ def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -
         evaluator.script[int(evaluator.submitted[-1].request_id)] = [("fail", 0)]
         assert runtime.step() is StepStatus.ADVANCED
         assert algorithm.tells == []
-        assert 8 not in _ids(runtime.observation.archive)
+        assert 8 not in _ids(runtime.optimization.observation.archive)
         assert runtime.ledger.charged == 10
         assert algorithm.asks == [1, 1]
         assert _drive(runtime)[-1] is StepStatus.FINISHED
         assert algorithm.tells == [[9], [10]]
-        assert 8 not in _ids(runtime.observation.archive)
+        assert 8 not in _ids(runtime.optimization.observation.archive)
         assert runtime.ledger.outstanding() == 0
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -1188,9 +1208,9 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
     try:
         assert _drive(silent)[-1] is StepStatus.FINISHED
         assert algorithm.tells == []
-        assert silent.gen == 2
+        assert silent.optimization.gen == 2
         assert silent.ledger.charged == 10
-        assert 8 in _ids(silent.observation.archive)
+        assert 8 in _ids(silent.optimization.observation.archive)
     finally:
         silent.close()
     refusing = _recording_ga(_sphere_problem())
@@ -1249,13 +1269,13 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
         assert runtime.ledger.outstanding() == 0
         assert runtime.configuration_version == 0
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.refill is False
+        assert runtime.optimization.refill is False
         assert second.asks == [2]
         assert runtime.configuration_version == 1
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        assert (runtime.gen, runtime.ledger.charged) == (4, 14)
+        assert (runtime.optimization.gen, runtime.ledger.charged) == (4, 14)
         assert second.tells == [[10, 11], [12, 13]]
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -1296,10 +1316,10 @@ def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> Non
         evaluator.hold_new = False
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.configuration_version == 1
-        assert runtime.refill is True
+        assert runtime.optimization.refill is True
         assert second.asks == [1]
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -1329,15 +1349,15 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
         assert runtime.step() is StepStatus.WAITING
         assert first.tells == [[8], [9]]
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.refill is False
+        assert runtime.optimization.refill is False
         assert swarm.asks == [1]
         assert _drive(runtime)[-1] is StepStatus.FINISHED
         assert runtime.ledger.charged == 15
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert {"velocity", "pbest_x", "pbest_f", "pbest_cv"} <= set(
                 collection.schema
@@ -1359,7 +1379,7 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
     steady = _recording_ga(_sphere_problem())
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.refill is False
+        assert runtime.optimization.refill is False
         evaluator.max_active = 0
         runtime.request(
             ReplaceComponent(
@@ -1370,7 +1390,7 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
         refilling = 0
         while refilling < 2:
             assert runtime.step() is StepStatus.ADVANCED
-            if runtime.refill:
+            if runtime.optimization.refill:
                 refilling += 1
         assert runtime.ledger.outstanding() == 2
         assert evaluator.max_active >= 2
@@ -1379,15 +1399,15 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
             1,
         ]
         for collection in (
-            runtime.published.population,
-            runtime.published.archive,
-            runtime.published.pareto_archive,
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
         ):
             assert not {"velocity", "pbest_x", "pbest_f", "pbest_cv"} & set(
                 collection.schema
             )
         assert _drive(runtime)[-1] is StepStatus.FINISHED
-        assert runtime.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
     finally:
         runtime.close()
 
@@ -1429,7 +1449,7 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
             runtime.request(ReplaceComponent(Position.parse("strategy"), build()))
             with pytest.raises(ReplacementRejectedError):
                 runtime.step()
-            assert runtime.refill is False
+            assert runtime.optimization.refill is False
             assert runtime.configuration_version == version
         finally:
             runtime.close()

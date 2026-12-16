@@ -18,7 +18,7 @@ from saealib.exceptions import (
 )
 from saealib.execution import driver as _driver
 from saealib.execution._optimization_parts import _carries_role
-from saealib.execution.commit import _check_child_problem
+from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import (
     EvaluationHandle,
@@ -29,6 +29,7 @@ from saealib.execution.evaluator import (
 from saealib.execution.ledger import _EvaluationLedger
 from saealib.execution.preparation import _problem_checks
 from saealib.execution.random_streams import _branch_seed, _RandomStreams
+from saealib.population import Population
 from saealib.problem import Problem
 
 _INVALID_BRANCH_ID: Final = "invalid_branch_id"
@@ -111,11 +112,49 @@ def _resolved_problem(template: Any, owner: Any, problem: Any) -> Any:
     return owner.problem
 
 
+def _start_rows(population: Any, problem: Any, position: Position) -> Population:
+    """Return a copy of the rows a copied optimization starts from."""
+    if not hasattr(population, "extract"):
+        raise ValidationError(
+            f"{position}: population must be a Population or the population of an "
+            f"observation, not {type(population).__name__}"
+        )
+    rows = population.extract(np.arange(len(population), dtype=np.intp))
+    for name in ("f", "g", "cv"):
+        if name not in rows.schema or np.isnan(rows.get_array(name)).any():
+            raise ValidationError(
+                f"{position}: every starting row needs a value in {name!r}; hand "
+                "rows that are to be evaluated to receive() instead"
+            )
+    try:
+        _driver._check_row_genomes(problem.space, rows.genomes)
+    except (ValidationError, TypeError, ValueError) as error:
+        raise ValidationError(
+            f"{position}: a starting row is outside the space of the problem: {error}"
+        ) from error
+    return rows
+
+
+def _place_start_rows(target: Population, rows: Population, position: Position) -> None:
+    """Put the starting rows into the empty population of a copy."""
+    for name in rows.schema.keys() & target.schema.keys():
+        given, expected = rows.schema[name], target.schema[name]
+        if given.shape != expected.shape or given.dtype != expected.dtype:
+            raise ValidationError(
+                f"{position}: column {name!r} of the starting rows holds "
+                f"{given.dtype} values of shape {given.shape}, expected "
+                f"{expected.dtype} values of shape {expected.shape}"
+            )
+    target._extend_internal(rows, preserve_ids=True)
+
+
 def _copy_template(
     template: Any,
     tables: Any,
     problem: Any,
     template_position: Position,
+    *,
+    without_initializer: bool = False,
 ) -> tuple[Any, Any, dict[Position, Any]]:
     memo: dict[int, Any] = {}
 
@@ -138,6 +177,8 @@ def _copy_template(
             f"{template_position}: the branch template cannot be copied: {error}",
             code="branch_template_copy_failed",
         ) from error
+    if without_initializer and hasattr(copied, "initializer"):
+        copied.initializer = None
     if "_requested_problem" in getattr(copied, "__dict__", {}):
         copied._requested_problem = problem
     prepare = getattr(copied, "_prepare_comparator", None)
@@ -170,6 +211,7 @@ def _create_branch(
     problem: Any,
     evaluator: Any,
     common: Any,
+    population: Any,
     method: str,
 ) -> tuple[Any, Any, Any]:
     owner, component_position = _driver._require_caller_component(component, method)
@@ -200,8 +242,26 @@ def _create_branch(
             f"{template_position}: problem must be a Problem, not "
             f"{type(resolved).__name__}"
         )
+    rows = None
+    if population is not None:
+        refusing = _refuses_injected_rows(
+            _driver._optimization_parts(tables.tree)[template_position]
+        )
+        if refusing is not None:
+            _refuse(
+                template_position,
+                f"the component at {refusing} declares "
+                "population.accepts_injected_rows=False, so a copy cannot start "
+                "from the rows of its caller",
+                "optimization_takes_no_rows",
+            )
+        rows = _start_rows(population, resolved, template_position)
     copied, tree, problems = _copy_template(
-        template, tables, resolved, template_position
+        template,
+        tables,
+        resolved,
+        template_position,
+        without_initializer=rows is not None,
     )
     seed = _branch_seed(
         tables.streams.entropy,
@@ -258,6 +318,10 @@ def _create_branch(
             refill=refill,
             history_channels=None,
         )
+        if rows is not None:
+            _place_start_rows(
+                branch_tables.optimization.published.population, rows, template_position
+            )
     except BaseException:
         branch_tables._close()
         raise
@@ -275,6 +339,7 @@ def _branch_from_component(
     common: Any,
     *,
     solve: bool = False,
+    population: Any = None,
 ) -> Any:
     copied, tables, owner = _create_branch(
         component,
@@ -283,6 +348,7 @@ def _branch_from_component(
         problem=problem,
         evaluator=evaluator,
         common=common,
+        population=population,
         method="solve()" if solve else "branch()",
     )
     if not solve:

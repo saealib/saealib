@@ -465,6 +465,7 @@ class Component(metaclass=ComponentMeta):
         problem: Any = None,
         evaluator: Any = None,
         common: Any = None,
+        population: Any = None,
     ) -> Any:
         """Return a copy of an inner optimization to advance in this step.
 
@@ -504,6 +505,16 @@ class Component(metaclass=ComponentMeta):
         common : str, int, or None, optional
             Copies made by one optimization in one step with the same value draw
             the same random numbers, whatever their template and key.
+        population : Population or None, optional
+            Rows the copy starts from, such as the caller's own population; the
+            template's initializer is not asked.  All rows are copied in their
+            order with their identifiers, values, and every column both
+            populations declare; a row without an identifier gets a new one.
+            They are not evaluated or counted, also when
+            the copy solves another problem, and they do not enter the copy's
+            archives, which start empty.  A row without a value is refused: hand
+            rows that are to be evaluated to the copy's ``receive()``.  A
+            template that keeps its population elsewhere is refused.
 
         Returns
         -------
@@ -512,7 +523,15 @@ class Component(metaclass=ComponentMeta):
         """
         from saealib.execution.branch import _branch_from_component
 
-        return _branch_from_component(self, template, key, problem, evaluator, common)
+        return _branch_from_component(
+            self,
+            template,
+            key,
+            problem,
+            evaluator,
+            common,
+            population=population,
+        )
 
     def solve(
         self,
@@ -522,6 +541,7 @@ class Component(metaclass=ComponentMeta):
         problem: Any = None,
         evaluator: Any = None,
         common: Any = None,
+        population: Any = None,
     ) -> Any:
         """Run a copy of an inner optimization to its end.
 
@@ -541,6 +561,8 @@ class Component(metaclass=ComponentMeta):
             computes at once.
         common : str, int, or None, optional
             Value that makes copies draw the same random numbers.
+        population : Population or None, optional
+            Starting rows of the copy; see :meth:`branch`.
 
         Returns
         -------
@@ -550,7 +572,14 @@ class Component(metaclass=ComponentMeta):
         from saealib.execution.branch import _branch_from_component
 
         return _branch_from_component(
-            self, template, key, problem, evaluator, common, solve=True
+            self,
+            template,
+            key,
+            problem,
+            evaluator,
+            common,
+            solve=True,
+            population=population,
         )
 
     def set_params(self, /, **changes: Any) -> None:

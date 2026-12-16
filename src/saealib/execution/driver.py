@@ -97,6 +97,10 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
+from saealib.execution._optimization_parts import (
+    _optimization_parts,
+    _OptimizationPart,
+)
 from saealib.execution.commit import (
     _POPULATION_TARGET,
     ReplaceComponent,
@@ -426,7 +430,8 @@ class _Runtime:
                 on_set_params_check=self._check_close,
                 on_pending=self,
             )
-            attributes, declared, _first = _columns(problem, self.tree)
+            root_part = _optimization_parts(self.tree)[Position.root()]
+            attributes, declared, _first = _columns(problem, root_part)
             self._declared_names = declared
             population, archive, pareto_archive = _empty_collections(
                 problem, attributes, self.streams.stream(self.position)
@@ -3658,18 +3663,19 @@ def _combination_failure(
 
 
 def _columns(
-    problem: Any, tree: Any, *, call: Any = None
+    problem: Any, part: _OptimizationPart, *, call: Any = None
 ) -> tuple[
     list[PopulationAttribute], dict[Position, frozenset[str]], dict[str, Position]
 ]:
-    """Return the run's columns and where each position declares them.
+    """Return one optimization part's columns and where each position declares them.
 
     Parameters
     ----------
     problem : Any
         Problem passed to every declaration.
-    tree : ComponentTree
-        Tree whose components declare the columns, iterated in canonical order.
+    part : _OptimizationPart
+        Optimization part whose components declare the columns, iterated in
+        canonical order at their absolute positions.
     call : callable, optional
         Wrapper of every declaration call and every element of its iteration,
         called as ``call(position, fn)``.  It also makes the declaration's
@@ -3696,8 +3702,8 @@ def _columns(
     by_name = {attribute.name: attribute for attribute in attributes}
     declared: dict[Position, frozenset[str]] = {}
     first: dict[str, Position] = {}
-    for position in sorted(tree):
-        component = tree[position]
+    for position in part.positions:
+        component: Any = part.tree[position]
         for role in roles_of(type(component)):
             if role.method("get_required_attrs") is None:
                 continue

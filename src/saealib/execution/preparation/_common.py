@@ -7,17 +7,12 @@ from inspect import getattr_static
 
 from saealib.component.base import Component
 from saealib.component.position import Attribute, Position
-from saealib.component.roles import roles_of
-from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 from saealib.wrappers import _PostCrossover, _PostFitSurrogate, _PostMutation
 
 _MISSING = object()
 _WRAPPER_TYPES = (_PostCrossover, _PostMutation, _PostFitSurrogate)
-
-
-def _carries_role(component: Component, name: str) -> bool:
-    return any(role.name == name for role in roles_of(type(component)))
 
 
 def _read_declaration(
@@ -100,32 +95,35 @@ def _declaration(
 
 
 def _declaration_positions(
-    tree: ComponentTree,
+    part: _OptimizationPart,
 ) -> Iterator[tuple[Position, Component]]:
-    for position in tree:
-        parent = tree.parent_of(position)
-        if parent is not None and isinstance(tree[parent], _WRAPPER_TYPES):
-            last = position.parts[-1]
-            if isinstance(last, Attribute) and last.name == "inner":
-                continue
-        yield position, tree[position]
+    for position in part.positions:
+        if position != part.root:
+            parent = part.tree.parent_of(position)
+            if parent is not None and isinstance(part.tree[parent], _WRAPPER_TYPES):
+                last = position.parts[-1]
+                if isinstance(last, Attribute) and last.name == "inner":
+                    continue
+        yield position, part.tree[position]
 
 
-def _strategy_component(tree: ComponentTree) -> tuple[Position, Component] | None:
-    position = Position.parse("strategy")
-    strategy = tree.get(position)
+def _strategy_component(
+    part: _OptimizationPart,
+) -> tuple[Position, Component] | None:
+    position = part.root.child_attribute("strategy")
+    strategy = part.tree.get(position)
     if strategy is None or not _carries_role(strategy, "strategy"):
         return None
     return position, strategy
 
 
 def _strategy_subtree(
-    tree: ComponentTree, strategy_position: Position
+    part: _OptimizationPart, strategy_position: Position
 ) -> tuple[Position, ...]:
     parts = strategy_position.parts
     return tuple(
         position
-        for position in tree
+        for position in part.positions
         if position != strategy_position and position.parts[: len(parts)] == parts
     )
 

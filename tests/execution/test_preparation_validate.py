@@ -30,8 +30,8 @@ def test_validate_entry_returns_only_error_diagnostic_strings(monkeypatch) -> No
         path=ContractPath(components=("strategy",)),
     )
 
-    def check(tree, problem, evaluator):
-        del tree, problem, evaluator
+    def check(part):
+        del part
         return [info, warning, error]
 
     monkeypatch.setattr(_checks, "_CHECKS", (*_checks._CHECKS, check))

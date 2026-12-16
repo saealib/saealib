@@ -1,8 +1,16 @@
 """Registered preparation checks.
 
-Each check is a callable ``(tree, problem, evaluator) -> Iterable[Diagnostic]``.
-Adding a check means adding its module and one entry in `_CHECKS`; the
-preparation entry reads this tuple on every call.
+Checks are grouped by the region they inspect and the inputs they read:
+
+- ``_CHECKS`` run once for every optimization part;
+- ``_PROBLEM_CHECKS`` run for one optimization part with the problem it solves.
+
+Every check of ``_CHECKS`` is a callable ``(part) -> Iterable[Diagnostic]``,
+and every check of ``_PROBLEM_CHECKS`` is a callable
+``(part, problem) -> Iterable[Diagnostic]``.  The evaluator lifecycle check
+takes ``(evaluator)`` and the preparation entry calls it directly.  A check is
+registered by adding its module and one entry in the tuple of its group; the
+preparation entry reads the tuples on every call.
 """
 
 from __future__ import annotations
@@ -10,9 +18,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from saealib.component.tree import ComponentTree
 from saealib.diagnostics import Diagnostic
-from saealib.execution.preparation.components import _component_checks
+from saealib.execution._optimization_parts import _OptimizationPart
+from saealib.execution.preparation.components import (
+    _component_checks,
+    _problem_component_checks,
+)
 from saealib.execution.preparation.delivery import _delivery_checks
 from saealib.execution.preparation.feature_encoder import (
     _collect_component_diagnostics,
@@ -27,15 +38,20 @@ from saealib.execution.preparation.uncertainty import (
     _check_acquisition_uncertainty,
 )
 
-_Check = Callable[[ComponentTree, Any, Any], Iterable[Diagnostic]]
+_Check = Callable[[_OptimizationPart], Iterable[Diagnostic]]
+_ProblemCheck = Callable[[_OptimizationPart, Any], Iterable[Diagnostic]]
 
 _CHECKS: tuple[_Check, ...] = (
-    _collect_component_diagnostics,
     _component_checks,
     _check_acquisition_uncertainty,
     _check_default_component_provenance,
     _requirement_checks,
-    _check_representation,
     _delivery_checks,
+)
+
+_PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
+    _collect_component_diagnostics,
+    _problem_component_checks,
+    _check_representation,
     _replacement_checks,
 )

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from saealib.component.base import Component
-from saealib.component.tree import ComponentTree, _instance_dictionary
+from saealib.component.tree import _instance_dictionary
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.execution._optimization_parts import _OptimizationPart
 
 _PROVENANCE_ATTRIBUTE = "_default_component_provenance"
 
@@ -23,15 +22,14 @@ def _provenance(component: Component) -> tuple[tuple[str, str, str, int], ...]:
 
 
 def _check_default_component_provenance(
-    tree: ComponentTree, problem: Any, evaluator: Any
+    part: _OptimizationPart,
 ) -> tuple[Diagnostic, ...]:
     """Return INFO diagnostics for components selected by framework defaults."""
-    del problem, evaluator
     diagnostics: list[Diagnostic] = []
-    for position in tree:
-        for attribute, source, reason, recorded_id in _provenance(tree[position]):
+    for position in part.positions:
+        for attribute, source, reason, recorded_id in _provenance(part.tree[position]):
             selected_position = position.child_attribute(attribute)
-            selected = tree.get(selected_position)
+            selected = part.tree.get(selected_position)
             if selected is None or id(selected) != recorded_id:
                 continue
             diagnostics.append(

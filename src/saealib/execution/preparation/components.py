@@ -7,11 +7,13 @@ from typing import Any, cast
 
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.component.tree import ComponentTree
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
+from saealib.execution._optimization_parts import (
+    _carries_role,
+    _OptimizationPart,
+)
 from saealib.execution.preparation._common import (
     _MISSING,
-    _carries_role,
     _declaration,
     _read_declaration,
 )
@@ -59,10 +61,12 @@ def _missing_component(name: str, position: Position) -> Diagnostic:
     )
 
 
-def _required_component_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
+def _required_component_diagnostics(
+    part: _OptimizationPart,
+) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
-    strategy_position = Position.parse("strategy")
-    strategy = tree.get(strategy_position)
+    strategy_position = part.root.child_attribute("strategy")
+    strategy = part.tree.get(strategy_position)
     if strategy is None:
         return (_missing_component("strategy", strategy_position),)
     required_children, warning = _declaration(
@@ -75,7 +79,7 @@ def _required_component_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ..
         diagnostics.append(warning)
     for name in required_children:
         position = strategy_position.child_attribute(name)
-        if tree.get(position) is None:
+        if part.tree.get(position) is None:
             diagnostics.append(_missing_component(name, position))
     return tuple(diagnostics)
 
@@ -96,19 +100,19 @@ def _protocol_diagnostic(
     )
 
 
-def _protocol_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
+def _protocol_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
     for name in _ROOT_SLOTS:
-        position = Position.parse(name)
-        component = tree.get(position)
+        position = part.root.child_attribute(name)
+        component = part.tree.get(position)
         if component is not None and not _carries_role(component, _SLOT_ROLES[name]):
             diagnostics.append(_protocol_diagnostic(component, name, position))
-    strategy_position = Position.parse("strategy")
-    strategy = tree.get(strategy_position)
+    strategy_position = part.root.child_attribute("strategy")
+    strategy = part.tree.get(strategy_position)
     if strategy is not None:
         for name in _STRATEGY_SLOTS:
             position = strategy_position.child_attribute(name)
-            component = tree.get(position)
+            component = part.tree.get(position)
             if component is not None and not _carries_role(
                 component, _SLOT_ROLES[name]
             ):
@@ -196,10 +200,10 @@ def _length_diagnostic(
 
 
 def _comparator_diagnostics(
-    tree: ComponentTree, problem: object
+    part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
-    position = Position.parse("comparator")
-    wrapper = tree.get(position)
+    position = part.root.child_attribute("comparator")
+    wrapper = part.tree.get(position)
     if wrapper is None or not _carries_role(wrapper, "comparator"):
         return ()
     comparator, error = _read_declaration(wrapper, "comparator")
@@ -236,14 +240,16 @@ def _comparator_diagnostics(
 
 
 def _acquisition_diagnostics(
-    tree: ComponentTree, problem: object
+    part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
     n_obj, _ = _read_declaration(problem, "n_obj")
     return tuple(
         diagnostic
-        for position in tree
-        if _carries_role(tree[position], "acquisition")
-        for diagnostic in _direction_length_diagnostics(tree[position], position, n_obj)
+        for position in part.positions
+        if _carries_role(part.tree[position], "acquisition")
+        for diagnostic in _direction_length_diagnostics(
+            part.tree[position], position, n_obj
+        )
     )
 
 
@@ -336,15 +342,20 @@ def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
     )
 
 
-def _component_checks(
-    tree: ComponentTree, problem: Any, evaluator: Any
-) -> tuple[Diagnostic, ...]:
-    """Return the component, shape, evaluator and handler preparation checks."""
+def _component_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
+    """Return the slot checks of one optimization part."""
     return (
-        *_required_component_diagnostics(tree),
-        *_protocol_diagnostics(tree),
-        *_comparator_diagnostics(tree, problem),
-        *_acquisition_diagnostics(tree, problem),
-        *_evaluator_diagnostics(evaluator),
+        *_required_component_diagnostics(part),
+        *_protocol_diagnostics(part),
+    )
+
+
+def _problem_component_checks(
+    part: _OptimizationPart, problem: object
+) -> tuple[Diagnostic, ...]:
+    """Return the problem-dependent component checks of one optimization part."""
+    return (
+        *_comparator_diagnostics(part, problem),
+        *_acquisition_diagnostics(part, problem),
         *_constraint_handler_diagnostics(problem),
     )

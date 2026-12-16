@@ -1,0 +1,285 @@
+"""Preparation checks and columns of trees that hold more than one optimization."""
+
+from __future__ import annotations
+
+from contextlib import closing
+from typing import Any
+
+import numpy as np
+import pytest
+from test_commit_declarations import Score
+from test_driver import IntegerScoreColumns
+from test_individual_based_runtime import _ga, _manager, _problem
+from test_preparation_component_checks import _diagnostics_for
+from test_preparation_delivery import _RequiringRuntimeCapability
+from test_preparation_diagnostics import _root
+from test_preparation_requirements import _RequiringStrategy
+
+from saealib import SwapMutation
+from saealib.acquisition import MeanPrediction
+from saealib.component.position import Position
+from saealib.component.tree import build_tree
+from saealib.diagnostics import Severity
+from saealib.execution._optimization_parts import _optimization_parts
+from saealib.execution.driver import _columns, _Runtime
+from saealib.execution.driving import OptimizationStrategy, Optimizer
+from saealib.execution.evaluator import SerialEvaluator
+from saealib.execution.preparation import validate_preparation
+from saealib.policies.evaluation import RepeatedEvaluation
+from saealib.policies.feedback import PredictedFeedback
+
+
+class _ValidStrategy(OptimizationStrategy):
+    requires_surrogate = False
+
+
+class _InnerStrategy(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(
+        self,
+        inner: Optimizer | None = None,
+        *,
+        extra: Any = None,
+        algorithm: Any = None,
+        completion: str = "complete_batch",
+    ) -> None:
+        self.inner = inner
+        self.extra = extra
+        self.algorithm = algorithm
+        self.completion = completion
+
+
+class _BrokenStrategy(OptimizationStrategy):
+    requires_surrogate = False
+    _required_children = ("algorithm",)
+
+
+def _nested(inner_strategy: Any, **outer: Any) -> Optimizer:
+    inner = Optimizer(inner_strategy, None, None)
+    return _root(_InnerStrategy(inner=inner, **outer))
+
+
+def test_outer_requirement_ignores_inner_surrogate_manager() -> None:
+    problem = _problem()
+    inner_strategy = _ValidStrategy()
+    inner_strategy.requires_surrogate = True
+    inner_strategy.acquisition = MeanPrediction()
+    inner_strategy.surrogate_manager = _manager()
+    inner = Optimizer(inner_strategy, None, None)
+    outer_strategy = _RequiringStrategy()
+    outer_strategy.acquisition = MeanPrediction()
+    outer_strategy.inner = inner
+    root = _root(outer_strategy)
+
+    missing = _diagnostics_for(root, problem, "missing_surrogate_manager")
+
+    assert len(missing) == 1
+    assert missing[0].severity is Severity.ERROR
+    assert missing[0].path == Position.parse("strategy.surrogate_manager")
+
+
+def test_required_child_that_is_an_inner_optimization_is_not_missing() -> None:
+    problem = _problem()
+    inner = Optimizer(_ValidStrategy(), None, None)
+    strategy = _InnerStrategy(inner=inner)
+    strategy._required_children = ("inner",)
+    root = _root(strategy)
+
+    assert _diagnostics_for(root, problem, "missing_required_component") == []
+
+
+def test_inner_optimization_in_algorithm_slot_is_a_protocol_mismatch() -> None:
+    problem = _problem()
+    inner = Optimizer(_ValidStrategy(), None, None)
+    strategy = _BrokenStrategy()
+    strategy.algorithm = inner
+    root = _root(strategy)
+
+    mismatches = _diagnostics_for(root, problem, "component_protocol_mismatch")
+
+    assert [(item.severity, item.path) for item in mismatches] == [
+        (Severity.ERROR, Position.parse("strategy.algorithm"))
+    ]
+    assert _diagnostics_for(root, problem, "missing_required_component") == []
+
+
+@pytest.mark.parametrize(
+    ("inner_strategy", "path"),
+    (
+        (None, "strategy.inner.strategy"),
+        (_BrokenStrategy(), "strategy.inner.strategy.algorithm"),
+    ),
+    ids=("missing-strategy", "missing-required-child"),
+)
+def test_placed_inner_optimization_is_checked_at_its_absolute_position(
+    inner_strategy: Any, path: str
+) -> None:
+    problem = _problem()
+    root = _nested(inner_strategy)
+
+    missing = _diagnostics_for(root, problem, "missing_required_component")
+
+    assert [item.path for item in missing] == [Position.parse(path)]
+    assert validate_preparation(root, problem) == [str(missing[0])]
+
+
+def test_inner_requirement_fault_uses_the_root_code_at_its_absolute_position() -> None:
+    problem = _problem()
+    broken = _RequiringStrategy()
+    broken.acquisition = MeanPrediction()
+    root_only = _root(broken)
+    inner = Optimizer(_RequiringStrategy(), None, None)
+    inner.strategy.acquisition = MeanPrediction()
+    nested = _root(_InnerStrategy(inner=inner))
+
+    root_missing = _diagnostics_for(root_only, problem, "missing_surrogate_manager")
+    inner_missing = _diagnostics_for(nested, problem, "missing_surrogate_manager")
+
+    assert len(root_missing) == 1
+    assert len(inner_missing) == 1
+    assert root_missing[0].path == Position.parse("strategy.surrogate_manager")
+    assert inner_missing[0].path == Position.parse(
+        "strategy.inner.strategy.surrogate_manager"
+    )
+    assert (
+        inner_missing[0].severity,
+        inner_missing[0].code,
+        inner_missing[0].resolutions,
+    ) == (
+        root_missing[0].severity,
+        root_missing[0].code,
+        root_missing[0].resolutions,
+    )
+
+
+def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() -> None:
+    problem = _problem()
+    inner_strategy = _ValidStrategy()
+    inner_strategy.feedback_builder = PredictedFeedback()
+    carrier = PredictedFeedback()
+    carrier.inner = Optimizer(inner_strategy, None, None)
+    root = _root(_InnerStrategy(extra=carrier))
+
+    unresolved = _diagnostics_for(root, problem, "unresolved_input")
+
+    assert {item.path for item in unresolved} == {
+        Position.parse("strategy.extra"),
+        Position.parse("strategy.extra.inner.strategy.feedback_builder"),
+    }
+
+
+def test_outer_delivery_ignores_inner_evaluation_planner() -> None:
+    problem = _problem()
+    inner_strategy = _InnerStrategy(
+        algorithm=_ga(problem),
+    )
+    inner_strategy.evaluation_planner = RepeatedEvaluation(2)._for_driver()
+    root = _nested(
+        inner_strategy,
+        algorithm=_RequiringRuntimeCapability(),
+        completion="partial_allowed",
+    )
+
+    diagnostics = _diagnostics_for(root, problem, "missing_runtime_capability")
+
+    assert diagnostics == []
+    assert validate_preparation(root, problem) == []
+
+
+def test_inner_delivery_fault_uses_its_own_mode_at_its_absolute_position() -> None:
+    problem = _problem()
+    broken = _InnerStrategy(
+        algorithm=_RequiringRuntimeCapability(), completion="complete_batch"
+    )
+    root_only = _root(broken)
+    inner_strategy = _InnerStrategy(
+        algorithm=_RequiringRuntimeCapability(), completion="complete_batch"
+    )
+    nested = _root(
+        _InnerStrategy(
+            inner=Optimizer(inner_strategy, None, None),
+            completion="partial_allowed",
+        )
+    )
+
+    root_missing = _diagnostics_for(root_only, problem, "missing_runtime_capability")
+    inner_missing = _diagnostics_for(nested, problem, "missing_runtime_capability")
+
+    assert len(root_missing) == 1
+    assert len(inner_missing) == 1
+    assert root_missing[0].path == Position.parse("strategy.algorithm")
+    assert inner_missing[0].path == Position.parse("strategy.inner.strategy.algorithm")
+    assert inner_missing[0].severity is Severity.ERROR
+    assert inner_missing[0].code == root_missing[0].code
+    assert inner_missing[0].resolutions == root_missing[0].resolutions
+
+
+def test_inner_problem_dependent_check_waits_for_the_inner_problem() -> None:
+    problem = _problem()
+    control = _root(_InnerStrategy(extra=SwapMutation()))
+    nested = _nested(_InnerStrategy(extra=SwapMutation()))
+
+    control_diagnostics = _diagnostics_for(
+        control, problem, "incompatible_representation"
+    )
+    nested_diagnostics = _diagnostics_for(
+        nested, problem, "incompatible_representation"
+    )
+
+    assert [item.path for item in control_diagnostics] == [
+        Position.parse("strategy.extra")
+    ]
+    assert nested_diagnostics == []
+
+
+def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
+    problem = _problem()
+    inner = Optimizer(_ValidStrategy(), None, None)
+    inner.nested = Score("nested_only")
+    inner.conflict = IntegerScoreColumns()
+    outer_strategy = _InnerStrategy(inner=inner, extra=Score("outer_only"))
+    outer_strategy.conflict = Score("score")
+    root = _root(outer_strategy)
+
+    with closing(_Runtime(root, problem, SerialEvaluator(), seed=7)) as runtime:
+        schema = runtime.published.population.schema
+        assert "outer_only" in schema
+        assert "nested_only" not in schema
+        assert np.dtype(schema["score"].dtype) == np.dtype(np.float64)
+
+
+def test_inner_part_columns_are_computed_by_the_same_function() -> None:
+    problem = _problem()
+    inner = Optimizer(_ValidStrategy(), None, None)
+    inner.nested = Score("nested_only")
+    inner.conflict = IntegerScoreColumns()
+    outer_strategy = _InnerStrategy(inner=inner, extra=Score("outer_only"))
+    outer_strategy.conflict = Score("score")
+    root = _root(outer_strategy)
+    tree = build_tree(root)
+    parts = _optimization_parts(tree)
+    inner_position = tree.position_of(inner)
+
+    assert set(parts) == {Position.root(), inner_position}
+    outer_attributes, outer_declared, outer_first = _columns(
+        problem, parts[Position.root()]
+    )
+    inner_attributes, inner_declared, inner_first = _columns(
+        problem, parts[inner_position]
+    )
+
+    assert "nested_only" not in {item.name for item in outer_attributes}
+    assert "outer_only" in {item.name for item in outer_attributes}
+    assert outer_first["outer_only"] == Position.parse("strategy.extra")
+    assert "outer_only" not in {item.name for item in inner_attributes}
+    assert "nested_only" in {item.name for item in inner_attributes}
+    assert inner_first["nested_only"] == Position.parse("strategy.inner.nested")
+    assert set(outer_declared) == {
+        Position.parse("strategy.extra"),
+        Position.parse("strategy.conflict"),
+    }
+    assert set(inner_declared) == {
+        Position.parse("strategy.inner.nested"),
+        Position.parse("strategy.inner.conflict"),
+    }

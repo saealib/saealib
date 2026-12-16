@@ -8,13 +8,15 @@ from typing import Any
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.component.tree import ComponentTree
 from saealib.core.contracts import ASSUMPTION_KEYS, RUNTIME_CAPABILITIES
 from saealib.core.contracts.vocabulary import Vocabulary
 from saealib.diagnostics import Diagnostic, Severity, near_miss_suggestions
+from saealib.execution._optimization_parts import (
+    _carries_role,
+    _OptimizationPart,
+)
 from saealib.execution.preparation._common import (
     _cannot_verify_requirement,
-    _carries_role,
     _declaration,
     _declaration_positions,
     _declared_flag,
@@ -35,19 +37,21 @@ def _suggestion_note(name: str, vocabulary: Vocabulary[Any]) -> str:
 
 
 def _subtree_roles(
-    tree: ComponentTree, positions: Iterable[Position]
+    part: _OptimizationPart, positions: Iterable[Position]
 ) -> frozenset[str]:
     return frozenset(
-        role.name for position in positions for role in roles_of(type(tree[position]))
+        role.name
+        for position in positions
+        for role in roles_of(type(part.tree[position]))
     )
 
 
-def _has_role_ancestor(tree: ComponentTree, position: Position, role: str) -> bool:
-    parent = tree.parent_of(position)
-    while parent is not None:
-        if _carries_role(tree[parent], role):
+def _has_role_ancestor(part: _OptimizationPart, position: Position, role: str) -> bool:
+    parent = part.tree.parent_of(position)
+    while parent is not None and len(parent.parts) >= len(part.root.parts):
+        if _carries_role(part.tree[parent], role):
             return True
-        parent = tree.parent_of(parent)
+        parent = part.tree.parent_of(parent)
     return False
 
 
@@ -95,7 +99,7 @@ def _unresolved_input_diagnostic(
 
 
 def _strategy_diagnostics(
-    tree: ComponentTree,
+    part: _OptimizationPart,
     found: tuple[Position, Component],
     subtree: Iterable[Position],
     roles: frozenset[str],
@@ -107,8 +111,8 @@ def _strategy_diagnostics(
         "_required_children",
         "required child declaration",
     )
-    surrogate_slot = tree.get(position.child_attribute("surrogate_manager"))
-    acquisition_slot = tree.get(position.child_attribute("acquisition"))
+    surrogate_slot = part.tree.get(position.child_attribute("surrogate_manager"))
+    acquisition_slot = part.tree.get(position.child_attribute("acquisition"))
     diagnostics: list[Diagnostic] = []
     flag, unreadable = _declared_flag(strategy, "requires_surrogate")
     missing_surrogate = False
@@ -151,7 +155,7 @@ def _strategy_diagnostics(
         and surrogate_slot is None
     )
     for position in subtree:
-        component = tree[position]
+        component = part.tree[position]
         if _carries_role(component, "evaluation_planner"):
             flag, unreadable = _declared_flag(component, "_requires_acquisition_scores")
             if flag is None:
@@ -177,7 +181,7 @@ def _strategy_diagnostics(
                     )
                 )
         if _carries_role(component, "feedback") and not _has_role_ancestor(
-            tree, position, "feedback"
+            part, position, "feedback"
         ):
             flag, unreadable = _declared_flag(component, "_requires_predictions")
             if flag is None:
@@ -205,9 +209,9 @@ def _strategy_diagnostics(
     return tuple(diagnostics)
 
 
-def _vocabulary_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
+def _vocabulary_diagnostics(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     diagnostics: list[Diagnostic] = []
-    for position, component in _declaration_positions(tree):
+    for position, component in _declaration_positions(part):
         for attribute in (
             "_required_runtime_capabilities",
             "_offered_runtime_capabilities",
@@ -268,15 +272,12 @@ def _vocabulary_diagnostics(tree: ComponentTree) -> tuple[Diagnostic, ...]:
     return tuple(diagnostics)
 
 
-def _requirement_checks(
-    tree: ComponentTree, problem: Any, evaluator: Any
-) -> tuple[Diagnostic, ...]:
-    del problem, evaluator
-    found = _strategy_component(tree)
+def _requirement_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
+    found = _strategy_component(part)
     diagnostics: list[Diagnostic] = []
     if found is not None:
-        subtree = _strategy_subtree(tree, found[0])
-        roles = _subtree_roles(tree, subtree)
-        diagnostics.extend(_strategy_diagnostics(tree, found, subtree, roles))
-    diagnostics.extend(_vocabulary_diagnostics(tree))
+        subtree = _strategy_subtree(part, found[0])
+        roles = _subtree_roles(part, subtree)
+        diagnostics.extend(_strategy_diagnostics(part, found, subtree, roles))
+    diagnostics.extend(_vocabulary_diagnostics(part))
     return tuple(diagnostics)

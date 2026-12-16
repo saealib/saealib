@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.component.tree import ComponentTree
 from saealib.core.contracts import (
     COMPLETE_BATCH,
     COMPLETION_MODES,
     RUNTIME_CAPABILITIES,
 )
 from saealib.diagnostics import Diagnostic, Severity
+from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 from saealib.execution.preparation._common import (
     _MISSING,
-    _carries_role,
     _declaration,
     _declaration_positions,
     _declared_flag,
@@ -30,11 +27,11 @@ _COMPLETE_BATCH_DECLARATION = "_requires_complete_batch"
 
 
 def _top_level_planner(
-    tree: ComponentTree, strategy_position: Position
+    part: _OptimizationPart, strategy_position: Position
 ) -> Component | None:
     """Return the strategy's top-level evaluation planner component."""
-    for position in _strategy_subtree(tree, strategy_position):
-        component = tree[position]
+    for position in _strategy_subtree(part, strategy_position):
+        component = part.tree[position]
         if _carries_role(component, "evaluation_planner"):
             return component
     return None
@@ -60,12 +57,12 @@ def _planner_allows_partial(planner: Component | None) -> bool | None:
 
 
 def _delivery_facts(
-    tree: ComponentTree,
+    part: _OptimizationPart,
 ) -> tuple[Position, frozenset[str] | None]:
-    """Return the strategy position and the runtime capabilities the run offers."""
-    found = _strategy_component(tree)
+    """Return the strategy position and the runtime capabilities the part offers."""
+    found = _strategy_component(part)
     if found is None:
-        return Position.root(), None
+        return part.root, None
     strategy_position, strategy = found
     completion, error = _read_declaration(strategy, "completion")
     if error is not None:
@@ -77,7 +74,7 @@ def _delivery_facts(
     if completion == COMPLETE_BATCH:
         return strategy_position, frozenset()
     allows_partial = _planner_allows_partial(
-        _top_level_planner(tree, strategy_position)
+        _top_level_planner(part, strategy_position)
     )
     if allows_partial is None:
         return strategy_position, None
@@ -120,11 +117,11 @@ def _missing_capability_diagnostic(
 
 
 def _capability_diagnostics(
-    tree: ComponentTree, offered: frozenset[str] | None
+    part: _OptimizationPart, offered: frozenset[str] | None
 ) -> tuple[Diagnostic, ...]:
     """Return diagnostics for required capabilities absent from the delivery."""
     diagnostics: list[Diagnostic] = []
-    for position, component in _declaration_positions(tree):
+    for position, component in _declaration_positions(part):
         capabilities, warning = _declaration(
             component,
             position,
@@ -186,14 +183,14 @@ def _lifecycle_diagnostic(
 
 
 def _lifecycle_diagnostics(
-    tree: ComponentTree,
+    part: _OptimizationPart,
     offered: frozenset[str] | None,
     strategy_position: Position,
 ) -> tuple[Diagnostic, ...]:
     """Return diagnostics for feedback consumers against the delivery mode."""
     partial = offered is not None and "partial_feedback" in offered
     diagnostics: list[Diagnostic] = []
-    for position, component in _declaration_positions(tree):
+    for position, component in _declaration_positions(part):
         required, unreadable = _declared_flag(component, _COMPLETE_BATCH_DECLARATION)
         if unreadable is not None:
             diagnostics.append(
@@ -246,13 +243,10 @@ def _lifecycle_diagnostics(
     return tuple(diagnostics)
 
 
-def _delivery_checks(
-    tree: ComponentTree, problem: Any, evaluator: Any
-) -> tuple[Diagnostic, ...]:
+def _delivery_checks(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
     """Return runtime-capability and feedback-delivery diagnostics."""
-    del problem, evaluator
-    strategy_position, offered = _delivery_facts(tree)
+    strategy_position, offered = _delivery_facts(part)
     return (
-        *_capability_diagnostics(tree, offered),
-        *_lifecycle_diagnostics(tree, offered, strategy_position),
+        *_capability_diagnostics(part, offered),
+        *_lifecycle_diagnostics(part, offered, strategy_position),
     )

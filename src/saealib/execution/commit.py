@@ -87,6 +87,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
+from saealib.execution._optimization_parts import _optimization_parts
 from saealib.execution.driven_history import record_commit_point
 from saealib.execution.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
@@ -1083,8 +1084,9 @@ class _CommitPoint:
         from saealib.execution.driver import _columns
 
         runtime = self.runtime
+        part = _optimization_parts(self.applied_tree)[Position.root()]
         attributes, declared, first = _columns(
-            runtime.problem, self.applied_tree, call=self._user_call
+            runtime.problem, part, call=self._user_call
         )
         self.declared = declared
         self._migrate(attributes, declared, first)

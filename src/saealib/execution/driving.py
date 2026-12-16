@@ -43,7 +43,7 @@ from saealib.component.roles import (
 )
 from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.archive_rows import append_archive_rows
+from saealib.execution.archive_rows import _STANDARD_COLUMNS, append_archive_rows
 from saealib.execution.bindings import _default_comparator
 from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
@@ -566,14 +566,16 @@ class Optimizer(Component):
         """Return the step-0 proposal of the initializer's candidates.
 
         A candidate that already carries an objective value is recorded in the
-        archives through `_intake` here and stays outside the plan.
+        archives through `_intake` here and stays outside the plan.  Without an
+        initializer the rows of the population are the proposal, with nothing
+        to evaluate or record.
         """
-        candidates = (
-            population.empty_like()
-            if self.initializer is None
-            else self.initializer.initial_candidates(
-                population, archive, progress=progress, limit=limit
+        if self.initializer is None:
+            return Proposal(
+                candidates=population.extract(np.arange(len(population), dtype=np.intp))
             )
+        candidates = self.initializer.initial_candidates(
+            population, archive, progress=progress, limit=limit
         )
         if not len(candidates):
             return Proposal(candidates=candidates)
@@ -629,7 +631,8 @@ class Optimizer(Component):
 
         A delivery of step 0 belongs to this node: its final delivery ranks the
         working archive and adopts the head of that order, while a partial one
-        only accumulates.  Every later step hands the results to the strategy;
+        only accumulates.  Without an initializer the rows the population
+        already holds stay.  Every later step hands the results to the strategy;
         the Pareto archive belongs to this node and is not passed on.
         """
         if progress.step >= 1:
@@ -647,7 +650,10 @@ class Optimizer(Component):
             return
         if not results.final or not len(archive):
             return
+        if self.initializer is None and len(population):
+            return
         _refuse_unrankable(archive)
+        _copy_declared_columns(results.candidates, archive)
         order = self.comparator.rank_population(archive)
         _refuse_incomplete_order(order, len(archive))
         archive.reorder(order)
@@ -753,6 +759,19 @@ def _refuse_incomplete_order(order: Any, rows: int) -> None:
             f"{rows} archive rows as a one-dimensional integer array, and its "
             "value is not one"
         )
+
+
+def _copy_declared_columns(candidates: Population, archive: Any) -> None:
+    """Give archive rows the columns their candidates carry beyond the results."""
+    row_of = {int(value): row for row, value in enumerate(candidates.get_array("id"))}
+    ids = archive.get_array("id").tolist()
+    rows = [row for row, value in enumerate(ids) if value in row_of]
+    source = [row_of[ids[row]] for row in rows]
+    for name in archive.schema.keys() & candidates.schema.keys():
+        if name not in _STANDARD_COLUMNS:
+            values = archive.get_array(name).copy()
+            values[rows] = candidates.get_array(name)[source]
+            archive.update_array(name, values)
 
 
 def _intake(

@@ -853,6 +853,64 @@ def test_function_exception_propagates_and_retry_restores_counts_and_streams() -
     assert failed_state["count"] > clean_state["count"]
 
 
+@pytest.mark.parametrize("target", ["archive", "population"])
+@pytest.mark.parametrize("steps_before", [0, 1])
+def test_exception_of_a_received_row_propagates_and_the_step_is_retried(
+    target: str, steps_before: int
+) -> None:
+    failure = RuntimeError("the received row failed")
+    received = [0.5, 0.25]
+
+    def run(fail: bool) -> tuple[Any, ...]:
+        state = {"fail": fail}
+
+        def score(x: Any) -> np.ndarray:
+            if state["fail"] and np.array_equal(x, received):
+                state["fail"] = False
+                raise failure
+            return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+        given = _problem(2, func=score)
+        found: list[tuple[Any, ...]] = []
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step != 1:
+                return
+            copied = strategy.branch(
+                strategy.inner, key="r", problem=given, evaluator=SerialEvaluator()
+            )
+            for _ in range(steps_before):
+                copied.step_once()
+            copied.receive(received, target=target)
+            copied.step_once()
+            observation = copied.observation
+            found.append(
+                (
+                    observation.fe,
+                    observation.archive.get_array("x").tolist(),
+                    observation.population.get_array("x").tolist(),
+                )
+            )
+
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"inner": _template(1, 3)}, generations=1
+        )
+        try:
+            runtime.step()
+            if fail:
+                with pytest.raises(RuntimeError) as raised:
+                    runtime.step()
+                assert raised.value is failure
+            runtime.step()
+            return found[0]
+        finally:
+            runtime.close()
+
+    clean = run(False)
+    assert received in clean[1]
+    assert run(True) == clean
+
+
 def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
     failure = RuntimeError("branch failed")
 

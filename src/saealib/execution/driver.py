@@ -762,21 +762,21 @@ class _Runtime:
         a fatal run raises the fatal error and runs no rollback of its own: an
         open trial is rolled back by the next `step`, inside its guard.
 
-        A row request is detached, converted, and validated when it is made,
-        and it then waits in the run's row queue until a trial begins.  A
-        request without rows changes no collection, so it is validated and not
-        queued.  A fresh trial fixes the head of the queue it takes before it
-        calls anything: it takes the evaluated entries up to the first one that
-        still needs its values, and a retry of a step takes exactly what that
-        step's first trial took, so it allocates the same candidate IDs and its
-        plan matches the one the ledger can adopt.  Entries queued after a
-        trial began wait for a later trial, the trial's publication retires
-        exactly the range it took, and a run that finishes without beginning a
-        trial never applies them.  An unevaluated request is evaluated by the
-        commit point at the start of a trial, which charges its rows to the
-        budget and turns it into an evaluated entry with the IDs it allocated;
-        the rows that come back with true values join the trial, and the rows
-        that fail or never complete are dropped.
+        A row request is detached, converted, and validated when it is made, and it then
+        waits in the run's row queue until a trial begins.  The rows belong to the
+        collections, problem, and budget of the root optimization.  A request without
+        rows changes no collection, so it is validated and not queued.  A fresh trial
+        fixes the head of the queue it takes before it calls anything: it takes the
+        evaluated entries up to the first one that still needs its values, and a retry
+        of a step takes exactly what that step's first trial took, so it allocates the
+        same candidate IDs and its plan matches the one the ledger can adopt.  Entries
+        queued after a trial began wait for a later trial, the trial's publication
+        retires exactly the range it took, and a run that finishes without beginning a
+        trial never applies them.  An unevaluated request is evaluated by the commit
+        point at the start of a trial, which charges its rows to the budget and turns it
+        into an evaluated entry with the IDs it allocated; the rows that come back with
+        true values join the trial, and the rows that fail or never complete are
+        dropped.
         """
         if not isinstance(
             command,
@@ -1075,6 +1075,11 @@ class _Runtime:
         error = _rollback_failure(trial_error)
         self._fatal = error
         raise error from restore_failure
+
+    @property
+    def ledger_step(self) -> int:
+        """Return the step every evaluation of any optimization is issued in."""
+        return self.optimization.step_index
 
     @property
     def open_attempt(self) -> _Attempt:
@@ -1506,7 +1511,6 @@ class _Optimization:
         if self._owns_run:
             assert self._run.attempt is None
             attempt = _Attempt(
-                step=step,
                 journal=_TrialJournal(),
                 streams=self._run.streams.snapshot(),
                 allocator=self._run.allocator.next_value,
@@ -1683,7 +1687,7 @@ class _Optimization:
         """Issue the trial's plan, adopting records a retry already started."""
         plan = entry.plan
         candidates = entry.candidates
-        ledger_step = self._run.open_attempt.step
+        ledger_step = self._run.ledger_step
         adopt = self._adoptable(plan, candidates, ledger_step)
         try:
             ticket = self._run.ledger.issue(
@@ -2382,7 +2386,7 @@ class _Optimization:
         if continuation is None:
             return
         plan = EvaluationPlan(requests=(continuation.request,))
-        ledger_step = self._run.open_attempt.step
+        ledger_step = self._run.ledger_step
         adopt = self._adoptable(plan, entry.candidates, ledger_step)
         high = self._run.ledger.issue(
             plan,
@@ -3167,7 +3171,7 @@ class _Optimization:
             if attempted
             else ledger.remaining_fe(self.problem)
         )
-        return OptimizationState(
+        observation = OptimizationState(
             step=step,
             gen=gen,
             fe=fe,
@@ -3184,6 +3188,9 @@ class _Optimization:
             data=self._run.data,
             position=self.position,
         )
+        if self.finish_reason is None:
+            return observation
+        return observation._with_finish_reason(self.finish_reason)
 
 
 class _PollFailureError(Exception):
@@ -3295,7 +3302,6 @@ class _Cursor:
 class _Attempt:
     """What one step of the run can take back and what it publishes."""
 
-    step: int
     journal: _TrialJournal
     streams: Any
     allocator: int
@@ -3910,13 +3916,15 @@ def _mode_facts(
     max_pending: int | None,
     failed_trial_results: str,
     call: Any = None,
+    *,
+    position: Position = Position.root(),
 ) -> tuple[Any, Any, BaseException | None]:
-    """Read and validate the root's ``completion`` and ``refill`` facts.
+    """Read and validate an optimization's ``completion`` and ``refill`` facts.
 
     Parameters
     ----------
     root : Any
-        Root component of the run.
+        Root component of the optimization.
     max_pending : int or None
         Pending limit the run was built with; without one, ``refill`` is off.
     failed_trial_results : str
@@ -3936,7 +3944,7 @@ def _mode_facts(
     """
 
     def read(fn: Any) -> Any:
-        return fn() if call is None else call(Position.root(), fn)
+        return fn() if call is None else call(position, fn)
 
     completion = read(lambda: getattr(root, "completion", "complete_batch"))
     failure = read(lambda: _mode_failure(completion, failed_trial_results))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
@@ -26,6 +27,42 @@ from saealib.variables import (
     IntegerVariable,
     Variable,
 )
+
+
+def _hard_max_fe_value(value: Any) -> int | None:
+    """Return a validated hard evaluation budget."""
+    if value is None:
+        return None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, np.integer))
+        or int(value) < 0
+    ):
+        raise ValidationError("hard_max_fe must be a non-negative integer or None")
+    return int(value)
+
+
+def _normalize_bounds(
+    dim: int, lb: npt.ArrayLike, ub: npt.ArrayLike
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return broadcast one-dimensional bound arrays of length *dim*."""
+    raw_lb = np.asarray(lb, dtype=float)
+    raw_ub = np.asarray(ub, dtype=float)
+    if raw_lb.ndim == 0:
+        raw_lb = np.full(dim, float(raw_lb), dtype=float)
+    elif raw_lb.ndim != 1 or raw_lb.size != dim:
+        raise ValidationError(
+            f"lb has shape={raw_lb.shape} and length={raw_lb.size}; "
+            f"expected a scalar or a 1-D array with length dim={dim}"
+        )
+    if raw_ub.ndim == 0:
+        raw_ub = np.full(dim, float(raw_ub), dtype=float)
+    elif raw_ub.ndim != 1 or raw_ub.size != dim:
+        raise ValidationError(
+            f"ub has shape={raw_ub.shape} and length={raw_ub.size}; "
+            f"expected a scalar or a 1-D array with length dim={dim}"
+        )
+    return raw_lb, raw_ub
 
 
 class Problem:
@@ -75,6 +112,10 @@ class Problem:
     handler : ConstraintHandler
         Constraint-handling strategy used to aggregate violations and augment
         objectives.
+    source : Problem or None
+        Problem that is evaluated once for every row this problem evaluates.
+    hard_max_fe : int or None
+        Hard evaluation budget of this problem.
     """
 
     cv_aggregator: (
@@ -103,6 +144,8 @@ class Problem:
         variables: list[Variable] | None = None,
         space: SearchSpace | None = None,
         evaluation_adapter: EvaluationAdapter | None = None,
+        source: Problem | None = None,
+        hard_max_fe: int | None = None,
     ):
         """
         Initialize Problem instance.
@@ -165,6 +208,11 @@ class Problem:
             a :class:`VectorSpace` is constructed from ``variables`` or bounds.
         evaluation_adapter : EvaluationAdapter, optional
             Adapter that transforms genome batches into evaluation payloads.
+        source : Problem, optional
+            Problem that is evaluated once for every row this problem
+            evaluates.  Its evaluation count rises together with this one.
+        hard_max_fe : int, optional
+            Hard evaluation budget of this problem.
         """
         direction = np.asarray(direction, dtype=float)
         if not np.all(np.abs(direction) == 1):
@@ -192,22 +240,7 @@ class Problem:
                 raise ValidationError(
                     "lb and ub are required when variables is not provided"
                 )
-            raw_lb = np.asarray(lb, dtype=float)
-            raw_ub = np.asarray(ub, dtype=float)
-            if raw_lb.ndim == 0:
-                raw_lb = np.full(dim, float(raw_lb), dtype=float)
-            elif raw_lb.ndim != 1 or raw_lb.size != dim:
-                raise ValidationError(
-                    f"lb has shape={raw_lb.shape} and length={raw_lb.size}; "
-                    f"expected a scalar or a 1-D array with length dim={dim}"
-                )
-            if raw_ub.ndim == 0:
-                raw_ub = np.full(dim, float(raw_ub), dtype=float)
-            elif raw_ub.ndim != 1 or raw_ub.size != dim:
-                raise ValidationError(
-                    f"ub has shape={raw_ub.shape} and length={raw_ub.size}; "
-                    f"expected a scalar or a 1-D array with length dim={dim}"
-                )
+            raw_lb, raw_ub = _normalize_bounds(dim, lb, ub)
             self.variables = [
                 ContinuousVariable(float(raw_lb[i]), float(raw_ub[i]))
                 for i in range(dim)
@@ -285,11 +318,78 @@ class Problem:
             self.comparator = default_comparator(
                 n_obj, direction, eps_cv=eps_cv, eps_obj=eps_obj
             )
+        if source is not None and not isinstance(source, Problem):
+            raise ValidationError("source must be a Problem or None")
+        self._source: Problem | None = source
+        self._hard_max_fe: int | None = _hard_max_fe_value(hard_max_fe)
 
     @property
     def space(self) -> SearchSpace:
         """Return the SearchSpace owned by this problem."""
         return self._space
+
+    @property
+    def source(self) -> Problem | None:
+        """Return the problem evaluated together with this one, if any."""
+        return self._source
+
+    @property
+    def hard_max_fe(self) -> int | None:
+        """Return the hard evaluation budget of this problem, if any."""
+        return self._hard_max_fe
+
+    def derive(
+        self,
+        *,
+        lb: npt.ArrayLike | None = None,
+        ub: npt.ArrayLike | None = None,
+        hard_max_fe: int | None = None,
+    ) -> Problem:
+        """Return a problem sharing the evaluation function with its own count.
+
+        Parameters
+        ----------
+        lb : array_like, optional
+            Lower bounds of the derived problem.  Defaults to this problem's.
+        ub : array_like, optional
+            Upper bounds of the derived problem.  Defaults to this problem's.
+        hard_max_fe : int, optional
+            Hard evaluation budget of the derived problem.  The budget of this
+            problem is not copied.
+
+        Returns
+        -------
+        Problem
+            A problem with the same evaluation function whose ``source`` is
+            this problem.
+        """
+        budget = _hard_max_fe_value(hard_max_fe)
+        cloned = copy.copy(self)
+        if lb is not None or ub is not None:
+            method = getattr(self._space, "_with_bounds", None)
+            if method is None:
+                raise ValidationError(
+                    f"{type(self._space).__name__} cannot change its bounds"
+                )
+            raw_lb, raw_ub = _normalize_bounds(
+                self.dim,
+                self.lb if lb is None else lb,
+                self.ub if ub is None else ub,
+            )
+            if self.variables:
+                variables = [
+                    variable._with_bounds(float(raw_lb[i]), float(raw_ub[i]))
+                    for i, variable in enumerate(self.variables)
+                ]
+                space_lb = np.array([v.lb for v in variables], dtype=float)
+                space_ub = np.array([v.ub for v in variables], dtype=float)
+                cloned.variables = variables
+            else:
+                space_lb, space_ub = raw_lb, raw_ub
+            cloned._space = method(space_lb, space_ub)
+        cloned._source = self
+        cloned._hard_max_fe = budget
+        return cloned
 
     @property
     def dim(self) -> int:

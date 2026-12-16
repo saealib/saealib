@@ -434,6 +434,9 @@ def _runtime(
         DrivenRandom(8, 5) if initializer is None else initializer,
         max_gen(2) if termination is None else termination,
     )
+    hard_max_fe = options.pop("hard_max_fe", None)
+    if hard_max_fe is not None:
+        problem = problem.derive(hard_max_fe=hard_max_fe)
     run = _Runtime(
         root,
         problem,

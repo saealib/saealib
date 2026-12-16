@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 
 import numpy as np
@@ -45,6 +46,12 @@ class Variable(ABC):
             Repaired values, same shape as *x*.
         """
 
+    def _with_bounds(self, lb: float, ub: float) -> Variable:
+        """Return this variable with new bounds, or refuse when unsupported."""
+        raise ValidationError(
+            f"{type(self).__name__} cannot rebuild itself with new bounds"
+        )
+
 
 class ContinuousVariable(Variable):
     """Continuous real-valued variable on ``[lb, ub]``.
@@ -70,6 +77,14 @@ class ContinuousVariable(Variable):
     def ub(self) -> float:
         """Upper bound."""
         return self._ub
+
+    def _with_bounds(self, lb: float, ub: float) -> ContinuousVariable:
+        """Return a continuous variable with the new bounds."""
+        if type(self) is not ContinuousVariable:
+            raise ValidationError(
+                "a ContinuousVariable subclass must implement _with_bounds itself"
+            )
+        return ContinuousVariable(lb, ub)
 
     def repair(self, x: npt.ArrayLike) -> np.ndarray:
         """Clip *x* to ``[lb, ub]``.
@@ -113,6 +128,14 @@ class IntegerVariable(Variable):
     def ub(self) -> float:
         """Upper bound as float."""
         return float(self._ub)
+
+    def _with_bounds(self, lb: float, ub: float) -> IntegerVariable:
+        """Return an integer variable covering the integers inside the bounds."""
+        if type(self) is not IntegerVariable:
+            raise ValidationError(
+                "an IntegerVariable subclass must implement _with_bounds itself"
+            )
+        return IntegerVariable(math.ceil(lb), math.floor(ub))
 
     def repair(self, x: npt.ArrayLike) -> np.ndarray:
         """Round *x* to the nearest integer and clip to ``[lb, ub]``.
@@ -176,6 +199,12 @@ class CategoricalVariable(Variable):
     def categories(self) -> list:
         """Ordered list of category values (copy)."""
         return list(self._categories)
+
+    def _with_bounds(self, lb: float, ub: float) -> CategoricalVariable:
+        """Return this variable only when the bounds equal its own."""
+        if float(lb) != self.lb or float(ub) != self.ub:
+            raise ValidationError("cannot change the bounds of a categorical variable")
+        return self
 
     def repair(self, x: npt.ArrayLike) -> np.ndarray:
         """Round *x* and clip to a valid category index.

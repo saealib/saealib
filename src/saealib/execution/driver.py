@@ -266,8 +266,6 @@ class _Runtime:
         Largest number of rows submitted requests may reserve.
     max_reserved_cost : float or None, optional
         Largest estimated cost submitted requests may reserve.
-    hard_max_fe : int or None, optional
-        Largest charged row count of the run.
     timeout : float or None, optional
         Seconds after which a submitted request is cancelled or detached.
     retry_limit : int, optional
@@ -311,7 +309,6 @@ class _Runtime:
         max_pending: int | None = None,
         max_reserved_fe: int | None = None,
         max_reserved_cost: float | None = None,
-        hard_max_fe: int | None = None,
         timeout: float | None = None,
         retry_limit: int = 0,
         failed_trial_results: str = "reproducible",
@@ -376,10 +373,10 @@ class _Runtime:
             max_pending=max_pending,
             max_reserved_fe=max_reserved_fe,
             max_reserved_cost=max_reserved_cost,
-            hard_max_fe=hard_max_fe,
             timeout=timeout,
             retry_limit=retry_limit,
         )
+        self.ledger.register_problem(self.position, problem)
         self.step_index = 0
         self.gen = 0
         self.decision_count = 0
@@ -1166,11 +1163,7 @@ class _Runtime:
 
     def _limit(self) -> int | None:
         """Return the rows the step may add, or ``None`` without a budget."""
-        hard_max_fe = self.ledger.hard_max_fe
-        if hard_max_fe is None:
-            return None
-        held = sum(hold.rows for hold in self.ledger.holds if hold.limits)
-        return max(0, hard_max_fe - self.ledger.charged - int(held))
+        return self.ledger.remaining_fe(self.problem)
 
     def _begin(
         self,
@@ -1391,6 +1384,7 @@ class _Runtime:
                 candidates,
                 owner=self.position,
                 step=trial.step,
+                problem=self.problem,
                 adopt=adopt or None,
             )
         except BaseException as exc:
@@ -1410,7 +1404,11 @@ class _Runtime:
         """Return the earliest unpublished record of each request's identity."""
         records: list[_Request] = []
         for identity in self.ledger.identities(
-            plan, candidates, owner=self.position, step=step
+            plan,
+            candidates,
+            owner=self.position,
+            step=step,
+            problem=self.problem,
         ):
             for record in self.ledger.lookup(identity):
                 if id(record) in adopted:
@@ -2077,6 +2075,7 @@ class _Runtime:
             entry.candidates,
             owner=self.position,
             step=trial.step,
+            problem=self.problem,
             adopt=adopt or None,
             terminal_on_failure=True,
         )
@@ -2809,6 +2808,7 @@ class _Runtime:
             step=step,
             gen=gen,
             fe=fe,
+            remaining_fe=self.ledger.remaining_fe(self.problem),
             decision_count=decision_count,
             population=population,
             archive=archive,

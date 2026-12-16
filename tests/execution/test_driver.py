@@ -495,9 +495,13 @@ def _make(
     termination: Any = None,
     **options: Any,
 ) -> _Runtime:
+    problem = _problem()
+    hard_max_fe = options.pop("hard_max_fe", None)
+    if hard_max_fe is not None:
+        problem = problem.derive(hard_max_fe=hard_max_fe)
     return _Runtime(
         _optimizer(strategy, termination),
-        _problem(),
+        problem,
         ScriptedEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 11),
         **options,
@@ -2855,8 +2859,20 @@ def test_a_retry_adopts_the_earliest_matching_record() -> None:
         )
         ids = np.asarray(candidates.get_array("id")[:2], dtype=np.int64)
         plan = EvaluationPlan.of(ids)
-        first = runtime.ledger.issue(plan, candidates, owner=runtime.position, step=0)
-        second = runtime.ledger.issue(plan, candidates, owner=runtime.position, step=0)
+        first = runtime.ledger.issue(
+            plan,
+            candidates,
+            owner=runtime.position,
+            step=0,
+            problem=runtime.problem,
+        )
+        second = runtime.ledger.issue(
+            plan,
+            candidates,
+            owner=runtime.position,
+            step=0,
+            problem=runtime.problem,
+        )
         records = runtime._adoptable(plan, candidates, 0, set())
         assert len(records) == 1
         assert records[0] is first.requests[0]
@@ -4586,7 +4602,7 @@ def test_the_limit_subtracts_the_rows_a_budget_hold_keeps() -> None:
     node = Strategy(n=2)
     runtime = _make(node, seed=313, hard_max_fe=10)
     try:
-        runtime.ledger.hold_budget(2)
+        runtime.ledger.hold_budget(2, problem=runtime.problem)
         assert runtime.step() is StepStatus.ADVANCED
         assert node.calls[0][2] == 8
         assert runtime.step() is StepStatus.ADVANCED

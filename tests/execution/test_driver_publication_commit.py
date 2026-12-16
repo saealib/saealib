@@ -801,8 +801,10 @@ def test_a_publication_takes_the_arrivals_its_closing_produced() -> None:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert calls
         state = runtime.ledger.export_state()
-        assert state["version"] == 4
-        rebuilt = _EvaluationLedger.from_state(state, evaluator, runtime.problem)
+        assert state["version"] == 5
+        rebuilt = _EvaluationLedger.from_state(
+            state, evaluator, {("", 0): runtime.problem}
+        )
         assert rebuilt.charged == runtime.ledger.charged
     finally:
         runtime.close()

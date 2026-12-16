@@ -269,9 +269,13 @@ def _run(
 ) -> tuple[RecordingStrategy, _Runtime]:
     node = RecordingStrategy()
     root = Optimizer(node, initializer, comparator=comparator)
+    chosen = _minimize() if problem is None else problem
+    hard_max_fe = options.pop("hard_max_fe", None)
+    if hard_max_fe is not None:
+        chosen = chosen.derive(hard_max_fe=hard_max_fe)
     runtime = _Runtime(
         root,
-        _minimize() if problem is None else problem,
+        chosen,
         ScriptedEvaluator() if evaluator is None else evaluator,
         seed=options.pop("seed", 91),
         **options,

@@ -48,7 +48,11 @@ class OptimizationState:
         Generations the run counted, the sum of the ``generations`` of every
         published proposal from step 1 on.
     fe : int
-        Rows the ledger charged at publication, including the rows of step 0.
+        Rows charged to the optimization's problem at publication, including
+        the rows of step 0.
+    remaining_fe : int or None
+        Smallest remaining budget over the problem's source chain, or ``None``
+        when no problem of the chain has a budget.
     decision_count : int
         Evaluated plans the run published.
     population : Population
@@ -91,6 +95,7 @@ class OptimizationState:
         "_pareto_archive",
         "_population",
         "_problem",
+        "_remaining_fe",
         "_resumed",
         "_seed",
         "_step",
@@ -99,6 +104,7 @@ class OptimizationState:
     _step: int
     _gen: int
     _fe: int
+    _remaining_fe: int | None
     _decision_count: int
     _population: Any
     _archive: Any
@@ -118,6 +124,7 @@ class OptimizationState:
         step: int,
         gen: int,
         fe: int,
+        remaining_fe: int | None,
         decision_count: int,
         population: Any,
         archive: Any,
@@ -134,6 +141,10 @@ class OptimizationState:
             ("_step", int(step)),
             ("_gen", int(gen)),
             ("_fe", int(fe)),
+            (
+                "_remaining_fe",
+                None if remaining_fe is None else int(remaining_fe),
+            ),
             ("_decision_count", int(decision_count)),
             ("_population", _read_only_value(population)),
             ("_archive", _read_only_value(archive)),
@@ -183,8 +194,13 @@ class OptimizationState:
 
     @property
     def fe(self) -> int:
-        """Return the rows the ledger charged at publication."""
+        """Return the rows charged to the problem at publication."""
         return self._fe
+
+    @property
+    def remaining_fe(self) -> int | None:
+        """Return the smallest remaining budget over the problem's chain."""
+        return self._remaining_fe
 
     @property
     def decision_count(self) -> int:

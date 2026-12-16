@@ -285,7 +285,7 @@ def test_a_restored_arrival_keeps_the_cost_and_noise_of_its_rows() -> None:
 
     state = ledger.export_state()
     restored_ledger = _EvaluationLedger.from_state(
-        state, _SilentEvaluator(), _problem()
+        state, _SilentEvaluator(), {("", 0): _problem()}
     )
 
     restored = restored_ledger.rewind()
@@ -312,7 +312,7 @@ def test_a_state_without_a_measurement_channel_is_refused(channel: str) -> None:
     state["log"][0].pop(channel)
 
     with pytest.raises(CheckpointError, match=f"missing {channel}"):
-        _EvaluationLedger.from_state(state, _SilentEvaluator(), _problem())
+        _EvaluationLedger.from_state(state, _SilentEvaluator(), {("", 0): _problem()})
 
 
 def test_an_arrival_refuses_a_noise_block_of_the_wrong_width() -> None:

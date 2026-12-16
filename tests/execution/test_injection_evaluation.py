@@ -591,9 +591,9 @@ def test_an_asynchronous_run_splits_the_rows_by_its_capacity() -> None:
         calls: list[int] = []
         hold_budget = runtime.ledger.hold_budget
 
-        def recorded(rows: int) -> Any:
+        def recorded(rows: int, *args: Any, **kwargs: Any) -> Any:
             calls.append(int(rows))
-            return hold_budget(rows)
+            return hold_budget(rows, *args, **kwargs)
 
         runtime.ledger.hold_budget = recorded  # type: ignore[method-assign]
         runtime._commit_point()

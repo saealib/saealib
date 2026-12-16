@@ -172,7 +172,9 @@ def test_interrupted_driven_run_export_is_portable_and_restores_genomes() -> Non
         record = ledger_state["records"][0]
         np.testing.assert_array_equal(record["candidate_ids"], request.candidate_ids)
         assert record["payload"] == codec.encode(request.payload)
-        restored = _EvaluationLedger.from_state(ledger_state, evaluator, problem)
+        restored = _EvaluationLedger.from_state(
+            ledger_state, evaluator, {("", 0): problem}
+        )
         restored_record = restored.export_state()["records"][0]
         np.testing.assert_array_equal(
             restored_record["candidate_ids"], request.candidate_ids

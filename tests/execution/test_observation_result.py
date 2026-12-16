@@ -63,12 +63,14 @@ def _observation(
     pareto_archive: Any = None,
     gen: int = 3,
     fe: int = 7,
+    remaining_fe: int | None = None,
     decision_count: int = 1,
 ):
     return OptimizationState(
         step=1,
         gen=gen,
         fe=fe,
+        remaining_fe=remaining_fe,
         decision_count=decision_count,
         population=population,
         archive=population if archive is None else archive,

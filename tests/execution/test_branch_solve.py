@@ -321,25 +321,6 @@ def test_trust_region_branch_uses_narrower_bounds_each_step() -> None:
         runtime.close()
 
 
-@pytest.mark.parametrize("method", ["branch", "solve"])
-def test_missing_evaluator_names_the_argument_and_position(method: str) -> None:
-    inner = _template(1, 1)
-
-    def action(strategy: Caller, progress: Any) -> None:
-        if progress.step == 1:
-            getattr(strategy, method)(strategy.inner, key="k", problem=_inner_problem())
-
-    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
-    try:
-        runtime.step()
-        with pytest.raises(ConfigurationError, match="evaluator argument") as info:
-            runtime.step()
-        assert "evaluator" in str(info.value)
-        assert "strategy" in str(info.value)
-    finally:
-        runtime.close()
-
-
 def test_evaluator_overriding_submit_is_refused_before_evaluation() -> None:
     calls = {"n": 0}
 
@@ -1097,6 +1078,43 @@ def test_nested_branch_and_branch_inside_branch() -> None:
         assert outer_results[0].problem.n_obj == 1
         assert len(nested_results) == 1
         assert nested_results[0].archive.get_array("x").shape[1] == 2
+    finally:
+        runtime.close()
+
+
+def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
+    held: list[Any] = []
+
+    def nest(strategy: Caller, progress: Any) -> None:
+        run = strategy.branch(
+            strategy.inner,
+            key="nested",
+            problem=_inner_problem(),
+            evaluator=SerialEvaluator(),
+        )
+        run.step_once()
+        held.append(run)
+        raise RuntimeError("stop")
+
+    nesting = Caller(nest)
+    nesting.inner = _template(3, 1)
+    outer = Optimizer(nesting, RandomInitializer(1, 1), max_gen(2))
+
+    def action(strategy: Caller, progress: Any) -> None:
+        strategy.solve(
+            strategy.outer,
+            key="outer",
+            problem=_inner_problem(),
+            evaluator=SerialEvaluator(),
+        )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"outer": outer})
+    try:
+        with pytest.raises(RuntimeError, match="stop"):
+            _drive(runtime)
+        assert held
+        with pytest.raises(ConfigurationError, match="step that created"):
+            held[0].observation
     finally:
         runtime.close()
 
@@ -2043,7 +2061,6 @@ def test_every_branch_diagnostic_code_is_registered() -> None:
         "template_role",
         "template_advanced",
         "branch_template_copy_failed",
-        "branch_evaluator_missing",
         "branch_evaluator_not_immediate",
         "branch_key_reused",
     } <= codes

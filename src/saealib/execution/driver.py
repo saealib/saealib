@@ -133,6 +133,7 @@ from saealib.execution.commit import (
     _rollback_failure,
     _row_target,
     _run_commit_point,
+    _same_evaluated_problem,
     _value_key,
 )
 from saealib.execution.component_streams import _bind_tree
@@ -169,6 +170,8 @@ from saealib.execution.events import (
 )
 from saealib.execution.history import History
 from saealib.execution.ledger import (
+    _COUNT_GIVEN,
+    _COUNT_RUN,
     EvaluationPlan,
     PlannedEvaluation,
     _Arrival,
@@ -193,6 +196,7 @@ from saealib.policies.evaluation import (
     _aggregate_repeated_updates,
     _combine_plan_updates,
 )
+from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
 from saealib.population.population import (
@@ -257,6 +261,86 @@ def _pending_error(
     return ConfigurationError(message, code="component_write_needs_pending")
 
 
+def _require_caller_component(
+    component: Any, method: str
+) -> tuple[_Optimization, Position]:
+    """Return the caller's optimization and component position for one method."""
+    binding = _binding_of(component)
+    if binding is None:
+        raise ConfigurationError(
+            f"{type(component).__name__} is not bound to a run",
+            code="component_unbound",
+        )
+    position = Position.root() if binding.position is None else binding.position
+    owner = _require_parent_optimization(position, method)
+    try:
+        component_position = owner.tables.tree.position_of(component)
+    except KeyError:
+        raise ConfigurationError(
+            f"{position}: the component is not in the caller's tree",
+            code="component_unbound",
+        ) from None
+    if owner.tables.position_owners.get(component_position) != owner.position:
+        raise ConfigurationError(
+            f"{component_position}: the component is not owned by the caller",
+            code="runtime_reentered",
+        )
+    return owner, component_position
+
+
+def _take_from_component(component: Any, result: Any) -> None:
+    """Take the truly evaluated rows of one observation into the caller."""
+    owner, position = _require_caller_component(component, "take()")
+    run = owner._run
+    if not isinstance(result, OptimizationState):
+        raise ValidationError(
+            f"{position}: take() needs an OptimizationState, not "
+            f"{type(result).__name__}"
+        )
+    if result.data is not run.data:
+        raise ValidationError(f"{position}: the observation belongs to another run")
+    if not _same_evaluated_problem(result.problem, owner.problem):
+        raise ConfigurationError(
+            f"{position}: the observation solves a different problem",
+            code="take_problem",
+        )
+    archive = result.archive
+    count = len(archive)
+    if count:
+        absent = OBJECTIVE_SOURCE_COLUMN not in archive.schema
+        source = (
+            None
+            if absent
+            else np.asarray(archive.get_array(OBJECTIVE_SOURCE_COLUMN)[:count])
+        )
+        missing = any(
+            name in archive.schema
+            and np.isnan(np.asarray(archive.get_array(name)[:count])).any()
+            for name in ("f", "g", "cv")
+        )
+        if absent or not np.all(source == OBJECTIVE_SOURCE_CODES[TRUE]) or missing:
+            raise ConfigurationError(
+                f"{position}: a taken row has no true evaluation or a missing value",
+                code="take_unevaluated",
+            )
+    trial = owner._trial
+    if trial is None:
+        raise ConfigurationError(
+            f"{position}: take() must be called inside a step",
+            code="runtime_reentered",
+        )
+    existing = set(
+        np.asarray(
+            trial.archive.get_array("id")[: len(trial.archive)], dtype=np.int64
+        ).tolist()
+    )
+    ids = np.asarray(archive.get_array("id")[:count], dtype=np.int64).tolist()
+    selected = [row for row, identifier in enumerate(ids) if identifier not in existing]
+    if selected:
+        rows = archive.extract(np.asarray(selected, dtype=np.intp))
+        _intake(rows, range(len(rows)), trial.archive, trial.pareto_archive)
+
+
 def _require_parent_optimization(position: Position, method: str) -> _Optimization:
     """Return the active calling optimization for one method call."""
     caller = _PARENT_OPTIMIZATIONS.get()
@@ -293,8 +377,11 @@ class _OptimizationTables:
     indexed by position, the binding store and role hooks of its components,
     the random streams, and the evaluation ledger with the step its tickets
     issue in.  The runtime owns one set for its tree; attempts, undo, signals,
-    callbacks, allocator, commit point, controllers, and queued rows stay on
-    the runtime.
+    callbacks, allocator, commit point, and controllers stay on the runtime.
+
+    A set that does not outlive the step it was created in is dropped with that
+    step, whether the step is published or undone.  Its optimizations therefore
+    have no state to put back when the step fails.
     """
 
     def __init__(
@@ -306,6 +393,7 @@ class _OptimizationTables:
         hooks: _RoleHooks,
         streams: _RandomStreams,
         ledger: _EvaluationLedger,
+        problem_scope: str | None = None,
     ) -> None:
         self.run: Any = run
         self.tree: Any = tree
@@ -315,9 +403,15 @@ class _OptimizationTables:
         self.hooks: Any = hooks
         self.streams: Any = streams
         self.ledger: Any = ledger
+        self.problem_scope = problem_scope
         self.optimization: Any = None
         self.closed = False
         self.problems_checked = False
+
+    @property
+    def outlives_step(self) -> bool:
+        """Return whether this table set outlives the step it was created in."""
+        return self is self.run._tables
 
     @property
     def root_position(self) -> Position:
@@ -327,7 +421,8 @@ class _OptimizationTables:
     @property
     def ledger_step(self) -> int:
         """Return the step every ticket of this set is issued in."""
-        return int(self.optimization.step_index)
+        tables = self.run._tables if self.ledger is self.run.ledger else self
+        return int(tables.optimization.step_index)
 
     def stream(
         self,
@@ -372,38 +467,53 @@ class _OptimizationTables:
 
     def _register_problem(self, position: Position, problem: Any) -> None:
         """Register one Problem and its sources with this set's ledger."""
-        if id(problem) in self.ledger._problem_records:
-            return
+        run = self.run
+        ledger = self.ledger
+        counts = run._problem_counts
+        run_side = ledger is run.ledger
+        side = _COUNT_RUN if run_side else _COUNT_GIVEN
         chain = [problem]
         while getattr(chain[-1], "source", None) is not None:
             chain.append(chain[-1].source)
-        run = self.run
-        counts = run._problem_counts
-        of_run = self is run._tables
         for node in chain:
-            if of_run:
-                count = counts.get(node)
-                conflict = count is not None and count.value > 0
-            else:
+            count = counts.get(node)
+            conflict = count is not None and count.owner not in (None, side)
+            if not conflict and not run_side:
                 conflict = run.ledger._knows_problem_or_function(node)
             if conflict:
-                counter = "a given evaluator" if of_run else "the run"
+                counter = "a given evaluator" if run_side else "the run"
                 raise ConfigurationError(
                     f"{position}: {counter} already evaluates this Problem, its "
                     "function, or a source of it; give this optimization its own "
                     "Problem, without that one as its source",
                     code="branch_problem",
                 )
-        self.ledger.register_problem(position, problem)
-        if of_run:
-            return
-        entries = [(counts[node], counts[node].value) for node in chain]
+        branch = run_side and not self.outlives_step
+        journal = run.open_attempt.journal if branch or not run_side else None
+        ledger.register_problem(
+            position,
+            problem,
+            branch=branch,
+            journal=journal if branch else None,
+            scope=self.problem_scope,
+        )
+        snapshots = [
+            (counts[node], counts[node].owner, counts[node].value) for node in chain
+        ]
+        for count, _, _ in snapshots:
+            if count.owner is None:
+                count.owner = side
+        if not run_side or branch:
+            assert journal is not None
 
-        def restore_counts() -> None:
-            for count, value in entries:
-                count.value = value
+            def restore() -> None:
+                for count, old_owner, old_value in snapshots:
+                    if not run_side:
+                        count.value = old_value
+                    if count.value == old_value:
+                        count.owner = old_owner
 
-        run.open_attempt.journal.record_restore(restore_counts)
+            journal.record_restore(restore)
 
     def _optimization_for_component(self, component: Any) -> _Optimization:
         """Return the state of one bound optimizer, creating a child on first use."""
@@ -491,6 +601,8 @@ class _OptimizationTables:
         if self.closed:
             return
         self.closed = True
+        for optimization in self.optimizations.values():
+            optimization._close_branches()
         self.store.close()
 
     def _bind(
@@ -658,6 +770,7 @@ class _Runtime:
         hooks = _RoleHooks(allocator=self.allocator, trace=[] if trace else None)
         store = _BindingStore(hooks=hooks)
         streams = _RandomStreams(seed)
+        self._problem_counts: Any = weakref.WeakKeyDictionary()
         ledger = _EvaluationLedger(
             evaluator,
             problem,
@@ -667,8 +780,8 @@ class _Runtime:
             max_reserved_cost=max_reserved_cost,
             timeout=timeout,
             retry_limit=retry_limit,
+            counts=self._problem_counts,
         )
-        self._problem_counts: Any = weakref.WeakKeyDictionary()
         self._tables = _OptimizationTables(
             run=self,
             tree=tree,
@@ -1416,9 +1529,12 @@ class _Optimization:
         return self is self._run.optimization
 
     @property
-    def _owns_tables(self) -> bool:
-        """Return whether this optimization is the root of its tables."""
-        return self is self.tables.optimization
+    def _owns_ledger(self) -> bool:
+        """Return whether this optimization owns a ledger of its own."""
+        return (
+            self is self.tables.optimization
+            and self.tables.ledger is not self._run.ledger
+        )
 
     def _has_child_optimizations(self) -> bool:
         """Return whether this optimization holds another optimization below it."""
@@ -1450,7 +1566,7 @@ class _Optimization:
     def receive(self, x: Any, target: str = "archive") -> None:
         """Queue candidate rows for this optimization's next step."""
         _row_target(target)
-        attempt = self._require_child_call("receive()")
+        self._require_child_call("receive()")
         if target == _POPULATION_TARGET:
             self._check_takes_rows()
         genomes = _receive_genomes(self, x)
@@ -1458,22 +1574,22 @@ class _Optimization:
             return
         entry = _AppendUnevaluatedRows(genomes=genomes, target=target)
         old = self._rows
-        attempt.journal.record_restore(lambda old=old: setattr(self, "_rows", old))
+        self._on_failure(lambda old=old: setattr(self, "_rows", old))
         self._rows = [*old, entry]
 
-    def _discard_rows(self, attempt: _Attempt) -> None:
-        """Drop this optimization's queued rows with the attempt's undo."""
+    def _discard_rows(self) -> None:
+        """Drop this optimization's queued rows until the open step fails."""
         old = self._rows
         if not old:
             return
-        attempt.journal.record_restore(lambda old=old: setattr(self, "_rows", old))
+        self._on_failure(lambda old=old: setattr(self, "_rows", old))
         self._rows = []
 
     def step_once(self) -> StepStatus:
         """Advance this child optimization one step inside a parent method."""
         attempt = self._require_child_call("step_once()")
         if self._finished:
-            self._discard_rows(attempt)
+            self._discard_rows()
             return StepStatus.FINISHED
         self._advancing = True
         attempt.journal.record_restore(
@@ -1521,6 +1637,11 @@ class _Optimization:
             _enclosing_problems(tree, self.position, problems),
         )
         self._problem_checked = True
+
+    def _on_failure(self, restore: Any) -> None:
+        """Register what puts this optimization back when the open step fails."""
+        if self.tables.outlives_step:
+            self._run.open_attempt.journal.record_restore(restore)
 
     def _close_branches(self) -> None:
         """Close the branches this optimization created and clear its used keys."""
@@ -1811,7 +1932,7 @@ class _Optimization:
         )
         self._trial = trial
         self._translator.set_trial(trial)
-        attempt.journal.record_restore(lambda trial=trial: self._undo_trial(trial))
+        self._on_failure(lambda trial=trial: self._undo_trial(trial))
         memory.rows = rows
         if rows:
             _append_evaluated_rows(self, trial, rows)
@@ -2118,30 +2239,25 @@ class _Optimization:
             raise exc
         return None
 
-    def _unseen_logged(self, accept: Any, seen: set[int]) -> list[_Arrival]:
-        """Return the delivery-log arrivals *seen* excludes and *accept* keeps."""
-        return [
-            arrival
-            for arrival in self.tables.ledger.rewind()
-            if id(arrival) not in seen and accept(arrival)
-        ]
-
-    def _logged_ticket_arrivals(
-        self, ticket: _PlanTicket, seen: set[int] | None = None
-    ) -> list[_Arrival]:
-        """Return the log arrivals of one ticket that *seen* does not hold."""
-        marker = set() if seen is None else seen
-        return self._unseen_logged(
-            lambda arrival: _arrival_ticket(arrival) is ticket, marker
-        )
+    def _own_plans(self, step: int | None = None) -> list[_Plan]:
+        """Return the plans whose delivered arrivals this optimization reads."""
+        if step is None and self._trial is not None and not self._refilling_run:
+            step = self._trial.step
+        if step is not None:
+            keys = self._step_plans.get(step, ())
+            return [self._plans[key] for key in keys if key in self._plans]
+        return list(self._plans.values())
 
     def _next_arrivals(self) -> list[_Arrival]:
         """Return this optimization's next unseen poll group in the ledger log."""
         arrivals: list[_Arrival] = []
         poll_index: int | None = None
-        for arrival in self._unseen_logged(
-            lambda item: self._arrival_plan(item) is not None, self._seen
-        ):
+        tickets = [ticket for entry in self._own_plans() for ticket in entry.tickets]
+        for arrival in self.tables.ledger.logged_arrivals(tickets):
+            if id(arrival) in self._seen:
+                continue
+            if self._arrival_plan(arrival) is None:
+                continue
             if poll_index is None:
                 poll_index = arrival.poll_index
             elif arrival.poll_index != poll_index:
@@ -2249,9 +2365,8 @@ class _Optimization:
         """Evaluate this child's queued rows and return their event payloads."""
         if not any(isinstance(entry, _AppendUnevaluatedRows) for entry in self._rows):
             return ()
-        attempt = self._run.open_attempt
         old = self._rows
-        attempt.journal.record_restore(lambda old=old: setattr(self, "_rows", old))
+        self._on_failure(lambda old=old: setattr(self, "_rows", old))
         tickets: list[Any] = []
         queue = self._evaluate_queued_rows(tickets)
         self._rows = queue
@@ -2579,13 +2694,14 @@ class _Optimization:
 
     def _plan_prefix(self, entry: _Plan) -> list[_Arrival]:
         """Return the incorporated arrivals of a plan's records, in order."""
-        records = {id(record) for record in entry.records}
-        if not records:
+        if not entry.tickets:
             return []
         return [
             arrival
-            for arrival in self._arrivals
-            if arrival.record is not None and id(arrival.record) in records
+            for arrival in self.tables.ledger.logged_arrivals(
+                entry.tickets, include_published=True
+            )
+            if id(arrival) in self._seen and self._arrival_plan(arrival) is entry
         ]
 
     def _final_ready(self, entry: _Plan, prefix: list[_Arrival]) -> bool:
@@ -2628,7 +2744,8 @@ class _Optimization:
 
     def _refresh_plan_views(self) -> None:
         """Refresh the observable per-plan copies."""
-        for entry in self._plans.values():
+        entries = self._own_plans()
+        for entry in entries:
             if not entry.published and entry.key not in self._step_plans.get(
                 self._trial.step if self._trial is not None else -1, ()
             ):
@@ -3000,7 +3117,7 @@ class _Optimization:
             self._published = old_published
             self._observation = old_observation
 
-        self._run.open_attempt.journal.record_restore(restore)
+        self._on_failure(restore)
 
     def _publish(
         self,
@@ -3028,13 +3145,21 @@ class _Optimization:
         self._dispatch_committed(publication, children)
 
     def _defer_publication(self, publication: _Publication) -> None:
-        """Show a publication and settle it now when it owns its ledger."""
+        """Show a publication and settle what its consumers do not need."""
         self._show_publication(publication)
-        if self._owns_tables:
+        if self._owns_ledger:
             self._prepare_publication_records(publication)
             serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
             self.tables.ledger.publish(serial, step=publication.step)
+        if self._owns_ledger or not (
+            self.tables.outlives_step
+            or publication.cancel
+            or publication.release
+            or publication.orphans
+        ):
             self._settle_publication(publication)
+            publication.trial = None
+            publication.entry = None
             publication.settled = True
         needs_dispatch = any(
             self._run._has_handlers(event_type)
@@ -3315,7 +3440,6 @@ class _Optimization:
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
-        journal = self._run.open_attempt.journal
         for name in (
             "_published",
             "_orphan_ids",
@@ -3326,7 +3450,7 @@ class _Optimization:
             "_finished",
             "finish_reason",
         ):
-            journal.record_restore(
+            self._on_failure(
                 lambda name=name, old=getattr(self, name): setattr(self, name, old)
             )
         trial = publication.trial
@@ -3368,14 +3492,16 @@ class _Optimization:
     def _final_arrivals(self, trial: _Trial) -> list[_Arrival]:
         """Return the trial's final arrivals from the delivery log."""
         final: list[_Arrival] = []
-        for arrival in self.tables.ledger.rewind():
+        tickets = [
+            ticket for entry in self._own_plans(trial.step) for ticket in entry.tickets
+        ]
+        for arrival in self.tables.ledger.logged_arrivals(tickets):
             if not arrival.final or arrival.record is None:
                 continue
             owner = self._arrival_plan(arrival)
             if owner is None or owner.step != trial.step:
                 continue
             final.append(arrival)
-        final.sort(key=lambda arrival: arrival.serial)
         return final
 
     def _dispatch_request_events(
@@ -3545,7 +3671,7 @@ class _Optimization:
             self._dispatch_run_end()
             return StepStatus.FINISHED
         if not self._finished:
-            self._discard_rows(self._run.open_attempt)
+            self._discard_rows()
             observation = self._observation
             if row_requests:
                 observation = self._observation_for(

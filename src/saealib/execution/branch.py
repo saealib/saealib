@@ -8,7 +8,6 @@ from typing import Any, Final, cast
 import numpy as np
 
 from saealib.component.base import Component
-from saealib.component.bindings import _binding_of
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
@@ -173,37 +172,12 @@ def _create_branch(
     common: Any,
     method: str,
 ) -> tuple[Any, Any, Any]:
-    binding = _binding_of(component)
-    if binding is None:
-        raise ConfigurationError(
-            f"{type(component).__name__} is not bound to a run",
-            code="component_unbound",
-        )
-    position = Position.root() if binding.position is None else binding.position
-    owner = _driver._require_parent_optimization(position, method)
+    owner, component_position = _driver._require_caller_component(component, method)
     tables, run = owner.tables, owner._run
-    try:
-        component_position = tables.tree.position_of(component)
-    except KeyError:
-        _refuse(
-            position, "the component is not in the caller's tree", "component_unbound"
-        )
-    if tables.position_owners.get(component_position) != owner.position:
-        _refuse(
-            component_position,
-            "the component is not owned by the caller",
-            "runtime_reentered",
-        )
     _check_name(key, "key", component_position)
     if common is not None:
         _check_name(common, "common value", component_position)
-    if evaluator is None:
-        _refuse(
-            component_position,
-            f"{method} needs an evaluator argument",
-            "branch_evaluator_missing",
-        )
-    if (
+    if evaluator is not None and (
         not isinstance(evaluator, Evaluator)
         or type(evaluator).submit is not Evaluator.submit
     ):
@@ -244,15 +218,20 @@ def _create_branch(
         journal=run.open_attempt.journal,
     )
     store = _driver._BindingStore(hooks=hooks)
-    ledger = _EvaluationLedger(
-        cast(Evaluator, _ImmediateEvaluator(evaluator)),
-        resolved,
-        namespace=(
-            f"{run.ledger.namespace}-branch-{owner.position}-"
-            f"{owner.step_index}-{template_position}-{key!r}"
-        ),
-        counts=run._problem_counts,
-    )
+    ledger = run.ledger
+    if evaluator is not None:
+        ledger = _EvaluationLedger(
+            cast(Evaluator, _ImmediateEvaluator(evaluator)),
+            resolved,
+            namespace=(
+                f"{run.ledger.namespace}-branch-{owner.position}-"
+                f"{owner.step_index}-{template_position}-{key!r}"
+            ),
+            counts=run._problem_counts,
+        )
+    scope = f"{owner.position}/{template_position}/{key!r}"
+    if tables.problem_scope is not None:
+        scope = f"{tables.problem_scope}/{scope}"
     branch_tables = _driver._OptimizationTables(
         run=run,
         tree=tree,
@@ -260,6 +239,7 @@ def _create_branch(
         hooks=hooks,
         streams=streams,
         ledger=ledger,
+        problem_scope=scope,
     )
     branch_tables.problems_checked = True
     try:

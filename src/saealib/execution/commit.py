@@ -2352,6 +2352,29 @@ def _same_evaluation_function(left: Any, right: Any) -> bool:
     return getattr(left, "func", None) is getattr(right, "func", None)
 
 
+def _same_evaluation_problem(left: Any, right: Any) -> bool:
+    """Return whether two problems share function, adapter, and constraints."""
+    return (
+        _same_evaluation_function(left, right)
+        and getattr(left, "evaluation_adapter", None)
+        is getattr(right, "evaluation_adapter", None)
+        and [id(item) for item in getattr(left, "constraints", ())]
+        == [id(item) for item in getattr(right, "constraints", ())]
+    )
+
+
+def _same_evaluated_problem(left: Any, right: Any) -> bool:
+    """Return whether two problems have the same evaluated and objective facts."""
+    return (
+        _same_evaluation_problem(left, right)
+        and getattr(left, "dim", None) == getattr(right, "dim", None)
+        and getattr(left, "n_obj", None) == getattr(right, "n_obj", None)
+        and np.array_equal(
+            getattr(left, "direction", ()), getattr(right, "direction", ())
+        )
+    )
+
+
 def _check_child_problem(
     part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
 ) -> None:
@@ -2575,12 +2598,9 @@ def _request_payloads(optimization: Any, tickets: list[Any]) -> list[tuple[Any, 
 
     payloads: list[tuple[Any, ...]] = []
     for ticket in tickets:
+        arrivals = optimization.tables.ledger.logged_arrivals([ticket])
         final = sorted(
-            (
-                arrival
-                for arrival in optimization._logged_ticket_arrivals(ticket)
-                if arrival.final
-            ),
+            (arrival for arrival in arrivals if arrival.final),
             key=lambda arrival: (arrival.request_index, arrival.serial),
         )
         payloads.extend(

@@ -1,0 +1,587 @@
+"""Parent-driven child optimizations: state, refusal, publication and retries."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from test_driver import ScriptedEvaluator, Strategy
+
+import saealib.execution.driver as driver_module
+from saealib import Problem, RandomInitializer, max_gen
+from saealib.callback import PostEvaluationEvent, PostEvaluationRequestEvent
+from saealib.component.position import Position
+from saealib.exceptions import ConfigurationError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+
+
+class _NoOp(OptimizationStrategy):
+    requires_surrogate = False
+
+
+def _problem(dim: int, func: Any | None = None) -> Problem:
+    def default(x: Any) -> np.ndarray:
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    return Problem(
+        func=default if func is None else func,
+        dim=dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * dim,
+        ub=[5.0] * dim,
+    )
+
+
+class _Parent(Optimizer):
+    def __init__(
+        self, first: Optimizer, second: Optimizer, state: dict[str, Any] | None = None
+    ) -> None:
+        super().__init__(_NoOp(), None, None)
+        self.first = first
+        self.second = second
+        self.state = {} if state is None else state
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        return Proposal(candidates=population.empty_like())
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        self.first.step_once()
+        if self.state.get("after_first"):
+            self.state["after_first"] = False
+            raise RuntimeError("failed after the first child")
+        if self.state.get("catch_first"):
+            self.state["catch_first"] = False
+            try:
+                self.second.step_once()
+            except BaseException as caught:
+                self.state["caught"] = caught
+            return Proposal(candidates=population.empty_like())
+        self.second.step_once()
+        if self.state.get("after_both"):
+            self.state["after_both"] = False
+            raise RuntimeError("failed after both children")
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        pass
+
+    def should_stop(self, observation: Any) -> bool:
+        return (
+            self.first.observation.finish_reason is not None
+            and self.second.observation.finish_reason is not None
+        )
+
+
+def test_unbound_and_refused_step_once_and_observation() -> None:
+    child = Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+    with pytest.raises(ConfigurationError, match="not bound"):
+        child.observation
+    with pytest.raises(ConfigurationError, match="not bound"):
+        child.step_once()
+
+    parent = _Parent(
+        child, Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+    )
+    runtime = _Runtime(parent, _problem(1), ScriptedEvaluator(), seed=1)
+    try:
+        assert parent.observation is runtime.optimization.observation
+        with pytest.raises(ConfigurationError, match="root optimization"):
+            parent.step_once()
+        with pytest.raises(ConfigurationError, match="only during"):
+            child.step_once()
+    finally:
+        runtime.close()
+    assert child.observation.step == 0
+    assert child.observation.fe == 0
+    assert child.observation.finish_reason is None
+
+
+def test_child_finished_step_once_does_nothing_inside_parent() -> None:
+    state: dict[str, Any] = {}
+
+    class Parent(_Parent):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            first = self.first.step_once()
+            second = self.second.step_once()
+            again = self.first.step_once()
+            state.setdefault("calls", []).append((first, second, again))
+            return Proposal(candidates=population.empty_like())
+
+    first = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    root = Parent(first, second, state)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=2)
+    try:
+        runtime.run()
+        assert first.observation.finish_reason == "termination"
+        assert second.observation.finish_reason == "termination"
+        assert state["calls"][-1] == (
+            StepStatus.FINISHED,
+            StepStatus.FINISHED,
+            StepStatus.FINISHED,
+        )
+    finally:
+        runtime.close()
+
+
+def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() -> None:
+    fail = {"once": True}
+    calls = {"second": 0}
+
+    class Failing(Strategy):
+        def _propose(self, population, progress, limit):
+            if fail["once"]:
+                fail["once"] = False
+                raise RuntimeError("child failed")
+            return super()._propose(population, progress, limit)
+
+    class Second(Strategy):
+        def _propose(self, population, progress, limit):
+            calls["second"] += 1
+            return super()._propose(population, progress, limit)
+
+    class Catching(_Parent):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            try:
+                self.first.step_once()
+            except BaseException as error:
+                self.state["error"] = error
+                try:
+                    self.second.step_once()
+                except BaseException as refused:
+                    self.state["refused"] = refused
+                self.state["caught_second_calls"] = calls["second"]
+                return Proposal(candidates=population.empty_like())
+            self.second.step_once()
+            return Proposal(candidates=population.empty_like())
+
+    first = Optimizer(
+        Failing(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+    )
+    second = Optimizer(
+        Second(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+    )
+    state: dict[str, Any] = {}
+    root = Catching(first, second, state)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=3)
+    try:
+        runtime.step()  # root step 0, empty
+        runtime.step()  # root step 1 advances both children
+        assert calls["second"] == 0
+        with pytest.raises(RuntimeError, match="child failed"):
+            runtime.step()  # root step 2: the first child fails
+        assert isinstance(state.get("refused"), ConfigurationError)
+        assert calls["second"] == 0
+        assert state["caught_second_calls"] == 0
+        assert runtime.optimization.open_step is None
+        status = runtime.step()
+        assert status is StepStatus.ADVANCED
+        assert calls["second"] == 1
+        assert first.observation.finish_reason is None
+    finally:
+        runtime.close()
+
+
+def test_events_of_children_are_published_after_root_publication() -> None:
+    first = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    root = _Parent(first, second)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=4)
+    events: list[Any] = []
+    try:
+        runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+        runtime.callbacks.register(PostEvaluationEvent, events.append)
+        runtime.run()
+        assert events
+        assert all(isinstance(event.ctx.position, Position) for event in events)
+        child_positions = {
+            event.ctx.position
+            for event in events
+            if event.ctx.position != Position.root()
+        }
+        assert child_positions == {
+            first.observation.position,
+            second.observation.position,
+        }
+    finally:
+        runtime.close()
+
+
+class _RetryParent(Optimizer):
+    def __init__(
+        self, first: Optimizer, second: Optimizer, fail: dict[str, Any], point: str
+    ) -> None:
+        super().__init__(_NoOp(), None, None)
+        self.shared = np.zeros(4)
+        self.first = first
+        self.second = second
+        self.fail = fail
+        self.point = point
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        return Proposal(candidates=population.empty_like())
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        self.first.step_once()
+        self.shared = self._with_block(self.shared, 0, self.first.observation.archive)
+        if self.point == "after_first" and self.fail.pop("armed", False):
+            raise RuntimeError("failed after first")
+        self.second.step_once()
+        self.shared = self._with_block(self.shared, 2, self.second.observation.archive)
+        if self.point == "after_both" and self.fail.pop("armed", False):
+            raise RuntimeError("failed after both")
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        pass
+
+    def should_stop(self, observation: Any) -> bool:
+        return (
+            self.first.observation.finish_reason is not None
+            and self.second.observation.finish_reason is not None
+        )
+
+    @staticmethod
+    def _with_block(shared: np.ndarray, start: int, archive: Any) -> np.ndarray:
+        if not len(archive):
+            return shared
+        best = int(np.argmin(archive.get_array("f")[:, 0]))
+        values = np.asarray(shared, dtype=float).copy()
+        values[start : start + 2] = archive.get_array("x")[best]
+        return values
+
+
+def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, ...]:
+    fail: dict[str, Any] = {"armed": True, "ask": True, "update": True, "eval": True}
+
+    class FailStrategy(Strategy):
+        def _propose(self, population, progress, limit):
+            if point == "ask" and fail["ask"]:
+                fail["ask"] = False
+                raise RuntimeError("ask failed")
+            return super()._propose(population, progress, limit)
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ):
+            if point == "update" and fail["update"]:
+                fail["update"] = False
+                raise RuntimeError("update failed")
+            return super().apply_results(
+                results, population, archive, progress=progress, comparator=comparator
+            )
+
+    fail["point"] = point
+    fail["fail"] = fail
+
+    class FailParent(_RetryParent):
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ):
+            pass
+
+    def objective(x: Any) -> np.ndarray:
+        values = np.asarray(parent.shared, dtype=float).copy()
+        values[:2] = np.asarray(x, dtype=float)
+        return np.array([float(np.sum(values**2))])
+
+    def objective2(x: Any) -> np.ndarray:
+        values = np.asarray(parent.shared, dtype=float).copy()
+        values[2:] = np.asarray(x, dtype=float)
+        return np.array([float(np.sum(values**2))])
+
+    parent = FailParent(None, None, fail, point)  # type: ignore[arg-type]
+    first = Optimizer(
+        FailStrategy(n=2),
+        RandomInitializer(2, 2),
+        max_gen(1),
+        problem=_problem(2, objective),
+    )
+    second = Optimizer(
+        Strategy(n=2),
+        RandomInitializer(2, 2),
+        max_gen(1),
+        problem=_problem(2, objective2),
+    )
+    parent.first = first
+    parent.second = second
+    if point == "publication":
+        real = driver_module.OptimizationState
+
+        def building(**kwargs: Any) -> Any:
+            if (
+                kwargs.get("position") == Position.root()
+                and kwargs.get("step") == 1
+                and fail.pop("armed", False)
+            ):
+                raise RuntimeError("publication failed")
+            return real(**kwargs)
+
+        monkeypatch.setattr(driver_module, "OptimizationState", building)
+
+    class FailingEvaluator(ScriptedEvaluator):
+        def collect(self, handle, *, wait=True):
+            if point == "evaluation" and fail["eval"]:
+                fail["eval"] = False
+                raise RuntimeError("evaluation failed")
+            return super().collect(handle, wait=wait)
+
+    evaluator = FailingEvaluator()
+    runtime = _Runtime(parent, _problem(1), evaluator, seed=9)
+    try:
+        failed = False
+        while True:
+            try:
+                status = runtime.step()
+            except RuntimeError:
+                failed = True
+                if point not in {"after_first", "after_both", "publication"}:
+                    fail["armed"] = False
+                continue
+            if status is StepStatus.FINISHED:
+                break
+        assert failed is (point is not None)
+        return (
+            parent.shared.tolist(),
+            first.observation.fe,
+            second.observation.fe,
+            first.observation.archive.get_array("id")[
+                : len(first.observation.archive)
+            ].tolist(),
+            second.observation.archive.get_array("id")[
+                : len(second.observation.archive)
+            ].tolist(),
+            first.observation.archive.get_array("f")[
+                : len(first.observation.archive)
+            ].tolist(),
+            second.observation.archive.get_array("f")[
+                : len(second.observation.archive)
+            ].tolist(),
+            runtime.ledger.charged,
+            len(evaluator.submitted),
+        )
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize(
+    "point",
+    ["ask", "evaluation", "update", "after_first", "after_both", "publication"],
+)
+def test_each_failure_point_retries_to_the_uninterrupted_result(
+    point: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = _retry_run(None, monkeypatch)
+    assert _retry_run(point, monkeypatch) == expected
+
+
+class _ChildHolder(Optimizer):
+    def __init__(self, grandchild: Optimizer, termination: Any) -> None:
+        super().__init__(_NoOp(), None, termination)
+        self.grandchild = grandchild
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        return Proposal(candidates=population.empty_like())
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        self.grandchild.step_once()
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        pass
+
+    def should_stop(self, observation: Any) -> bool:
+        return self.grandchild.observation.finish_reason is not None
+
+
+def test_nested_child_and_derived_problem_counts() -> None:
+    base = _problem(2)
+    child_problem = base.derive()
+    grand_problem = child_problem.derive()
+    grandchild = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=grand_problem
+    )
+    middle = _ChildHolder(grandchild, max_gen(4))
+    middle._requested_problem = child_problem
+    other_problem = _problem(2)
+    other = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=other_problem
+    )
+    parent = _Parent(middle, other)
+    runtime = _Runtime(parent, base, ScriptedEvaluator(), seed=11)
+    try:
+        runtime.run()
+        assert grandchild.observation.finish_reason == "termination"
+        assert middle.observation.finish_reason == "termination"
+        assert other.observation.finish_reason == "termination"
+        assert grandchild.observation.position != middle.observation.position
+        assert grandchild.observation.fe == middle.observation.fe
+        assert grandchild.observation.fe > 0
+        assert grandchild.observation.archive.get_array("x").shape[1] == 2
+        assert other.observation.archive.get_array("x").shape[1] == 2
+        assert runtime.optimization.observation.fe == grandchild.observation.fe
+        assert runtime._optimizations[grandchild.observation.position].history is None
+        assert runtime._optimizations[middle.observation.position].history is None
+    finally:
+        runtime.close()
+
+
+def test_implicit_child_with_max_fe_is_checked_on_first_use() -> None:
+    from saealib import max_fe
+
+    parent_problem = _problem(2)
+    child = Optimizer(Strategy(n=1), None, max_fe(2), problem=None)
+    root = _Parent(
+        child, Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+    )
+    runtime = _Runtime(root, parent_problem, ScriptedEvaluator(), seed=12)
+    try:
+        with pytest.raises(ConfigurationError, match="derive"):
+            child.observation
+    finally:
+        runtime.close()
+
+
+def test_entering_component_in_used_child_gets_child_problem_and_population_size() -> (
+    None
+):
+    from saealib.component.base import Component
+    from saealib.execution.commit import ReplaceComponent
+
+    class Probe(Component):
+        def __init__(self) -> None:
+            self.asked: list[tuple[Any, Any]] = []
+
+        def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+            self.asked.append((problem, population_size))
+            return ()
+
+    child_problem = _problem(2)
+    first = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(2), problem=child_problem
+    )
+    second = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+    )
+    root = _Parent(first, second)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=13)
+    probe = Probe()
+    try:
+        runtime.step()  # step 0 empty
+        runtime.step()  # step 1: children advance one step
+        expected_size = len(first.observation.population)
+        position = runtime.tree.position_of(first.strategy.target)
+        runtime.request(ReplaceComponent(position, probe))
+        runtime.step()  # step 2 commit point accepts the probe
+        assert probe.asked == [(child_problem, expected_size)]
+    finally:
+        runtime.close()
+
+
+def test_entering_optimizer_is_checked_and_unadvanced_one_may_leave() -> None:
+    from saealib import max_fe
+    from saealib.component.base import Component
+    from saealib.exceptions import ReplacementRejectedError
+    from saealib.execution.commit import ReplaceComponent
+
+    class Slot(Component):
+        pass
+
+    class RefillingNoOp(_NoOp):
+        supports_async_refill = False
+
+    root = _Parent(
+        Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2)),
+        Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2)),
+    )
+    root.strategy = RefillingNoOp()
+    root.strategy.extra = Slot()
+    runtime = _Runtime(
+        root, _problem(1), ScriptedEvaluator(), seed=14, on_rejection="stop"
+    )
+    try:
+        position = runtime.tree.position_of(root.strategy.extra)
+        refused = Optimizer(
+            Strategy(n=1), None, max_fe(2), problem=runtime.optimization.problem
+        )
+        runtime.request(ReplaceComponent(position, refused))
+        with pytest.raises(ReplacementRejectedError, match="derive"):
+            runtime.step()
+        accepted = Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+        runtime.request(ReplaceComponent(position, accepted))
+        runtime.step()
+        assert runtime.tree.position_of(accepted) == position
+        runtime.request(ReplaceComponent(position, Slot()))
+        runtime.step()
+        assert not any(component is accepted for component in runtime.tree.values())
+    finally:
+        runtime.close()
+
+
+def test_child_under_refilling_root_and_refilling_child_waits_itself() -> None:
+    class Refilling(Strategy):
+        supports_async_refill = True
+
+    first = Optimizer(
+        Refilling(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    second = Optimizer(
+        Refilling(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    root = _Parent(first, second)
+    root.strategy.supports_async_refill = True
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=15, max_pending=2)
+    try:
+        runtime.run()
+        assert first.observation.finish_reason == "termination"
+        assert second.observation.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "termination"
+    finally:
+        runtime.close()
+
+
+def test_replacing_an_advanced_optimizer_is_refused() -> None:
+    from saealib.component.base import Component
+    from saealib.exceptions import ReplacementRejectedError
+    from saealib.execution.commit import ReplaceComponent
+
+    class Slot(Component):
+        pass
+
+    grandchild = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    middle = _ChildHolder(grandchild, max_gen(2))
+    other = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+    )
+    root = _Parent(middle, other)
+    runtime = _Runtime(
+        root, _problem(1), ScriptedEvaluator(), seed=16, on_rejection="stop"
+    )
+    try:
+        runtime.step()  # root step 0
+        runtime.step()  # root step 1: middle creates state and advances grandchild
+        assert middle.observation.step == 0
+        position = runtime.tree.position_of(middle)
+        runtime.request(ReplaceComponent(position, Slot()))
+        with pytest.raises(ReplacementRejectedError):
+            runtime.step()
+    finally:
+        runtime.close()

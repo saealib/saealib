@@ -803,6 +803,30 @@ def test_a_candidates_only_refill_publishes_its_proposal_in_its_own_trial() -> N
         runtime.close()
 
 
+def test_a_refill_limit_is_decided_after_queued_rows_are_submitted() -> None:
+    class Recording(Node):
+        def __init__(self, **options: Any) -> None:
+            super().__init__(**options)
+            self.limits: list[tuple[int, int, int | None]] = []
+
+        def _proposal(self, population, progress, limit):
+            self.limits.append((progress.step, progress.fe, limit))
+            return super()._proposal(population, progress, limit)
+
+    node = Recording(n=3)
+    runtime = _make(node, PollEvaluator(delay=0), max_pending=1, hard_max_fe=10, seed=5)
+    try:
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert node.limits
+        assert any(
+            fe + int(limit) < 10 for _, fe, limit in node.limits if limit is not None
+        )
+    finally:
+        runtime.close()
+
+
 def test_a_proposal_reports_the_rows_charged_at_its_trial_begin() -> None:
     node = Node(n=1)
     runtime = _make(node, PollEvaluator(delay=1), max_pending=2)

@@ -211,7 +211,7 @@ def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
 
 def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     problem = _problem()
-    root_warnings = [("uninferable_attribute", "warning", "")] * 3
+    root_warnings = [("uninferable_attribute", "warning", "")] * 4
     termination = [("uninferable_attribute", "warning", "termination")]
     surrogate_warnings = [
         ("uninferable_attribute", "warning", "strategy.surrogate_manager.surrogate")

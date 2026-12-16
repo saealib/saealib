@@ -868,7 +868,7 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
                 status=EvaluationStatus.FAILED,
                 error=unfinished.arrivals[-1].error,
             )
-        runtime.optimization._rollback(runtime.optimization._trial)
+        runtime._undo_attempt()
         for ticket in entry.tickets:
             runtime.ledger.suspend_ticket(ticket)
         _closing_node(runtime.optimization.root.strategy)

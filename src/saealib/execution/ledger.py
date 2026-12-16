@@ -530,14 +530,42 @@ class EvaluationPlan:
         )
 
 
-@dataclass(eq=False)
+class _ProblemCount:
+    """One mutable count of a problem, shared by ledgers that evaluate it."""
+
+    __slots__ = ("value",)
+
+    def __init__(self, value: int = 0) -> None:
+        self.value = value
+
+
 class _ProblemRecord:
     """Ledger state that belongs to one problem identity."""
 
-    problem: Any
-    key: tuple[str, int]
-    charged: int = 0
-    codec: Any = None
+    __slots__ = ("codec", "count", "key", "problem")
+
+    def __init__(
+        self,
+        problem: Any,
+        key: tuple[str, int],
+        charged: int = 0,
+        codec: Any = None,
+        *,
+        count: _ProblemCount | None = None,
+    ) -> None:
+        self.problem = problem
+        self.key = key
+        self.count = _ProblemCount(charged) if count is None else count
+        self.codec = codec
+
+    @property
+    def charged(self) -> int:
+        """Return the submitted rows charged to this problem."""
+        return self.count.value
+
+    @charged.setter
+    def charged(self, value: int) -> None:
+        self.count.value = value
 
 
 class _BudgetHold:
@@ -838,6 +866,7 @@ class _EvaluationLedger:
         max_reserved_cost: float | None = None,
         timeout: float | None = None,
         retry_limit: int = 0,
+        counts: Any = None,
     ) -> None:
         if not isinstance(namespace, str) or not namespace:
             raise ValidationError("namespace must be a non-empty string")
@@ -886,6 +915,7 @@ class _EvaluationLedger:
         )
         self.timeout = None if timeout is None else float(timeout)
         self.retry_limit = int(retry_limit)
+        self._counts: Any = {} if counts is None else counts
         self._problem_records: dict[int, _ProblemRecord] = {}
         self._key_records: dict[tuple[str, int], _ProblemRecord] = {}
         self._next_request_id = 1
@@ -941,8 +971,9 @@ class _EvaluationLedger:
         self, problem: Any, key: tuple[str, int], *, charged: int = 0
     ) -> _ProblemRecord:
         """Create and index one problem record."""
+        count = self._counts.setdefault(problem, _ProblemCount(charged))
         record = _ProblemRecord(
-            problem=problem, key=key, charged=charged, codec=_genome_codec(problem)
+            problem=problem, key=key, count=count, codec=_genome_codec(problem)
         )
         self._problem_records[id(problem)] = record
         self._key_records[key] = record
@@ -954,6 +985,17 @@ class _EvaluationLedger:
         if record is None:
             raise ValidationError("the problem is not registered in this ledger")
         return record
+
+    def _knows_problem_or_function(self, problem: Any) -> bool:
+        """Return whether the ledger holds *problem* or its function."""
+        function = getattr(problem, "func", None)
+        for record in self._problem_records.values():
+            known = record.problem
+            if known is problem or (
+                function is not None and getattr(known, "func", None) is function
+            ):
+                return True
+        return False
 
     def _record_for_exported_key(self, raw_key: Any) -> _ProblemRecord:
         """Return the record named by an exported problem key."""

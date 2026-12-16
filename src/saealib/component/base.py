@@ -457,6 +457,99 @@ class Component(metaclass=ComponentMeta):
             return
         _deliver(binding, _ExternalWrite(self, name, MISSING, binding.generation))
 
+    def branch(
+        self,
+        template: Any,
+        *,
+        key: Any,
+        problem: Any = None,
+        evaluator: Any = None,
+        common: Any = None,
+    ) -> Any:
+        """Return a copy of an inner optimization to advance in this step.
+
+        The copy is advanced with its ``step_once()`` and read through its
+        ``observation``.  It lives until the step of the optimization that calls
+        this method is over; an observation taken from it stays readable.  Call
+        this inside ``initialize``, ``propose``, or ``apply_results``.  An
+        exception inside the copy fails the whole step, also when it is caught.
+        A copy made by ``branch`` or ``solve`` takes no pending change; a
+        component keeps what it adapts in its own attributes.  The copy shares
+        ``Problem`` objects, functions, and what a closure refers to with the
+        template; everything else is copied.
+
+        Parameters
+        ----------
+        template : Optimizer
+            Optimizer held in an attribute of a component of the calling
+            optimization.  It is copied as the last published configuration
+            left it, and it must never have advanced itself.
+        key : str or int
+            Name of the copy among those of the same template in one step.
+        problem : Problem or None, optional
+            Problem to solve.  ``None`` takes the template's own problem, else
+            the one of the calling optimization.  Evaluations are counted per
+            ``Problem`` object for as long as the run uses it, so a problem kept
+            over several steps keeps its count: give ``max_fe`` a new problem,
+            or one from ``derive()``, each time.
+        evaluator : Evaluator
+            Evaluator that computes at once, in this call; one that overrides
+            ``submit`` is refused.  Its evaluations are not counted in the run's
+            ``fe``.  A Problem and its sources are counted either by the run's
+            ledger or by given evaluators, never both: a branch refuses a
+            Problem whose function, or a source of it, the run evaluates, and
+            the run refuses a Problem or source a given evaluator has counted.
+        common : str, int, or None, optional
+            Copies made by one optimization in one step with the same value draw
+            the same random numbers, whatever their template and key.
+
+        Returns
+        -------
+        Optimizer
+            The copy.
+        """
+        from saealib.execution.branch import _branch_from_component
+
+        return _branch_from_component(self, template, key, problem, evaluator, common)
+
+    def solve(
+        self,
+        template: Any,
+        *,
+        key: Any,
+        problem: Any = None,
+        evaluator: Any = None,
+        common: Any = None,
+    ) -> Any:
+        """Run a copy of an inner optimization to its end.
+
+        See :meth:`branch` for the rules, for what the copy shares with the
+        template, and for the meaning of the parameters.
+
+        Parameters
+        ----------
+        template : Optimizer
+            Optimizer to copy.
+        key : str or int
+            Name of the copy among those of the same template in one step.
+        problem : Problem or None, optional
+            Problem to solve.
+        evaluator : Evaluator
+            Evaluator that computes at once.
+        common : str, int, or None, optional
+            Value that makes copies draw the same random numbers.
+
+        Returns
+        -------
+        OptimizationState
+            Last observation of the copy.
+        """
+        from saealib.execution.branch import _branch_from_component
+
+        return _branch_from_component(
+            self, template, key, problem, evaluator, common, solve=True
+        )
+
     def set_params(self, /, **changes: Any) -> None:
         """Change the values the component declares as settable during a run.
 

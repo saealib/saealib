@@ -424,8 +424,9 @@ def _type_labels(names: Iterable[str]) -> str:
 class _Inference:
     """One walk of the component tree that starts at a component."""
 
-    def __init__(self, root: Component) -> None:
+    def __init__(self, root: Component, at: Position = Position.root()) -> None:
         self._root = root
+        self._at = at
         self._placements: list[tuple[Position, Position | None, Component]] = []
         self._position_by_identity: dict[int, Position] = {}
         self._path: dict[int, Position] = {}
@@ -434,7 +435,7 @@ class _Inference:
 
     def build(self) -> ComponentTree:
         """Walk the tree and return it, or raise the errors the walk found."""
-        self._walk(self._root, Position.root(), None)
+        self._walk(self._root, self._at, None)
         if self._errors:
             self._errors.sort(key=lambda item: item[0])
             raise _tree_error([diagnostic for _, diagnostic in self._errors])
@@ -794,13 +795,17 @@ class _Inference:
         )
 
 
-def _nearest_placed_ancestor(position: Position, placed: set[Position]) -> Position:
+def _nearest_placed_ancestor(
+    position: Position,
+    placed: set[Position],
+    root_position: Position = Position.root(),
+) -> Position:
     """Return the longest placed position that is a strict prefix of ``position``."""
-    for length in range(len(position) - 1, -1, -1):
+    for length in range(len(position) - 1, len(root_position.parts) - 1, -1):
         candidate = Position(*position.parts[:length])
         if candidate in placed:
             return candidate
-    return Position.root()
+    return root_position
 
 
 def _tree_error(errors: list[_diagnostics.Diagnostic]) -> ConfigurationError:
@@ -855,8 +860,10 @@ class ComponentTree(Mapping[Position, Component]):
         "_position_by_identity",
         "diagnostics",
         "root",
+        "root_position",
     )
     root: Component
+    root_position: Position
     diagnostics: tuple[_diagnostics.Diagnostic, ...]
 
     def __init__(
@@ -881,6 +888,14 @@ class ComponentTree(Mapping[Position, Component]):
                 raise ValidationError("A component tree places components")
         ordered = sorted(listed, key=lambda placement: placement[0])
         self.root = root
+        root_placements = [
+            position
+            for position, owner, component in ordered
+            if owner is None and component is root
+        ]
+        self.root_position = (
+            root_placements[0] if len(root_placements) == 1 else Position.root()
+        )
         self.diagnostics = tuple(
             sorted(collected, key=lambda diagnostic: cast(Position, diagnostic.path))
         )
@@ -910,7 +925,7 @@ class ComponentTree(Mapping[Position, Component]):
             raise ValidationError("A component tree places each position once")
         if len(self._position_by_identity) != len(ordered):
             raise ValidationError("A component tree places each component once")
-        root_position = Position.root()
+        root_position = self.root_position
         if self._components.get(root_position) is not self.root:
             raise ValidationError(
                 "A component tree places its root at the root position"
@@ -925,7 +940,7 @@ class ComponentTree(Mapping[Position, Component]):
                 raise ValidationError(
                     f"{position} must name the placed component that owns it"
                 )
-            nearest = _nearest_placed_ancestor(position, placed)
+            nearest = _nearest_placed_ancestor(position, placed, root_position)
             if owner != nearest:
                 raise ValidationError(
                     f"{position} must be owned by its nearest placed ancestor {nearest}"
@@ -1046,7 +1061,7 @@ class ComponentTree(Mapping[Position, Component]):
             raise KeyError(f"{position} is not a position in this component tree")
 
 
-def build_tree(root: Component) -> ComponentTree:
+def build_tree(root: Component, *, at: Position = Position.root()) -> ComponentTree:
     """Infer the component tree rooted at ``root``.
 
     The walk reads the instance dictionary of each component, and the slot names
@@ -1060,6 +1075,9 @@ def build_tree(root: Component) -> ComponentTree:
     ----------
     root : Component
         Component at the root of the tree.
+    at : Position, optional
+        Position the root component is placed at; the empty root position by
+        default.
 
     Returns
     -------
@@ -1076,4 +1094,6 @@ def build_tree(root: Component) -> ComponentTree:
     """
     if not _is_component(root):
         raise ValidationError("A component tree is built from a component")
-    return _Inference(root).build()
+    if type(at) is not Position:
+        raise ValidationError("A component tree root position must be a Position")
+    return _Inference(root, at).build()

@@ -59,17 +59,18 @@ _OPTIMIZER_RUNTIMES: weakref.WeakKeyDictionary[Any, weakref.ReferenceType[Any]] 
 
 
 def _bind_optimizer_runtime(component: Any, runtime: Any) -> None:
-    """Remember the run an optimizer component belongs to."""
+    """Remember the set of tables an optimizer component lives in."""
     _OPTIMIZER_RUNTIMES[component] = weakref.ref(runtime)
 
 
 def _optimizer_runtime(component: Any) -> Any:
-    """Return the run an optimizer component belongs to, or refuse it."""
+    """Return the tables an optimizer component lives in, or refuse it."""
     reference = _OPTIMIZER_RUNTIMES.get(component)
     runtime = None if reference is None else reference()
-    if runtime is None:
+    if runtime is None or getattr(runtime, "closed", False):
         raise ConfigurationError(
-            f"{type(component).__name__} is not bound to a run",
+            f"{type(component).__name__} is not bound to a run, or the step "
+            "that created its branch is over",
             code="component_unbound",
         )
     return runtime

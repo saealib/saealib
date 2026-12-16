@@ -1964,6 +1964,14 @@ def _accept_command(
     )
 
 
+def _outside_tree_message(component: Any) -> str:
+    return (
+        f"{type(component).__name__} is outside the run's tree, as a copy made by "
+        "branch() or solve() is, so it takes no pending change; a component keeps "
+        "what it adapts in its own attributes"
+    )
+
+
 def _record_pending(
     runtime: Any,
     component: Any,
@@ -1978,7 +1986,7 @@ def _record_pending(
     except KeyError:
         raise _config_error(
             getattr(_binding_of(component), "position", None) or Position.root(),
-            f"{type(component).__name__} is not a component the run places",
+            _outside_tree_message(component),
             _NOT_PLACED,
         ) from None
     if name in _RESERVED_PARAMETER_NAMES:
@@ -2375,7 +2383,7 @@ def _check_optimization(
     warn: bool = False,
 ) -> None:
     """Check one optimization and its selected components against its problem."""
-    if part.root != Position.root() and enclosing:
+    if part.root != part.tree.root_position and enclosing:
         _check_child_problem(part, problem, enclosing)
     selected = part.positions if positions is None else positions
     for position in selected:

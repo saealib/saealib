@@ -451,7 +451,7 @@ def test_nested_child_and_derived_problem_counts() -> None:
         runtime.close()
 
 
-def test_implicit_child_with_max_fe_is_checked_on_first_use() -> None:
+def test_implicit_child_with_max_fe_is_checked_on_its_first_step() -> None:
     from saealib import max_fe
 
     parent_problem = _problem(2)
@@ -461,8 +461,10 @@ def test_implicit_child_with_max_fe_is_checked_on_first_use() -> None:
     )
     runtime = _Runtime(root, parent_problem, ScriptedEvaluator(), seed=12)
     try:
+        assert child.observation.step == 0
+        runtime.step()
         with pytest.raises(ConfigurationError, match="derive"):
-            child.observation
+            runtime.step()
     finally:
         runtime.close()
 

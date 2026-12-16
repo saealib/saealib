@@ -1,11 +1,11 @@
 """Deterministic random streams derived from a run's entropy.
 
 Every position of a component tree gets its own stream.  A stream's key is built
-from the derivation version, the enclosing branch path, the position, and the
-replacement number of every prefix of the position, so two positions never share
-a stream and replacing a component re-keys that component and everything below
-it.  The key is hashed into eight 32-bit words that seed a NumPy ``PCG64``
-generator, which makes the derivation reproducible across processes.
+from the derivation version, the position, and the replacement number of every
+prefix of the position, so two positions never share a stream and replacing a
+component re-keys that component and everything below it.  The key is hashed
+into eight 32-bit words that seed a NumPy ``PCG64`` generator, which makes the
+derivation reproducible across processes.
 
 `_RandomStreams` owns the streams of one run.  It creates a generator on first
 request, so the order in which components ask for their streams does not matter,
@@ -26,7 +26,6 @@ from __future__ import annotations
 import hashlib
 import numbers
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
 from typing import Any, Final, NamedTuple, cast
 
 import numpy as np
@@ -47,7 +46,6 @@ _HASH_PERSON: Final = b"saealib-rng"
 _LENGTH_BYTES: Final = 8
 _EXTERNAL_SEED_LIMIT: Final = 2**32
 
-_INVALID_BRANCH_ID: Final = "invalid_branch_id"
 _INVALID_SEED: Final = "invalid_seed"
 _INVALID_STREAM_POSITION: Final = "invalid_stream_position"
 _EXPLICIT_SEED_CHANGED: Final = "explicit_seed_changed"
@@ -56,51 +54,15 @@ _UNSUPPORTED_DERIVATION_VERSION: Final = "unsupported_derivation_version"
 _STREAM_SPAWNED: Final = "random_stream_spawned"
 
 _TAG_DERIVATION_VERSION: Final = b"V"
-_TAG_BRANCH_STEP: Final = b"b"
 _TAG_POSITION: Final = b"P"
 _TAG_NUMBER: Final = b"n"
 _TAG_ATTRIBUTE: Final = b"A"
 _TAG_INDEX: Final = b"I"
 _TAG_STRING_KEY: Final = b"K"
 _TAG_INTEGER_KEY: Final = b"J"
-_TAG_STRING_BRANCH: Final = b"S"
-_TAG_INTEGER_BRANCH: Final = b"N"
 
 
-@dataclass(frozen=True)
-class _BranchStep:
-    """One branch below a position of an enclosing namespace.
-
-    Attributes
-    ----------
-    parent : Position
-        Position of the branch inside the enclosing namespace: the run's tree
-        for the first step, or the preceding branch for a later step.
-    branch_id : str or int
-        Identifier of the branch at that parent.  String and integer ids stay
-        distinct.
-    """
-
-    parent: Position
-    branch_id: str | int
-
-    def __post_init__(self) -> None:
-        if type(self.parent) is not Position:
-            raise ValidationError("A branch step parent must be a Position")
-        if type(self.branch_id) is not str and type(self.branch_id) is not int:
-            raise ValidationError("A branch id must be a string or an integer")
-        if isinstance(self.branch_id, str):
-            try:
-                self.branch_id.encode("utf-8")
-            except UnicodeEncodeError as error:
-                raise ConfigurationError(
-                    "A string branch id must be encodable as UTF-8",
-                    code=_INVALID_BRANCH_ID,
-                ) from error
-
-
-_BranchPath = tuple[_BranchStep, ...]
-_NumberSource = Callable[[_BranchPath, Position], int]
+_NumberSource = Callable[[Position], int]
 _Seed = int | tuple[int, ...]
 _SeedInput = _Seed | list[int] | np.ndarray
 
@@ -151,8 +113,7 @@ def _write_text(buffer: bytearray, tag: bytes, value: str) -> None:
     """Append UTF-8 text with its type tag and length.
 
     A position segment is persisted in its escaped text form, which keeps lone
-    surrogates distinct through a JSON round trip; a branch id is validated as
-    UTF-8 by `_BranchStep` before it reaches this encoding.
+    surrogates distinct through a JSON round trip.
     """
     _write_field(buffer, tag, value.encode("utf-8", "surrogatepass"))
 
@@ -170,37 +131,28 @@ def _write_segment(buffer: bytearray, segment: Attribute | Index | Key) -> None:
 
 
 def _write_position(
-    buffer: bytearray,
-    position: Position,
-    branch: _BranchPath,
-    numbers: _NumberSource,
+    buffer: bytearray, position: Position, numbers: _NumberSource
 ) -> None:
     """Append a position interleaved with the numbers of its prefixes."""
     prefixes = _prefixes(position)
     buffer += _TAG_POSITION
     buffer += len(prefixes).to_bytes(_LENGTH_BYTES, "big")
-    _write_decimal(buffer, _TAG_NUMBER, numbers(branch, prefixes[0]))
+    _write_decimal(buffer, _TAG_NUMBER, numbers(prefixes[0]))
     for segment, prefix in zip(position.parts, prefixes[1:]):
         _write_segment(buffer, segment)
-        _write_decimal(buffer, _TAG_NUMBER, numbers(branch, prefix))
+        _write_decimal(buffer, _TAG_NUMBER, numbers(prefix))
 
 
-def _canonical_bytes(
-    branch: _BranchPath,
-    position: Position,
-    numbers: _NumberSource,
-) -> bytes:
+def _canonical_bytes(position: Position, numbers: _NumberSource) -> bytes:
     """Return the canonical encoding of one derivation key.
 
     Parameters
     ----------
-    branch : tuple of _BranchStep
-        Branch path that encloses ``position``.
     position : Position
-        Position inside that branch.
+        Position of the component tree.
     numbers : callable
-        Returns the replacement number of one branch path and position; a
-        missing number counts as zero.
+        Returns the replacement number of one position; a missing number counts
+        as zero.
 
     Returns
     -------
@@ -211,37 +163,20 @@ def _canonical_bytes(
     """
     buffer = bytearray()
     _write_decimal(buffer, _TAG_DERIVATION_VERSION, _DERIVATION_VERSION)
-    enclosing: _BranchPath = ()
-    for step in branch:
-        buffer += _TAG_BRANCH_STEP
-        if isinstance(step.branch_id, str):
-            _write_text(buffer, _TAG_STRING_BRANCH, step.branch_id)
-        else:
-            _write_decimal(buffer, _TAG_INTEGER_BRANCH, step.branch_id)
-        _write_position(buffer, step.parent, enclosing, numbers)
-        enclosing = (*enclosing, step)
-    _write_position(buffer, position, branch, numbers)
+    _write_position(buffer, position, numbers)
     return bytes(buffer)
 
 
-def _stream_key(
-    branch: _BranchPath,
-    position: Position,
-    numbers: _NumberSource,
-) -> tuple[int, ...]:
+def _stream_key(position: Position, numbers: _NumberSource) -> tuple[int, ...]:
     """Return the entropy-independent key words of one stream.
 
     Parameters
     ----------
-    branch : tuple of _BranchStep
-        Branch path that encloses ``position``.  An empty path names the run's
-        own tree.
     position : Position
-        Position inside that branch.
+        Position of the stream.
     numbers : callable
-        Returns the replacement number of one branch path and position.  Every
-        prefix number participates, so bumping an ancestor re-keys its
-        descendants.
+        Returns the replacement number of one position.  Every prefix number
+        participates, so bumping an ancestor re-keys its descendants.
 
     Returns
     -------
@@ -249,7 +184,7 @@ def _stream_key(
         Eight unsigned 32-bit words of the key digest.
     """
     digest = hashlib.blake2b(
-        _canonical_bytes(branch, position, numbers),
+        _canonical_bytes(position, numbers),
         digest_size=_HASH_DIGEST_SIZE,
         person=_HASH_PERSON,
     ).digest()
@@ -257,6 +192,45 @@ def _stream_key(
         int.from_bytes(digest[offset : offset + 4], "big")
         for offset in range(0, _HASH_DIGEST_SIZE, 4)
     )
+
+
+def _branch_seed(
+    enclosing_entropy: _Seed,
+    *,
+    caller_position: Position,
+    step: int,
+    template_position: Position,
+    key: object,
+    common: object | None,
+) -> int:
+    """Return the seed of a branch's own stream table.
+
+    ``enclosing_entropy``, the caller position and step enter always; ``common``
+    replaces only the template position and key when given.
+    """
+    buffer = bytearray()
+    if isinstance(enclosing_entropy, tuple):
+        buffer += b"T"
+        _write_decimal(buffer, _TAG_NUMBER, len(enclosing_entropy))
+        for value in enclosing_entropy:
+            _write_decimal(buffer, _TAG_NUMBER, value)
+    else:
+        buffer += b"I"
+        _write_decimal(buffer, _TAG_NUMBER, enclosing_entropy)
+    _write_position(buffer, caller_position, lambda prefix: 0)
+    _write_decimal(buffer, _TAG_NUMBER, step)
+    value = common if common is not None else key
+    if common is None:
+        _write_position(buffer, template_position, lambda prefix: 0)
+    tag = _TAG_INTEGER_KEY if type(value) is int else _TAG_STRING_KEY
+    if type(value) is str:
+        _write_text(buffer, tag, value)
+    else:
+        _write_decimal(buffer, tag, cast(int, value))
+    digest = hashlib.blake2b(
+        bytes(buffer), digest_size=_HASH_DIGEST_SIZE, person=_HASH_PERSON
+    ).digest()
+    return int.from_bytes(digest, "big")
 
 
 def _derive_generator(
@@ -411,11 +385,7 @@ def _derive_stream(
         return _explicit_generator(seed)
     return _derive_generator(
         entropy,
-        _stream_key(
-            (),
-            position,
-            lambda branch, prefix: numbers.get(prefix, 0),
-        ),
+        _stream_key(position, lambda prefix: numbers.get(prefix, 0)),
     )
 
 

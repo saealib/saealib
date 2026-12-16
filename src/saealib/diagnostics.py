@@ -795,6 +795,13 @@ for _runtime_name, _runtime_description in (
         "A bound component was written outside its pending view.",
     ),
     ("runtime_closed", "A call was made on a run that is closed."),
+    ("branch_problem", "A Problem would be counted on both sides."),
+    ("branch_template_copy_failed", "A branch template cannot be copied."),
+    ("branch_evaluator_missing", "A branch call has no evaluator argument."),
+    ("branch_evaluator_not_immediate", "A branch evaluator is not immediate."),
+    ("branch_key_reused", "A branch key is used twice for one template."),
+    ("template_role", "A branch template lacks the optimization role."),
+    ("template_advanced", "A branch template has advanced or finished."),
     (
         "runtime_reentered",
         "A call-out of a guarded run region tried to start another guarded region.",

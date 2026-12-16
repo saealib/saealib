@@ -1,0 +1,267 @@
+"""User-style examples: acquisition maximization and trust-region branches."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from saealib import (
+    GA,
+    CrossoverBLXAlpha,
+    EvaluateAll,
+    MutationUniform,
+    Problem,
+    RandomInitializer,
+    SequentialSelection,
+    SerialEvaluator,
+    TruncationSelection,
+    max_fe,
+    max_gen,
+)
+from saealib.acquisition import MeanPrediction
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+from saealib.strategies.direct import _direct_component
+from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
+
+
+def _problem(dim: int = 2) -> Problem:
+    def objective(x: Any) -> np.ndarray:
+        values = np.asarray(x, dtype=float)
+        return np.array([float(np.sum((values - 0.25) ** 2))])
+
+    return Problem(
+        func=objective,
+        dim=dim,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0] * dim,
+        ub=[5.0] * dim,
+    )
+
+
+def _inner(
+    *,
+    n_offspring: int = 2,
+    generations: int = 2,
+) -> Optimizer:
+    algorithm = GA(
+        CrossoverBLXAlpha(prob=1.0, alpha=0.4),
+        MutationUniform(prob_var=0.5),
+        SequentialSelection(),
+        TruncationSelection(),
+    )._for_driver()
+    return Optimizer(
+        _direct_component(n_offspring=n_offspring, algorithm=algorithm),
+        RandomInitializer(n_offspring, n_offspring),
+        max_gen(generations),
+    )
+
+
+class _AcquisitionMaximizer(OptimizationStrategy):
+    requires_surrogate = True
+
+    def __init__(
+        self,
+        surrogate_manager: Any,
+        acquisition: Any,
+        evaluation_planner: Any,
+        inner: Optimizer,
+        *,
+        compare_common: Any = "pair",
+    ) -> None:
+        self.surrogate_manager = surrogate_manager
+        self.acquisition = acquisition
+        self.evaluation_planner = evaluation_planner
+        self.inner = inner
+        self.other = _inner()
+        self.compare_common = compare_common
+        self.compared: list[tuple[Any, Any]] = []
+
+    def propose(
+        self, population, archive, *, progress, limit, comparator=None
+    ) -> Proposal:
+        self.surrogate_manager.fit(
+            archive,
+            population=population,
+            comparator=comparator,
+            progress=progress,
+        )
+        prepared = self.acquisition.prepare(archive, progress=progress)
+
+        def score(x: Any) -> np.ndarray:
+            batch = np.atleast_2d(x)
+            prediction = self.surrogate_manager.predict(
+                batch,
+                archive,
+                refit=False,
+                population=population,
+                comparator=comparator,
+                progress=progress,
+            )
+            return self.acquisition.evaluate(
+                batch,
+                prediction,
+                archive,
+                prepared=prepared,
+                progress=progress,
+            ).scores
+
+        problem = Problem(
+            func=score,
+            dim=self.problem.dim,
+            n_obj=1,
+            direction=np.array([1.0]),
+            space=self.problem.space,
+        )
+        result = self.solve(
+            self.inner,
+            key="acquisition",
+            problem=problem,
+            evaluator=SerialEvaluator(),
+        )
+        if progress.step == 1:
+            left = self.branch(
+                self.inner,
+                key="left",
+                common=self.compare_common,
+                problem=problem,
+                evaluator=SerialEvaluator(),
+            )
+            right = self.branch(
+                self.other,
+                key="right",
+                common=self.compare_common,
+                problem=problem,
+                evaluator=SerialEvaluator(),
+            )
+            while left.step_once() is not StepStatus.FINISHED:
+                pass
+            while right.step_once() is not StepStatus.FINISHED:
+                pass
+            left_obs, right_obs = left.observation, right.observation
+            self.compared.append(
+                (
+                    left_obs.archive.get_array("x")[: len(left_obs.archive)],
+                    right_obs.archive.get_array("x")[: len(right_obs.archive)],
+                )
+            )
+        scores = result.archive.get_array("f")[: len(result.archive), 0]
+        best = int(np.argmax(scores))
+        candidates = population.empty_like()
+        candidates.extend({"x": result.archive.get_array("x")[[best]]})
+        plan = self.evaluation_planner.plan(candidates, None)
+        return Proposal(candidates=candidates, plan=plan)
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        pass
+
+
+def test_bayesian_optimization_maximizes_acquisition_and_compares_with_common() -> None:
+    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
+    strategy = _AcquisitionMaximizer(
+        manager, MeanPrediction(), EvaluateAll()._for_driver(), _inner()
+    )
+    root = Optimizer(strategy, RandomInitializer(4, 4), max_fe(8))
+    evaluator = SerialEvaluator()
+    runtime = _Runtime(root, _problem(), evaluator, seed=3)
+    try:
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        observation = runtime.optimization.observation
+        assert observation.finish_reason == "termination"
+        assert observation.fe == 8
+        assert len(observation.archive) == 8
+        assert runtime.ledger.charged == 8
+        assert strategy.compared
+        left, right = strategy.compared[0]
+        np.testing.assert_array_equal(left, right)
+        assert all(np.all(np.isfinite(left)) for left in (left, right))
+    finally:
+        runtime.close()
+
+
+class _TrustRegionSearch(OptimizationStrategy):
+    requires_surrogate = True
+
+    def __init__(self, inner: Optimizer) -> None:
+        self.inner = inner
+        self.evaluation_planner = EvaluateAll()._for_driver()
+        self.inner_bounds: list[tuple[np.ndarray, np.ndarray]] = []
+        self.inner_archives: list[np.ndarray] = []
+
+    @staticmethod
+    def inner_objective(x: Any) -> np.ndarray:
+        values = np.asarray(x, dtype=float)
+        return np.array([float(np.sum((values - 0.25) ** 2))])
+
+    def propose(
+        self, population, archive, *, progress, limit, comparator=None
+    ) -> Proposal:
+        if len(archive):
+            x = archive.get_array("x")[: len(archive)]
+            f = archive.get_array("f")[: len(archive), 0]
+            center = np.asarray(x[int(np.argmin(f))], dtype=float)
+        else:
+            center = np.zeros(self.problem.dim)
+        radius = 2.0 / (1 + progress.step)
+        lb = center - radius
+        ub = center + radius
+        problem = Problem(
+            func=self.inner_objective,
+            dim=self.problem.dim,
+            n_obj=1,
+            direction=self.problem.direction,
+            lb=lb,
+            ub=ub,
+        )
+        result = self.solve(
+            self.inner,
+            key=f"trust-{progress.step}",
+            problem=problem,
+            evaluator=SerialEvaluator(),
+        )
+        xs = np.asarray(
+            result.archive.get_array("x")[: len(result.archive)], dtype=float
+        )
+        assert np.all(xs >= lb - 1e-9) and np.all(xs <= ub + 1e-9)
+        self.inner_bounds.append((lb, ub))
+        self.inner_archives.append(xs)
+        scores = result.archive.get_array("f")[: len(result.archive), 0]
+        best = int(np.argmin(scores))
+        candidates = population.empty_like()
+        candidates.extend({"x": xs[[best]]})
+        plan = self.evaluation_planner.plan(candidates, None)
+        return Proposal(candidates=candidates, plan=plan)
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        pass
+
+
+def test_trust_region_branch_has_narrower_bounds_each_step() -> None:
+    strategy = _TrustRegionSearch(_inner(n_offspring=2, generations=1))
+    root = Optimizer(strategy, RandomInitializer(4, 4), max_gen(2))
+    runtime = _Runtime(root, _problem(), SerialEvaluator(), seed=5)
+    try:
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        assert len(strategy.inner_bounds) == 2
+        widths = [np.max(ub - lb) for lb, ub in strategy.inner_bounds]
+        assert widths[0] > widths[1]
+        for (lb, ub), xs in zip(
+            strategy.inner_bounds, strategy.inner_archives, strict=True
+        ):
+            assert np.all(xs >= lb - 1e-9) and np.all(xs <= ub + 1e-9)
+        assert runtime.optimization.observation.fe < 100
+    finally:
+        runtime.close()

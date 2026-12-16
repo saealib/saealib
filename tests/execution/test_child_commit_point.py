@@ -13,7 +13,7 @@ from saealib import RandomInitializer, max_fe, max_gen
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component.parameters import runtime_parameters
 from saealib.component.position import Position
-from saealib.exceptions import ReplacementRejectedError
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
@@ -542,14 +542,22 @@ def test_a_refusal_before_the_transitions_leaves_unused_children_without_state()
     runtime = _Runtime(
         root, _problem(2), ScriptedEvaluator(), seed=3, on_rejection="stop"
     )
+
+    class Refusing(Strategy):
+        def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+            raise ConfigurationError("entering strategy refused by its problem")
+
     try:
         runtime.step()
         kept = (good.strategy, shared.strategy)
         look = _Look()
-        for strategy in kept:
-            position = runtime.tree.position_of(strategy)
-            runtime.request(ReplaceComponent(position, Strategy(n=2), transition=look))
-        with pytest.raises(ReplacementRejectedError, match="max_fe"):
+        good_position = runtime.tree.position_of(good.strategy)
+        shared_position = runtime.tree.position_of(shared.strategy)
+        runtime.request(ReplaceComponent(good_position, Refusing(n=2), transition=look))
+        runtime.request(
+            ReplaceComponent(shared_position, Strategy(n=2), transition=look)
+        )
+        with pytest.raises(ReplacementRejectedError, match="entering strategy refused"):
             runtime.step()
         assert not look.contexts
         assert (good.strategy, shared.strategy) == kept

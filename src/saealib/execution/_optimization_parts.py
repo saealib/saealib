@@ -29,11 +29,12 @@ def _optimization_parts(
     tree: ComponentTree,
 ) -> dict[Position, _OptimizationPart]:
     """Partition the tree at every optimization node below the root."""
-    roots = [Position.root()]
+    root_position = tree.root_position
+    roots = [root_position]
     roots.extend(
         position
         for position in tree
-        if position != roots[0] and _carries_role(tree[position], "optimization")
+        if position != root_position and _carries_role(tree[position], "optimization")
     )
     buckets: dict[Position, list[Position]] = {root: [] for root in roots}
     owner: dict[Position, Position] = {}
@@ -55,7 +56,7 @@ def _explicit_problem(component: Any) -> Any | None:
 def _problem_decided(part: _OptimizationPart) -> bool:
     """Return whether an optimization's problem is known at construction."""
     return (
-        part.root == Position.root()
+        part.root == part.tree.root_position
         or _explicit_problem(part.tree[part.root]) is not None
     )
 
@@ -84,7 +85,7 @@ def _prepare_child_comparators(
     problems = _position_problems(tree, root_problem)
     prepared = False
     for position in _optimization_parts(tree):
-        if position == Position.root():
+        if position == tree.root_position:
             continue
         component = tree[position]
         if entering is not None and id(component) not in entering:

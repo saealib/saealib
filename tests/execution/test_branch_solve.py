@@ -1,0 +1,2154 @@
+"""Short-lived inner optimizations with a given evaluator."""
+
+from __future__ import annotations
+
+import ast
+import gc
+import weakref
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from test_driver import Strategy
+
+from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
+from saealib.callback import (
+    PostAskEvent,
+    PostEvaluationEvent,
+    PostEvaluationRequestEvent,
+    RunStartEvent,
+)
+from saealib.component import Component
+from saealib.component.parameters import runtime_parameters
+from saealib.component.position import Position
+from saealib.core.contracts import RepresentationSpec
+from saealib.diagnostics import DIAGNOSTIC_CODES
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution import branch as branch_module
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+from saealib.execution.islands import Islands
+from saealib.space import PermutationSpace
+
+
+def _problem(
+    dim: int = 2,
+    *,
+    direction: float = -1.0,
+    func: Any | None = None,
+    lb: Any = None,
+    ub: Any = None,
+    space: Any = None,
+    source: Any = None,
+    hard_max_fe: int | None = None,
+) -> Problem:
+    def default(x: Any) -> np.ndarray:
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    return Problem(
+        func=default if func is None else func,
+        dim=dim,
+        n_obj=1,
+        direction=np.array([direction]),
+        lb=[-5.0] * dim if lb is None else lb,
+        ub=[5.0] * dim if ub is None else ub,
+        space=space,
+        source=source,
+        hard_max_fe=hard_max_fe,
+    )
+
+
+def _inner_problem() -> Problem:
+    return _problem(
+        2,
+        direction=1.0,
+        func=lambda x: np.array(
+            [-float(np.sum((np.asarray(x, dtype=float) - 0.25) ** 2))]
+        ),
+    )
+
+
+class Caller(OptimizationStrategy):
+    """A parent strategy that runs one test callback in propose."""
+
+    requires_surrogate = False
+
+    def __init__(self, action: Any) -> None:
+        self.action = action
+
+    def propose(
+        self, population, archive, *, progress, limit, comparator=None
+    ) -> Proposal:
+        self.action(self, progress)
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        pass
+
+
+class _Holder(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, child: Optimizer) -> None:
+        self.child = child
+
+    def propose(
+        self, population, archive, *, progress, limit, comparator=None
+    ) -> Proposal:
+        self.child.step_once()
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        pass
+
+
+@runtime_parameters("shift")
+class _ParamsStrategy(Strategy):
+    def __init__(self, n: int = 1) -> None:
+        super().__init__(n=n)
+        self.shift = 0.0
+
+
+def _template(generations: int = 2, n: int = 2, *, vary: bool = True) -> Optimizer:
+    return Optimizer(
+        Strategy(n=n, vary=vary),
+        RandomInitializer(n, n),
+        max_gen(generations),
+    )
+
+
+def _run(
+    action: Any,
+    outer: Problem,
+    *,
+    attrs: dict[str, Any] | None = None,
+    generations: int = 3,
+    seed: int = 1,
+    callbacks: Any = None,
+) -> tuple[_Runtime, Optimizer, Caller, list[StepStatus]]:
+    caller = Caller(action)
+    for name, value in ({} if attrs is None else attrs).items():
+        setattr(caller, name, value)
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(generations))
+    runtime = _Runtime(root, outer, SerialEvaluator(), seed=seed)
+    if callbacks is not None:
+        callbacks(runtime)
+    return runtime, root, caller, []
+
+
+def _drive(runtime: _Runtime) -> list[StepStatus]:
+    statuses: list[StepStatus] = []
+    while True:
+        status = runtime.step()
+        statuses.append(status)
+        if status is StepStatus.FINISHED:
+            return statuses
+
+
+def test_solve_maximizes_acquisition_with_given_evaluator() -> None:
+    inner_problem = _inner_problem()
+    inner = _template(2, 2)
+    results: list[Any] = []
+    calls = {"n": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["n"] += 1
+        return np.array([-float(np.sum((np.asarray(x, dtype=float) - 0.25) ** 2))])
+
+    scored = _problem(2, direction=1.0, func=score)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(
+                strategy.solve(
+                    strategy.inner,
+                    key="acquisition",
+                    problem=scored,
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    try:
+        statuses = _drive(runtime)
+        assert statuses[-1] is StepStatus.FINISHED
+        assert len(results) == 1
+        result = results[0]
+        x = result.archive.get_array("x")[: len(result.archive)]
+        f = result.archive.get_array("f")[: len(result.archive), 0]
+        expected = np.array(
+            [-float(np.sum((np.asarray(v, dtype=float) - 0.25) ** 2)) for v in x]
+        )
+        np.testing.assert_allclose(f, expected)
+        assert np.isfinite(f).all()
+        assert result.fe == len(x) > 0
+        assert result.problem is not inner_problem
+        assert result.problem.n_obj == 1
+        assert result.finish_reason == "termination"
+        assert runtime.ledger.charged == 1
+        assert calls["n"] >= result.fe
+    finally:
+        runtime.close()
+
+
+def test_branch_compare_with_common_matches_streams_independently() -> None:
+    def run_pair() -> tuple[Any, ...]:
+        results: list[Any] = []
+        templates = {"left": _template(2, 2), "right": _template(2, 2)}
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step == 1:
+                results.append(
+                    strategy.solve(
+                        strategy.left,
+                        key="left",
+                        common="pair",
+                        problem=_inner_problem(),
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+                results.append(
+                    strategy.solve(
+                        strategy.right,
+                        key="right",
+                        common="pair",
+                        problem=_inner_problem(),
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+
+        runtime, _, _, _ = _run(
+            action,
+            _problem(2),
+            attrs={"left": templates["left"], "right": templates["right"]},
+            generations=1,
+        )
+        try:
+            _drive(runtime)
+            return tuple(
+                (
+                    r.archive.get_array("x")[: len(r.archive)].tolist(),
+                    r.archive.get_array("f")[: len(r.archive)].tolist(),
+                    r.fe,
+                )
+                for r in results
+            )
+        finally:
+            runtime.close()
+
+    left, right = run_pair()
+    assert left == right
+
+    single: list[Any] = []
+    inner = _template(2, 2)
+
+    def action_single(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            single.append(
+                strategy.solve(
+                    strategy.inner,
+                    key="left",
+                    common="pair",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(
+        action_single, _problem(2), attrs={"inner": inner}, generations=1
+    )
+    try:
+        _drive(runtime)
+        r = single[0]
+        assert (
+            r.archive.get_array("x")[: len(r.archive)].tolist(),
+            r.archive.get_array("f")[: len(r.archive)].tolist(),
+            r.fe,
+        ) == left
+    finally:
+        runtime.close()
+
+
+def test_trust_region_branch_uses_narrower_bounds_each_step() -> None:
+    bounds = [(1.0, 1.5), (0.5, 1.0), (0.0, 0.5)]
+    results: list[Any] = []
+    seen_bounds: list[tuple[float, float]] = []
+    inner = _template(1, 2, vary=False)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if 1 <= progress.step <= 3:
+            lb, ub = bounds[progress.step - 1]
+            problem = _problem(
+                2,
+                direction=1.0,
+                func=lambda x: np.array([-float(np.sum(np.asarray(x) ** 2))]),
+                lb=[lb] * 2,
+                ub=[ub] * 2,
+            )
+            result = strategy.solve(
+                strategy.inner,
+                key=f"tr-{progress.step}",
+                problem=problem,
+                evaluator=SerialEvaluator(),
+            )
+            results.append(result)
+            seen_bounds.append((lb, ub))
+            x = result.archive.get_array("x")[: len(result.archive)]
+            assert np.all(x >= lb - 1e-12) and np.all(x <= ub + 1e-12)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=3)
+    try:
+        _drive(runtime)
+        assert len(results) == 3
+        assert seen_bounds == bounds
+        widths = [
+            r.archive.get_array("x")[: len(r.archive)].max(axis=0)
+            - r.archive.get_array("x")[: len(r.archive)].min(axis=0)
+            for r in results
+        ]
+        assert all(np.all(w > 0) for w in widths)
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("method", ["branch", "solve"])
+def test_missing_evaluator_names_the_argument_and_position(method: str) -> None:
+    inner = _template(1, 1)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            getattr(strategy, method)(strategy.inner, key="k", problem=_inner_problem())
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError, match="evaluator argument") as info:
+            runtime.step()
+        assert "evaluator" in str(info.value)
+        assert "strategy" in str(info.value)
+    finally:
+        runtime.close()
+
+
+def test_evaluator_overriding_submit_is_refused_before_evaluation() -> None:
+    calls = {"n": 0}
+
+    class Overriding(SerialEvaluator):
+        def submit(self, request: Any, problem: Any) -> Any:
+            calls["n"] += 1
+            return super().submit(request, problem)
+
+    inner = _template(1, 1)
+    evaluator = Overriding()
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.inner,
+                key="k",
+                problem=_inner_problem(),
+                evaluator=evaluator,
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError, match="overriding submit") as info:
+            runtime.step()
+        assert "submit" in str(info.value)
+        assert calls["n"] == 0
+    finally:
+        runtime.close()
+
+
+def test_duplicate_key_in_one_step_is_refused_and_next_step_reuses_it() -> None:
+    inner = _template(1, 1)
+    external: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.inner,
+                key="same",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+        elif progress.step == 2:
+            strategy.solve(
+                strategy.inner,
+                key="same",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            try:
+                strategy.solve(
+                    strategy.inner,
+                    key="same",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            except ConfigurationError as error:
+                external["duplicate"] = str(error)
+        elif progress.step == 3:
+            other = strategy.other
+            strategy.solve(
+                strategy.inner,
+                key="shared-name",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            strategy.solve(
+                other,
+                key="shared-name",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            strategy.solve(
+                strategy.inner,
+                key="another",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(
+        action,
+        _problem(2),
+        attrs={"inner": inner, "other": _template(1, 1)},
+        generations=3,
+    )
+    try:
+        _drive(runtime)
+        assert "same" in external["duplicate"]
+        assert "strategy.inner" in external["duplicate"]
+    finally:
+        runtime.close()
+
+
+def test_templates_at_different_positions_and_keys_use_independent_streams() -> None:
+    def run(common: Any) -> tuple[Any, Any]:
+        results: list[Any] = []
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step == 1:
+                results.append(
+                    strategy.solve(
+                        strategy.left,
+                        key="a",
+                        common=common,
+                        problem=_inner_problem(),
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+                results.append(
+                    strategy.solve(
+                        strategy.right,
+                        key="b",
+                        common=common,
+                        problem=_inner_problem(),
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+
+        runtime, _, _, _ = _run(
+            action,
+            _problem(2),
+            attrs={"left": _template(1, 2), "right": _template(1, 2)},
+            generations=1,
+        )
+        try:
+            _drive(runtime)
+            return tuple(
+                r.archive.get_array("x")[: len(r.archive)].tolist() for r in results
+            )
+        finally:
+            runtime.close()
+
+    assert run("pair")[0] == run("pair")[1]
+    assert run(None)[0] != run(None)[1]
+
+
+def test_same_template_different_keys_without_common_differ() -> None:
+    results: list[Any] = []
+    inner = _template(1, 2)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            for key in ("left", "right"):
+                results.append(
+                    strategy.solve(
+                        strategy.inner,
+                        key=key,
+                        problem=_inner_problem(),
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        _drive(runtime)
+        left = results[0].archive.get_array("x")[: len(results[0].archive)]
+        right = results[1].archive.get_array("x")[: len(results[1].archive)]
+        assert left.tolist() != right.tolist()
+    finally:
+        runtime.close()
+
+
+def test_released_branch_refuses_advance_and_keeps_observation_readable() -> None:
+    inner = _template(3, 2)
+    saved: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            run = strategy.branch(
+                strategy.inner,
+                key="held",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            assert run.step_once() is StepStatus.ADVANCED
+            saved["handle"] = run
+            saved["observation"] = run.observation
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    try:
+        _drive(runtime)
+        handle = saved["handle"]
+        observation = saved["observation"]
+        assert observation.step == 0
+        assert len(observation.archive) == 2
+        with pytest.raises(ConfigurationError, match="step that created") as info:
+            handle.step_once()
+        assert "not bound" in str(info.value)
+        with pytest.raises(ConfigurationError, match="step that created"):
+            handle.observation
+        with pytest.raises(ConfigurationError, match="not bound"):
+            handle.strategy.rng
+        assert observation.step == 0
+        assert len(observation.archive) == 2
+        assert observation.archive.get_array("x")[:2].shape == (2, 2)
+    finally:
+        runtime.close()
+
+
+def test_cleanup_releases_template_copy_and_leaves_run_streams_and_ledger() -> None:
+    inner = _template(1, 2)
+    external: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            run = strategy.branch(
+                strategy.inner,
+                key="weak",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            external["weak"] = weakref.ref(run)
+            external["observation"] = run.observation
+            run.step_once()
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    try:
+        runtime.step()
+        streams_before = runtime.streams.export_state()
+        charged_before = runtime.ledger.charged
+        runtime.step()
+        gc.collect()
+        assert external["weak"]() is None
+        assert external["observation"].archive.get_array("x").shape[1] == 2
+        assert runtime.streams.export_state() == streams_before
+        assert runtime.ledger.charged == charged_before
+        assert runtime.tree is not None
+    finally:
+        runtime.close()
+
+
+def test_solve_unbinds_copied_components_before_returning() -> None:
+    captured: list[Any] = []
+
+    class Capture(Strategy):
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            captured.append(self)
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    inner = Optimizer(Capture(n=1), RandomInitializer(1, 1), max_gen(1))
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.inner,
+                key="unbind",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"inner": inner}, generations=1
+        )
+        try:
+            runtime.step()
+            runtime.step()
+            assert len(captured) == 1
+            with pytest.raises(ConfigurationError, match="not bound"):
+                captured[0].rng
+            with pytest.raises(ConfigurationError, match="not bound"):
+                captured[0].problem
+        finally:
+            runtime.close()
+    finally:
+        if enabled:
+            gc.enable()
+
+
+def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() -> None:
+    inner = Optimizer(
+        Strategy(n=2, vary=False),
+        RandomInitializer(2, 2),
+        max_fe(2),
+    )
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(
+                strategy.solve(
+                    strategy.inner,
+                    key="budget",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        _drive(runtime)
+        assert results[0].fe == 2
+        assert results[0].finish_reason in {"termination", "empty_proposal"}
+    finally:
+        runtime.close()
+
+
+def test_template_point_and_value_changes_are_copied_committed_not_pending() -> None:
+    @runtime_parameters("shift")
+    class ShiftStrategy(Strategy):
+        def __init__(self, shift: float = 0.0) -> None:
+            super().__init__(n=1)
+            self.shift = shift
+
+    inner = Optimizer(ShiftStrategy(0.0), RandomInitializer(1, 1), max_gen(1))
+    seen: list[float] = []
+    external: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step in (1, 2):
+            if progress.step == 1:
+                strategy.inner.strategy.pending.shift = 2.5
+            result = strategy.solve(
+                strategy.inner,
+                key="copy",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            seen.append(float(strategy.inner.strategy.shift))
+            external[progress.step] = result
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    try:
+        runtime.step()
+        runtime.step()
+        assert inner.strategy.shift == 0.0
+        runtime.step()
+        assert inner.strategy.shift == 2.5
+        assert seen == [0.0, 2.5]
+    finally:
+        runtime.close()
+
+
+def test_template_problem_test_and_run_ledger_refusal() -> None:
+    outer = _problem(2)
+    derived = outer.derive()
+    unrelated = _problem(2, func=outer.func)
+    inner = _template(1, 1)
+    external: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            for name, problem in (
+                ("same", None),
+                ("derived", derived),
+                ("unrelated", unrelated),
+            ):
+                try:
+                    strategy.solve(
+                        strategy.inner,
+                        key=name,
+                        problem=problem,
+                        evaluator=SerialEvaluator(),
+                    )
+                except ConfigurationError as error:
+                    external[name] = str(error)
+
+    runtime, _, _, _ = _run(action, outer, attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert set(external) == {"same", "derived", "unrelated"}
+        assert runtime.ledger.charged == 1
+        assert inner.observation.finish_reason is None
+    finally:
+        runtime.close()
+
+
+def test_template_component_checked_against_branch_problem_at_creation() -> None:
+    class VectorStrategy(Strategy):
+        _representation_requirement = RepresentationSpec(kind="vector")
+
+    inner = Optimizer(VectorStrategy(n=1), RandomInitializer(1, 1), max_gen(1))
+    permutation = _problem(2, space=PermutationSpace(2), func=lambda x: x)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.inner,
+                key="bad",
+                problem=permutation,
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError, match="representation") as info:
+            runtime.step()
+        assert any(
+            "strategy" in str(diagnostic.path) for diagnostic in info.value.diagnostics
+        )
+    finally:
+        runtime.close()
+
+
+def test_template_advanced_as_child_is_refused() -> None:
+    child = Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(2))
+    external: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.child.step_once()
+            try:
+                strategy.solve(
+                    strategy.child,
+                    key="copy",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            except ConfigurationError as error:
+                external["error"] = str(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"child": child}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert "advanced" in external["error"]
+        assert "strategy.child" in external["error"]
+    finally:
+        runtime.close()
+
+
+def test_branch_outside_role_and_in_callback_is_refused() -> None:
+    inner = _template(1, 1)
+    caller = Caller(lambda strategy, progress: None)
+    caller.inner = inner
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(1))
+    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=4)
+    external: dict[str, Any] = {}
+    try:
+        with pytest.raises(ConfigurationError, match="initialize, propose") as info:
+            caller.branch(
+                inner,
+                key="x",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+        assert "strategy" in str(info.value)
+
+        def on_start(event: Any) -> None:
+            try:
+                caller.branch(
+                    inner,
+                    key="x",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            except ConfigurationError as error:
+                external["callback"] = str(error)
+
+        runtime.callbacks.register(RunStartEvent, on_start)
+        runtime.run()
+        assert "initialize, propose" in external["callback"]
+    finally:
+        runtime.close()
+
+
+def test_function_exception_propagates_and_retry_restores_counts_and_streams() -> None:
+    failure = RuntimeError("inner evaluation failed")
+
+    def run(fail: bool) -> tuple[Any, dict[str, Any], Any]:
+        state = {"count": 0, "raised": False}
+
+        def score(x: Any) -> np.ndarray:
+            state["count"] += 1
+            if fail and not state["raised"] and state["count"] >= 2:
+                state["raised"] = True
+                raise failure
+            return np.array([-float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+        given = _problem(2, direction=1.0, func=score)
+        results: list[Any] = []
+        inner = _template(1, 2)
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step == 1:
+                results.append(
+                    strategy.solve(
+                        strategy.inner,
+                        key="retry",
+                        problem=given,
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"inner": inner}, generations=1
+        )
+        raised: Any = None
+        try:
+            runtime.step()
+            if fail:
+                try:
+                    runtime.step()
+                except BaseException as error:
+                    raised = error
+                assert raised is failure
+                runtime.step()
+            else:
+                runtime.step()
+            assert len(results) == 1
+            return results[0], state, raised
+        finally:
+            runtime.close()
+
+    clean, clean_state, clean_raised = run(False)
+    failed, failed_state, raised = run(True)
+    assert clean_raised is None and raised is failure
+    assert failed.fe == clean.fe
+    assert (
+        failed.archive.get_array("x")[: len(failed.archive)].tolist()
+        == clean.archive.get_array("x")[: len(clean.archive)].tolist()
+    )
+    assert (
+        failed.archive.get_array("f")[: len(failed.archive)].tolist()
+        == clean.archive.get_array("f")[: len(clean.archive)].tolist()
+    )
+    assert failed_state["count"] > clean_state["count"]
+
+
+def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
+    failure = RuntimeError("branch failed")
+
+    def score(x: Any) -> np.ndarray:
+        raise failure
+
+    given = _problem(2, direction=1.0, func=score)
+    inner = _template(1, 1)
+    caught: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            try:
+                strategy.solve(
+                    strategy.inner,
+                    key="catches",
+                    problem=given,
+                    evaluator=SerialEvaluator(),
+                )
+            except BaseException as error:
+                caught.append(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        with pytest.raises(RuntimeError, match="branch failed") as info:
+            runtime.step()
+        assert info.value is failure
+        assert caught and caught[0] is failure
+    finally:
+        runtime.close()
+
+
+def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
+    problem = _inner_problem().derive()
+    results: list[Any] = []
+    inner = _template(1, 2)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step in (1, 2):
+            results.append(
+                strategy.solve(
+                    strategy.inner,
+                    key=f"step-{progress.step}",
+                    problem=problem,
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    try:
+        _drive(runtime)
+        assert len(results) == 2
+        assert results[1].fe > results[0].fe
+        assert results[1].fe == 8
+    finally:
+        runtime.close()
+
+    budgeted = _inner_problem().derive(hard_max_fe=6)
+    bounded = _template(1, 2)
+    results2: list[Any] = []
+
+    def action2(strategy: Caller, progress: Any) -> None:
+        if progress.step in (1, 2):
+            results2.append(
+                strategy.solve(
+                    strategy.inner,
+                    key=f"b-{progress.step}",
+                    problem=budgeted,
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime2, _, _, _ = _run(
+        action2, _problem(2), attrs={"inner": bounded}, generations=2
+    )
+    try:
+        _drive(runtime2)
+        assert results2[0].fe == 4
+        assert results2[1].fe == 6
+        assert results2[1].finish_reason == "hard_max_fe"
+    finally:
+        runtime2.close()
+
+
+def test_problem_exception_counts_are_restored_before_retry_of_same_step() -> None:
+    failing = RuntimeError("boom")
+    state = {"failed": False}
+    results: list[Any] = []
+    inner = _template(1, 2)
+
+    def score(x: Any) -> np.ndarray:
+        if not state["failed"] and state.get("calls", 0) >= 1:
+            state["failed"] = True
+            raise failing
+        state["calls"] = state.get("calls", 0) + 1
+        return np.array([-float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    failing_problem = _problem(2, direction=1.0, func=score)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(
+                strategy.solve(
+                    strategy.inner,
+                    key="counts",
+                    problem=failing_problem,
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        with pytest.raises(RuntimeError, match="boom"):
+            runtime.step()
+        runtime.step()
+        assert len(results) == 1
+        assert results[0].fe == 4
+    finally:
+        runtime.close()
+
+
+def test_branch_events_carry_template_position_and_wait_for_root_publication() -> None:
+    inner = _template(1, 2)
+    events: list[Any] = []
+    during_role: list[Any] = []
+    template_position: list[Position] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            template_position.append(strategy.inner.observation.position)
+            baseline = len(events)
+            strategy.solve(
+                strategy.inner,
+                key="events",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            during_role.extend(events[baseline:])
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    runtime.callbacks.register(PostEvaluationEvent, events.append)
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+    runtime.callbacks.register(PostAskEvent, events.append)
+    try:
+        runtime.step()
+        before = len(events)
+        runtime.step()
+        assert template_position
+        branch_events = events[before:]
+        publication_events = [
+            event
+            for event in branch_events
+            if isinstance(event, (PostEvaluationEvent, PostEvaluationRequestEvent))
+        ]
+        assert publication_events
+        assert all(
+            event.ctx.position == template_position[0] for event in branch_events
+        )
+        assert not any(
+            isinstance(event, (PostEvaluationEvent, PostEvaluationRequestEvent))
+            for event in during_role
+        )
+        assert runtime.ledger.charged == 1
+    finally:
+        runtime.close()
+
+
+def test_nested_branch_and_branch_inside_branch() -> None:
+    nested_results: list[Any] = []
+    inner = _template(1, 1)
+
+    class Nesting(OptimizationStrategy):
+        requires_surrogate = False
+
+        def __init__(self, inner: Optimizer) -> None:
+            self.inner = inner
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            if progress.step == 1:
+                nested_results.append(
+                    self.solve(
+                        self.inner,
+                        key="nested",
+                        problem=self.problem,
+                        evaluator=SerialEvaluator(),
+                    )
+                )
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            pass
+
+    outer_template = Optimizer(
+        Nesting(inner),
+        RandomInitializer(1, 1),
+        max_gen(1),
+    )
+    outer_results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            outer_results.append(
+                strategy.solve(
+                    strategy.outer,
+                    key="outer",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"outer": outer_template}, generations=1
+    )
+    try:
+        _drive(runtime)
+        assert len(outer_results) == 1
+        assert outer_results[0].problem.n_obj == 1
+        assert len(nested_results) == 1
+        assert nested_results[0].archive.get_array("x").shape[1] == 2
+    finally:
+        runtime.close()
+
+
+def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> None:
+    def run(fail: bool) -> tuple[Any, ...]:
+        state = {"armed": fail}
+        results: list[Any] = []
+        inner = _template(1, 2)
+        given = _inner_problem()
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step == 1:
+                result = strategy.solve(
+                    strategy.inner,
+                    key="retry-after-branch",
+                    problem=given,
+                    evaluator=SerialEvaluator(),
+                )
+                if state["armed"]:
+                    state["armed"] = False
+                    raise RuntimeError("failed after the branch")
+                results.append(result)
+
+        runtime, _, _, _ = _run(
+            action,
+            _problem(2),
+            attrs={"inner": inner},
+            generations=1,
+            seed=9,
+        )
+        failed = False
+        try:
+            runtime.step()
+            while True:
+                try:
+                    status = runtime.step()
+                except RuntimeError as error:
+                    assert "failed after the branch" in str(error)
+                    failed = True
+                    continue
+                if status is StepStatus.FINISHED:
+                    break
+            assert failed is fail
+            result = results[-1]
+            return (
+                result.fe,
+                result.archive.get_array("x")[: len(result.archive)].tolist(),
+                result.archive.get_array("f")[: len(result.archive)].tolist(),
+                runtime.ledger.charged,
+            )
+        finally:
+            runtime.close()
+
+    assert run(True) == run(False)
+
+
+def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
+    from saealib.execution.commit import ReplaceComponent
+    from saealib.execution.transition import Transition
+
+    class Look(Transition):
+        def __init__(self) -> None:
+            self.contexts: list[Any] = []
+
+        def apply(self, context: Any) -> Any:
+            self.contexts.append(context)
+
+    child = Optimizer(Strategy(n=2), RandomInitializer(2, 2), max_fe(5))
+    caller = Caller(lambda strategy, progress: None)
+    caller.child = child
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=13)
+    look = Look()
+    try:
+        runtime.step()
+        child_strategy_position = runtime.tree.position_of(child.strategy)
+        runtime.request(
+            ReplaceComponent(child_strategy_position, Strategy(n=1), transition=look)
+        )
+        runtime.step()
+        assert look.contexts
+        assert child.observation.step == 0
+    finally:
+        runtime.close()
+
+
+def test_non_optimization_template_is_refused_with_position() -> None:
+    class Slot(Component):
+        pass
+
+    inner = _template(1, 1)
+    slot = Slot()
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.slot,
+                key="bad",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"slot": slot, "inner": inner}, generations=1
+    )
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError, match="optimization role") as info:
+            runtime.step()
+        assert "strategy.slot" in str(info.value)
+    finally:
+        runtime.close()
+
+
+class _ChildCaller(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, inner: Optimizer, results: list[Any]) -> None:
+        self.inner = inner
+        self.results = results
+
+    def propose(
+        self, population, archive, *, progress, limit, comparator=None
+    ) -> Proposal:
+        result = self.solve(
+            self.inner,
+            key="acq",
+            common="pair",
+            problem=_inner_problem(),
+            evaluator=SerialEvaluator(),
+        )
+        self.results.append(
+            result.archive.get_array("x")[: len(result.archive)].tolist()
+        )
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(
+        self, results, population, archive, *, progress, comparator=None
+    ) -> None:
+        pass
+
+
+def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
+    results_left: list[Any] = []
+    results_right: list[Any] = []
+    left = Optimizer(_ChildCaller(_template(1, 2), results_left), None, max_gen(10))
+    right = Optimizer(_ChildCaller(_template(1, 2), results_right), None, max_gen(10))
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            for _ in range(2):
+                strategy.left.step_once()
+            for _ in range(2):
+                strategy.right.step_once()
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"left": left, "right": right}, generations=1
+    )
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(results_left) == len(results_right) == 1
+        assert results_left[0] != results_right[0]
+
+        per_step: list[Any] = []
+        child = Optimizer(_ChildCaller(_template(1, 2), per_step), None, max_gen(10))
+
+        def action_steps(strategy: Caller, progress: Any) -> None:
+            if progress.step == 1:
+                for _ in range(3):
+                    strategy.child.step_once()
+
+        runtime2, _, _, _ = _run(
+            action_steps,
+            _problem(2),
+            attrs={"child": child},
+            generations=1,
+        )
+        try:
+            runtime2.step()
+            runtime2.step()
+            assert len(per_step) == 2
+            assert per_step[0] != per_step[1]
+        finally:
+            runtime2.close()
+    finally:
+        runtime.close()
+
+
+def test_nested_template_optimizer_keeps_its_own_problem() -> None:
+    child_problem = _problem(3, direction=1.0, lb=[0.0] * 3, ub=[1.0] * 3)
+    inner = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=child_problem
+    )
+    seen: list[Any] = []
+
+    class Nesting(OptimizationStrategy):
+        requires_surrogate = False
+
+        def __init__(self, child: Optimizer) -> None:
+            self.child = child
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            if progress.step == 1:
+                seen.append(self.child.problem)
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            pass
+
+    outer = Optimizer(Nesting(inner), RandomInitializer(1, 1), max_gen(1))
+    results: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(
+                strategy.solve(
+                    strategy.outer,
+                    key="outer",
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"outer": outer}, generations=1)
+    try:
+        _drive(runtime)
+        assert results
+        assert seen == [child_problem]
+    finally:
+        runtime.close()
+
+
+def test_many_short_branches_are_released_and_flat() -> None:
+    import time
+
+    inner = Optimizer(Strategy(n=1), None, max_gen(0))
+    weak_refs: list[Any] = []
+    commit_times: list[float] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            start = time.perf_counter()
+            for index in range(1000):
+                run = strategy.branch(
+                    strategy.inner,
+                    key=index,
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+                weak_refs.append(weakref.ref(run))
+                run.step_once()
+            commit_times.append(time.perf_counter() - start)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        gc.collect()
+        assert sum(ref() is not None for ref in weak_refs) == 0
+        assert commit_times and commit_times[0] < 10.0
+    finally:
+        runtime.close()
+
+
+def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> None:
+    calls = {"p": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["p"] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    run_problem = _problem(2, func=score, hard_max_fe=4)
+    child = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=run_problem
+    )
+    template = Optimizer(_Holder(child), RandomInitializer(1, 1), max_gen(2))
+    seen: dict[str, int] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            seen["calls"] = calls["p"]
+            strategy.solve(
+                strategy.inner,
+                key="nested",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(
+        action, run_problem, attrs={"inner": template}, generations=1
+    )
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        message = str(info.value)
+        assert "strategy.inner.strategy.child" in message
+        assert "own Problem" in message
+        assert "without that one as its source" in message
+        assert calls["p"] == seen["calls"]
+    finally:
+        runtime.close()
+
+
+def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> None:
+    calls = {"q": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["q"] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    problem = _problem(2, func=score, hard_max_fe=6)
+    child = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_fe(100), problem=problem
+    )
+    inner = _template(2, 2)
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            seen["branch"] = strategy.solve(
+                strategy.inner,
+                key="first",
+                problem=problem,
+                evaluator=SerialEvaluator(),
+            )
+            seen["after_branch"] = calls["q"]
+        if progress.step == 2:
+            seen["before_child"] = calls["q"]
+            strategy.child.step_once()
+
+    runtime, _, _, _ = _run(
+        action,
+        _problem(2),
+        attrs={"child": child, "inner": inner},
+        generations=2,
+    )
+    try:
+        runtime.step()
+        runtime.step()
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        assert "strategy.child" in str(info.value)
+        assert "own Problem" in str(info.value)
+        assert seen["branch"].fe == 6
+        assert calls["q"] == seen["after_branch"] == seen["before_child"] > 0
+    finally:
+        runtime.close()
+
+
+def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> None:
+    calls = {"q": 0}
+
+    def score(x: Any) -> np.ndarray:
+        calls["q"] += 1
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    problem = _problem(2, func=score, hard_max_fe=6)
+    child = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_fe(100), problem=problem
+    )
+    inner = _template(2, 2)
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.child.step_once()
+            seen["after_child"] = calls["q"]
+            strategy.solve(
+                strategy.inner,
+                key="reuse",
+                problem=problem,
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(
+        action,
+        _problem(2),
+        attrs={"child": child, "inner": inner},
+        generations=1,
+    )
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        assert "strategy.inner" in str(info.value)
+        assert "own Problem" in str(info.value)
+        assert calls["q"] == seen["after_child"]
+    finally:
+        runtime.close()
+
+
+def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation() -> (
+    None
+):
+    problem = _inner_problem()
+    child = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_fe(5), problem=problem
+    )
+    template = Optimizer(_Holder(child), RandomInitializer(1, 1), max_gen(2))
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.inner,
+                key="shared",
+                problem=problem,
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"inner": template}, generations=1
+    )
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        assert info.value.code == "shared_problem_with_max_fe"
+        assert "strategy.inner.strategy.child" in str(info.value)
+        assert "max_fe" in str(info.value)
+    finally:
+        runtime.close()
+
+
+def test_nested_own_problem_count_is_restored_after_failed_outer_step() -> None:
+    outer_given = _inner_problem()
+
+    class Nested(OptimizationStrategy):
+        requires_surrogate = False
+
+        def __init__(self, child: Optimizer) -> None:
+            self.child = child
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            if progress.step >= 1 and self.child.observation.finish_reason is None:
+                self.child.step_once()
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            pass
+
+    def run(fail: bool) -> tuple[dict[str, Any], Any, Any, list[str]]:
+        nested_problem = _problem(2, hard_max_fe=4)
+        child = Optimizer(
+            Strategy(n=1),
+            RandomInitializer(1, 1),
+            max_gen(2),
+            problem=nested_problem,
+        )
+        template = Optimizer(Nested(child), RandomInitializer(1, 1), max_gen(2))
+        box: dict[str, Any] = {}
+        state = {"fail": fail}
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step != 1:
+                return
+            first = strategy.solve(
+                strategy.tmpl,
+                key="b1",
+                problem=outer_given,
+                evaluator=SerialEvaluator(),
+            )
+            if state["fail"]:
+                state["fail"] = False
+                raise RuntimeError("after branch one")
+            second = strategy.solve(
+                strategy.tmpl,
+                key="b2",
+                problem=nested_problem,
+                evaluator=SerialEvaluator(),
+            )
+            box["r1"] = (first.fe, first.finish_reason)
+            box["r2"] = (
+                second.fe,
+                second.finish_reason,
+                len(second.archive),
+                second.step,
+            )
+
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"tmpl": template}, generations=2, seed=8
+        )
+        failures: list[str] = []
+        try:
+            for _ in range(30):
+                try:
+                    status = runtime.step()
+                except RuntimeError as error:
+                    failures.append(str(error))
+                    continue
+                if status is StepStatus.FINISHED:
+                    break
+            count = (
+                runtime._problem_counts[nested_problem].value
+                if nested_problem in runtime._problem_counts
+                else None
+            )
+            return box, count, runtime.ledger.charged, failures
+        finally:
+            runtime.close()
+
+    clean_box, clean_count, clean_charged, clean_failures = run(False)
+    failed_box, failed_count, failed_charged, failed_failures = run(True)
+    assert clean_failures == []
+    assert failed_failures == ["after branch one"]
+    assert failed_box == clean_box
+    assert failed_count == clean_count
+    assert failed_charged == clean_charged
+    assert clean_box["r2"][0] == 4
+    assert clean_box["r2"][2] == 1
+    assert clean_count == 4
+
+
+def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None:
+    class PendingStrategy(Strategy):
+        def __init__(self, n: int = 1) -> None:
+            super().__init__(n=n)
+            self.shift = 0.0
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            self.shift = float(self.pending.shift) + 1.0
+            self.pending.shift = self.shift
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    inner = Optimizer(PendingStrategy(n=1), RandomInitializer(1, 1), max_gen(2))
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                strategy.inner,
+                key="pending",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        with pytest.raises(ConfigurationError) as info:
+            runtime.step()
+        message = str(info.value)
+        assert "copy made by branch() or solve()" in message
+        assert "takes no pending change" in message
+        assert "keeps what it adapts in its own attributes" in message
+    finally:
+        runtime.close()
+
+
+def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
+    inner = Optimizer(_ParamsStrategy(n=1), RandomInitializer(1, 1), max_gen(2))
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copied = strategy.branch(
+                strategy.inner,
+                key="params",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            try:
+                copied.strategy.set_params(shift=2.0)
+            except ConfigurationError as error:
+                errors.append(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(errors) == 1
+        message = str(errors[0])
+        assert "copy made by branch() or solve()" in message
+        assert "takes no pending change" in message
+        assert "keeps what it adapts in its own attributes" in message
+    finally:
+        runtime.close()
+
+
+def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> None:
+    class Adaptive(Strategy):
+        def __init__(self, n: int = 1) -> None:
+            super().__init__(n=n)
+            self.shift = 0.0
+            self.seen: list[tuple[int, float]] = []
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            self.seen.append((progress.step, float(self.shift)))
+            self.shift += 1.0
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    def build() -> Optimizer:
+        strategy = Adaptive(n=2)
+        strategy.seed = 31
+        strategy.generator.seed = 32
+        return Optimizer(strategy, RandomInitializer(2, 2, seed=33), max_gen(3))
+
+    given = _inner_problem()
+    standalone_template = build()
+    runtime = _Runtime(standalone_template, given, SerialEvaluator(), seed=1)
+    try:
+        runtime.run()
+        observation = standalone_template.observation
+        expected = (
+            observation.finish_reason,
+            observation.fe,
+            observation.step,
+            observation.archive.get_array("x")[: len(observation.archive)].tolist(),
+            observation.archive.get_array("f")[: len(observation.archive)].tolist(),
+            list(standalone_template.strategy.seen),
+        )
+    finally:
+        runtime.close()
+
+    def run(fail: bool) -> tuple[list[Any], Any]:
+        template = build()
+        snapshots: list[Any] = []
+        state = {"fail": fail}
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step != 1:
+                return
+            copied = strategy.branch(
+                strategy.tmpl,
+                key="adapt",
+                problem=given,
+                evaluator=SerialEvaluator(),
+            )
+            while copied.step_once() is not StepStatus.FINISHED:
+                pass
+            observation = copied.observation
+            snapshots.append(
+                (
+                    observation.finish_reason,
+                    observation.fe,
+                    observation.step,
+                    observation.archive.get_array("x")[
+                        : len(observation.archive)
+                    ].tolist(),
+                    observation.archive.get_array("f")[
+                        : len(observation.archive)
+                    ].tolist(),
+                    list(copied.strategy.seen),
+                )
+            )
+            if state["fail"]:
+                state["fail"] = False
+                raise RuntimeError("outer failed after branch")
+
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"tmpl": template}, generations=1, seed=1
+        )
+        failures: list[str] = []
+        try:
+            for _ in range(20):
+                try:
+                    status = runtime.step()
+                except RuntimeError as error:
+                    failures.append(str(error))
+                    continue
+                if status is StepStatus.FINISHED:
+                    break
+            assert template.strategy.seen == []
+            assert template.strategy.shift == 0.0
+            return snapshots, failures
+        finally:
+            runtime.close()
+
+    clean, clean_failures = run(False)
+    failed, failed_failures = run(True)
+    assert clean_failures == []
+    assert failed_failures == ["outer failed after branch"]
+    assert len(clean) == 1 and len(failed) == 2
+    assert clean[0] == expected
+    assert failed[0] == expected
+    assert failed[1] == expected
+
+
+def test_set_params_inside_a_copy_role_matches_standalone() -> None:
+    class RecordedParams(_ParamsStrategy):
+        def __init__(self, n: int = 1) -> None:
+            super().__init__(n=n)
+            self.seen: list[tuple[int, float]] = []
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            self.seen.append((progress.step, float(self.shift)))
+            self.set_params(shift=float(self.shift) + 1.0)
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    def build() -> Optimizer:
+        strategy = RecordedParams(n=2)
+        strategy.seed = 31
+        strategy.generator.seed = 32
+        return Optimizer(strategy, RandomInitializer(2, 2, seed=33), max_gen(3))
+
+    given = _inner_problem()
+    standalone_template = build()
+    runtime = _Runtime(standalone_template, given, SerialEvaluator(), seed=1)
+    try:
+        runtime.run()
+        expected = list(standalone_template.strategy.seen)
+    finally:
+        runtime.close()
+
+    template = build()
+    seen: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            copied = strategy.branch(
+                strategy.tmpl,
+                key="params",
+                problem=given,
+                evaluator=SerialEvaluator(),
+            )
+            while copied.step_once() is not StepStatus.FINISHED:
+                pass
+            seen.append(list(copied.strategy.seen))
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"tmpl": template}, generations=1
+    )
+    try:
+        runtime.step()
+        runtime.step()
+        assert seen == [expected]
+    finally:
+        runtime.close()
+
+
+def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None:
+    calls: list[Any] = []
+
+    class Counting(Strategy):
+        def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+            calls.append(problem)
+            return ()
+
+    inner = Optimizer(Counting(n=1), RandomInitializer(1, 1), max_gen(2))
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            calls.clear()
+            strategy.solve(
+                strategy.inner,
+                key="once",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            calls.append("after")
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(calls) == 2
+        assert calls[1] == "after"
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("invalid", [42, "x", object()])
+def test_non_problem_argument_is_refused_with_position_before_copy(
+    invalid: Any,
+) -> None:
+    copied = {"value": False}
+
+    class NoCopy(Strategy):
+        def __deepcopy__(self, memo: dict[int, Any]) -> Any:
+            copied["value"] = True
+            raise AssertionError("template copied")
+
+    inner = Optimizer(NoCopy(n=1), RandomInitializer(1, 1), max_gen(2))
+    errors: list[ValidationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            try:
+                strategy.solve(
+                    strategy.inner,
+                    key="bad-problem",
+                    problem=invalid,
+                    evaluator=SerialEvaluator(),
+                )
+            except ValidationError as error:
+                errors.append(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert not copied["value"]
+        assert len(errors) == 1
+        message = str(errors[0])
+        assert "strategy.inner" in message
+        assert type(invalid).__name__ in message
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("key", None),
+        ("key", True),
+        ("key", 1.5),
+        ("key", np.int64(1)),
+        ("key", b"x"),
+        ("key", (1,)),
+        ("common", True),
+        ("common", 1.5),
+        ("common", np.int64(1)),
+        ("common", b"x"),
+        ("common", (1,)),
+    ],
+)
+def test_branch_name_argument_of_wrong_type_is_refused_with_position(
+    argument: str, value: Any
+) -> None:
+    inner = _template(1, 1)
+    errors: list[ValidationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            try:
+                strategy.solve(
+                    strategy.inner,
+                    key="k" if argument == "common" else value,
+                    common=value if argument == "common" else None,
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            except ValidationError as error:
+                errors.append(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(errors) == 1
+        message = str(errors[0])
+        assert message.startswith("strategy: ")
+        assert "string or an integer" in message
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("argument", ["key", "common"])
+def test_branch_name_argument_lone_surrogate_is_refused(argument: str) -> None:
+    inner = _template(1, 1)
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            try:
+                strategy.solve(
+                    strategy.inner,
+                    key="k" if argument == "common" else "\ud800",
+                    common="\ud800" if argument == "common" else None,
+                    problem=_inner_problem(),
+                    evaluator=SerialEvaluator(),
+                )
+            except ConfigurationError as error:
+                errors.append(error)
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    try:
+        runtime.step()
+        runtime.step()
+        assert len(errors) == 1
+        assert errors[0].code == "invalid_branch_id"
+        assert str(errors[0]).startswith("strategy: ")
+        assert "UTF-8" in str(errors[0])
+    finally:
+        runtime.close()
+
+
+def test_every_branch_diagnostic_code_is_registered() -> None:
+    source = Path(branch_module.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    constants = {
+        name: value for name, value in vars(branch_module).items() if type(value) is str
+    }
+
+    def text(node: ast.expr) -> str | None:
+        if isinstance(node, ast.Constant) and type(node.value) is str:
+            return node.value
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return None
+
+    codes: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if (
+            isinstance(node.func, ast.Name)
+            and node.func.id == "_refuse"
+            and len(node.args) >= 3
+        ):
+            code = text(node.args[2])
+            if code is not None:
+                codes.add(code)
+        for keyword in node.keywords:
+            if keyword.arg == "code":
+                code = text(keyword.value)
+                if code is not None:
+                    codes.add(code)
+    assert {
+        "invalid_branch_id",
+        "template_role",
+        "template_advanced",
+        "branch_template_copy_failed",
+        "branch_evaluator_missing",
+        "branch_evaluator_not_immediate",
+        "branch_key_reused",
+    } <= codes
+    assert codes
+    for code in sorted(codes):
+        descriptor = DIAGNOSTIC_CODES.get(code)
+        assert descriptor is not None
+        assert descriptor.description
+
+
+def test_islands_with_migration_as_template_matches_standalone_after_retry() -> None:
+    def build(base: Problem) -> Islands:
+        islands = []
+        for index in range(2):
+            strategy = Strategy(n=2)
+            strategy.seed = 31 + index
+            strategy.generator.seed = 41 + index
+            islands.append(
+                Optimizer(
+                    strategy,
+                    RandomInitializer(2, 2, seed=51 + index),
+                    max_gen(2),
+                    problem=base.derive(),
+                )
+            )
+        return Islands(
+            islands,
+            topology="ring",
+            migration_interval=1,
+            migration_size=1,
+        )
+
+    def snapshot(root: Islands) -> tuple[Any, ...]:
+        observations = []
+        for island in root.islands:
+            observation = island.observation
+            population = observation.population
+            archive = observation.archive
+            observations.append(
+                (
+                    observation.step,
+                    observation.gen,
+                    observation.fe,
+                    observation.finish_reason,
+                    population.get_array("x")[: len(population)].tolist(),
+                    population.get_array("f")[: len(population)].tolist(),
+                    archive.get_array("x")[: len(archive)].tolist(),
+                    archive.get_array("f")[: len(archive)].tolist(),
+                )
+            )
+        return tuple(observations), tuple(root.migration_events)
+
+    given = _inner_problem()
+    standalone = build(given)
+    runtime = _Runtime(standalone, given, SerialEvaluator(), seed=7)
+    try:
+        runtime.run()
+        expected = snapshot(standalone)
+    finally:
+        runtime.close()
+    assert expected[1]
+
+    def run(fail: bool) -> tuple[list[Any], list[str], Any]:
+        template = build(given)
+        snapshots: list[Any] = []
+        state = {"fail": fail}
+
+        def action(strategy: Caller, progress: Any) -> None:
+            if progress.step != 1:
+                return
+            copied = strategy.branch(
+                strategy.tmpl,
+                key="islands",
+                problem=given,
+                evaluator=SerialEvaluator(),
+            )
+            while copied.step_once() is not StepStatus.FINISHED:
+                pass
+            snapshots.append(snapshot(copied))
+            if state["fail"]:
+                state["fail"] = False
+                raise RuntimeError("outer failed")
+
+        runtime, _, _, _ = _run(
+            action, _problem(2), attrs={"tmpl": template}, generations=1, seed=7
+        )
+        failures: list[str] = []
+        try:
+            for _ in range(20):
+                try:
+                    status = runtime.step()
+                except RuntimeError as error:
+                    failures.append(str(error))
+                    continue
+                if status is StepStatus.FINISHED:
+                    break
+            assert template.migration_events == []
+            assert all(not island.strategy.calls for island in template.islands)
+            return snapshots, failures, template
+        finally:
+            runtime.close()
+
+    clean, clean_failures, _ = run(False)
+    failed, failed_failures, _ = run(True)
+    assert clean_failures == []
+    assert failed_failures == ["outer failed"]
+    assert clean == [expected]
+    assert failed == [expected, expected]

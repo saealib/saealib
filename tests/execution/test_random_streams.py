@@ -12,10 +12,9 @@ import pytest
 
 from saealib.component import Position
 from saealib.diagnostics import DIAGNOSTIC_CODES, DiagnosticCodeDescriptor
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import ConfigurationError
 from saealib.execution.random_streams import (
     _DERIVATION_VERSION,
-    _BranchStep,
     _derive_generator,
     _external_seed,
     _normalize_seed,
@@ -27,18 +26,16 @@ _DERIVATION_SCRIPT = """
 import json
 
 from saealib.component import Position
-from saealib.execution.random_streams import _BranchStep, _RandomStreams, _stream_key
+from saealib.execution.random_streams import _RandomStreams, _stream_key
 
 table = _RandomStreams(seed=2024)
-island = Position().child_attribute("island")
 positions = [
     Position().child_attribute("algorithm"),
     Position().child_key("kernel"),
     Position().child_key(1),
     Position().child_index(0).child_attribute("crossover"),
 ]
-branch = (_BranchStep(parent=island, branch_id="north"),)
-numbers = {((), island): 1}
+numbers = {Position().child_attribute("island"): 1}
 print(
     json.dumps(
         {
@@ -46,11 +43,10 @@ print(
                 [float(value) for value in table.stream(position).random(3)]
                 for position in positions
             ],
-            "branch_key": list(
+            "position_key": list(
                 _stream_key(
-                    branch,
                     positions[0],
-                    lambda path, position: numbers.get((path, position), 0),
+                    lambda position: numbers.get(position, 0),
                 )
             ),
         }
@@ -68,8 +64,8 @@ def _surrogate() -> Position:
 
 
 def _number_source(numbers):
-    def number(branch, position):
-        return numbers.get((branch, position), 0)
+    def number(position):
+        return numbers.get(position, 0)
 
     return number
 
@@ -121,7 +117,7 @@ def test_distinct_segment_kinds_get_distinct_streams() -> None:
         Position().child_attribute("a"),
         Position().child_key("a"),
     ]
-    keys = {_stream_key((), position, _number_source({})) for position in positions}
+    keys = {_stream_key(position, _number_source({})) for position in positions}
     assert len(keys) == len(positions)
     table = _RandomStreams(seed=18)
     draws = {tuple(table.stream(position).random(3).tolist()) for position in positions}
@@ -131,83 +127,13 @@ def test_distinct_segment_kinds_get_distinct_streams() -> None:
 def test_a_position_and_its_parent_get_distinct_streams() -> None:
     parent = _algorithm()
     child = parent.child_attribute("crossover")
-    assert _stream_key((), parent, _number_source({})) != _stream_key(
-        (), child, _number_source({})
+    assert _stream_key(parent, _number_source({})) != _stream_key(
+        child, _number_source({})
     )
     table = _RandomStreams(seed=19)
     assert not np.array_equal(
         table.stream(parent).random(3), table.stream(child).random(3)
     )
-
-
-def test_a_branch_and_the_run_tree_get_distinct_streams() -> None:
-    root = Position.root()
-    position = _algorithm()
-    string_step = _BranchStep(parent=root, branch_id="island")
-    integer_step = _BranchStep(parent=root, branch_id=1)
-    assert _stream_key((), position, _number_source({})) != _stream_key(
-        (string_step,), position, _number_source({})
-    )
-    string_one = _BranchStep(parent=root, branch_id="1")
-    assert _stream_key((string_step,), position, _number_source({})) != _stream_key(
-        (string_one,), position, _number_source({})
-    )
-    assert _stream_key((string_one,), position, _number_source({})) != _stream_key(
-        (integer_step,), position, _number_source({})
-    )
-
-
-def test_a_bumped_ancestor_of_a_branch_parent_re_keys_the_branch() -> None:
-    replaced = _algorithm()
-    branch = (
-        _BranchStep(parent=replaced.child_attribute("crossover"), branch_id="north"),
-    )
-    position = Position().child_attribute("mutation")
-    assert _stream_key(branch, position, _number_source({})) != _stream_key(
-        branch, position, _number_source({((), replaced): 1})
-    )
-
-
-def test_branch_ids_of_different_kinds_give_different_draws() -> None:
-    root = Position.root()
-    position = _algorithm()
-    string_key = _stream_key(
-        (_BranchStep(parent=root, branch_id="1"),), position, _number_source({})
-    )
-    integer_key = _stream_key(
-        (_BranchStep(parent=root, branch_id=1),), position, _number_source({})
-    )
-    assert string_key != integer_key
-    assert not np.array_equal(
-        _derive_generator(11, string_key).random(4),
-        _derive_generator(11, integer_key).random(4),
-    )
-
-
-def test_a_branch_value_must_have_an_exact_plain_type() -> None:
-    class TextId(str):
-        pass
-
-    class DerivedPosition(Position):
-        pass
-
-    root = Position.root()
-    with pytest.raises(ValidationError):
-        _BranchStep(parent=root, branch_id=TextId("island"))
-    with pytest.raises(ValidationError):
-        _BranchStep(parent=root, branch_id=True)
-    with pytest.raises(ValidationError):
-        _BranchStep(parent=DerivedPosition(), branch_id=1)
-
-
-def test_a_string_branch_id_must_be_encodable_as_utf8() -> None:
-    root = Position.root()
-    with pytest.raises(ConfigurationError) as pair:
-        _BranchStep(parent=root, branch_id="\ud83d\ude00")
-    assert pair.value.code == "invalid_branch_id"
-    with pytest.raises(ConfigurationError) as lone:
-        _BranchStep(parent=root, branch_id="\ud800")
-    assert lone.value.code == "invalid_branch_id"
 
 
 def test_drawing_from_one_position_does_not_change_another() -> None:
@@ -222,7 +148,7 @@ def test_drawing_from_one_position_does_not_change_another() -> None:
 
 
 def test_two_generators_with_one_key_are_separate_but_identical() -> None:
-    key = _stream_key((), _algorithm(), _number_source({}))
+    key = _stream_key(_algorithm(), _number_source({}))
     first = _derive_generator(11, key)
     second = _derive_generator(11, key)
     assert first is not second

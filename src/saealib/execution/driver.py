@@ -55,6 +55,7 @@ import signal
 import threading
 import time
 import uuid
+import weakref
 from collections.abc import Generator, Iterator, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -120,6 +121,7 @@ from saealib.execution.commit import (
     _enclosing_problems,
     _exact_text,
     _injected_rows_refusal,
+    _outside_tree_message,
     _place_key,
     _portable_checkpointing_refusal,
     _record_pending,
@@ -227,9 +229,17 @@ def _interrupt_outranks(in_progress: BaseException | None) -> bool:
     )
 
 
-def _pending_error(component: Any, names: tuple[str, ...]) -> ConfigurationError:
+def _pending_error(
+    component: Any, names: tuple[str, ...], tables: Any
+) -> ConfigurationError:
     """Return the refusal of a bound write outside the pending view."""
     inside = type(component).__name__
+    try:
+        tables.tree.position_of(component)
+    except KeyError:
+        return ConfigurationError(
+            _outside_tree_message(component), code="component_write_needs_pending"
+        )
     forms = ", ".join(f"{inside}.pending.{_exact_text(name)}" for name in names)
     if not names:
         forms = f"{inside}.pending"
@@ -238,6 +248,35 @@ def _pending_error(component: Any, names: tuple[str, ...]) -> ConfigurationError
         f"view: use {forms}; the run applies the change at the next commit point"
     )
     return ConfigurationError(message, code="component_write_needs_pending")
+
+
+def _require_parent_optimization(position: Position, method: str) -> _Optimization:
+    """Return the active calling optimization for one method call."""
+    caller = _PARENT_OPTIMIZATIONS.get()
+    if caller is None:
+        raise ConfigurationError(
+            f"{position}: {method} must be called from the parent's initialize, "
+            "propose, or apply_results itself, not from a callback or another thread",
+            code="runtime_reentered",
+        )
+    attempt = caller._run.attempt
+    if attempt is not None and attempt.failure is not None:
+        raise ConfigurationError(
+            f"{position}: a child optimization already failed in this step",
+            code="runtime_reentered",
+        )
+    return caller
+
+
+def _require_below(position: Position, caller: _Optimization, action: str) -> None:
+    """Refuse a position that is not below the calling optimization."""
+    prefix = caller.position.parts
+    if len(position.parts) <= len(prefix) or (position.parts[: len(prefix)] != prefix):
+        raise ConfigurationError(
+            f"{position}: {action} is not below the calling optimization at "
+            f"{caller.position}",
+            code="runtime_reentered",
+        )
 
 
 class _OptimizationTables:
@@ -261,20 +300,43 @@ class _OptimizationTables:
         streams: _RandomStreams,
         ledger: _EvaluationLedger,
     ) -> None:
-        self.run = run
-        self.tree = tree
+        self.run: Any = run
+        self.tree: Any = tree
         self.position_owners: dict[Position, Position] = {}
         self.optimizations: dict[Position, _Optimization] = {}
-        self.store = store
-        self.hooks = hooks
-        self.streams = streams
-        self.ledger = ledger
+        self.store: Any = store
+        self.hooks: Any = hooks
+        self.streams: Any = streams
+        self.ledger: Any = ledger
         self.optimization: Any = None
+        self.closed = False
+        self.problems_checked = False
+
+    @property
+    def root_position(self) -> Position:
+        """Return the position of the root component of this set's tree."""
+        return self.tree.root_position
 
     @property
     def ledger_step(self) -> int:
         """Return the step every ticket of this set is issued in."""
         return int(self.optimization.step_index)
+
+    def stream(
+        self,
+        position: Position,
+        *,
+        explicit_seed: Any = None,
+    ) -> Any:
+        """Return the stream of a component position relative to the tree root."""
+        root = self.root_position
+        root_parts = root.parts
+        if len(position.parts) < len(root_parts) or (
+            position.parts[: len(root_parts)] != root_parts
+        ):
+            raise ValidationError(f"{position} is not below the tree root {root}")
+        relative = Position(*position.parts[len(root_parts) :])
+        return self.streams.stream(relative, explicit_seed=explicit_seed)
 
     def _refresh_optimization_positions(self) -> None:
         """Index the optimization owning every tree position and map components."""
@@ -287,8 +349,9 @@ class _OptimizationTables:
         for root in parts:
             if isinstance(self.tree[root], Optimizer):
                 _bind_optimizer_runtime(self.tree[root], self)
+        root_position = self.root_position
         for position, optimization in list(self.optimizations.items()):
-            if position == Position.root():
+            if position == root_position:
                 continue
             if position not in parts or self.tree[position] is not optimization.root:
                 self.optimizations.pop(position, None)
@@ -300,6 +363,41 @@ class _OptimizationTables:
         if optimization is not None:
             optimization._on_role_call(event)
 
+    def _register_problem(self, position: Position, problem: Any) -> None:
+        """Register one Problem and its sources with this set's ledger."""
+        if id(problem) in self.ledger._problem_records:
+            return
+        chain = [problem]
+        while getattr(chain[-1], "source", None) is not None:
+            chain.append(chain[-1].source)
+        run = self.run
+        counts = run._problem_counts
+        of_run = self is run._tables
+        for node in chain:
+            if of_run:
+                count = counts.get(node)
+                conflict = count is not None and count.value > 0
+            else:
+                conflict = run.ledger._knows_problem_or_function(node)
+            if conflict:
+                counter = "a given evaluator" if of_run else "the run"
+                raise ConfigurationError(
+                    f"{position}: {counter} already evaluates this Problem, its "
+                    "function, or a source of it; give this optimization its own "
+                    "Problem, without that one as its source",
+                    code="branch_problem",
+                )
+        self.ledger.register_problem(position, problem)
+        if of_run:
+            return
+        entries = [(counts[node], counts[node].value) for node in chain]
+
+        def restore_counts() -> None:
+            for count, value in entries:
+                count.value = value
+
+        run.open_attempt.journal.record_restore(restore_counts)
+
     def _optimization_for_component(self, component: Any) -> _Optimization:
         """Return the state of one bound optimizer, creating a child on first use."""
         try:
@@ -309,7 +407,7 @@ class _OptimizationTables:
                 f"{type(component).__name__} is not bound to a run",
                 code="component_unbound",
             ) from error
-        if position == Position.root():
+        if position == self.root_position:
             return self.optimization
         existing = self.optimizations.get(position)
         if existing is not None and existing.root is component:
@@ -322,17 +420,12 @@ class _OptimizationTables:
             )
         problems = _position_problems(self.tree, self.optimization.problem)
         problem = problems[position]
-        _check_optimization(
-            parts[position],
-            problem,
-            _enclosing_problems(self.tree, position, problems),
-        )
         completion, _refill, failure = _mode_facts(
             component, None, self.run.failed_trial_results
         )
         if failure is not None:
             raise failure
-        self.ledger.register_problem(position, problem)
+        self._register_problem(position, problem)
         optimization = _Optimization(
             self.run,
             component,
@@ -345,6 +438,53 @@ class _OptimizationTables:
         )
         self.optimizations[position] = optimization
         return optimization
+
+    def _start(
+        self,
+        root: Any,
+        position: Position,
+        problem: Any,
+        *,
+        completion: Any,
+        refill: Any,
+        history_channels: Sequence[str] | None = None,
+    ) -> _Optimization:
+        """Bind the tree, create its root optimization, and route role calls."""
+        self._register_problem(position, problem)
+        _bind_tree(
+            self.store,
+            self.tree,
+            self,
+            _position_problems(self.tree, problem),
+            on_external_write=self.run._on_external_write,
+            notify_previous=False,
+            on_set_params=self.run._on_set_params,
+            on_set_params_check=self.run._check_close,
+            on_pending=self.run,
+        )
+        self._refresh_optimization_positions()
+        optimization = _Optimization(
+            self.run,
+            root,
+            position,
+            problem,
+            completion=completion,
+            refill=refill,
+            history_channels=history_channels,
+            tables=self,
+        )
+        self.optimization = optimization
+        self.optimizations[position] = optimization
+        for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
+            self.hooks.subscribe(self._route_role_call, role=role)
+        return optimization
+
+    def _close(self) -> None:
+        """Release the bindings of a branch table set."""
+        if self.closed:
+            return
+        self.closed = True
+        self.store.close()
 
     def _bind(
         self, component: Any, position: Position, generator: Any, problem: Any
@@ -521,7 +661,7 @@ class _Runtime:
             timeout=timeout,
             retry_limit=retry_limit,
         )
-        ledger.register_problem(Position.root(), problem)
+        self._problem_counts: Any = weakref.WeakKeyDictionary()
         self._tables = _OptimizationTables(
             run=self,
             tree=tree,
@@ -530,7 +670,6 @@ class _Runtime:
             streams=streams,
             ledger=ledger,
         )
-        self._tables._refresh_optimization_positions()
         self.configuration_version = 0
         self._closed = False
         self._close_requested = False
@@ -549,31 +688,14 @@ class _Runtime:
         self._controller_step: int | None = None
         self._commit: _CommitPoint | None = None
         try:
-            _bind_tree(
-                store,
-                tree,
-                streams,
-                position_problems,
-                on_external_write=self._on_external_write,
-                notify_previous=False,
-                on_set_params=self._on_set_params,
-                on_set_params_check=self._check_close,
-                on_pending=self,
-            )
-            optimization = _Optimization(
-                self,
+            self._tables._start(
                 root,
                 Position.root(),
                 problem,
                 completion=completion,
                 refill=refill,
                 history_channels=history_channels,
-                tables=self._tables,
             )
-            self._tables.optimization = optimization
-            self._tables.optimizations[Position.root()] = optimization
-            for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
-                hooks.subscribe(self._tables._route_role_call, role=role)
             if type(on_rejection) is not str or on_rejection not in _ON_REJECTION:
                 raise ValidationError(
                     f"on_rejection must be 'continue' or 'stop', not {on_rejection!r}"
@@ -896,7 +1018,7 @@ class _Runtime:
     def _on_set_params(self, component: Any, changes: Any) -> None:
         """Refuse a ``set_params`` call the component's own role did not make."""
         if not _write_is_internal(component):
-            raise _pending_error(component, tuple(changes))
+            raise _pending_error(component, tuple(changes), self._tables)
 
     def request(self, command: Any) -> None:
         """Queue one change for the next commit point.
@@ -1202,7 +1324,7 @@ class _Runtime:
 
     def _on_external_write(self, operation: _ExternalWrite) -> None:
         """Refuse a write outside a role; a change goes through ``pending``."""
-        raise _pending_error(operation.component, (operation.name,))
+        raise _pending_error(operation.component, (operation.name,), self._tables)
 
 
 class _Optimization:
@@ -1226,10 +1348,13 @@ class _Optimization:
         self.position = position
         self.problem = problem
         self._advancing = False
+        self._branches: list[_OptimizationTables] = []
+        self._used_keys: set[tuple[Position, str | int]] = set()
         self.history = None if history_channels is None else History(history_channels)
         self.refill = refill
         self.completion = completion
         self._facts = problem_facts(problem)
+        self._problem_checked = self.tables.problems_checked
         self.step_index = 0
         self.gen = 0
         self.decision_count = 0
@@ -1257,7 +1382,7 @@ class _Optimization:
         attributes, declared, _first = _columns(problem, root_part)
         self._declared_names: dict[Position, frozenset[str]] = declared
         population, archive, pareto_archive = _empty_collections(
-            problem, attributes, self.tables.streams.stream(position)
+            problem, attributes, self.tables.stream(position)
         )
         self._published = _PublishedCollections(
             population=population,
@@ -1279,6 +1404,11 @@ class _Optimization:
         """Return whether this optimization owns the run's lifecycle."""
         return self is self._run.optimization
 
+    @property
+    def _owns_tables(self) -> bool:
+        """Return whether this optimization is the root of its tables."""
+        return self is self.tables.optimization
+
     def _has_child_optimizations(self) -> bool:
         """Return whether this optimization holds another optimization below it."""
         prefix = self.position.parts
@@ -1296,29 +1426,9 @@ class _Optimization:
                 "step_once() is not available on the root optimization",
                 code="runtime_reentered",
             )
-        caller = _PARENT_OPTIMIZATIONS.get()
-        if caller is None:
-            raise ConfigurationError(
-                f"{self.position}: step_once() must be called from the parent's "
-                "initialize, propose, or apply_results itself, not from a "
-                "callback or another thread",
-                code="runtime_reentered",
-            )
-        prefix = caller.position.parts
-        if len(self.position.parts) <= len(prefix) or (
-            self.position.parts[: len(prefix)] != prefix
-        ):
-            raise ConfigurationError(
-                f"{self.position}: step_once() is not below the calling "
-                f"optimization at {caller.position}",
-                code="runtime_reentered",
-            )
+        caller = _require_parent_optimization(self.position, "step_once()")
+        _require_below(self.position, caller, "step_once()")
         attempt = self._run.open_attempt
-        if attempt.failure is not None:
-            raise ConfigurationError(
-                f"{self.position}: a child optimization already failed in this step",
-                code="runtime_reentered",
-            )
         if self._advancing:
             raise ConfigurationError(
                 f"{self.position}: the optimization is already advancing",
@@ -1332,6 +1442,7 @@ class _Optimization:
         )
         token = _PARENT_OPTIMIZATIONS.set(None)
         try:
+            self._ensure_problem_checked()
             if self._trial is None:
                 opened = self._open_trial()
                 if opened is not None:
@@ -1352,8 +1463,36 @@ class _Optimization:
             self._advancing = False
             _PARENT_OPTIMIZATIONS.reset(token)
 
+    def _ensure_problem_checked(self) -> None:
+        """Check this optimization and its components against its problem once."""
+        if self._problem_checked:
+            return
+        tree = self.tables.tree
+        parts = _optimization_parts(tree)
+        part = parts.get(self.position)
+        if part is None or tree.get(self.position) is not self.root:
+            raise ConfigurationError(
+                f"{self.position}: the optimization is no longer placed in its tree",
+                code="component_unbound",
+            )
+        problems = _position_problems(tree, self.tables.optimization.problem)
+        _check_optimization(
+            part,
+            self.problem,
+            _enclosing_problems(tree, self.position, problems),
+        )
+        self._problem_checked = True
+
+    def _close_branches(self) -> None:
+        """Close the branches this optimization created and clear its used keys."""
+        branches, self._branches = self._branches, []
+        self._used_keys.clear()
+        for tables in branches:
+            tables._close()
+
     def _undo_trial(self, trial: _Trial) -> None:
         """Put back the bookkeeping one optimization's trial took."""
+        self._close_branches()
         self._trial = None
         for arrival in self._arrivals[trial.arrivals :]:
             self._seen.discard(id(arrival))
@@ -2740,9 +2879,25 @@ class _Optimization:
         self._dispatch_committed(publication, children)
 
     def _defer_publication(self, publication: _Publication) -> None:
-        """Show a child's publication and leave its settlement to the root."""
+        """Show a publication and settle it now when it owns its ledger."""
         self._show_publication(publication)
-        self._run.open_attempt.publications.append(publication)
+        if self._owns_tables:
+            self._prepare_publication_records(publication)
+            serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
+            self.tables.ledger.publish(serial, step=publication.step)
+            self._settle_publication(publication)
+            publication.settled = True
+        needs_dispatch = any(
+            self._run._has_handlers(event_type)
+            for event_type in (
+                GenerationStartEvent,
+                GenerationEndEvent,
+                PostEvaluationEvent,
+                PostEvaluationRequestEvent,
+            )
+        )
+        if not publication.settled or needs_dispatch:
+            self._run.open_attempt.publications.append(publication)
 
     def _prepare_publish(
         self,
@@ -2916,7 +3071,8 @@ class _Optimization:
                 self._trial = None
                 self._translator.clear_trial()
                 for child in children:
-                    child.owner._prepare_publication_records(child)
+                    if not child.settled:
+                        child.owner._prepare_publication_records(child)
                 self._prepare_publication_records(publication)
                 arrivals = self._take_pending(trial)
                 if (
@@ -2952,7 +3108,8 @@ class _Optimization:
                 self._show_publication(publication)
                 self._run.attempt = None
                 for child in children:
-                    child.owner._settle_publication(child)
+                    if not child.settled:
+                        child.owner._settle_publication(child)
                 self._settle_publication(publication)
                 if history is not None:
                     record_publication(
@@ -3038,6 +3195,7 @@ class _Optimization:
             self._mark_finished(publication.finish_reason)
         self._trial = None
         self._translator.clear_trial()
+        self._close_branches()
 
     def _settle_publication(self, publication: _Publication) -> None:
         """Settle what cannot be undone after the root commits a publication."""
@@ -3498,6 +3656,7 @@ class _Publication:
     finish_reason: str | None = None
     owner: Any = None
     generation_start: Any = None
+    settled: bool = False
 
     @property
     def advances(self) -> bool:

@@ -95,7 +95,10 @@ def test_unbound_and_refused_step_once_and_observation() -> None:
         assert parent.observation is runtime.optimization.observation
         with pytest.raises(ConfigurationError, match="root optimization"):
             parent.step_once()
-        with pytest.raises(ConfigurationError, match="only during"):
+        with pytest.raises(
+            ConfigurationError,
+            match="itself, not from a callback or another thread",
+        ):
             child.step_once()
     finally:
         runtime.close()

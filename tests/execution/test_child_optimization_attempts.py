@@ -11,6 +11,7 @@ import pytest
 from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import Problem, RandomInitializer, max_fe, max_gen
+from saealib.callback import InitialEvaluationStartEvent, RunStartEvent
 from saealib.component.base import Component
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
@@ -466,5 +467,204 @@ def test_a_rejected_entering_optimizer_keeps_its_comparator_state() -> None:
         }
         assert entering.comparator is None
         assert after == before
+    finally:
+        runtime.close()
+
+
+def test_a_child_stopped_by_hard_max_fe_at_the_opening_retries() -> None:
+    def run(fail: bool) -> tuple[Any, ...]:
+        state: dict[str, Any] = {}
+        first = Optimizer(
+            Strategy(n=2),
+            RandomInitializer(2, 2),
+            max_gen(10),
+            problem=_problem(2).derive(hard_max_fe=2),
+        )
+        second = Optimizer(
+            Strategy(n=2),
+            RandomInitializer(2, 2),
+            max_gen(10),
+            problem=_problem(2).derive(hard_max_fe=2),
+        )
+        root = _Parent(first, second, state)
+        runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=11)
+        try:
+            runtime.step()
+            runtime.step()
+            if fail:
+                before = first.observation
+                state["after_first"] = True
+                with pytest.raises(RuntimeError, match="first"):
+                    runtime.step()
+                assert first.observation is before
+                assert first.observation.finish_reason is None
+                first_state = runtime._optimizations[first.observation.position]
+                assert first_state._stop_cause is None
+                assert not first_state._finished
+            _run_until_finished(runtime)
+            assert first.observation.finish_reason == "hard_max_fe"
+            assert second.observation.finish_reason == "hard_max_fe"
+            return (
+                first.observation.fe,
+                second.observation.fe,
+                first.observation.archive.get_array("x")[
+                    : len(first.observation.archive)
+                ].tolist(),
+                second.observation.archive.get_array("x")[
+                    : len(second.observation.archive)
+                ].tolist(),
+                runtime.ledger.charged,
+            )
+        finally:
+            runtime.close()
+
+    assert run(False) == run(True)
+
+
+def test_a_failed_attempt_after_a_physical_retry_sees_the_first_attempt_counts() -> (
+    None
+):
+    state: dict[str, Any] = {}
+    first = Optimizer(
+        Strategy(n=2),
+        RandomInitializer(2, 2),
+        max_gen(2),
+        problem=_problem(2).derive(hard_max_fe=50),
+    )
+    second = Optimizer(
+        Strategy(n=2),
+        RandomInitializer(2, 2),
+        max_gen(2),
+        problem=_problem(2).derive(hard_max_fe=50),
+    )
+    root = _Parent(first, second, state)
+    evaluator = ScriptedEvaluator()
+    evaluator.default_script = [("fail", 0)]
+    runtime = _Runtime(root, _problem(1), evaluator, seed=12, retry_limit=1)
+    seen: list[tuple[Any, tuple[int, int, int | None]]] = []
+    try:
+        runtime.callbacks.register(
+            InitialEvaluationStartEvent,
+            lambda event: seen.append(
+                (
+                    event.ctx.position,
+                    (event.ctx.step, event.ctx.fe, event.ctx.remaining_fe),
+                )
+            ),
+        )
+        runtime.step()
+        state["after_first"] = True
+        with pytest.raises(RuntimeError, match="first"):
+            runtime.step()
+        _run_until_finished(runtime)
+        position = first.observation.position
+        child_events = [values for at, values in seen if at == position]
+        assert child_events == [(0, 0, 50), (0, 0, 50)]
+    finally:
+        runtime.close()
+
+
+def test_replacing_an_observed_optimizer_with_another_problem_does_not_collide() -> (
+    None
+):
+    old = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(2), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+    )
+    root = _Parent(old, second)
+    runtime = _Runtime(
+        root, _problem(1), ScriptedEvaluator(), seed=13, on_rejection="stop"
+    )
+    try:
+        assert old.observation.step == 0
+        position = runtime.tree.position_of(old)
+        new_problem = _problem(2)
+        new = Optimizer(
+            Strategy(n=2),
+            RandomInitializer(2, 2),
+            max_gen(2),
+            problem=new_problem,
+        )
+        runtime.request(ReplaceComponent(position, new))
+        runtime.step()
+        runtime.step()
+        assert new.observation.position == position
+        assert new.observation.fe == 2
+        assert runtime.ledger.charged_for(new_problem) == 2
+    finally:
+        runtime.close()
+
+
+def test_a_root_end_handler_failure_keeps_the_first_finish_reason() -> None:
+    runtime = _Runtime(
+        _Parent(
+            Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(2)),
+            Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(2)),
+        ),
+        _problem(1).derive(hard_max_fe=0),
+        ScriptedEvaluator(),
+        seed=14,
+    )
+    raised = {"once": True}
+
+    def fail_start(event: Any) -> None:
+        if raised["once"]:
+            raised["once"] = False
+            raise RuntimeError("start observer failed")
+
+    try:
+        runtime.callbacks.register(RunStartEvent, fail_start)
+        with pytest.raises(RuntimeError, match="start observer failed"):
+            runtime.step()
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert runtime.optimization._stop_cause == "hard_max_fe"
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+    finally:
+        runtime.close()
+
+
+def test_refusal_of_a_failed_child_names_both_self_and_sibling() -> None:
+    state: dict[str, Any] = {}
+
+    class Failing(Strategy):
+        def _propose(self, population, progress, limit):
+            if not state.get("failed"):
+                state["failed"] = True
+                raise RuntimeError("child failed")
+            return super()._propose(population, progress, limit)
+
+    class Parent(_Parent):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            try:
+                self.first.step_once()
+            except RuntimeError:
+                for child, key in ((self.first, "same"), (self.second, "sibling")):
+                    try:
+                        child.step_once()
+                    except Exception as error:
+                        state[key] = (type(error).__name__, str(error))
+            return Proposal(candidates=population.empty_like())
+
+    first = Optimizer(
+        Failing(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+    )
+    root = Parent(first, second, state)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=15)
+    try:
+        runtime.step()
+        runtime.step()
+        with pytest.raises(RuntimeError, match="child failed"):
+            runtime.step()
+        for key in ("same", "sibling"):
+            kind, message = state[key]
+            assert kind == "ConfigurationError"
+            assert message.endswith("a child optimization already failed in this step")
     finally:
         runtime.close()

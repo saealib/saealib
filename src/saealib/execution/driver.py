@@ -1202,8 +1202,9 @@ class _Optimization:
         caller = _PARENT_OPTIMIZATIONS.get()
         if caller is None:
             raise ConfigurationError(
-                f"{self.position}: step_once() is available only during a "
-                "parent optimization method",
+                f"{self.position}: step_once() must be called from the parent's "
+                "initialize, propose, or apply_results itself, not from a "
+                "callback or another thread",
                 code="runtime_reentered",
             )
         prefix = caller.position.parts
@@ -1218,7 +1219,7 @@ class _Optimization:
         attempt = self._run.open_attempt
         if attempt.failure is not None:
             raise ConfigurationError(
-                f"{self.position}: another optimization already failed this step",
+                f"{self.position}: a child optimization already failed in this step",
                 code="runtime_reentered",
             )
         if self._advancing:
@@ -1229,6 +1230,9 @@ class _Optimization:
         if self._finished:
             return StepStatus.FINISHED
         self._advancing = True
+        attempt.journal.record_restore(
+            lambda old=self._stop_cause: setattr(self, "_stop_cause", old)
+        )
         token = _PARENT_OPTIMIZATIONS.set(None)
         try:
             if self._trial is None:
@@ -1419,7 +1423,7 @@ class _Optimization:
         if step >= 1 and self._stop_holds():
             self._stop_cause = "termination"
         if step >= 1 and self._stop_cause is not None and not self._refilling(step):
-            return self._finish("termination")
+            return self._finish(self._stop_cause)
         if self._refilling(step):
             if self._stop_cause is None:
                 self._generation_start(step)
@@ -2880,7 +2884,6 @@ class _Optimization:
             "_observation",
             "_finished",
             "finish_reason",
-            "_stop_cause",
         ):
             journal.record_restore(
                 lambda name=name, old=getattr(self, name): setattr(self, name, old)
@@ -2890,8 +2893,6 @@ class _Optimization:
             publication.observation = publication.observation._with_finish_reason(
                 publication.finish_reason
             )
-            if trial is not None:
-                self._stop_cause = trial.stop_cause
         if trial is not None:
             self._swap_published(trial)
             self.gen = publication.gen

@@ -1,0 +1,589 @@
+"""Commit-point preparation for the optimization that owns each changed place."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from test_child_optimization_attempts import _Parent, _problem, _Slot
+from test_driver import ColumnSource, ScriptedEvaluator, Strategy
+
+from saealib import RandomInitializer, max_fe, max_gen
+from saealib.callback import ConfigurationCommittedEvent
+from saealib.component.parameters import runtime_parameters
+from saealib.component.position import Position
+from saealib.exceptions import ReplacementRejectedError
+from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+from saealib.execution.transition import EvaluateRequest, Transition, TransitionContext
+from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE
+from saealib.population import PopulationAttribute
+from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+
+
+class _Column(ColumnSource):
+    def __init__(self, name: str, dtype: Any = np.float64, default: Any = 0.0) -> None:
+        self.name = name
+        self.dtype = dtype
+        self.default = default
+
+    def get_required_attrs(self, problem: Any) -> list[Any]:
+        return [PopulationAttribute(self.name, self.dtype, (), default=self.default)]
+
+
+@runtime_parameters("name")
+class _TunableColumn(ColumnSource):
+    def __init__(self) -> None:
+        self.name = "first_column"
+
+    def get_required_attrs(self, problem: Any) -> list[Any]:
+        return [PopulationAttribute(self.name, np.float64, (), default=0.0)]
+
+
+class _Ask(Transition):
+    def __init__(self, ids: Any, *, fail: bool = False) -> None:
+        self.ids = np.asarray(ids, dtype=np.int64)
+        self.fail = fail
+        self.contexts: list[TransitionContext] = []
+
+    def apply(self, context: TransitionContext) -> Any:
+        self.contexts.append(context)
+        if self.fail:
+            raise RuntimeError("child transition failed")
+        yield EvaluateRequest(self.ids)
+
+
+class _TransitionParent(Optimizer):
+    def __init__(self, child: Optimizer) -> None:
+        super().__init__(Strategy(n=2), RandomInitializer(2, 2), max_gen(5))
+        self.first = child
+
+    def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        self.first.step_once()
+        return super().initialize(
+            population, archive, pareto_archive, progress=progress, limit=limit
+        )
+
+    def propose(self, population, archive, pareto_archive, *, progress, limit):
+        self.first.step_once()
+        return super().propose(
+            population, archive, pareto_archive, progress=progress, limit=limit
+        )
+
+    def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        return super().apply_results(
+            results, population, archive, pareto_archive, progress=progress
+        )
+
+
+def _predicted(population: Any) -> np.ndarray:
+    ids = np.asarray(
+        population.get_array("id")[: len(population)], dtype=np.int64
+    ).copy()
+    population.update_array(
+        OBJECTIVE_SOURCE_COLUMN,
+        np.full(len(population), OBJECTIVE_SOURCE_CODES[SURROGATE], dtype=np.uint8),
+    )
+    return ids
+
+
+def _true_ids(runtime: _Runtime, optimization: Any) -> set[int]:
+    population = runtime._optimizations[
+        optimization.observation.position
+    ].published.population
+    ids = np.asarray(population.get_array("id")[: len(population)]).tolist()
+    codes = np.asarray(
+        population.get_array(OBJECTIVE_SOURCE_COLUMN)[: len(population)]
+    ).tolist()
+    return {
+        int(identifier)
+        for identifier, code in zip(ids, codes, strict=True)
+        if code == 0
+    }
+
+
+def test_root_and_child_transition_changes_are_published_together() -> None:
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    root = _TransitionParent(child)
+    root.strategy.extra = _Slot()
+    child.strategy.extra = _Slot()
+    runtime = _Runtime(root, _problem(2), ScriptedEvaluator(), seed=21)
+    try:
+        runtime.step()
+        root_before = runtime.optimization.observation
+        child_before = child.observation
+        root_ids = _predicted(runtime.optimization.published.population)
+        child_state = runtime._optimizations[child.observation.position]
+        child_ids = _predicted(child_state.published.population)
+        root_transition = _Ask(root_ids)
+        child_transition = _Ask(child_ids)
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(root.strategy.extra),
+                _Slot(),
+                root_transition,
+            )
+        )
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(child.strategy.extra),
+                _Slot(),
+                child_transition,
+            )
+        )
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(root_transition.contexts) == len(child_transition.contexts) == 1
+        root_context = root_transition.contexts[0]
+        child_context = child_transition.contexts[0]
+        assert root_context.observation is root_before
+        assert root_context.problem is runtime.optimization.problem
+        assert child_context.observation is child_before
+        assert child_context.problem is child_state.problem
+        assert root_context.problem is not child_context.problem
+        assert root_context.population is not child_context.population
+        assert set(root_ids.tolist()) <= _true_ids(runtime, root)
+        assert set(child_ids.tolist()) <= _true_ids(runtime, child)
+    finally:
+        runtime.close()
+
+
+def test_a_refusal_of_the_second_optimization_prepares_nothing() -> None:
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    root = _TransitionParent(child)
+    root.strategy.extra = _Column("root_base")
+    child.strategy.extra = _Column("score", np.float64, 0.0)
+    runtime = _Runtime(
+        root, _problem(2), ScriptedEvaluator(), seed=22, on_rejection="stop"
+    )
+    try:
+        runtime.step()
+        before_root = (
+            runtime.optimization.observation,
+            runtime.optimization.published,
+            runtime.optimization._declared_names,
+            runtime.configuration_version,
+        )
+        child_state = runtime._optimizations[child.observation.position]
+        before_child = (
+            child_state.observation,
+            child_state.published,
+            child_state._declared_names,
+        )
+        old_root_extra = root.strategy.extra
+        old_child_extra = child.strategy.extra
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(root.strategy.extra),
+                _Column("root_added"),
+            )
+        )
+        conflict = _Column("score", np.int64, 0)
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(child.strategy.extra), conflict)
+        )
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.recoverable is True
+        assert raised.value.diagnostics[0].code == "column_declaration_failed"
+        assert raised.value.diagnostics[0].path == runtime.tree.position_of(
+            old_child_extra
+        )
+        assert (
+            runtime.optimization.observation,
+            runtime.optimization.published,
+            runtime.optimization._declared_names,
+            runtime.configuration_version,
+        ) == before_root
+        assert (
+            child_state.observation,
+            child_state.published,
+            child_state._declared_names,
+        ) == before_child
+        assert root.strategy.extra is old_root_extra
+        assert child.strategy.extra is old_child_extra
+    finally:
+        runtime.close()
+
+
+def test_a_failure_in_the_second_transition_keeps_the_first_evaluations() -> None:
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    root = _TransitionParent(child)
+    root.strategy.extra = _Slot()
+    child.strategy.extra = _Slot()
+    runtime = _Runtime(
+        root, _problem(2), ScriptedEvaluator(), seed=23, on_rejection="stop"
+    )
+    events: list[Any] = []
+    try:
+        runtime.callbacks.register(ConfigurationCommittedEvent, events.append)
+        runtime.step()
+        version = runtime.configuration_version
+        root_ids = _predicted(runtime.optimization.published.population)
+        child_state = runtime._optimizations[child.observation.position]
+        child_before = child_state.observation
+        child_ids = _predicted(child_state.published.population)
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(root.strategy.extra),
+                _Slot(),
+                _Ask(root_ids),
+            )
+        )
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(child.strategy.extra),
+                _Slot(),
+                _Ask(child_ids, fail=True),
+            )
+        )
+        with pytest.raises(ReplacementRejectedError) as raised:
+            runtime.step()
+        assert raised.value.recoverable is False
+        assert isinstance(raised.value.__cause__, RuntimeError)
+        assert runtime.fatal
+        assert runtime.configuration_version == version
+        assert events == []
+        assert set(root_ids.tolist()) <= _true_ids(runtime, root)
+        assert runtime.optimization.observation.fe == runtime.ledger.charged_for(
+            runtime.optimization.problem
+        )
+        assert child_state.observation is child_before
+        assert runtime.ledger.charged_for(child_state.problem) == 2
+        assert runtime.ledger.outstanding() == 0
+        assert runtime.ledger.holds == ()
+    finally:
+        runtime.close()
+
+
+def test_a_child_observation_keeps_the_attempt_count_after_a_failed_step() -> None:
+    child_problem = _problem(2).derive(hard_max_fe=50)
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=child_problem
+    )
+    state: dict[str, Any] = {}
+
+    class Parent(_TransitionParent):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            state["seen"].append(
+                (
+                    self.first.observation.fe,
+                    self.first.observation.remaining_fe,
+                    state["runtime"].ledger.charged_for(state["problem"]),
+                )
+            )
+            if state.pop("fail", False):
+                self.first.step_once()
+                raise RuntimeError("parent failed after child")
+            return super().propose(
+                population, archive, pareto_archive, progress=progress, limit=limit
+            )
+
+    root = Parent(child)
+    root.strategy.extra = _Slot()
+    child.strategy.extra = _TunableColumn()
+    runtime = _Runtime(root, _problem(2), ScriptedEvaluator(), seed=24)
+    state["runtime"] = runtime
+    state["problem"] = child_problem
+    state["seen"] = []
+    try:
+        runtime.step()
+        state["fail"] = True
+        with pytest.raises(RuntimeError, match="parent failed"):
+            runtime.step()
+        runtime.request(
+            SetParameter(
+                runtime.tree.position_of(child.strategy.extra),
+                "name",
+                "second_column",
+            )
+        )
+        assert runtime.step() is StepStatus.ADVANCED
+        assert state["seen"][0][0] == state["seen"][1][0] == 2
+        assert state["seen"][0][1] == state["seen"][1][1] == 48
+        assert state["seen"][0][2] == 2
+        assert state["seen"][1][2] > 2
+    finally:
+        runtime.close()
+
+
+def test_a_column_enters_a_used_child_and_leaves_with_its_component() -> None:
+    first = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    first.strategy.extra = _Slot()
+    root = _Parent(first, second)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=25)
+    try:
+        runtime.step()
+        runtime.step()
+        first_state = runtime._optimizations[first.observation.position]
+        assert "score" not in first_state.published.population.schema
+        assert "score" not in runtime.optimization.published.population.schema
+        column = _Column("score")
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(first.strategy.extra), column)
+        )
+        runtime.step()
+        for collection in (
+            first_state.published.population,
+            first_state.published.archive,
+            first_state.published.pareto_archive,
+        ):
+            assert "score" in collection.schema
+        assert "score" in first.observation.population.schema
+        for collection in (
+            runtime.optimization.published.population,
+            runtime.optimization.published.archive,
+            runtime.optimization.published.pareto_archive,
+        ):
+            assert "score" not in collection.schema
+        assert "score" not in runtime.optimization.observation.population.schema
+        position = runtime.tree.position_of(column)
+        runtime.request(ReplaceComponent(position, _Slot()))
+        runtime.step()
+        for collection in (
+            first_state.published.population,
+            first_state.published.archive,
+            first_state.published.pareto_archive,
+        ):
+            assert "score" not in collection.schema
+        assert position not in first_state._declared_names
+        assert "score" not in runtime.optimization.published.population.schema
+    finally:
+        runtime.close()
+
+
+def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
+    state: dict[str, Any] = {}
+
+    class Parent(_Parent):
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            if state.get("skip"):
+                return Proposal(candidates=population.empty_like())
+            return super().propose(
+                population, archive, pareto_archive, progress=progress, limit=limit
+            )
+
+    first = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    first.strategy.extra = _Slot()
+    root = Parent(first, second, state)
+    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=26)
+    try:
+        runtime.step()
+        runtime.step()
+        first_before = first.observation
+        second_before = second.observation
+        root_before = runtime.optimization.observation
+        state["skip"] = True
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(first.strategy.extra), _Slot())
+        )
+        runtime._commit_point()
+        assert first.observation is not first_before
+        assert second.observation is second_before
+        assert runtime.optimization.observation is root_before
+    finally:
+        runtime.close()
+
+
+def test_replacing_a_used_child_strategy_updates_its_completion() -> None:
+    first = Optimizer(
+        Strategy(n=3), RandomInitializer(3, 3), max_gen(6), problem=_problem(2)
+    )
+    second = Optimizer(
+        Strategy(n=3), RandomInitializer(3, 3), max_gen(6), problem=_problem(2)
+    )
+    root = _Parent(first, second)
+    evaluator = ScriptedEvaluator()
+    runtime = _Runtime(root, _problem(1), evaluator, seed=27)
+    try:
+        runtime.step()
+        runtime.step()
+        runtime.step()
+        evaluator.default_script = [
+            ("partial", 1),
+            ("silent", 0),
+            ("partial", 1),
+            ("silent", 0),
+            ("complete", 0),
+        ]
+        replacement = Strategy(n=3, completion="partial_allowed")
+        runtime.request(
+            ReplaceComponent(runtime.tree.position_of(first.strategy), replacement)
+        )
+        runtime.step()
+        for _ in range(20):
+            if any(not entry["final"] for entry in replacement.applied):
+                break
+            runtime.step()
+        assert [entry["final"] for entry in replacement.applied][:2] == [False, False]
+    finally:
+        runtime.close()
+
+
+def test_root_history_records_only_the_root_transition_evaluations() -> None:
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
+    )
+    root = _TransitionParent(child)
+    root.strategy.extra = _Slot()
+    child.strategy.extra = _Slot()
+    evaluator = ScriptedEvaluator()
+    runtime = _Runtime(
+        root,
+        _problem(2),
+        evaluator,
+        seed=28,
+        history_channels=("summary", "evaluation"),
+    )
+    try:
+        runtime.step()
+        root_ids = _predicted(runtime.optimization.published.population)[:1]
+        child_state = runtime._optimizations[child.observation.position]
+        child_ids = _predicted(child_state.published.population)[:1]
+        before = len(evaluator.submitted)
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(root.strategy.extra),
+                _Slot(),
+                _Ask(root_ids),
+            )
+        )
+        runtime.request(
+            ReplaceComponent(
+                runtime.tree.position_of(child.strategy.extra),
+                _Slot(),
+                _Ask(child_ids),
+            )
+        )
+        runtime._commit_point()
+        assert len(evaluator.submitted) == before + 2
+        root_request = int(evaluator.submitted[before].request_id)
+        child_request = int(evaluator.submitted[before + 1].request_id)
+        history = runtime.optimization.history
+        assert history is not None
+        recorded = set(np.asarray(history.channel("evaluation")["request_id"]).tolist())
+        assert root_request in recorded
+        assert child_request not in recorded
+        assert root_request != child_request
+    finally:
+        runtime.close()
+
+
+class _Look(Transition):
+    def __init__(self) -> None:
+        self.contexts: list[TransitionContext] = []
+
+    def apply(self, context: TransitionContext) -> Any:
+        self.contexts.append(context)
+
+
+@pytest.mark.parametrize("read_first", [False, True])
+def test_a_transition_in_an_unused_child_sees_the_empty_child(
+    read_first: bool,
+) -> None:
+    problem = _problem(3)
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=problem
+    )
+    root = Optimizer(Strategy(n=2), RandomInitializer(2, 2), max_gen(5))
+    root.strategy.extra = child
+    runtime = _Runtime(
+        root, _problem(2), ScriptedEvaluator(), seed=3, on_rejection="stop"
+    )
+    try:
+        runtime.step()
+        if read_first:
+            assert child.observation.step == 0
+        look = _Look()
+        position = runtime.tree.position_of(child.strategy)
+        new = Strategy(n=2, completion="partial_allowed")
+        runtime.request(ReplaceComponent(position, new, transition=look))
+        runtime.step()
+        (context,) = look.contexts
+        assert context.problem is problem
+        assert len(context.observation.population) == 0
+        assert context.observation.position == runtime.tree.position_of(child)
+        state = runtime._optimization_for_component(child)
+        assert state.completion == "partial_allowed"
+    finally:
+        runtime.close()
+
+
+def test_a_refusal_before_the_transitions_leaves_unused_children_without_state() -> (
+    None
+):
+    good = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(3)
+    )
+    shared = Optimizer(Strategy(n=2), RandomInitializer(2, 2), max_fe(10))
+    root = Optimizer(Strategy(n=2), RandomInitializer(2, 2), max_gen(5))
+    root.strategy.extra = [good, shared]
+    runtime = _Runtime(
+        root, _problem(2), ScriptedEvaluator(), seed=3, on_rejection="stop"
+    )
+    try:
+        runtime.step()
+        kept = (good.strategy, shared.strategy)
+        look = _Look()
+        for strategy in kept:
+            position = runtime.tree.position_of(strategy)
+            runtime.request(ReplaceComponent(position, Strategy(n=2), transition=look))
+        with pytest.raises(ReplacementRejectedError, match="max_fe"):
+            runtime.step()
+        assert not look.contexts
+        assert (good.strategy, shared.strategy) == kept
+        assert list(runtime._optimizations) == [Position.root()]
+    finally:
+        runtime.close()
+
+
+def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
+    look = _Look()
+    child = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(3)
+    )
+    child.strategy.extra = Optimizer(
+        Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(4)
+    )
+    runtime = _Runtime(
+        _TransitionParent(child),
+        _problem(2),
+        ScriptedEvaluator(),
+        seed=3,
+        on_rejection="stop",
+    )
+    try:
+        runtime.step()
+        before = runtime.optimization.observation
+        position = runtime.tree.position_of(child.strategy.extra)
+        new = Optimizer(
+            Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(5)
+        )
+        runtime.request(ReplaceComponent(position, new, transition=look))
+        runtime._commit_point()
+        (context,) = look.contexts
+        assert context.observation.position == runtime.tree.position_of(child)
+        assert runtime.optimization.observation is before
+    finally:
+        runtime.close()

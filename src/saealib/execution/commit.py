@@ -436,6 +436,449 @@ class _RejectionError(Exception):
         self.source = source
 
 
+class _PreparedOptimization:
+    """One optimization's prepared commit-point state and operations."""
+
+    def __init__(
+        self,
+        commit: Any,
+        owner: Any,
+        *,
+        max_pending: int | None,
+        in_flight: bool,
+    ) -> None:
+        self.commit = commit
+        self.runtime = commit.runtime
+        self.owner = owner
+        self.position = owner.position
+        self.problem = owner.problem
+        self.charged_before = self.runtime.ledger.charged_for(self.problem)
+        self.observation = owner.observation
+        self.max_pending = max_pending
+        self.in_flight = in_flight
+        self.drives_run = owner is self.runtime.optimization
+        self.values: dict[str, Any] = {}
+        self.tickets: list[Any] = []
+        self.staged: dict[str, StagedColumns] = {}
+        self.declared: dict[Position, frozenset[str]] = owner._declared_names
+        self.collections: dict[str, Any] = {}
+        self.completion = owner.completion
+        self.refilling = owner.refill
+        self.facts_changed = False
+        self.tree_changed = False
+        self.generator: Any = None
+        self.generator_position: Position | None = None
+
+    def prepare_facts(self) -> None:
+        """Read the declarations and facts of this optimization's new tree."""
+        from saealib.execution.driver import _columns
+
+        part = _optimization_parts(self.commit.applied_tree)[self.position]
+        attributes, declared, first = _columns(
+            self.problem, part, call=self.commit._user_call
+        )
+        self.declared = declared
+        self._migrate(attributes, declared, first)
+        self._read_facts()
+
+    def _migrate(
+        self,
+        attributes: list[Any],
+        declared: dict[Position, frozenset[str]],
+        first: dict[str, Position],
+    ) -> None:
+        from saealib.execution.driver import _copy_collection
+
+        runtime = self.runtime
+        declared_now = (
+            frozenset().union(*declared.values()) if declared else frozenset()
+        )
+        declared_before: set[str] = set()
+        for component in self.commit.leaving:
+            position = runtime.tree.position_of(component)
+            if runtime._position_owners.get(position) != self.position:
+                continue
+            declared_before |= self.owner._declared_names.get(position, frozenset())
+        leaving = declared_before - declared_now
+        copies = bool(self.values)
+        replaced: dict[str, Any] = {}
+        for slot in ("population", "archive", "pareto_archive"):
+            base = self.values[slot] if copies else getattr(self.owner.published, slot)
+            staged = self.staged.get(slot)
+            operations = () if staged is None else staged._operations
+            copy = None
+            if operations:
+                copy = _copy_collection(base)
+                self._apply_staged_operations(operations, copy, declared_now)
+            schema = dict(base.schema) if copy is None else copy.schema
+            add, drop = self._merge_declarations(
+                attributes,
+                first,
+                base,
+                schema,
+                leaving,
+                frozenset() if staged is None else _added_names(staged),
+            )
+            if add or drop:
+                if copy is None:
+                    copy = _copy_collection(base)
+                for attribute in add:
+                    self.commit._user_call(
+                        first[attribute.name],
+                        lambda attribute=attribute, copy=copy: copy.add_columns(
+                            [attribute]
+                        ),
+                    )
+                if drop:
+                    copy.drop_columns(drop)
+            if copy is not None:
+                base_schema = base.schema
+                dropped = any(
+                    kind is not _ADD and any(name in base_schema for name in payload)
+                    for kind, payload, _position in operations
+                )
+                if not dropped and set(copy.schema) == set(base_schema):
+                    copy = None
+            if copy is not None:
+                replaced[slot] = copy
+        if copies:
+            for slot in ("population", "archive", "pareto_archive"):
+                replaced.setdefault(slot, self.values[slot])
+        self.collections = replaced
+
+    def _apply_staged_operations(
+        self, operations: Any, copy: Any, declared_now: frozenset[str]
+    ) -> None:
+        for kind, payload, position in operations:
+            where = position or Position.root()
+            try:
+                if kind is _ADD:
+                    copy.add_columns(payload)
+                    continue
+                declared = [name for name in payload if name in declared_now]
+                if declared:
+                    raise ConfigurationError(
+                        "the transition dropped column(s) the new tree "
+                        f"declares: {', '.join(repr(name) for name in declared)}"
+                    )
+                copy.drop_columns(payload)
+            except (ValidationError, ConfigurationError) as cause:
+                error = _config_error(where, str(cause), _DECLARATION)
+                raise _RejectionError(
+                    where, error, diagnostic=error.diagnostics[0]
+                ) from cause
+
+    def _merge_declarations(
+        self,
+        attributes: list[Any],
+        first: dict[str, Position],
+        base: Any,
+        schema: dict[str, Any],
+        leaving: set[str],
+        staged_added: frozenset[str],
+    ) -> tuple[list[Any], list[str]]:
+        protected = base._reserved_columns() | {"x"}
+        add: list[Any] = []
+        for attribute in attributes:
+            name = attribute.name
+            declared_at = first.get(name)
+            existing = schema.get(name)
+            if existing is not None and declared_at is not None:
+                same = self.commit._user_call(
+                    declared_at,
+                    lambda existing=existing, attribute=attribute: (
+                        _same_column_spec(existing, attribute)
+                    ),
+                )
+                if not same:
+                    message = (
+                        f"the declaration of {name!r} conflicts with the "
+                        f"published column: {existing} vs {attribute}"
+                    )
+                    error = _config_error(declared_at, message, _DECLARATION)
+                    raise _RejectionError(
+                        declared_at, error, diagnostic=error.diagnostics[0]
+                    )
+            elif name not in protected:
+                add.append(attribute)
+        drop = [
+            name
+            for name in sorted(leaving - protected)
+            if name in schema and name not in staged_added
+        ]
+        return add, drop
+
+    def _read_facts(self) -> None:
+        from saealib.execution.driver import _mode_facts, _refill_planner_conflict
+
+        runtime = self.runtime
+        root = self.owner.root
+        completion, refill, failure = _mode_facts(
+            root,
+            self.max_pending,
+            runtime.failed_trial_results,
+            self.commit._user_call,
+            position=self.position,
+        )
+        if failure is not None:
+            raise _RejectionError(
+                self.position,
+                failure,
+                diagnostic=_diagnostic(self.position, str(failure), _FACTS),
+            )
+        self.completion = completion
+        read_refill = refill if self.drives_run else self.owner.refill
+        max_pending = self.max_pending
+        new_driving = bool(read_refill) and max_pending is not None
+        old_driving = bool(self.owner.refill) and max_pending is not None
+        if new_driving and not old_driving:
+            conflict = self.commit._user_call(
+                self.position, lambda: _refill_planner_conflict(root)
+            )
+            if conflict:
+                message = (
+                    "the run becomes refilling while its root holds a promotion_planner"
+                )
+                error = _config_error(self.position, message, _FACTS)
+                raise _RejectionError(
+                    self.position, error, diagnostic=error.diagnostics[0]
+                )
+        if completion is self.owner.completion:
+            changed = False
+        else:
+            changed = self.commit._user_call(
+                self.position,
+                lambda: bool(completion != self.owner.completion),
+            )
+        if read_refill is self.owner.refill:
+            refill_changed = False
+        else:
+            refill_changed = self.commit._user_call(
+                self.position, lambda: bool(read_refill != self.owner.refill)
+            )
+        self.refilling = read_refill
+        self.facts_changed = bool(changed or refill_changed)
+        if self.facts_changed and self.in_flight:
+            message = "completion or refill changes while work is in flight"
+            error = _config_error(self.position, message, _FACTS)
+            raise _RejectionError(self.position, error, diagnostic=error.diagnostics[0])
+
+    def _begin_staged(self) -> None:
+        if self.staged:
+            return
+        self.staged = {
+            slot: StagedColumns(getattr(self.owner.published, slot))
+            for slot in ("population", "archive", "pareto_archive")
+        }
+
+    def run_transition(self, record: Any) -> None:
+        self._begin_staged()
+        _stage_at(self.staged, record.position)
+        component = self.commit.applied_tree.get(record.position)
+        context = TransitionContext(
+            observation=self.observation,
+            problem=self.problem,
+            position=record.position,
+            outgoing=self.commit.outgoing.get(record.key(), MISSING),
+            incoming=record.value,
+            rng=(
+                self.commit.generators.get(record.position)
+                if component is record.value
+                else None
+            ),
+            population=self.staged["population"],
+            archive=self.staged["archive"],
+            pareto_archive=self.staged["pareto_archive"],
+        )
+        transition = record.transition
+
+        def start() -> Any:
+            steps = transition.apply(context)
+            return iter(()) if steps is None else iter(steps)
+
+        iterator = self.commit._user_call(
+            record.position, start, starts_value=not self.commit.after
+        )
+        self.generator = iterator
+        self.generator_position = record.position
+        sender = getattr(iterator, "send", None)
+        outcome: EvaluationOutcome | None = None
+        while True:
+
+            def advance() -> Any:
+                try:
+                    return sender(outcome) if sender is not None else next(iterator)
+                except StopIteration:
+                    return _END
+
+            value = self.commit._user_call(record.position, advance)
+            if value is _END:
+                break
+            if not isinstance(value, EvaluateRequest):
+                error = ConfigurationError(
+                    f"Transition {type(transition).__name__} yielded {value!r}; a "
+                    "transition may yield only an EvaluateRequest"
+                )
+                raise _RejectionError(record.position, error) from error
+            try:
+                outcome = _evaluate_request(
+                    self.owner,
+                    record.position,
+                    value,
+                    self.values,
+                    self.tickets,
+                )
+            except ValidationError as error:
+                raise _RejectionError(record.position, error) from error
+        self.generator = None
+
+    def evaluate_entry(self, entry: Any) -> Any:
+        runtime = self.runtime
+        ledger = runtime.ledger
+        row_count = len(entry.genomes)
+        try:
+            hold = ledger.hold_budget(row_count, problem=self.problem)
+        except BudgetExhaustedError:
+            warnings.warn(
+                f"a row request of {row_count} rows needs more than the remaining "
+                f"evaluation budget of {self.owner._limit()} rows; "
+                "it is dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            return None
+        self.commit.hold = hold
+        ids = runtime.allocator.allocate(row_count)
+        rows_owner = self.owner.published.population.empty_like(capacity=row_count)
+        rows_owner._extend_internal(
+            {"id": ids, "genomes": entry.genomes}, preserve_ids=True
+        )
+        plan = _split_request(
+            self.owner,
+            ids,
+            {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
+        )
+        self.commit.after = True
+        _issue_and_wait(
+            self.owner,
+            plan,
+            rows_owner,
+            owner=self.position,
+            hold=hold,
+            tickets=self.tickets,
+            apply=lambda arrival: self._apply_rows(rows_owner, arrival),
+        )
+        ledger.release(hold)
+        self.commit.hold = None
+        outcome = _outcome(rows_owner, ids)
+        kept = outcome.candidate_ids
+        dropped = row_count - len(kept)
+        if dropped:
+            warnings.warn(
+                f"{dropped} of {row_count} rows of a row request did not complete "
+                "and are dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        if not len(kept):
+            return None
+        return _AppendEvaluatedRows(
+            genomes=rows_owner.genomes.take(rows_for(rows_owner, kept)),
+            f=outcome.f,
+            g=outcome.g,
+            cv=outcome.cv,
+            target=entry.target,
+            candidate_ids=kept,
+        )
+
+    def _apply_rows(self, rows_owner: Any, arrival: Any) -> None:
+        from saealib.execution.driver import _apply_true_rows, _arrival_rows
+
+        rows = _arrival_rows(arrival)
+        if len(rows[0]):
+            _apply_true_rows(rows_owner, rows)
+
+    def publish_normal(self) -> None:
+        owner = self.owner
+        runtime = self.runtime
+        published = owner.published
+        if self.collections:
+            published = replace(published, **self.collections)
+        owner._published = published
+        owner._declared_names = self.declared
+        owner.completion = self.completion
+        owner.refill = self.refilling
+        charged = runtime.ledger.charged_for(self.problem) > self.charged_before
+        if self.tree_changed or self.collections or self.facts_changed or charged:
+            fe = None
+            if self.drives_run:
+                fe = (
+                    runtime.ledger.charged_for(self.problem)
+                    if charged
+                    else self.observation.fe
+                )
+            owner._observation = owner._observation_for(
+                step=self.observation.step,
+                gen=self.observation.gen,
+                decision_count=self.observation.decision_count,
+                population=published.population,
+                archive=published.archive,
+                pareto_archive=published.pareto_archive,
+                attempted=not self.drives_run,
+                fe=fe,
+            )
+            self.observation = owner._observation
+
+    def publish_values(self) -> None:
+        owner = self.owner
+        if self.values:
+            owner._published = replace(
+                owner.published,
+                population=self.values["population"],
+                archive=self.values["archive"],
+                pareto_archive=self.values["pareto_archive"],
+            )
+        published = owner.published
+        owner._observation = owner._observation_for(
+            step=self.observation.step,
+            gen=self.observation.gen,
+            decision_count=self.observation.decision_count,
+            population=published.population,
+            archive=published.archive,
+            pareto_archive=published.pareto_archive,
+            attempted=not self.drives_run,
+        )
+        self.observation = owner._observation
+        self.record_history()
+
+    def record_history(self) -> None:
+        history = self.owner.history
+        if history is None:
+            return
+        arrivals = [arrival for ticket in self.tickets for arrival in ticket.arrivals]
+        if arrivals:
+            record_commit_point(history, self.owner.observation, arrivals)
+
+    def release_tickets(self) -> None:
+        ledger = self.runtime.ledger
+        failure: BaseException | None = None
+        for ticket in self.tickets:
+            if ticket.complete:
+                continue
+            try:
+                ledger.cancel(ticket)
+            except BaseException as error:
+                if failure is None:
+                    failure = error
+        try:
+            ledger.deliver_pending()
+        except BaseException as error:
+            if failure is None:
+                failure = error
+        if failure is not None:
+            raise failure
+
+
 class _CommitPoint:
     """One run of the commit point over the records of one step."""
 
@@ -448,34 +891,32 @@ class _CommitPoint:
         self.places: list[_Record] = []
         self.value_groups: dict[int, list[Any]] = {}
         self.taken_previous: dict[tuple[Any, ...], Any] = {}
-        self.undo: list[tuple[dict[str, Any], str, Any]] = []
+        self.undo: list[tuple[Any, Any, Any]] = []
         self.events: list[tuple[_Record, Any, Any]] = []
         self.applied_tree: Any = None
         self.entering: list[Position] = []
         self.leaving: list[Any] = []
         self.seeds: dict[Position, Any] = {}
-        self.declared: dict[Position, frozenset[str]] = {}
-        self.collections: dict[str, Any] = {}
-        self.completion: Any = None
-        self.refilling = False
-        self.facts_changed = False
         self.in_flight = False
         self.keep: Any = None
         self.finished: list[list[Any]] = []
         self.current: list[Any] | None = None
         self.controller_source: str | None = None
-        self.observation = self.optimization.observation
-        self.charged_before = self.runtime.ledger.charged_for(self.optimization.problem)
-        self.values: dict[str, Any] = {}
-        self.tickets: list[Any] = []
         self.outgoing: dict[tuple[Any, ...], Any] = {}
         self.numbers: dict[Any, int] = {}
         self.generators: dict[Any, Any] = {}
-        self.staged: dict[str, StagedColumns] = {}
-        self.generator: Any = None
-        self.generator_position: Position | None = None
         self.hold: Any = None
         self.position_problems: dict[Position, Any] = {}
+        self._applied_owners: dict[Position, Position] = {}
+        root_prepared = _PreparedOptimization(
+            self,
+            optimization,
+            max_pending=self.runtime.ledger.max_pending,
+            in_flight=False,
+        )
+        self.prepared: dict[Position, _PreparedOptimization] = {
+            optimization.position: root_prepared
+        }
 
     # ---------------------------------------------------------------- driving
 
@@ -496,6 +937,7 @@ class _CommitPoint:
                 self._check_entering()
                 configured = self._prepare_entering()
                 if configured:
+                    self._create_prepared_optimizations()
                     self.numbers, self.generators = runtime.streams._prepare_entering(
                         self.entering, self.seeds
                     )
@@ -505,9 +947,10 @@ class _CommitPoint:
                     if not self._row_work():
                         return
                     self.applied_tree = runtime.tree
-                    self.declared = self.optimization._declared_names
-                    self.completion = self.optimization.completion
-                    self.refilling = self.optimization.refill
+                    root_prepared = self.prepared[self.optimization.position]
+                    root_prepared.declared = self.optimization._declared_names
+                    root_prepared.completion = self.optimization.completion
+                    root_prepared.refilling = self.optimization.refill
                 self._evaluate_rows()
                 if configured:
                     self._declare_facts()
@@ -659,6 +1102,7 @@ class _CommitPoint:
         self.in_flight = self.optimization._outstanding(None) or bool(
             memory is not None and memory.proposed
         )
+        self.prepared[self.optimization.position].in_flight = self.in_flight
         self.taken = [
             record
             for record in snapshot
@@ -791,6 +1235,73 @@ class _CommitPoint:
         self.leaving = [
             component for component in published.values() if id(component) not in after
         ]
+
+    def _owner_tree_changed(self, owner_position: Position) -> bool:
+        old_tree = self.runtime.tree
+        new_tree = self.applied_tree
+        old_owners = self.runtime._position_owners
+        new_owners = self._applied_owners
+        positions = {
+            position
+            for position in old_tree
+            if old_owners.get(position) == owner_position
+        } | {
+            position
+            for position in new_tree
+            if new_owners.get(position) == owner_position
+        }
+        return any(
+            old_tree.get(position) is not new_tree.get(position)
+            for position in positions
+        )
+
+    def _create_prepared_optimizations(self) -> None:
+        """Prepare every optimization that owns a changed place or component.
+
+        An optimization that was never advanced or read has no state yet, and
+        its state is read from the new tree on its first use.  A transition
+        needs the state now, so it is created here and dropped on a rejection.
+        """
+        runtime = self.runtime
+        self._applied_owners = {
+            position: root
+            for root, part in _optimization_parts(self.applied_tree).items()
+            for position in part.positions
+        }
+        with_transition = {
+            self._place_owner(record.position)
+            for record, _old, _new in self.events
+            if record.transition is not None
+        }
+        changed = {self._place_owner(record.position) for record, _, _ in self.events}
+        changed |= {
+            self._applied_owners[self.applied_tree.position_of(component)]
+            for component, _records, effective in self.value_groups.values()
+            if effective
+        }
+        for position in sorted(changed - set(self.prepared)):
+            state = runtime._optimizations.get(position)
+            if state is None and position in with_transition:
+                self.undo.append((runtime._optimizations, position, MISSING))
+                state = self._user_call(
+                    position,
+                    lambda position=position: runtime._optimization_for_component(
+                        self.applied_tree[position]
+                    ),
+                )
+            if state is not None:
+                self.prepared[position] = _PreparedOptimization(
+                    self, state, max_pending=None, in_flight=False
+                )
+        for prepared in self.prepared.values():
+            prepared.tree_changed = self._owner_tree_changed(prepared.position)
+
+    def _place_owner(self, position: Position) -> Position:
+        """Return the innermost optimization that contains the place *position*."""
+        parts = position.parts[:-1]
+        while (holder := Position(*parts)) not in self._applied_owners:
+            parts = parts[:-1]
+        return self._applied_owners[holder]
 
     def _check_entering(self) -> None:
         """Check the commit point's restrictions and restore every entry."""
@@ -983,73 +1494,8 @@ class _CommitPoint:
         ]
         if not records:
             return
-        published = self.optimization.published
-        staged = {
-            slot: StagedColumns(getattr(published, slot))
-            for slot in ("population", "archive", "pareto_archive")
-        }
         for record in records:
-            _stage_at(staged, record.position)
-            component = self.applied_tree.get(record.position)
-            context = TransitionContext(
-                observation=self.observation,
-                problem=self.optimization.problem,
-                position=record.position,
-                outgoing=self.outgoing.get(record.key(), MISSING),
-                incoming=record.value,
-                rng=(
-                    self.generators.get(record.position)
-                    if component is record.value
-                    else None
-                ),
-                population=staged["population"],
-                archive=staged["archive"],
-                pareto_archive=staged["pareto_archive"],
-            )
-            self._drive_transition(record, context)
-        self.staged = staged
-
-    def _drive_transition(self, record: _Record, context: TransitionContext) -> None:
-        """Run one transition's generator to its end, answering its requests."""
-        transition = record.transition
-
-        def start() -> Any:
-            steps = transition.apply(context)
-            return iter(()) if steps is None else iter(steps)
-
-        iterator = self._user_call(record.position, start, starts_value=not self.after)
-        self.generator = iterator
-        self.generator_position = record.position
-        sender = getattr(iterator, "send", None)
-        outcome: EvaluationOutcome | None = None
-        while True:
-
-            def advance() -> Any:
-                try:
-                    return sender(outcome) if sender is not None else next(iterator)
-                except StopIteration:
-                    return _END
-
-            value = self._user_call(record.position, advance)
-            if value is _END:
-                break
-            if not isinstance(value, EvaluateRequest):
-                error = ConfigurationError(
-                    f"Transition {type(transition).__name__} yielded {value!r}; a "
-                    "transition may yield only an EvaluateRequest"
-                )
-                raise _RejectionError(record.position, error) from error
-            try:
-                outcome = _evaluate_request(
-                    self.optimization,
-                    record.position,
-                    value,
-                    self.values,
-                    self.tickets,
-                )
-            except ValidationError as error:
-                raise _RejectionError(record.position, error) from error
-        self.generator = None
+            self.prepared[self._place_owner(record.position)].run_transition(record)
 
     # ------------------------------------------------------------------ rows
 
@@ -1074,7 +1520,8 @@ class _CommitPoint:
         removed one does not skip the next entry.
         """
         runtime = self.runtime
-        if self.in_flight:
+        prepared = self.prepared[self.optimization.position]
+        if prepared.in_flight:
             return
         end = len(runtime._rows)
         index = 0
@@ -1083,7 +1530,7 @@ class _CommitPoint:
             if not isinstance(entry, _AppendUnevaluatedRows):
                 index += 1
                 continue
-            evaluated = self._evaluate_entry(entry)
+            evaluated = prepared.evaluate_entry(entry)
             if evaluated is None:
                 del runtime._rows[index]
                 end -= 1
@@ -1091,294 +1538,12 @@ class _CommitPoint:
                 runtime._rows[index] = evaluated
                 index += 1
 
-    def _evaluate_entry(self, entry: _AppendUnevaluatedRows) -> Any:
-        """Evaluate one unevaluated row request and return its evaluated entry.
-
-        The budget hold is taken before anything is allocated or built, so a
-        request the hard budget refuses changes no allocator state.  The rows
-        go into a standalone population, because no collection holds them yet;
-        only the rows that come back with true values become the evaluated
-        entry, and the others are dropped with one warning.
-        """
-        runtime = self.runtime
-        ledger = runtime.ledger
-        rows = len(entry.genomes)
-        try:
-            hold = ledger.hold_budget(rows, problem=self.optimization.problem)
-        except BudgetExhaustedError:
-            warnings.warn(
-                f"a row request of {rows} rows needs more than the remaining "
-                f"evaluation budget of {self.optimization._limit()} rows; "
-                "it is dropped",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            return None
-        self.hold = hold
-        ids = runtime.allocator.allocate(rows)
-        owner = self.optimization.published.population.empty_like(capacity=rows)
-        owner._extend_internal({"id": ids, "genomes": entry.genomes}, preserve_ids=True)
-        plan = _split_request(
-            self.optimization,
-            ids,
-            {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
-        )
-        self.after = True
-        _issue_and_wait(
-            self.optimization,
-            plan,
-            owner,
-            owner=self.optimization.position,
-            hold=hold,
-            tickets=self.tickets,
-            apply=lambda arrival: self._apply_rows(owner, arrival),
-        )
-        ledger.release(hold)
-        self.hold = None
-        outcome = _outcome(owner, ids)
-        kept = outcome.candidate_ids
-        dropped = rows - len(kept)
-        if dropped:
-            warnings.warn(
-                f"{dropped} of {rows} rows of a row request did not complete "
-                "and are dropped",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-        if not len(kept):
-            return None
-        return _AppendEvaluatedRows(
-            genomes=owner.genomes.take(rows_for(owner, kept)),
-            f=outcome.f,
-            g=outcome.g,
-            cv=outcome.cv,
-            target=entry.target,
-            candidate_ids=kept,
-        )
-
-    def _apply_rows(self, owner: Any, arrival: Any) -> None:
-        """Write the valid rows of one own arrival into the standalone rows."""
-        from saealib.execution.driver import _apply_true_rows, _arrival_rows
-
-        rows = _arrival_rows(arrival)
-        if len(rows[0]):
-            _apply_true_rows(owner, rows)
-
     # ------------------------------------------------- declarations and facts
 
     def _declare_facts(self) -> None:
-        """Read the declarations and the root facts of the new configuration."""
-        from saealib.execution.driver import _columns
-
-        part = _optimization_parts(self.applied_tree)[self.optimization.position]
-        attributes, declared, first = _columns(
-            self.optimization.problem, part, call=self._user_call
-        )
-        self.declared = declared
-        self._migrate(attributes, declared, first)
-        self._read_facts()
-
-    def _migrate(
-        self,
-        attributes: list[Any],
-        declared: dict[Position, frozenset[str]],
-        first: dict[str, Position],
-    ) -> None:
-        """Prepare the collections this commit point publishes.
-
-        The staged operations of every transition are applied first, in the
-        order they were recorded, to a copy of the base collection; the
-        declarations of the new tree are merged into the result with
-        :meth:`_merge_declarations`.
-        """
-        from saealib.execution.driver import _copy_collection
-
-        runtime = self.runtime
-        declared_now = (
-            frozenset().union(*declared.values()) if declared else frozenset()
-        )
-        declared_before: set[str] = set()
-        for component in self.leaving:
-            position = runtime.tree.position_of(component)
-            declared_before |= self.optimization._declared_names.get(
-                position, frozenset()
-            )
-        leaving = declared_before - declared_now
-        copies = bool(self.values)
-        replaced: dict[str, Any] = {}
-        for slot in ("population", "archive", "pareto_archive"):
-            base = (
-                self.values[slot]
-                if copies
-                else getattr(self.optimization.published, slot)
-            )
-            staged = self.staged.get(slot)
-            operations = () if staged is None else staged._operations
-            copy = None
-            if operations:
-                copy = _copy_collection(base)
-                self._apply_staged_operations(operations, copy, declared_now)
-            schema = dict(base.schema) if copy is None else copy.schema
-            add, drop = self._merge_declarations(
-                attributes,
-                first,
-                base,
-                schema,
-                leaving,
-                frozenset() if staged is None else _added_names(staged),
-            )
-            if add or drop:
-                if copy is None:
-                    copy = _copy_collection(base)
-                for attribute in add:
-                    self._user_call(
-                        first[attribute.name],
-                        lambda attribute=attribute, copy=copy: copy.add_columns(
-                            [attribute]
-                        ),
-                    )
-                if drop:
-                    copy.drop_columns(drop)
-            if copy is not None:
-                base_schema = base.schema
-                dropped = any(
-                    kind is not _ADD and any(name in base_schema for name in payload)
-                    for kind, payload, _position in operations
-                )
-                if not dropped and set(copy.schema) == set(base_schema):
-                    copy = None
-            if copy is not None:
-                replaced[slot] = copy
-        if copies:
-            for slot in ("population", "archive", "pareto_archive"):
-                replaced.setdefault(slot, self.values[slot])
-        self.collections = replaced
-
-    def _apply_staged_operations(
-        self, operations: Any, copy: Any, declared_now: frozenset[str]
-    ) -> None:
-        """Apply the staged column operations to the copy, in order.
-
-        Each operation goes through the collection's own ``add_columns`` and
-        ``drop_columns`` validation.  A refused operation, and a drop of a
-        column the new tree declares, reject the change at the position of the
-        record whose transition staged it.
-        """
-        for kind, payload, position in operations:
-            where = position or Position.root()
-            try:
-                if kind is _ADD:
-                    copy.add_columns(payload)
-                    continue
-                declared = [name for name in payload if name in declared_now]
-                if declared:
-                    raise ConfigurationError(
-                        "the transition dropped column(s) the new tree "
-                        f"declares: {', '.join(repr(name) for name in declared)}"
-                    )
-                copy.drop_columns(payload)
-            except (ValidationError, ConfigurationError) as cause:
-                error = _config_error(where, str(cause), _DECLARATION)
-                raise _RejectionError(
-                    where, error, diagnostic=error.diagnostics[0]
-                ) from cause
-
-    def _merge_declarations(
-        self,
-        attributes: list[Any],
-        first: dict[str, Position],
-        base: Any,
-        schema: dict[str, Any],
-        leaving: set[str],
-        staged_added: frozenset[str],
-    ) -> tuple[list[Any], list[str]]:
-        """Return the columns to add and the leaving columns to drop."""
-        protected = base._reserved_columns() | {"x"}
-        add: list[Any] = []
-        for attribute in attributes:
-            name = attribute.name
-            declared_at = first.get(name)
-            existing = schema.get(name)
-            if existing is not None and declared_at is not None:
-                same = self._user_call(
-                    declared_at,
-                    lambda existing=existing, attribute=attribute: (
-                        _same_column_spec(existing, attribute)
-                    ),
-                )
-                if not same:
-                    message = (
-                        f"the declaration of {name!r} conflicts with the "
-                        f"published column: {existing} vs {attribute}"
-                    )
-                    error = _config_error(declared_at, message, _DECLARATION)
-                    raise _RejectionError(
-                        declared_at, error, diagnostic=error.diagnostics[0]
-                    )
-            elif name not in protected:
-                add.append(attribute)
-        drop = [
-            name
-            for name in sorted(leaving - protected)
-            if name in schema and name not in staged_added
-        ]
-        return add, drop
-
-    def _read_facts(self) -> None:
-        """Read the root facts, validate them, and compare them to the published."""
-        from saealib.execution.driver import _mode_facts, _refill_planner_conflict
-
-        runtime = self.runtime
-        root = self.optimization.root
-        completion, refill, failure = _mode_facts(
-            root,
-            runtime.ledger.max_pending,
-            runtime.failed_trial_results,
-            self._user_call,
-        )
-        if failure is not None:
-            raise _RejectionError(
-                Position.root(),
-                failure,
-                diagnostic=_diagnostic(Position.root(), str(failure), _FACTS),
-            )
-        self.completion = completion
-        self.refilling = refill
-        max_pending = runtime.ledger.max_pending
-        new_driving = bool(refill) and max_pending is not None
-        old_driving = bool(self.optimization.refill) and max_pending is not None
-        if new_driving and not old_driving:
-            conflict = self._user_call(
-                Position.root(), lambda: _refill_planner_conflict(root)
-            )
-            if conflict:
-                message = (
-                    "the run becomes refilling while its root holds a promotion_planner"
-                )
-                error = _config_error(Position.root(), message, _FACTS)
-                raise _RejectionError(
-                    Position.root(), error, diagnostic=error.diagnostics[0]
-                )
-        if completion is self.optimization.completion:
-            changed = False
-        else:
-            changed = self._user_call(
-                Position.root(),
-                lambda: bool(completion != self.optimization.completion),
-            )
-        if refill is self.optimization.refill:
-            refill_changed = False
-        else:
-            refill_changed = self._user_call(
-                Position.root(), lambda: bool(refill != self.optimization.refill)
-            )
-        self.facts_changed = bool(changed or refill_changed)
-        if self.facts_changed and self.in_flight:
-            message = "completion or refill changes while work is in flight"
-            error = _config_error(Position.root(), message, _FACTS)
-            raise _RejectionError(
-                Position.root(), error, diagnostic=error.diagnostics[0]
-            )
+        """Prepare the declarations and facts of every changed optimization."""
+        for prepared in self.prepared.values():
+            prepared.prepare_facts()
 
     # ------------------------------------------------------- final placement
 
@@ -1414,8 +1579,6 @@ class _CommitPoint:
         """Advance the streams, bind the new components, and publish."""
         runtime = self.runtime
         published_tree = runtime.tree
-        published = self.optimization.published
-        old_bindings = [_binding_of(component) for component in published_tree.values()]
         runtime.streams._commit_entering(self.seeds, self.numbers, self.generators)
         for component in self.leaving:
             runtime.store.unbind(component)
@@ -1426,54 +1589,28 @@ class _CommitPoint:
                 self.generators[position],
                 self.position_problems[position],
             )
-        self.keep = (
-            published_tree,
-            old_bindings,
-            published,
-            self.optimization.completion,
-            self.optimization.refill,
-            self.optimization.observation,
-        )
-        if self.collections:
-            published = replace(published, **self.collections)
-        self.optimization._published = published
         runtime.tree = self.applied_tree
         runtime._refresh_optimization_positions()
         version = _mapping_changed(published_tree, self.applied_tree)
-        self.optimization._declared_names = self.declared
         runtime.configuration_version += int(version)
-        self.optimization.completion = self.completion
-        self.optimization.refill = self.refilling
-        charged = (
-            runtime.ledger.charged_for(self.optimization.problem) > self.charged_before
+        self.keep = (
+            published_tree,
+            tuple(
+                (
+                    prepared.owner.published,
+                    prepared.owner.completion,
+                    prepared.owner.refill,
+                    prepared.owner.observation,
+                )
+                for prepared in self.prepared.values()
+            ),
         )
-        if version or self.collections or self.facts_changed or charged:
-            self.optimization._observation = self.optimization._observation_for(
-                step=self.optimization.observation.step,
-                gen=self.optimization.observation.gen,
-                fe=(
-                    runtime.ledger.charged_for(self.optimization.problem)
-                    if charged
-                    else self.optimization.observation.fe
-                ),
-                decision_count=self.optimization.observation.decision_count,
-                population=published.population,
-                archive=published.archive,
-                pareto_archive=published.pareto_archive,
-                attempted=False,
-            )
+        for prepared in self.prepared.values():
+            prepared.publish_normal()
         self._consume()
-        self._record_history()
+        for prepared in self.prepared.values():
+            prepared.record_history()
         return version
-
-    def _record_history(self) -> None:
-        """Record the committed arrivals of this commit point into the history."""
-        history = self.optimization.history
-        if history is None:
-            return
-        arrivals = [arrival for ticket in self.tickets for arrival in ticket.arrivals]
-        if arrivals:
-            record_commit_point(history, self.optimization.observation, arrivals)
 
     def _dispatch(self) -> None:
         """Dispatch the published configuration once."""
@@ -1496,13 +1633,21 @@ class _CommitPoint:
             )
         )
 
+    def _ordered_tickets(self) -> list[tuple[Any, _PreparedOptimization]]:
+        tickets = [
+            (ticket, prepared)
+            for prepared in self.prepared.values()
+            for ticket in prepared.tickets
+        ]
+        tickets.sort(key=lambda pair: pair[0].ticket_id)
+        return tickets
+
     def _dispatch_requests(self) -> None:
         """Dispatch one request event per evaluated physical request, in order."""
         runtime = self.runtime
-        for payload, origin in _request_payloads(self.tickets):
-            runtime._dispatch(
-                _request_event(self.optimization.observation, payload, origin)
-            )
+        for ticket, prepared in self._ordered_tickets():
+            for payload, origin in _request_payloads([ticket]):
+                runtime._dispatch(_request_event(prepared.observation, payload, origin))
 
     def _warn_requests(self) -> None:
         """Report the request events of a stopped commit point.
@@ -1511,20 +1656,21 @@ class _CommitPoint:
         because close stops all user code.
         """
         runtime = self.runtime
-        for payload, origin in _request_payloads(self.tickets):
-            if runtime._close_requested or runtime._closed:
-                return
-            try:
-                runtime._deliver_event(
-                    _request_event(self.optimization.observation, payload, origin)
-                )
-            except Exception as error:
-                warnings.warn(
-                    f"an evaluation request handler raised {type(error).__name__} "
-                    "while the commit point stopped",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
+        for ticket, prepared in self._ordered_tickets():
+            for payload, origin in _request_payloads([ticket]):
+                if runtime._close_requested or runtime._closed:
+                    return
+                try:
+                    runtime._deliver_event(
+                        _request_event(prepared.observation, payload, origin)
+                    )
+                except Exception as error:
+                    warnings.warn(
+                        f"an evaluation request handler raised {type(error).__name__} "
+                        "while the commit point stopped",
+                        RuntimeWarning,
+                        stacklevel=2,
+                    )
 
     # ---------------------------------------------------------------- rejection
 
@@ -1611,23 +1757,32 @@ class _CommitPoint:
                         extra.cause if isinstance(extra, _RejectionError) else extra
                     )
 
-        charged = ledger.charged_for(self.optimization.problem) > self.charged_before
-        copies = bool(self.values)
+        prepared_states = list(self.prepared.values())
         try:
             if not ledger.fatal:
                 attempt(self._release_tickets)
-                if copies:
+                for prepared in prepared_states:
+                    if prepared.values:
+                        attempt(
+                            lambda prepared=prepared: prepared.values.update(
+                                _rebuild_values(prepared.owner, prepared.tickets)
+                            )
+                        )
+            for prepared in prepared_states:
+                generator = prepared.generator
+                prepared.generator = None
+                if generator is not None:
+                    position = prepared.generator_position or prepared.position
                     attempt(
-                        lambda: self.values.update(
-                            _rebuild_values(self.optimization, self.tickets)
+                        lambda position=position, generator=generator: self._user_call(
+                            position, generator.close
                         )
                     )
-            generator = self.generator
-            self.generator = None
-            if generator is not None:
-                position = self.generator_position or Position.root()
-                attempt(lambda: self._user_call(position, generator.close))
-            if copies or charged:
+            if any(
+                prepared.values
+                or ledger.charged_for(prepared.problem) > prepared.charged_before
+                for prepared in prepared_states
+            ):
                 attempt(self._publish_values)
         finally:
             hold = self.hold
@@ -1639,51 +1794,26 @@ class _CommitPoint:
         return secondary
 
     def _release_tickets(self) -> None:
-        """Cancel the own unfinished tickets and take what already arrived."""
-        ledger = self.runtime.ledger
+        """Cancel the unfinished tickets and take what already arrived."""
         failure: BaseException | None = None
-        for ticket in self.tickets:
-            if ticket.complete:
-                continue
+        for prepared in self.prepared.values():
             try:
-                ledger.cancel(ticket)
+                prepared.release_tickets()
             except BaseException as error:
                 if failure is None:
                     failure = error
-        try:
-            ledger.deliver_pending()
-        except BaseException as error:
-            if failure is None:
-                failure = error
         if failure is not None:
             raise failure
 
     def _publish_values(self) -> None:
-        """Publish the values copies of a commit point that charged evaluations.
-
-        A commit point whose only work was evaluating appended rows has no
-        values copies: it publishes the charge alone, with the collections it
-        already published.
-        """
-        values = self.values
-        if values:
-            self.optimization._published = replace(
-                self.optimization.published,
-                population=values["population"],
-                archive=values["archive"],
-                pareto_archive=values["pareto_archive"],
-            )
-        published = self.optimization.published
-        self.optimization._observation = self.optimization._observation_for(
-            step=self.optimization.observation.step,
-            gen=self.optimization.observation.gen,
-            decision_count=self.optimization.observation.decision_count,
-            population=published.population,
-            archive=published.archive,
-            pareto_archive=published.pareto_archive,
-            attempted=False,
-        )
-        self._record_history()
+        """Publish the values copies of a commit point that charged evaluations."""
+        for prepared in self.prepared.values():
+            if (
+                prepared.values
+                or self.runtime.ledger.charged_for(prepared.problem)
+                > prepared.charged_before
+            ):
+                prepared.publish_values()
 
     def _rejection(self, error: _RejectionError) -> ReplacementRejectedError:
         """Build the rejection of one refused change."""

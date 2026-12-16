@@ -763,10 +763,13 @@ class _Runtime:
         open trial is rolled back by the next `step`, inside its guard.
 
         A row request is detached, converted, and validated when it is made,
-        and it then waits in the run's row queue until a trial begins.  A
-        request without rows changes no collection, so it is validated and not
-        queued.  A fresh trial fixes the head of the queue it takes before it
-        calls anything: it takes the evaluated entries up to the first one that
+        and it then waits in the run's row queue until a trial begins.  Row
+        requests always belong to the root optimization's collections, problem,
+        and budget, including when a controller makes one during the commit
+        point.  A request without rows changes no collection, so it is
+        validated and not queued.  A fresh trial fixes the head of the queue it
+        takes before it calls anything: it takes the evaluated entries up to the
+        first one that
         still needs its values, and a retry of a step takes exactly what that
         step's first trial took, so it allocates the same candidate IDs and its
         plan matches the one the ledger can adopt.  Entries queued after a
@@ -3910,6 +3913,8 @@ def _mode_facts(
     max_pending: int | None,
     failed_trial_results: str,
     call: Any = None,
+    *,
+    position: Position = Position.root(),
 ) -> tuple[Any, Any, BaseException | None]:
     """Read and validate the root's ``completion`` and ``refill`` facts.
 
@@ -3936,7 +3941,7 @@ def _mode_facts(
     """
 
     def read(fn: Any) -> Any:
-        return fn() if call is None else call(Position.root(), fn)
+        return fn() if call is None else call(position, fn)
 
     completion = read(lambda: getattr(root, "completion", "complete_batch"))
     failure = read(lambda: _mode_failure(completion, failed_trial_results))

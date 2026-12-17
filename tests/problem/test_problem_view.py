@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import pickle
+
 import numpy as np
 import pytest
 
+from saealib.component import Component
 from saealib.exceptions import ValidationError
+from saealib.execution.component_streams import _standalone
 from saealib.problem import Problem, ProblemView
 from saealib.variables import ContinuousVariable, IntegerVariable
 
@@ -115,3 +119,72 @@ def test_derive_and_problem_source_unwrap_the_view() -> None:
             ub=[1.0],
             source=object(),
         )
+
+
+class _ArrayAttributeProblem(Problem):
+    def __init__(self, lb_array: np.ndarray) -> None:
+        self._lb_array = lb_array
+        super().__init__(
+            func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-2.0, -2.0],
+            ub=[2.0, 2.0],
+        )
+
+    @property
+    def lb(self) -> np.ndarray:
+        return self._lb_array
+
+
+@pytest.mark.parametrize("kind", ("broadcast", "writable-base-view"))
+def test_a_read_only_array_over_a_writable_base_is_copied(kind: str) -> None:
+    base = np.array([-2.0, -2.0])
+    if kind == "broadcast":
+        source = np.broadcast_to(base, (2,))
+    else:
+        source = base.view()
+        source.setflags(write=False)
+    problem = _ArrayAttributeProblem(source)
+    view = ProblemView(problem)
+
+    assert not np.shares_memory(view.lb, base)
+    assert not view.lb.flags.writeable
+    with pytest.raises(ValueError):
+        view.lb.setflags(write=True)
+    with pytest.raises(ValueError):
+        view.lb[0] = 999.0
+    assert base.tolist() == [-2.0, -2.0]
+
+
+def _pickle_objective(x: np.ndarray) -> np.ndarray:
+    return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+
+class _HoldingComponent(Component):
+    def __init__(self) -> None:
+        self.held: ProblemView | None = None
+
+    def remember(self) -> None:
+        self.held = self.problem
+
+
+def test_a_component_holding_its_problem_view_survives_pickling() -> None:
+    problem = Problem(
+        func=_pickle_objective,
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+    component = _HoldingComponent()
+    with _standalone(component, problem):
+        component.remember()
+    restored = pickle.loads(pickle.dumps(component))
+
+    assert isinstance(restored.held, ProblemView)
+    assert restored.held.dim == 2
+    assert restored.held.direction.tolist() == [-1.0]
+    assert restored.held.space.representation.kind == "vector"

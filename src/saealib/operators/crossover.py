@@ -36,6 +36,7 @@ from saealib.space.representation import (
     Var,
 )
 from saealib.wrappers import (
+    _checked_hook_result,
     _copy_declarations,
     _CrossoverHook,
     _hook_rng,
@@ -1156,8 +1157,13 @@ class PostCrossover(Crossover):
         output = np.empty_like(result)
         for index in range(len(result)):
             offspring = result[index]
+            expected_shape = offspring.shape
             for hook in self.hooks:
-                offspring = np.asarray(hook(offspring, parents_batch[index], hook_rng))
+                offspring = _checked_hook_result(
+                    hook,
+                    hook(offspring, parents_batch[index], hook_rng),
+                    expected_shape,
+                )
             output[index] = offspring
         return output
 
@@ -1172,8 +1178,11 @@ class PostCrossover(Crossover):
         if not self.hooks:
             return result
         hook_rng = _hook_rng(self, rng)
+        expected_shape = result.shape
         for hook in self.hooks:
-            result = np.asarray(hook(result, parent, hook_rng))
+            result = _checked_hook_result(
+                hook, hook(result, parent, hook_rng), expected_shape
+            )
         return result
 
     def __getstate__(self) -> dict[str, Any]:

@@ -419,3 +419,79 @@ def test_copy_and_pickle_keep_picklable_hooks_and_drop_unpicklable_ones(
     entry = capture_configuration(build_tree(restored_mixed))[Position.root()]
     assert entry.unrecorded == ("hooks",)
     assert isinstance(entry.parameters["hooks"], UnrecordedValue)
+
+
+def _shape_wrapper(kind: str, hooks: tuple[Callable[..., Any], ...]) -> Any:
+    if kind == "crossover":
+        return (
+            PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4), hooks),
+            "crossover_batch",
+            "crossover",
+            BATCH,
+            (2, 2),
+        )
+    return (
+        PostMutation(MutationUniform(prob=1.0, prob_var=1.0), hooks),
+        "mutate_batch",
+        "mutate",
+        CANDIDATES,
+        (2,),
+    )
+
+
+@pytest.mark.parametrize("kind", ["crossover", "mutation"])
+@pytest.mark.parametrize("bad_shape", ["scalar", "row"])
+@pytest.mark.parametrize("batch", [True, False])
+def test_hook_result_shape_is_validated(kind: str, bad_shape: str, batch: bool) -> None:
+    def bad_hook(offspring, second_argument, rng):
+        if bad_shape == "scalar":
+            return 0.0
+        return np.zeros((1, 2))
+
+    wrapper, batch_name, single_name, inputs, expected_shape = _shape_wrapper(
+        kind, (bad_hook,)
+    )
+    actual_shape = () if bad_shape == "scalar" else (1, 2)
+    with (
+        _standalone(wrapper, _ProblemDouble(), seed=11),
+        pytest.raises(ValidationError) as raised,
+    ):
+        if batch:
+            getattr(wrapper, batch_name)(inputs, BOUNDS)
+        else:
+            getattr(wrapper, single_name)(inputs[0], BOUNDS)
+    message = str(raised.value)
+    assert "bad_hook" in message
+    assert str(expected_shape) in message
+    assert str(actual_shape) in message
+
+
+@pytest.mark.parametrize("kind", ["crossover", "mutation"])
+@pytest.mark.parametrize("batch", [True, False])
+def test_the_second_hook_result_is_validated(kind: str, batch: bool) -> None:
+    calls: list[str] = []
+
+    def first(offspring, second_argument, rng):
+        calls.append("first")
+        return offspring + 0.5
+
+    def second_hook(offspring, second_argument, rng):
+        calls.append("second")
+        return 0.0
+
+    wrapper, batch_name, single_name, inputs, expected_shape = _shape_wrapper(
+        kind, (first, second_hook)
+    )
+    with (
+        _standalone(wrapper, _ProblemDouble(), seed=13),
+        pytest.raises(ValidationError) as raised,
+    ):
+        if batch:
+            getattr(wrapper, batch_name)(inputs, BOUNDS)
+        else:
+            getattr(wrapper, single_name)(inputs[0], BOUNDS)
+    assert calls == ["first", "second"]
+    message = str(raised.value)
+    assert "second_hook" in message
+    assert str(expected_shape) in message
+    assert "()" in message

@@ -32,43 +32,47 @@ def _fresh(value: Any) -> Any:
     return value
 
 
+def _shares_without_copy(value: np.ndarray) -> bool:
+    """Return whether an array and its base chain cannot become writable."""
+    current: Any = value
+    while isinstance(current, np.ndarray):
+        if current.flags.writeable:
+            return False
+        current = current.base
+    return current is None or isinstance(current, bytes)
+
+
 def _read_only_value(
     value: Any,
     *,
     collection: Callable[[Any], Any] | None = None,
-    detach: bool = False,
 ) -> Any:
     """Return a read-only form of arrays and containers read through a problem.
 
-    An array that is already not writable is returned as a read-only view
-    without a copy; a writable array is frozen by copy.  A collection callback
-    wraps collection values when the caller has one, and ``detach`` freezes a
-    copy of every array so the result does not share a writable base.
+    An array is shared as a read-only view only when nothing in its base chain
+    can make it writable; otherwise it is frozen by copy.  A collection callback
+    wraps collection values when the caller has one.
     """
     if collection is not None:
         wrapped = collection(value)
         if wrapped is not value:
             return wrapped
     if isinstance(value, np.ndarray):
-        if not detach and not value.flags.writeable:
+        if _shares_without_copy(value):
             return value.view()
         return _frozen_array(value)
     if isinstance(value, Mapping):
         return MappingProxyType(
             {
-                key: _read_only_value(item, collection=collection, detach=detach)
+                key: _read_only_value(item, collection=collection)
                 for key, item in value.items()
             }
         )
     if isinstance(value, (list, tuple)):
-        return tuple(
-            _read_only_value(item, collection=collection, detach=detach)
-            for item in value
-        )
+        return tuple(_read_only_value(item, collection=collection) for item in value)
     if isinstance(value, (set, frozenset)):
         return frozenset(
-            _read_only_value(item, collection=collection, detach=detach)
-            for item in value
+            _read_only_value(item, collection=collection) for item in value
         )
     return value
 
@@ -83,9 +87,13 @@ def _unwrap_problem(problem: Any) -> Any:
 class ProblemView:
     """Read-only view of the problem a run evaluates.
 
-    Attributes are read live from the wrapped problem; assignment and deletion
-    on the view are refused.  ``direction`` and ``n_obj`` are the facts the run
-    froze when the view was created, and arrays are read-only.
+    Attributes and ordinary methods are read live from the wrapped problem;
+    assignment and deletion on the view are refused.  ``direction`` and
+    ``n_obj`` are the facts the run froze when the view was created, and arrays
+    are read-only.  Containers read through the view are tuples and read-only
+    mappings (and frozensets for sets).  Special methods such as ``__call__``
+    are not forwarded.  ``Problem(source=view)`` and ``branch``/``solve`` accept
+    a view.
 
     Parameters
     ----------
@@ -115,6 +123,10 @@ class ProblemView:
         if name == "n_obj":
             return self._n_obj
         return _read_only_value(getattr(self._problem, name))
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Rebuild the view from the wrapped problem when unpickling."""
+        return (ProblemView, (self._problem,))
 
     def __copy__(self) -> ProblemView:
         """Return the view itself, as a copy shares the wrapped problem."""

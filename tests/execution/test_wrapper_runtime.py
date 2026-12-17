@@ -20,7 +20,12 @@ from saealib.operators import (
     PostCrossover,
     PostMutation,
 )
-from saealib.surrogate import PostFitSurrogate
+from saealib.surrogate import (
+    ComparisonSurrogate,
+    PostFitComparisonSurrogate,
+    PostFitSurrogate,
+)
+from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -254,3 +259,46 @@ def test_wrapper_parts_apply_several_hooks_in_order_and_change_driven_values() -
         assert node.crossover.rng is not node.crossover.inner.rng
         assert node.mutation.rng is not node.mutation.inner.rng
         assert node.model.rng is not node.model.inner.rng
+
+
+class _ComparisonModel(ComparisonSurrogate):
+    provides_uncertainty = True
+
+    def __init__(self) -> None:
+        self.fitted = False
+        self.probed: list[np.ndarray] = []
+
+    def fit(self, train_x, train_y) -> None:
+        self.fitted = True
+
+    def predict_proba(self, test_x):
+        self.probed.append(np.asarray(test_x))
+        return SurrogatePrediction.objective(np.full((len(test_x), 1), 0.25))
+
+
+class ComparisonWrapperStrategy(Strategy):
+    """A strategy that calls a wrapped comparison surrogate in a driven run."""
+
+    def __init__(self, hook: Any) -> None:
+        super().__init__()
+        self.comparison = PostFitComparisonSurrogate(_ComparisonModel(), (hook,))
+
+    def _propose(self, population, progress, limit):
+        self.comparison.fit(TRAIN_X, np.array([0, 1, 0]))
+        self.prediction = self.comparison.predict_proba(CANDIDATES)
+        return super()._propose(population, progress, limit)
+
+
+def test_a_wrapped_comparison_surrogate_runs_in_a_driven_run() -> None:
+    seen: list[Any] = []
+    node = ComparisonWrapperStrategy(lambda train_x, train_y, rng: seen.append(rng))
+    runtime = _make(node)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert seen == [node.comparison.rng]
+        assert node.comparison.inner.fitted is True
+        assert node.comparison.inner.probed == [CANDIDATES]
+        np.testing.assert_array_equal(
+            node.prediction.value, np.full((len(CANDIDATES), 1), 0.25)
+        )
+        assert node.comparison.rng is not node.comparison.inner.rng

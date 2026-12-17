@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from saealib.component.config import _picklable_value
+from saealib.exceptions import ValidationError
 
 _CrossoverHook = Callable[
     [np.ndarray, np.ndarray, np.random.Generator],
@@ -78,3 +79,18 @@ def _fit_hooks(
     rng = wrapper.rng
     for hook in wrapper.hooks:
         hook(train_x, train_y, rng)
+
+
+def _checked_hook_result(
+    hook: Callable[..., Any],
+    result: Any,
+    expected_shape: tuple[int, ...],
+) -> np.ndarray:
+    """Return one hook result as an array after checking its shape."""
+    array = np.asarray(result)
+    if array.shape != expected_shape:
+        name = getattr(hook, "__name__", type(hook).__name__)
+        raise ValidationError(
+            f"post hook {name} returned shape {array.shape}, expected {expected_shape}"
+        )
+    return array

@@ -482,7 +482,7 @@ def _collection_view(value: Any) -> Any:
 
 def _read_only_collection_value(value: Any) -> Any:
     """Return a read-only view of a value a published collection returns."""
-    return _read_only_array_value(value, collection=_collection_view, detach=True)
+    return _read_only_array_value(value, collection=_collection_view)
 
 
 def problem_facts(problem: Any) -> tuple[np.ndarray, int]:

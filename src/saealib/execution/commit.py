@@ -2305,7 +2305,7 @@ def _check_optimization(
     warn: bool = False,
 ) -> None:
     """Check one optimization and its selected components against its problem."""
-    if part.root != part.tree.root_position and enclosing:
+    if enclosing:
         _check_child_problem(part, problem, enclosing)
     selected = part.positions if positions is None else positions
     for position in selected:
@@ -2379,34 +2379,43 @@ def _check_child_problem(
     part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
 ) -> None:
     """Raise when a child's explicit problem keeps another problem's count or budget."""
-    if any(child_problem is problem for problem in enclosing):
-        if any(isinstance(part.tree[position], _MaxFe) for position in part.positions):
+    sources: set[int] = set()
+    node = getattr(child_problem, "source", None)
+    while node is not None:
+        sources.add(id(node))
+        node = getattr(node, "source", None)
+    for problem in enclosing:
+        if child_problem is problem:
+            if any(
+                isinstance(part.tree[position], _MaxFe) for position in part.positions
+            ):
+                raise _config_error(
+                    part.root,
+                    f"{part.root} solves the same problem as its enclosing "
+                    "optimization and carries max_fe; give it its own count and "
+                    "budget with Problem.derive()",
+                    "shared_problem_with_max_fe",
+                    (
+                        "Pass problem=<the enclosing problem>.derive(...) to the "
+                        "optimization.",
+                    ),
+                )
+            continue
+        if (
+            _same_evaluation_function(child_problem, problem)
+            and id(problem) not in sources
+        ):
             raise _config_error(
                 part.root,
-                f"{part.root} solves the same problem as its enclosing optimization "
-                "and carries max_fe; give it its own count and budget with "
-                "Problem.derive()",
-                "shared_problem_with_max_fe",
+                f"{part.root} evaluates the same function in a problem that does "
+                "not have the enclosing problem as its source; give it a problem "
+                "derived from the enclosing problem with Problem.derive()",
+                "unrelated_problem_shares_function",
                 (
-                    "Pass problem=<the enclosing problem>.derive(...) to the "
-                    "optimization.",
+                    "Pass problem=<the enclosing problem>.derive(...) so the "
+                    "evaluation counts toward the enclosing problem.",
                 ),
             )
-        return
-    if getattr(child_problem, "source", None) is not None:
-        return
-    if any(_same_evaluation_function(child_problem, problem) for problem in enclosing):
-        raise _config_error(
-            part.root,
-            f"{part.root} evaluates the same function in an unrelated problem "
-            "without a source; give it a problem derived from the enclosing "
-            "problem with Problem.derive()",
-            "unrelated_problem_shares_function",
-            (
-                "Pass problem=<the enclosing problem>.derive(...) so the "
-                "evaluation counts toward the enclosing problem.",
-            ),
-        )
 
 
 def _first_diagnostic(error: Any, fallback: Position) -> Diagnostic:

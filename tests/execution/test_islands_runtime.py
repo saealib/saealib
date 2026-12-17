@@ -833,9 +833,10 @@ def test_an_island_without_edges_may_declare_that_it_takes_no_rows() -> None:
 
 def test_inner_template_declaring_no_injected_rows_does_not_refuse_island() -> None:
     base = _problem()
-    template = _island(base.derive(), [[9.0, 9.0]], generations=1)
+    first_problem = base.derive()
+    template = _island(first_problem.derive(), [[9.0, 9.0]], generations=1)
     template.strategy.extra = _CannotTakeRows()
-    first = _island(base.derive(), [[0.0, 0.0]], generations=2)
+    first = _island(first_problem, [[0.0, 0.0]], generations=2)
     first.strategy.inner_template = template
     second = _island(base.derive(), [[2.0, 0.0]], generations=2)
     root = Islands(

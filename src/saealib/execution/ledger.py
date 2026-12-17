@@ -534,29 +534,6 @@ _COUNT_RUN = "run"
 _COUNT_GIVEN = "given"
 
 
-def _same_problem_registration(left: Any, right: Any) -> bool:
-    """Return whether two problems share evaluation, sources, and budget."""
-    from saealib.execution.commit import _same_evaluation_problem
-
-    if not _same_evaluation_problem(left, right):
-        return False
-    if getattr(left, "hard_max_fe", None) != getattr(right, "hard_max_fe", None):
-        return False
-    left_sources: list[Any] = []
-    node = getattr(left, "source", None)
-    while node is not None:
-        left_sources.append(node)
-        node = getattr(node, "source", None)
-    right_sources: list[Any] = []
-    node = getattr(right, "source", None)
-    while node is not None:
-        right_sources.append(node)
-        node = getattr(node, "source", None)
-    return len(left_sources) == len(right_sources) and all(
-        a is b for a, b in zip(left_sources, right_sources, strict=True)
-    )
-
-
 class _ProblemCount:
     """One mutable count of a problem, shared by ledgers that evaluate it."""
 
@@ -570,7 +547,7 @@ class _ProblemCount:
 class _ProblemRecord:
     """Ledger state that belongs to one problem identity."""
 
-    __slots__ = ("branch", "codec", "count", "key", "problem")
+    __slots__ = ("branch", "codec", "count", "key", "problem", "source_record")
 
     def __init__(
         self,
@@ -581,12 +558,14 @@ class _ProblemRecord:
         *,
         count: _ProblemCount | None = None,
         branch: bool = False,
+        source_record: _ProblemRecord | None = None,
     ) -> None:
         self.problem = problem
         self.key = key
         self.count = _ProblemCount(charged) if count is None else count
         self.codec = codec
         self.branch = branch
+        self.source_record = source_record
 
     @property
     def charged(self) -> int:
@@ -994,25 +973,14 @@ class _EvaluationLedger:
         without an active record receives the first free or compatible
         vacated key ``(position, number)`` under that position, in the order
         of registration along the source chain.  A branch record is vacated
-        by its undo without losing its key, and a retry takes it over only for
-        a compatible problem with no other count.
+        by its undo without losing its key, and a retry takes it over only
+        when evaluation, budget, count, and the source record are the same.
         """
         if not isinstance(position, Position):
             raise ValidationError("position must be a Position")
         position_text = str(position) if scope is None else f"{scope}/{position}"
         undo: list[Any] = []
-        node = problem
-        while True:
-            record = self._problem_records.get(id(node))
-            if record is not None:
-                if not branch and record.branch:
-                    record.branch = False
-            else:
-                self._claim_problem(position_text, node, branch, undo)
-            source = node.source
-            if source is None:
-                break
-            node = source
+        self._claim(position_text, problem, 0, branch, undo)
         if journal is not None and undo:
 
             def restore() -> None:
@@ -1021,45 +989,75 @@ class _EvaluationLedger:
 
             journal.record_restore(restore)
 
-    def _claim_problem(
+    def _claim(
         self,
         position_text: str,
         problem: Any,
+        depth: int,
         branch: bool,
         undo: list[Any],
-    ) -> None:
-        """Claim the first usable key under *position_text* for one problem."""
-        number = 0
+    ) -> _ProblemRecord:
+        """Return the record of *problem*, claiming its sources first."""
+        record = self._problem_records.get(id(problem))
+        if record is not None:
+            if not branch and record.branch:
+                record.branch = False
+                if problem.source is not None:
+                    self._claim(position_text, problem.source, depth + 1, branch, undo)
+            return record
+        source_record = None
+        if problem.source is not None:
+            source_record = self._claim(
+                position_text, problem.source, depth + 1, branch, undo
+            )
+        number = depth
         while True:
             key = (position_text, number)
             record = self._key_records.get(key)
-            if record is None or (
-                branch
-                and record.branch
-                and self._problem_records.get(id(record.problem)) is not record
-                and _same_problem_registration(record.problem, problem)
-                and self._counts.get(problem) in (None, record.count)
-            ):
-                if record is None:
-                    record = self._add_problem_record(problem, key, branch=branch)
-                else:
-                    record.problem = problem
-                    record.codec = _genome_codec(problem)
-                    self._problem_records[id(problem)] = record
-                    self._counts.setdefault(problem, record.count)
-                if branch:
-
-                    def vacate(
-                        record: _ProblemRecord = record, problem: Any = problem
-                    ) -> None:
-                        if not record.branch:
-                            return
-                        if self._problem_records.get(id(problem)) is record:
-                            del self._problem_records[id(problem)]
-
-                    undo.append(vacate)
-                return
+            if record is None:
+                record = self._add_problem_record(
+                    problem,
+                    key,
+                    branch=branch,
+                    source_record=source_record,
+                )
+                break
+            if branch and self._can_take_over(record, problem, source_record):
+                record.problem = problem
+                record.codec = _genome_codec(problem)
+                self._problem_records[id(problem)] = record
+                self._counts.setdefault(problem, record.count)
+                break
             number += 1
+        if branch:
+
+            def vacate(record: _ProblemRecord = record, problem: Any = problem) -> None:
+                if not record.branch:
+                    return
+                if self._problem_records.get(id(problem)) is record:
+                    del self._problem_records[id(problem)]
+
+            undo.append(vacate)
+        return record
+
+    def _can_take_over(
+        self,
+        record: _ProblemRecord,
+        problem: Any,
+        source_record: _ProblemRecord | None,
+    ) -> bool:
+        """Return whether a vacated branch record can take *problem* over."""
+        from saealib.execution.commit import _same_evaluation_problem
+
+        return (
+            record.branch
+            and self._problem_records.get(id(record.problem)) is not record
+            and record.source_record is source_record
+            and getattr(record.problem, "hard_max_fe", None)
+            == getattr(problem, "hard_max_fe", None)
+            and _same_evaluation_problem(record.problem, problem)
+            and self._counts.get(problem) in (None, record.count)
+        )
 
     def _add_problem_record(
         self,
@@ -1068,6 +1066,7 @@ class _EvaluationLedger:
         *,
         charged: int = 0,
         branch: bool = False,
+        source_record: _ProblemRecord | None = None,
     ) -> _ProblemRecord:
         """Create and index one problem record."""
         count = self._counts.setdefault(problem, _ProblemCount(charged))
@@ -1077,6 +1076,7 @@ class _EvaluationLedger:
             count=count,
             codec=_genome_codec(problem),
             branch=branch,
+            source_record=source_record,
         )
         self._problem_records[id(problem)] = record
         self._key_records[key] = record
@@ -1089,20 +1089,11 @@ class _EvaluationLedger:
             raise ValidationError("the problem is not registered in this ledger")
         return record
 
-    def _knows_problem_or_function(self, problem: Any) -> bool:
-        """Return whether the ledger holds *problem* or a non-branch function."""
-        function = getattr(problem, "func", None)
-        for record in self._problem_records.values():
-            known = record.problem
-            if known is problem:
-                return True
-            if (
-                not record.branch
-                and function is not None
-                and getattr(known, "func", None) is function
-            ):
-                return True
-        return False
+    def _knows_problem(self, problem: Any) -> bool:
+        """Return whether the ledger holds *problem*."""
+        return any(
+            record.problem is problem for record in self._problem_records.values()
+        )
 
     def _record_for_exported_key(self, raw_key: Any) -> _ProblemRecord:
         """Return the record named by an exported problem key."""
@@ -1115,8 +1106,8 @@ class _EvaluationLedger:
     def _chain(self, record: _ProblemRecord) -> Iterable[_ProblemRecord]:
         """Yield *record* and every source record along its chain."""
         yield record
-        while record.problem.source is not None:
-            record = self._record_for(record.problem.source)
+        while record.source_record is not None:
+            record = record.source_record
             yield record
 
     @property
@@ -1724,8 +1715,13 @@ class _EvaluationLedger:
             if ticket.step <= step:
                 ticket.left_behind = False
         self._sweep()
+        retained = {
+            record
+            for user in (*self._records, *self._holds.values())
+            for record in self._chain(user.problem_record)
+        }
         for record in list(self._key_records.values()):
-            if not record.branch:
+            if not record.branch or record in retained:
                 continue
             if self._problem_records.get(id(record.problem)) is record:
                 del self._problem_records[id(record.problem)]
@@ -1821,7 +1817,9 @@ class _EvaluationLedger:
                     "fe": int(record.charged),
                     "hard_max_fe": record.problem.hard_max_fe,
                 }
-                for record in self._problem_records.values()
+                for record in sorted(
+                    self._problem_records.values(), key=lambda item: item.key
+                )
             ],
             "plan_serials": [
                 {"step": step, "owner": owner, "next": next_serial}
@@ -2021,6 +2019,9 @@ class _EvaluationLedger:
                     f"the source problem of key {record.key!r} is missing "
                     "from the state"
                 )
+            record.source_record = (
+                None if source is None else ledger._problem_records[id(source)]
+            )
         for item in state.get("holds", []):
             _require_fields(
                 item,

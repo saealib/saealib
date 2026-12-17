@@ -610,6 +610,7 @@ class _RetryFailure:
     attempt: int
     status: EvaluationStatus
     error: EvaluationErrorInfo | None
+    suspended: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -632,6 +633,8 @@ class _Arrival:
     retry_failure : _RetryFailure or None
         Failed-attempt state the arrival was built for when it is given back
         to the step.
+    reports_failure : bool
+        Whether this arrival reports a failure the step handles.
     """
 
     ticket: _PlanTicket | None
@@ -666,6 +669,7 @@ class _Arrival:
     problem_record: _ProblemRecord
     record: _Request | None = field(default=None, repr=False, compare=False)
     retry_failure: _RetryFailure | None = None
+    reports_failure: bool = False
 
     def __post_init__(self) -> None:
         """Validate the block shape and own its arrays."""
@@ -1316,6 +1320,7 @@ class _EvaluationLedger:
         ticket.state = _TicketState.OPEN
         for request in held:
             request.retry_failure = None
+            self._retire_failure_arrivals(request)
             self._bind_waiting(request)
 
     def suspend_ticket(self, ticket: _PlanTicket) -> None:
@@ -1700,14 +1705,17 @@ class _EvaluationLedger:
         self._apply_arrival(
             request, self._closing_arrival(request, reason, error=error)
         )
+        had_failure = request.retry_failure is not None
         request.retry_failure = None
+        if had_failure:
+            self._retire_failure_arrivals(request)
 
     def _close_waiting(self, request: _Request) -> None:
         """Close one waiting record, keeping a stored failure when it has one."""
         self._close_record(
             request,
             _ClosingReason.CANCELLED_SUBMITTED
-            if request.retry_failure is not None
+            if request.retry_failure is not None and request.retry_failure.suspended
             else _ClosingReason.CANCELLED_WAITING,
         )
 
@@ -2403,7 +2411,10 @@ class _EvaluationLedger:
         record.step = ticket.step
         record.owner = ticket.owner
         record.plan_serial = ticket.plan_serial
+        had_failure = record.retry_failure is not None
         record.retry_failure = None
+        if had_failure:
+            self._retire_failure_arrivals(record)
         ticket.requests.append(record)
         if former.terminal_on_failure:
             ticket.terminal_on_failure = True
@@ -2416,6 +2427,24 @@ class _EvaluationLedger:
             self._waiting.append(record)
         if record in self._live:
             self._live.remove(record)
+
+    def _retire_failure_arrivals(self, request: _Request) -> None:
+        """Clear the step-failure mark of a record's earlier non-final arrivals."""
+
+        def clear(arrival: _Arrival) -> _Arrival:
+            if (
+                arrival.record is request
+                and not arrival.final
+                and arrival.reports_failure
+            ):
+                return _replace_arrival(arrival, reports_failure=False)
+            return arrival
+
+        request.arrivals = [clear(arrival) for arrival in request.arrivals]
+        self._pending_delivery = [clear(arrival) for arrival in self._pending_delivery]
+        self._log = [clear(arrival) for arrival in self._log]
+        for ticket in self._tickets:
+            ticket.arrivals = [clear(arrival) for arrival in ticket.arrivals]
 
     def _estimated_cost(self, request: PlannedEvaluation) -> float:
         """Return the reserved cost estimate of *request*."""
@@ -2598,7 +2627,10 @@ class _EvaluationLedger:
         if self._budget_refused(request):
             self._refuse_budget(request)
             return False
+        had_failure = request.retry_failure is not None
         request.retry_failure = None
+        if had_failure:
+            self._retire_failure_arrivals(request)
         rows = request.rows
         payload = request.payload_rows
         attempt = request.attempt
@@ -2839,6 +2871,11 @@ class _EvaluationLedger:
             retry_failure=(
                 request.retry_failure if outcome is _FailureOutcome.GIVEN_BACK else None
             ),
+            reports_failure=(
+                terminal
+                and update.status is not EvaluationStatus.COMPLETED
+                and outcome is not _FailureOutcome.RETRIED
+            ),
         )
         self._apply_arrival(request, arrival)
         request.last_status = update.status
@@ -2950,19 +2987,26 @@ class _EvaluationLedger:
             and request.attempt < self.retry_limit
             and not ticket.closed
         ):
-            if not ticket.may_submit:
-                request.retry_failure = _RetryFailure(
-                    attempt=int(request.attempt), status=status, error=error
-                )
+            request.retry_failure = _RetryFailure(
+                attempt=int(request.attempt),
+                status=status,
+                error=error,
+                suspended=not ticket.may_submit,
+            )
             return _FailureOutcome.RETRIED
+        live = None if error is None else error._live_exception
+        force_raise = live is not None and not isinstance(live, Exception)
         if (
-            self.on_failure == "raise"
+            (self.on_failure == "raise" or force_raise)
             and not ticket.closed
             and not ticket.terminal_on_failure
         ):
             self.suspend_ticket(ticket)
             request.retry_failure = _RetryFailure(
-                attempt=int(request.attempt), status=status, error=error
+                attempt=int(request.attempt),
+                status=status,
+                error=error,
+                suspended=True,
             )
             return _FailureOutcome.GIVEN_BACK
         return _FailureOutcome.FINAL
@@ -2994,6 +3038,7 @@ class _EvaluationLedger:
             retry_failure=(
                 request.retry_failure if outcome is _FailureOutcome.GIVEN_BACK else None
             ),
+            reports_failure=outcome is _FailureOutcome.GIVEN_BACK,
         )
         self._apply_arrival(request, arrival)
         request.last_status = status
@@ -3091,6 +3136,7 @@ class _EvaluationLedger:
         sequence: int,
         attempt: int | None = None,
         retry_failure: _RetryFailure | None = None,
+        reports_failure: bool = False,
     ) -> _Arrival:
         """Return the arrival of one applied block."""
         block = [int(candidate_id) for candidate_id in valid_ids]
@@ -3148,6 +3194,7 @@ class _EvaluationLedger:
             problem_record=request.problem_record,
             record=request,
             retry_failure=retry_failure,
+            reports_failure=reports_failure,
         )
 
     def _closing_arrival(
@@ -3160,12 +3207,15 @@ class _EvaluationLedger:
         """Return the generated final arrival one closing reason produces."""
         request.closing_reason = reason
         failure = request.retry_failure
+        submitted_failure = (
+            failure if failure is not None and failure.suspended else None
+        )
         attempt: int | None = None
         budget_exhausted = reason is _ClosingReason.BUDGET_EXHAUSTED
-        if failure is not None:
-            status = failure.status
-            error = failure.error
-            attempt = failure.attempt
+        if submitted_failure is not None:
+            status = submitted_failure.status
+            error = submitted_failure.error
+            attempt = submitted_failure.attempt
         elif reason is _ClosingReason.SUBMISSION_FAILED:
             status = EvaluationStatus.FAILED
         elif reason is _ClosingReason.BUDGET_EXHAUSTED:
@@ -3196,7 +3246,7 @@ class _EvaluationLedger:
         else:
             status = EvaluationStatus.CANCELLED
             error = EvaluationErrorInfo("Cancelled", "evaluation cancelled")
-        charged = failure is not None or reason in _SUBMITTED_REASONS
+        charged = submitted_failure is not None or reason in _SUBMITTED_REASONS
         current = request.problem_record.charged
         charged_before = request.charged_before if charged else current
         charged_after = request.charged_after if charged else current
@@ -3219,6 +3269,13 @@ class _EvaluationLedger:
             error=error,
             sequence=request.next_sequence,
             attempt=attempt,
+            reports_failure=(
+                reason in {_ClosingReason.SUBMISSION_FAILED, _ClosingReason.TIMEOUT}
+                or (
+                    reason is _ClosingReason.BUDGET_EXHAUSTED
+                    and (failure is not None or request.attempt > 0)
+                )
+            ),
         )
 
     def _apply_arrival(self, request: _Request, arrival: _Arrival) -> None:
@@ -3521,10 +3578,10 @@ class _EvaluationLedger:
             else None
         )
         if request.retry_failure is not None and (
-            request.final_produced or request.ticket.may_submit
+            request.final_produced or request.ticket.closed
         ):
             _checkpoint_error(
-                "a record with a stored failure cannot already be final or submit"
+                "a record with a stored failure cannot be final or on a closed ticket"
             )
         if remaining is not None and not remaining:
             _checkpoint_error("a settled record owes a retry with no rows left")
@@ -3689,6 +3746,7 @@ def _export_arrival(arrival: _Arrival) -> dict[str, Any]:
             and arrival.record is not None
             and arrival.record.retry_failure is arrival.retry_failure
         ),
+        "reports_failure": bool(arrival.reports_failure),
     }
 
 
@@ -3720,6 +3778,7 @@ def _export_retry_failure(failure: _RetryFailure | None) -> Any:
         "attempt": int(failure.attempt),
         "status": failure.status.value,
         "error": _export_error_info(failure.error),
+        "suspended": bool(failure.suspended),
     }
 
 
@@ -3731,6 +3790,7 @@ def _import_retry_failure(raw: Any) -> _RetryFailure | None:
         attempt=int(raw["attempt"]),
         status=EvaluationStatus(raw["status"]),
         error=_import_error_info(raw["error"]),
+        suspended=bool(raw.get("suspended", True)),
     )
 
 
@@ -3777,6 +3837,7 @@ def _import_arrival_payload(raw: Mapping[str, Any]) -> dict[str, Any]:
         "charged_after": int(raw["charged_after"]),
         "rows_charged": bool(raw["rows_charged"]),
         "error": _import_error_info(error),
+        "reports_failure": bool(raw.get("reports_failure", False)),
     }
 
 

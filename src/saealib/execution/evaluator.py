@@ -610,7 +610,7 @@ class Evaluator(ABC):
         """Submit a request through the synchronous adapter."""
         try:
             result = self.evaluate_request(request, problem)
-        except Exception as exc:
+        except BaseException as exc:
             error = EvaluationErrorInfo(
                 type(exc).__name__, str(exc), _live_exception=exc
             )
@@ -867,14 +867,17 @@ class AsyncEvaluator(_BundledEvaluator):
                 if not wait:
                     return []
                 self._condition.wait()
+            if job.cancelled:
+                return []
             if handle._detached:
                 return []
             if handle._sync_result is None and handle._sync_error is None:
                 error: BaseException | None = job.exception
                 if error is None:
+                    result = job.result
+                    if result is None:
+                        return []
                     try:
-                        result = job.result
-                        assert result is not None
                         if result.candidate_ids is None:
                             result.candidate_ids = handle._candidate_ids
                             result.__post_init__()

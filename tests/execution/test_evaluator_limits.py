@@ -1079,3 +1079,277 @@ def test_a_failed_evaluation_does_not_hang_batch_or_refilling_runs(
         runtime.close()
         if hasattr(_evaluator, "close"):
             _evaluator.close()
+
+
+def test_a_child_receive_row_failure_retries_on_the_next_step() -> None:
+    from test_receive_rows import _child_strategy, _open, _Relay
+    from test_receive_rows import _problem as _receive_problem
+
+    from saealib.execution.evaluator import (
+        ORIGIN_KIND_APPENDED_ROWS,
+        ORIGIN_KIND_METADATA,
+        EvaluationErrorInfo,
+    )
+
+    class AppendedFailOnce(ScriptedEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.failed = False
+
+        def collect(self, handle: Any, *, wait: bool = True) -> list[EvaluationUpdate]:
+            request, _problem = handle.backend_token
+            if (
+                not self.failed
+                and request.metadata.get(ORIGIN_KIND_METADATA)
+                == ORIGIN_KIND_APPENDED_ROWS
+            ):
+                self.failed = True
+                sequence = (
+                    max(handle._delivered_sequence, handle._acknowledged_sequence) + 1
+                )
+                handle._delivered_sequence = sequence
+                ids = np.asarray(request.candidate_ids, dtype=np.int64)
+                return [
+                    EvaluationUpdate(
+                        request.request_id,
+                        EvaluationStatus.FAILED,
+                        ids,
+                        None,
+                        EvaluationErrorInfo("Boom", "appended failed"),
+                        sequence,
+                    )
+                ]
+            return super().collect(handle, wait=wait)
+
+    child, _strategy = _child_strategy(_receive_problem(2))
+    received = [[1.0, 2.0], [3.0, 4.0]]
+
+    def action(target: Any, step: int) -> None:
+        if step == 2:
+            target.receive(received)
+
+    evaluator = AppendedFailOnce()
+    root = _Relay(child, action=action)
+    with _open(root, _receive_problem(1), evaluator) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(EvaluationError, match="appended failed"):
+            runtime.step()
+        statuses = []
+        for _ in range(40):
+            status = runtime.step()
+            statuses.append(status)
+            if status is StepStatus.FINISHED:
+                break
+        assert statuses and statuses[-1] is StepStatus.FINISHED
+        archived = np.asarray(
+            child.observation.archive.get_array("x")[: len(child.observation.archive)]
+        )
+        assert all(
+            any(np.allclose(row, expected) for row in archived) for expected in received
+        )
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_a_branch_receive_row_failure_retries_on_the_next_step(own: bool) -> None:
+    received = [0.5, 0.25]
+    calls = {"received": 0}
+    error = RuntimeError("receive boom")
+
+    def objective(x: Any) -> np.ndarray:
+        if np.allclose(x, received):
+            calls["received"] += 1
+            if calls["received"] == 1:
+                raise error
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    given = _branch_problem(2, func=objective)
+    inner = _template(generations=2, n=2)
+    observations: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        copied = strategy.branch(
+            strategy.inner,
+            key="rows",
+            problem=given,
+            evaluator=SerialEvaluator() if own else None,
+        )
+        copied.receive(received)
+        while copied.step_once() is not StepStatus.FINISHED:
+            pass
+        observations.append(copied.observation)
+
+    runtime, _root, _caller, _ = _branch_run(
+        action,
+        _branch_problem(2),
+        attrs={"inner": inner},
+        generations=2,
+    )
+    try:
+        raised: list[BaseException] = []
+        statuses: list[StepStatus] = []
+        for _ in range(12):
+            try:
+                status = runtime.step()
+            except BaseException as exc:
+                raised.append(exc)
+                continue
+            statuses.append(status)
+            if status is StepStatus.FINISHED:
+                break
+        assert raised == [error]
+        assert statuses[-1] is StepStatus.FINISHED
+        assert calls["received"] == 2
+        archive = observations[-1].archive
+        archived = np.asarray(archive.get_array("x")[: len(archive)])
+        assert any(np.allclose(row, received) for row in archived)
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("on_failure", ["raise", "skip"])
+@pytest.mark.parametrize("kind", ["serial", "async"])
+@pytest.mark.parametrize(
+    "error_type", [SystemExit, KeyboardInterrupt], ids=["system-exit", "keyboard"]
+)
+def test_a_base_exception_from_an_objective_retries(
+    kind: str, error_type: type[BaseException], on_failure: str
+) -> None:
+    marker = error_type("objective stopped")
+    calls = {"n": 0}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise marker
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    evaluator: Evaluator
+    if kind == "serial":
+        evaluator = SerialEvaluator(on_failure=on_failure)
+    else:
+        evaluator = AsyncEvaluator(
+            SerialEvaluator(), max_workers=2, on_failure=on_failure
+        )
+    runtime = _Runtime(
+        _optimizer(Strategy(n=2), max_fe(2)),
+        _row_problem(objective),
+        evaluator,
+        seed=1,
+    )
+    try:
+        with pytest.raises(error_type) as raised:
+            runtime.step()
+        assert raised.value is marker
+        assert not runtime.fatal
+        assert _settle(runtime) in {StepStatus.ADVANCED, StepStatus.FINISHED}
+        assert calls["n"] >= 2
+        assert len(runtime.optimization.observation.archive) == 2
+    finally:
+        runtime.close()
+        if isinstance(evaluator, AsyncEvaluator):
+            evaluator.close()
+
+
+def test_async_collect_returns_nothing_for_a_cancelled_or_closed_job() -> None:
+    gate = threading.Event()
+
+    def objective(x: Any) -> float:
+        gate.wait(2.0)
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    problem = _row_problem(objective)
+
+    def request(request_id: int) -> EvaluationRequest:
+        return EvaluationRequest(
+            np.int64(request_id),
+            np.asarray([request_id], dtype=np.int64),
+            DenseVectorBatch(np.asarray([[0.5, 0.25]])),
+        )
+
+    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+    try:
+        running = evaluator.submit(request(1), problem)
+        queued = evaluator.submit(request(2), problem)
+        deadline = time.monotonic() + 2.0
+        while running.started_at is None:
+            if time.monotonic() > deadline:
+                raise AssertionError("the running job did not start")
+            time.sleep(0.002)
+        assert evaluator.cancel(queued)
+        assert queued.status is EvaluationStatus.CANCELLED
+        assert evaluator.collect(queued, wait=False) == []
+    finally:
+        gate.set()
+        evaluator.close()
+
+    closed_gate = threading.Event()
+
+    def closed_objective(x: Any) -> float:
+        closed_gate.wait(2.0)
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    closed_problem = _row_problem(closed_objective)
+    closing = AsyncEvaluator(SerialEvaluator(), max_workers=1)
+    try:
+        running = closing.submit(request(1), closed_problem)
+        queued = closing.submit(request(2), closed_problem)
+        deadline = time.monotonic() + 2.0
+        while running.started_at is None:
+            if time.monotonic() > deadline:
+                raise AssertionError("the closing job did not start")
+            time.sleep(0.002)
+        thread = threading.Thread(target=closing.close)
+        thread.start()
+        while queued.status is not EvaluationStatus.CANCELLED:
+            if time.monotonic() > deadline:
+                raise AssertionError("the queued job was not cancelled by close")
+            time.sleep(0.002)
+        assert closing.collect(queued, wait=False) == []
+        closed_gate.set()
+        thread.join(2.0)
+        assert not thread.is_alive()
+    finally:
+        closed_gate.set()
+        closing.close()
+
+
+def test_a_budget_refusal_of_a_retry_raises_the_budget_failure() -> None:
+    calls = {"n": 0}
+    state = {"armed": False}
+
+    def objective(x: Any) -> float:
+        calls["n"] += 1
+        if state["armed"]:
+            state["armed"] = False
+            raise ValueError("boom-retry")
+        return float(np.sum(np.asarray(x, dtype=float) ** 2))
+
+    runtime = _Runtime(
+        _optimizer(Strategy(n=2), max_fe(10)),
+        Problem(
+            func=objective,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+            hard_max_fe=4,
+        ),
+        SerialEvaluator(retry_limit=1),
+        seed=2,
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        state["armed"] = True
+        with pytest.raises(EvaluationError, match="BudgetExhausted"):
+            runtime.step()
+        assert runtime.ledger.charged == 4
+        statuses = _drive(runtime)
+        assert statuses[-1] is StepStatus.FINISHED
+        assert runtime.optimization.observation.finish_reason == "hard_max_fe"
+        assert len(runtime.optimization.observation.archive) == 2
+    finally:
+        runtime.close()

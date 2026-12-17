@@ -177,7 +177,6 @@ from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _Arrival,
-    _ClosingReason,
     _EvaluationLedger,
     _HandleWalk,
     _PlanTicket,
@@ -522,8 +521,6 @@ class _OptimizationTables:
 
             def restore() -> None:
                 for count, old_owner, old_value in snapshots:
-                    if not run_side:
-                        count.value = old_value
                     if count.value == old_value:
                         count.owner = old_owner
 
@@ -2160,9 +2157,29 @@ class _Optimization:
             for record in self.tables.ledger.lookup(identity):
                 if not record.ticket.left_behind:
                     continue
+                if (
+                    self.tables.ledger.on_failure == "raise"
+                    and record.state is _RequestState.CLOSED
+                    and record.final_produced
+                    and self._record_failed(record)
+                ):
+                    continue
                 records.append(record)
                 break
         return records
+
+    def _record_failed(self, record: _Request) -> bool:
+        """Return whether a final record reports a failed or cancelled result."""
+        for arrival in reversed(record.arrivals):
+            if arrival.final and arrival.record is record:
+                return arrival.block_status in {
+                    EvaluationStatus.FAILED,
+                    EvaluationStatus.CANCELLED,
+                }
+        return record.last_status in {
+            EvaluationStatus.FAILED,
+            EvaluationStatus.CANCELLED,
+        }
 
     def _attach(self, entry: _Plan, ticket: _PlanTicket) -> None:
         """Record the ticket of one plan in both directions."""
@@ -2339,7 +2356,7 @@ class _Optimization:
         error = _arrival_failure_error(arrival)
         if error is None:
             return None
-        if ledger.on_failure == "skip":
+        if ledger.on_failure == "skip" and isinstance(error, Exception):
             self._run._warn_skipped_failure(error)
             return None
         return error
@@ -3133,7 +3150,9 @@ class _Optimization:
             if not _suspended_record(record):
                 continue
             failure = record.retry_failure
-            return EvaluationStatus.CANCELLED if failure is None else failure.status
+            if failure is not None and getattr(failure, "suspended", True):
+                return failure.status
+            return EvaluationStatus.CANCELLED
         return None
 
     def _keep_rows(self, trial: _Trial, owner: _Plan, rows: _ReleasedRows) -> None:
@@ -4138,25 +4157,8 @@ def _plan_view(ticket: _PlanTicket) -> Any:
 
 def _arrival_failure_error(arrival: _Arrival) -> BaseException | None:
     """Return the failure an arrival reports to its step, or ``None``."""
-    record = arrival.record
-    if arrival.final:
-        if arrival.budget_exhausted or arrival.block_status not in {
-            EvaluationStatus.FAILED,
-            EvaluationStatus.CANCELLED,
-        }:
-            return None
-        reason = None if record is None else record.closing_reason
-        if reason in {
-            _ClosingReason.CANCELLED_WAITING,
-            _ClosingReason.CANCELLED_SUBMITTED,
-            _ClosingReason.SUBMISSION_ABORTED_WAVE,
-            _ClosingReason.SUBMISSION_ABORTED_PLAN,
-        }:
-            return None
-    else:
-        failure = arrival.retry_failure
-        if failure is None or record is None or record.retry_failure is not failure:
-            return None
+    if not arrival.reports_failure:
+        return None
     error = arrival.error
     if error is None:
         return EvaluationError("Unknown", "evaluation failed")

@@ -670,15 +670,27 @@ def _issue_and_wait(
             problem=optimization.problem,
             hold=hold,
             adopt=adopt,
-            terminal_on_failure=True,
         )
     except BaseException as error:
         ticket = getattr(error, "ticket", None)
-        if ticket is not None:
-            tickets.append(ticket)
-        raise
+        swallow = (
+            ticket is not None
+            and ledger.on_failure == "skip"
+            and isinstance(error, Exception)
+            and not ledger.fatal
+        )
+        if not swallow:
+            if ticket is not None:
+                tickets.append(ticket)
+            raise
     tickets.append(ticket)
     seen: set[int] = set()
+    for arrival in ticket.arrivals:
+        seen.add(id(arrival))
+        optimization._consumed_serial = max(
+            optimization._consumed_serial, arrival.serial
+        )
+        apply(arrival)
 
     def unseen() -> list[Any]:
         return [

@@ -75,7 +75,7 @@ def _same_rows(left: dict[str, np.ndarray], right: dict[str, np.ndarray]) -> Non
 
 
 def _same_snapshot(left: tuple[Any, ...], right: tuple[Any, ...]) -> None:
-    assert left[:3] == right[:3]
+    assert left[:2] == right[:2]
     for left_rows, right_rows in zip(left[3:], right[3:], strict=True):
         _same_rows(left_rows, right_rows)
 
@@ -998,7 +998,9 @@ def test_a_start_with_a_given_evaluator_retries_like_the_uninterrupted_run() -> 
     assert clean[1] > 0
     assert len(clean[0][4]["id"]) > 0
     _same_snapshot(failed[0], clean[0])
-    # The given evaluator evaluates the same generation again on the retry.
+    # The given evaluator keeps the charges of the failed step and evaluates
+    # the generation again on the retry.
+    assert failed[0][2] == 2 * clean[0][2]
     assert failed[1] == 2 * clean[1]
 
 

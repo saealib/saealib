@@ -1203,12 +1203,12 @@ class _Runtime:
         of a step takes exactly what that step's first trial took, so it allocates the
         same candidate IDs and its plan matches the one the ledger can adopt. Entries
         queued after a trial began wait for a later trial, the trial's publication
-        retires exactly the range it took, and a run that finishes takes the evaluated
-        entries at the head before it does. An unevaluated request is evaluated by the
-        commit point at the start of a trial, which charges its rows to the budget and
-        turns it into an evaluated entry with the IDs it allocated; the rows that come
-        back with true values join the trial, and the rows that fail or never complete
-        are dropped.
+        retires exactly the range it took, and a run that finishes takes every evaluated
+        entry that waits and drops the others without a charge. An unevaluated request
+        is evaluated by the commit point at the start of a trial, which charges its rows
+        to the budget and turns it into an evaluated entry with the IDs it allocated;
+        the rows that come back with true values join the trial, and the rows that fail
+        or never complete are dropped.
         """
         if not isinstance(
             command,
@@ -1882,18 +1882,34 @@ class _Optimization:
     def _take_rows_and_finish(
         self, reason: str, row_requests: tuple[tuple[Any, ...], ...] = ()
     ) -> StepStatus:
-        """Publish the evaluated rows at the head of the queue and finish.
-
-        The closing trial proposes nothing, so it repeats no earlier attempt and
-        takes every evaluated row that waits now.
-        """
-        if not _queued_row_count(self):
+        """Finish without a proposal, publishing the evaluated rows that wait."""
+        if all(isinstance(entry, _AppendUnevaluatedRows) for entry in self._rows):
             return self._finish(reason, row_requests=row_requests)
-        self._generation_start(self.step_index)
-        trial = self._begin(self.step_index, None, self._limit())
+        step = self.step_index
+        self._generation_start(step)
+        trial = self._begin(step, self._memory.get(step), self._limit())
         trial.row_requests = row_requests
         self._publish(trial, finish_reason=reason)
         return self._finish(reason)
+
+    def _take_last_rows(self, trial: _Trial) -> None:
+        """Take every evaluated row that still waits into the closing trial.
+
+        No later trial follows, so rows that are not evaluated are dropped
+        without a charge.
+        """
+        memory = trial.memory
+        queued, taken = self._rows, memory.rows
+
+        def restore() -> None:
+            self._rows, memory.rows = queued, taken
+
+        self._on_failure(restore)
+        self._rows = [
+            entry for entry in queued if not isinstance(entry, _AppendUnevaluatedRows)
+        ]
+        memory.rows = len(self._rows)
+        _append_evaluated_rows(self, trial, self._rows[taken:])
 
     def _limit(self) -> int | None:
         """Return the rows the step may add, or ``None`` without a budget."""
@@ -1961,9 +1977,7 @@ class _Optimization:
         self._on_failure(lambda trial=trial: self._undo_trial(trial))
         memory.rows = rows
         if rows:
-            _append_evaluated_rows(self, trial, rows)
-            self._run._check_close()
-            self._run._check_fatal()
+            _append_evaluated_rows(self, trial, self._rows[:rows])
         return trial
 
     def _propose(self, trial: _Trial) -> None:
@@ -3215,6 +3229,8 @@ class _Optimization:
         finish_reason: str | None,
     ) -> _Publication:
         """Do the work of a step publication that a rollback can undo."""
+        if finish_reason is not None:
+            self._take_last_rows(trial)
         self._take_pending(trial)
         entry = self._plan_of(trial)
         if finish_reason is not None or self._run.failed_trial_results != "budget":
@@ -3288,6 +3304,8 @@ class _Optimization:
         finish_reason: str | None,
     ) -> _Publication:
         """Do the work of a refilling publication that a rollback can undo."""
+        if finish_reason is not None:
+            self._take_last_rows(trial)
         self._take_pending(trial)
         entry = self._plan_of(trial)
         if advance or release:
@@ -4512,17 +4530,16 @@ def _queued_row_count(optimization: Any) -> int:
     return count
 
 
-def _append_evaluated_rows(optimization: Any, trial: Any, count: int) -> None:
-    """Record the first ``count`` queued rows in one trial's working collections.
+def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -> None:
+    """Record evaluated rows of the queue in one trial's working collections.
 
-    The range is fixed by the caller before it runs any callout, so a request
+    The rows are fixed by the caller before it runs any callout, so a request
     queued from inside the intake waits for a later trial.  A row takes the
     candidate ID the entry carries when it already has one, and an ID of the
     run's allocator otherwise; it enters through `_intake`, which records it
     without evaluating or charging it.  The trial is the unit of the change: its
     rollback discards these rows, and its publication retires them.
     """
-    requests = optimization._rows[:count]
     for request in requests:
         rows = len(request.genomes)
         ids = request.candidate_ids
@@ -4546,6 +4563,8 @@ def _append_evaluated_rows(optimization: Any, trial: Any, count: int) -> None:
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
         )
+        optimization._run._check_close()
+        optimization._run._check_fatal()
 
 
 def _empty_collections(

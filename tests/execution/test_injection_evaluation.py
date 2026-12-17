@@ -35,7 +35,7 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -1162,6 +1162,33 @@ def test_rows_evaluated_as_the_run_terminates_are_taken() -> None:
         assert observation.finish_reason == "termination"
         assert observation.fe == 3
         assert _x_values(observation.archive)[-1:] == [[1.0, 1.0]]
+    finally:
+        runtime.close()
+
+
+def test_a_retry_that_ends_the_run_takes_the_rows_requested_after_the_failure() -> None:
+    class FailsThenProposesNothing(Strategy):
+        def _propose(self, population, progress, limit):
+            if progress.step == 0:
+                return super()._propose(population, progress, limit)
+            self.attempts.append(progress.step)
+            if self.attempts.count(1) == 1:
+                raise RuntimeError("first attempt")
+            return Proposal(candidates=population.empty_like())
+
+    runtime = _make(FailsThenProposesNothing(n=2))
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError, match="first attempt"):
+            runtime.step()
+        runtime.request(
+            _AppendEvaluatedRows(_genomes([1.0, 1.0]), [[-999.0]], target="population")
+        )
+        assert runtime.step() is StepStatus.FINISHED
+        finished = runtime.optimization.observation
+        assert finished.finish_reason == "empty_proposal"
+        assert _x_values(finished.archive).count([1.0, 1.0]) == 1
+        assert _x_values(finished.population).count([1.0, 1.0]) == 1
     finally:
         runtime.close()
 

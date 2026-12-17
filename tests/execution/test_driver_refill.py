@@ -3150,3 +3150,34 @@ def test_a_refill_poll_propagates_a_deferred_submit_interrupt() -> None:
         assert [int(request.request_id) for request in evaluator.submitted] == submitted
     finally:
         runtime.close()
+
+
+@pytest.mark.parametrize("evaluated_first", [True, False])
+def test_a_refilling_run_takes_evaluated_rows_and_drops_the_others_at_its_end(
+    evaluated_first: bool,
+) -> None:
+    from test_injection import _command
+    from test_injection_evaluation import _request, _x_values
+
+    runtime = _make(
+        Node(n=1),
+        PollEvaluator(delay=4),
+        termination=lambda state: state.step >= 1,
+        max_pending=2,
+    )
+    try:
+        while runtime.optimization.step_index < 2:
+            runtime.step()
+        requests = [_command(target="population"), _request([0.25, -0.5])]
+        for command in requests if evaluated_first else reversed(requests):
+            runtime.request(command)
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        observation = runtime.optimization.observation
+        archived = _x_values(observation.archive)
+        assert observation.finish_reason == "termination"
+        assert archived.count([1.0, 1.0]) == 1
+        assert [0.25, -0.5] not in archived
+        assert observation.fe == runtime.ledger.charged == 2
+    finally:
+        runtime.close()

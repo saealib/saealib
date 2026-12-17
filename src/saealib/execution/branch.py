@@ -342,8 +342,7 @@ def _create_branch(
         branch_tables._close()
         created.restore()
         raise
-    hooks.journal = run.open_attempt.journal
-    hooks.journal.record_restore(created.restore)
+    run.open_attempt.journal.record_restore(created.restore)
     owner._branches.append(branch_tables)
     owner._used_keys.add((template_position, key))
     return copied, branch_tables, owner

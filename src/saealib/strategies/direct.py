@@ -204,6 +204,15 @@ class _DirectStrategyComponent(OptimizationStrategy):
         self.feedback_builder = feedback_builder
         self.supports_async_refill = bool(supports_async_refill)
 
+    def _replacement_diagnostics(
+        self, problem: Any, population_size: int | None
+    ) -> tuple[Any, ...]:
+        """Refuse a refill capability the bound algorithm cannot honour."""
+        del problem, population_size
+        if self.supports_async_refill and not _allows_refill(self.algorithm):
+            raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
+        return ()
+
     def propose(
         self,
         population: Any,
@@ -220,8 +229,6 @@ class _DirectStrategyComponent(OptimizationStrategy):
                 "a driven Direct strategy ranks its survivors with the root's "
                 "comparator, and the run holds none"
             )
-        if self.supports_async_refill and not _allows_refill(self.algorithm):
-            raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
         full = _requires_full_population(self.algorithm)
         if not len(population):
             return Proposal(candidates=population.empty_like(capacity=0), generations=0)

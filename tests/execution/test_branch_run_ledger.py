@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import ScriptedEvaluator, Strategy
 
@@ -19,7 +20,6 @@ from saealib import (
     max_gen,
 )
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
     Optimizer,
@@ -610,7 +610,7 @@ def test_async_evaluator_waits_for_branch_run_requests() -> None:
     evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2)
     caller = Caller(action)
     caller.inner = inner
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
         problem,
         evaluator,
@@ -639,7 +639,7 @@ def test_scripted_out_of_order_arrivals_wait_for_branch() -> None:
 
     caller = Caller(action)
     caller.inner = inner
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
         problem,
         evaluator,
@@ -763,7 +763,7 @@ def test_branch_wait_keeps_caller_pending_arrival_for_caller() -> None:
     holder: dict[str, Any] = {}
     strategy = _RefillingBranching(inner, holder)
     root = Optimizer(strategy, RandomInitializer(1, 1), max_gen(3))
-    runtime = _Runtime(root, problem, evaluator, seed=19, max_pending=2)
+    runtime = _runtime_configured(root, problem, evaluator, seed=19, max_pending=2)
     holder["runtime"] = runtime
     try:
         statuses = []
@@ -802,7 +802,7 @@ def test_close_during_branch_wait_closes_run() -> None:
 
     caller = Caller(action)
     caller.inner = inner
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
         problem,
         evaluator,
@@ -845,7 +845,7 @@ def test_retry_during_branch_wait_equals_uninterrupted(interrupt: bool) -> None:
 
         caller = Caller(action)
         caller.inner = inner
-        runtime = _Runtime(
+        runtime = _runtime_configured(
             Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
             problem,
             evaluator,
@@ -939,7 +939,7 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
 
         caller = Caller(action)
         caller.outer = outer
-        runtime = _Runtime(
+        runtime = _runtime_configured(
             Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
             problem,
             SerialEvaluator(),
@@ -1477,7 +1477,7 @@ def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
     caller = Caller(action)
     caller.inner = inner
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root,
         problem,
         SerialEvaluator(),

@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_acquisition_roles_runtime import Composite, Pointwise
 from test_direct_runtime import _driven_runtime, _driven_strategy, _ga_for
 from test_direct_runtime import _problem as _direct_problem
@@ -66,7 +67,7 @@ def _initialized_runtime() -> _Runtime:
         RandomInitializer(6, 4, seed=5),
         max_gen(2),
     )
-    return _Runtime(root, _problem(), ScriptedEvaluator(), seed=11)
+    return _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=11)
 
 
 def test_step_zero_translated_events_and_run_start_order() -> None:

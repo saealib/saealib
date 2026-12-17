@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 
 import saealib.execution.driver as driver_module
 from saealib.callback import (
@@ -394,7 +395,7 @@ def _make(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _Runtime(
+    return _runtime_configured(
         root,
         problem,
         PollEvaluator() if evaluator is None else evaluator,
@@ -988,7 +989,7 @@ def test_a_promotion_plan_without_a_low_result_is_not_continued() -> None:
     node = Promoting()
     evaluator = PollEvaluator(delay=0)
     evaluator.fail_fidelity = {0}
-    runtime = _make(node, evaluator, seed=19)
+    runtime = _make(node, evaluator, seed=19, on_failure="skip")
     try:
         _to_step(runtime, 2)
         lows, highs = _promotions(evaluator)
@@ -1359,8 +1360,13 @@ def test_finishing_leaves_no_plan_or_step_behind() -> None:
     release = False
 
     class Holding(PollEvaluator):
+        def __init__(self, **options):
+            super().__init__(**options)
+            self.refused = False
+
         def submit(self, request, problem):
-            if int(request.request_id) == 4:
+            if int(request.request_id) == 4 and not self.refused:
+                self.refused = True
                 raise ValueError("second chunk failed")
             return super().submit(request, problem)
 
@@ -1658,8 +1664,13 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
     node = None
 
     class Eval(PollEvaluator):
+        def __init__(self, **options):
+            super().__init__(**options)
+            self.refused = False
+
         def submit(self, request, problem):
-            if int(request.request_id) == 3:
+            if int(request.request_id) == 3 and not self.refused:
+                self.refused = True
                 raise ValueError("second request failed")
             return super().submit(request, problem)
 
@@ -1699,7 +1710,7 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
             runtime.step()
         assert runtime.step() is StepStatus.ADVANCED
         assert evaluator.cancelled == [2]
-        assert runtime.ledger.outstanding() == 1
+        assert runtime.ledger.outstanding() == 2
         plan_entry = next(
             entry for entry in runtime.optimization.plans if entry.step == 1
         )
@@ -1712,8 +1723,13 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
     node = None
 
     class Eval(PollEvaluator):
+        def __init__(self, **options):
+            super().__init__(**options)
+            self.refused = False
+
         def submit(self, request, problem):
-            if int(request.request_id) == 3:
+            if int(request.request_id) == 3 and not self.refused:
+                self.refused = True
                 raise ValueError("second request failed")
             return super().submit(request, problem)
 
@@ -1934,7 +1950,7 @@ def test_a_rollback_forgets_the_stop_of_its_trial(
 
 def test_a_refilling_run_cannot_keep_the_rows_of_a_failed_trial() -> None:
     with pytest.raises(ConfigurationError, match="failed_trial_results"):
-        _Runtime(
+        _runtime_configured(
             ScriptedOptimizer(Node(n=1)),
             _problem(),
             PollEvaluator(),
@@ -1976,7 +1992,7 @@ def test_a_retry_proposes_when_a_wave_interrupt_leaves_one_slot() -> None:
             ids[:1] if progress.step == 0 else ids
         ),
     )
-    runtime = _make(node, evaluator, max_pending=2)
+    runtime = _make(node, evaluator, max_pending=2, on_failure="skip")
     try:
         _to_step(runtime, 1)
         with pytest.raises(KeyboardInterrupt):
@@ -2043,7 +2059,7 @@ def test_a_retry_keeps_the_limit_of_the_attempt_that_proposed() -> None:
             ids[:1] if progress.step == 0 else ids
         ),
     )
-    runtime = _make(node, evaluator, max_pending=2, hard_max_fe=3)
+    runtime = _make(node, evaluator, max_pending=2, hard_max_fe=3, on_failure="skip")
     try:
         _to_step(runtime, 1)
         with pytest.raises(KeyboardInterrupt):
@@ -2436,7 +2452,7 @@ def test_a_promotion_uses_the_last_usable_low_update() -> None:
     node = Promoting(n=2)
     evaluator = PollEvaluator(delay=0)
     evaluator.script[2] = ["partial", "fail", "complete"]
-    runtime = _make(node, evaluator, seed=61)
+    runtime = _make(node, evaluator, seed=61, on_failure="skip")
     try:
         _to_step(runtime, 2)
         lows, highs = _promotions(evaluator)
@@ -2526,7 +2542,9 @@ def test_a_failed_continuation_is_not_issued_again() -> None:
         runtime.close()
 
 
-def test_a_failed_step_delivers_nothing_before_its_retry_adopts_it() -> None:
+def test_a_failed_step_delivers_nothing_before_its_retry_evaluates_the_request() -> (
+    None
+):
     node = Node(n=1)
     evaluator = PollEvaluator(delay=1)
     runtime = _make(node, evaluator, max_pending=1)
@@ -2545,7 +2563,7 @@ def test_a_failed_step_delivers_nothing_before_its_retry_adopts_it() -> None:
         delivers = [entry for entry in node.applied if entry["plan"] == 1]
         assert len(delivers) == 1
         assert delivers[0]["final"] is True
-        assert delivers[0]["evaluated"] == []
+        assert delivers[0]["evaluated"] == [1]
         assert runtime.ledger.rewind() == []
     finally:
         runtime.close()

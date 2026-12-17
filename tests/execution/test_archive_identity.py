@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 from test_genome_ga_pso_runtime import _PairSwapCrossover
 from test_initializer_comparator_runtime import RecordingStrategy
@@ -30,7 +31,7 @@ from saealib import (
     Optimizer as PublicOptimizer,
 )
 from saealib.exceptions import ValidationError
-from saealib.execution.driver import _copy_collection, _Runtime
+from saealib.execution.driver import _copy_collection
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import EvaluationQuery
@@ -282,7 +283,7 @@ def _driven_archive(kind: str, problem: Problem) -> Any:
             else GenomeInitializer(4, 2, seed=5)
         )
         root = DrivenOptimizer(RecordingStrategy(), initializer, max_gen(0))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5)
+    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=5)
     try:
         assert runtime.step() is not StepStatus.WAITING
         return _copy_collection(runtime.optimization.published.archive)
@@ -419,7 +420,7 @@ def test_driven_archive_identity_matches_public_optimizer_on_each_space(
 
 def test_copied_or_replaced_driven_archive_keeps_identity_settings() -> None:
     problem = _vector_problem(1e-5, 1e-3)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         DrivenOptimizer(
             RecordingStrategy(),
             DrivenRandomInitializer(4, 2, seed=5),
@@ -499,7 +500,7 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
         TruncationSelection(),
     )._for_driver()
     driven_strategy = _direct_component(n_offspring=2, algorithm=driven_algorithm)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         DrivenOptimizer(driven_strategy, GenomeInitializer(8, 8, seed=5), max_gen(1)),
         driven_problem,
         ScriptedEvaluator(),
@@ -537,7 +538,7 @@ def test_service_less_object_space_keeps_keep_first_service_error() -> None:
         space=space,
     )
     with pytest.raises(ValidationError, match="FingerprintService"):
-        _Runtime(
+        _runtime_configured(
             DrivenOptimizer(
                 RecordingStrategy(),
                 DrivenRandomInitializer(4, 2, seed=5),
@@ -558,7 +559,7 @@ def test_driven_archive_adds_ten_thousand_rows_through_fingerprint_index(
         raise AssertionError("exact identity must not construct Archive cKDTree")
 
     monkeypatch.setattr(archive_module, "cKDTree", fail_tree)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         DrivenOptimizer(
             RecordingStrategy(),
             DrivenRandomInitializer(4, 2, seed=5),

@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from pymoo.algorithms.soo.nonconvex.ga import GA
 from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 
@@ -32,7 +33,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
 from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.execution.islands import Islands, _migration_values
@@ -211,7 +211,7 @@ def _snapshot(island: Optimizer) -> tuple[Any, ...]:
 
 
 def _run(root: Islands, problem: Problem, evaluator: Any = None, seed: int = 3):
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root,
         problem,
         ScriptedEvaluator() if evaluator is None else evaluator,
@@ -271,7 +271,7 @@ def _compare_with_island_model(
         migration_interval=migration_interval,
         migration_size=migration_size,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=7)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         initial = [
@@ -333,7 +333,7 @@ def test_initial_populations_precede_generations_in_island_order() -> None:
         ),
     ]
     root = Islands(islands, migration_interval=0)
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
     finally:
@@ -405,7 +405,7 @@ def test_islands_end_at_different_times_and_finished_island_skips_later_edges() 
         _island(base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=3),
     ]
     root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=7)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
     try:
         runtime.run()
         assert root.observation.finish_reason == "termination"
@@ -438,7 +438,7 @@ def test_migration_reads_all_edges_before_writing_any() -> None:
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=3)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=3)
     try:
         runtime.run()
         # If the second edge read the first edge's write, island 0 would
@@ -476,7 +476,7 @@ def test_migration_uses_each_islands_own_comparator() -> None:
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
         np.testing.assert_array_equal(
@@ -498,7 +498,7 @@ def test_target_observation_shows_migrated_population_and_ids_stay() -> None:
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=3)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=3)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         target_ids = root.islands[1].observation.population.get_array("id").copy()
@@ -591,7 +591,7 @@ def test_failed_step_after_migration_retries_to_the_uninterrupted_run() -> None:
             for index, strategy in enumerate(strategies)
         ]
         root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
-        runtime = _Runtime(root, base, ScriptedEvaluator(), seed=5)
+        runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=5)
         failures = 0
         try:
             while True:
@@ -637,7 +637,7 @@ def test_migration_events_and_rows_are_undone_when_a_later_island_fails() -> Non
         for index in range(3)
     ]
     root = Islands(islands, topology="ring", migration_interval=1, migration_size=1)
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=5)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         before = [_snapshot(island) for island in islands]
@@ -674,7 +674,7 @@ def test_islands_reject_bool_and_invalid_numbers_and_topology() -> None:
 def test_empty_islands_is_accepted_and_finishes_without_children() -> None:
     base = _problem()
     root = Islands([])
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         state = runtime.run()
         assert state.finish_reason is not None
@@ -715,7 +715,7 @@ def test_islands_refuse_problem_mismatch_on_enabled_edge_with_position() -> None
     evaluator = ScriptedEvaluator()
     root = Islands(islands, migration_interval=1)
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(root, base, evaluator, seed=1)
+        _runtime_configured(root, base, evaluator, seed=1)
     assert str(raised.value.diagnostics[0].path) == "islands[1]"
     assert evaluator.submitted == []
 
@@ -730,7 +730,7 @@ def test_derived_bounds_may_differ_for_connected_islands() -> None:
     root = Islands(
         islands, topology=[[0, 1], [0, 0]], migration_interval=1, migration_size=1
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
         # The moved source row 0.0 lies inside the target bounds; a source row
@@ -749,7 +749,7 @@ def test_islands_refuse_migration_when_own_component_declares_no_injected_rows()
     second.strategy.extra = _CannotTakeRows()
     root = Islands([first, second], migration_interval=1)
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(root, base, ScriptedEvaluator(), seed=1)
+        _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     assert "population.accepts_injected_rows=False" in str(raised.value)
     assert str(raised.value.diagnostics[0].path) == "islands[1].strategy.extra"
 
@@ -767,7 +767,7 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
     root = Islands([pymoo_island, other], migration_interval=1)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(root, base, evaluator, seed=1)
+        _runtime_configured(root, base, evaluator, seed=1)
     assert "population.accepts_injected_rows=False" in str(raised.value)
     assert str(raised.value.diagnostics[0].path) == "islands[0].strategy.algorithm"
     assert evaluator.submitted == []
@@ -779,7 +779,7 @@ def test_an_island_that_only_gives_rows_may_decline_to_take_them() -> None:
     giver.strategy.extra = _CannotTakeRows()
     taker = _island(base.derive(), [[2.0, 0.0]], generations=2)
     root = Islands([giver, taker], topology=[[0, 1], [0, 0]])
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
         assert root.migration_events
@@ -800,7 +800,7 @@ def test_an_optimizer_without_a_strategy_is_refused_before_any_evaluation(
     root = Islands([bare]) if nested else bare
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match="strategy is not set") as raised:
-        _Runtime(root, _problem(), evaluator, seed=1)
+        _runtime_configured(root, _problem(), evaluator, seed=1)
     path = "islands[0].strategy" if nested else "strategy"
     assert str(raised.value.diagnostics[0].path) == path
     assert evaluator.submitted == []
@@ -812,7 +812,7 @@ def test_declaration_false_is_allowed_when_migration_is_disabled() -> None:
     first.strategy.extra = _CannotTakeRows()
     second = _island(base.derive(), [[1.0, 0.0]], generations=1)
     root = Islands([first, second], migration_interval=0)
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
         assert root.migration_events == []
@@ -824,7 +824,7 @@ def test_an_island_without_edges_may_declare_that_it_takes_no_rows() -> None:
     base = _problem()
     alone = _island(base.derive(), [[0.0, 0.0]], generations=1)
     alone.strategy.extra = _CannotTakeRows()
-    runtime = _Runtime(Islands([alone]), base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(Islands([alone]), base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
         assert alone.observation.gen == 1
@@ -846,7 +846,7 @@ def test_inner_template_declaring_no_injected_rows_does_not_refuse_island() -> N
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
         assert root.migration_events
@@ -867,7 +867,9 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1, on_rejection="stop")
+    runtime = _runtime_configured(
+        root, base, ScriptedEvaluator(), seed=1, on_rejection="stop"
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -1013,7 +1015,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
     root = Islands(
         islands, topology=[[0, 1], [0, 0]], migration_interval=1, migration_size=1
     )
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=9)
+    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=9)
     try:
         runtime.run()
         assert (0, 1) in root.migration_events
@@ -1089,7 +1091,7 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
         migration_interval=1,
     )
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(root, permutation, ScriptedEvaluator(), seed=1)
+        _runtime_configured(root, permutation, ScriptedEvaluator(), seed=1)
     assert raised.value.diagnostics[0].code == "island_problem_mismatch"
     assert str(raised.value.diagnostics[0].path) == "islands[1]"
 
@@ -1116,7 +1118,9 @@ def test_a_replacement_that_makes_migration_impossible_is_refused_at_commit_poin
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1, on_rejection="stop")
+    runtime = _runtime_configured(
+        root, base, ScriptedEvaluator(), seed=1, on_rejection="stop"
+    )
     try:
         if target != "island":
             assert runtime.step() is StepStatus.ADVANCED

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 
 from saealib import (
@@ -163,7 +164,7 @@ def _assert_problem_refused(problem: Problem, exception: type, match: str) -> No
     strategy = _direct_component(n_offspring=3, algorithm=_make_ga()._for_driver())
     root = Optimizer(strategy, RandomInitializer(8, 5), max_gen(2))
     with pytest.raises(exception, match=match):
-        _Runtime(root, problem, evaluator, seed=5)
+        _runtime_configured(root, problem, evaluator, seed=5)
     assert evaluator.submitted == []
 
 
@@ -370,7 +371,7 @@ def _rows(collection: Any, *names: str) -> dict[str, Any]:
 def test_a_randominitializer_and_three_offspring_publish_two_generations() -> None:
     problem = _problem()
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=17, trace=True)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=17, trace=True)
     try:
         counters = []
         for _ in range(3):
@@ -396,7 +397,9 @@ def test_a_randominitializer_and_three_offspring_publish_two_generations() -> No
 def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -> None:
     problem = _problem()
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=17, trace=True)
+    runtime = _runtime_configured(
+        root, problem, ScriptedEvaluator(), seed=17, trace=True
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert _role_calls(runtime, "algorithm") == []
@@ -413,7 +416,7 @@ def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -
 def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
     problem = _problem()
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=17)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=17)
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
@@ -450,7 +453,7 @@ def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
 def test_the_population_keeps_the_best_evaluated_rows_of_each_generation() -> None:
     problem = _problem()
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=17)
+    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=17)
     try:
         for _ in range(3):
             assert runtime.step() is StepStatus.ADVANCED
@@ -478,7 +481,7 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
     root = Optimizer(
         _strategy(problem, n_offspring), RandomInitializer(8, 5), max_gen(1)
     )
-    runtime = _Runtime(root, problem, evaluator, seed=5)
+    runtime = _runtime_configured(root, problem, evaluator, seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -494,7 +497,9 @@ def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> No
     problem = _problem()
     evaluator = ScriptedEvaluator()
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem.derive(hard_max_fe=9), evaluator, seed=5)
+    runtime = _runtime_configured(
+        root, problem.derive(hard_max_fe=9), evaluator, seed=5
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -512,22 +517,28 @@ def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> No
 # ------------------------------------------------------------ empty steps
 
 
-def test_initial_evaluations_that_all_fail_finish_with_an_empty_proposal() -> None:
+def test_initial_evaluations_that_all_fail_raise_and_leave_the_run_unpublished() -> (
+    None
+):
+    from saealib.exceptions import EvaluationError
+
     problem = _problem()
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
     root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, evaluator, seed=5, trace=True)
+    runtime = _runtime_configured(root, problem, evaluator, seed=5, trace=True)
     try:
-        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(EvaluationError, match="Boom"):
+            runtime.step()
         assert len(runtime.optimization.published.population) == 0
         assert len(runtime.optimization.published.archive) == 0
         assert runtime.ledger.charged == 8
+        assert runtime.optimization.observation.step == 0
         evaluator.default_script = [("complete", 0)]
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
-        assert (runtime.optimization.gen, runtime.optimization.decision_count) == (0, 0)
-        assert _role_calls(runtime, "algorithm") == []
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(runtime.optimization.published.population) == 5
+        assert len(runtime.optimization.published.archive) == 8
+        assert runtime.ledger.charged == 16
     finally:
         runtime.close()
 
@@ -540,7 +551,7 @@ def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None
         n_offspring=None, algorithm=algorithm, evaluation_planner=EmptyPlan()
     )
     root = Optimizer(strategy, EvaluatedRows([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]))
-    runtime = _Runtime(root, problem, evaluator, seed=5)
+    runtime = _runtime_configured(root, problem, evaluator, seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.ledger.charged == 0
@@ -576,7 +587,7 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
         n_offspring=3, algorithm=TwoCandidates([]), evaluation_planner=planner
     )
     root = Optimizer(strategy, EvaluatedRows([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]))
-    runtime = _Runtime(root, problem, evaluator, seed=5)
+    runtime = _runtime_configured(root, problem, evaluator, seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
@@ -816,7 +827,7 @@ def _driven_runtime(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _Runtime(root, problem, evaluator, seed=5, **options)
+    return _runtime_configured(root, problem, evaluator, seed=5, **options)
 
 
 def _step_record(
@@ -1588,7 +1599,7 @@ def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> N
     )
     strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
     with pytest.raises(ConfigurationError) as refused:
-        _Runtime(
+        _runtime_configured(
             Optimizer(strategy, RandomInitializer(8, 5)),
             problem,
             SerialEvaluator(),
@@ -1788,7 +1799,7 @@ def test_a_completed_request_feeds_back_while_its_partner_fails() -> None:
     strategy = _driven_strategy(
         problem, algorithm=algorithm, evaluation_planner=SplitPlanner()
     )
-    runtime = _driven_runtime(problem, evaluator, strategy)
+    runtime = _driven_runtime(problem, evaluator, strategy, on_failure="skip")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         evaluator.scripts = [[("complete", 0)], [("fail", 0)]]
@@ -1815,7 +1826,7 @@ def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
         evaluation_planner=SplitPlanner(),
         feedback_builder=builder,
     )
-    runtime = _driven_runtime(problem, evaluator, strategy)
+    runtime = _driven_runtime(problem, evaluator, strategy, on_failure="skip")
     try:
         assert runtime.step() is StepStatus.ADVANCED
         parents = _rows(runtime.optimization.published.population, "id", "x")

@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 
 import saealib.execution.initializer as initializer_module
@@ -273,7 +274,7 @@ def _run(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         chosen = chosen.derive(hard_max_fe=hard_max_fe)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root,
         chosen,
         ScriptedEvaluator() if evaluator is None else evaluator,
@@ -558,6 +559,7 @@ def test_a_failed_evaluation_leaves_the_archive_empty_and_ranks_nothing() -> Non
         ),
         comparator=CountingComparator(sizes),
         evaluator=evaluator,
+        on_failure="skip",
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -578,7 +580,7 @@ def test_a_partial_delivery_reaches_the_root_and_the_final_one_ranks_once() -> N
     root = RecordingRoot(
         strategy, LHSInitializer(4, 2, seed=5), comparator=CountingComparator(sizes)
     )
-    runtime = _Runtime(root, _minimize(), evaluator, seed=91)
+    runtime = _runtime_configured(root, _minimize(), evaluator, seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert root.deliveries == [(0, False), (0, True)]
@@ -784,7 +786,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
         ),
         comparator=comparator,
     )
-    runtime = _Runtime(root, _minimize(), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
         position = Position.parse("comparator")
         runtime.request(SetParameter(position, "eps_cv", 2.0))
@@ -975,7 +977,7 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
         LHSInitializer(6, 3, seed=5),
         comparator=NSGA3Comparator(REFS, direction=np.array([-1.0, -1.0]), seed=0),
     )
-    runtime = _Runtime(root, _minimize(2), evaluator, seed=91)
+    runtime = _runtime_configured(root, _minimize(2), evaluator, seed=91)
     try:
         before = runtime.streams.export_state()
         adopted: list[int] = []
@@ -1022,10 +1024,10 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
 
 def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
     root = Optimizer(RecordingStrategy(), LHSInitializer(4, 2, seed=5))
-    first = _Runtime(root, _minimize(), ScriptedEvaluator(), seed=91)
+    first = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
         with pytest.raises(ConfigurationError) as refused:
-            _Runtime(root, _minimize(), ScriptedEvaluator(), seed=92)
+            _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=92)
         assert refused.value.code == "component_already_bound"
         assert first.optimization.root is root
         assert root.comparator is not None
@@ -1047,7 +1049,7 @@ def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
 def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> None:
     rows = [{"x": [0.0, 0.0], "f": [1.0]}, {"x": [2.0, 2.0], "f": [2.0]}]
     root = Optimizer(RecordingStrategy(), PreparedRows(rows))
-    runtime = _Runtime(root, _maximize(), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(root, _maximize(), ScriptedEvaluator(), seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.published.population.get_array("f")[
@@ -1058,7 +1060,7 @@ def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> Non
         ]
     finally:
         runtime.close()
-    runtime = _Runtime(root, _minimize(), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.published.population.get_array("f")[
@@ -1244,7 +1246,7 @@ def test_fixed_samples_give_the_same_initial_rows_in_both_entries(monkeypatch) -
 def test_the_runtime_prepares_a_comparator_for_the_built_in_root() -> None:
     root = Optimizer(RecordingStrategy(), LHSInitializer(4, 2, seed=5))
     assert root.comparator is None
-    runtime = _Runtime(root, _minimize(2), ScriptedEvaluator(), seed=91)
+    runtime = _runtime_configured(root, _minimize(2), ScriptedEvaluator(), seed=91)
     try:
         assert root.comparator is not None
         assert Position.parse("comparator") in runtime.optimization._declared_names

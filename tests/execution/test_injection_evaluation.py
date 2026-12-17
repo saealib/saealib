@@ -654,7 +654,7 @@ def test_a_partial_then_completed_request_keeps_every_row() -> None:
 
 def test_a_partial_then_failed_request_keeps_the_confirmed_rows() -> None:
     evaluator = TwoStep(EvaluationStatus.FAILED)
-    runtime = _make(Strategy(n=2), evaluator)
+    runtime = _make(Strategy(n=2), evaluator, on_failure="skip")
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         rows = [[2.0, 3.0], [0.5, -1.0]]
@@ -670,7 +670,7 @@ def test_a_partial_then_failed_request_keeps_the_confirmed_rows() -> None:
 
 def test_a_partial_then_cancelled_request_keeps_the_confirmed_rows() -> None:
     evaluator = TwoStep(EvaluationStatus.CANCELLED)
-    runtime = _make(Strategy(n=2), evaluator)
+    runtime = _make(Strategy(n=2), evaluator, on_failure="skip")
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         rows = [[2.0, 3.0], [0.5, -1.0]]
@@ -689,7 +689,7 @@ def test_a_partial_then_cancelled_request_keeps_the_confirmed_rows() -> None:
 
 def test_a_failed_later_submission_drops_its_rows_and_keeps_the_others() -> None:
     evaluator = FailsRowsSubmit(skip=1)
-    runtime = _make(Strategy(n=2), evaluator, max_pending=3)
+    runtime = _make(Strategy(n=2), evaluator, max_pending=3, on_failure="skip")
     rows = [[2.0, 3.0], [0.5, -1.0], [1.5, 1.5], [-2.0, 0.0], [0.25, 0.25], [3.0, 1.0]]
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -710,7 +710,7 @@ def test_a_failed_later_submission_drops_its_rows_and_keeps_the_others() -> None
 
 def test_rows_that_all_fail_remove_the_request() -> None:
     evaluator = FailsRowsSubmit()
-    runtime = _make(Strategy(n=2), evaluator)
+    runtime = _make(Strategy(n=2), evaluator, on_failure="skip")
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         runtime.request(_request([2.0, 3.0], [0.5, -1.0]))
@@ -1057,7 +1057,7 @@ def test_a_refused_a_failed_and_a_successful_request_are_handled_once_in_order()
     None
 ):
     evaluator = ScriptedEvaluator()
-    runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6)
+    runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6, on_failure="skip")
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
 

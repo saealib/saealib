@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit_declarations import Score
 from test_driver import IntegerScoreColumns
 from test_individual_based_runtime import _ga, _manager, _problem
@@ -21,7 +22,7 @@ from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
 from saealib.execution._optimization_parts import _optimization_parts
-from saealib.execution.driver import _columns, _Runtime
+from saealib.execution.driver import _columns
 from saealib.execution.driving import OptimizationStrategy, Optimizer
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import validate_preparation
@@ -242,7 +243,9 @@ def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
     outer_strategy.conflict = Score("score")
     root = _root(outer_strategy)
 
-    with closing(_Runtime(root, problem, SerialEvaluator(), seed=7)) as runtime:
+    with closing(
+        _runtime_configured(root, problem, SerialEvaluator(), seed=7)
+    ) as runtime:
         schema = runtime.optimization.published.population.schema
         assert "outer_only" in schema
         assert "nested_only" not in schema

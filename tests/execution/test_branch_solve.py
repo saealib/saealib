@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import Strategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
@@ -141,7 +142,7 @@ def _run(
     for name, value in ({} if attrs is None else attrs).items():
         setattr(caller, name, value)
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(generations))
-    runtime = _Runtime(root, outer, SerialEvaluator(), seed=seed)
+    runtime = _runtime_configured(root, outer, SerialEvaluator(), seed=seed)
     if callbacks is not None:
         callbacks(runtime)
     return runtime, root, caller, []
@@ -761,7 +762,7 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(1))
-    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=4)
+    runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=4)
     external: dict[str, Any] = {}
     try:
         with pytest.raises(ConfigurationError, match="initialize, propose") as info:
@@ -791,7 +792,7 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
         runtime.close()
 
 
-def test_function_exception_propagates_and_retry_restores_counts_and_streams() -> None:
+def test_function_exception_retries_streams_and_keeps_counts() -> None:
     failure = RuntimeError("inner evaluation failed")
 
     def run(fail: bool) -> tuple[Any, dict[str, Any], Any]:
@@ -842,7 +843,8 @@ def test_function_exception_propagates_and_retry_restores_counts_and_streams() -
     clean, clean_state, clean_raised = run(False)
     failed, failed_state, raised = run(True)
     assert clean_raised is None and raised is failure
-    assert failed.fe == clean.fe
+    assert clean.fe == 4
+    assert failed.fe == 6
     assert (
         failed.archive.get_array("x")[: len(failed.archive)].tolist()
         == clean.archive.get_array("x")[: len(clean.archive)].tolist()
@@ -908,8 +910,11 @@ def test_exception_of_a_received_row_propagates_and_the_step_is_retried(
             runtime.close()
 
     clean = run(False)
+    failed = run(True)
     assert received in clean[1]
-    assert run(True) == clean
+    assert clean[0] == (4 if steps_before == 0 else 7)
+    assert failed[0] == (5 if steps_before == 0 else 11)
+    assert failed[1:] == clean[1:]
 
 
 def test_parent_catching_a_branch_failure_still_fails_the_step() -> None:
@@ -997,7 +1002,7 @@ def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
         runtime2.close()
 
 
-def test_problem_exception_counts_are_restored_before_retry_of_same_step() -> None:
+def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
     failing = RuntimeError("boom")
     state = {"failed": False}
     results: list[Any] = []
@@ -1030,7 +1035,7 @@ def test_problem_exception_counts_are_restored_before_retry_of_same_step() -> No
             runtime.step()
         runtime.step()
         assert len(results) == 1
-        assert results[0].fe == 4
+        assert results[0].fe == 6
     finally:
         runtime.close()
 
@@ -1228,7 +1233,10 @@ def test_failed_step_after_a_branch_retries_to_the_uninterrupted_result() -> Non
         finally:
             runtime.close()
 
-    assert run(True) == run(False)
+    failed = run(True)
+    clean = run(False)
+    assert failed[0] == 2 * clean[0]
+    assert failed[1:] == clean[1:]
 
 
 def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
@@ -1246,7 +1254,7 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
     caller = Caller(lambda strategy, progress: None)
     caller.child = child
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
-    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=13)
+    runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=13)
     look = Look()
     try:
         runtime.step()
@@ -1607,7 +1615,7 @@ def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation()
         runtime.close()
 
 
-def test_nested_own_problem_count_is_restored_after_failed_outer_step() -> None:
+def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
     outer_given = _inner_problem()
 
     class Nested(OptimizationStrategy):
@@ -1692,12 +1700,16 @@ def test_nested_own_problem_count_is_restored_after_failed_outer_step() -> None:
     failed_box, failed_count, failed_charged, failed_failures = run(True)
     assert clean_failures == []
     assert failed_failures == ["after branch one"]
-    assert failed_box == clean_box
-    assert failed_count == clean_count
+    assert clean_box == {
+        "r1": (1, "termination"),
+        "r2": (4, "hard_max_fe", 1, 1),
+    }
+    assert failed_box == {
+        "r1": (2, "termination"),
+        "r2": (4, "hard_max_fe", 0, 0),
+    }
+    assert failed_count == clean_count == 4
     assert failed_charged == clean_charged
-    assert clean_box["r2"][0] == 4
-    assert clean_box["r2"][2] == 1
-    assert clean_count == 4
 
 
 def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None:
@@ -1801,7 +1813,7 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
 
     given = _inner_problem()
     standalone_template = build()
-    runtime = _Runtime(standalone_template, given, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
         runtime.run()
         observation = standalone_template.observation
@@ -1877,7 +1889,10 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
     assert len(clean) == 1 and len(failed) == 2
     assert clean[0] == expected
     assert failed[0] == expected
-    assert failed[1] == expected
+    failed_second = failed[1]
+    assert failed_second[:1] == expected[:1]
+    assert failed_second[2:] == expected[2:]
+    assert failed_second[1] == 2 * expected[1]
 
 
 def test_set_params_inside_a_copy_role_matches_standalone() -> None:
@@ -1907,7 +1922,7 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
 
     given = _inner_problem()
     standalone_template = build()
-    runtime = _Runtime(standalone_template, given, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
         runtime.run()
         expected = list(standalone_template.strategy.seen)
@@ -2177,7 +2192,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
 
     given = _inner_problem()
     standalone = build(given)
-    runtime = _Runtime(standalone, given, SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(standalone, given, SerialEvaluator(), seed=7)
     try:
         runtime.run()
         expected = snapshot(standalone)
@@ -2230,7 +2245,13 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
     assert clean_failures == []
     assert failed_failures == ["outer failed"]
     assert clean == [expected]
-    assert failed == [expected, expected]
+    assert failed[0] == expected
+    failed_second = failed[1]
+    assert failed_second[1] == expected[1]
+    for got, want in zip(failed_second[0], expected[0], strict=True):
+        assert got[:2] == want[:2]
+        assert got[2] == 2 * want[2]
+        assert got[3:] == want[3:]
 
 
 def test_a_branch_takes_the_candidates_its_caller_hands_over() -> None:

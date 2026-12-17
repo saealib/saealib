@@ -1279,16 +1279,16 @@ class _CommitPoint:
                     diagnostic=error.diagnostics[0],
                     source=self._source_for(error.diagnostics[0]),
                 )
-        # An optimization is checked again when anything below it changes.
+        # The check runs for every entering component and every component that
+        # contains it, each with the problem and size of its own optimization.
         by_part: dict[Position, set[Position]] = {}
         for position in sorted(self.entering):
-            owner = owners.get(position)
-            if owner is not None:
-                by_part.setdefault(owner, set()).add(position)
-            while owner is not None:
-                by_part.setdefault(owner, set()).add(owner)
-                parent = self.applied_tree.parent_of(owner)
-                owner = None if parent is None else owners[parent]
+            node: Position | None = position
+            while node is not None:
+                owner = owners.get(node)
+                if owner is not None:
+                    by_part.setdefault(owner, set()).add(node)
+                node = self.applied_tree.parent_of(node)
         for root_position, positions in by_part.items():
             part = parts[root_position]
             existing = self.tables.optimizations.get(root_position)

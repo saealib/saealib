@@ -6,12 +6,12 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_branch_solve import Caller, _drive, _inner_problem, _problem, _run, _template
 from test_driver import Strategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_gen
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     Initializer,
     Optimizer,
@@ -198,7 +198,7 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
 
     caller = Caller(action)
     caller.inner = inner
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Optimizer(caller, FixedInitializer([0.5, 0.5]), max_gen(1)),
         problem,
         SerialEvaluator(),

@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_direct_runtime import EmptyPlan, FixedRows, ReversedDelivery
 from test_driver import ScriptedEvaluator
 from test_steady_state_runtime import (
@@ -476,7 +477,7 @@ def _runtime(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
-    run = _Runtime(
+    run = _runtime_configured(
         root,
         problem,
         SerialEvaluator() if evaluator is None else evaluator,
@@ -1077,6 +1078,7 @@ def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
             evaluator,
             termination=max_gen(1),
             seed=29,
+            on_failure="skip",
         ) as run:
             assert _drive(run)[-1] is StepStatus.FINISHED
             obs = run.optimization.observation
@@ -1318,6 +1320,7 @@ def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
         evaluator,
         termination=max_gen(2),
         seed=53,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.FINISHED
         assert (

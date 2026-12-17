@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy, _optimizer, _problem
 
 from saealib.comparators import SingleObjectiveComparator
@@ -19,7 +20,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Proposal, StepStatus
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import PermutationBatch
@@ -243,7 +243,7 @@ def _local_manager(neighbors=3, metrics=None):
 
 
 def _runtime(strategy, problem=None, *, seed=11, on_rejection="continue"):
-    return _Runtime(
+    return _runtime_configured(
         _optimizer(strategy),
         _problem() if problem is None else problem,
         ScriptedEvaluator(),

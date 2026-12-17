@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 
 from saealib.callback import GenerationStartEvent
 from saealib.component import Component, ParameterSpec, Role, RoleMethod, register_role
@@ -510,7 +511,7 @@ def _make(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _Runtime(
+    return _runtime_configured(
         root,
         problem,
         SerialEvaluator() if evaluator is None else evaluator,
@@ -2058,7 +2059,9 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+    )
     writer.holder.append(runtime)
     try:
         with pytest.raises(TrialRollbackError) as raised:
@@ -2249,7 +2252,9 @@ def test_an_own_role_set_params_is_not_held() -> None:
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert writer.amount == 9
@@ -2864,7 +2869,9 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+    )
     writer.holder.append(runtime)
     try:
         with pytest.raises(TrialRollbackError) as raised:
@@ -2900,7 +2907,9 @@ def test_a_request_on_a_fatal_waiting_run_rolls_nothing_back() -> None:
     writer = Writer()
     node = Node()
     node.generator = writer
-    runtime = _Runtime(ScriptedOptimizer(node), _problem(), Malformed(), seed=11)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), _problem(), Malformed(), seed=11
+    )
     try:
         assert runtime.step() is StepStatus.WAITING
         assert events == ["set"]
@@ -3320,7 +3329,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
 
     root = ScriptedOptimizer(Node())
     with pytest.raises(ConfigurationError) as existing:
-        _Runtime(
+        _runtime_configured(
             root,
             _problem(),
             SerialEvaluator(),
@@ -3332,7 +3341,9 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
 
     root = ScriptedOptimizer(Node())
     with pytest.raises(ValidationError, match="on_rejection"):
-        _Runtime(root, _problem(), SerialEvaluator(), seed=11, on_rejection=[])
+        _runtime_configured(
+            root, _problem(), SerialEvaluator(), seed=11, on_rejection=[]
+        )
     assert _binding_of(root) is None
 
 

@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import Node, ScriptedOptimizer, _make, _problem
 from test_commit_structure import Box, Leaf
 from test_driver import ScriptedEvaluator
@@ -24,7 +25,6 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 
 
@@ -56,7 +56,7 @@ def test_a_portable_run_refuses_a_non_checkpointable_initial_component() -> None
     node = Node(first=Box(first=Unsavable()))
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(
+        _runtime_configured(
             ScriptedOptimizer(node),
             _problem(),
             evaluator,

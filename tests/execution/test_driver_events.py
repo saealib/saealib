@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import (
     ScoreColumns,
     ScriptedEvaluator,
@@ -544,7 +545,9 @@ def test_request_events_follow_delivery_order_of_split_requests() -> None:
 
 def test_a_plan_reports_its_first_request_and_combined_status() -> None:
     evaluator = ScriptedEvaluator()
-    runtime = _make(Strategy(n=4), evaluator=evaluator, max_pending=2)
+    runtime = _make(
+        Strategy(n=4), evaluator=evaluator, max_pending=2, on_failure="skip"
+    )
     plans: list[PostEvaluationEvent] = []
     requests: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
@@ -585,7 +588,7 @@ class _NoRowsFailure(ScriptedEvaluator):
 def test_an_empty_failed_block_reports_no_result_rows() -> None:
     evaluator = _NoRowsFailure()
     evaluator.default_script = [("fail", 0)]
-    runtime = _make(evaluator=evaluator)
+    runtime = _make(evaluator=evaluator, on_failure="skip")
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
@@ -601,7 +604,7 @@ def test_an_empty_failed_block_reports_no_result_rows() -> None:
 def test_a_failed_block_without_results_reports_no_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
-    runtime = _make(evaluator=evaluator)
+    runtime = _make(evaluator=evaluator, on_failure="skip")
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
@@ -1424,7 +1427,7 @@ def test_an_observation_failure_happens_before_publication(
             return outcome
 
     monkeypatch.setattr(driver_module, "OptimizationState", building)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         _optimizer(ArmAfterResults()), _problem(), ScriptedEvaluator(), seed=11
     )
     initial = runtime.allocator.next_value
@@ -1542,7 +1545,9 @@ def test_close_from_an_observation_build_stops_before_publication(
             holder[0].close()
         return real(**kwargs)
 
-    runtime = _Runtime(_optimizer(Strategy()), _problem(), ScriptedEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        _optimizer(Strategy()), _problem(), ScriptedEvaluator(), seed=11
+    )
     holder.append(runtime)
     monkeypatch.setattr(driver_module, "OptimizationState", closing)
 
@@ -1657,7 +1662,7 @@ def test_initial_observation_failure_releases_the_binding(
     root = Strategy()
     monkeypatch.setattr(driver_module, "OptimizationState", failing)
     with pytest.raises(RuntimeError):
-        _Runtime(_optimizer(root), _problem(), ScriptedEvaluator(), seed=1)
+        _runtime_configured(_optimizer(root), _problem(), ScriptedEvaluator(), seed=1)
     monkeypatch.setattr(driver_module, "OptimizationState", real)
 
     assert _make(root).step() is StepStatus.ADVANCED
@@ -1987,7 +1992,9 @@ def test_borrow_array_object_dtype_returns_an_independent_copy() -> None:
 def test_a_timeout_after_a_partial_result_reports_only_result_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("partial", 1), ("silent", 0), ("silent", 0)]
-    runtime = _make(Strategy(n=4), evaluator=evaluator, timeout=0.0001)
+    runtime = _make(
+        Strategy(n=4), evaluator=evaluator, timeout=0.0001, on_failure="skip"
+    )
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
@@ -2382,7 +2389,7 @@ def _constrained_runtime(
     node: Strategy, evaluator: Any = None, **options: Any
 ) -> _Runtime:
     """Return a runtime over the problem carrying one inequality constraint."""
-    return _Runtime(
+    return _runtime_configured(
         _optimizer(node),
         _constrained_problem(),
         ScriptedEvaluator() if evaluator is None else evaluator,
@@ -2619,7 +2626,7 @@ def test_a_plan_event_keeps_unset_objectives_of_unreached_rows() -> None:
     node = Editing(n=4, plan_factory=_two_requests)
     node.fill = 0.0
     node.register_plan = True
-    runtime = _make(node, evaluator)
+    runtime = _make(node, evaluator, on_failure="skip")
     node.runtimes.append(runtime)
     _published_step(runtime, 2)
 
@@ -2707,7 +2714,7 @@ def test_a_refilling_plan_event_keeps_unset_objectives_of_unreached_rows() -> No
     evaluator.failed = {4}
     node = Refilling(n=2)
     node.fill = 0.0
-    runtime = _make(node, evaluator, max_pending=4)
+    runtime = _make(node, evaluator, max_pending=4, on_failure="skip")
     node.runtimes.append(runtime)
     _register_plan_from_requests(runtime, node.plan_events)
     for _ in range(80):

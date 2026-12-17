@@ -306,6 +306,7 @@ def _restore(state: Any, evaluator: Evaluator, problem: Problem) -> _EvaluationL
 def _ledger(evaluator: Evaluator, **kwargs: Any) -> _EvaluationLedger:
     hard_max_fe = kwargs.pop("hard_max_fe", None)
     problem = _problem(hard_max_fe=hard_max_fe)
+    kwargs.setdefault("on_failure", "skip")
     ledger = _EvaluationLedger(evaluator, problem, namespace="run-a", **kwargs)
     ledger.register_problem(Position.root(), problem)
     original_issue = ledger.issue
@@ -1205,7 +1206,7 @@ def test_a_settled_open_final_request_closes_through_the_timeout() -> None:
     request = ticket.requests[0]
     assert request.state.value == "settled-open"
     assert request.handle is not None
-    request.handle._submitted_at -= 2.0
+    request.handle.started_at -= 2.0
 
     assert ledger.poll() == []
     assert request.state.value == "closed"
@@ -1225,7 +1226,7 @@ def test_a_settled_open_request_with_a_pending_retry_emits_a_final_on_timeout() 
     request = ticket.requests[0]
     assert request.state.value == "settled-open"
     assert not request.final_produced
-    request.handle._submitted_at -= 2.0
+    request.handle.started_at -= 2.0
 
     arrivals = ledger.poll()
 
@@ -2432,7 +2433,7 @@ def test_a_settled_open_timeout_that_cannot_be_stopped_is_fatal() -> None:
     assert [arrival.final for arrival in ledger.poll()] == [False]
     request = ticket.requests[0]
     assert request.handle is not None
-    request.handle._submitted_at -= 2.0
+    request.handle.started_at -= 2.0
 
     with pytest.raises(EvaluationFatalError):
         ledger.poll()
@@ -3036,7 +3037,7 @@ def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> Non
     record = ticket.requests[0]
     assert record.state.value == "settled-open"
     assert record.retry_failure is not None
-    record.handle._submitted_at -= 2.0
+    record.handle.started_at -= 2.0
 
     arrivals = ledger.poll()
 

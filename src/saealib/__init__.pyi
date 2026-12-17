@@ -121,6 +121,7 @@ from saealib.decomposition import TchebycheffDecomposition as TchebycheffDecompo
 from saealib.decomposition import WeightedSumDecomposition as WeightedSumDecomposition
 from saealib.exceptions import CheckpointError as CheckpointError
 from saealib.exceptions import ConfigurationError as ConfigurationError
+from saealib.exceptions import EvaluationError as EvaluationError
 from saealib.exceptions import EvaluationFatalError as EvaluationFatalError
 from saealib.exceptions import EvaluationProtocolError as EvaluationProtocolError
 from saealib.exceptions import EvaluationSubmissionError as EvaluationSubmissionError
@@ -132,6 +133,7 @@ from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
 from saealib.execution.evaluator import EvaluationAdapter as EvaluationAdapter
 from saealib.execution.evaluator import EvaluationErrorInfo as EvaluationErrorInfo
 from saealib.execution.evaluator import EvaluationHandle as EvaluationHandle
+from saealib.execution.evaluator import EvaluationLimits as EvaluationLimits
 from saealib.execution.evaluator import EvaluationQuery as EvaluationQuery
 from saealib.execution.evaluator import EvaluationRequest as EvaluationRequest
 from saealib.execution.evaluator import EvaluationResult as EvaluationResult

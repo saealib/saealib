@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import Node, ScriptedOptimizer, Tuned, _make, _problem
 from test_commit_structure import Box, Leaf
 
@@ -14,7 +15,6 @@ from saealib.component.parameters import runtime_parameters, updates
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 
@@ -119,7 +119,7 @@ class BadDict(Component):
 
 
 def test_a_root_replacement_is_refused_and_a_root_value_is_accepted() -> None:
-    runtime = _Runtime(Root(Node()), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(Root(Node()), _problem(), SerialEvaluator(), seed=11)
     try:
         with pytest.raises(ConfigurationError) as raised:
             runtime.request(ReplaceComponent(Position.root(), Node()))
@@ -303,7 +303,7 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
                 holder[0].request(SetParameter("strategy.second", "scale", 4.0))
             return "complete_batch"
 
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         ReadingRoot(Node()), _problem(), SerialEvaluator(), seed=11, on_rejection="stop"
     )
     holder.append(runtime)

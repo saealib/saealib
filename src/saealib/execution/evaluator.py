@@ -11,10 +11,11 @@ without touching the pipeline code.
 from __future__ import annotations
 
 import pickle
+import threading
 import time
 from abc import ABC, abstractmethod
+from collections import deque
 from collections.abc import Callable, Mapping
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from enum import Enum
 from math import fsum
@@ -178,6 +179,102 @@ class EvaluationResult:
         self.outputs = normalized
 
 
+@dataclass(frozen=True, init=False)
+class EvaluationLimits:
+    """Limits one evaluator asks the driven runtime to apply.
+
+    Attributes
+    ----------
+    max_pending : int or None
+        Largest number of submitted requests; ``None`` sets no limit.
+    timeout : float or None
+        Seconds a computation may run before it is treated as failed.
+    max_reserved_fe : int or None
+        Largest number of rows submitted requests may reserve.
+    max_reserved_cost : float or None
+        Largest estimated cost submitted requests may reserve.
+    retry_limit : int
+        Retries a failed request receives before the run raises.
+    on_failure : str
+        ``"raise"`` stops the run on a failed request; ``"skip"`` continues
+        without its failed rows.
+    """
+
+    max_pending: int | None
+    timeout: float | None
+    max_reserved_fe: int | None
+    max_reserved_cost: float | None
+    retry_limit: int
+    on_failure: str
+
+    def __init__(
+        self,
+        *,
+        max_pending: int | None = None,
+        timeout: float | None = None,
+        max_reserved_fe: int | None = None,
+        max_reserved_cost: float | None = None,
+        retry_limit: int = 0,
+        on_failure: str = "raise",
+    ) -> None:
+        if max_pending is not None and (
+            isinstance(max_pending, bool)
+            or not isinstance(max_pending, (int, np.integer))
+            or int(max_pending) < 1
+        ):
+            raise ValidationError("max_pending must be a positive integer or None")
+        if timeout is not None and (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float, np.integer, np.floating))
+            or not np.isfinite(timeout)
+            or float(timeout) < 0.0
+        ):
+            raise ValidationError("timeout must be finite and non-negative, or None")
+        if max_reserved_fe is not None and (
+            isinstance(max_reserved_fe, bool)
+            or not isinstance(max_reserved_fe, (int, np.integer))
+            or int(max_reserved_fe) < 0
+        ):
+            raise ValidationError(
+                "max_reserved_fe must be a non-negative integer or None"
+            )
+        if max_reserved_cost is not None and (
+            isinstance(max_reserved_cost, bool)
+            or not isinstance(max_reserved_cost, (int, float, np.integer, np.floating))
+            or not np.isfinite(max_reserved_cost)
+            or float(max_reserved_cost) < 0.0
+        ):
+            raise ValidationError(
+                "max_reserved_cost must be finite and non-negative, or None"
+            )
+        if (
+            isinstance(retry_limit, bool)
+            or not isinstance(retry_limit, (int, np.integer))
+            or int(retry_limit) < 0
+        ):
+            raise ValidationError("retry_limit must be a non-negative integer")
+        if not isinstance(on_failure, str) or on_failure not in {"raise", "skip"}:
+            raise ValidationError(
+                f"on_failure must be 'raise' or 'skip', not {on_failure!r}"
+            )
+        object.__setattr__(
+            self, "max_pending", None if max_pending is None else int(max_pending)
+        )
+        object.__setattr__(self, "timeout", None if timeout is None else float(timeout))
+        object.__setattr__(
+            self,
+            "max_reserved_fe",
+            None if max_reserved_fe is None else int(max_reserved_fe),
+        )
+        object.__setattr__(
+            self,
+            "max_reserved_cost",
+            None if max_reserved_cost is None else float(max_reserved_cost),
+        )
+        object.__setattr__(self, "retry_limit", int(retry_limit))
+        object.__setattr__(self, "on_failure", on_failure)
+
+
 @dataclass(frozen=True)
 class EvaluationErrorInfo:
     """Serializable error information for a failed evaluation."""
@@ -185,9 +282,25 @@ class EvaluationErrorInfo:
     error_type: str
     message: str
     details: Mapping[str, Any] = field(default_factory=dict)
+    _live_exception: BaseException | None = field(
+        default=None, compare=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         pickle.dumps(dict(self.details))
+
+    def __getstate__(self) -> dict[str, Any]:
+        return {
+            "error_type": self.error_type,
+            "message": self.message,
+            "details": dict(self.details),
+        }
+
+    def __setstate__(self, state: Mapping[str, Any]) -> None:
+        object.__setattr__(self, "error_type", state["error_type"])
+        object.__setattr__(self, "message", state["message"])
+        object.__setattr__(self, "details", dict(state["details"]))
+        object.__setattr__(self, "_live_exception", None)
 
 
 @dataclass(frozen=True, init=False)
@@ -351,7 +464,7 @@ class EvaluationHandle:
     _sync_error: EvaluationErrorInfo | None = None
     _delivered_sequence: int = -1
     _acknowledged_sequence: int = -1
-    _submitted_at: float = field(default_factory=time.monotonic, repr=False)
+    started_at: float | None = field(default_factory=time.monotonic)
     _candidate_ids: np.ndarray | None = field(default=None, repr=False)
     _detached: bool = field(default=False, repr=False)
     _completed_at: float | None = field(default=None, repr=False)
@@ -433,6 +546,11 @@ class PendingEvaluation:
 class Evaluator(ABC):
     """Base class for batch evaluators."""
 
+    @property
+    def evaluation_limits(self) -> EvaluationLimits:
+        """Return the limits this evaluator asks the driven runtime to apply."""
+        return EvaluationLimits()
+
     def contract(self) -> ComponentContract:
         """Return the evaluator family contract."""
         return ComponentContract(
@@ -492,8 +610,10 @@ class Evaluator(ABC):
         """Submit a request through the synchronous adapter."""
         try:
             result = self.evaluate_request(request, problem)
-        except Exception as exc:
-            error = EvaluationErrorInfo(type(exc).__name__, str(exc))
+        except BaseException as exc:
+            error = EvaluationErrorInfo(
+                type(exc).__name__, str(exc), _live_exception=exc
+            )
             return EvaluationHandle(
                 request.request_id, EvaluationStatus.FAILED, _sync_error=error
             )
@@ -582,19 +702,73 @@ class Evaluator(ABC):
         )
 
 
-class AsyncEvaluator(Evaluator):
-    """Thread-backed asynchronous evaluator."""
+class _BundledEvaluator(Evaluator):
+    """Bundled evaluator whose class default limits can be overridden per instance."""
+
+    evaluation_limits = EvaluationLimits()
+
+
+@dataclass
+class _AsyncJob:
+    """One request queued or running on the daemon thread workers."""
+
+    request: EvaluationRequest
+    problem: Problem
+    handle: EvaluationHandle
+    done: bool = False
+    result: EvaluationResult | None = None
+    exception: BaseException | None = None
+    cancelled: bool = False
+    thread: threading.Thread | None = None
+
+
+class AsyncEvaluator(_BundledEvaluator):
+    """Evaluator backed by daemon worker threads with a pending queue."""
 
     def __init__(
         self,
         evaluator: Evaluator | None = None,
         *,
         max_workers: int = 1,
+        max_pending: int | None = None,
+        timeout: float | None = None,
+        max_reserved_fe: int | None = None,
+        max_reserved_cost: float | None = None,
+        retry_limit: int = 0,
+        on_failure: str = "raise",
     ) -> None:
-        if max_workers < 1:
+        if (
+            isinstance(max_workers, bool)
+            or not isinstance(max_workers, (int, np.integer))
+            or int(max_workers) < 1
+        ):
             raise ValidationError("max_workers must be positive")
         self._evaluator = evaluator
-        self._executor = ThreadPoolExecutor(max_workers=max_workers)
+        if evaluator is not None:
+            inner_limits = evaluator.evaluation_limits
+            if not isinstance(inner_limits, EvaluationLimits):
+                raise ValidationError(
+                    "an evaluator's evaluation_limits must be an EvaluationLimits, "
+                    f"not {type(inner_limits).__name__}"
+                )
+            if inner_limits != EvaluationLimits():
+                raise ValidationError(
+                    "AsyncEvaluator cannot wrap an evaluator that sets evaluation "
+                    "limits itself"
+                )
+        self._max_workers = int(max_workers)
+        self.evaluation_limits = EvaluationLimits(
+            max_pending=self._max_workers if max_pending is None else max_pending,
+            timeout=timeout,
+            max_reserved_fe=max_reserved_fe,
+            max_reserved_cost=max_reserved_cost,
+            retry_limit=retry_limit,
+            on_failure=on_failure,
+        )
+        self._condition = threading.Condition()
+        self._queue: deque[_AsyncJob] = deque()
+        self._active: dict[int, _AsyncJob] = {}
+        self._closed = False
 
     def evaluate_batch(
         self, x: GenomeBatch | np.ndarray, problem: Problem
@@ -605,57 +779,125 @@ class AsyncEvaluator(Evaluator):
         return self._evaluator.evaluate_batch(x, problem)
 
     def supports_batch_rollback(self) -> bool:
-        """Return whether submitted futures can be detached."""
+        """Return whether submitted work can be detached."""
         return True
 
     def submit(self, request: EvaluationRequest, problem: Problem) -> EvaluationHandle:
         """Submit work without blocking the caller."""
-
-        def run() -> EvaluationResult:
-            if self._evaluator is not None:
-                return self._evaluator.evaluate_request(request, problem)
-            return self.evaluate_request(request, problem)
-
-        future = self._executor.submit(run)
         handle = EvaluationHandle(
             request.request_id,
             EvaluationStatus.PENDING,
-            backend_token=future,
             _candidate_ids=request.candidate_ids,
+            started_at=None,
         )
-        future.add_done_callback(
-            lambda _: setattr(handle, "_completed_at", time.monotonic())
-        )
+        job = _AsyncJob(request=request, problem=problem, handle=handle)
+        handle.backend_token = job
+        with self._condition:
+            if self._closed:
+                raise EvaluationProtocolError("AsyncEvaluator is closed")
+            self._queue.append(job)
+            self._dispatch_locked()
         return handle
+
+    def _dispatch_locked(self) -> None:
+        while (
+            not self._closed and len(self._active) < self._max_workers and self._queue
+        ):
+            job = self._queue.popleft()
+            if job.cancelled:
+                continue
+            job.handle.started_at = time.monotonic()
+            self._active[id(job.handle)] = job
+            thread = threading.Thread(
+                target=self._run_job,
+                args=(job,),
+                daemon=True,
+                name=f"saealib-evaluator-{int(job.request.request_id)}",
+            )
+            job.thread = thread
+            thread.start()
+
+    def _run_job(self, job: _AsyncJob) -> None:
+        try:
+            if self._evaluator is not None:
+                result = self._evaluator.evaluate_request(job.request, job.problem)
+            else:
+                result = self.evaluate_request(job.request, job.problem)
+        except BaseException as exc:
+            with self._condition:
+                job.exception = exc
+                job.handle._completed_at = time.monotonic()
+                job.done = True
+                self._active.pop(id(job.handle), None)
+                self._dispatch_locked()
+                self._condition.notify_all()
+            return
+        with self._condition:
+            job.result = result
+            job.handle._completed_at = time.monotonic()
+            job.done = True
+            self._active.pop(id(job.handle), None)
+            self._dispatch_locked()
+            self._condition.notify_all()
+
+    def _stalled_locked(self) -> bool:
+        return (
+            len(self._active) >= self._max_workers
+            and bool(self._queue)
+            and all(job.handle._detached for job in self._active.values())
+        )
+
+    def _queued_locked(self, job: _AsyncJob) -> bool:
+        return any(item is job for item in self._queue)
 
     def collect(
         self, handle: EvaluationHandle, *, wait: bool = True
     ) -> list[EvaluationUpdate]:
         """Collect one completed update, optionally without waiting."""
-        future = handle.backend_token
-        if not isinstance(future, Future):
-            raise EvaluationProtocolError("async handle has no Future backend token")
-        if not wait and not future.done():
-            return []
-        if handle._sync_result is None and handle._sync_error is None:
-            try:
-                result = future.result()
+        job = handle.backend_token
+        if not isinstance(job, _AsyncJob):
+            raise EvaluationProtocolError("async handle has no job backend token")
+        with self._condition:
+            while not job.done:
+                if self._queued_locked(job) and self._stalled_locked():
+                    raise RuntimeError(
+                        "every evaluator worker slot is held by a timed-out "
+                        "evaluation and work is waiting"
+                    )
+                if not wait:
+                    return []
+                self._condition.wait()
+            if job.cancelled:
+                return []
+            if handle._detached:
+                return []
+            if handle._sync_result is None and handle._sync_error is None:
+                error: BaseException | None = job.exception
+                if error is None:
+                    result = job.result
+                    if result is None:
+                        return []
+                    try:
+                        if result.candidate_ids is None:
+                            result.candidate_ids = handle._candidate_ids
+                            result.__post_init__()
+                        elif handle._candidate_ids is not None and not np.array_equal(
+                            result.candidate_ids, handle._candidate_ids
+                        ):
+                            raise EvaluationProtocolError(
+                                "async result candidate_ids mismatch"
+                            )
+                        handle._sync_result = result
+                        handle.status = EvaluationStatus.COMPLETED
+                    except Exception as exc:
+                        error = exc
+                if error is not None:
+                    handle._sync_error = EvaluationErrorInfo(
+                        type(error).__name__, str(error), _live_exception=error
+                    )
+                    handle.status = EvaluationStatus.FAILED
                 if handle._completed_at is None:
                     handle._completed_at = time.monotonic()
-                if result.candidate_ids is None:
-                    result.candidate_ids = handle._candidate_ids
-                    result.__post_init__()
-                elif handle._candidate_ids is not None and not np.array_equal(
-                    result.candidate_ids, handle._candidate_ids
-                ):
-                    raise EvaluationProtocolError("async result candidate_ids mismatch")
-                handle._sync_result = result
-                handle.status = EvaluationStatus.COMPLETED
-            except Exception as exc:
-                if handle._completed_at is None:
-                    handle._completed_at = time.monotonic()
-                handle._sync_error = EvaluationErrorInfo(type(exc).__name__, str(exc))
-                handle.status = EvaluationStatus.FAILED
         if handle._acknowledged_sequence >= 0:
             return []
         ids = (
@@ -678,21 +920,34 @@ class AsyncEvaluator(Evaluator):
 
     def cancel(self, handle: EvaluationHandle) -> bool:
         """Cancel work that has not started."""
-        future = handle.backend_token
-        if not isinstance(future, Future):
+        job = handle.backend_token
+        if not isinstance(job, _AsyncJob):
             return False
-        cancelled = future.cancel()
-        if cancelled:
-            handle.status = EvaluationStatus.CANCELLED
-        return cancelled
+        with self._condition:
+            if job.done:
+                return False
+            if job in self._queue:
+                self._queue.remove(job)
+                job.cancelled = True
+                job.done = True
+                handle.status = EvaluationStatus.CANCELLED
+                self._condition.notify_all()
+                return True
+            return False
 
     def detach(self, handle: EvaluationHandle) -> bool:
-        """Detach a running future and discard its eventual result."""
-        future = handle.backend_token
-        if not isinstance(future, Future):
+        """Detach a running computation, which keeps its worker slot until done."""
+        job = handle.backend_token
+        if not isinstance(job, _AsyncJob):
             return False
-        handle._detached = True
-        handle.status = EvaluationStatus.CANCELLED
+        with self._condition:
+            if job in self._queue:
+                self._queue.remove(job)
+                job.cancelled = True
+                job.done = True
+            handle._detached = True
+            handle.status = EvaluationStatus.CANCELLED
+            self._condition.notify_all()
         return True
 
     def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
@@ -700,15 +955,34 @@ class AsyncEvaluator(Evaluator):
         super().acknowledge(handle, sequence)
 
     def close(self) -> None:
-        """Release worker resources."""
-        self._executor.shutdown(wait=True)
+        """Release worker resources without waiting for detached work."""
+        with self._condition:
+            self._closed = True
+            while self._queue:
+                job = self._queue.popleft()
+                job.cancelled = True
+                job.done = True
+                job.handle.status = EvaluationStatus.CANCELLED
+            threads = [
+                job.thread
+                for job in self._active.values()
+                if job.thread is not None and not job.handle._detached
+            ]
+            self._condition.notify_all()
+        for thread in threads:
+            thread.join()
 
 
 ThreadPoolEvaluator = AsyncEvaluator
 
 
-class SerialEvaluator(Evaluator):
+class SerialEvaluator(_BundledEvaluator):
     """Default evaluator: evaluates each candidate sequentially."""
+
+    def __init__(self, *, retry_limit: int = 0, on_failure: str = "raise") -> None:
+        self.evaluation_limits = EvaluationLimits(
+            retry_limit=retry_limit, on_failure=on_failure
+        )
 
     def evaluate_batch(
         self, x: GenomeBatch | np.ndarray, problem: Problem
@@ -777,7 +1051,7 @@ class SerialEvaluator(Evaluator):
         return EvaluationResult(f=f, g=g, cv=cv)
 
 
-class JoblibEvaluator(Evaluator):
+class JoblibEvaluator(_BundledEvaluator):
     """
     Parallel evaluator backed by `joblib <https://joblib.readthedocs.io>`_.
 
@@ -834,6 +1108,9 @@ class JoblibEvaluator(Evaluator):
         self,
         n_jobs: int = -1,
         backend: str = "loky",
+        *,
+        retry_limit: int = 0,
+        on_failure: str = "raise",
         **joblib_kwargs: object,
     ) -> None:
         try:
@@ -845,6 +1122,9 @@ class JoblibEvaluator(Evaluator):
             ) from exc
         self._n_jobs = n_jobs
         self._backend = backend
+        self.evaluation_limits = EvaluationLimits(
+            retry_limit=retry_limit, on_failure=on_failure
+        )
         self._joblib_kwargs = joblib_kwargs
 
     @property
@@ -898,3 +1178,22 @@ class JoblibEvaluator(Evaluator):
         cv = np.array([r[2] for r in results], dtype=float)
 
         return EvaluationResult(f=f, g=g, cv=cv)
+
+
+def _read_evaluation_limits(evaluator: Any) -> EvaluationLimits:
+    """Read and validate the single limits value an evaluator exposes."""
+    limits = evaluator.evaluation_limits
+    if not isinstance(limits, EvaluationLimits):
+        raise ValidationError(
+            "evaluator.evaluation_limits must be an EvaluationLimits, not "
+            f"{type(limits).__name__}"
+        )
+    if (
+        limits.timeout is not None
+        and type(evaluator).cancel is Evaluator.cancel
+        and type(evaluator).detach is Evaluator.detach
+    ):
+        raise ValidationError(
+            "timeout requires an evaluator with cancellation or detach support"
+        )
+    return limits

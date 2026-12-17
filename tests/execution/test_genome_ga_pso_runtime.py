@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 
 from saealib import (
@@ -248,7 +249,7 @@ def _runtime(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _Runtime(root, problem, evaluator, seed=5, **options)
+    return _runtime_configured(root, problem, evaluator, seed=5, **options)
 
 
 def _settle(runtime: _Runtime) -> StepStatus:
@@ -1153,6 +1154,7 @@ def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> N
         evaluator,
         _strategy(_swarm(problem), evaluation_planner=_SplitPlanner()),
         hard_max_fe=13,
+        on_failure="skip",
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1231,6 +1233,7 @@ def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> No
             feedback_builder=_ContractFeedback(build),
         ),
         hard_max_fe=13,
+        on_failure="skip",
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED

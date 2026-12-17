@@ -33,7 +33,6 @@ import numpy as np
 from saealib.component.position import Position
 from saealib.exceptions import (
     BudgetExhaustedError,
-    EvaluationFatalError,
     ValidationError,
 )
 from saealib.execution.evaluator import (
@@ -671,15 +670,27 @@ def _issue_and_wait(
             problem=optimization.problem,
             hold=hold,
             adopt=adopt,
-            terminal_on_failure=True,
         )
     except BaseException as error:
         ticket = getattr(error, "ticket", None)
-        if ticket is not None:
-            tickets.append(ticket)
-        raise
+        swallow = (
+            ticket is not None
+            and ledger.on_failure == "skip"
+            and isinstance(error, Exception)
+            and not ledger.fatal
+        )
+        if not swallow:
+            if ticket is not None:
+                tickets.append(ticket)
+            raise
     tickets.append(ticket)
     seen: set[int] = set()
+    for arrival in ticket.arrivals:
+        seen.add(id(arrival))
+        optimization._consumed_serial = max(
+            optimization._consumed_serial, arrival.serial
+        )
+        apply(arrival)
 
     def unseen() -> list[Any]:
         return [
@@ -698,12 +709,18 @@ def _issue_and_wait(
             polled = ledger.poll(wait=False)
             runtime._check_close()
             arrivals = unseen()
+        failure: BaseException | None = None
         for arrival in arrivals:
             seen.add(id(arrival))
             optimization._consumed_serial = max(
                 optimization._consumed_serial, arrival.serial
             )
             apply(arrival)
+            error = optimization._handle_arrival_failure(arrival, active=True)
+            if error is not None and failure is None:
+                failure = error
+        if failure is not None:
+            raise failure
         if not arrivals:
             if ticket.complete:
                 break
@@ -751,8 +768,8 @@ def _evaluate_request(
     ------
     ValidationError
         If the request names a candidate the population does not hold.
-    EvaluationFatalError
-        If a final arrival reports a failed or cancelled evaluation.
+    BaseException
+        The evaluation failure of an arrival when the ledger raises it.
     BaseException
         Whatever the ledger, the evaluator, or the run's close condition raises.
     """
@@ -775,10 +792,6 @@ def _evaluate_request(
 
     def apply(arrival: Any) -> None:
         _apply_arrival(values, arrival)
-        if _failed(arrival):
-            raise EvaluationFatalError(
-                "a transition evaluation request did not complete", ledger
-            )
 
     metadata = {
         **request.metadata,

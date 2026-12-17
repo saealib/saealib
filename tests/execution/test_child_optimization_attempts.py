@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import Problem, RandomInitializer, max_fe, max_gen
@@ -95,7 +96,7 @@ def test_closed_runtime_and_optimizers_are_released_after_collection() -> None:
             Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
         )
         root = _Parent(first, second)
-        runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=1)
+        runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=1)
         runtime.step()
         runtime.close()
         return weakref.ref(runtime), weakref.ref(root), weakref.ref(first)
@@ -114,7 +115,7 @@ def test_child_bookkeeping_is_restored_after_a_failed_root_step() -> None:
         Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
     )
     root = _Parent(first, second, state)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=2)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=2)
     try:
         runtime.step()
         runtime.step()
@@ -166,7 +167,7 @@ def test_budgeted_children_keep_the_rows_of_a_failed_attempt() -> None:
         nodes[1], RandomInitializer(3, 3), max_gen(5), problem=second_problem
     )
     root = _Parent(first, second, state)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root,
         _problem(1),
         evaluator,
@@ -260,7 +261,7 @@ def _role_run(role: str | None) -> tuple[tuple[Any, ...], int]:
         ("silent", 0),
         ("complete", 0),
     ]
-    runtime = _Runtime(root, _problem(3), evaluator, seed=5)
+    runtime = _runtime_configured(root, _problem(3), evaluator, seed=5)
     try:
         failures = _run_until_finished(runtime)
         result = (
@@ -304,7 +305,7 @@ def test_failure_after_a_child_terminates_at_the_opening_retries() -> None:
             Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
         )
         root = _Parent(first, second, state)
-        runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=7)
+        runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=7)
         try:
             runtime.step()
             runtime.step()
@@ -362,7 +363,7 @@ def test_child_advancing_twice_with_a_failing_second_step_retries() -> None:
             Strategy(n=2), RandomInitializer(2, 2), max_gen(5), problem=_problem(2)
         )
         root = TwiceParent(first, second)
-        runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=8)
+        runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=8)
         try:
             failures = _run_until_finished(runtime)
             return (
@@ -395,13 +396,15 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
         child,
         Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=None),
     )
-    first = _Runtime(root, _problem(1, n_obj=1), ScriptedEvaluator(), seed=1)
+    first = _runtime_configured(root, _problem(1, n_obj=1), ScriptedEvaluator(), seed=1)
     try:
         first_comparator = child.comparator
         assert type(first_comparator.comparator).__name__ == "SingleObjectiveComparator"
     finally:
         first.close()
-    second = _Runtime(root, _problem(1, n_obj=2), ScriptedEvaluator(), seed=1)
+    second = _runtime_configured(
+        root, _problem(1, n_obj=2), ScriptedEvaluator(), seed=1
+    )
     try:
         assert child.comparator is not first_comparator
         assert type(child.comparator.comparator).__name__ == "NSGA2Comparator"
@@ -415,7 +418,7 @@ def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(1)
     )
     root = _Parent(_Slot(), second)  # type: ignore[arg-type]
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=9)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=9)
     try:
         runtime.step()
         entering = Optimizer(
@@ -441,7 +444,7 @@ def test_a_rejected_entering_optimizer_keeps_its_comparator_state() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(1)
     )
     root = _Parent(_Slot(), second)  # type: ignore[arg-type]
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, _problem(1), ScriptedEvaluator(), seed=10, on_rejection="stop"
     )
     try:
@@ -483,7 +486,7 @@ def test_a_child_stopped_by_hard_max_fe_at_the_opening_retries() -> None:
             problem=_problem(2).derive(hard_max_fe=2),
         )
         root = _Parent(first, second, state)
-        runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=11)
+        runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=11)
         try:
             runtime.step()
             runtime.step()
@@ -536,7 +539,7 @@ def test_a_failed_attempt_after_a_physical_retry_sees_the_first_attempt_counts()
     root = _Parent(first, second, state)
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
-    runtime = _Runtime(root, _problem(1), evaluator, seed=12, retry_limit=1)
+    runtime = _runtime_configured(root, _problem(1), evaluator, seed=12, retry_limit=1)
     seen: list[tuple[Any, tuple[int, int, int | None]]] = []
     try:
         runtime.callbacks.register(
@@ -570,7 +573,7 @@ def test_replacing_an_observed_optimizer_with_another_problem_does_not_collide()
         Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
     )
     root = _Parent(old, second)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, _problem(1), ScriptedEvaluator(), seed=13, on_rejection="stop"
     )
     try:
@@ -594,7 +597,7 @@ def test_replacing_an_observed_optimizer_with_another_problem_does_not_collide()
 
 
 def test_a_root_end_handler_failure_keeps_the_first_finish_reason() -> None:
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         _Parent(
             Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(2)),
             Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(2)),
@@ -652,7 +655,7 @@ def test_refusal_of_a_failed_child_names_both_self_and_sibling() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
     )
     root = Parent(first, second, state)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=15)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=15)
     try:
         runtime.step()
         runtime.step()

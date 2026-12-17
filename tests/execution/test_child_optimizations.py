@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 
 import saealib.execution.driver as driver_module
@@ -13,7 +14,6 @@ from saealib import Problem, RandomInitializer, max_gen
 from saealib.callback import PostEvaluationEvent, PostEvaluationRequestEvent
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
     Optimizer,
@@ -92,7 +92,7 @@ def test_unbound_and_refused_step_once_and_observation() -> None:
     parent = _Parent(
         child, Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
     )
-    runtime = _Runtime(parent, _problem(1), ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(parent, _problem(1), ScriptedEvaluator(), seed=1)
     try:
         assert parent.observation is runtime.optimization.observation
         with pytest.raises(ConfigurationError, match="root optimization"):
@@ -127,7 +127,7 @@ def test_child_finished_step_once_does_nothing_inside_parent() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
     )
     root = Parent(first, second, state)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=2)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=2)
     try:
         runtime.run()
         assert first.observation.finish_reason == "termination"
@@ -180,7 +180,7 @@ def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() ->
     )
     state: dict[str, Any] = {}
     root = Catching(first, second, state)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=3)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=3)
     try:
         runtime.step()  # root step 0, empty
         runtime.step()  # root step 1 advances both children
@@ -207,7 +207,7 @@ def test_events_of_children_are_published_after_root_publication() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
     )
     root = _Parent(first, second)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=4)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=4)
     events: list[Any] = []
     try:
         runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
@@ -350,7 +350,7 @@ def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
             return super().collect(handle, wait=wait)
 
     evaluator = FailingEvaluator()
-    runtime = _Runtime(parent, _problem(1), evaluator, seed=9)
+    runtime = _runtime_configured(parent, _problem(1), evaluator, seed=9)
     try:
         failed = False
         while True:
@@ -433,7 +433,7 @@ def test_nested_child_and_derived_problem_counts() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=other_problem
     )
     parent = _Parent(middle, other)
-    runtime = _Runtime(parent, base, ScriptedEvaluator(), seed=11)
+    runtime = _runtime_configured(parent, base, ScriptedEvaluator(), seed=11)
     try:
         runtime.run()
         assert grandchild.observation.finish_reason == "termination"
@@ -459,7 +459,7 @@ def test_implicit_child_with_max_fe_is_checked_on_its_first_step() -> None:
     root = _Parent(
         child, Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
     )
-    runtime = _Runtime(root, parent_problem, ScriptedEvaluator(), seed=12)
+    runtime = _runtime_configured(root, parent_problem, ScriptedEvaluator(), seed=12)
     try:
         assert child.observation.step == 0
         runtime.step()
@@ -491,7 +491,7 @@ def test_entering_component_in_used_child_gets_child_problem_and_population_size
         Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
     )
     root = _Parent(first, second)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=13)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=13)
     probe = Probe()
     try:
         runtime.step()  # step 0 empty
@@ -523,7 +523,7 @@ def test_entering_optimizer_is_checked_and_unadvanced_one_may_leave() -> None:
     )
     root.strategy = RefillingNoOp()
     root.strategy.extra = Slot()
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, _problem(1), ScriptedEvaluator(), seed=14, on_rejection="stop"
     )
     try:
@@ -557,7 +557,9 @@ def test_child_under_refilling_root_and_refilling_child_waits_itself() -> None:
     )
     root = _Parent(first, second)
     root.strategy = Refilling()
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=15, max_pending=2)
+    runtime = _runtime_configured(
+        root, _problem(1), ScriptedEvaluator(), seed=15, max_pending=2
+    )
     try:
         runtime.run()
         assert first.observation.finish_reason == "termination"
@@ -583,7 +585,7 @@ def test_replacing_an_advanced_optimizer_is_refused() -> None:
         Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
     )
     root = _Parent(middle, other)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, _problem(1), ScriptedEvaluator(), seed=16, on_rejection="stop"
     )
     try:

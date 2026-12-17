@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_direct_runtime import (
     FixedRows,
     WatchingParentSelection,
@@ -38,7 +39,6 @@ from saealib.algorithms.genome_ga import _GenomeGAComponent
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import GenomeInitializer, RandomInitializer
@@ -288,7 +288,7 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
     algorithm = _PlainDE(bounds=bounds)
     strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
     root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(2))
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=4, trace=True)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert _role_calls(runtime, "algorithm") == []
@@ -600,7 +600,9 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
     strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
     root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(5))
-    with closing(_Runtime(root, problem, SerialEvaluator(), seed=4)) as runtime:
+    with closing(
+        _runtime_configured(root, problem, SerialEvaluator(), seed=4)
+    ) as runtime:
         status = runtime.step()
         assert status is StepStatus.ADVANCED
         initial = np.asarray(
@@ -630,7 +632,7 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
     unchanged = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.25)
     changed_evaluator = ScriptedEvaluator()
     unchanged_evaluator = ScriptedEvaluator()
-    changed = _Runtime(
+    changed = _runtime_configured(
         Optimizer(
             DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm),
             FixedRows(rows),
@@ -640,7 +642,7 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
         changed_evaluator,
         seed=9,
     )
-    unchanged_run = _Runtime(
+    unchanged_run = _runtime_configured(
         Optimizer(
             DirectStrategy(n_offspring=None)._for_driver(algorithm=unchanged),
             FixedRows(rows),
@@ -683,7 +685,9 @@ def test_a_population_size_change_is_refused_and_keeps_the_published_config() ->
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
     strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
     root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(3))
-    with closing(_Runtime(root, problem, SerialEvaluator(), seed=4)) as runtime:
+    with closing(
+        _runtime_configured(root, problem, SerialEvaluator(), seed=4)
+    ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         position = runtime.tree.position_of(algorithm)
         version = runtime.configuration_version

@@ -12,6 +12,7 @@ __all__ = [
     "BudgetExhaustedError",
     "CheckpointError",
     "ConfigurationError",
+    "EvaluationError",
     "EvaluationFatalError",
     "EvaluationProtocolError",
     "EvaluationSubmissionError",
@@ -147,6 +148,23 @@ class ReplacementRejectedError(ConfigurationError):
 
 class CheckpointError(ValidationError):
     """Raised when a checkpoint is invalid or cannot be migrated."""
+
+
+class EvaluationError(SaealibError):
+    """Raised when a failed evaluation has no original exception object.
+
+    Attributes
+    ----------
+    error_type : str
+        Recorded type name of the failure.
+    message : str
+        Recorded error text.
+    """
+
+    def __init__(self, error_type: str, message: str) -> None:
+        self.error_type = error_type
+        self.message = message
+        super().__init__(f"{error_type}: {message}")
 
 
 class EvaluationProtocolError(SaealibError, ValueError):

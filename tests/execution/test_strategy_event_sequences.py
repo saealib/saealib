@@ -7,6 +7,7 @@ from contextlib import closing
 from typing import Any
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 from test_individual_based_runtime import _drive, _ga, _problem
 from test_steady_state_runtime import _MeanCrossover, _ShiftMutation
@@ -44,7 +45,6 @@ from saealib.callback import (
     SurrogateEndEvent,
     SurrogateStartEvent,
 )
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.initializer import RandomInitializer as DrivenRandom
 from saealib.surrogate import LocalSurrogateManager, RBFSurrogate
@@ -144,7 +144,7 @@ def _driven_events(
     problem = _problem()
     component = build(strategy_factory(), problem, _ga(problem, deterministic=True))
     root = DrivenOptimizer(component, DrivenRandom(8, 5), max_gen(2))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=11)
+    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=11)
     events = _record(runtime.callbacks)
     with closing(runtime):
         _drive(runtime)

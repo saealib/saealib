@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import numpy as np
+from _evaluator_limits import _runtime_configured
 from test_individual_based_runtime import _drive, _ib, _problem
 from test_surrogate_manager_runtime import RecordingComparison
 
 from saealib.acquisition import WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import RandomInitializer
@@ -41,7 +41,7 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
     root = Optimizer(
         strategy, RandomInitializer(8, 5), max_gen(2), comparator=comparator
     )
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=11)
     try:
         statuses = _drive(runtime)
         assert statuses[-1] is StepStatus.FINISHED

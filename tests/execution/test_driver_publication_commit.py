@@ -1345,7 +1345,7 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     with pytest.raises(RuntimeError):
         ledger.poll()
     ledger.poll()
-    ticket.requests[0].handle._submitted_at -= 2.0
+    ticket.requests[0].handle.started_at -= 2.0
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     evaluator = _SilentEvaluator()

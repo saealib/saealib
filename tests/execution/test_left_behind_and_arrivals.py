@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy, _make, _problem
 from test_ledger import _Candidates, _ids, _owner, _restore
 
@@ -14,7 +15,7 @@ from saealib.callback import InitialEvaluationStartEvent
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.execution.commit import _AppendUnevaluatedRows
-from saealib.execution.driver import _Runtime, _StepMemory
+from saealib.execution.driver import _StepMemory
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.execution.ledger import EvaluationPlan, _EvaluationLedger
@@ -179,7 +180,7 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
                 raise RuntimeError("the application failed")
 
     root = FailingApply(Strategy(n=2), RecordingInitializer(2, 2), max_gen(2))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=1)
+    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=1)
     try:
         runtime.callbacks.register(
             InitialEvaluationStartEvent,
@@ -256,7 +257,7 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
     evaluator = ScriptedEvaluator()
     problem = _problem().derive(hard_max_fe=4)
     root = FailingApply(Strategy(n=2), RecordingInitializer(2, 2), max_gen(2))
-    runtime = _Runtime(root, problem, evaluator, seed=7)
+    runtime = _runtime_configured(root, problem, evaluator, seed=7)
     try:
         for _ in range(2):
             with pytest.raises(RuntimeError, match="application failed"):

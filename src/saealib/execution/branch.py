@@ -13,7 +13,6 @@ from saealib.component.tree import build_tree
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
-    EvaluationProtocolError,
     ValidationError,
 )
 from saealib.execution import driver as _driver
@@ -21,10 +20,8 @@ from saealib.execution._optimization_parts import _carries_role
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import (
-    EvaluationHandle,
-    EvaluationRequest,
-    EvaluationStatus,
     Evaluator,
+    _read_evaluation_limits,
 )
 from saealib.execution.ledger import _EvaluationLedger
 from saealib.execution.preparation import _problem_checks
@@ -34,32 +31,6 @@ from saealib.problem import Problem
 from saealib.problem.view import _unwrap_problem
 
 _INVALID_BRANCH_ID: Final = "invalid_branch_id"
-
-
-class _ImmediateEvaluator:
-    """Adapter that computes a request immediately and lets errors propagate."""
-
-    def __init__(self, evaluator: Evaluator) -> None:
-        self._evaluator = evaluator
-
-    def supports_batch_rollback(self) -> bool:
-        return False
-
-    def submit(self, request: EvaluationRequest, problem: Any) -> EvaluationHandle:
-        result = self._evaluator.evaluate_request(request, problem)
-        if result.candidate_ids is None:
-            result.candidate_ids = request.candidate_ids
-            result.__post_init__()
-        elif not np.array_equal(result.candidate_ids, request.candidate_ids):
-            raise EvaluationProtocolError("result candidate_ids do not match request")
-        return EvaluationHandle(
-            request.request_id,
-            EvaluationStatus.COMPLETED,
-            _sync_result=result,
-        )
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._evaluator, name)
 
 
 def _refuse(position: Position, message: str, code: str) -> None:
@@ -295,15 +266,21 @@ def _create_branch(
     store = _driver._BindingStore(hooks=hooks)
     ledger = run.ledger
     if evaluator is not None:
+        limits = _read_evaluation_limits(evaluator)
         ledger = _EvaluationLedger(
-            cast(Evaluator, _ImmediateEvaluator(evaluator)),
+            cast(Evaluator, evaluator),
             resolved,
             namespace=(
                 f"{run.ledger.namespace}-branch-{owner.position}-"
                 f"{owner.step_index}-{template_position}-{key!r}"
             ),
+            max_pending=limits.max_pending,
+            max_reserved_fe=limits.max_reserved_fe,
+            max_reserved_cost=limits.max_reserved_cost,
+            timeout=limits.timeout,
+            retry_limit=limits.retry_limit,
+            on_failure=limits.on_failure,
             counts=run._problem_counts,
-            raise_submit_errors=True,
         )
     scope = f"{owner.position}/{template_position}/{key!r}"
     if tables.problem_scope is not None:

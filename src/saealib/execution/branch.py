@@ -328,7 +328,7 @@ def _create_branch(
             {attribute.name: attribute for attribute in attributes},
             template_position,
         )
-    completion, refill, failure = _driver._mode_facts(
+    completion, _refill, failure = _driver._mode_facts(
         copied, None, run.failed_trial_results
     )
     if failure is not None:
@@ -339,7 +339,7 @@ def _create_branch(
             template_position,
             resolved,
             completion=completion,
-            refill=refill,
+            refill=False,
             history_channels=None,
         )
         if rows is not None:

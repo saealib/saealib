@@ -1457,3 +1457,40 @@ def test_given_and_run_problem_conflicts_do_not_depend_on_branch_order() -> None
         assert execute(order, source_given, source_run) == [
             (order[1], "branch_problem")
         ]
+
+
+@pytest.mark.parametrize("failed_trial_results", ["reproducible", "budget"])
+def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
+    failed_trial_results: str,
+) -> None:
+    class Refilling(Strategy):
+        supports_async_refill = True
+
+    problem, _ = _counting_problem()
+    inner = Optimizer(Refilling(n=1), RandomInitializer(1, 1), max_gen(2))
+    results: list[Any] = []
+
+    def action(caller: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            results.append(caller.solve(caller.inner, key="inner"))
+
+    caller = Caller(action)
+    caller.inner = inner
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    runtime = _Runtime(
+        root,
+        problem,
+        SerialEvaluator(),
+        seed=13,
+        max_pending=2,
+        failed_trial_results=failed_trial_results,
+    )
+    try:
+        statuses = _drive(runtime)
+        assert statuses[-1] is StepStatus.FINISHED
+        assert len(results) == 1
+        assert results[0].finish_reason == "termination"
+        assert results[0].fe > 0
+        assert runtime.optimization.refill is False
+    finally:
+        runtime.close()

@@ -1135,22 +1135,22 @@ def test_a_fatal_ledger_found_by_the_request_leaves_the_trial_to_the_driver() ->
 # ------------------------------------------------------------ final observation
 
 
-def test_a_run_that_finishes_without_a_trial_applies_no_rows() -> None:
+def test_a_run_that_finishes_without_a_trial_takes_rows_only_for_hard_max_fe() -> None:
     spent = _make(hard_max_fe=0)
     try:
         earlier = spent.optimization.observation
-        runtime_rows = _values(spent.optimization.published.archive, "id")
         spent.request(_command(target="population"))
         finished = spent.run()
-        assert len(runtime_rows) == 0
-        assert _values(finished.archive, "id") == runtime_rows
-        assert _values(finished.population, "id") == []
-        assert finished.archive is earlier.archive
-        assert finished.population is earlier.population
-        assert len(spent._rows) == 1
-        assert spent.allocator.next_value == 0
+        assert _values(finished.archive, "id") == [0]
+        assert _values(finished.population, "id") == [0]
+        assert _values(finished.population, "f") == [[-999.0]]
+        assert finished.archive is not earlier.archive
+        assert finished.population is not earlier.population
+        assert finished.finish_reason == "hard_max_fe"
+        assert spent.optimization.finish_reason == "hard_max_fe"
+        assert spent._rows == []
+        assert spent.allocator.next_value == 1
         assert spent.step() is StepStatus.FINISHED
-        assert len(spent._rows) == 1
     finally:
         spent.close()
     stopped = _Runtime(

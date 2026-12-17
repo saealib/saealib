@@ -1852,6 +1852,12 @@ class _Optimization:
         limit = self._limit()
         if limit == 0:
             self._stop_cause = "hard_max_fe"
+            if _queued_row_count(self):
+                self._generation_start(step)
+                trial = self._begin(step, memory, limit)
+                trial.row_requests = row_requests
+                self._publish(trial, finish_reason="hard_max_fe")
+                return self._finish("hard_max_fe")
             return self._finish("hard_max_fe", row_requests=row_requests)
         self._generation_start(step)
         trial = self._begin(step, memory, limit)
@@ -2324,28 +2330,35 @@ class _Optimization:
         """Evaluate one queued row request and return its evaluated entry."""
         ledger = self.tables.ledger
         row_count = len(entry.genomes)
+        saved_allocator = self._run.allocator.next_value
+        ids = self._run.allocator.allocate(row_count)
+        rows_owner = self.published.population.empty_like(capacity=row_count)
+        rows_owner._extend_internal(
+            {"id": ids, "genomes": entry.genomes}, preserve_ids=True
+        )
+        plan = _split_request(
+            self,
+            ids,
+            {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
+        )
+        adopt = self._adoptable(plan, rows_owner, self.tables.ledger_step)
+        adopted_rows = sum(len(record.candidate_ids) for record in adopt)
+        new_rows = row_count - adopted_rows
+        hold = None
+        if new_rows:
+            try:
+                hold = ledger.hold_budget(new_rows, problem=self.problem)
+            except BudgetExhaustedError:
+                self._run.allocator._reset(saved_allocator)
+                warnings.warn(
+                    f"a row request of {row_count} rows needs more than the remaining "
+                    f"evaluation budget of {ledger.remaining_fe(self.problem)} rows; "
+                    "it is dropped",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+                return None
         try:
-            hold = ledger.hold_budget(row_count, problem=self.problem)
-        except BudgetExhaustedError:
-            warnings.warn(
-                f"a row request of {row_count} rows needs more than the remaining "
-                f"evaluation budget of {self._limit()} rows; it is dropped",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            return None
-        try:
-            ids = self._run.allocator.allocate(row_count)
-            rows_owner = self.published.population.empty_like(capacity=row_count)
-            rows_owner._extend_internal(
-                {"id": ids, "genomes": entry.genomes}, preserve_ids=True
-            )
-            plan = _split_request(
-                self,
-                ids,
-                {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
-            )
-            adopt = self._adoptable(plan, rows_owner, self.tables.ledger_step)
             if on_issue is not None:
                 on_issue()
             _issue_and_wait(
@@ -2360,7 +2373,7 @@ class _Optimization:
             )
             outcome = _outcome(rows_owner, ids)
         finally:
-            if not ledger.fatal:
+            if hold is not None and not ledger.fatal:
                 ledger.release(hold)
         kept = outcome.candidate_ids
         dropped = row_count - len(kept)
@@ -2451,7 +2464,11 @@ class _Optimization:
     @property
     def _refilling_run(self) -> bool:
         """Return whether the run refills with its pending limit."""
-        return bool(self.refill) and self.tables.ledger.max_pending is not None
+        return (
+            self._owns_run
+            and bool(self.refill)
+            and self.tables.ledger.max_pending is not None
+        )
 
     def _refilling(self, step: int) -> bool:
         """Return whether a trial of *step* refills instead of waiting."""
@@ -3120,13 +3137,15 @@ class _Optimization:
         self,
         indices: np.ndarray,
         values: dict[str, np.ndarray],
+        *,
+        genome: Any = None,
     ) -> None:
         """Overwrite rows of this optimization's published population."""
         self._check_takes_rows()
         old_published = self._published
         old_observation = self._observation
         population = _copy_collection(old_published.population)
-        population.update_rows(indices, values)
+        population.update_rows(indices, values, genome=genome)
         self._published = _PublishedCollections(
             population=population,
             archive=old_published.archive,

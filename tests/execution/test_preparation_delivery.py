@@ -22,9 +22,8 @@ from saealib.policies.evaluation import (
     _EvaluationPlannerComponent,
 )
 from saealib.strategies.direct import _direct_component
-from saealib.surrogate import RBFSurrogate
+from saealib.surrogate import PostFitSurrogate, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.wrappers import _PostFitSurrogate
 
 _CODES = frozenset(
     {
@@ -276,7 +275,7 @@ def test_wrapped_complete_batch_declaration_reports_once_at_wrapper() -> None:
     problem = _problem()
     strategy = _direct_component(n_offspring=3, algorithm=_ga(problem))
     strategy.completion = "partial_allowed"
-    strategy.extra = _PostFitSurrogate(_CompleteBatchSurrogate(GaussianKernel()))
+    strategy.extra = PostFitSurrogate(_CompleteBatchSurrogate(GaussianKernel()))
     root = _root(strategy)
 
     diagnostic = _single(root, problem, "incompatible_feedback_lifecycle")

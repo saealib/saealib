@@ -21,18 +21,18 @@ from saealib.component.bindings import _binding_of
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.core.contracts import (
+from saealib.diagnostics import ContractPath, Severity
+from saealib.execution.driving import OptimizationStrategy, Optimizer
+from saealib.execution.preparation import validate_preparation
+from saealib.operators import PostMutation
+from saealib.problem import Problem
+from saealib.space import ObjectSpace
+from saealib.space.representation import (
     Fixed,
     ParameterSpec,
     RepresentationSpec,
     Var,
 )
-from saealib.diagnostics import ContractPath, Severity
-from saealib.execution.driving import OptimizationStrategy, Optimizer
-from saealib.execution.preparation import validate_preparation
-from saealib.problem import Problem
-from saealib.space import ObjectSpace
-from saealib.wrappers import _PostMutation
 
 
 class _Strategy(OptimizationStrategy):
@@ -305,7 +305,7 @@ def test_representation_requirement_is_read_once_on_error() -> None:
 
 def test_wrapped_representation_mismatch_reports_once_at_wrapper() -> None:
     problem = _problem()
-    root = _extra_root(_PostMutation(SwapMutation()))
+    root = _extra_root(PostMutation(SwapMutation()))
 
     diagnostics = _representation_diagnostics(root, problem)
 

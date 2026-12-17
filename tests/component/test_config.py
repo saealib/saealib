@@ -27,6 +27,11 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 
 
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
+
 class Leaf(Component):
     def __init__(self, label: str = "leaf") -> None:
         self.label = label
@@ -463,7 +468,9 @@ def test_a_run_never_records_the_construction_record_as_a_write() -> None:
     component = Leaf("child")
     writes: list[Any] = []
     store = _BindingStore()
-    store.bind(component, rng=None, problem=None, on_external_write=writes.append)
+    store.bind(
+        component, rng=None, problem=_ProblemDouble(), on_external_write=writes.append
+    )
 
     component.label = "changed"
 

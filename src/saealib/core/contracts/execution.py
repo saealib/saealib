@@ -1,27 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TypeAlias
 
-from saealib.core.contracts.vocabulary import (
-    Vocabulary,
-    VocabularyDescriptor,
-    validate_name,
+from saealib._preparation_vocabulary import (
+    RUNTIME_CAPABILITIES,
+    RuntimeCapability,
 )
+from saealib.core.contracts.vocabulary import validate_name
 from saealib.exceptions import ValidationError
 
 __all__ = ["RUNTIME_CAPABILITIES", "ExecutionContract", "RuntimeCapability"]
-
-
-RuntimeCapability: TypeAlias = str
-RUNTIME_CAPABILITIES: Vocabulary[VocabularyDescriptor] = Vocabulary()
-RUNTIME_CAPABILITIES.register(
-    "partial_feedback",
-    VocabularyDescriptor(
-        name="partial_feedback",
-        description="accept feedback for only part of a previously proposed batch",
-    ),
-)
 
 
 @dataclass(frozen=True, kw_only=True)

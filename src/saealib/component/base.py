@@ -183,7 +183,9 @@ def _pending_property() -> property:
 
 
 _RESERVED_DESCRIPTORS: Final = {
-    "problem": _reserved_property("problem", "Problem the run evaluates."),
+    "problem": _reserved_property(
+        "problem", "Read-only view of the problem the run evaluates."
+    ),
     "rng": _reserved_property("rng", "Random stream the run bound to this component."),
     "pending": _pending_property(),
 }

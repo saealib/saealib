@@ -19,13 +19,13 @@ from saealib import (
 from saealib import (
     Optimizer as PublicOptimizer,
 )
+from saealib._observations import TRUE
 from saealib.algorithms.ga import _GAComponent
 from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
 from saealib.algorithms.pso import PSO, _PSOComponent
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.core.contracts.observation import TRUE
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,

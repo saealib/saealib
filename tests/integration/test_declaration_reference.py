@@ -32,10 +32,10 @@ from saealib import (
     Termination,
     TruncationSelection,
 )
+from saealib._observations import SURROGATE
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms import GA
 from saealib.callback import CallbackManager
-from saealib.core.contracts.observation import SURROGATE
 from saealib.core.graph_builder import (
     _compose_contracts,
     _held_components,

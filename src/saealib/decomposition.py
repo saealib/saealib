@@ -34,8 +34,8 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
-    Var,
 )
+from saealib.space.representation import Var
 
 if TYPE_CHECKING:
     from saealib.population import Population

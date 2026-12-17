@@ -4,27 +4,7 @@ import numpy as np
 import pytest
 
 import saealib.core.contracts.observation as observation_contracts
-from saealib.core.contracts import CandidateIds as CoreCandidateIds
-from saealib.core.contracts.feedback import (
-    BY_CANDIDATE,
-    BY_PROPOSAL,
-    COMPLETE_BATCH,
-    COMPLETION_MODES,
-    DEFAULT_COMPLETION_MODE,
-    DEFAULT_FEEDBACK_GROUPING,
-    DEFAULT_MULTIPLICITY_MODE,
-    DEFAULT_ORDERING_MODE,
-    FEEDBACK_CHANNELS,
-    FEEDBACK_GROUPINGS,
-    IN_ORDER,
-    MULTIPLICITY_MODES,
-    ORDERING_MODES,
-    OUT_OF_ORDER_ALLOWED,
-    PARTIAL_ALLOWED,
-    REPEATED_ALLOWED,
-    SINGLE,
-)
-from saealib.core.contracts.observation import (
+from saealib._observations import (
     BEHAVIOR,
     CANCELLED,
     CONSTRAINT,
@@ -51,6 +31,28 @@ from saealib.core.contracts.observation import (
     ObservationSubjectPayload,
     PortableValue,
     StateCodec,
+)
+from saealib._preparation_vocabulary import (
+    COMPLETE_BATCH,
+    COMPLETION_MODES,
+    DEFAULT_COMPLETION_MODE,
+    PARTIAL_ALLOWED,
+)
+from saealib.core.contracts import CandidateIds as CoreCandidateIds
+from saealib.core.contracts.feedback import (
+    BY_CANDIDATE,
+    BY_PROPOSAL,
+    DEFAULT_FEEDBACK_GROUPING,
+    DEFAULT_MULTIPLICITY_MODE,
+    DEFAULT_ORDERING_MODE,
+    FEEDBACK_CHANNELS,
+    FEEDBACK_GROUPINGS,
+    IN_ORDER,
+    MULTIPLICITY_MODES,
+    ORDERING_MODES,
+    OUT_OF_ORDER_ALLOWED,
+    REPEATED_ALLOWED,
+    SINGLE,
 )
 from saealib.core.contracts.relations import (
     CANDIDATE_ID,

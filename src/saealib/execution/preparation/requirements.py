@@ -5,11 +5,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from saealib._preparation_vocabulary import (
+    ASSUMPTION_KEYS,
+    RUNTIME_CAPABILITIES,
+)
+from saealib._vocabulary import Vocabulary
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.core.contracts import ASSUMPTION_KEYS, RUNTIME_CAPABILITIES
-from saealib.core.contracts.vocabulary import Vocabulary
 from saealib.diagnostics import Diagnostic, Severity, near_miss_suggestions
 from saealib.execution._optimization_parts import (
     _carries_role,

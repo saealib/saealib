@@ -5,6 +5,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from saealib._preparation_vocabulary import PARTIAL_ALLOWED
 from saealib.callback import CallbackManager, GenerationEndEvent, PostEvaluationEvent
 from saealib.context import EvaluationPlanState, OptimizationState
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
@@ -17,7 +18,7 @@ from saealib.core.contracts import (
     ProposalBatch,
     ProposalRelations,
 )
-from saealib.core.contracts.feedback import IN_ORDER, PARTIAL_ALLOWED, REPEATED_ALLOWED
+from saealib.core.contracts.feedback import IN_ORDER, REPEATED_ALLOWED
 from saealib.core.state import PROPOSALS_CURRENT, StatePatch, StateView
 from saealib.exceptions import (
     CheckpointError,

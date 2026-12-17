@@ -16,12 +16,6 @@ from saealib.component.representation import (
     _component_representation_match,
     _component_representation_requirement,
 )
-from saealib.core.contracts import (
-    Contained,
-    Fixed,
-    ParameterSpec,
-    RepresentationSpec,
-)
 from saealib.exceptions import ValidationError
 from saealib.execution.initializer import (
     GenomeInitializer,
@@ -44,20 +38,23 @@ from saealib.operators import (
     MutationPolynomial,
     MutationUniform,
     OrderCrossover,
+    PostCrossover,
+    PostMutation,
     SequenceMutation,
     SwapMutation,
 )
 from saealib.operators.selection import SequentialSelection, TruncationSelection
 from saealib.problem import Problem
 from saealib.space import PermutationSpace, SequenceSpace, VectorSpace
+from saealib.space.representation import (
+    Contained,
+    Fixed,
+    ParameterSpec,
+    RepresentationSpec,
+)
+from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate
 from saealib.surrogate.base import ComparisonSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.wrappers import (
-    _PostCrossover,
-    _PostFitComparisonSurrogate,
-    _PostFitSurrogate,
-    _PostMutation,
-)
 
 
 class _Undeclared(Component):
@@ -334,19 +331,19 @@ def test_sequence_mutation_declares_configured_alphabet_and_lengths() -> None:
 
 
 def test_wrappers_carry_inner_representation_requirement() -> None:
-    crossover = _PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.5))
+    crossover = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.5))
     assert _component_representation_requirement(crossover) == RepresentationSpec(
         kind="vector"
     )
-    mutation = _PostMutation(MutationUniform())
+    mutation = PostMutation(MutationUniform())
     assert _component_representation_requirement(mutation) == RepresentationSpec(
         kind="vector"
     )
-    surrogate = _PostFitSurrogate(_DeclaringComparison())
+    surrogate = PostFitSurrogate(_DeclaringComparison())
     assert _component_representation_requirement(surrogate) == RepresentationSpec(
         kind="permutation"
     )
-    comparison = _PostFitComparisonSurrogate(_DeclaringComparison())
+    comparison = PostFitComparisonSurrogate(_DeclaringComparison())
     assert _component_representation_requirement(comparison) == RepresentationSpec(
         kind="permutation"
     )

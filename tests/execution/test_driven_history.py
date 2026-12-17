@@ -12,7 +12,6 @@ from test_individual_based_runtime import _runtime as _driven_runtime
 from test_observation_result import _observation
 
 from saealib import Problem
-from saealib.core.contracts.representation import RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.execution.driven_history import record_commit_point, record_publication
 from saealib.execution.driving import Progress, StepStatus
@@ -23,6 +22,7 @@ from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.space import ObjectSpace
+from saealib.space.representation import RepresentationSpec
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
 
 

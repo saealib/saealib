@@ -12,14 +12,22 @@ from test_driver import Strategy, _make
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
-from saealib.operators import CrossoverBLXAlpha, MutationUniform
+from saealib.operators import (
+    Crossover,
+    CrossoverBLXAlpha,
+    Mutation,
+    MutationUniform,
+    PostCrossover,
+    PostMutation,
+)
+from saealib.surrogate import (
+    ComparisonSurrogate,
+    PostFitComparisonSurrogate,
+    PostFitSurrogate,
+)
+from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.wrappers import (
-    _PostCrossover,
-    _PostFitSurrogate,
-    _PostMutation,
-)
 
 CANDIDATES = np.array([[0.25, 0.5], [0.75, 1.0]])
 PARENTS = np.stack([CANDIDATES, CANDIDATES[::-1]], axis=0)
@@ -38,13 +46,13 @@ class WrapperStrategy(Strategy):
         fit_hook: Any,
     ) -> None:
         super().__init__()
-        self.crossover = _PostCrossover(
+        self.crossover = PostCrossover(
             CrossoverBLXAlpha(prob=1.0, alpha=0.4), (crossover_hook,)
         )
-        self.mutation = _PostMutation(
+        self.mutation = PostMutation(
             MutationUniform(prob=1.0, prob_var=1.0), (mutation_hook,)
         )
-        self.model = _PostFitSurrogate(RBFSurrogate(GaussianKernel()), (fit_hook,))
+        self.model = PostFitSurrogate(RBFSurrogate(GaussianKernel()), (fit_hook,))
 
     def _propose(self, population, progress, limit):
         self.crossover.crossover_batch(PARENTS, BOUNDS)
@@ -163,3 +171,134 @@ def test_setting_a_parameter_on_the_wrapper_is_rejected_and_on_inner_is_applied(
         with pytest.raises(ReplacementRejectedError):
             rejecting.step()
         assert rejected_node.crossover.prob == 1.0
+
+
+class _MeanCrossover(Crossover):
+    def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        mean = np.asarray(parents_batch, dtype=float).mean(axis=1)
+        return np.repeat(mean[:, None, :], self.n_children, axis=1)
+
+
+class _ShiftMutation(Mutation):
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        return np.asarray(candidates_batch, dtype=float) + 0.125
+
+
+class _SequenceStrategy(Strategy):
+    """A strategy whose wrapped parts apply two hooks that change values."""
+
+    def __init__(self, log: list[str]) -> None:
+        super().__init__()
+        self.crossover_order: list[str] = []
+        self.mutation_order: list[str] = []
+        self.fit_order: list[str] = []
+
+        def first_crossover(offspring, parents, rng):
+            self.crossover_order.append("first")
+            return offspring + 0.25
+
+        def second_crossover(offspring, parents, rng):
+            self.crossover_order.append("second")
+            return offspring * 2.0
+
+        def first_mutation(offspring, mutate_range, rng):
+            self.mutation_order.append("first")
+            return offspring + 0.5
+
+        def second_mutation(offspring, mutate_range, rng):
+            self.mutation_order.append("second")
+            return offspring * 2.0
+
+        def first_fit(train_x, train_y, rng):
+            self.fit_order.append("first")
+            log.append("first_fit")
+
+        def second_fit(train_x, train_y, rng):
+            self.fit_order.append("second")
+            log.append("second_fit")
+
+        self.crossover = PostCrossover(
+            _MeanCrossover(),
+            (first_crossover, second_crossover),
+        )
+        self.mutation = PostMutation(
+            _ShiftMutation(),
+            (first_mutation, second_mutation),
+        )
+        self.model = PostFitSurrogate(
+            RBFSurrogate(GaussianKernel()), (first_fit, second_fit)
+        )
+        self.values: list[tuple[np.ndarray, np.ndarray]] = []
+
+    def _propose(self, population, progress, limit):
+        crossover_value = self.crossover.crossover_batch(PARENTS, BOUNDS)
+        mutation_value = self.mutation.mutate_batch(CANDIDATES, BOUNDS)
+        self.model.fit(TRAIN_X, TRAIN_Y)
+        self.values.append(
+            (np.array(crossover_value, copy=True), np.array(mutation_value, copy=True))
+        )
+        return super()._propose(population, progress, limit)
+
+
+def test_wrapper_parts_apply_several_hooks_in_order_and_change_driven_values() -> None:
+    log: list[str] = []
+    node = _SequenceStrategy(log)
+    runtime = _make(node)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert node.crossover_order == ["first", "second"] * len(PARENTS)
+        assert node.mutation_order == ["first", "second"] * len(CANDIDATES)
+        assert node.fit_order == ["first", "second"]
+        assert log == ["first_fit", "second_fit"]
+        crossover_value, mutation_value = node.values[0]
+        mean = PARENTS.astype(float).mean(axis=1)
+        expected_crossover = (np.repeat(mean[:, None, :], 2, axis=1) + 0.25) * 2.0
+        expected_mutation = (CANDIDATES.astype(float) + 0.125 + 0.5) * 2.0
+        np.testing.assert_array_equal(crossover_value, expected_crossover)
+        np.testing.assert_array_equal(mutation_value, expected_mutation)
+        assert node.crossover.rng is not node.crossover.inner.rng
+        assert node.mutation.rng is not node.mutation.inner.rng
+        assert node.model.rng is not node.model.inner.rng
+
+
+class _ComparisonModel(ComparisonSurrogate):
+    provides_uncertainty = True
+
+    def __init__(self) -> None:
+        self.fitted = False
+        self.probed: list[np.ndarray] = []
+
+    def fit(self, train_x, train_y) -> None:
+        self.fitted = True
+
+    def predict_proba(self, test_x):
+        self.probed.append(np.asarray(test_x))
+        return SurrogatePrediction.objective(np.full((len(test_x), 1), 0.25))
+
+
+class ComparisonWrapperStrategy(Strategy):
+    """A strategy that calls a wrapped comparison surrogate in a driven run."""
+
+    def __init__(self, hook: Any) -> None:
+        super().__init__()
+        self.comparison = PostFitComparisonSurrogate(_ComparisonModel(), (hook,))
+
+    def _propose(self, population, progress, limit):
+        self.comparison.fit(TRAIN_X, np.array([0, 1, 0]))
+        self.prediction = self.comparison.predict_proba(CANDIDATES)
+        return super()._propose(population, progress, limit)
+
+
+def test_a_wrapped_comparison_surrogate_runs_in_a_driven_run() -> None:
+    seen: list[Any] = []
+    node = ComparisonWrapperStrategy(lambda train_x, train_y, rng: seen.append(rng))
+    runtime = _make(node)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        assert seen == [node.comparison.rng]
+        assert node.comparison.inner.fitted is True
+        assert node.comparison.inner.probed == [CANDIDATES]
+        np.testing.assert_array_equal(
+            node.prediction.value, np.full((len(CANDIDATES), 1), 0.25)
+        )
+        assert node.comparison.rng is not node.comparison.inner.rng

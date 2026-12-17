@@ -7,6 +7,7 @@ from saealib.operators.crossover import (
     CrossoverSBX,
     CrossoverTwoPoint,
     CrossoverUniform,
+    PostCrossover,
 )
 from saealib.operators.deap_crossover import DeapCrossover
 from saealib.operators.deap_mutation import DeapMutation
@@ -18,6 +19,7 @@ from saealib.operators.mutation import (
     MutationIntegerUniform,
     MutationPolynomial,
     MutationUniform,
+    PostMutation,
 )
 from saealib.operators.pymoo_crossover import PymooCrossover
 from saealib.operators.pymoo_mutation import PymooMutation
@@ -57,6 +59,8 @@ __all__ = [
     "MutationUniform",
     "OrderCrossover",
     "ParentSelection",
+    "PostCrossover",
+    "PostMutation",
     "PymooCrossover",
     "PymooMutation",
     "SequenceMutation",

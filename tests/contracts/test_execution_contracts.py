@@ -2,12 +2,10 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+from saealib._preparation_vocabulary import RUNTIME_CAPABILITIES
 from saealib.core.contracts import (
-    RUNTIME_CAPABILITIES,
     ExecutionContract,
-    Fixed,
     StateContract,
-    Var,
 )
 from saealib.core.state import (
     ARCHIVES_MAIN,
@@ -43,6 +41,10 @@ from saealib.execution.initializer import (
     SobolInitializer,
 )
 from saealib.execution.scheduler import AsyncEvaluationScheduler
+from saealib.space.representation import (
+    Fixed,
+    Var,
+)
 from saealib.termination import (
     Termination,
     f_target,

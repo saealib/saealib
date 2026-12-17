@@ -22,7 +22,6 @@ from saealib.callback import (
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
 from saealib.component.position import Position
-from saealib.core.contracts import RepresentationSpec
 from saealib.diagnostics import DIAGNOSTIC_CODES
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import branch as branch_module
@@ -34,7 +33,9 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
+from saealib.space.representation import RepresentationSpec
 
 
 def _problem(
@@ -1406,7 +1407,10 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
     try:
         _drive(runtime)
         assert results
-        assert seen == [child_problem]
+        assert len(seen) == 1
+        assert isinstance(seen[0], ProblemView)
+        assert seen[0].space is child_problem.space
+        assert seen[0] is not child_problem
     finally:
         runtime.close()
 

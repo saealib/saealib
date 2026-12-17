@@ -65,6 +65,12 @@ from saealib.termination import (
     stalled,
 )
 
+
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
+
 # --------------------------------------------------------------------- setup
 
 
@@ -3154,8 +3160,10 @@ def test_a_restore_outside_a_trial_reports_the_external_write() -> None:
         seen.append((operation.name, int(operation.value)))
         operation.apply()
 
-    store.bind(node, rng=None, problem=None, on_external_write=handle)
-    store.bind(node.target, rng=None, problem=None, on_external_write=handle)
+    store.bind(node, rng=None, problem=_ProblemDouble(), on_external_write=handle)
+    store.bind(
+        node.target, rng=None, problem=_ProblemDouble(), on_external_write=handle
+    )
     try:
         write = _ExternalWrite(node, "amount", 9, _binding_of(node).generation)
         write.previous()

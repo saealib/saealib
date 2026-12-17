@@ -2,8 +2,9 @@
 
 import numpy as np
 
-from saealib.core.contracts.observation import OK, TRUE
-from saealib.core.contracts.observations import (
+from saealib._observations import (
+    OK,
+    TRUE,
     ObservationBatch,
     ObservationRecords,
     ObservationSchema,

@@ -34,15 +34,11 @@ from saealib.core.contracts import (
     MANY,
     ONE,
     ComponentContract,
-    Contained,
     DataSpec,
-    Fixed,
     PortContract,
     PortDirection,
     PortSpec,
-    RepresentationSpec,
     ServiceRequirement,
-    Var,
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import SerialEvaluator
@@ -51,6 +47,12 @@ from saealib.islands import IslandModel
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.space import ObjectSpace, VectorSpace
+from saealib.space.representation import (
+    Contained,
+    Fixed,
+    RepresentationSpec,
+    Var,
+)
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel

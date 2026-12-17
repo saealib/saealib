@@ -23,7 +23,6 @@ from saealib.core.contracts import (
     ONE,
     ComponentContract,
     DataSpec,
-    Fixed,
     PortContract,
     PortDirection,
     PortSpec,
@@ -31,6 +30,7 @@ from saealib.core.contracts import (
 )
 from saealib.exceptions import ValidationError
 from saealib.pipeline import Pipeline
+from saealib.space.representation import Fixed
 
 
 class _Component:

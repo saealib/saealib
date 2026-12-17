@@ -12,8 +12,6 @@ from saealib.context import (
     _collection_key,
     _validate_collection_name,
 )
-from saealib.core.contracts.data import Fixed
-from saealib.core.contracts.representation import ParameterSpec, RepresentationSpec
 from saealib.core.state import (
     ARCHIVES_MAIN,
     ARCHIVES_PARETO,
@@ -34,6 +32,7 @@ from saealib.population import (
 )
 from saealib.problem import Problem
 from saealib.space import ObjectSpace
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 from saealib.stages import PendingEvaluationContextStage
 
 

@@ -30,7 +30,6 @@ from saealib.core.contracts import (
     FeedbackRequirement,
     ProposalBatch,
     ProposalRelations,
-    RepresentationSpec,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.diagnostics import Diagnostic
@@ -38,6 +37,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.operators._deap_rng import seeded_global_numpy_random
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
+from saealib.space.representation import RepresentationSpec
 from saealib.surrogate.training_set import _require_own_for_driver
 
 

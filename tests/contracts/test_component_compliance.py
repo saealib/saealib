@@ -13,6 +13,10 @@ import numpy as np
 import pytest
 
 import saealib
+from saealib._preparation_vocabulary import (
+    ASSUMPTION_KEYS,
+    RUNTIME_CAPABILITIES,
+)
 from saealib.core.compiler.contract_diagnostics import check_component_contract
 from saealib.core.compiler.diagnostics import (
     DIAGNOSTIC_CODES,
@@ -21,30 +25,30 @@ from saealib.core.compiler.diagnostics import (
 )
 from saealib.core.component import Component
 from saealib.core.contracts import (
-    ASSUMPTION_KEYS,
     CARDINALITIES,
     DATA_SPEC_KINDS,
     ROLES,
-    RUNTIME_CAPABILITIES,
-    SCHEMA_VARIABLES,
-    SERVICE_VOCABULARY,
     AssumptionSet,
     ComponentContract,
     DataSpec,
     ExecutionContract,
-    Fixed,
     PartSpec,
     PortContract,
     PortDirection,
     PortSpec,
-    Product,
     ServiceRequirement,
     StateContract,
-    Var,
 )
 from saealib.core.state import SURROGATES_DEFAULT
 from saealib.pipeline import Stage
 from saealib.registry import build, to_spec
+from saealib.space.representation import (
+    SCHEMA_VARIABLES,
+    Fixed,
+    Product,
+    Var,
+)
+from saealib.space.services import SERVICE_VOCABULARY
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
@@ -508,29 +512,27 @@ def _recipe_template_strategy() -> Any:
 
 
 def _recipe_post_crossover() -> Any:
-    from saealib.operators import CrossoverBLXAlpha
-    from saealib.wrappers import _PostCrossover
+    from saealib.operators import CrossoverBLXAlpha, PostCrossover
 
-    return _PostCrossover(CrossoverBLXAlpha(prob=0.7, alpha=0.4))
+    return PostCrossover(CrossoverBLXAlpha(prob=0.7, alpha=0.4))
 
 
 def _recipe_post_mutation() -> Any:
-    from saealib.operators import MutationUniform
-    from saealib.wrappers import _PostMutation
+    from saealib.operators import MutationUniform, PostMutation
 
-    return _PostMutation(MutationUniform(prob=0.5))
+    return PostMutation(MutationUniform(prob=0.5))
 
 
 def _recipe_post_fit_surrogate() -> Any:
-    from saealib.wrappers import _PostFitSurrogate
+    from saealib.surrogate import PostFitSurrogate
 
-    return _PostFitSurrogate(_recipe_rbf_surrogate())
+    return PostFitSurrogate(_recipe_rbf_surrogate())
 
 
 def _recipe_post_fit_comparison_surrogate() -> Any:
-    from saealib.wrappers import _PostFitComparisonSurrogate
+    from saealib.surrogate import PostFitComparisonSurrogate
 
-    return _PostFitComparisonSurrogate(_recipe_sklearn_classification_surrogate())
+    return PostFitComparisonSurrogate(_recipe_sklearn_classification_surrogate())
 
 
 _RECIPES: dict[str, Callable[[], Any]] = {
@@ -591,11 +593,11 @@ _RECIPES: dict[str, Callable[[], Any]] = {
     ),
     "saealib.core.compiler.adapters.AdapterComponent": _recipe_adapter_component,
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,
-    "saealib.wrappers._PostCrossover": _recipe_post_crossover,
-    "saealib.wrappers._PostMutation": _recipe_post_mutation,
-    "saealib.wrappers._PostFitSurrogate": _recipe_post_fit_surrogate,
+    "saealib.operators.crossover.PostCrossover": _recipe_post_crossover,
+    "saealib.operators.mutation.PostMutation": _recipe_post_mutation,
+    "saealib.surrogate.base.PostFitSurrogate": _recipe_post_fit_surrogate,
     (
-        "saealib.wrappers._PostFitComparisonSurrogate"
+        "saealib.surrogate.base.PostFitComparisonSurrogate"
     ): _recipe_post_fit_comparison_surrogate,
     _qualified_name(_REGISTRY["GenerationBasedStrategy"]): lambda: build(
         {"type": "GenerationBasedStrategy", "params": {"gen_ctrl": 5}}
@@ -1250,10 +1252,10 @@ _DELEGATED_CONTRACT_CLASSES = frozenset(
         "saealib.core.graph_builder.StageContractNodeAdapter",
         "saealib.core.graph_builder.StagePartNodeAdapter",
         "saealib.stages.StageStateViewAdapter",
-        "saealib.wrappers._PostCrossover",
-        "saealib.wrappers._PostMutation",
-        "saealib.wrappers._PostFitSurrogate",
-        "saealib.wrappers._PostFitComparisonSurrogate",
+        "saealib.operators.crossover.PostCrossover",
+        "saealib.operators.mutation.PostMutation",
+        "saealib.surrogate.base.PostFitSurrogate",
+        "saealib.surrogate.base.PostFitComparisonSurrogate",
     }
 )
 

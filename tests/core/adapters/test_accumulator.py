@@ -3,15 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from saealib.core.adapters import FeedbackAccumulator
-from saealib.core.contracts.feedback import (
-    COMPLETE_BATCH,
-    IN_ORDER,
-    OUT_OF_ORDER_ALLOWED,
-    PARTIAL_ALLOWED,
-)
-from saealib.core.contracts.feedbacks import FeedbackBatch, FeedbackContract
-from saealib.core.contracts.observation import (
+from saealib._observations import (
     CANCELLED,
     FAILED,
     OBJECTIVE,
@@ -19,8 +11,6 @@ from saealib.core.contracts.observation import (
     SURROGATE,
     TIMEOUT,
     TRUE,
-)
-from saealib.core.contracts.observations import (
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
@@ -28,6 +18,16 @@ from saealib.core.contracts.observations import (
     ObservationSubject,
     QuantityRef,
 )
+from saealib._preparation_vocabulary import (
+    COMPLETE_BATCH,
+    PARTIAL_ALLOWED,
+)
+from saealib.core.adapters import FeedbackAccumulator
+from saealib.core.contracts.feedback import (
+    IN_ORDER,
+    OUT_OF_ORDER_ALLOWED,
+)
+from saealib.core.contracts.feedbacks import FeedbackBatch, FeedbackContract
 from saealib.core.contracts.proposals import (
     FeedbackRequirement,
     ProposalBatch,

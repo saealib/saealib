@@ -25,12 +25,12 @@ from saealib.core.contracts import (
     PortSpec,
     ServiceRequirement,
     StateContract,
-    Var,
 )
 from saealib.core.state import RUNTIME_RNG
 from saealib.operators._rng import _operator_rng
 from saealib.population import Population
 from saealib.registry import register
+from saealib.space.representation import Var
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator

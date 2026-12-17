@@ -24,7 +24,6 @@ from saealib.core.contracts import (
     FeedbackRequirement,
     ProposalBatch,
     ProposalRelations,
-    RepresentationSpec,
     ServiceRequirement,
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
@@ -35,6 +34,7 @@ from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.registry import register
 from saealib.space import BoundsService
+from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:
     from saealib.policies.feedback import FeedbackResult

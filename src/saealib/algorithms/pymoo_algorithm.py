@@ -24,7 +24,6 @@ from saealib.algorithms.base import (
 from saealib.callback import PostAskEvent
 from saealib.component.bindings import _binding_of
 from saealib.core.contracts import (
-    PARTIAL_ALLOWED,
     REPEATED_ALLOWED,
     AssumptionSet,
     ComponentContract,
@@ -33,7 +32,6 @@ from saealib.core.contracts import (
     FeedbackRequirement,
     ProposalBatch,
     ProposalRelations,
-    RepresentationSpec,
 )
 from saealib.core.state import (
     POPULATIONS_MAIN,
@@ -52,6 +50,7 @@ from saealib.population.population import (
 from saealib.problem.constraint import EqualityConstraint
 from saealib.problem.problem import Problem
 from saealib.space import BoundsService
+from saealib.space.representation import RepresentationSpec
 from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
@@ -208,6 +207,8 @@ class PymooAlgorithm(AskTellAlgorithm):
 
     def contract(self) -> ComponentContract:
         """Return the family contract with optional partial-feedback capability."""
+        from saealib._preparation_vocabulary import PARTIAL_ALLOWED
+
         family = super().contract()
         family = replace(
             family,

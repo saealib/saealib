@@ -19,12 +19,12 @@ from saealib import (
     TruncationSelection,
 )
 from saealib import Optimizer as PublicOptimizer
+from saealib._observations import TRUE
 from saealib.algorithms.base import _AlgorithmComponent, algorithm_context
 from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
 from saealib.algorithms.pso import PSO, _particle_columns, _PSOComponent
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.core.contracts.observation import TRUE
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driver import _Runtime

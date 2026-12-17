@@ -53,11 +53,11 @@ from saealib.core.contracts import (
     PortSpec,
     ServiceRequirement,
     StateContract,
-    Var,
 )
 from saealib.core.state import POPULATIONS_MAIN, RUNTIME_RNG
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import register
+from saealib.space.representation import Var
 from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction

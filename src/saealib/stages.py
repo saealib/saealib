@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 import numpy as np
 
+from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition.base import AcquisitionResult
 from saealib.algorithms.base import ProposalRequest
 from saealib.callback import (
@@ -60,7 +61,6 @@ from saealib.core.contracts import (
 )
 from saealib.core.contracts.execution import ExecutionContract
 from saealib.core.contracts.feedback import FeedbackChannel
-from saealib.core.contracts.observation import SURROGATE, TRUE
 from saealib.core.contracts.proposals import ProposalBatch
 from saealib.core.state import (
     ACQUISITION_RESULT,

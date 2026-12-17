@@ -14,16 +14,16 @@ import pickle
 import numpy as np
 import pytest
 
-from saealib.comparators import SingleObjectiveComparator
-from saealib.component.bindings import _binding_of, _BindingStore
-from saealib.component.position import Position
-from saealib.component.roles import ParameterKind, role_method, roles_of
-from saealib.core.contracts.observations import (
+from saealib._observations import (
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
     ObservationSchema,
 )
+from saealib.comparators import SingleObjectiveComparator
+from saealib.component.bindings import _binding_of, _BindingStore
+from saealib.component.position import Position
+from saealib.component.roles import ParameterKind, role_method, roles_of
 from saealib.exceptions import ConfigurationError
 from saealib.execution.evaluator import EvaluationResult
 from saealib.policies.feedback import (

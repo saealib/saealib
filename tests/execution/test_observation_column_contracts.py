@@ -7,14 +7,15 @@ import pytest
 from test_direct_runtime import _driven_runtime, _driven_strategy, _problem
 from test_individual_based_runtime import _problem as _individual_problem
 
-from saealib.comparators import SingleObjectiveComparator
-from saealib.core.contracts.observation import OK, TRUE
-from saealib.core.contracts.observations import (
+from saealib._observations import (
+    OK,
+    TRUE,
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
     ObservationSchema,
 )
+from saealib.comparators import SingleObjectiveComparator
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import EvaluationResult, SerialEvaluator

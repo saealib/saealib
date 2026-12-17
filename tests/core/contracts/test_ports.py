@@ -1,12 +1,12 @@
 import pytest
 
+from saealib._vocabulary import Vocabulary
 from saealib.core.contracts.data import DataSpec, DataSpecKind, register_data_spec
 from saealib.core.contracts.ports import (
     CARDINALITIES,
     MANY,
     ONE,
     OPTIONAL,
-    SERVICE_VOCABULARY,
     PortCompatibility,
     PortContract,
     PortDirection,
@@ -16,8 +16,8 @@ from saealib.core.contracts.ports import (
     check_port_compatibility,
     validate_port_contract_directions,
 )
-from saealib.core.contracts.vocabulary import Vocabulary
 from saealib.exceptions import ValidationError
+from saealib.space.services import SERVICE_VOCABULARY
 
 
 def _port(

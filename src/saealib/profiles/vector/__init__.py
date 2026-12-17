@@ -13,7 +13,7 @@ from saealib.core.compiler.adapters import (
     AdapterMatchContext,
 )
 from saealib.core.contracts import DataSpec
-from saealib.core.contracts.representation import RepresentationSpec
+from saealib.space.representation import RepresentationSpec
 
 
 def _dense_numeric_view_match(match: AdapterMatchContext) -> bool:

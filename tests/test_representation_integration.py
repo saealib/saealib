@@ -13,13 +13,6 @@ import pytest
 
 from saealib.algorithms import GA, GenomeGA
 from saealib.context import OptimizationState
-from saealib.core.contracts import (
-    Fixed,
-    ParameterSpec,
-    RepresentationKind,
-    RepresentationSpec,
-)
-from saealib.core.contracts.representation import REPRESENTATION_KINDS
 from saealib.exceptions import ValidationError
 from saealib.execution import AsyncEvaluationScheduler, AsyncEvaluator, SerialEvaluator
 from saealib.execution.evaluator import EvaluationQuery
@@ -38,6 +31,13 @@ from saealib.space import (
     ServiceRegistry,
     ValidationResult,
     VectorSpace,
+)
+from saealib.space.representation import (
+    REPRESENTATION_KINDS,
+    Fixed,
+    ParameterSpec,
+    RepresentationKind,
+    RepresentationSpec,
 )
 from saealib.space.space import encode_features
 from saealib.strategies.direct import DirectStrategy

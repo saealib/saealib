@@ -8,6 +8,22 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._observations import (
+    CONSTRAINT,
+    CV,
+    HUMAN,
+    IMPUTED,
+    OBJECTIVE,
+    OBSERVATION_SOURCES,
+    OBSERVATION_STATUSES,
+    OK,
+    SIMULATOR,
+    SURROGATE,
+    TRUE,
+    ObservationBatch,
+    ObservationRecords,
+    ObservationSchema,
+)
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -26,24 +42,6 @@ from saealib.core.contracts import (
     PortDirection,
     PortSpec,
     ServiceRequirement,
-)
-from saealib.core.contracts.observation import (
-    CONSTRAINT,
-    CV,
-    HUMAN,
-    IMPUTED,
-    OBJECTIVE,
-    OBSERVATION_SOURCES,
-    OBSERVATION_STATUSES,
-    OK,
-    SIMULATOR,
-    SURROGATE,
-    TRUE,
-)
-from saealib.core.contracts.observations import (
-    ObservationBatch,
-    ObservationRecords,
-    ObservationSchema,
 )
 from saealib.core.state import POPULATIONS_MAIN
 from saealib.exceptions import ValidationError

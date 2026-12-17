@@ -6,11 +6,6 @@ from typing import Any
 
 from saealib.component.position import Position
 from saealib.component.representation import _component_representation_requirement
-from saealib.core.contracts import (
-    RepresentationSpec,
-    UnificationResult,
-    unify_representation_specs,
-)
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation._common import (
@@ -18,6 +13,11 @@ from saealib.execution.preparation._common import (
     _cannot_verify_requirement,
     _declaration_positions,
     _read_declaration,
+)
+from saealib.space.representation import (
+    RepresentationSpec,
+    UnificationResult,
+    unify_representation_specs,
 )
 
 __all__ = ["_check_representation"]

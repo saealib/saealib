@@ -7,8 +7,6 @@ import math
 import numpy as np
 import pytest
 
-from saealib.core.contracts.data import Fixed
-from saealib.core.contracts.representation import ParameterSpec, RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, ObjectBatch, PermutationBatch
 from saealib.space import (
@@ -23,6 +21,7 @@ from saealib.space import (
     ValidationResult,
     VectorSpace,
 )
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 
 # ---------------------------------------------------------------------------
 # Protocol runtime / static compatibility check

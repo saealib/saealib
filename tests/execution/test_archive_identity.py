@@ -34,9 +34,7 @@ from saealib.execution.driver import _copy_collection, _Runtime
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import EvaluationQuery
-from saealib.execution.initializer import (
-    GenomeInitializer,
-)
+from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.initializer import (
     RandomInitializer as DrivenRandomInitializer,
 )

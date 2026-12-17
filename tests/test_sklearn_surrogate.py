@@ -1,4 +1,5 @@
 """
+
 Tests for sklearn-based surrogate adapters.
 
 Covers:
@@ -32,6 +33,12 @@ from saealib.surrogate.sklearn_surrogate import (
     SklearnSVMSurrogate,
     SklearnXGBSurrogate,
 )
+
+
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -256,7 +263,7 @@ class TestSklearnSurrogate:
         reference = _RandomStreams(seed=23).stream(Position.root())
         first_expected = [_external_seed(reference) for _ in range(2)]
         second_expected = [_external_seed(reference) for _ in range(2)]
-        with _standalone(regression, object(), seed=23):
+        with _standalone(regression, _ProblemDouble(), seed=23):
             regression.fit(X2, y2)
             assert [
                 model.random_state for model in regression._models
@@ -275,7 +282,7 @@ class TestSklearnSurrogate:
         reference = _RandomStreams(seed=29).stream(Position.root())
         first_seed = _external_seed(reference)
         second_seed = _external_seed(reference)
-        with _standalone(classification, object(), seed=29):
+        with _standalone(classification, _ProblemDouble(), seed=29):
             classification.fit(X1, binary_labels)
             assert classification._model.random_state == first_seed
             classification.fit(X1, binary_labels)
@@ -294,7 +301,7 @@ class TestSklearnSurrogate:
 
         def run(seed: int) -> np.ndarray:
             s = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
-            with _standalone(s, object(), seed=seed):
+            with _standalone(s, _ProblemDouble(), seed=seed):
                 s.fit(X, y)
                 assert s.estimator.random_state is None
                 assert isinstance(s._models[0].random_state, int)
@@ -313,7 +320,7 @@ class TestSklearnSurrogate:
         s = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
         reference = _RandomStreams(seed=19).stream(Position.root())
         expected = [_external_seed(reference) for _ in range(2)]
-        with _standalone(s, object(), seed=19):
+        with _standalone(s, _ProblemDouble(), seed=19):
             s.fit(X, y)
             assert [model.random_state for model in s._models] == expected
             assert s.rng.bit_generator.state == reference.bit_generator.state
@@ -329,7 +336,7 @@ class TestSklearnSurrogate:
             s = SklearnSurrogate(
                 RandomForestRegressor(n_estimators=5, random_state=random_state)
             )
-            with _standalone(s, object(), seed=component_seed):
+            with _standalone(s, _ProblemDouble(), seed=component_seed):
                 before = s.rng.bit_generator.state
                 s.fit(X, y)
                 assert s.rng.bit_generator.state == before
@@ -347,7 +354,7 @@ class TestSklearnSurrogate:
 
         X, y = train_data_1obj
         s = SklearnSurrogate(LinearRegression())
-        with _standalone(s, object(), seed=7):
+        with _standalone(s, _ProblemDouble(), seed=7):
             before = s.rng.bit_generator.state
             s.fit(X, y)
             assert s.rng.bit_generator.state == before
@@ -667,7 +674,7 @@ class TestSklearnClassificationSurrogate:
             sur = SklearnClassificationSurrogate(RandomForestClassifier(n_estimators=5))
             reference = _RandomStreams(seed=seed).stream(Position.root())
             expected = _external_seed(reference)
-            with _standalone(sur, object(), seed=seed):
+            with _standalone(sur, _ProblemDouble(), seed=seed):
                 sur.fit(X, binary_labels)
                 assert sur.estimator.random_state is None
                 assert sur._model.random_state == expected
@@ -689,7 +696,7 @@ class TestSklearnClassificationSurrogate:
         sur = SklearnClassificationSurrogate(
             RandomForestClassifier(n_estimators=5, random_state=0)
         )
-        with _standalone(sur, object(), seed=17):
+        with _standalone(sur, _ProblemDouble(), seed=17):
             before = sur.rng.bit_generator.state
             sur.fit(X, binary_labels)
             assert sur._model.random_state == 0

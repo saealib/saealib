@@ -6,18 +6,19 @@ from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
-from saealib.core.contracts.data import Contained, Fixed
-from saealib.core.contracts.representation import (
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.space.representation import (
     REPRESENTATION_KINDS,
+    Contained,
+    Fixed,
     ParameterSpec,
     RepresentationKind,
     RepresentationSpec,
     unify_representation_specs,
 )
-from saealib.exceptions import ConfigurationError, ValidationError
 
 if TYPE_CHECKING:
-    from saealib.core.contracts.vocabulary import Vocabulary
+    from saealib._vocabulary import Vocabulary
 
 # ---------------------------------------------------------------------------
 # 1. Different kind names do NOT unify

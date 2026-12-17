@@ -23,6 +23,7 @@ from saealib.execution.preparation import (
     preparation_diagnostics,
     validate_preparation,
 )
+from saealib.operators import PostCrossover, PostMutation
 from saealib.policies.evaluation import (
     FidelityEvaluation,
     RatioEvaluation,
@@ -37,9 +38,9 @@ from saealib.policies.feedback import (
     PredictedFeedback,
 )
 from saealib.strategies.direct import _direct_component
+from saealib.surrogate import PostFitSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.wrappers import _PostCrossover, _PostFitSurrogate, _PostMutation
 
 _CODES = (
     "missing_surrogate_manager",
@@ -245,9 +246,9 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
     extra = "strategy.extra"
     extra_warnings = [("uninferable_attribute", "warning", extra)]
     inner_warnings = [("uninferable_attribute", "warning", f"{extra}.inner")] * 6
-    wrapped_crossover = _PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4))
-    wrapped_mutation = _PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
-    wrapped_surrogate = _PostFitSurrogate(RBFSurrogate(GaussianKernel()))
+    wrapped_crossover = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4))
+    wrapped_mutation = PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
+    wrapped_surrogate = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
     cases = (
         (_root(_direct(problem)), direct_expected),
         (
@@ -644,9 +645,9 @@ def test_unknown_declaration_vocabulary_is_a_warning(
 @pytest.mark.parametrize(
     "wrapper",
     (
-        _PostCrossover(_DeclaringCrossover(prob=1.0, alpha=0.4)),
-        _PostMutation(_DeclaringMutation(prob=0.5, prob_var=0.4)),
-        _PostFitSurrogate(_DeclaringSurrogate(GaussianKernel())),
+        PostCrossover(_DeclaringCrossover(prob=1.0, alpha=0.4)),
+        PostMutation(_DeclaringMutation(prob=0.5, prob_var=0.4)),
+        PostFitSurrogate(_DeclaringSurrogate(GaussianKernel())),
     ),
     ids=("crossover", "mutation", "surrogate"),
 )
@@ -666,12 +667,12 @@ def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> N
     assert "wrapper_offered_capability" in wrapper_messages
     assert validate_preparation(root, problem) == []
 
-    if isinstance(wrapper, _PostCrossover):
-        valid_wrapper = _PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4))
-    elif isinstance(wrapper, _PostMutation):
-        valid_wrapper = _PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
+    if isinstance(wrapper, PostCrossover):
+        valid_wrapper = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4))
+    elif isinstance(wrapper, PostMutation):
+        valid_wrapper = PostMutation(MutationUniform(prob=0.5, prob_var=0.4))
     else:
-        valid_wrapper = _PostFitSurrogate(RBFSurrogate(GaussianKernel()))
+        valid_wrapper = PostFitSurrogate(RBFSurrogate(GaussianKernel()))
     valid_strategy = _direct(problem)
     valid_strategy.extra = valid_wrapper
     valid_root = _root(valid_strategy)
@@ -682,7 +683,7 @@ def test_wrapper_declarations_report_once_at_wrapper_position(wrapper: Any) -> N
 
 def test_wrapped_runtime_capability_requirement_reports_once_at_wrapper() -> None:
     problem = _problem()
-    wrapper = _PostMutation(_RequiringMutation(prob=0.5, prob_var=0.4))
+    wrapper = PostMutation(_RequiringMutation(prob=0.5, prob_var=0.4))
     root = _with_extra(problem, wrapper)
 
     diagnostics = _diagnostics_for(root, problem, "missing_runtime_capability")

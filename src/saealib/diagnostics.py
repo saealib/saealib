@@ -7,8 +7,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import Enum
 
+from saealib._vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.component.position import Position
-from saealib.core.contracts.vocabulary import Vocabulary, VocabularyDescriptor
 from saealib.exceptions import ValidationError
 
 __all__ = [

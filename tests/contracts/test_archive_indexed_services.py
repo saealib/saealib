@@ -10,8 +10,6 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib.core.contracts.data import Fixed
-from saealib.core.contracts.representation import ParameterSpec, RepresentationSpec
 from saealib.population import Archive, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, ObjectBatch
 from saealib.space import (
@@ -21,6 +19,7 @@ from saealib.space import (
     ObjectSpace,
     VectorSpace,
 )
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 
 
 def _attrs() -> list[PopulationAttribute]:

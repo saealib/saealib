@@ -1,4 +1,5 @@
 """
+
 Tests for TorchSurrogate.
 
 Covers:
@@ -28,6 +29,12 @@ from saealib.population import Archive, PopulationAttribute
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.torch_surrogate import TorchSurrogate
+
+
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -194,7 +201,7 @@ class TestTorchSurrogate:
 
         def run(seed: int) -> np.ndarray:
             s = TorchSurrogate(copy.deepcopy(template), epochs=20)
-            with _standalone(s, object(), seed=seed):
+            with _standalone(s, _ProblemDouble(), seed=seed):
                 s.fit(X, y)
                 return s.predict(test_x).value
 
@@ -207,7 +214,7 @@ class TestTorchSurrogate:
     ) -> None:
         X, y = train_data_1obj
         s = TorchSurrogate(_make_model_1obj(), epochs=2)
-        with _standalone(s, object(), seed=5):
+        with _standalone(s, _ProblemDouble(), seed=5):
             reference = _RandomStreams(seed=5).stream(Position.root())
             _external_seed(reference)
             s.fit(X, y)
@@ -220,7 +227,7 @@ class TestTorchSurrogate:
         template = _make_dropout_model()
         initial = torch.get_rng_state().clone()
         s = TorchSurrogate(copy.deepcopy(template), epochs=10)
-        with _standalone(s, object(), seed=7):
+        with _standalone(s, _ProblemDouble(), seed=7):
             s.fit(X, y)
             assert torch.equal(torch.get_rng_state(), initial)
 
@@ -230,7 +237,7 @@ class TestTorchSurrogate:
         failing = TorchSurrogate(
             copy.deepcopy(template), loss_fn=failing_loss, epochs=5
         )
-        with _standalone(failing, object(), seed=7):
+        with _standalone(failing, _ProblemDouble(), seed=7):
             with pytest.raises(RuntimeError, match="loss failed"):
                 failing.fit(X, y)
             assert torch.equal(torch.get_rng_state(), initial)
@@ -250,7 +257,7 @@ class TestTorchSurrogate:
         monkeypatch.setattr(torch.cuda, "get_rng_state", forbidden)
         monkeypatch.setattr(torch.cuda, "set_rng_state", forbidden)
         monkeypatch.setattr(torch.cuda, "device_count", lambda: 1)
-        with _standalone(s, object(), seed=3):
+        with _standalone(s, _ProblemDouble(), seed=3):
             s.fit(X, y)
 
     def test_unbound_fit_leaves_torch_global_randomness_unrestored(

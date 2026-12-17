@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._observations import QuantityRef
 from saealib.callback import PostEvaluationEvent
 from saealib.context import (
     EvaluationPlanState,
@@ -28,7 +29,6 @@ from saealib.core.contracts import (
     PartSpec,
     ProposalBatch,
     ProposalRelations,
-    QuantityRef,
     QuantityRequirement,
     StateContract,
 )

@@ -28,12 +28,9 @@ from saealib.core.contracts import (
     ONE,
     ComponentContract,
     DataSpec,
-    Fixed,
-    ParameterSpec,
     PortContract,
     PortDirection,
     PortSpec,
-    RepresentationSpec,
     ServiceRequirement,
     StateContract,
 )
@@ -48,6 +45,11 @@ from saealib.operators.selection import (
 )
 from saealib.problem.problem import Problem
 from saealib.space import ObjectSpace, VectorSpace
+from saealib.space.representation import (
+    Fixed,
+    ParameterSpec,
+    RepresentationSpec,
+)
 from saealib.strategies.direct import DirectStrategy
 
 

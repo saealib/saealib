@@ -1,0 +1,159 @@
+"""One problem view is shared by a driven component and its state."""
+
+from __future__ import annotations
+
+import copy
+from contextlib import closing
+from typing import Any
+
+import numpy as np
+import pytest
+from test_branch_solve import Caller, _drive, _problem, _run, _template
+from test_driver import ScriptedEvaluator, Strategy
+
+from saealib import RandomInitializer, max_gen
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Optimizer, StepStatus
+from saealib.problem import Problem, ProblemView
+
+
+def test_component_and_state_share_one_read_only_problem_view() -> None:
+    seen: list[Any] = []
+    inner = _template(1, 1)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            view = strategy.problem
+            seen.append((view, type(view), view.dim, view.n_obj, view.space))
+            derived = view.derive(lb=[-1.0, -1.0], ub=[1.0, 1.0], hard_max_fe=2)
+            result = strategy.solve(strategy.inner, key="derived", problem=derived)
+            seen.append((result, result.problem.dim, result.problem.n_obj))
+            direct = strategy.solve(
+                strategy.inner, key="direct", problem=strategy.problem
+            )
+            seen.append((direct, direct.problem.dim, direct.problem.n_obj))
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
+    with closing(runtime):
+        statuses = _drive(runtime)
+        assert statuses[-1] is StepStatus.FINISHED
+        observation = runtime.optimization.observation
+        view, view_type, dim, n_obj, space = seen[0]
+        assert view_type is ProblemView
+        assert isinstance(observation.problem, ProblemView)
+        assert view is observation.problem
+        assert dim == observation.problem.dim == 2
+        assert n_obj == observation.problem.n_obj == 1
+        assert space is observation.problem.space
+        with pytest.raises(AttributeError):
+            observation.problem.n_obj = 2
+        with pytest.raises(ValueError):
+            observation.problem.direction[0] = 1.0
+        with pytest.raises(AttributeError):
+            observation.problem.dim = 9
+        assert np.shares_memory(observation.problem.lb, observation.problem.lb)
+        result, result_dim, result_n_obj = seen[1]
+        assert isinstance(result.problem, ProblemView)
+        assert result.problem is not observation.problem
+        assert (result_dim, result_n_obj) == (2, 1)
+        direct, direct_dim, direct_n_obj = seen[2]
+        assert isinstance(direct.problem, ProblemView)
+        assert (direct_dim, direct_n_obj) == (2, 1)
+
+
+def test_a_component_solves_a_problem_derived_from_its_view() -> None:
+    seen: list[Any] = []
+    inner = _template(2, 2)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            region = strategy.problem.derive(
+                lb=[-1.0, -1.0], ub=[1.0, 1.0], hard_max_fe=2
+            )
+            result = strategy.solve(strategy.inner, key="region", problem=region)
+            seen.append((region, result))
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    with closing(runtime):
+        _drive(runtime)
+        assert len(seen) == 1
+        region, result = seen[0]
+        assert isinstance(region, Problem)
+        assert region.source is runtime.optimization.problem
+        assert result.fe == 2
+        assert isinstance(result.problem, ProblemView)
+        assert result.problem.dim == 2
+
+
+class _SavingStrategy(Strategy):
+    def __init__(self) -> None:
+        super().__init__(n=1)
+        self.held: ProblemView | None = None
+
+    def _propose(self, population, progress, limit):
+        self.held = self.problem
+        return super()._propose(population, progress, limit)
+
+
+def test_a_component_holding_its_view_survives_copies_and_a_branch_template() -> None:
+    inner = Optimizer(_SavingStrategy(), RandomInitializer(1, 1), max_gen(1))
+    seen: list[tuple[Any, Any, Any]] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step != 1:
+            return
+        run = strategy.branch(strategy.inner, key="branch", problem=strategy.problem)
+        for _ in range(10):
+            if run.step_once() is StepStatus.FINISHED:
+                break
+        copied = copy.copy(run.strategy)
+        deep = copy.deepcopy(run.strategy)
+        seen.append((run.strategy.held, copied.held, deep.held))
+
+    runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=1)
+    with closing(runtime):
+        _drive(runtime)
+    assert len(seen) == 1
+    held, copied_held, deep_held = seen[0]
+    for value in (held, copied_held, deep_held):
+        assert isinstance(value, ProblemView)
+        assert value.dim == 2
+        assert value is held
+
+
+class _RetryStrategy(Strategy):
+    def __init__(self, state: dict[str, bool]) -> None:
+        super().__init__(n=1)
+        self.held: ProblemView | None = None
+        self.state = state
+
+    def _propose(self, population, progress, limit):
+        self.held = self.problem
+        if progress.step == 1 and not self.state["failed"]:
+            self.state["failed"] = True
+            raise RuntimeError("retry")
+        return super()._propose(population, progress, limit)
+
+
+def test_a_component_holding_its_view_survives_a_retry() -> None:
+    state = {"failed": False}
+    strategy = _RetryStrategy(state)
+    problem = Problem(
+        func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+    root = Optimizer(strategy, RandomInitializer(1, 1), max_gen(2))
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=7)
+    with closing(runtime):
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError, match="retry"):
+            runtime.step()
+        assert strategy.held is None or isinstance(strategy.held, ProblemView)
+        assert runtime.step() is StepStatus.ADVANCED
+        assert isinstance(strategy.held, ProblemView)
+        assert strategy.held.dim == 2
+        assert strategy.held.space is problem.space

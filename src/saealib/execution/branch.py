@@ -135,17 +135,18 @@ def _start_rows(population: Any, problem: Any, position: Position) -> Population
     return rows
 
 
-def _place_start_rows(target: Population, rows: Population, position: Position) -> None:
-    """Put the starting rows into the empty population of a copy."""
-    for name in rows.schema.keys() & target.schema.keys():
-        given, expected = rows.schema[name], target.schema[name]
-        if given.shape != expected.shape or given.dtype != expected.dtype:
+def _check_start_rows(rows: Population, schema: Any, position: Position) -> None:
+    """Refuse starting rows whose shared columns differ from the copy's schema."""
+    for name in rows.schema.keys() & schema.keys():
+        given, expected = rows.schema[name], schema[name]
+        if given.shape != expected.shape or np.dtype(given.dtype) != np.dtype(
+            expected.dtype
+        ):
             raise ValidationError(
                 f"{position}: column {name!r} of the starting rows holds "
                 f"{given.dtype} values of shape {given.shape}, expected "
                 f"{expected.dtype} values of shape {expected.shape}"
             )
-    target._extend_internal(rows, preserve_ids=True)
 
 
 def _copy_template(
@@ -155,6 +156,7 @@ def _copy_template(
     template_position: Position,
     *,
     without_initializer: bool = False,
+    caller_enclosing: tuple[Any, ...] = (),
 ) -> tuple[Any, Any, dict[Position, Any]]:
     memo: dict[int, Any] = {}
 
@@ -190,9 +192,11 @@ def _copy_template(
     problems = _driver._position_problems(tree, problem)
     for part in _driver._optimization_parts(tree).values():
         part_problem = problems[part.root]
-        enclosing = _driver._enclosing_problems(tree, part.root, problems)
-        if enclosing:
-            _check_child_problem(part, part_problem, enclosing)
+        enclosing = (
+            *_driver._enclosing_problems(tree, part.root, problems),
+            *caller_enclosing,
+        )
+        _check_child_problem(part, part_problem, enclosing)
         for diagnostic in _problem_checks(part, part_problem):
             if diagnostic.severity is Severity.ERROR:
                 raise ConfigurationError(
@@ -256,12 +260,20 @@ def _create_branch(
                 "optimization_takes_no_rows",
             )
         rows = _start_rows(population, resolved, template_position)
+    outer_problems = _driver._position_problems(
+        tables.tree, tables.optimization.problem
+    )
+    enclosing = (
+        *_driver._enclosing_problems(tables.tree, template_position, outer_problems),
+        *tables.enclosing,
+    )
     copied, tree, problems = _copy_template(
         template,
         tables,
         resolved,
         template_position,
         without_initializer=rows is not None,
+        caller_enclosing=enclosing,
     )
     seed = _branch_seed(
         tables.streams.entropy,
@@ -301,16 +313,27 @@ def _create_branch(
         streams=streams,
         ledger=ledger,
         problem_scope=scope,
+        enclosing=enclosing,
     )
     branch_tables.problems_checked = True
-    try:
-        for part in _driver._optimization_parts(tree).values():
-            branch_tables._register_problem(part.root, problems[part.root])
-        completion, refill, failure = _driver._mode_facts(
-            copied, None, run.failed_trial_results
+    parts = _driver._optimization_parts(tree)
+    for part in parts.values():
+        branch_tables._check_problem(part.root, problems[part.root])
+    if rows is not None:
+        attributes, _, _ = _driver._columns(
+            problems[template_position], parts[template_position]
         )
-        if failure is not None:
-            raise failure
+        _check_start_rows(
+            rows,
+            {attribute.name: attribute for attribute in attributes},
+            template_position,
+        )
+    completion, refill, failure = _driver._mode_facts(
+        copied, None, run.failed_trial_results
+    )
+    if failure is not None:
+        raise failure
+    try:
         branch_tables._start(
             copied,
             template_position,
@@ -320,9 +343,13 @@ def _create_branch(
             history_channels=None,
         )
         if rows is not None:
-            _place_start_rows(
-                branch_tables.optimization.published.population, rows, template_position
+            branch_tables.optimization.published.population._extend_internal(
+                rows, preserve_ids=True
             )
+        for part in parts.values():
+            if part.root == template_position:
+                continue
+            branch_tables._register_problem(part.root, problems[part.root])
     except BaseException:
         branch_tables._close()
         raise

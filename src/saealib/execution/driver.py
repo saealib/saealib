@@ -394,6 +394,7 @@ class _OptimizationTables:
         streams: _RandomStreams,
         ledger: _EvaluationLedger,
         problem_scope: str | None = None,
+        enclosing: tuple[Any, ...] = (),
     ) -> None:
         self.run: Any = run
         self.tree: Any = tree
@@ -404,6 +405,8 @@ class _OptimizationTables:
         self.streams: Any = streams
         self.ledger: Any = ledger
         self.problem_scope = problem_scope
+        # Problems around the caller of a short-lived optimization.
+        self.enclosing = enclosing
         self.optimization: Any = None
         self.closed = False
         self.problems_checked = False
@@ -465,8 +468,8 @@ class _OptimizationTables:
         if optimization is not None:
             optimization._on_role_call(event)
 
-    def _register_problem(self, position: Position, problem: Any) -> None:
-        """Register one Problem and its sources with this set's ledger."""
+    def _check_problem(self, position: Position, problem: Any) -> list[Any]:
+        """Refuse a Problem whose chain another side already counts."""
         run = self.run
         ledger = self.ledger
         counts = run._problem_counts
@@ -479,15 +482,33 @@ class _OptimizationTables:
             count = counts.get(node)
             conflict = count is not None and count.owner not in (None, side)
             if not conflict and not run_side:
-                conflict = run.ledger._knows_problem_or_function(node)
+                conflict = run.ledger._knows_problem(node)
             if conflict:
-                counter = "a given evaluator" if run_side else "the run"
-                raise ConfigurationError(
-                    f"{position}: {counter} already evaluates this Problem, its "
-                    "function, or a source of it; give this optimization its own "
-                    "Problem, without that one as its source",
-                    code="branch_problem",
-                )
+                if run_side:
+                    message = (
+                        f"{position}: a given evaluator already evaluates this "
+                        "Problem, its function, or a source of it; pass evaluator= "
+                        "to evaluate the inner optimization with a given evaluator, "
+                        "or give it its own Problem without that one as its source"
+                    )
+                else:
+                    message = (
+                        f"{position}: the run already evaluates this Problem, its "
+                        "function, or a source of it; the function of the caller is "
+                        "evaluated by the run's evaluator; give this optimization its "
+                        "own Problem, without that one as its source"
+                    )
+                raise ConfigurationError(message, code="branch_problem")
+        return chain
+
+    def _register_problem(self, position: Position, problem: Any) -> None:
+        """Register one Problem and its sources with this set's ledger."""
+        run = self.run
+        ledger = self.ledger
+        counts = run._problem_counts
+        run_side = ledger is run.ledger
+        side = _COUNT_RUN if run_side else _COUNT_GIVEN
+        chain = self._check_problem(position, problem)
         branch = run_side and not self.outlives_step
         journal = run.open_attempt.journal if branch or not run_side else None
         ledger.register_problem(

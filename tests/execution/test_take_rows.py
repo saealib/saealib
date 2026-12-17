@@ -185,8 +185,7 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
 
     problem = _problem(2, func=shared)
     inner = Optimizer(FixedStrategy(n=1), FixedInitializer([0.5, 0.5]), max_gen(1))
-    # The inner problem uses the same function, direction, dimension, and bounds.
-    inner_problem = _problem(2, func=shared)
+    inner_problem = problem.derive()
     box: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -319,7 +318,7 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
         return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
 
     caller_problem = _problem(2, func=shared, lb=[-1.0, -1.0], ub=[1.0, 1.0])
-    inner_problem = _problem(2, func=shared, lb=[-100.0, -100.0], ub=[100.0, 100.0])
+    inner_problem = caller_problem.derive(lb=[-100.0, -100.0], ub=[100.0, 100.0])
     inner = _template(1, 2)
     box: dict[str, Any] = {}
 

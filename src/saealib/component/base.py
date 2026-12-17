@@ -494,7 +494,9 @@ class Component(metaclass=ComponentMeta):
             the one of the calling optimization.  Evaluations are counted per
             ``Problem`` object for as long as the run uses it, so a problem kept
             over several steps keeps its count: give ``max_fe`` a new problem,
-            or one from ``derive()``, each time.
+            or one from ``derive()``, each time.  A template that carries
+            ``max_fe`` cannot solve the calling optimization's problem; give
+            the copy a problem from ``derive()`` instead.
         evaluator : Evaluator or None, optional
             ``None`` evaluates with the run's evaluator through the run's ledger
             and counts in the evaluation count of the problem.  An evaluator

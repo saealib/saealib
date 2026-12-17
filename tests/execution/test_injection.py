@@ -1135,22 +1135,22 @@ def test_a_fatal_ledger_found_by_the_request_leaves_the_trial_to_the_driver() ->
 # ------------------------------------------------------------ final observation
 
 
-def test_a_run_that_finishes_without_a_trial_applies_no_rows() -> None:
+def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
     spent = _make(hard_max_fe=0)
     try:
         earlier = spent.optimization.observation
-        runtime_rows = _values(spent.optimization.published.archive, "id")
         spent.request(_command(target="population"))
         finished = spent.run()
-        assert len(runtime_rows) == 0
-        assert _values(finished.archive, "id") == runtime_rows
-        assert _values(finished.population, "id") == []
-        assert finished.archive is earlier.archive
-        assert finished.population is earlier.population
-        assert len(spent._rows) == 1
-        assert spent.allocator.next_value == 0
+        assert _values(finished.archive, "id") == [0]
+        assert _values(finished.population, "id") == [0]
+        assert _values(finished.population, "f") == [[-999.0]]
+        assert finished.archive is not earlier.archive
+        assert finished.population is not earlier.population
+        assert finished.finish_reason == "hard_max_fe"
+        assert spent.optimization.finish_reason == "hard_max_fe"
+        assert spent._rows == []
+        assert spent.allocator.next_value == 1
         assert spent.step() is StepStatus.FINISHED
-        assert len(spent._rows) == 1
     finally:
         spent.close()
     stopped = _Runtime(
@@ -1162,12 +1162,14 @@ def test_a_run_that_finishes_without_a_trial_applies_no_rows() -> None:
     try:
         assert stopped.step() is StepStatus.ADVANCED
         earlier = stopped.optimization.observation
-        archived = _values(stopped.optimization.published.archive, "f")
         stopped.request(_command())
         assert stopped.step() is StepStatus.FINISHED
-        assert _values(stopped.optimization.observation.archive, "f") == archived
+        finished = stopped.optimization.observation
+        assert finished.finish_reason == "termination"
+        assert finished.gen == earlier.gen
+        assert _count_values(_values(finished.archive, "f"), [-999.0]) == 1
         assert _count_values(_values(earlier.archive, "f"), [-999.0]) == 0
-        assert len(stopped._rows) == 1
+        assert stopped._rows == []
     finally:
         stopped.close()
 

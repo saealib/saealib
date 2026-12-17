@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from contextlib import contextmanager
 from typing import Any, ClassVar
@@ -556,13 +557,16 @@ def test_receive_over_the_remaining_budget_drops_before_allocating() -> None:
         assert len(child.observation.archive) == 2
 
 
-def test_receive_using_the_last_budget_counts_it_without_taking_the_row() -> None:
+@pytest.mark.parametrize("target", ["archive", "population"])
+def test_receive_using_the_last_budget_takes_the_row_and_finishes(
+    target: str,
+) -> None:
     child, _ = _child_strategy(_problem(2, hard_max_fe=2), n=1, termination=max_gen(4))
     events: list[Any] = []
 
-    def action(target: Optimizer, step: int) -> None:
+    def action(target_optimizer: Optimizer, step: int) -> None:
         if step == 2:
-            target.receive([1.0, 2.0])
+            target_optimizer.receive([1.0, 2.0], target=target)
 
     root = _Relay(child, action=action)
     with _open(root, _problem(1)) as runtime:
@@ -572,8 +576,10 @@ def test_receive_using_the_last_budget_counts_it_without_taking_the_row() -> Non
         assert runtime.step() is StepStatus.ADVANCED
         assert child.observation.fe == 2
         assert child.observation.finish_reason == "hard_max_fe"
-        assert child.observation.step == 0
-        assert [1.0, 2.0] not in _rows(child.observation.archive, "x")
+        assert child.observation.step == 1
+        assert [1.0, 2.0] in _rows(child.observation.archive, "x")
+        if target == "population":
+            assert [1.0, 2.0] in _rows(child.observation.population, "x")
         appended = [
             event for event in events if event.origin_kind == ORIGIN_KIND_APPENDED_ROWS
         ]
@@ -657,9 +663,14 @@ def _failure_snapshot(
 
 
 def _receive_failure_run(
-    point: str | None, monkeypatch: pytest.MonkeyPatch
+    point: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    hard_max_fe: int | None = None,
 ) -> tuple[Any, ...]:
-    child, strategy = _child_strategy(_problem(2), n=2, termination=max_gen(4))
+    child, strategy = _child_strategy(
+        _problem(2, hard_max_fe=hard_max_fe), n=2, termination=max_gen(4)
+    )
     received = [1.0, 2.0]
     evaluator = _FailCollectOnce(RuntimeError("collect failed"))
     events: list[Any] = []
@@ -748,6 +759,155 @@ def test_receive_failure_at_each_point_retries_like_the_uninterrupted_run(
 ) -> None:
     expected = _receive_failure_run(None, monkeypatch)
     assert _receive_failure_run(point, monkeypatch) == expected
+
+
+@pytest.mark.parametrize(
+    ("point", "hard_max_fe"),
+    [
+        ("after_receive", 3),
+        ("evaluation", 3),
+        ("intake", 3),
+        ("propose", 4),
+        ("apply", 5),
+        ("after_step", 5),
+        ("publication", 5),
+    ],
+)
+def test_receive_failure_at_each_point_retries_under_a_tight_budget(
+    point: str, hard_max_fe: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        expected = _receive_failure_run(None, monkeypatch, hard_max_fe=hard_max_fe)
+        actual = _receive_failure_run(point, monkeypatch, hard_max_fe=hard_max_fe)
+    assert actual == expected
+    assert not any(
+        "needs more than the remaining" in str(item.message) for item in caught
+    )
+
+
+def test_a_retry_reuses_one_row_and_evaluates_another_under_a_tight_budget() -> None:
+    problem = _problem(2, hard_max_fe=6)
+    child, _ = _child_strategy(problem, n=1, termination=max_gen(4))
+    reused = [[1.0, 2.0], [0.25, -0.5]]
+    replaced = [[0.5, 0.5]]
+    added = [[0.75, -0.25]]
+    state = {"attempts": 0}
+    events: list[Any] = []
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        state["attempts"] += 1
+        target.receive(reused, target="population")
+        target.receive(
+            replaced if state["attempts"] == 1 else added, target="population"
+        )
+
+    def after_step(step: int) -> None:
+        if step == 2 and state["attempts"] == 1:
+            raise RuntimeError("failed after the first child step")
+
+    root = _Relay(child, action=action, after_step=after_step)
+    evaluator = ScriptedEvaluator()
+    with _open(root, _problem(1), evaluator, seed=4) as runtime:
+        runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
+        runtime.step()
+        runtime.step()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            allocated = runtime.allocator.next_value
+            with pytest.raises(RuntimeError, match="first child step"):
+                runtime.step()
+            assert runtime.allocator.next_value == allocated
+            while runtime.step() is not StepStatus.FINISHED:
+                pass
+        assert not any(
+            "needs more than the remaining" in str(item.message) for item in caught
+        )
+        assert runtime.ledger.charged_for(problem) <= 6
+        archive_x = _rows(child.observation.archive, "x")
+        for row in (*reused, *added):
+            assert row in archive_x
+        assert replaced[0] not in archive_x
+        appended = [
+            request.candidate_ids.tolist()
+            for request in evaluator.submitted
+            if request.metadata.get("origin_kind") == ORIGIN_KIND_APPENDED_ROWS
+        ]
+        assert len(appended) == 3
+
+
+@pytest.mark.parametrize("failure", ["before the child stepped", "child proposal"])
+def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken(
+    failure: str,
+) -> None:
+    problem = _problem(2, hard_max_fe=2)
+    child, strategy = _child_strategy(problem, n=1, termination=max_gen(4))
+    new_row = [0.25, -0.5]
+    state = {"attempts": 0}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        state["attempts"] += 1
+        if state["attempts"] > 1:
+            target.receive(new_row, target="population")
+        elif failure == "child proposal":
+            strategy.fail_on_call[len(strategy.attempts) + 1] = RuntimeError(failure)
+        else:
+            raise RuntimeError(failure)
+
+    root = _Relay(child, action=action)
+    with _open(root, _problem(1), seed=5) as runtime:
+        runtime.step()
+        runtime.step()
+        with pytest.raises(RuntimeError, match=failure):
+            runtime.step()
+        while runtime.step() is not StepStatus.FINISHED:
+            pass
+        assert child.observation.fe == 2
+        assert child.observation.finish_reason == "hard_max_fe"
+        assert new_row in _rows(child.observation.archive, "x")
+        assert new_row in _rows(child.observation.population, "x")
+
+
+def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
+    problem = _problem(2, hard_max_fe=3)
+    child, _ = _child_strategy(problem, n=1, termination=max_gen(4))
+    received = {"rows": [[0.1, 0.2], [0.3, 0.4]]}
+    attempts = {"n": 0}
+
+    def action(target: Optimizer, step: int) -> None:
+        if step != 2:
+            return
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            target.receive(received["rows"], target="population")
+        else:
+            target.receive([[0.5, 0.6], [0.7, 0.8]], target="population")
+
+    def after_step(step: int) -> None:
+        if step == 2 and attempts["n"] == 1:
+            raise RuntimeError("failed after the first attempt")
+
+    root = _Relay(child, action=action, after_step=after_step)
+    with _open(root, _problem(1)) as runtime:
+        runtime.step()
+        runtime.step()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with pytest.raises(RuntimeError, match="first attempt"):
+                runtime.step()
+            while runtime.step() is not StepStatus.FINISHED:
+                pass
+        assert any(
+            "needs more than the remaining" in str(item.message) for item in caught
+        )
+        assert runtime.ledger.charged_for(problem) <= 3
+        archive_x = _rows(child.observation.archive, "x")
+        assert [0.5, 0.6] not in archive_x
+        assert [0.7, 0.8] not in archive_x
 
 
 def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> None:

@@ -1279,12 +1279,17 @@ class _CommitPoint:
                     diagnostic=error.diagnostics[0],
                     source=self._source_for(error.diagnostics[0]),
                 )
-        by_part: dict[Position, list[Position]] = {}
+        # An optimization is checked again when anything below it changes.
+        by_part: dict[Position, set[Position]] = {}
         for position in sorted(self.entering):
             owner = owners.get(position)
             if owner is not None:
-                by_part.setdefault(owner, []).append(position)
-        for root_position, entering in by_part.items():
+                by_part.setdefault(owner, set()).add(position)
+            while owner is not None:
+                by_part.setdefault(owner, set()).add(owner)
+                parent = self.applied_tree.parent_of(owner)
+                owner = None if parent is None else owners[parent]
+        for root_position, positions in by_part.items():
             part = parts[root_position]
             existing = self.tables.optimizations.get(root_position)
             if (
@@ -1313,7 +1318,7 @@ class _CommitPoint:
                     part,
                     problem,
                     enclosing,
-                    positions=entering,
+                    positions=sorted(positions),
                     population_size=size,
                     call=self._user_call,
                     warn=True,
@@ -2287,9 +2292,14 @@ def _component_replacement_diagnostics(
         code = getattr(error, "code", None) or "component_protocol_mismatch"
         return (_diagnostic(position, str(error), code),)
     return tuple(
-        diagnostic
-        if diagnostic.path == position
-        else replace(diagnostic, path=position)
+        replace(
+            diagnostic,
+            path=(
+                Position(*position.parts, *diagnostic.path.parts)
+                if isinstance(diagnostic.path, Position)
+                else position
+            ),
+        )
         for diagnostic in diagnostics
     )
 
@@ -2393,7 +2403,8 @@ def _check_child_problem(
                     part.root,
                     f"{part.root} solves the same problem as its enclosing "
                     "optimization and carries max_fe; give it its own count and "
-                    "budget with Problem.derive()",
+                    "budget with Problem.derive() and evaluate it with the run's "
+                    "evaluator",
                     "shared_problem_with_max_fe",
                     (
                         "Pass problem=<the enclosing problem>.derive(...) to the "
@@ -2409,7 +2420,8 @@ def _check_child_problem(
                 part.root,
                 f"{part.root} evaluates the same function in a problem that does "
                 "not have the enclosing problem as its source; give it a problem "
-                "derived from the enclosing problem with Problem.derive()",
+                "derived from the enclosing problem with Problem.derive() and "
+                "evaluate it with the run's evaluator",
                 "unrelated_problem_shares_function",
                 (
                     "Pass problem=<the enclosing problem>.derive(...) so the "

@@ -509,12 +509,11 @@ class Optimizer(Component):
         there at the start of its next ``step_once()``, after its stop test,
         and taken into its collections before the step proposes.  A step that
         fails drops the rows it received and reuses the rows it already
-        evaluated on retry.  Rows still queued when the optimization finishes
-        are dropped without evaluation or charge.  Rows that need more than
-        the remaining evaluation budget are dropped with a warning before they
-        allocate IDs or evaluate; rows that use the last of the budget are
-        evaluated and charged, and if no evaluation budget remains for that
-        step the step finishes without taking them into the collections.
+        evaluated on retry.  Rows still waiting for their evaluation when the
+        optimization finishes are dropped without evaluation or charge.  Rows that need
+        more than the remaining evaluation budget are dropped with a warning before they
+        allocate IDs or evaluate; rows that use the last of the budget are evaluated and
+        charged, and the step takes them into the collections and finishes.
         """
         runtime = _optimizer_runtime(self)
         runtime._optimization_for_component(self).receive(x, target)

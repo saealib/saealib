@@ -7,9 +7,15 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from saealib.component.tree import build_tree
+from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
+from saealib.execution._optimization_parts import (
+    _optimization_parts,
+    _position_problems,
+)
 from saealib.execution.commit import (
-    _config_error,
+    _refuses_injected_rows,
     _same_evaluated_problem,
 )
 from saealib.execution.driving import (
@@ -35,10 +41,10 @@ class Islands(Optimizer):
     source by that island's comparator and overwrites the worst rows of a
     target by its own comparator, keeping the target rows' candidate IDs.
     Values move only between islands whose problems evaluate the same objective
-    function with the same evaluation adapter, constraints, direction, number of
-    variables, and number of objectives. Bounds may differ when either problem was
-    derived with other bounds; a moved row may then lie outside the target island's
-    range.
+    function with the same evaluation adapter, constraints, direction, kind of
+    space, number of variables, and number of objectives. Bounds may differ when
+    either problem was derived with other bounds; a moved row may then lie outside
+    the target island's range.
 
     The component has no strategy, initializer, termination condition, or
     comparator of its own and publishes empty collections. Its islands are the
@@ -167,7 +173,6 @@ class Islands(Optimizer):
     ) -> Proposal:
         """Advance every island to its initial population without migration."""
         del archive, pareto_archive, progress, limit
-        self._check_configuration()
         self.migration_events = []
         self._last_migrations = {}
         for island in self.islands:
@@ -212,44 +217,70 @@ class Islands(Optimizer):
             island.observation.finish_reason is not None for island in self.islands
         )
 
-    def _check_configuration(self) -> None:
-        """Refuse migration between islands whose rows cannot be exchanged."""
+    def _replacement_diagnostics(
+        self, problem: Any, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Return the diagnostics of migration between the islands."""
+        del population_size
         if self.migration_interval <= 0:
-            return
+            return ()
+        tree = build_tree(self)
+        parts = _optimization_parts(tree)
+        problems = _position_problems(tree, problem)
         edges = [
             (int(source), int(target))
             for source, target in np.argwhere(self._adjacency)
         ]
+        diagnostics: list[Diagnostic] = []
         for index in sorted({target for _, target in edges}):
-            _state_of(self.islands[index])._check_takes_rows()
-        endpoints = sorted({index for edge in edges for index in edge})
-        for index in endpoints:
-            island = self.islands[index]
-            if island.comparator is None:
-                raise _config_error(
-                    island.observation.position,
-                    f"island {index} has no comparator to rank rows for migration",
-                    "island_without_comparator",
+            island_position = tree.position_of(self.islands[index])
+            refusal = _refuses_injected_rows(parts[island_position])
+            if refusal is not None:
+                component = tree[refusal]
+                message = (
+                    f"{type(component).__name__} at {refusal} declares "
+                    "population.accepts_injected_rows=False, so the optimization "
+                    f"at {island_position} cannot take rows from outside"
+                )
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.ERROR,
+                        code="optimization_takes_no_rows",
+                        message=message,
+                        path=refusal,
+                    )
                 )
         for source, target in edges:
-            if not _same_evaluated_problem(
-                self.islands[source].problem, self.islands[target].problem
+            left_position = tree.position_of(self.islands[source])
+            right_position = tree.position_of(self.islands[target])
+            left = problems[left_position]
+            right = problems[right_position]
+            if (
+                _same_evaluated_problem(left, right)
+                and left.space.representation == right.space.representation
             ):
-                position = self.islands[target].observation.position
-                raise _config_error(
-                    position,
-                    f"migration edge ({source}, {target}) joins islands whose "
-                    "problems differ in their objective function, evaluation "
-                    "adapter, constraints, direction, dimension, or number of "
-                    "objectives",
-                    "island_problem_mismatch",
+                continue
+            message = (
+                f"migration edge ({source}, {target}) joins islands whose "
+                "problems differ in their objective function, evaluation "
+                "adapter, constraints, direction, space, dimension, or number "
+                "of objectives"
+            )
+            diagnostics.append(
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="island_problem_mismatch",
+                    message=message,
+                    path=right_position,
                 )
+            )
+        return tuple(diagnostics)
 
     def _migrate_ready(self) -> None:
         """Collect every ready edge, then write all migrations."""
         observations = [island.observation for island in self.islands]
         live = [observation.finish_reason is None for observation in observations]
-        migrations: list[tuple[int, np.ndarray, dict[str, np.ndarray]]] = []
+        migrations: list[tuple[int, np.ndarray, dict[str, np.ndarray], Any]] = []
         events = list(self.migration_events)
         last = dict(self._last_migrations)
         for source, target in np.argwhere(self._adjacency):
@@ -283,13 +314,16 @@ class Islands(Optimizer):
                     values = _migration_values(
                         edge, source_population, target_population, best
                     )
-                    migrations.append((target_index, worst.copy(), values))
+                    genome = source_population.genomes.take(best)
+                    migrations.append((target_index, worst.copy(), values, genome))
                 last[edge] = generation
                 events.append(edge)
         self._last_migrations = last
         self.migration_events = events
-        for target_index, worst, values in migrations:
-            _state_of(self.islands[target_index])._place_rows(worst, values)
+        for target_index, worst, values, genome in migrations:
+            _state_of(self.islands[target_index])._place_rows(
+                worst, values, genome=genome
+            )
 
 
 def _state_of(island: Any) -> Any:
@@ -307,7 +341,7 @@ def _migration_values(
 ) -> dict[str, np.ndarray]:
     values: dict[str, np.ndarray] = {}
     for name, target_attr in target.schema.items():
-        if name == "id":
+        if name in {"id", "x"}:
             continue
         if name not in source.schema:
             if name == OBJECTIVE_SOURCE_COLUMN:

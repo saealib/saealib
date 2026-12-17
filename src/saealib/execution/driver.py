@@ -468,8 +468,8 @@ class _OptimizationTables:
         if optimization is not None:
             optimization._on_role_call(event)
 
-    def _check_problem(self, position: Position, problem: Any) -> list[Any]:
-        """Refuse a Problem whose chain another side already counts."""
+    def _register_problem(self, position: Position, problem: Any) -> None:
+        """Register one Problem and its sources with this set's ledger."""
         run = self.run
         ledger = self.ledger
         counts = run._problem_counts
@@ -499,18 +499,8 @@ class _OptimizationTables:
                         "own Problem, without that one as its source"
                     )
                 raise ConfigurationError(message, code="branch_problem")
-        return chain
-
-    def _register_problem(self, position: Position, problem: Any) -> None:
-        """Register one Problem and its sources with this set's ledger."""
-        run = self.run
-        ledger = self.ledger
-        counts = run._problem_counts
-        run_side = ledger is run.ledger
-        side = _COUNT_RUN if run_side else _COUNT_GIVEN
-        chain = self._check_problem(position, problem)
         branch = run_side and not self.outlives_step
-        journal = run.open_attempt.journal if branch or not run_side else None
+        journal = self.hooks.journal if branch or not run_side else None
         ledger.register_problem(
             position,
             problem,
@@ -1205,20 +1195,20 @@ class _Runtime:
         open trial is rolled back by the next `step`, inside its guard.
 
         A row request is detached, converted, and validated when it is made, and it then
-        waits in the run's row queue until a trial begins.  The rows belong to the
-        collections, problem, and budget of the root optimization.  A request without
-        rows changes no collection, so it is validated and not queued.  A fresh trial
+        waits in the run's row queue until a trial begins. The rows belong to the
+        collections, problem, and budget of the root optimization. A request without
+        rows changes no collection, so it is validated and not queued. A fresh trial
         fixes the head of the queue it takes before it calls anything: it takes the
         evaluated entries up to the first one that still needs its values, and a retry
         of a step takes exactly what that step's first trial took, so it allocates the
-        same candidate IDs and its plan matches the one the ledger can adopt.  Entries
+        same candidate IDs and its plan matches the one the ledger can adopt. Entries
         queued after a trial began wait for a later trial, the trial's publication
-        retires exactly the range it took, and a run that finishes without beginning a
-        trial never applies them.  An unevaluated request is evaluated by the commit
-        point at the start of a trial, which charges its rows to the budget and turns it
-        into an evaluated entry with the IDs it allocated; the rows that come back with
-        true values join the trial, and the rows that fail or never complete are
-        dropped.
+        retires exactly the range it took, and a run that finishes takes every evaluated
+        entry that waits and drops the others without a charge. An unevaluated request
+        is evaluated by the commit point at the start of a trial, which charges its rows
+        to the budget and turns it into an evaluated entry with the IDs it allocated;
+        the rows that come back with true values join the trial, and the rows that fail
+        or never complete are dropped.
         """
         if not isinstance(
             command,
@@ -1840,7 +1830,7 @@ class _Optimization:
         if step >= 1 and self._stop_holds():
             self._stop_cause = "termination"
         if step >= 1 and self._stop_cause is not None and not self._refilling(step):
-            return self._finish(self._stop_cause)
+            return self._take_rows_and_finish(self._stop_cause)
         if self._refilling(step):
             if self._stop_cause is None:
                 self._generation_start(step)
@@ -1848,13 +1838,12 @@ class _Optimization:
         row_requests: tuple[tuple[Any, ...], ...] = ()
         if not self._owns_run:
             row_requests = self._evaluate_child_rows()
-        memory = self._memory.get(step)
         limit = self._limit()
         if limit == 0:
             self._stop_cause = "hard_max_fe"
-            return self._finish("hard_max_fe", row_requests=row_requests)
+            return self._take_rows_and_finish("hard_max_fe", row_requests)
         self._generation_start(step)
-        trial = self._begin(step, memory, limit)
+        trial = self._begin(step, self._memory.get(step), limit)
         trial.row_requests = row_requests
         self._propose(trial)
         self._run._check_close()
@@ -1889,6 +1878,38 @@ class _Optimization:
         self._stop_checked = observation
         self._stop_result = result
         return result
+
+    def _take_rows_and_finish(
+        self, reason: str, row_requests: tuple[tuple[Any, ...], ...] = ()
+    ) -> StepStatus:
+        """Finish without a proposal, publishing the evaluated rows that wait."""
+        if all(isinstance(entry, _AppendUnevaluatedRows) for entry in self._rows):
+            return self._finish(reason, row_requests=row_requests)
+        step = self.step_index
+        self._generation_start(step)
+        trial = self._begin(step, self._memory.get(step), self._limit())
+        trial.row_requests = row_requests
+        self._publish(trial, finish_reason=reason)
+        return self._finish(reason)
+
+    def _take_last_rows(self, trial: _Trial) -> None:
+        """Take every evaluated row that still waits into the closing trial.
+
+        No later trial follows, so rows that are not evaluated are dropped
+        without a charge.
+        """
+        memory = trial.memory
+        queued, taken = self._rows, memory.rows
+
+        def restore() -> None:
+            self._rows, memory.rows = queued, taken
+
+        self._on_failure(restore)
+        self._rows = [
+            entry for entry in queued if not isinstance(entry, _AppendUnevaluatedRows)
+        ]
+        memory.rows = len(self._rows)
+        _append_evaluated_rows(self, trial, self._rows[taken:])
 
     def _limit(self) -> int | None:
         """Return the rows the step may add, or ``None`` without a budget."""
@@ -1956,9 +1977,7 @@ class _Optimization:
         self._on_failure(lambda trial=trial: self._undo_trial(trial))
         memory.rows = rows
         if rows:
-            _append_evaluated_rows(self, trial, rows)
-            self._run._check_close()
-            self._run._check_fatal()
+            _append_evaluated_rows(self, trial, self._rows[:rows])
         return trial
 
     def _propose(self, trial: _Trial) -> None:
@@ -2324,28 +2343,35 @@ class _Optimization:
         """Evaluate one queued row request and return its evaluated entry."""
         ledger = self.tables.ledger
         row_count = len(entry.genomes)
+        saved_allocator = self._run.allocator.next_value
+        ids = self._run.allocator.allocate(row_count)
+        rows_owner = self.published.population.empty_like(capacity=row_count)
+        rows_owner._extend_internal(
+            {"id": ids, "genomes": entry.genomes}, preserve_ids=True
+        )
+        plan = _split_request(
+            self,
+            ids,
+            {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
+        )
+        adopt = self._adoptable(plan, rows_owner, self.tables.ledger_step)
+        adopted_rows = sum(len(record.candidate_ids) for record in adopt)
+        new_rows = row_count - adopted_rows
+        hold = None
+        if new_rows:
+            try:
+                hold = ledger.hold_budget(new_rows, problem=self.problem)
+            except BudgetExhaustedError:
+                self._run.allocator._reset(saved_allocator)
+                warnings.warn(
+                    f"a row request of {row_count} rows needs more than the remaining "
+                    f"evaluation budget of {ledger.remaining_fe(self.problem)} rows; "
+                    "it is dropped",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+                return None
         try:
-            hold = ledger.hold_budget(row_count, problem=self.problem)
-        except BudgetExhaustedError:
-            warnings.warn(
-                f"a row request of {row_count} rows needs more than the remaining "
-                f"evaluation budget of {self._limit()} rows; it is dropped",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            return None
-        try:
-            ids = self._run.allocator.allocate(row_count)
-            rows_owner = self.published.population.empty_like(capacity=row_count)
-            rows_owner._extend_internal(
-                {"id": ids, "genomes": entry.genomes}, preserve_ids=True
-            )
-            plan = _split_request(
-                self,
-                ids,
-                {ORIGIN_KIND_METADATA: ORIGIN_KIND_APPENDED_ROWS},
-            )
-            adopt = self._adoptable(plan, rows_owner, self.tables.ledger_step)
             if on_issue is not None:
                 on_issue()
             _issue_and_wait(
@@ -2360,7 +2386,7 @@ class _Optimization:
             )
             outcome = _outcome(rows_owner, ids)
         finally:
-            if not ledger.fatal:
+            if hold is not None and not ledger.fatal:
                 ledger.release(hold)
         kept = outcome.candidate_ids
         dropped = row_count - len(kept)
@@ -3120,13 +3146,15 @@ class _Optimization:
         self,
         indices: np.ndarray,
         values: dict[str, np.ndarray],
+        *,
+        genome: Any = None,
     ) -> None:
         """Overwrite rows of this optimization's published population."""
         self._check_takes_rows()
         old_published = self._published
         old_observation = self._observation
         population = _copy_collection(old_published.population)
-        population.update_rows(indices, values)
+        population.update_rows(indices, values, genome=genome)
         self._published = _PublishedCollections(
             population=population,
             archive=old_published.archive,
@@ -3201,6 +3229,8 @@ class _Optimization:
         finish_reason: str | None,
     ) -> _Publication:
         """Do the work of a step publication that a rollback can undo."""
+        if finish_reason is not None:
+            self._take_last_rows(trial)
         self._take_pending(trial)
         entry = self._plan_of(trial)
         if finish_reason is not None or self._run.failed_trial_results != "budget":
@@ -3274,6 +3304,8 @@ class _Optimization:
         finish_reason: str | None,
     ) -> _Publication:
         """Do the work of a refilling publication that a rollback can undo."""
+        if finish_reason is not None:
+            self._take_last_rows(trial)
         self._take_pending(trial)
         entry = self._plan_of(trial)
         if advance or release:
@@ -4498,17 +4530,16 @@ def _queued_row_count(optimization: Any) -> int:
     return count
 
 
-def _append_evaluated_rows(optimization: Any, trial: Any, count: int) -> None:
-    """Record the first ``count`` queued rows in one trial's working collections.
+def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -> None:
+    """Record evaluated rows of the queue in one trial's working collections.
 
-    The range is fixed by the caller before it runs any callout, so a request
+    The rows are fixed by the caller before it runs any callout, so a request
     queued from inside the intake waits for a later trial.  A row takes the
     candidate ID the entry carries when it already has one, and an ID of the
     run's allocator otherwise; it enters through `_intake`, which records it
     without evaluating or charging it.  The trial is the unit of the change: its
     rollback discards these rows, and its publication retires them.
     """
-    requests = optimization._rows[:count]
     for request in requests:
         rows = len(request.genomes)
         ids = request.candidate_ids
@@ -4532,6 +4563,8 @@ def _append_evaluated_rows(optimization: Any, trial: Any, count: int) -> None:
                 trial.population if request.target == _POPULATION_TARGET else None
             ),
         )
+        optimization._run._check_close()
+        optimization._run._check_fatal()
 
 
 def _empty_collections(

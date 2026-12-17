@@ -21,6 +21,7 @@ from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
+from saealib.component.position import Position
 from saealib.exceptions import (
     ConfigurationError,
     EvaluationFatalError,
@@ -34,7 +35,7 @@ from saealib.execution.commit import (
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
 )
-from saealib.execution.driving import StepStatus
+from saealib.execution.driving import Proposal, StepStatus
 from saealib.execution.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -1108,28 +1109,22 @@ def test_a_request_made_before_the_first_step_is_evaluated_at_step_zero() -> Non
 # --------------------------------------------------------------------- budget
 
 
-def test_a_request_over_the_remaining_budget_is_dropped_before_it_allocates(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_request_over_the_remaining_budget_is_dropped_without_side_effects() -> None:
     runtime = _make(Strategy(n=2), hard_max_fe=4)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         allocated = runtime.allocator.next_value
-        population_type = type(runtime.optimization.published.population)
-        calls: list[Any] = []
-        original = population_type.empty_like
-
-        def counted(self: Any, capacity: Any = None) -> Any:
-            calls.append(capacity)
-            return original(self, capacity)
-
-        monkeypatch.setattr(population_type, "empty_like", counted)
+        submitted = len(runtime.evaluator.submitted)
+        charged = runtime.ledger.charged
+        archive_ids = _ids(runtime.optimization.published.archive)
         runtime.request(_request([1.0, 1.0], [2.0, 2.0], [3.0, 3.0]))
         with pytest.warns(RuntimeWarning, match="needs more than the remaining"):
             runtime._commit_point()
-        assert calls == []
-        assert runtime.allocator.next_value == allocated
+        assert len(runtime.evaluator.submitted) == submitted
+        assert runtime.ledger.charged == charged
         assert runtime._rows == []
+        assert runtime.allocator.next_value == allocated
+        assert _ids(runtime.optimization.published.archive) == archive_ids
         runtime.request(_request([3.0, 3.0]))
         assert _settle(runtime) is StepStatus.ADVANCED
         _archive_has(runtime, [3.0, 3.0])
@@ -1137,15 +1132,63 @@ def test_a_request_over_the_remaining_budget_is_dropped_before_it_allocates(
         runtime.close()
 
 
-def test_a_request_that_spends_the_remaining_budget_finishes_the_run() -> None:
+def test_a_request_that_spends_the_remaining_budget_takes_the_rows_and_finishes() -> (
+    None
+):
     runtime = _make(Strategy(n=2), hard_max_fe=4)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         runtime.request(_request([1.0, 1.0], [2.0, 2.0]))
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "hard_max_fe"
-        assert [1.0, 1.0] not in _x_values(runtime.optimization.published.archive)
+        assert runtime.optimization.observation.finish_reason == "hard_max_fe"
+        assert runtime.optimization.observation.step == 1
+        assert _x_values(runtime.optimization.published.archive)[-2:] == [
+            [1.0, 1.0],
+            [2.0, 2.0],
+        ]
         assert runtime.optimization.observation.fe == runtime.ledger.charged == 4
+    finally:
+        runtime.close()
+
+
+def test_rows_evaluated_as_the_run_terminates_are_taken() -> None:
+    runtime = _make(Strategy(n=2), termination=lambda state: True)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        runtime.request(_request([1.0, 1.0]))
+        assert runtime.step() is StepStatus.FINISHED
+        observation = runtime.optimization.observation
+        assert observation.finish_reason == "termination"
+        assert observation.fe == 3
+        assert _x_values(observation.archive)[-1:] == [[1.0, 1.0]]
+    finally:
+        runtime.close()
+
+
+def test_a_retry_that_ends_the_run_takes_the_rows_requested_after_the_failure() -> None:
+    class FailsThenProposesNothing(Strategy):
+        def _propose(self, population, progress, limit):
+            if progress.step == 0:
+                return super()._propose(population, progress, limit)
+            self.attempts.append(progress.step)
+            if self.attempts.count(1) == 1:
+                raise RuntimeError("first attempt")
+            return Proposal(candidates=population.empty_like())
+
+    runtime = _make(FailsThenProposesNothing(n=2))
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError, match="first attempt"):
+            runtime.step()
+        runtime.request(
+            _AppendEvaluatedRows(_genomes([1.0, 1.0]), [[-999.0]], target="population")
+        )
+        assert runtime.step() is StepStatus.FINISHED
+        finished = runtime.optimization.observation
+        assert finished.finish_reason == "empty_proposal"
+        assert _x_values(finished.archive).count([1.0, 1.0]) == 1
+        assert _x_values(finished.population).count([1.0, 1.0]) == 1
     finally:
         runtime.close()
 
@@ -1722,5 +1765,151 @@ def test_a_retry_after_the_rows_joined_uses_the_same_ids_once() -> None:
         )
         assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert runtime._rows == []
+    finally:
+        runtime.close()
+
+
+def test_a_failed_root_step_restores_the_allocator_before_retry() -> None:
+    runtime = _make(Strategy(n=2))
+    node = runtime.optimization.root.strategy
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        node.fail_apply_on[2] = RuntimeError("apply failed")
+        allocated = runtime.allocator.next_value
+        with pytest.raises(RuntimeError, match="apply failed"):
+            runtime.step()
+        assert runtime.allocator.next_value == allocated
+        assert _settle(runtime) is StepStatus.ADVANCED
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("point", [None, "propose", "apply", "publication"])
+def test_root_row_requests_retry_under_a_tight_budget(
+    point: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def run(fail_point: str | None) -> tuple[Any, ...]:
+        evaluator = ScriptedEvaluator()
+        runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6)
+        node = runtime.optimization.root.strategy
+        try:
+            assert _settle(runtime) is StepStatus.ADVANCED
+            runtime.request(_request([1.0, 1.0], [2.0, 2.0]))
+            if fail_point == "propose":
+                node.fail_on_call[2] = RuntimeError("proposal failed")
+            elif fail_point == "apply":
+                node.fail_apply_on[2] = RuntimeError("application failed")
+            elif fail_point == "publication":
+                real = driver_module.OptimizationState
+                failed = {"once": True}
+
+                def building(**kwargs: Any) -> Any:
+                    if (
+                        failed["once"]
+                        and kwargs.get("position") == Position.root()
+                        and kwargs.get("step") == 1
+                    ):
+                        failed["once"] = False
+                        raise RuntimeError("publication failed")
+                    return real(**kwargs)
+
+                monkeypatch.setattr(driver_module, "OptimizationState", building)
+            if fail_point is not None:
+                with pytest.raises(RuntimeError):
+                    runtime.step()
+            while runtime.step() is not StepStatus.FINISHED:
+                pass
+            observation = runtime.optimization.observation
+            archive = runtime.optimization.published.archive
+            return (
+                observation.step,
+                observation.gen,
+                observation.fe,
+                observation.finish_reason,
+                _ids(archive),
+                _x_values(archive),
+                runtime.ledger.charged,
+                sorted(
+                    (int(request.request_id), request.candidate_ids.tolist())
+                    for request in evaluator.submitted
+                ),
+            )
+        finally:
+            runtime.close()
+
+    assert run(point) == run(None)
+
+
+def test_a_request_that_spends_the_budget_records_generation_and_evaluation() -> None:
+    from saealib.callback import (
+        GenerationEndEvent,
+        GenerationStartEvent,
+        PostEvaluationRequestEvent,
+        RunEndEvent,
+    )
+
+    runtime = _make(
+        Strategy(n=2),
+        hard_max_fe=4,
+        history_channels=("summary", "evaluation", "decision_candidates"),
+    )
+    events: list[Any] = []
+    request_events: list[Any] = []
+    for event_type in (GenerationStartEvent, GenerationEndEvent, RunEndEvent):
+        runtime.callbacks.register(
+            event_type, lambda event, name=event_type.__name__: events.append(name)
+        )
+    runtime.callbacks.register(PostEvaluationRequestEvent, request_events.append)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        events.clear()
+        request_events.clear()
+        runtime.request(_request([1.0, 1.0], [2.0, 2.0]))
+        assert runtime.step() is StepStatus.FINISHED
+        observation = runtime.optimization.observation
+        assert observation.step == 1
+        assert observation.gen == 0
+        assert observation.finish_reason == "hard_max_fe"
+        assert events == [
+            "GenerationStartEvent",
+            "GenerationEndEvent",
+            "RunEndEvent",
+        ]
+        appended = [
+            event
+            for event in request_events
+            if event.origin_kind == ORIGIN_KIND_APPENDED_ROWS
+        ]
+        assert len(appended) == 1
+        assert appended[0].size == 2
+        history = runtime.optimization.history
+        assert history is not None
+        summary = history.channel("summary")
+        assert summary["gen"].tolist() == [0, 0]
+        assert summary["fe"].tolist() == [2, 4]
+        evaluation = history.channel("evaluation")
+        assert evaluation["origin_kind"].tolist().count(ORIGIN_KIND_APPENDED_ROWS) == 1
+        decisions = history.channel("decision_candidates")
+        assert decisions == {}
+    finally:
+        runtime.close()
+
+
+def test_a_request_before_the_first_step_that_spends_the_budget_takes_its_rows() -> (
+    None
+):
+    runtime = _make(Strategy(n=2), hard_max_fe=2)
+    try:
+        runtime.request(_request([2.0, 3.0], [0.5, -1.0]))
+        assert runtime.step() is StepStatus.FINISHED
+        observation = runtime.optimization.observation
+        assert observation.step == 0
+        assert observation.gen == 0
+        assert observation.finish_reason == "hard_max_fe"
+        assert _x_values(runtime.optimization.published.archive) == [
+            [2.0, 3.0],
+            [0.5, -1.0],
+        ]
+        assert observation.fe == runtime.ledger.charged == 2
     finally:
         runtime.close()

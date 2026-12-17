@@ -11,28 +11,45 @@ from pymoo.algorithms.soo.nonconvex.ga import GA
 from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 
 from saealib import (
+    GenomeGA,
     InequalityConstraint,
     IslandModel,
+    OrderCrossover,
     Problem,
     PymooAlgorithm,
+    SequenceMutation,
+    SequentialSelection,
+    SwapMutation,
+    TruncationSelection,
     max_fe,
     max_gen,
 )
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component import Component
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import (
+    ConfigurationError,
+    ReplacementRejectedError,
+    ValidationError,
+)
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
-from saealib.execution.initializer import RandomInitializer
+from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.execution.islands import Islands, _migration_values
 from saealib.execution.preparation import validate_preparation
 from saealib.population import Population, PopulationAttribute
+from saealib.population.genome import genome_value
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
     UNKNOWN_SOURCE_CODE,
 )
+from saealib.space import PermutationSpace, SequenceSpace
 from saealib.strategies.direct import _direct_component
+from saealib.variables import (
+    CategoricalVariable,
+    ContinuousVariable,
+    IntegerVariable,
+)
 
 
 class FixedInitializer(Initializer):
@@ -539,20 +556,20 @@ def test_migration_values_columns_follow_source_and_target_schemas() -> None:
     )
     values = _migration_values((0, 1), source, target, np.asarray([1]))
     assert "id" not in values
+    assert "x" not in values
     assert "extra" not in values
     assert values[OBJECTIVE_SOURCE_COLUMN].tolist() == [UNKNOWN_SOURCE_CODE]
-    assert values["x"].tolist() == [[3.0, 4.0]]
     assert values["f"].tolist() == [[1.5]]
     bad_attrs = [
         PopulationAttribute("id", np.int64, (), default=-1),
-        PopulationAttribute("x", np.float64, (3,)),
+        PopulationAttribute("f", np.float64, (2,)),
     ]
     bad_target = Population(bad_attrs, 1)
     bad_target._extend_internal(
-        {"id": np.asarray([1], dtype=np.int64), "x": np.zeros((1, 3))},
+        {"id": np.asarray([1], dtype=np.int64), "f": np.zeros((1, 2))},
         preserve_ids=True,
     )
-    with pytest.raises(ValidationError, match="column 'x' shape"):
+    with pytest.raises(ValidationError, match="column 'f' shape"):
         _migration_values((0, 1), source, bad_target, np.asarray([0]))
 
 
@@ -697,14 +714,10 @@ def test_islands_refuse_problem_mismatch_on_enabled_edge_with_position() -> None
     ]
     evaluator = ScriptedEvaluator()
     root = Islands(islands, migration_interval=1)
-    runtime = _Runtime(root, base, evaluator, seed=1)
-    try:
-        with pytest.raises(ConfigurationError) as raised:
-            runtime.run()
-        assert raised.value.diagnostics[0].path == islands[1].observation.position
-        assert evaluator.submitted == []
-    finally:
-        runtime.close()
+    with pytest.raises(ConfigurationError) as raised:
+        _Runtime(root, base, evaluator, seed=1)
+    assert str(raised.value.diagnostics[0].path) == "islands[1]"
+    assert evaluator.submitted == []
 
 
 def test_derived_bounds_may_differ_for_connected_islands() -> None:
@@ -735,18 +748,10 @@ def test_islands_refuse_migration_when_own_component_declares_no_injected_rows()
     second = _island(base.derive(), [[1.0, 0.0]], generations=1)
     second.strategy.extra = _CannotTakeRows()
     root = Islands([first, second], migration_interval=1)
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
-    try:
-        with pytest.raises(ConfigurationError) as raised:
-            runtime.run()
-        assert "population.accepts_injected_rows=False" in str(raised.value)
-        assert raised.value.diagnostics[0].path == (
-            second.observation.position.child_attribute("strategy").child_attribute(
-                "extra"
-            )
-        )
-    finally:
-        runtime.close()
+    with pytest.raises(ConfigurationError) as raised:
+        _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    assert "population.accepts_injected_rows=False" in str(raised.value)
+    assert str(raised.value.diagnostics[0].path) == "islands[1].strategy.extra"
 
 
 def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
@@ -761,15 +766,11 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
     other = _island(base.derive(), [[1.0, 0.0]], generations=1)
     root = Islands([pymoo_island, other], migration_interval=1)
     evaluator = ScriptedEvaluator()
-    runtime = _Runtime(root, base, evaluator, seed=1)
-    try:
-        with pytest.raises(ConfigurationError) as raised:
-            runtime.run()
-        assert "population.accepts_injected_rows=False" in str(raised.value)
-        assert raised.value.diagnostics[0].path == runtime.tree.position_of(algorithm)
-        assert evaluator.submitted == []
-    finally:
-        runtime.close()
+    with pytest.raises(ConfigurationError) as raised:
+        _Runtime(root, base, evaluator, seed=1)
+    assert "population.accepts_injected_rows=False" in str(raised.value)
+    assert str(raised.value.diagnostics[0].path) == "islands[0].strategy.algorithm"
+    assert evaluator.submitted == []
 
 
 def test_an_island_that_only_gives_rows_may_decline_to_take_them() -> None:
@@ -866,15 +867,21 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
         migration_interval=1,
         migration_size=1,
     )
-    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1)
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1, on_rejection="stop")
     try:
         assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        published = runtime.optimization.published
         position = runtime.tree.position_of(second.strategy.extra)
         runtime.request(ReplaceComponent(position, _CannotTakeRows()))
         with pytest.raises(
-            ConfigurationError, match=r"population\.accepts_injected_rows=False"
+            ReplacementRejectedError,
+            match=r"population\.accepts_injected_rows=False",
         ):
-            runtime.run()
+            runtime.step()
+        assert runtime.configuration_version == version
+        assert runtime.optimization.published is published
+        assert second.strategy.extra.__class__ is _Neutral
     finally:
         runtime.close()
 
@@ -918,3 +925,226 @@ def test_islands_preparation_passes_and_root_collections_are_empty() -> None:
     assert len(observation.population) == 0
     assert len(observation.archive) == 0
     assert len(observation.pareto_archive) == 0
+
+
+@pytest.mark.parametrize("kind", ["permutation", "sequence", "mixed"])
+def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> None:
+    if kind == "permutation":
+        space = PermutationSpace(5)
+        problem = Problem(
+            func=lambda g: np.asarray([float(np.dot(g, np.arange(1, 6)))]),
+            dim=space.dim,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            space=space,
+        )
+
+        def make_island() -> Optimizer:
+            algorithm = GenomeGA(
+                OrderCrossover(),
+                SwapMutation(),
+                SequentialSelection(),
+                TruncationSelection(),
+            )._for_driver()
+            return Optimizer(
+                _direct_component(algorithm=algorithm, n_offspring=2),
+                GenomeInitializer(4, 4),
+                max_gen(2),
+                problem=problem.derive(),
+            )
+
+    elif kind == "sequence":
+        space = SequenceSpace(tuple(range(4)), 2, 4)
+        problem = Problem(
+            func=lambda g: np.asarray(
+                [float(sum((index + 1) * value for index, value in enumerate(g)))]
+            ),
+            dim=space.dim,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            space=space,
+        )
+
+        class SequenceCrossover(OrderCrossover):
+            def apply(self, parents: Any, rng: Any = None) -> Any:
+                del rng
+                swapped = np.arange(len(parents)).reshape(-1, 2)[:, ::-1]
+                return parents.take(swapped.reshape(-1))
+
+        def make_island() -> Optimizer:
+            algorithm = GenomeGA(
+                SequenceCrossover(),
+                SequenceMutation(alphabet=(0, 1, 2, 3), min_length=2, max_length=4),
+                SequentialSelection(),
+                TruncationSelection(),
+            )._for_driver()
+            return Optimizer(
+                _direct_component(algorithm=algorithm, n_offspring=2),
+                GenomeInitializer(4, 4),
+                max_gen(2),
+                problem=problem.derive(),
+            )
+
+    else:
+        variables = [
+            ContinuousVariable(0.0, 1.0),
+            IntegerVariable(0, 9),
+            CategoricalVariable(["a", "b", "c"]),
+        ]
+        problem = Problem(
+            func=lambda g: np.asarray([float(g[0] + 10.0 * g[1] + 100.0 * g[2])]),
+            dim=3,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            variables=variables,
+        )
+
+        def make_island() -> Optimizer:
+            strategy = FixedStrategy(n=1)
+            strategy.generator = FixedDrawer([0.5, 4.0, 1.0])
+            return Optimizer(
+                strategy,
+                FixedInitializer([[0.2, 3.0, 1.0], [0.7, 5.0, 2.0]]),
+                max_gen(2),
+                problem=problem.derive(),
+            )
+
+    islands = [make_island(), make_island()]
+    root = Islands(
+        islands, topology=[[0, 1], [0, 0]], migration_interval=1, migration_size=1
+    )
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=9)
+    try:
+        runtime.run()
+        assert (0, 1) in root.migration_events
+        for island in islands:
+            observation = island.observation
+            population = observation.population.extract(
+                np.arange(len(observation.population), dtype=np.intp)
+            )
+            stored = population.get_array("f")[:, 0]
+            for row in range(len(population)):
+                genome = genome_value(population.genomes, row)
+                assert np.isclose(float(problem.func(genome)[0]), stored[row])
+    finally:
+        runtime.close()
+
+
+def test_islands_refuse_same_function_with_different_space_kinds() -> None:
+    def total(genome: Any) -> np.ndarray:
+        return np.asarray([float(sum(genome))])
+
+    permutation = Problem(
+        func=total,
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=PermutationSpace(3),
+    )
+    sequence = Problem(
+        func=total,
+        dim=3,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=SequenceSpace((0, 1), 2, 2),
+    )
+
+    class SequenceCrossover(OrderCrossover):
+        def apply(self, parents: Any, rng: Any = None) -> Any:
+            del rng
+            swapped = np.arange(len(parents)).reshape(-1, 2)[:, ::-1]
+            return parents.take(swapped.reshape(-1))
+
+    permutation_island = Optimizer(
+        _direct_component(
+            algorithm=GenomeGA(
+                OrderCrossover(),
+                SwapMutation(),
+                SequentialSelection(),
+                TruncationSelection(),
+            )._for_driver(),
+            n_offspring=2,
+        ),
+        GenomeInitializer(2, 2),
+        max_gen(1),
+        problem=permutation.derive(),
+    )
+    sequence_island = Optimizer(
+        _direct_component(
+            algorithm=GenomeGA(
+                SequenceCrossover(),
+                SequenceMutation(alphabet=(0, 1), min_length=2, max_length=2),
+                SequentialSelection(),
+                TruncationSelection(),
+            )._for_driver(),
+            n_offspring=2,
+        ),
+        GenomeInitializer(2, 2),
+        max_gen(1),
+        problem=sequence.derive(),
+    )
+    root = Islands(
+        [permutation_island, sequence_island],
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+    )
+    with pytest.raises(ConfigurationError) as raised:
+        _Runtime(root, permutation, ScriptedEvaluator(), seed=1)
+    assert raised.value.diagnostics[0].code == "island_problem_mismatch"
+    assert str(raised.value.diagnostics[0].path) == "islands[1]"
+
+
+@pytest.mark.parametrize(
+    ("target", "expected_path"),
+    [
+        ("strategy", "islands[1].strategy.extra"),
+        ("algorithm", "islands[1].strategy.algorithm"),
+        ("island", "islands[1].strategy.extra"),
+    ],
+)
+def test_a_replacement_that_makes_migration_impossible_is_refused_at_commit_point(
+    target: str, expected_path: str
+) -> None:
+    base = _problem()
+    first = _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
+    second = _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
+    if target == "algorithm":
+        second.strategy.algorithm = _Neutral()
+    root = Islands(
+        [first, second],
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _Runtime(root, base, ScriptedEvaluator(), seed=1, on_rejection="stop")
+    try:
+        if target != "island":
+            assert runtime.step() is StepStatus.ADVANCED
+        version = runtime.configuration_version
+        published = runtime.optimization.published
+        if target == "strategy":
+            replacement = FixedStrategy(n=1)
+            replacement.extra = _CannotTakeRows()
+            position = runtime.tree.position_of(second.strategy)
+        elif target == "algorithm":
+            replacement = _CannotTakeRows()
+            position = runtime.tree.position_of(second.strategy.algorithm)
+        else:
+            replacement = _island(
+                base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=2
+            )
+            replacement.strategy.extra = _CannotTakeRows()
+            position = runtime.tree.position_of(second)
+        runtime.request(ReplaceComponent(position, replacement))
+        with pytest.raises(
+            ReplacementRejectedError,
+            match=r"population\.accepts_injected_rows=False",
+        ) as raised:
+            runtime.step()
+        assert str(raised.value.diagnostics[0].path) == expected_path
+        assert runtime.configuration_version == version
+        assert runtime.optimization.published is published
+        assert runtime.optimization._observation is runtime.optimization.observation
+        assert root.migration_events == []
+    finally:
+        runtime.close()

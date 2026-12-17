@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import Problem, RandomInitializer, max_gen
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, Proposal, StepStatus
 
 
@@ -54,7 +54,7 @@ def test_two_children_of_different_dimensions_advance_alternately() -> None:
         Strategy(n=2), RandomInitializer(2, 2), max_gen(1), problem=_problem(3)
     )
     root = _Alternating(first, second)
-    runtime = _Runtime(root, _problem(1), ScriptedEvaluator(), seed=3)
+    runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=3)
     try:
         runtime.run()
         assert first.observation.finish_reason == "termination"
@@ -141,7 +141,7 @@ def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
     parent.first = first
     parent.second = second
     evaluator = ScriptedEvaluator()
-    runtime = _Runtime(parent, _problem(1), evaluator, seed=7)
+    runtime = _runtime_configured(parent, _problem(1), evaluator, seed=7)
     try:
         failed = False
         while True:

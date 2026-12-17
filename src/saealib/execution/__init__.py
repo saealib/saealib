@@ -1,9 +1,11 @@
 from saealib.core.runtime import PollResult
+from saealib.exceptions import EvaluationError
 from saealib.execution.evaluator import (
     AsyncEvaluator,
     EvaluationAdapter,
     EvaluationErrorInfo,
     EvaluationHandle,
+    EvaluationLimits,
     EvaluationQuery,
     EvaluationRequest,
     EvaluationResult,
@@ -36,8 +38,10 @@ __all__ = [
     "AsyncEvaluationScheduler",
     "AsyncEvaluator",
     "EvaluationAdapter",
+    "EvaluationError",
     "EvaluationErrorInfo",
     "EvaluationHandle",
+    "EvaluationLimits",
     "EvaluationQuery",
     "EvaluationRequest",
     "EvaluationResult",

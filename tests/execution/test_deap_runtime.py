@@ -614,9 +614,14 @@ def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None
         charged = run.ledger.charged
         submitted = len(evaluator.submitted)
         run.request(ReplaceComponent(run.tree.position_of(first), replacement))
-        with pytest.raises(ConfigurationError, match="single pending ask"):
-            run.step()
-        assert (run.ledger.charged, len(evaluator.submitted)) == (charged, submitted)
+        with pytest.warns(RuntimeWarning, match="refused a change"):
+            assert _settle(run) is StepStatus.ADVANCED
+        assert run.optimization.root.strategy.algorithm is first
+        assert run.optimization.root.strategy.algorithm is not replacement
+        assert (run.ledger.charged, len(evaluator.submitted)) == (
+            charged + 1,
+            submitted + 1,
+        )
 
 
 def test_the_deap_hook_checks_the_problem_when_it_enters() -> None:

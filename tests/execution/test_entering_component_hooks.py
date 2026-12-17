@@ -7,6 +7,7 @@ from contextlib import closing
 from typing import Any
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import Node, ScriptedOptimizer, _make, _problem
 from test_commit_structure import Box
 from test_driver import ScriptedEvaluator
@@ -18,7 +19,6 @@ from saealib.component.position import Position
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import OptimizationStrategy, Optimizer, StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 
@@ -263,7 +263,7 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
     node = Node(first=probe)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(ScriptedOptimizer(node), problem, evaluator, seed=11)
+        _runtime_configured(ScriptedOptimizer(node), problem, evaluator, seed=11)
     assert raised.value.code == "pristine_copy_unavailable"
     assert raised.value.diagnostics[0].code == "pristine_copy_unavailable"
     assert raised.value.diagnostics[0].path == Position.parse("strategy.first")

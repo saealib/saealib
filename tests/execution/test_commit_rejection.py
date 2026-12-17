@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import Breaks, Node, ScriptedOptimizer, Tuned, _make, _problem
 from test_commit_structure import Box, Leaf
 from test_driver import ScoreColumns
@@ -22,7 +23,6 @@ from saealib.exceptions import (
 )
 from saealib.execution import commit as commit_module
 from saealib.execution.commit import MISSING, ReplaceComponent, SetParameter
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.population import PopulationAttribute
@@ -469,7 +469,9 @@ def test_a_root_getter_close_stops_before_the_next_getter() -> None:
 
     holder: list[Any] = []
     armed: list[int] = []
-    runtime = _Runtime(ClosingRoot(Node()), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        ClosingRoot(Node()), _problem(), SerialEvaluator(), seed=11
+    )
     holder.append(runtime)
     armed.append(1)
     try:
@@ -560,7 +562,7 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
 
     root = ScriptedOptimizer(Node())
     with pytest.raises(ValidationError, match="failed_trial_results"):
-        _Runtime(
+        _runtime_configured(
             root,
             _problem(),
             SerialEvaluator(),
@@ -571,7 +573,9 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
     assert _binding_of(root) is None
     root = ScriptedOptimizer(Node())
     with pytest.raises(ValidationError, match="on_rejection"):
-        _Runtime(root, _problem(), SerialEvaluator(), seed=11, on_rejection="bad")
+        _runtime_configured(
+            root, _problem(), SerialEvaluator(), seed=11, on_rejection="bad"
+        )
     assert _binding_of(root) is None
 
 
@@ -617,7 +621,7 @@ def test_a_fact_change_while_a_plan_is_outstanding_stops() -> None:
 
 def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
     node = Planner()
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11, max_pending=1
     )
     try:

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy, _problem, _settle
 from test_genome_ga_pso_runtime import _sphere_problem
 from test_individual_based_runtime import _ga, _ib
@@ -21,7 +22,6 @@ from saealib.component.tree import build_tree
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _explicit_problem
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.observation import OptimizationState
@@ -57,7 +57,7 @@ def test_observation_and_role_event_context_report_optimization_position() -> No
         RandomInitializer(2, 2, seed=5),
         max_gen(1),
     )
-    runtime = _Runtime(root, _problem(), ScriptedEvaluator(), seed=3)
+    runtime = _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=3)
     events: list[Any] = []
     try:
         runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
@@ -97,7 +97,7 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
     root_problem = _problem()
     child_problem = _problem()
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
-    runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     try:
         root_view = runtime.optimization.root.strategy.problem
         inner_view = inner.problem
@@ -116,7 +116,7 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
 def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
     root_problem = _problem()
     root, inner, _ = _with_inner(None, root_problem=root_problem)
-    runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     try:
         assert isinstance(inner.strategy.problem, ProblemView)
         assert inner.strategy.problem.space is root_problem.space
@@ -146,7 +146,7 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
     inner = Optimizer(strategy, None, max_gen(1), problem=child_problem)
     root = Optimizer(_InnerStrategy(inner=inner), None, max_gen(1))
 
-    runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     runtime.close()
 
     bad_problem = _sphere_problem(n_obj=2)
@@ -158,7 +158,9 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
     )
     bad_root = Optimizer(_InnerStrategy(inner=bad_inner), None, max_gen(1))
     with pytest.raises(ConfigurationError, match="one objective") as raised:
-        _Runtime(bad_root, _sphere_problem(n_obj=1), SerialEvaluator(), seed=5)
+        _runtime_configured(
+            bad_root, _sphere_problem(n_obj=1), SerialEvaluator(), seed=5
+        )
     assert raised.value.diagnostics
     assert all(
         str(diagnostic.path).startswith("strategy.inner")
@@ -174,7 +176,7 @@ def test_child_sharing_the_enclosing_problem_with_max_fe_is_refused() -> None:
         inner_termination=max_fe(4),
     )
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(inner)
@@ -185,7 +187,7 @@ def test_child_sharing_the_enclosing_problem_with_max_fe_is_refused() -> None:
         root_problem=root_problem,
         inner_termination=max_gen(2),
     )
-    runtime = _Runtime(allowed_root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(allowed_root, root_problem, SerialEvaluator(), seed=5)
     runtime.close()
 
 
@@ -207,14 +209,14 @@ def test_unrelated_problem_with_the_same_function_is_refused() -> None:
     child_problem = problem()
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(inner)
     )
 
     derived_root, _, _ = _with_inner(root_problem.derive(), root_problem=root_problem)
-    runtime = _Runtime(derived_root, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(derived_root, root_problem, SerialEvaluator(), seed=5)
     runtime.close()
 
 
@@ -233,7 +235,7 @@ def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem(
     outer = Strategy(n=1)
     outer.inner = inner
     root = Optimizer(outer, RandomInitializer(2, 2), max_gen(2))
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
     try:
@@ -265,7 +267,7 @@ def test_entering_incompatible_child_component_is_refused_with_child_problem() -
     outer = Strategy(n=1)
     outer.inner = inner
     root = Optimizer(outer, RandomInitializer(2, 2), max_gen(2))
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
     try:
@@ -290,7 +292,7 @@ def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None
     outer = Strategy(n=1)
     outer.inner = inner
     root = Optimizer(outer, RandomInitializer(2, 2), max_gen(2))
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root, root_problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
     try:
@@ -327,7 +329,9 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
     outer.inner = inner
     outer.note = labelled("first")
     root = Optimizer(outer, RandomInitializer(3, 3), max_gen(2))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop")
+    runtime = _runtime_configured(
+        root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         for old, label in ((inner.strategy, "child"), (outer.note, "root")):
@@ -366,12 +370,12 @@ def test_root_optimizer_problem_must_match_the_run_problem() -> None:
     other_problem = _problem()
     root = Optimizer(Strategy(n=1), None, max_gen(1), problem=other_problem)
     with pytest.raises(ConfigurationError, match="root optimization") as raised:
-        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     assert raised.value.diagnostics
     assert raised.value.diagnostics[0].path == Position.root()
 
     same = Optimizer(Strategy(n=1), None, max_gen(1), problem=root_problem)
-    runtime = _Runtime(same, root_problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(same, root_problem, SerialEvaluator(), seed=5)
     runtime.close()
 
 
@@ -387,7 +391,7 @@ def test_child_problem_is_compared_with_every_enclosing_optimization() -> None:
     outer.inner = middle
     root = Optimizer(outer, None, max_gen(1))
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _Runtime(root, root_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(grandchild)
@@ -432,7 +436,7 @@ def test_child_problem_is_compared_with_every_enclosing_optimization() -> None:
     outer.inner = middle
     root = Optimizer(outer, None, max_gen(1))
     with pytest.raises(ConfigurationError, match="derive") as raised:
-        _Runtime(root, root_score_problem, SerialEvaluator(), seed=5)
+        _runtime_configured(root, root_score_problem, SerialEvaluator(), seed=5)
     assert raised.value.diagnostics
     assert str(raised.value.diagnostics[0].path) == str(
         build_tree(root).position_of(grandchild)

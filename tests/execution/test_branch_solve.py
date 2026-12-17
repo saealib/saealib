@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import Strategy
 
 from saealib import Problem, RandomInitializer, SerialEvaluator, max_fe, max_gen
@@ -141,7 +142,7 @@ def _run(
     for name, value in ({} if attrs is None else attrs).items():
         setattr(caller, name, value)
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(generations))
-    runtime = _Runtime(root, outer, SerialEvaluator(), seed=seed)
+    runtime = _runtime_configured(root, outer, SerialEvaluator(), seed=seed)
     if callbacks is not None:
         callbacks(runtime)
     return runtime, root, caller, []
@@ -761,7 +762,7 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(1))
-    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=4)
+    runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=4)
     external: dict[str, Any] = {}
     try:
         with pytest.raises(ConfigurationError, match="initialize, propose") as info:
@@ -1246,7 +1247,7 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
     caller = Caller(lambda strategy, progress: None)
     caller.child = child
     root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
-    runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=13)
+    runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=13)
     look = Look()
     try:
         runtime.step()
@@ -1801,7 +1802,7 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
 
     given = _inner_problem()
     standalone_template = build()
-    runtime = _Runtime(standalone_template, given, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
         runtime.run()
         observation = standalone_template.observation
@@ -1907,7 +1908,7 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
 
     given = _inner_problem()
     standalone_template = build()
-    runtime = _Runtime(standalone_template, given, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
         runtime.run()
         expected = list(standalone_template.strategy.seen)
@@ -2177,7 +2178,7 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
 
     given = _inner_problem()
     standalone = build(given)
-    runtime = _Runtime(standalone, given, SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(standalone, given, SerialEvaluator(), seed=7)
     try:
         runtime.run()
         expected = snapshot(standalone)

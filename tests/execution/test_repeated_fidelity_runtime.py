@@ -577,6 +577,7 @@ def _direct_promotion_runtime(
     generations: int = 1,
     planner=None,
     hard_max_fe: int | None = None,
+    on_failure: str | None = None,
 ):
     planner = FidelityPromotion(0, 1, promotion_count=1) if planner is None else planner
     strategy = DirectStrategy(n_offspring)._for_driver(
@@ -590,6 +591,8 @@ def _direct_promotion_runtime(
     }
     if hard_max_fe is not None:
         options["hard_max_fe"] = hard_max_fe
+    if on_failure is not None:
+        options["on_failure"] = on_failure
     return _runtime(problem, strategy, evaluator, **options)
 
 
@@ -779,7 +782,7 @@ def test_promotion_budget_refusal_keeps_low_values() -> None:
 def test_promotion_low_failure_leaves_no_true_rows() -> None:
     problem = _problem()
     evaluator = _FidelityOffsetEvaluator()
-    with _direct_promotion_runtime(problem, evaluator) as run:
+    with _direct_promotion_runtime(problem, evaluator, on_failure="skip") as run:
         assert run.step() is StepStatus.ADVANCED
         initial_ids = _ids(run.optimization.observation.archive)
         evaluator.script[2] = [("fail", 0)]
@@ -1036,6 +1039,7 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
         termination=max_gen(1),
         seed=17,
         max_pending=20,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         submitted = len(evaluator.submitted)

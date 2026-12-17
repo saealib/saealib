@@ -10,13 +10,13 @@ from __future__ import annotations
 import pickle
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import (
     ScriptedEvaluator,
     Strategy,
     _constant_problem,
     _make,
     _optimizer,
-    _Runtime,
 )
 
 from saealib.component.config import capture_configuration
@@ -99,7 +99,7 @@ def test_setting_a_value_threshold_at_the_commit_point_changes_the_next_decision
 
 def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
     stall = stalled(10)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(max_gen(2) & stall)),
         _constant_problem(),
         ScriptedEvaluator(),
@@ -134,7 +134,7 @@ def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
 
 
 def test_the_stagnation_history_is_written_inside_the_condition_role() -> None:
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(stalled(0))),
         _constant_problem(),
         ScriptedEvaluator(),
@@ -151,7 +151,7 @@ def test_the_stagnation_history_is_written_inside_the_condition_role() -> None:
 
 def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> None:
     stall = stalled(2)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(stall)),
         _constant_problem(),
         ScriptedEvaluator(),
@@ -176,7 +176,7 @@ def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> Non
 
 def test_a_negative_tolerance_after_the_history_advances_the_stall_generation() -> None:
     stall = stalled(2)
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(stall)),
         _constant_problem(),
         ScriptedEvaluator(),

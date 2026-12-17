@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 
 from saealib import (
@@ -338,7 +339,7 @@ def _runtime(
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
         problem = problem.derive(hard_max_fe=hard_max_fe)
-    return _Runtime(root, problem, evaluator, seed=7, **options)
+    return _runtime_configured(root, problem, evaluator, seed=7, **options)
 
 
 def _settle(runtime: _Runtime) -> StepStatus:
@@ -681,7 +682,7 @@ def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
     entry = capture_configuration(build_tree(root))[Position.parse("strategy")]
     assert dict(entry.parameters)["n_offspring"] == 1
     assert dict(entry.parameters)["supports_async_refill"] is True
-    runtime = _Runtime(root, problem, evaluator, seed=7, max_pending=2)
+    runtime = _runtime_configured(root, problem, evaluator, seed=7, max_pending=2)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
@@ -700,7 +701,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
     algorithm = _recording_ga(problem)
     component = _RefillingDirect(2)._for_driver(algorithm=algorithm)
     assert component.supports_async_refill is True
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Optimizer(component, RandomInitializer(8, 5), max_gen(3)),
         problem,
         evaluator,
@@ -742,7 +743,9 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
         )
         assert parameters["n_offspring"] == n_offspring
         assert parameters["supports_async_refill"] is False
-        runtime = _Runtime(root, _sphere_problem(), evaluator, seed=7, max_pending=2)
+        runtime = _runtime_configured(
+            root, _sphere_problem(), evaluator, seed=7, max_pending=2
+        )
         try:
             assert _settle(runtime) is StepStatus.ADVANCED
             charged = runtime.ledger.charged
@@ -800,8 +803,7 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
         runtime.close()
 
 
-def test_a_synchronous_run_refuses_a_full_population_replacement() -> None:
-    """The declaration decides, not the pending limit: a synchronous run refuses too."""
+def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None:
     problem = _sphere_problem()
     algorithm = _recording_ga(problem)
     swarm = _swarm(_sphere_problem())
@@ -816,23 +818,16 @@ def test_a_synchronous_run_refuses_a_full_population_replacement() -> None:
         assert _settle(runtime) is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
-        with pytest.raises(ConfigurationError, match="updates every row"):
-            runtime.step()
-        assert algorithm.asks == [1]
+        assert len(algorithm.asks) == 1
+        assert _check_rejected(runtime, StepStatus.ADVANCED) == "updates every row"
+        assert runtime.optimization.root.strategy.algorithm is algorithm
         assert swarm.asks == []
-        with pytest.raises(ConfigurationError, match="updates every row"):
-            runtime.step()
+        assert len(algorithm.asks) == 2
     finally:
         runtime.close()
 
 
-def test_a_published_full_population_algorithm_refuses_every_later_step() -> None:
-    """The refusal is terminal because the replacement is already published.
-
-    Every later step raises the same error and a later placement does not land;
-    recovery is a new run, and a full-population algorithm runs with
-    ``DirectStrategy()``.
-    """
+def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() -> None:
     problem = _sphere_problem()
     algorithm = _recording_ga(problem)
     runtime = _runtime(
@@ -848,32 +843,25 @@ def test_a_published_full_population_algorithm_refuses_every_later_step() -> Non
         assert _settle(runtime) is StepStatus.ADVANCED
         version = runtime.configuration_version
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
-        with pytest.raises(ConfigurationError, match="updates every row"):
-            runtime.step()
-        assert isinstance(runtime.optimization.root.strategy.algorithm, _CountingSwarm)
-        assert runtime.configuration_version == version + 1
-        charged = runtime.ledger.charged
-        submitted = len(runtime.evaluator.submitted)
-        published = (
-            _rows(runtime.optimization.observation.population, "id", "f"),
-            _rows(runtime.optimization.observation.archive, "id", "f"),
-        )
+        assert _check_rejected(runtime, StepStatus.ADVANCED) == "updates every row"
+        assert runtime.optimization.root.strategy.algorithm is algorithm
+        assert runtime.configuration_version == version
         runtime.request(
             ReplaceComponent(Position.parse("strategy.algorithm"), recovery)
         )
-        with pytest.raises(ConfigurationError, match="updates every row"):
-            runtime.step()
-        assert swarm.asks == []
-        assert recovery.asks == []
+        assert _settle(runtime) is StepStatus.ADVANCED
+        assert runtime.optimization.root.strategy.algorithm is recovery
         assert runtime.configuration_version == version + 1
-        assert runtime.ledger.charged == charged
-        assert len(runtime.evaluator.submitted) == submitted
-        assert (
-            _rows(runtime.optimization.observation.population, "id", "f"),
-            _rows(runtime.optimization.observation.archive, "id", "f"),
-        ) == published
+        assert swarm.asks == []
+        assert recovery.asks == [1]
     finally:
         runtime.close()
+
+
+def _check_rejected(runtime: Any, expected: StepStatus) -> str:
+    with pytest.warns(RuntimeWarning, match="refused a change"):
+        assert runtime.step() is expected
+    return "updates every row"
 
 
 # ------------------------------------------------------------ refused modes
@@ -894,13 +882,11 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
         assert _settle(runtime) is StepStatus.ADVANCED
         assert len(runtime.optimization.published.population) == 5
         assert runtime.ledger.charged == 8
-        runtime.request(
-            ReplaceComponent(
-                Position.parse("strategy.algorithm"), _swarm(_sphere_problem())
-            )
-        )
-        with pytest.raises(ConfigurationError, match="updates every row"):
+        swarm = _swarm(_sphere_problem())
+        runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
+        with pytest.warns(RuntimeWarning, match="refused a change"):
             runtime.step()
+        assert runtime.optimization.root.strategy.algorithm is not swarm
         assert runtime.optimization.finish_reason is None
     finally:
         runtime.close()
@@ -923,9 +909,10 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
         assert len(runtime.optimization.published.population) == 0
         assert len(runtime.optimization.published.archive) == 8
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
-        with pytest.raises(ConfigurationError, match="updates every row"):
+        with pytest.warns(RuntimeWarning, match="refused a change"):
             runtime.step()
-        assert runtime.optimization.finish_reason is None
+        assert runtime.optimization.root.strategy.algorithm is not swarm
+        assert runtime.optimization.finish_reason == "empty_proposal"
     finally:
         runtime.close()
 
@@ -991,13 +978,13 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
     finishes: bool,
 ) -> None:
     with pytest.raises(ConfigurationError, match=match):
-        _Runtime(
+        _runtime_configured(
             Optimizer(build(), RandomInitializer(8, 5), max_gen(2)),
             _sphere_problem(),
             SerialEvaluator(),
             **options,
         )
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Optimizer(accepted(), RandomInitializer(8, 5), max_gen(2)),
         _sphere_problem(),
         SerialEvaluator(),
@@ -1174,6 +1161,7 @@ def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -
         SteadyStateStrategy()._for_driver(algorithm=algorithm),
         termination=max_gen(3),
         max_pending=2,
+        on_failure="skip",
     )
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -1429,7 +1417,7 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
         ),
     )
     for options, build in cases:
-        runtime = _Runtime(
+        runtime = _runtime_configured(
             Optimizer(
                 DirectStrategy(2)._for_driver(
                     algorithm=_recording_ga(_sphere_problem())

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import Scripted, ScriptedOptimizer, Tuned, _make
 from test_commit_structure import Box, Leaf
 
@@ -148,10 +149,9 @@ def test_a_declared_child_cannot_be_removed_and_a_root_value_change_is_accepted(
 
     from test_commit import Node, _problem
 
-    from saealib.execution.driver import _Runtime
     from saealib.execution.evaluator import SerialEvaluator
 
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         Root(Node(first=DeclaredChild())),
         _problem(),
         SerialEvaluator(),

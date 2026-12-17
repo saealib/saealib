@@ -750,6 +750,7 @@ def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) 
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
         seed=61,
+        on_failure="skip",
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
@@ -813,6 +814,7 @@ def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
         _gb(problem, feedback_builder=feedback),
         evaluator,
         initializer=RandomInitializer(8, 5),
+        on_failure="skip",
         termination=max_gen(3),
         seed=67,
     ) as run:
@@ -1187,6 +1189,7 @@ def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
         seed=97,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.FINISHED

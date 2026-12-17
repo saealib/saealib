@@ -373,6 +373,7 @@ class AsyncEvaluationScheduler:
                         {**request.metadata, "proposal_id": proposal_id},
                     )
                 handle = self.evaluator.submit(request, state.problem)
+                setattr(handle, "_scheduler_submitted_at", time.monotonic())
                 started.append((request_id, handle))
                 logger.debug(
                     "Evaluation submitted: request_id=%s candidates=%s",
@@ -481,8 +482,15 @@ class AsyncEvaluationScheduler:
                 pending = current.pending_evaluations.get(request_id)
                 if pending is None:
                     continue
+                submitted_at = getattr(handle, "_scheduler_submitted_at", None)
+                if submitted_at is None:
+                    submitted_at = (
+                        handle.started_at
+                        if handle.started_at is not None
+                        else time.monotonic()
+                    )
                 timed_out = self.timeout is not None and (
-                    time.monotonic() - handle._submitted_at >= self.timeout
+                    time.monotonic() - submitted_at >= self.timeout
                 )
                 if timed_out:
                     cancelled = self.evaluator.cancel(handle)
@@ -1077,6 +1085,7 @@ class AsyncEvaluationScheduler:
                 raise EvaluationProtocolError("retry would exceed reserved cost budget")
             retry_count = current_pending.retry_count + 1
             new_handle = self.evaluator.submit(request, state.problem)
+            setattr(new_handle, "_scheduler_submitted_at", time.monotonic())
             logger.warning(
                 "Evaluation retry submitted: request_id=%s attempt=%s candidates=%s",
                 request_id,

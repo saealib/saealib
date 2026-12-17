@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import _make
 
 from saealib.callback import ConfigurationCommittedEvent
@@ -451,7 +452,6 @@ def test_a_drift_with_a_changed_key_set_is_after_the_change(raises: bool) -> Non
 def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
     from test_commit import Node, ScriptedOptimizer, _problem
 
-    from saealib.execution.driver import _Runtime
     from saealib.execution.evaluator import SerialEvaluator
 
     accepted: list[bool] = []
@@ -471,7 +471,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
                 comparator=comparator,
             )
 
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         ScriptedOptimizer(Strategy(first=Leaf())),
         _problem(),
         SerialEvaluator(),

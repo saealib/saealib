@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import Strategy
 from test_ledger import _Candidates, _owner
@@ -20,7 +21,6 @@ from saealib import (
 )
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
     Optimizer,
@@ -617,7 +617,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
         mid = Optimizer(Mid(leaf), RandomInitializer(2, 2), max_gen(1))
         top_strategy = Top(mid)
         top = Optimizer(top_strategy, RandomInitializer(2, 2), max_gen(1))
-        runtime = _Runtime(top, outer, SerialEvaluator(), seed=12)
+        runtime = _runtime_configured(top, outer, SerialEvaluator(), seed=12)
         failures: list[str] = []
         try:
             while True:

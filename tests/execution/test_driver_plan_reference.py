@@ -828,7 +828,13 @@ def _run(script: Script, *, cap: int = 40) -> list[dict[str, Any]]:
     calls = [0]
     node = ScriptedNode(script, calls)
     evaluator = DifferentialEvaluator(script)
-    runtime = _make(node, evaluator, max_pending=script.max_pending, seed=script.seed)
+    runtime = _make(
+        node,
+        evaluator,
+        max_pending=script.max_pending,
+        seed=script.seed,
+        on_failure="skip",
+    )
     statuses: dict[int, Any] = {}
     try:
         for call in range(cap):

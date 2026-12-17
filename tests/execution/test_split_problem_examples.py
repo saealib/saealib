@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from _evaluator_limits import _runtime_configured
 
 from saealib import (
     GA,
@@ -19,7 +20,6 @@ from saealib import (
     max_gen,
 )
 from saealib.decomposition import TchebycheffDecomposition
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
     Optimizer,
@@ -116,7 +116,7 @@ def test_cooperative_search_counts_every_call_of_the_whole_problem() -> None:
     problem = Problem(objective, 4, 1, np.array([-1.0]), lb=[-5.0] * 4, ub=[5.0] * 4)
     strategy = _CooperativeSearch([np.array([0, 2]), np.array([1, 3])], _search(6, 4))
     root = Optimizer(strategy, RandomInitializer(1, 1), max_gen(5))
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=3)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=3)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         first = float(runtime.optimization.observation.population.get_array("f")[0, 0])
@@ -218,7 +218,7 @@ def test_one_search_for_each_weight_spreads_points_along_the_front() -> None:
         RandomInitializer(12, 12),
         max_gen(4),
     )
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -285,7 +285,7 @@ def test_two_tasks_exchange_points_and_each_evaluates_them_itself() -> None:
         ]
         root = _TransferBetweenTasks(tasks[0], tasks[1], exchange)
         own = Problem(lambda x: np.zeros(1), 1, 1, np.array([-1.0]), lb=[0.0], ub=[1.0])
-        runtime = _Runtime(root, own, SerialEvaluator(), seed=7)
+        runtime = _runtime_configured(root, own, SerialEvaluator(), seed=7)
         try:
             runtime.run()
             fe[exchange] = [task.observation.fe for task in tasks]

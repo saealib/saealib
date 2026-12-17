@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator, Strategy
 from test_genome_ga_pso_runtime import _genome_algorithm, _permutation_problem
 from test_individual_based_runtime import _ga, _ib
@@ -105,7 +106,7 @@ def _open(
     *,
     seed: int = 1,
 ):
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root,
         problem,
         ScriptedEvaluator() if evaluator is None else evaluator,

@@ -846,6 +846,7 @@ def test_partial_and_full_failure_with_true_only_feedback() -> None:
         evaluator,
         termination=max_gen(2),
         seed=29,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
@@ -870,6 +871,7 @@ def test_partial_and_full_failure_with_true_only_feedback() -> None:
         evaluator,
         termination=max_gen(2),
         seed=29,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         before = _ids(run.optimization.observation.population)
@@ -921,6 +923,7 @@ def test_mixed_feedback_falls_back_to_predictions_by_id(mode: str) -> None:
         evaluator,
         termination=max_gen(2),
         seed=29,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
@@ -1206,6 +1209,7 @@ def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
         evaluator,
         termination=max_gen(2),
         seed=53,
+        on_failure="skip",
     ) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.FINISHED
         assert (

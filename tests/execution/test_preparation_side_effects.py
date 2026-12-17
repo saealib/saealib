@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from _evaluator_limits import _runtime_configured
 from test_individual_based_runtime import _drive, _ib, _problem, _same
 from test_preparation_diagnostics import _root
 
@@ -12,7 +13,6 @@ from saealib.component.base import Component
 from saealib.component.bindings import _binding_of, _BindingStore
 from saealib.component.config import _CONSTRUCTION_KEY, capture_configuration
 from saealib.component.tree import _instance_dictionary, build_tree
-from saealib.execution.driver import _Runtime
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
 
@@ -89,7 +89,7 @@ def _tree_state(tree) -> dict[object, object]:
 
 
 def _run_state(root, problem) -> tuple[Any, ...]:
-    run = _Runtime(root, problem, SerialEvaluator(), seed=23)
+    run = _runtime_configured(root, problem, SerialEvaluator(), seed=23)
     try:
         statuses = _drive(run)
         observation = run.optimization.observation

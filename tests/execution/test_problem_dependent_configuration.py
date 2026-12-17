@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from test_driver import ScriptedEvaluator
 from test_genome_ga_pso_runtime import (
@@ -51,7 +52,6 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution._optimization_parts import _optimization_parts
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import GenomeInitializer
@@ -96,7 +96,7 @@ def _algorithm_for_source(kind: str, source: Problem) -> Any:
 def _run_direct(algorithm: Any, problem: Problem) -> Any:
     strategy = DirectStrategy(4)._for_driver(algorithm=algorithm)
     root = Optimizer(strategy, DrivenRandom(4, 4), max_gen(2))
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED
         return runtime.optimization.observation
@@ -374,7 +374,7 @@ def test_an_inner_optimization_is_not_refused_for_the_outer_problem() -> None:
     root = Optimizer(outer, DrivenRandom(8, 5), max_gen(2))
     _, diagnostics = preparation_diagnostics(root, problem)
     assert [item for item in diagnostics if item.severity is Severity.ERROR] == []
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
     finally:
@@ -387,7 +387,7 @@ def test_strategy_without_usable_encoder_is_refused_before_initial_evaluation() 
     root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
-        _Runtime(root, problem, evaluator, seed=5)
+        _runtime_configured(root, problem, evaluator, seed=5)
     assert raised.value.code == "component_protocol_mismatch"
     assert raised.value.diagnostics[0].path == Position.parse("strategy")
     assert evaluator.submitted == []
@@ -500,7 +500,7 @@ def test_swarm_rejects_incompatible_bound_problem_before_initial_evaluation() ->
         root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
         evaluator = ScriptedEvaluator()
         with pytest.raises(ConfigurationError, match=match):
-            _Runtime(root, problem, evaluator, seed=5)
+            _runtime_configured(root, problem, evaluator, seed=5)
         assert evaluator.submitted == []
 
 
@@ -509,7 +509,9 @@ def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
     algorithm = _ga(problem)
     strategy = _direct_component(n_offspring=4, algorithm=algorithm)
     root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(3))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop")
+    runtime = _runtime_configured(
+        root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
@@ -533,7 +535,7 @@ def test_genome_ga_rejects_problem_without_codec_before_initial_evaluation() -> 
     root = Optimizer(strategy, GenomeInitializer(8, 5), max_gen(2))
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match=r"encode|GenomeCodec"):
-        _Runtime(root, problem, evaluator, seed=5)
+        _runtime_configured(root, problem, evaluator, seed=5)
     assert evaluator.submitted == []
 
 
@@ -542,7 +544,9 @@ def test_genome_ga_rejects_problem_without_codec_when_entering_running_run() -> 
     algorithm = _genome_algorithm(problem)
     strategy = _direct_component(n_offspring=3, algorithm=algorithm)
     root = Optimizer(strategy, GenomeInitializer(8, 5), max_gen(3))
-    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop")
+    runtime = _runtime_configured(
+        root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         problem.space.services.register("GenomeCodec", None)
@@ -578,7 +582,7 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
     expected = [("component_protocol_mismatch", "strategy.algorithm", message)]
     problem = _permutation_problem()
     evaluator = ScriptedEvaluator()
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         root_for(problem), problem, evaluator, seed=5, on_rejection="stop"
     )
     try:
@@ -589,7 +593,7 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         )
         unused = ScriptedEvaluator()
         with pytest.raises(ConfigurationError) as initial:
-            _Runtime(root_for(problem), problem, unused, seed=5)
+            _runtime_configured(root_for(problem), problem, unused, seed=5)
         assert described(initial.value.diagnostics) == expected
         assert unused.submitted == []
 

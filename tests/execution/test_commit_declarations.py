@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_commit import Node, ScriptedOptimizer, _make, _problem
 from test_commit_rejection import Declares
 from test_commit_structure import Box, Leaf
@@ -14,7 +15,6 @@ from test_driver import ColumnSource, ScoreColumns
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.population import PopulationAttribute
@@ -224,14 +224,16 @@ class FactNode(Node):
 
 def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -> None:
     with pytest.raises(Exception):
-        _Runtime(
+        _runtime_configured(
             ScriptedOptimizer(FactNode(completion="bad")),
             _problem(),
             SerialEvaluator(),
             seed=11,
         )
     node = FactNode()
-    runtime = _Runtime(ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+    )
     old = runtime.optimization.completion
     try:
         node.pending.completion = "bad"
@@ -261,7 +263,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
             return len(self.strategy.parts) > 1
 
     node = PartNode()
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         LengthRoot(node), _problem(), SerialEvaluator(), seed=11, max_pending=4
     )
     seen: list[Any] = []
@@ -301,7 +303,7 @@ def test_the_root_facts_are_stored_as_the_getters_return_them() -> None:
             return refill
 
     for max_pending in (None, 2):
-        runtime = _Runtime(
+        runtime = _runtime_configured(
             Root(Node(first=Box())),
             _problem(),
             SerialEvaluator(),
@@ -338,7 +340,7 @@ def test_an_invalid_column_default_precedes_an_invalid_rejection_mode() -> None:
         child = InvalidDeclarer()
         root = ScriptedOptimizer(Node(first=child))
         with pytest.raises(LookupError, match="column default conversion"):
-            _Runtime(
+            _runtime_configured(
                 root,
                 _problem(),
                 SerialEvaluator(),
@@ -367,7 +369,9 @@ def test_an_old_root_fact_is_kept_until_the_commit_point_ends() -> None:
         def refill(self) -> Any:
             return Refill()
 
-    runtime = _Runtime(Root(Node(first=Box())), _problem(), SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        Root(Node(first=Box())), _problem(), SerialEvaluator(), seed=11
+    )
     try:
         runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
         assert runtime.step() is StepStatus.ADVANCED
@@ -408,7 +412,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
         cma.Strategy([0.0] * problem.dim, 1.0, lambda_=6)
     )
     with pytest.raises(ConfigurationError, match="unconstrained"):
-        _Runtime(
+        _runtime_configured(
             ScriptedOptimizer(Node(first=DeapColumns(algorithm))),
             constrained,
             SerialEvaluator(),

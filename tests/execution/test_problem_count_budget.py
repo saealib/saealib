@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _evaluator_limits import _runtime_configured
 from test_driver import Strategy, _make
 from test_individual_based_runtime import _ga
 from test_ledger import (
@@ -671,7 +672,7 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
     with pytest.raises(TypeError):
         _EvaluationLedger(SerialEvaluator(), problem, namespace="counts", hard_max_fe=1)
     with pytest.raises(TypeError):
-        _Runtime(object(), problem, SerialEvaluator(), hard_max_fe=1)
+        _runtime_configured(object(), problem, SerialEvaluator(), hard_max_fe=1)
 
 
 def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
@@ -737,7 +738,7 @@ def test_role_event_context_reports_remaining_fe() -> None:
         RandomInitializer(2, 2),
         max_gen(3),
     )
-    runtime = _Runtime(root, problem, SerialEvaluator(), seed=1)
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=1)
     seen: list[tuple[int, int | None]] = []
     try:
         runtime.callbacks.register(
@@ -763,7 +764,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         RandomInitializer(4, 4),
         max_gen(99),
     )
-    with _run_out(_Runtime(root, problem, evaluator, seed=1)) as runtime:
+    with _run_out(_runtime_configured(root, problem, evaluator, seed=1)) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
         observation = runtime.optimization.observation
@@ -781,7 +782,9 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         RandomInitializer(4, 4),
         max_gen(99),
     )
-    with _run_out(_Runtime(root, budgeted, SerialEvaluator(), seed=1)) as runtime:
+    with _run_out(
+        _runtime_configured(root, budgeted, SerialEvaluator(), seed=1)
+    ) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
         observation = runtime.optimization.observation
@@ -795,7 +798,9 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
         RandomInitializer(4, 4),
         max_fe(10),
     )
-    with _run_out(_Runtime(root, capped_problem, SerialEvaluator(), seed=1)) as runtime:
+    with _run_out(
+        _runtime_configured(root, capped_problem, SerialEvaluator(), seed=1)
+    ) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
             pass
         observation = runtime.optimization.observation

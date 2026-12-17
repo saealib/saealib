@@ -10,6 +10,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import test_driver_refill as refill
+from _evaluator_limits import _runtime_configured
 
 import saealib.execution.driver as driver
 from saealib.component import (
@@ -277,7 +278,7 @@ def _make(
     chosen = _problem() if problem is None else problem
     if hard_max_fe is not None:
         chosen = chosen.derive(hard_max_fe=hard_max_fe)
-    return _Runtime(
+    return _runtime_configured(
         ScriptedOptimizer(Node()),
         chosen,
         SerialEvaluator() if evaluator is None else evaluator,
@@ -580,7 +581,9 @@ def _initializer_row(problem: Problem) -> _Runtime:
         ):
             return None
 
-    return _Runtime(Optimizer(Strategy(), InitialRows()), problem, SerialEvaluator())
+    return _runtime_configured(
+        Optimizer(Strategy(), InitialRows()), problem, SerialEvaluator()
+    )
 
 
 def test_an_initializer_row_without_constraint_columns_reaches_both_archives() -> None:
@@ -709,7 +712,7 @@ def test_a_refused_commit_point_keeps_the_collections_and_the_allocator() -> Non
 def test_a_held_place_record_does_not_block_the_queued_rows_of_a_retry() -> None:
     evaluator = Recording()
     node = FailOnce()
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         ScriptedOptimizer(node),
         _problem(),
         evaluator,
@@ -748,7 +751,7 @@ def _failed_trial(mode: str) -> tuple[_Runtime, FailOnce, Recording, list[Any]]:
     """Run step 0, drop a row before the next trial, and fail it after charging."""
     evaluator = Recording()
     node = FailOnce()
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         ScriptedOptimizer(node),
         _problem(),
         evaluator,
@@ -1018,7 +1021,9 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
         node_calls.append("propose")
         return propose(self, population, archive, progress=progress, limit=limit)
 
-    runtime = _Runtime(ScriptedOptimizer(node), problem, SerialEvaluator(), seed=11)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), problem, SerialEvaluator(), seed=11
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         node.failures.append(True)
@@ -1071,7 +1076,7 @@ def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
                 comparator=comparator,
             )
 
-    runtime = _Runtime(
+    runtime = _runtime_configured(
         ScriptedOptimizer(Empty()), _problem(), SerialEvaluator(), seed=11
     )
     try:
@@ -1153,7 +1158,7 @@ def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
         assert spent.step() is StepStatus.FINISHED
     finally:
         spent.close()
-    stopped = _Runtime(
+    stopped = _runtime_configured(
         ScriptedOptimizer(Node(), termination=lambda state: True),
         _problem(),
         SerialEvaluator(),

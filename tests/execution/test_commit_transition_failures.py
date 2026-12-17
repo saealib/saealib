@@ -12,21 +12,26 @@ from test_driver import (
     ScoreColumns,
     ScriptedEvaluator,
     Strategy,
+    _optimizer,
+    _problem,
     _settle,
 )
 from test_driver import _make as _make
 
+from saealib import SerialEvaluator, max_gen
 from saealib.callback import (
     ConfigurationCommittedEvent,
     PostEvaluationRequestEvent,
 )
 from saealib.exceptions import (
+    EvaluationError,
     EvaluationFatalError,
     EvaluationProtocolError,
     ReplacementRejectedError,
 )
 from saealib.execution import commit as commit_module
-from saealib.execution.commit import ReplaceComponent
+from saealib.execution.commit import ReplaceComponent, _AppendUnevaluatedRows
+from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import (
     EvaluationErrorInfo,
@@ -41,7 +46,9 @@ from saealib.execution.transition import (
     TransitionContext,
 )
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE
+from saealib.population.genome import DenseVectorBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.problem import Problem
 
 
 class LiveEvents:
@@ -392,7 +399,7 @@ def test_a_failed_first_submit_sends_no_outcome_and_keeps_the_charge() -> None:
         transition = Asker(ids)
         _replace(runtime, transition)
         evaluator.arm()
-        with pytest.raises(EvaluationFatalError):
+        with pytest.raises(ValueError, match="the backend refused"):
             _settle(runtime)
         assert transition.outcomes == []
         assert runtime.ledger.charged == charged + 6
@@ -417,7 +424,7 @@ def test_a_failed_later_submit_sends_no_outcome_and_keeps_the_charge() -> None:
         transition = Asker(ids)
         _replace(runtime, transition)
         evaluator.arm()
-        with pytest.raises(EvaluationFatalError):
+        with pytest.raises(ValueError, match="the backend refused"):
             _settle(runtime)
         assert transition.outcomes == []
         assert runtime.ledger.charged == charged + 6
@@ -477,7 +484,7 @@ def test_a_failed_later_update_sends_no_outcome_and_keeps_the_confirmed_rows() -
         transition = Asker(ids)
         _replace(runtime, transition)
         evaluator.arm()
-        with pytest.raises(EvaluationFatalError):
+        with pytest.raises(EvaluationError, match="the backend failed"):
             _settle(runtime)
         assert transition.outcomes == []
         assert _true_ids(runtime) == set(ids[:3].tolist())
@@ -1006,5 +1013,85 @@ def test_a_raising_request_handler_while_stopping_is_a_warning() -> None:
             _settle(runtime)
         assert isinstance(raised.value.__cause__, RuntimeError)
         assert raised.value.__cause__.args == ("the transition",)
+    finally:
+        runtime.close()
+
+
+def _published_snapshot(runtime: Any) -> tuple[dict[str, np.ndarray], ...]:
+    published = runtime.optimization.published
+
+    def collection(value: Any) -> dict[str, np.ndarray]:
+        return {
+            name: np.array(value.get_array(name)[: len(value)], copy=True)
+            for name in value.schema
+        }
+
+    return (
+        collection(published.population),
+        collection(published.archive),
+        collection(published.pareto_archive),
+    )
+
+
+@pytest.mark.parametrize("kind", ["transition", "appended"])
+def test_a_commit_point_evaluation_failure_raises_the_original_error_and_is_fatal(
+    kind: str,
+) -> None:
+    error = RuntimeError("original commit evaluation failure")
+    state = {"armed": False}
+
+    def objective(x: Any) -> np.ndarray:
+        if state["armed"]:
+            state["armed"] = False
+            raise error
+        return np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))])
+
+    base = _problem()
+    problem = Problem(
+        func=objective,
+        dim=base.dim,
+        n_obj=base.n_obj,
+        direction=base.direction,
+        lb=base.lb,
+        ub=base.ub,
+    )
+    runtime = _Runtime(
+        _optimizer(Strategy(n=4), max_gen(5)),
+        problem,
+        SerialEvaluator(),
+        seed=7,
+    )
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        ids = _predicted(runtime)
+        version = runtime.configuration_version
+        before = _published_snapshot(runtime)
+        archive_before = _archive(runtime)
+        charged = runtime.ledger.charged
+        if kind == "transition":
+            transition = Asker(ids)
+            _replace(runtime, transition)
+        else:
+            runtime.request(
+                _AppendUnevaluatedRows(
+                    DenseVectorBatch(np.asarray([[2.0, 3.0]])), target="archive"
+                )
+            )
+        state["armed"] = True
+        with pytest.raises(RuntimeError) as raised:
+            runtime.step()
+        assert raised.value is error
+        assert runtime.fatal
+        assert runtime.configuration_version == version
+        assert _archive(runtime) == archive_before
+        expected_charge = 4 if kind == "transition" else 1
+        assert runtime.ledger.charged == charged + expected_charge
+        after = _published_snapshot(runtime)
+        for left, right in zip(before, after, strict=True):
+            assert left.keys() == right.keys()
+            for name in left:
+                np.testing.assert_array_equal(left[name], right[name])
+        with pytest.raises(EvaluationFatalError, match="RuntimeError"):
+            runtime.step()
     finally:
         runtime.close()

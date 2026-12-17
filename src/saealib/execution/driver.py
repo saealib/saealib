@@ -97,6 +97,7 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import (
     BudgetExhaustedError,
     ConfigurationError,
+    EvaluationError,
     EvaluationFatalError,
     TrialRollbackError,
     ValidationError,
@@ -155,6 +156,7 @@ from saealib.execution.evaluator import (
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
+    _read_evaluation_limits,
 )
 from saealib.execution.event_translation import (
     _ACTIVE_TRANSLATOR,
@@ -175,6 +177,7 @@ from saealib.execution.ledger import (
     EvaluationPlan,
     PlannedEvaluation,
     _Arrival,
+    _ClosingReason,
     _EvaluationLedger,
     _HandleWalk,
     _PlanTicket,
@@ -652,16 +655,6 @@ class _Runtime:
         External-ID namespace of the ledger; a fresh one per run instance when
         omitted.  It is an identifier only and takes no part in a plan's logical
         identity.
-    max_pending : int or None, optional
-        Largest number of submitted requests.
-    max_reserved_fe : int or None, optional
-        Largest number of rows submitted requests may reserve.
-    max_reserved_cost : float or None, optional
-        Largest estimated cost submitted requests may reserve.
-    timeout : float or None, optional
-        Seconds after which a submitted request is cancelled or detached.
-    retry_limit : int, optional
-        Physical retries a failed request may receive.
     failed_trial_results : str, optional
         ``"reproducible"`` cancels the records a retry of their step does not
         adopt when the step publishes and ignores their later arrivals.
@@ -699,11 +692,6 @@ class _Runtime:
         *,
         seed: Any = None,
         namespace: str | None = None,
-        max_pending: int | None = None,
-        max_reserved_fe: int | None = None,
-        max_reserved_cost: float | None = None,
-        timeout: float | None = None,
-        retry_limit: int = 0,
         failed_trial_results: str = "reproducible",
         on_rejection: str = "continue",
         trace: bool = False,
@@ -716,13 +704,15 @@ class _Runtime:
                 f"a driven run needs a root component with the {_ROLE!r} role, "
                 f"not {type(root).__name__}"
             )
+        limits = _read_evaluation_limits(evaluator)
         completion, refill, failure = _mode_facts(
-            root, max_pending, failed_trial_results
+            root, limits.max_pending, failed_trial_results
         )
         if failure is not None:
             raise failure
-        refilling = bool(refill) and max_pending is not None
+        refilling = bool(refill) and limits.max_pending is not None
         self.evaluator = evaluator
+        self._skipped_failure_warned = False
         self.callbacks = CallbackManager() if callbacks is None else callbacks
         self._started = False
         self._run_end_pending = False
@@ -786,11 +776,12 @@ class _Runtime:
             evaluator,
             problem,
             namespace=(f"run-{uuid.uuid4().hex}" if namespace is None else namespace),
-            max_pending=max_pending,
-            max_reserved_fe=max_reserved_fe,
-            max_reserved_cost=max_reserved_cost,
-            timeout=timeout,
-            retry_limit=retry_limit,
+            max_pending=limits.max_pending,
+            max_reserved_fe=limits.max_reserved_fe,
+            max_reserved_cost=limits.max_reserved_cost,
+            timeout=limits.timeout,
+            retry_limit=limits.retry_limit,
+            on_failure=limits.on_failure,
             counts=self._problem_counts,
         )
         self._tables = _OptimizationTables(
@@ -1412,6 +1403,17 @@ class _Runtime:
         self._fatal = error
         return error
 
+    def _warn_skipped_failure(self, error: BaseException) -> None:
+        """Warn once about the first failed evaluation the run skipped."""
+        if self._skipped_failure_warned:
+            return
+        self._skipped_failure_warned = True
+        warnings.warn(
+            f"an evaluation failed and was skipped: {type(error).__name__}: {error}",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+
     def _enter_fatal(self, cause: BaseException) -> NoReturn:
         """Record the fatal state and raise it."""
         error = self._record_fatal(cause)
@@ -1610,6 +1612,7 @@ class _Optimization:
         try:
             self._ensure_problem_checked()
             if self._trial is None:
+                self._resume_published_retries()
                 opened = self._open_trial()
                 if opened is not None:
                     return opened
@@ -1685,6 +1688,7 @@ class _Optimization:
             if self.step_index > 0:
                 self._dispatch_run_start()
             if self._trial is None:
+                self._resume_published_retries()
                 opened = self._open_trial()
                 if opened is not None:
                     return opened
@@ -2305,15 +2309,58 @@ class _Optimization:
             arrivals.append(arrival)
         return arrivals
 
+    def _active_plan_arrival(self, arrival: _Arrival) -> bool:
+        """Return whether *arrival* belongs to an active plan of this trial."""
+        entry = self._arrival_plan(arrival)
+        if entry is None or entry.ignored:
+            return False
+        trial = self._trial
+        if trial is not None:
+            if not self._refilling(trial.step) and entry.key != trial.plan_key:
+                return False
+            if (
+                self._refilling(trial.step)
+                and not entry.published
+                and entry.key != trial.plan_key
+            ):
+                return False
+        if self._is_orphan(trial, entry):
+            return False
+        ticket = _arrival_ticket(arrival)
+        return not (ticket is not None and ticket is entry.continuation_ticket)
+
+    def _handle_arrival_failure(
+        self, arrival: _Arrival, *, active: bool
+    ) -> BaseException | None:
+        """Warn for a skipped arrival or return the error to raise."""
+        if not active:
+            return None
+        ledger = self.tables.ledger
+        error = _arrival_failure_error(arrival)
+        if error is None:
+            return None
+        if ledger.on_failure == "skip":
+            self._run._warn_skipped_failure(error)
+            return None
+        return error
+
     def _receive(self, trial: _Trial) -> bool:
         """Incorporate this optimization's next unseen arrival group."""
         arrivals = self._next_arrivals()
         brought = False
+        failure: BaseException | None = None
         for arrival in arrivals:
             self._consumed_serial = max(self._consumed_serial, arrival.serial)
             if self._incorporate(arrival):
                 brought = True
+            error = self._handle_arrival_failure(
+                arrival, active=self._active_plan_arrival(arrival)
+            )
+            if error is not None and failure is None:
+                failure = error
         self._refresh_plan_views()
+        if failure is not None:
+            raise failure
         return brought
 
     def _evaluate_queued_rows(
@@ -2482,6 +2529,14 @@ class _Optimization:
     def _refilling(self, step: int) -> bool:
         """Return whether a trial of *step* refills instead of waiting."""
         return self._refilling_run and step >= 1
+
+    def _resume_published_retries(self) -> None:
+        """Return failed records of already-published plans to their step."""
+        for entry in self._plans.values():
+            if not entry.published or entry.ignored:
+                continue
+            for ticket in entry.tickets:
+                self.tables.ledger.resume_retries(ticket)
 
     def _open_refill_trial(self, step: int) -> StepStatus:
         """Begin a trial of a refilling run and deliver, propose, and publish."""
@@ -4079,6 +4134,35 @@ def _plan_view(ticket: _PlanTicket) -> Any:
             for record in ticket.requests
         )
     )
+
+
+def _arrival_failure_error(arrival: _Arrival) -> BaseException | None:
+    """Return the failure an arrival reports to its step, or ``None``."""
+    record = arrival.record
+    if arrival.final:
+        if arrival.budget_exhausted or arrival.block_status not in {
+            EvaluationStatus.FAILED,
+            EvaluationStatus.CANCELLED,
+        }:
+            return None
+        reason = None if record is None else record.closing_reason
+        if reason in {
+            _ClosingReason.CANCELLED_WAITING,
+            _ClosingReason.CANCELLED_SUBMITTED,
+            _ClosingReason.SUBMISSION_ABORTED_WAVE,
+            _ClosingReason.SUBMISSION_ABORTED_PLAN,
+        }:
+            return None
+    else:
+        failure = arrival.retry_failure
+        if failure is None or record is None or record.retry_failure is not failure:
+            return None
+    error = arrival.error
+    if error is None:
+        return EvaluationError("Unknown", "evaluation failed")
+    if error._live_exception is not None:
+        return error._live_exception
+    return EvaluationError(error.error_type, error.message)
 
 
 def _suspended_record(record: _Request) -> bool:

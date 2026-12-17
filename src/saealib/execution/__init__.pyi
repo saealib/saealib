@@ -1,10 +1,12 @@
 """Type stubs for the public execution facade."""
 
 from saealib.core.runtime import PollResult as PollResult
+from saealib.exceptions import EvaluationError as EvaluationError
 from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
 from saealib.execution.evaluator import EvaluationAdapter as EvaluationAdapter
 from saealib.execution.evaluator import EvaluationErrorInfo as EvaluationErrorInfo
 from saealib.execution.evaluator import EvaluationHandle as EvaluationHandle
+from saealib.execution.evaluator import EvaluationLimits as EvaluationLimits
 from saealib.execution.evaluator import EvaluationQuery as EvaluationQuery
 from saealib.execution.evaluator import EvaluationRequest as EvaluationRequest
 from saealib.execution.evaluator import EvaluationResult as EvaluationResult
@@ -36,8 +38,10 @@ __all__: list[str] = [
     "AsyncEvaluationScheduler",
     "AsyncEvaluator",
     "EvaluationAdapter",
+    "EvaluationError",
     "EvaluationErrorInfo",
     "EvaluationHandle",
+    "EvaluationLimits",
     "EvaluationQuery",
     "EvaluationRequest",
     "EvaluationResult",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from _evaluator_limits import _runtime_configured
 
 from saealib import (
     GA,
@@ -20,7 +21,6 @@ from saealib import (
     max_gen,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     OptimizationStrategy,
     Optimizer,
@@ -172,7 +172,7 @@ def test_bayesian_optimization_maximizes_acquisition_and_compares_with_common() 
     )
     root = Optimizer(strategy, RandomInitializer(4, 4), max_fe(8))
     evaluator = SerialEvaluator()
-    runtime = _Runtime(root, _problem(), evaluator, seed=3)
+    runtime = _runtime_configured(root, _problem(), evaluator, seed=3)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -251,7 +251,7 @@ class _TrustRegionSearch(OptimizationStrategy):
 def test_trust_region_branch_has_narrower_bounds_each_step() -> None:
     strategy = _TrustRegionSearch(_inner(n_offspring=2, generations=1))
     root = Optimizer(strategy, RandomInitializer(4, 4), max_gen(2))
-    runtime = _Runtime(root, _problem(), SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=5)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -342,7 +342,7 @@ def test_surrogate_strategy_takes_local_search_rows_for_next_fit() -> None:
         RandomInitializer(2, 2),
         max_gen(2),
     )
-    runtime = _Runtime(root, _problem(), SerialEvaluator(), seed=6)
+    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=6)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass
@@ -413,7 +413,7 @@ def test_trust_region_derives_run_problem_with_budget_per_region() -> None:
         _inner(n_offspring=2, generations=1), region_budget=2
     )
     root = Optimizer(strategy, RandomInitializer(2, 2), max_gen(2))
-    runtime = _Runtime(root, _problem(), SerialEvaluator(), seed=7)
+    runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=7)
     try:
         while runtime.step() is not StepStatus.FINISHED:
             pass

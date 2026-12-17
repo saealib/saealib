@@ -1152,6 +1152,20 @@ def test_a_request_that_spends_the_remaining_budget_takes_the_rows_and_finishes(
         runtime.close()
 
 
+def test_rows_evaluated_as_the_run_terminates_are_taken() -> None:
+    runtime = _make(Strategy(n=2), termination=lambda state: True)
+    try:
+        assert _settle(runtime) is StepStatus.ADVANCED
+        runtime.request(_request([1.0, 1.0]))
+        assert runtime.step() is StepStatus.FINISHED
+        observation = runtime.optimization.observation
+        assert observation.finish_reason == "termination"
+        assert observation.fe == 3
+        assert _x_values(observation.archive)[-1:] == [[1.0, 1.0]]
+    finally:
+        runtime.close()
+
+
 def test_a_dropped_request_does_not_repeat_the_rows_behind_it() -> None:
     evaluator = RequestsFromSubmit(lambda: _request([3.0, 3.0]))
     runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6)

@@ -1135,7 +1135,7 @@ def test_a_fatal_ledger_found_by_the_request_leaves_the_trial_to_the_driver() ->
 # ------------------------------------------------------------ final observation
 
 
-def test_a_run_that_finishes_without_a_trial_takes_rows_only_for_hard_max_fe() -> None:
+def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
     spent = _make(hard_max_fe=0)
     try:
         earlier = spent.optimization.observation
@@ -1162,12 +1162,14 @@ def test_a_run_that_finishes_without_a_trial_takes_rows_only_for_hard_max_fe() -
     try:
         assert stopped.step() is StepStatus.ADVANCED
         earlier = stopped.optimization.observation
-        archived = _values(stopped.optimization.published.archive, "f")
         stopped.request(_command())
         assert stopped.step() is StepStatus.FINISHED
-        assert _values(stopped.optimization.observation.archive, "f") == archived
+        finished = stopped.optimization.observation
+        assert finished.finish_reason == "termination"
+        assert finished.gen == earlier.gen
+        assert _count_values(_values(finished.archive, "f"), [-999.0]) == 1
         assert _count_values(_values(earlier.archive, "f"), [-999.0]) == 0
-        assert len(stopped._rows) == 1
+        assert stopped._rows == []
     finally:
         stopped.close()
 

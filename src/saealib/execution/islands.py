@@ -41,10 +41,10 @@ class Islands(Optimizer):
     source by that island's comparator and overwrites the worst rows of a
     target by its own comparator, keeping the target rows' candidate IDs.
     Values move only between islands whose problems evaluate the same objective
-    function with the same evaluation adapter, constraints, direction, number of
-    variables, and number of objectives. Bounds may differ when either problem was
-    derived with other bounds; a moved row may then lie outside the target island's
-    range.
+    function with the same evaluation adapter, constraints, direction, kind of
+    space, number of variables, and number of objectives. Bounds may differ when
+    either problem was derived with other bounds; a moved row may then lie outside
+    the target island's range.
 
     The component has no strategy, initializer, termination condition, or
     comparator of its own and publishes empty collections. Its islands are the
@@ -231,8 +231,6 @@ class Islands(Optimizer):
             (int(source), int(target))
             for source, target in np.argwhere(self._adjacency)
         ]
-        if not edges:
-            return ()
         diagnostics: list[Diagnostic] = []
         for index in sorted({target for _, target in edges}):
             island_position = tree.position_of(self.islands[index])

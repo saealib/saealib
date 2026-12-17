@@ -838,9 +838,12 @@ def test_a_retry_reuses_one_row_and_evaluates_another_under_a_tight_budget() -> 
         assert len(appended) == 3
 
 
-def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken() -> None:
+@pytest.mark.parametrize("failure", ["before the child stepped", "child proposal"])
+def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken(
+    failure: str,
+) -> None:
     problem = _problem(2, hard_max_fe=2)
-    child, _ = _child_strategy(problem, n=1, termination=max_gen(4))
+    child, strategy = _child_strategy(problem, n=1, termination=max_gen(4))
     new_row = [0.25, -0.5]
     state = {"attempts": 0}
 
@@ -848,15 +851,18 @@ def test_new_rows_between_a_failed_attempt_and_its_retry_are_taken() -> None:
         if step != 2:
             return
         state["attempts"] += 1
-        if state["attempts"] == 1:
-            raise RuntimeError("failed before the child stepped")
-        target.receive(new_row, target="population")
+        if state["attempts"] > 1:
+            target.receive(new_row, target="population")
+        elif failure == "child proposal":
+            strategy.fail_on_call[len(strategy.attempts) + 1] = RuntimeError(failure)
+        else:
+            raise RuntimeError(failure)
 
     root = _Relay(child, action=action)
     with _open(root, _problem(1), seed=5) as runtime:
         runtime.step()
         runtime.step()
-        with pytest.raises(RuntimeError, match="before the child stepped"):
+        with pytest.raises(RuntimeError, match=failure):
             runtime.step()
         while runtime.step() is not StepStatus.FINISHED:
             pass

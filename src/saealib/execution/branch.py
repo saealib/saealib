@@ -284,10 +284,12 @@ def _create_branch(
         common=common,
     )
     streams = _RandomStreams(seed)
+    # A refused copy is undone alone, because its caller may catch the error.
+    created = _driver._TrialJournal()
     hooks = _driver._RoleHooks(
         allocator=run.allocator,
         trace=run.hooks.trace,
-        journal=run.open_attempt.journal,
+        journal=created,
     )
     store = _driver._BindingStore(hooks=hooks)
     ledger = run.ledger
@@ -316,18 +318,6 @@ def _create_branch(
         enclosing=enclosing,
     )
     branch_tables.problems_checked = True
-    parts = _driver._optimization_parts(tree)
-    for part in parts.values():
-        branch_tables._check_problem(part.root, problems[part.root])
-    if rows is not None:
-        attributes, _, _ = _driver._columns(
-            problems[template_position], parts[template_position]
-        )
-        _check_start_rows(
-            rows,
-            {attribute.name: attribute for attribute in attributes},
-            template_position,
-        )
     completion, _refill, failure = _driver._mode_facts(
         copied, None, run.failed_trial_results
     )
@@ -343,16 +333,17 @@ def _create_branch(
             history_channels=None,
         )
         if rows is not None:
-            branch_tables.optimization.published.population._extend_internal(
-                rows, preserve_ids=True
-            )
-        for part in parts.values():
-            if part.root == template_position:
-                continue
+            target = branch_tables.optimization.published.population
+            _check_start_rows(rows, target.schema, template_position)
+            target._extend_internal(rows, preserve_ids=True)
+        for part in _driver._optimization_parts(tree).values():
             branch_tables._register_problem(part.root, problems[part.root])
     except BaseException:
         branch_tables._close()
+        created.restore()
         raise
+    hooks.journal = run.open_attempt.journal
+    hooks.journal.record_restore(created.restore)
     owner._branches.append(branch_tables)
     owner._used_keys.add((template_position, key))
     return copied, branch_tables, owner

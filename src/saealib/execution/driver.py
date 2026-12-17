@@ -468,8 +468,8 @@ class _OptimizationTables:
         if optimization is not None:
             optimization._on_role_call(event)
 
-    def _check_problem(self, position: Position, problem: Any) -> list[Any]:
-        """Refuse a Problem whose chain another side already counts."""
+    def _register_problem(self, position: Position, problem: Any) -> None:
+        """Register one Problem and its sources with this set's ledger."""
         run = self.run
         ledger = self.ledger
         counts = run._problem_counts
@@ -499,18 +499,8 @@ class _OptimizationTables:
                         "own Problem, without that one as its source"
                     )
                 raise ConfigurationError(message, code="branch_problem")
-        return chain
-
-    def _register_problem(self, position: Position, problem: Any) -> None:
-        """Register one Problem and its sources with this set's ledger."""
-        run = self.run
-        ledger = self.ledger
-        counts = run._problem_counts
-        run_side = ledger is run.ledger
-        side = _COUNT_RUN if run_side else _COUNT_GIVEN
-        chain = self._check_problem(position, problem)
         branch = run_side and not self.outlives_step
-        journal = run.open_attempt.journal if branch or not run_side else None
+        journal = self.hooks.journal if branch or not run_side else None
         ledger.register_problem(
             position,
             problem,
@@ -1205,20 +1195,20 @@ class _Runtime:
         open trial is rolled back by the next `step`, inside its guard.
 
         A row request is detached, converted, and validated when it is made, and it then
-        waits in the run's row queue until a trial begins.  The rows belong to the
-        collections, problem, and budget of the root optimization.  A request without
-        rows changes no collection, so it is validated and not queued.  A fresh trial
+        waits in the run's row queue until a trial begins. The rows belong to the
+        collections, problem, and budget of the root optimization. A request without
+        rows changes no collection, so it is validated and not queued. A fresh trial
         fixes the head of the queue it takes before it calls anything: it takes the
         evaluated entries up to the first one that still needs its values, and a retry
         of a step takes exactly what that step's first trial took, so it allocates the
-        same candidate IDs and its plan matches the one the ledger can adopt.  Entries
+        same candidate IDs and its plan matches the one the ledger can adopt. Entries
         queued after a trial began wait for a later trial, the trial's publication
-        retires exactly the range it took, and a run that finishes without beginning a
-        trial never applies them.  An unevaluated request is evaluated by the commit
-        point at the start of a trial, which charges its rows to the budget and turns it
-        into an evaluated entry with the IDs it allocated; the rows that come back with
-        true values join the trial, and the rows that fail or never complete are
-        dropped.
+        retires exactly the range it took, and a run that finishes takes the evaluated
+        entries at the head before it does. An unevaluated request is evaluated by the
+        commit point at the start of a trial, which charges its rows to the budget and
+        turns it into an evaluated entry with the IDs it allocated; the rows that come
+        back with true values join the trial, and the rows that fail or never complete
+        are dropped.
         """
         if not isinstance(
             command,
@@ -1840,7 +1830,7 @@ class _Optimization:
         if step >= 1 and self._stop_holds():
             self._stop_cause = "termination"
         if step >= 1 and self._stop_cause is not None and not self._refilling(step):
-            return self._finish(self._stop_cause)
+            return self._take_rows_and_finish(self._stop_cause)
         if self._refilling(step):
             if self._stop_cause is None:
                 self._generation_start(step)
@@ -1848,19 +1838,12 @@ class _Optimization:
         row_requests: tuple[tuple[Any, ...], ...] = ()
         if not self._owns_run:
             row_requests = self._evaluate_child_rows()
-        memory = self._memory.get(step)
         limit = self._limit()
         if limit == 0:
             self._stop_cause = "hard_max_fe"
-            if _queued_row_count(self):
-                self._generation_start(step)
-                trial = self._begin(step, memory, limit)
-                trial.row_requests = row_requests
-                self._publish(trial, finish_reason="hard_max_fe")
-                return self._finish("hard_max_fe")
-            return self._finish("hard_max_fe", row_requests=row_requests)
+            return self._take_rows_and_finish("hard_max_fe", row_requests)
         self._generation_start(step)
-        trial = self._begin(step, memory, limit)
+        trial = self._begin(step, self._memory.get(step), limit)
         trial.row_requests = row_requests
         self._propose(trial)
         self._run._check_close()
@@ -1895,6 +1878,22 @@ class _Optimization:
         self._stop_checked = observation
         self._stop_result = result
         return result
+
+    def _take_rows_and_finish(
+        self, reason: str, row_requests: tuple[tuple[Any, ...], ...] = ()
+    ) -> StepStatus:
+        """Publish the evaluated rows at the head of the queue and finish.
+
+        The closing trial proposes nothing, so it repeats no earlier attempt and
+        takes every evaluated row that waits now.
+        """
+        if not _queued_row_count(self):
+            return self._finish(reason, row_requests=row_requests)
+        self._generation_start(self.step_index)
+        trial = self._begin(self.step_index, None, self._limit())
+        trial.row_requests = row_requests
+        self._publish(trial, finish_reason=reason)
+        return self._finish(reason)
 
     def _limit(self) -> int | None:
         """Return the rows the step may add, or ``None`` without a budget."""
@@ -2464,11 +2463,7 @@ class _Optimization:
     @property
     def _refilling_run(self) -> bool:
         """Return whether the run refills with its pending limit."""
-        return (
-            self._owns_run
-            and bool(self.refill)
-            and self.tables.ledger.max_pending is not None
-        )
+        return bool(self.refill) and self.tables.ledger.max_pending is not None
 
     def _refilling(self, step: int) -> bool:
         """Return whether a trial of *step* refills instead of waiting."""

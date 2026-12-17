@@ -2403,7 +2403,8 @@ def _check_child_problem(
                     part.root,
                     f"{part.root} solves the same problem as its enclosing "
                     "optimization and carries max_fe; give it its own count and "
-                    "budget with Problem.derive()",
+                    "budget with Problem.derive() and evaluate it with the run's "
+                    "evaluator",
                     "shared_problem_with_max_fe",
                     (
                         "Pass problem=<the enclosing problem>.derive(...) to the "
@@ -2419,7 +2420,8 @@ def _check_child_problem(
                 part.root,
                 f"{part.root} evaluates the same function in a problem that does "
                 "not have the enclosing problem as its source; give it a problem "
-                "derived from the enclosing problem with Problem.derive()",
+                "derived from the enclosing problem with Problem.derive() and "
+                "evaluate it with the run's evaluator",
                 "unrelated_problem_shares_function",
                 (
                     "Pass problem=<the enclosing problem>.derive(...) so the "

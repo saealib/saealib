@@ -213,45 +213,61 @@ def test_three_level_derived_problem_is_in_the_enclosing_source_chain() -> None:
         runtime.close()
 
 
-def test_refused_copy_leaves_no_problem_registration_behind() -> None:
+@pytest.mark.parametrize("fault", ["shape", "duplicate_id"])
+@pytest.mark.parametrize("given_first", [False, True])
+def test_refused_copy_leaves_its_key_and_problem_free(
+    fault: str, given_first: bool
+) -> None:
     outer = _problem(2)
     other = _problem(2)
-    inner = _template(2, 1)
     box: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step != 1:
             return
+        width = 2 if fault == "shape" else 1
         rows = Population(
             [
                 PopulationAttribute("x", float, (2,)),
-                PopulationAttribute("f", float, (2,)),
+                PopulationAttribute("f", float, (width,)),
                 PopulationAttribute("g", float, (0,)),
                 PopulationAttribute("cv", float, ()),
                 PopulationAttribute("id", np.int64, (), default=-1),
             ],
-            1,
+            2,
         )
-        rows.append({"x": [0.1, 0.2], "f": [1.0, 2.0], "g": [], "cv": 0.0})
+        rows._extend_internal(
+            {
+                "x": np.full((2, 2), 0.1),
+                "f": np.ones((2, width)),
+                "g": np.empty((2, 0)),
+                "cv": np.zeros(2),
+                "id": [0, 0 if fault == "duplicate_id" else 1],
+            },
+            preserve_ids=True,
+            allow_duplicate_ids=True,
+        )
         with pytest.raises(ValidationError):
             strategy.branch(
                 strategy.inner,
-                key="refused",
+                key="same",
                 problem=other,
-                evaluator=SerialEvaluator(),
+                evaluator=SerialEvaluator() if given_first else None,
                 population=rows,
             )
-        box["registered_after_refusal"] = other in runtime._problem_counts
-        result = strategy.solve(strategy.inner, key="after", problem=other)
-        box["result_fe"] = result.fe
+        box["fe"] = strategy.solve(
+            strategy.inner,
+            key="same",
+            problem=other,
+            evaluator=None if given_first else SerialEvaluator(),
+        ).fe
 
     runtime, _, _, _ = _run(
-        action, outer, attrs={"inner": inner}, generations=1, seed=7
+        action, outer, attrs={"inner": _template(2, 1)}, generations=1, seed=7
     )
     try:
         _drive(runtime)
-        assert box["registered_after_refusal"] is False
-        assert box["result_fe"] > 0
+        assert box["fe"] > 0
     finally:
         runtime.close()
 

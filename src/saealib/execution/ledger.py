@@ -24,8 +24,8 @@ from typing import Any, NoReturn
 
 import numpy as np
 
+from saealib._observations import PortableValue
 from saealib.component.position import Position
-from saealib.core.contracts.observation import PortableValue
 from saealib.exceptions import (
     BudgetExhaustedError,
     CheckpointError,

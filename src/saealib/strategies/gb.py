@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib._observations import SURROGATE
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
-from saealib.core.contracts.observation import SURROGATE
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import OptimizationStrategy, Proposal

@@ -22,7 +22,6 @@ from test_ledger import (
 from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
 from saealib.callback import GenerationEndEvent, PostAskEvent
 from saealib.component.position import Position
-from saealib.core.contracts.representation import RepresentationSpec
 from saealib.exceptions import (
     BudgetExhaustedError,
     CheckpointError,
@@ -34,6 +33,7 @@ from saealib.execution.ledger import _EvaluationLedger
 from saealib.execution.observation import OptimizationState
 from saealib.problem import InequalityConstraint, Problem
 from saealib.space import SearchSpace, ServiceRegistry
+from saealib.space.representation import RepresentationSpec
 from saealib.strategies.direct import _direct_component
 from saealib.variables import (
     CategoricalVariable,

@@ -158,9 +158,12 @@ def test_budgeted_children_keep_the_rows_of_a_failed_attempt() -> None:
     evaluator.default_script = [("complete", 0)]
     state: dict[str, Any] = {}
     nodes = [Strategy(n=3, vary=True) for _ in range(2)]
-    first, second = (
-        Optimizer(node, RandomInitializer(3, 3), max_gen(5), problem=_problem(2))
-        for node in nodes
+    first_problem, second_problem = _problem(2), _problem(2)
+    first = Optimizer(
+        nodes[0], RandomInitializer(3, 3), max_gen(5), problem=first_problem
+    )
+    second = Optimizer(
+        nodes[1], RandomInitializer(3, 3), max_gen(5), problem=second_problem
     )
     root = _Parent(first, second, state)
     runtime = _Runtime(
@@ -179,8 +182,8 @@ def test_budgeted_children_keep_the_rows_of_a_failed_attempt() -> None:
             runtime.step()
         runtime.step()
         runtime.step()
-        assert runtime.ledger.charged_for(first.problem) == 12
-        assert runtime.ledger.charged_for(second.problem) == 12
+        assert runtime.ledger.charged_for(first_problem) == 12
+        assert runtime.ledger.charged_for(second_problem) == 12
         assert len(first.observation.archive) == 12
         assert len(second.observation.archive) == 12
         assert first.observation.fe == second.observation.fe == 12

@@ -11,6 +11,7 @@ from saealib.problem.constraint import (
 )
 from saealib.problem.problem import Problem
 from saealib.problem.pymoo_problem import PymooProblem
+from saealib.problem.view import ProblemView
 
 __all__ = [
     "ConstraintHandler",
@@ -19,6 +20,7 @@ __all__ = [
     "GradientRepairHandler",
     "InequalityConstraint",
     "Problem",
+    "ProblemView",
     "PymooProblem",
     "StaticToleranceHandler",
     "exponential_epsilon_schedule",

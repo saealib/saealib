@@ -29,10 +29,10 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
-    Var,
 )
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, genome_value
+from saealib.space.representation import Var
 
 if TYPE_CHECKING:
     from saealib.problem import Problem

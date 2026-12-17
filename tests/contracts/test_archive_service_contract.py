@@ -8,12 +8,11 @@ from typing import cast
 import numpy as np
 import pytest
 
-from saealib.core.contracts.data import Fixed
-from saealib.core.contracts.representation import ParameterSpec, RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.population import Archive, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
 from saealib.space import EquivalenceService, FingerprintService, ObjectSpace
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 
 
 class _ExactService:

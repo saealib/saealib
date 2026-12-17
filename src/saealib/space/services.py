@@ -1,16 +1,19 @@
 """Service protocols for SearchSpace requirements.
 
 This module defines the Protocol interfaces for the core services declared in
-SERVICE_VOCABULARY (src/saealib/core/contracts/ports.py).
+SERVICE_VOCABULARY in this module.
 """
 
 from __future__ import annotations
 
 from collections.abc import Hashable
-from typing import Any, Protocol, runtime_checkable
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol, TypeAlias, runtime_checkable
 
 import numpy as np
 
+from saealib._vocabulary import Vocabulary, VocabularyDescriptor
+from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch
 
 __all__ = [
@@ -161,3 +164,56 @@ class ComparisonService(Protocol):
     def compare(self, f1: np.ndarray, f2: np.ndarray) -> int:
         """Compare two objective vectors."""
         ...
+
+
+ServiceProvider: TypeAlias = Literal["space", "problem"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ServiceDescriptor(VocabularyDescriptor):
+    """Metadata for a named service and the object that provides it."""
+
+    provider: ServiceProvider
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.provider not in {"space", "problem"}:
+            raise ValidationError(
+                "Service providers must be either 'space' or 'problem'"
+            )
+
+
+SERVICE_VOCABULARY: Vocabulary[ServiceDescriptor] = Vocabulary()
+for _name, _description in (
+    (
+        "SamplingService",
+        "draw genomes (initialization, restart, random immigrants)",
+    ),
+    ("ValidationService", "is this genome well-formed for this space"),
+    ("CloneService", "produce an independent copy"),
+    (
+        "FingerprintService",
+        "an exact, canonical, hashable identity for a genome",
+    ),
+    ("EquivalenceService", "configurable approximate duplicate matching"),
+    ("GenomeCodec", "genome ↔ persistable primitives"),
+    (
+        "DenseNumericView",
+        "zero-copy dense numeric access, where it exists",
+    ),
+    (
+        "FeatureEncoder",
+        "explicit genome-to-feature conversion for surrogate consumers",
+    ),
+    ("BoundsService", "per-variable bounds, where they exist"),
+    ("DistanceService", "distance between genomes"),
+    ("ComparisonService", "order candidates by their objective values"),
+):
+    SERVICE_VOCABULARY.register(
+        _name,
+        ServiceDescriptor(
+            name=_name,
+            description=_description,
+            provider="problem" if _name == "ComparisonService" else "space",
+        ),
+    )

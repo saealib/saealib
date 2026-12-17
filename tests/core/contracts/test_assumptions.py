@@ -2,12 +2,12 @@ from typing import Any, cast
 
 import pytest
 
-from saealib.core.contracts.assumptions import (
+from saealib._preparation_vocabulary import (
     ASSUMPTION_KEYS,
-    AssumptionSet,
     validate_assumption_name,
 )
-from saealib.core.contracts.vocabulary import validate_name
+from saealib._vocabulary import validate_name
+from saealib.core.contracts.assumptions import AssumptionSet
 from saealib.exceptions import ValidationError
 
 

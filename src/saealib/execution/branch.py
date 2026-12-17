@@ -31,6 +31,7 @@ from saealib.execution.preparation import _problem_checks
 from saealib.execution.random_streams import _branch_seed, _RandomStreams
 from saealib.population import Population
 from saealib.problem import Problem
+from saealib.problem.view import _unwrap_problem
 
 _INVALID_BRANCH_ID: Final = "invalid_branch_id"
 
@@ -105,7 +106,7 @@ def _check_template(tables: Any, template: Any, position: Position) -> Position:
 
 def _resolved_problem(template: Any, owner: Any, problem: Any) -> Any:
     if problem is not None:
-        return problem
+        return _unwrap_problem(problem)
     explicit = _driver._explicit_problem(template)
     if explicit is not None:
         return explicit

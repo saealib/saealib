@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import copy
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from typing_extensions import Self
@@ -23,16 +23,26 @@ from saealib.core.contracts import (
     MANY,
     ComponentContract,
     DataSpec,
-    Fixed,
     PortContract,
     PortDirection,
     PortSpec,
-    RepresentationSpec,
     ServiceRequirement,
-    Var,
 )
 from saealib.operators._rng import _operator_rng
 from saealib.registry import register
+from saealib.space.representation import (
+    Fixed,
+    RepresentationSpec,
+    Var,
+)
+from saealib.wrappers import (
+    _copy_declarations,
+    _CrossoverHook,
+    _hook_rng,
+    _wrapper_copy,
+    _wrapper_deepcopy,
+    _wrapper_state,
+)
 
 if TYPE_CHECKING:
     from saealib.core.state import ExecutionContext
@@ -1087,3 +1097,93 @@ class CrossoverCategorical(Crossover):
         c1 = np.where(mask, p2, p1)
         c2 = np.where(mask, p1, p2)
         return np.stack([c1, c2], axis=1)
+
+
+class PostCrossover(Crossover):
+    """Crossover that applies hooks to each parent group's offspring.
+
+    Parameters
+    ----------
+    inner : Crossover
+        Crossover whose output the hooks post-process.
+    hooks : sequence of callable, optional
+        ``fn(offspring, parents, rng) -> numpy.ndarray`` applied in order to
+        each parent group.  ``offspring`` has shape ``(n_children, dim)`` and
+        ``parents`` has shape ``(n_parents, dim)``.
+    """
+
+    _required_importable_parameters = ("hooks",)
+
+    def __init__(
+        self,
+        inner: Crossover,
+        hooks: Sequence[_CrossoverHook] = (),
+    ) -> None:
+        self.inner = inner
+        self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
+
+    @property
+    def n_parents(self) -> int:
+        """Return the parent count of the wrapped crossover."""
+        return self.inner.n_parents
+
+    @property
+    def n_children(self) -> int:
+        """Return the child count of the wrapped crossover."""
+        return self.inner.n_children
+
+    @property
+    def prob(self) -> float:
+        """Return the crossover probability of the wrapped crossover."""
+        return self.inner.prob
+
+    def contract(self) -> ComponentContract:
+        """Return the wrapped crossover's contract."""
+        return self.inner.contract()
+
+    def crossover_batch(
+        self,
+        parents_batch: np.ndarray,
+        bounds: tuple[np.ndarray, np.ndarray] | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """Return the wrapped batch with hooks applied to each parent group."""
+        result = self.inner.crossover_batch(parents_batch, bounds, rng)
+        if not self.hooks or len(result) == 0:
+            return result
+        hook_rng = _hook_rng(self, rng)
+        output = np.empty_like(result)
+        for index in range(len(result)):
+            offspring = result[index]
+            for hook in self.hooks:
+                offspring = np.asarray(hook(offspring, parents_batch[index], hook_rng))
+            output[index] = offspring
+        return output
+
+    def crossover(
+        self,
+        parent: np.ndarray,
+        bounds: tuple[np.ndarray, np.ndarray] | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """Return the wrapped offspring with hooks applied to one parent group."""
+        result = self.inner.crossover(parent, bounds, rng)
+        if not self.hooks:
+            return result
+        hook_rng = _hook_rng(self, rng)
+        for hook in self.hooks:
+            result = np.asarray(hook(result, parent, hook_rng))
+        return result
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Return the state pickle carries."""
+        return _wrapper_state(self)
+
+    def __copy__(self) -> PostCrossover:
+        """Return a shallow copy that keeps the hooks."""
+        return _wrapper_copy(self)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> PostCrossover:
+        """Return a deep copy that keeps the hooks."""
+        return _wrapper_deepcopy(self, memo)

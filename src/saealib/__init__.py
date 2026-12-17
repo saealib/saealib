@@ -74,6 +74,8 @@ from saealib.operators import (
     Mutation,
     MutationPolynomial,
     ParentSelection,
+    PostCrossover,
+    PostMutation,
     SurvivorSelection,
     TournamentSelection,
     TruncationSelection,
@@ -120,6 +122,7 @@ from saealib.problem import (
     EqualityConstraint,
     InequalityConstraint,
     Problem,
+    ProblemView,
     StaticToleranceHandler,
 )
 
@@ -154,7 +157,12 @@ from saealib.strategies import (
     PreSelectionStrategy,
     SteadyStateStrategy,
 )
-from saealib.surrogate import Surrogate, SurrogateManager
+from saealib.surrogate import (
+    PostFitComparisonSurrogate,
+    PostFitSurrogate,
+    Surrogate,
+    SurrogateManager,
+)
 from saealib.termination import (
     Termination,
     TerminationCondition,
@@ -263,11 +271,16 @@ __all__ = [
     "PointwiseAcquisition",
     "Population",
     "PopulationAttribute",
+    "PostCrossover",
     "PostEvaluationEvent",
     "PostEvaluationRequestEvent",
+    "PostFitComparisonSurrogate",
+    "PostFitSurrogate",
+    "PostMutation",
     "PreSelectionStrategy",
     "PredictedFeedback",
     "Problem",
+    "ProblemView",
     "RandomInitializer",
     "RatioEvaluation",
     "RejectedChange",
@@ -313,6 +326,7 @@ __all__ = [
     "register",
     "stalled",
 ]
+
 
 # ---------------------------------------------------------------------------
 # Lazy root surface — imported on first access and shown in dir()

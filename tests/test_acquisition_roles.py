@@ -1,5 +1,6 @@
 """The role the acquisition base carries, and what a call may read.
 
+
 An acquisition takes the reference it borrows from the archive, the run's
 generator and the counters of the decision as arguments.  A call that is given
 no generator draws from the generator a run bound to the component, so an
@@ -43,6 +44,12 @@ from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.registry import build, to_spec
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
+
+
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
 
 CANDIDATES = np.array([[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]])
 
@@ -199,7 +206,7 @@ def test_an_unbound_pointwise_acquisition_draws_from_the_given_generator() -> No
     store = _BindingStore()
     bound = EHVIAcquisition(n_samples=16)
     bound_rng = np.random.default_rng(5)
-    store.bind(bound, position=Position.root(), rng=bound_rng, problem=object())
+    store.bind(bound, position=Position.root(), rng=bound_rng, problem=_ProblemDouble())
     try:
         without_rng = bound.evaluate(
             CANDIDATES, prediction, archive, progress=_progress()

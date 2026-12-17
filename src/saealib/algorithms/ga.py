@@ -25,7 +25,6 @@ from saealib.core.contracts import (
     PartSpec,
     ProposalBatch,
     ProposalRelations,
-    RepresentationSpec,
 )
 from saealib.core.state import (
     POPULATIONS_MAIN,
@@ -51,6 +50,7 @@ from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.registry import register
 from saealib.space import BoundsService
+from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator

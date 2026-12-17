@@ -24,7 +24,6 @@ from saealib.core.contracts import (
     PortSpec,
     ServiceRequirement,
     StateContract,
-    Var,
 )
 from saealib.core.state import StateKey
 from saealib.operators.crossover import CrossoverSBX
@@ -32,6 +31,7 @@ from saealib.operators.mutation import MutationUniform
 from saealib.operators.selection import SequentialSelection, TruncationSelection
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
+from saealib.space.representation import Var
 
 
 def _problem() -> Problem:

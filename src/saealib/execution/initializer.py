@@ -21,13 +21,10 @@ from saealib.core.contracts import (
     MANY,
     ComponentContract,
     DataSpec,
-    Fixed,
     PortContract,
     PortDirection,
     PortSpec,
-    RepresentationSpec,
     StateContract,
-    Var,
 )
 from saealib.core.state import (
     ARCHIVES_MAIN,
@@ -59,6 +56,11 @@ from saealib.population.population import (
 )
 from saealib.problem import Problem
 from saealib.space import BoundsService, DenseNumericView
+from saealib.space.representation import (
+    Fixed,
+    RepresentationSpec,
+    Var,
+)
 
 
 def _make_population(factory, attrs, capacity, problem, genomes=None):

@@ -21,13 +21,13 @@ from saealib import (
     TruncationSelection,
 )
 from saealib import Optimizer as PublicOptimizer
+from saealib._observations import IMPUTED, TRUE
 from saealib.algorithms.base import ProposalRequest, _AlgorithmComponent
 from saealib.algorithms.ga import _GAComponent
 from saealib.callback import CallbackManager, PostAskEvent
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.core.contracts.observation import IMPUTED, TRUE
 from saealib.core.state import PROPOSALS_CURRENT, StateStore
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import SetParameter

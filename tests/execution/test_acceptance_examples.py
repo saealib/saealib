@@ -31,11 +31,11 @@ from test_individual_based_runtime import (
 )
 
 from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
+from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.base import _AlgorithmComponent, _ColumnDeclarer
 from saealib.algorithms.genome_ga import _GenomeGAComponent
 from saealib.component.parameters import runtime_parameters
-from saealib.core.contracts.observation import SURROGATE, TRUE
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driver import _Runtime
@@ -45,7 +45,7 @@ from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, MixedFeedback
 from saealib.population import PopulationAttribute, VariableLengthBatch
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
-from saealib.problem import Problem
+from saealib.problem import Problem, ProblemView
 from saealib.space import SequenceSpace
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import (
@@ -377,7 +377,8 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
 
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "termination"
-        assert algorithm.problem is problem
+        assert isinstance(algorithm.problem, ProblemView)
+        assert algorithm.problem is runtime.optimization.observation.problem
         assert algorithm.bounds is bounds
         assert not hasattr(algorithm, "allocator")
         assert not hasattr(algorithm, "evaluator")

@@ -4,26 +4,30 @@ from typing import Any, cast
 
 import pytest
 
-from saealib.algorithms import GA, PSO, Algorithm, PymooAlgorithm
-from saealib.core.contracts import (
-    BY_PROPOSAL,
-    COMPLETE_BATCH,
-    IN_ORDER,
-    PARTIAL_ALLOWED,
-    SINGLE,
+from saealib._observations import (
+    SURROGATE,
     TRUE,
-    FeedbackBatch,
-    FeedbackContract,
-    FeedbackRequirement,
-    LifecycleContract,
     ObservationBatch,
     ObservationRecords,
     ObservationSchema,
     QuantityRef,
+)
+from saealib._preparation_vocabulary import (
+    COMPLETE_BATCH,
+    PARTIAL_ALLOWED,
+)
+from saealib.algorithms import GA, PSO, Algorithm, PymooAlgorithm
+from saealib.core.contracts import (
+    BY_PROPOSAL,
+    IN_ORDER,
+    SINGLE,
+    FeedbackBatch,
+    FeedbackContract,
+    FeedbackRequirement,
+    LifecycleContract,
     QuantityRequirement,
 )
 from saealib.core.contracts.execution import ExecutionContract
-from saealib.core.contracts.observation import SURROGATE
 from saealib.exceptions import ValidationError
 from saealib.policies import FeedbackBuilder
 

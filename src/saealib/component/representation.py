@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from saealib.core.contracts import (
+from saealib.exceptions import ValidationError
+from saealib.space.representation import (
     RepresentationSpec,
     UnificationResult,
     unify_representation_specs,
 )
-from saealib.exceptions import ValidationError
 
 __all__ = [
     "_component_representation_match",

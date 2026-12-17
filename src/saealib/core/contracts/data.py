@@ -1,16 +1,23 @@
 from __future__ import annotations
 
-from collections.abc import Hashable, Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import TypeAlias
 
-from saealib.core.contracts.vocabulary import (
+from saealib._vocabulary import (
     Vocabulary,
     VocabularyDescriptor,
     validate_name,
 )
 from saealib.exceptions import ValidationError
+from saealib.space.representation import (
+    Contained,
+    Fixed,
+    Product,
+    SchemaBinding,
+    Var,
+    is_set_like,
+)
 
 __all__ = [
     "DATA_SPEC_KINDS",
@@ -78,77 +85,6 @@ def data_spec_kind(
 
 
 @dataclass(frozen=True, kw_only=True)
-class Var:
-    """An unbound schema-variable reference."""
-
-    name: str
-
-    def __post_init__(self) -> None:
-        validate_name(self.name)
-
-
-@dataclass(frozen=True, kw_only=True)
-class Fixed:
-    """A fixed, hashable schema binding value."""
-
-    value: Hashable
-
-    def __post_init__(self) -> None:
-        try:
-            hash(self.value)
-        except TypeError as error:
-            raise ValidationError("Fixed schema values must be hashable") from error
-
-
-def is_set_like(value: object) -> bool:
-    """Return whether a value supports collection-style containment."""
-    return isinstance(value, Iterable) and not isinstance(value, (str, bytes))
-
-
-@dataclass(frozen=True, kw_only=True)
-class Contained:
-    """A consumer-side requirement for a set of schema values."""
-
-    values: frozenset[Hashable]
-
-    def __post_init__(self) -> None:
-        if isinstance(self.values, (str, bytes)) or not isinstance(
-            self.values, Iterable
-        ):
-            raise ValidationError("Contained values must be a non-string iterable")
-        try:
-            values = frozenset(self.values)
-        except TypeError as error:
-            raise ValidationError("Contained values must be hashable") from error
-        object.__setattr__(self, "values", values)
-
-
-@dataclass(frozen=True, kw_only=True)
-class Product:
-    """A positional product of schema bindings."""
-
-    elements: tuple[SchemaBinding, ...]
-
-    def __post_init__(self) -> None:
-        try:
-            elements = tuple(self.elements)
-        except TypeError as error:
-            raise ValidationError("Product elements must be iterable") from error
-        if not elements:
-            raise ValidationError("Product elements must not be empty")
-        if any(not _is_schema_binding(element) for element in elements):
-            raise ValidationError("Product elements must contain schema bindings")
-        object.__setattr__(self, "elements", elements)
-
-
-def _is_schema_binding(value: object) -> bool:
-    return isinstance(value, (Var, Fixed, Contained, Product))
-
-
-SchemaBinding: TypeAlias = Var | Fixed | Contained | Product
-
-
-@dataclass(frozen=True, kw_only=True)
 class DataSpec:
     """A nominal data kind with bound schema-variable values."""
 
@@ -172,6 +108,10 @@ class DataSpec:
 
     def __hash__(self) -> int:
         return hash((self.kind, frozenset(self.bindings.items())))
+
+
+def _is_schema_binding(value: object) -> bool:
+    return isinstance(value, (Var, Fixed, Contained, Product))
 
 
 def _kind_satisfies(

@@ -20,6 +20,8 @@ from saealib.core.contracts import (
     PortContract,
     PortDirection,
     PortSpec,
+)
+from saealib.space.representation import (
     RepresentationSpec,
     Var,
 )

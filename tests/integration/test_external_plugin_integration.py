@@ -24,9 +24,9 @@ from external_plugin_fixture import (
     build_plugin_graph,
 )
 
+from saealib._observations import ObservationBatch
 from saealib.core.compiler import Compiler
 from saealib.core.compiler.diagnostics import Severity
-from saealib.core.contracts import ObservationBatch
 from saealib.population import Population
 
 

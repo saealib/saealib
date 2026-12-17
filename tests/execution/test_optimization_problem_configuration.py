@@ -26,6 +26,7 @@ from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.observation import OptimizationState
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.problem import ProblemView
 from saealib.strategies.direct import _direct_component
 
 
@@ -98,11 +99,16 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
     runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
     try:
-        assert runtime.optimization.root.strategy.problem is root_problem
-        assert runtime.optimization.root.strategy.generator.problem is root_problem
-        assert inner.problem is child_problem
-        assert inner.strategy.problem is child_problem
-        assert inner.strategy.generator.problem is child_problem
+        root_view = runtime.optimization.root.strategy.problem
+        inner_view = inner.problem
+        assert isinstance(root_view, ProblemView)
+        assert root_view is runtime.optimization.observation.problem
+        assert root_view.space is root_problem.space
+        assert runtime.optimization.root.strategy.generator.problem is root_view
+        assert isinstance(inner_view, ProblemView)
+        assert inner_view.space is child_problem.space
+        assert inner.strategy.problem is inner_view
+        assert inner.strategy.generator.problem is inner_view
     finally:
         runtime.close()
 
@@ -112,8 +118,9 @@ def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
     root, inner, _ = _with_inner(None, root_problem=root_problem)
     runtime = _Runtime(root, root_problem, SerialEvaluator(), seed=5)
     try:
-        assert inner.strategy.problem is root_problem
-        assert inner.strategy.generator.problem is root_problem
+        assert isinstance(inner.strategy.problem, ProblemView)
+        assert inner.strategy.problem.space is root_problem.space
+        assert inner.strategy.generator.problem is inner.strategy.problem
     finally:
         runtime.close()
 
@@ -239,7 +246,8 @@ def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem(
             if runtime.step() is not StepStatus.WAITING:
                 break
         assert runtime.tree.position_of(replacement)
-        assert replacement.problem is child_problem
+        assert isinstance(replacement.problem, ProblemView)
+        assert replacement.problem.space is child_problem.space
     finally:
         runtime.close()
 

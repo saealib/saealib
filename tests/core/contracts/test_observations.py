@@ -5,7 +5,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from saealib.core.contracts.observation import (
+from saealib._observations import (
     CONSTRAINT,
     CV,
     OBJECTIVE,
@@ -13,13 +13,11 @@ from saealib.core.contracts.observation import (
     OK,
     SURROGATE,
     TRUE,
-    ObservationSubjectKind,
-)
-from saealib.core.contracts.observations import (
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,
     ObservationSchema,
+    ObservationSubjectKind,
 )
 from saealib.population.population import PopulationAttribute
 from saealib.space.services import GenomeCodec

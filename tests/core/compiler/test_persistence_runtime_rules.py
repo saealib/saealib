@@ -21,9 +21,6 @@ from saealib.core.compiler.persistence_runtime_rules import (
 from saealib.core.contracts import (
     ComponentContract,
     ExecutionContract,
-    Fixed,
-    ParameterSpec,
-    RepresentationSpec,
     StateContract,
 )
 from saealib.core.state import POPULATIONS_MAIN
@@ -36,6 +33,11 @@ from saealib.population import Archive, ParetoArchive, Population, PopulationAtt
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.space import ObjectSpace, VectorSpace
+from saealib.space.representation import (
+    Fixed,
+    ParameterSpec,
+    RepresentationSpec,
+)
 
 
 @dataclass

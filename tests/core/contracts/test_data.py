@@ -3,19 +3,21 @@ from typing import cast
 
 import pytest
 
+from saealib._vocabulary import Vocabulary
 from saealib.core.contracts.data import (
     DATA_SPEC_KINDS,
-    Contained,
     DataSpec,
     DataSpecKind,
-    Fixed,
-    Product,
-    Var,
     is_data_spec_compatible,
     register_data_spec,
 )
-from saealib.core.contracts.vocabulary import Vocabulary
 from saealib.exceptions import ValidationError
+from saealib.space.representation import (
+    Contained,
+    Fixed,
+    Product,
+    Var,
+)
 
 
 def test_data_spec_equality_is_nominal_and_binding_based() -> None:

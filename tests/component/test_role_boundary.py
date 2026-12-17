@@ -34,6 +34,11 @@ from saealib.identity import IDAllocator
 from saealib.population import Population, PopulationAttribute
 
 
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
+
 class RecordingWrites:
     """Notifier that executes each write at once and keeps its name."""
 
@@ -97,7 +102,7 @@ def _bind(
         component,
         position=position,
         rng=object(),
-        problem=object(),
+        problem=_ProblemDouble(),
         on_external_write=notifier,
     )
     _STORES.append(store)
@@ -491,7 +496,7 @@ def test_the_standalone_block_assigns_from_a_fresh_allocator() -> None:
     assigned: list[tuple[list[int], list[int]]] = []
     for _ in range(2):
         component = Proposer()
-        with _standalone(component, object(), seed=1):
+        with _standalone(component, _ProblemDouble(), seed=1):
             returned = component.propose(_population([-1, -1]))
         assigned.append((component.entry_ids, _ids(returned)))
 
@@ -523,7 +528,7 @@ def test_a_retained_id_advances_the_allocator_without_a_cache() -> None:
     component = Echo()
     carried = _population([0])
 
-    with _standalone(component, object(), seed=1):
+    with _standalone(component, _ProblemDouble(), seed=1):
         component.step(carried)
         fresh = _population([-1])
         component.step(fresh)
@@ -721,7 +726,7 @@ def test_a_shallow_alias_does_not_keep_a_scanned_state() -> None:
     register_role(Echo, _role("echo", _method("step", ParameterSpec("population"))))
     component = Echo()
 
-    with _standalone(component, object(), seed=1):
+    with _standalone(component, _ProblemDouble(), seed=1):
         source = _population([-1])
         alias = copy.copy(source)
         source.truncate(0)

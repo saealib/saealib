@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from saealib.core.contracts.observation import TRUE
+from saealib._observations import TRUE
 from saealib.exceptions import ValidationError
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN

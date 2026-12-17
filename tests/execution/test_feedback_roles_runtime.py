@@ -15,6 +15,7 @@ from saealib.exceptions import ConfigurationError
 from saealib.execution.driving import StepStatus
 from saealib.policies.feedback import ComparatorWorstFallback, MixedFeedback, NoFeedback
 from saealib.population import Population, PopulationAttribute
+from saealib.problem import ProblemView
 
 
 def _comparator() -> SingleObjectiveComparator:
@@ -111,7 +112,8 @@ def test_a_builder_without_a_problem_reads_the_bound_one() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert node.unbound == "component_unbound"
         assert node.result.f.shape == (0, 1)
-        assert node.builder.problem is runtime.optimization.problem
+        assert isinstance(node.builder.problem, ProblemView)
+        assert node.builder.problem is runtime.optimization.observation.problem
     finally:
         runtime.close()
 

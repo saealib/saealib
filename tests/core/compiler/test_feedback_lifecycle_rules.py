@@ -9,6 +9,7 @@ from typing import Any, cast
 import numpy as np
 from pymoo.algorithms.soo.nonconvex.ga import GA
 
+from saealib._preparation_vocabulary import COMPLETE_BATCH, PARTIAL_ALLOWED
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.core.compiler import (
     CompileContext,
@@ -37,7 +38,6 @@ from saealib.core.contracts import (
     PortDirection,
     PortSpec,
 )
-from saealib.core.contracts.feedback import COMPLETE_BATCH, PARTIAL_ALLOWED
 from saealib.core.state import FEEDBACK_RESULT, OPTIMIZATION_STATE_INITIAL_KEYS
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.scheduler import AsyncEvaluationScheduler

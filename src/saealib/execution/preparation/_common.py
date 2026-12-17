@@ -9,10 +9,12 @@ from saealib.component.base import Component
 from saealib.component.position import Attribute, Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
-from saealib.wrappers import _PostCrossover, _PostFitSurrogate, _PostMutation
+from saealib.operators.crossover import PostCrossover
+from saealib.operators.mutation import PostMutation
+from saealib.surrogate.base import PostFitSurrogate
 
 _MISSING = object()
-_WRAPPER_TYPES = (_PostCrossover, _PostMutation, _PostFitSurrogate)
+_WRAPPER_TYPES = (PostCrossover, PostMutation, PostFitSurrogate)
 
 
 def _read_declaration(

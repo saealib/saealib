@@ -8,13 +8,7 @@ from typing import cast
 
 import numpy as np
 
-from saealib.core.contracts import (
-    ComponentContract,
-    Contained,
-    Fixed,
-    ParameterSpec,
-    RepresentationSpec,
-)
+from saealib.core.contracts import ComponentContract
 from saealib.exceptions import ValidationError
 from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
@@ -25,6 +19,12 @@ from saealib.population.genome import (
     VariableLengthBatch,
 )
 from saealib.registry import register
+from saealib.space.representation import (
+    Contained,
+    Fixed,
+    ParameterSpec,
+    RepresentationSpec,
+)
 
 __all__ = ["OrderCrossover", "SequenceMutation", "SwapMutation"]
 

@@ -17,10 +17,10 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-from saealib.core.contracts.ports import SERVICE_VOCABULARY
-from saealib.core.contracts.representation import RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch
+from saealib.space.representation import RepresentationSpec
+from saealib.space.services import SERVICE_VOCABULARY
 
 __all__ = ["SearchSpace", "ServiceRegistry", "ValidationResult", "encode_features"]
 

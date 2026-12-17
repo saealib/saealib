@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 import numpy as np
 
+from saealib._observations import TRUE
 from saealib.component.base import Component
 from saealib.component.roles import (
     ParameterKind,
@@ -20,7 +21,6 @@ from saealib.component.roles import (
 from saealib.context import OptimizationState
 from saealib.core.contracts import (
     MANY,
-    TRUE,
     ComponentContract,
     DataSpec,
     FeedbackBatch,

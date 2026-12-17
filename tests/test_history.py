@@ -31,7 +31,6 @@ from saealib import (
 )
 from saealib.acquisition import AcquisitionFunction, AcquisitionResult
 from saealib.context import EvaluationPlanState, OptimizationState
-from saealib.core.contracts.representation import RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.execution import (
     AsyncEvaluationScheduler,
@@ -63,6 +62,7 @@ from saealib.problem import (
 from saealib.problem.constraint import _feasible_mask
 from saealib.result import Result
 from saealib.space import ObjectSpace
+from saealib.space.representation import RepresentationSpec
 from saealib.stages import AsyncEvaluationSubmitStage, EvaluationPlanStage
 from saealib.strategies import (
     DirectStrategy,

@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from typing_extensions import Self
 
+from saealib._observations import QuantityRef
 from saealib.core.contracts import CandidatePopulation
-from saealib.core.contracts.observations import QuantityRef
 from saealib.core.contracts.proposals import (
     FeedbackRequirement,
     ProposalBatch,

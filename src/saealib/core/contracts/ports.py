@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Literal, TypeAlias
+from typing import TypeAlias
 
 from saealib.core.contracts.data import (
     DATA_SPEC_KINDS,
@@ -21,6 +21,11 @@ from saealib.core.contracts.vocabulary import (
     validate_name,
 )
 from saealib.exceptions import ValidationError
+from saealib.space.services import (
+    SERVICE_VOCABULARY,
+    ServiceDescriptor,
+    ServiceProvider,
+)
 
 __all__ = [
     "CARDINALITIES",
@@ -55,23 +60,6 @@ class PortDirection(str, Enum):
     OUTPUT = "output"
 
 
-ServiceProvider: TypeAlias = Literal["space", "problem"]
-
-
-@dataclass(frozen=True, kw_only=True)
-class ServiceDescriptor(VocabularyDescriptor):
-    """Metadata for a named service and the object that provides it."""
-
-    provider: ServiceProvider
-
-    def __post_init__(self) -> None:
-        super().__post_init__()
-        if self.provider not in {"space", "problem"}:
-            raise ValidationError(
-                "Service providers must be either 'space' or 'problem'"
-            )
-
-
 CARDINALITIES: Vocabulary[VocabularyDescriptor] = Vocabulary()
 for _name, _description in (
     (ONE, "Exactly one item per activation."),
@@ -81,42 +69,6 @@ for _name, _description in (
     CARDINALITIES.register(
         _name,
         VocabularyDescriptor(name=_name, description=_description),
-    )
-
-
-SERVICE_VOCABULARY: Vocabulary[ServiceDescriptor] = Vocabulary()
-for _name, _description in (
-    (
-        "SamplingService",
-        "draw genomes (initialization, restart, random immigrants)",
-    ),
-    ("ValidationService", "is this genome well-formed for this space"),
-    ("CloneService", "produce an independent copy"),
-    (
-        "FingerprintService",
-        "an exact, canonical, hashable identity for a genome",
-    ),
-    ("EquivalenceService", "configurable approximate duplicate matching"),
-    ("GenomeCodec", "genome ↔ persistable primitives"),
-    (
-        "DenseNumericView",
-        "zero-copy dense numeric access, where it exists",
-    ),
-    (
-        "FeatureEncoder",
-        "explicit genome-to-feature conversion for surrogate consumers",
-    ),
-    ("BoundsService", "per-variable bounds, where they exist"),
-    ("DistanceService", "distance between genomes"),
-    ("ComparisonService", "order candidates by their objective values"),
-):
-    SERVICE_VOCABULARY.register(
-        _name,
-        ServiceDescriptor(
-            name=_name,
-            description=_description,
-            provider="problem" if _name == "ComparisonService" else "space",
-        ),
     )
 
 

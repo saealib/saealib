@@ -388,9 +388,26 @@ class _BindingStore:
         self.hooks = hooks
         self._bindings: dict[int, _Binding] = {}
         self._watches: dict[int, weakref.ref[Component]] = {}
+        self._problem_views: weakref.WeakValueDictionary[int, Any] = (
+            weakref.WeakValueDictionary()
+        )
         self._ref: weakref.ref[_BindingStore] = weakref.ref(
             self, _store_collected(self._watches)
         )
+
+    def problem_view(self, problem: Any) -> Any:
+        """Return the read-only view of ``problem`` shared by this store."""
+        from saealib.problem.view import ProblemView
+
+        if isinstance(problem, ProblemView):
+            return problem
+        key = id(problem)
+        existing = self._problem_views.get(key)
+        if existing is not None:
+            return existing
+        view = ProblemView(problem)
+        self._problem_views[key] = view
+        return view
 
     def bind(
         self,
@@ -442,7 +459,7 @@ class _BindingStore:
         self._discard(key)
         self._bindings[key] = _Binding(
             rng=rng,
-            problem=problem,
+            problem=self.problem_view(problem),
             on_external_write=on_external_write,
             generation=next(_GENERATIONS),
             position=position,

@@ -1,5 +1,6 @@
 """The roles the operator and selection bases carry, and what a call may read.
 
+
 An operator draws from the generator a run bound to it unless the caller passes
 one, so an unbound call that is given no generator raises ``component_unbound``
 instead of drawing from a generator created at definition time.
@@ -39,6 +40,12 @@ from saealib.operators import (
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.registry import to_spec
+
+
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
 
 BOUNDS = (np.full(3, -2.0), np.full(3, 2.0))
 PARENTS = np.array(
@@ -157,7 +164,7 @@ def test_an_explicit_generator_replaces_the_bound_one() -> None:
     store = _BindingStore()
     operator = MutationUniform(prob=0.8, prob_var=0.4)
     bound = np.random.default_rng(11)
-    store.bind(operator, position=Position.root(), rng=bound, problem=object())
+    store.bind(operator, position=Position.root(), rng=bound, problem=_ProblemDouble())
     try:
         before = copy.deepcopy(bound.bit_generator.state)
         result = operator.mutate_batch(CANDIDATES, BOUNDS, rng=np.random.default_rng(7))
@@ -344,7 +351,7 @@ def test_a_selection_consumes_the_generator_of_its_caller(factory) -> None:
     selection = factory()
     bound = np.random.default_rng(23)
     store = _BindingStore()
-    store.bind(selection, position=Position.root(), rng=bound, problem=object())
+    store.bind(selection, position=Position.root(), rng=bound, problem=_ProblemDouble())
     try:
         first = _select(selection, pool)
         assert _state(bound) != initial

@@ -3,21 +3,25 @@ from typing import cast
 
 import pytest
 
-from saealib.core.contracts.data import Contained, DataSpec, Fixed, Product, Var
+from saealib.core.contracts.data import DataSpec
 from saealib.core.contracts.ports import (
     PortDirection,
     PortSpec,
     check_port_compatibility,
 )
-from saealib.core.contracts.schema import (
+from saealib.core.contracts.schema import unify_data_specs
+from saealib.exceptions import ValidationError
+from saealib.space.representation import (
     SCHEMA_CONFLICT_REASONS,
     SCHEMA_VARIABLES,
+    Contained,
+    Fixed,
+    Product,
     SchemaConstraint,
     Substitution,
+    Var,
     unify_bindings,
-    unify_data_specs,
 )
-from saealib.exceptions import ValidationError
 
 
 def _contained(values: object) -> Contained:

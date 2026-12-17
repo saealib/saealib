@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from saealib.core.contracts.representation import RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, ObjectBatch
+from saealib.space.representation import RepresentationSpec
 from saealib.space.space import ServiceRegistry, ValidationResult
 
 __all__ = ["ObjectSpace"]

@@ -4,11 +4,8 @@ import numpy as np
 import pytest
 
 from saealib.core.contracts import (
-    SERVICE_VOCABULARY,
-    Fixed,
     PortDirection,
     StateContract,
-    Var,
 )
 from saealib.core.state import RUNTIME_RNG
 from saealib.operators.crossover import (
@@ -37,6 +34,11 @@ from saealib.operators.selection import (
     TournamentSelection,
     TruncationSelection,
 )
+from saealib.space.representation import (
+    Fixed,
+    Var,
+)
+from saealib.space.services import SERVICE_VOCABULARY
 
 
 def _port(contract, role: str, direction: PortDirection):

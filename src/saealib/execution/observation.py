@@ -10,16 +10,15 @@ values through it.
 Protection covers the values the runtime owns and a caller cannot reach
 otherwise: the published population, archive, and Pareto archive, and the arrays
 of those collections.  Not protected, and therefore not a defect of this
-module: the problem, the space, components, comparators, the elements of object
-genomes and object columns, in-place changes inside containers those objects
-hold, and private names such as the name-mangled backing slot of a view.
+module: the space and the objects it holds, components, comparators, the
+elements of object genomes and object columns, in-place changes inside
+containers those objects hold, and private names such as the name-mangled
+backing slot of a view.  The problem is exposed through :class:`ProblemView`.
 """
 
 from __future__ import annotations
 
 import numbers
-from collections.abc import Mapping
-from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -27,6 +26,14 @@ import numpy as np
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.population import Population
+from saealib.problem.view import (
+    ProblemView,
+    _fresh,
+    _frozen_array,
+)
+from saealib.problem.view import (
+    _read_only_value as _read_only_array_value,
+)
 from saealib.termination import Termination
 
 __all__ = ["OptimizationState"]
@@ -62,14 +69,14 @@ class OptimizationState:
         Published archive, read-only.
     pareto_archive : ParetoArchive
         Published Pareto archive, read-only.
-    problem : Problem
+    problem : ProblemView
         Read-only view of the problem the run evaluates.
     direction : numpy.ndarray
         Frozen copy of the problem's objective directions.
     n_obj : int
         Number of objectives of the problem.
     comparator : Comparator
-        Comparator the problem carries.
+        Comparison component the optimization ranks with.
     entropy : int or tuple of int
         Root entropy of the run's stream table, also for an unseeded run.
     seed : int, tuple of int, numpy.ndarray, or None
@@ -87,6 +94,7 @@ class OptimizationState:
 
     __slots__ = (
         "_archive",
+        "_comparator",
         "_data",
         "_decision_count",
         "_direction",
@@ -112,6 +120,7 @@ class OptimizationState:
     _decision_count: int
     _population: Any
     _archive: Any
+    _comparator: Any
     _pareto_archive: Any
     _position: Position
     _problem: Any
@@ -141,6 +150,7 @@ class OptimizationState:
         seed: Any,
         data: dict[str, Any],
         position: Any,
+        comparator: Any = None,
     ) -> None:
         direction = _frozen_array(direction)
         setters = (
@@ -152,13 +162,17 @@ class OptimizationState:
                 None if remaining_fe is None else int(remaining_fe),
             ),
             ("_decision_count", int(decision_count)),
-            ("_population", _read_only_value(population)),
-            ("_archive", _read_only_value(archive)),
-            ("_pareto_archive", _read_only_value(pareto_archive)),
+            ("_population", _read_only_collection_value(population)),
+            ("_archive", _read_only_collection_value(archive)),
+            ("_pareto_archive", _read_only_collection_value(pareto_archive)),
             ("_position", position),
-            ("_problem", _ReadOnlyProblem(problem, direction, int(n_obj))),
+            (
+                "_problem",
+                problem if isinstance(problem, ProblemView) else ProblemView(problem),
+            ),
             ("_direction", direction),
             ("_n_obj", int(n_obj)),
+            ("_comparator", comparator),
             ("_entropy", _immutable_value(entropy)),
             ("_seed", _immutable_value(seed)),
             ("_data", data),
@@ -194,7 +208,9 @@ class OptimizationState:
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
-        object.__setattr__(clone, "_population", _read_only_value(population))
+        object.__setattr__(
+            clone, "_population", _read_only_collection_value(population)
+        )
         return clone
 
     @property
@@ -254,8 +270,8 @@ class OptimizationState:
 
     @property
     def comparator(self) -> Any:
-        """Return the comparator the problem carries."""
-        return getattr(self._problem, "comparator", None)
+        """Return the comparison component the optimization ranks with."""
+        return self._comparator
 
     @property
     def entropy(self) -> Any:
@@ -338,46 +354,6 @@ class _StopPredicate:
         return bool(self._evaluate(observation))
 
 
-class _ReadOnlyProblem:
-    """Read-only view of the problem a run evaluates.
-
-    The elements of the problem and the objects it holds are not protected;
-    only the view's attributes and its objective facts are.
-
-    Parameters
-    ----------
-    problem : Problem
-        Problem of the run.
-    direction : numpy.ndarray
-        Frozen copy of the problem's objective directions.
-    n_obj : int
-        Number of objectives the run reported.
-    """
-
-    __slots__ = ("_direction", "_n_obj", "_problem")
-
-    def __init__(self, problem: Any, direction: np.ndarray, n_obj: int) -> None:
-        object.__setattr__(self, "_problem", problem)
-        object.__setattr__(self, "_direction", direction)
-        object.__setattr__(self, "_n_obj", n_obj)
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        raise AttributeError(f"read-only value; cannot set {name!r}")
-
-    def __delattr__(self, name: str) -> None:
-        raise AttributeError(f"read-only value; cannot delete {name!r}")
-
-    def __repr__(self) -> str:
-        return f"read-only {type(self._problem).__name__} view"
-
-    def __getattr__(self, name: str) -> Any:
-        if name == "direction":
-            return _fresh(self._direction)
-        if name == "n_obj":
-            return self._n_obj
-        return _read_only_value(getattr(self._problem, name))
-
-
 class _ReadOnlyCollection:
     """Read-only view of a published population, archive, or Pareto archive.
 
@@ -434,11 +410,11 @@ class _ReadOnlyCollection:
 
     def get_array(self, key: str) -> Any:
         """Return a frozen read of one column of the published collection."""
-        return _read_only_value(_backing(self).get_array(key))
+        return _read_only_collection_value(_backing(self).get_array(key))
 
     def get(self, key: str, default: Any = None) -> Any:
         """Return a frozen read of one column, or ``default`` when it is absent."""
-        return _read_only_value(_backing(self).get(key, default))
+        return _read_only_collection_value(_backing(self).get(key, default))
 
     def extract(self, indices: Any) -> Any:
         """Return an independent copy of the selected rows."""
@@ -447,22 +423,22 @@ class _ReadOnlyCollection:
     @property
     def candidate_ids(self) -> Any:
         """Return a frozen read of the candidate IDs."""
-        return _read_only_value(_backing(self).candidate_ids)
+        return _read_only_collection_value(_backing(self).candidate_ids)
 
     @property
     def columns(self) -> Any:
         """Return a read-only mapping of frozen column arrays."""
-        return _read_only_value(_backing(self).columns)
+        return _read_only_collection_value(_backing(self).columns)
 
     @property
     def schema(self) -> Any:
         """Return a read-only mapping of the collection's column declarations."""
-        return _read_only_value(_backing(self).schema)
+        return _read_only_collection_value(_backing(self).schema)
 
     @property
     def direction(self) -> Any:
         """Return a frozen read of the collection's objective directions."""
-        return _read_only_value(_backing(self).direction)
+        return _read_only_collection_value(_backing(self).direction)
 
     @property
     def value_version(self) -> int:
@@ -478,31 +454,6 @@ class _ReadOnlyCollection:
 def _backing(view: _ReadOnlyCollection) -> Any:
     """Return the collection one read-only view wraps."""
     return object.__getattribute__(view, "_ReadOnlyCollection__collection")
-
-
-def _frozen_array(value: Any) -> np.ndarray:
-    """Return a detached copy that no base in its chain can make writable.
-
-    Object dtypes, including structured dtypes with object fields, cannot be
-    reconstructed from a raw buffer; they are returned as read-only copies.
-    """
-    array = np.asarray(value)
-    if array.dtype.hasobject:
-        frozen = np.array(array, copy=True, subok=False)
-        frozen.setflags(write=False)
-        return frozen
-    contiguous = np.ascontiguousarray(array)
-    frozen = np.frombuffer(contiguous.tobytes(), dtype=contiguous.dtype)
-    return frozen.reshape(array.shape)
-
-
-def _fresh(value: Any) -> Any:
-    """Return a fresh read of a stored value so its metadata is not shared."""
-    if isinstance(value, np.ndarray):
-        if value.dtype.hasobject:
-            return _frozen_array(value)
-        return value.view()
-    return value
 
 
 def _immutable_value(value: Any) -> Any:
@@ -522,21 +473,16 @@ def _immutable_value(value: Any) -> Any:
     return value
 
 
-def _read_only_value(value: Any) -> Any:
-    """Return a read-only view of a value a published collection returns."""
-    if isinstance(value, np.ndarray):
-        return _frozen_array(value)
+def _collection_view(value: Any) -> Any:
+    """Return the read-only collection view when ``value`` is a collection."""
     if isinstance(value, Population):
         return _ReadOnlyCollection(value)
-    if isinstance(value, Mapping):
-        return MappingProxyType(
-            {key: _read_only_value(item) for key, item in value.items()}
-        )
-    if isinstance(value, (list, tuple)):
-        return tuple(_read_only_value(item) for item in value)
-    if isinstance(value, (set, frozenset)):
-        return frozenset(_read_only_value(item) for item in value)
     return value
+
+
+def _read_only_collection_value(value: Any) -> Any:
+    """Return a read-only view of a value a published collection returns."""
+    return _read_only_array_value(value, collection=_collection_view, detach=True)
 
 
 def problem_facts(problem: Any) -> tuple[np.ndarray, int]:

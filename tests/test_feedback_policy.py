@@ -1,14 +1,12 @@
 import numpy as np
 
-from saealib.core.contracts.observation import (
+from saealib._observations import (
     HUMAN,
     IMPUTED,
     OK,
     SIMULATOR,
     SURROGATE,
     TRUE,
-)
-from saealib.core.contracts.observations import (
     ObservationBatch,
     ObservationRecord,
     ObservationRecords,

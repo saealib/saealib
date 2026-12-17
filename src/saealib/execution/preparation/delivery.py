@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from saealib.component.base import Component
-from saealib.component.position import Position
-from saealib.core.contracts import (
+from saealib._preparation_vocabulary import (
     COMPLETE_BATCH,
     COMPLETION_MODES,
     RUNTIME_CAPABILITIES,
 )
+from saealib.component.base import Component
+from saealib.component.position import Position
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.execution._optimization_parts import _carries_role, _OptimizationPart
 from saealib.execution.preparation._common import (

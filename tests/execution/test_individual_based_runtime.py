@@ -41,6 +41,7 @@ from saealib import (
 from saealib import (
     Optimizer as PublicOptimizer,
 )
+from saealib._observations import IMPUTED, SURROGATE, TRUE
 from saealib.acquisition import (
     AcquisitionResult,
     CompositeAcquisition,
@@ -53,7 +54,6 @@ from saealib.acquisition import (
 from saealib.algorithms.ga import _GAComponent
 from saealib.algorithms.pso import _PSOComponent
 from saealib.component.position import Position
-from saealib.core.contracts.observation import IMPUTED, SURROGATE, TRUE
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
     ConfigurationError,
@@ -68,9 +68,7 @@ from saealib.execution.driving import (
     ProposalResults,
     StepStatus,
 )
-from saealib.execution.initializer import (
-    GenomeInitializer,
-)
+from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.initializer import (
     RandomInitializer as DrivenRandom,
 )

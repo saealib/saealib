@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import copy
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from typing_extensions import Self
@@ -22,16 +22,26 @@ from saealib.core.contracts import (
     MANY,
     ComponentContract,
     DataSpec,
-    Fixed,
     PortContract,
     PortDirection,
     PortSpec,
-    RepresentationSpec,
     ServiceRequirement,
-    Var,
 )
 from saealib.operators._rng import _operator_rng
 from saealib.registry import register
+from saealib.space.representation import (
+    Fixed,
+    RepresentationSpec,
+    Var,
+)
+from saealib.wrappers import (
+    _copy_declarations,
+    _hook_rng,
+    _MutationHook,
+    _wrapper_copy,
+    _wrapper_deepcopy,
+    _wrapper_state,
+)
 
 if TYPE_CHECKING:
     from saealib.core.state import ExecutionContext
@@ -998,3 +1008,87 @@ class MutationCategorical(_MutationDiscreteUniform):
                 )
             },
         )
+
+
+class PostMutation(Mutation):
+    """Mutation that applies hooks to each mutated individual.
+
+    Parameters
+    ----------
+    inner : Mutation
+        Mutation whose output the hooks post-process.
+    hooks : sequence of callable, optional
+        ``fn(offspring, mutate_range, rng) -> numpy.ndarray`` applied in order
+        to each individual.
+    """
+
+    _required_importable_parameters = ("hooks",)
+
+    def __init__(
+        self,
+        inner: Mutation,
+        hooks: Sequence[_MutationHook] = (),
+    ) -> None:
+        self.inner = inner
+        self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
+
+    @property
+    def prob(self) -> float:
+        """Return the mutation probability of the wrapped mutation."""
+        return self.inner.prob
+
+    @property
+    def prob_var(self) -> float | None:
+        """Return the per-variable mutation probability of the wrapped mutation."""
+        return self.inner.prob_var
+
+    def contract(self) -> ComponentContract:
+        """Return the wrapped mutation's contract."""
+        return self.inner.contract()
+
+    def mutate_batch(
+        self,
+        candidates_batch: np.ndarray,
+        mutate_range: tuple,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """Return the wrapped batch with hooks applied to each individual."""
+        result = self.inner.mutate_batch(candidates_batch, mutate_range, rng)
+        if not self.hooks or len(result) == 0:
+            return result
+        hook_rng = _hook_rng(self, rng)
+        output = np.empty_like(result)
+        for index in range(len(result)):
+            offspring = result[index]
+            for hook in self.hooks:
+                offspring = np.asarray(hook(offspring, mutate_range, hook_rng))
+            output[index] = offspring
+        return output
+
+    def mutate(
+        self,
+        p: np.ndarray,
+        mutate_range: tuple,
+        rng: np.random.Generator | None = None,
+    ) -> np.ndarray:
+        """Return the wrapped mutant with hooks applied to one individual."""
+        result = self.inner.mutate(p, mutate_range, rng)
+        if not self.hooks:
+            return result
+        hook_rng = _hook_rng(self, rng)
+        for hook in self.hooks:
+            result = np.asarray(hook(result, mutate_range, hook_rng))
+        return result
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Return the state pickle carries."""
+        return _wrapper_state(self)
+
+    def __copy__(self) -> PostMutation:
+        """Return a shallow copy that keeps the hooks."""
+        return _wrapper_copy(self)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> PostMutation:
+        """Return a deep copy that keeps the hooks."""
+        return _wrapper_deepcopy(self, memo)

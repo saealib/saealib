@@ -37,15 +37,17 @@ from saealib.core.compiler.schema_rules import SchemaBindingRule
 from saealib.core.contracts import (
     ComponentContract,
     DataSpec,
-    Fixed,
     PortContract,
     PortDirection,
     PortSpec,
-    Var,
 )
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
 from saealib.operators.representation import OrderCrossover, SwapMutation
+from saealib.space.representation import (
+    Fixed,
+    Var,
+)
 
 _REAL_MUTATIONS = (
     MutationUniform(),

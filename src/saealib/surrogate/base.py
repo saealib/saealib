@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import copy
 from abc import abstractmethod
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -24,10 +24,18 @@ from saealib.core.contracts import (
     PortDirection,
     PortSpec,
     StateContract,
-    Var,
 )
 from saealib.core.state import SURROGATES_DEFAULT
+from saealib.space.representation import Var
 from saealib.surrogate.prediction import SurrogatePrediction
+from saealib.wrappers import (
+    _copy_declarations,
+    _fit_hooks,
+    _SurrogateHook,
+    _wrapper_copy,
+    _wrapper_deepcopy,
+    _wrapper_state,
+)
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
@@ -252,3 +260,88 @@ register_role(
         ),
     ),
 )
+
+
+class PostFitSurrogate(Surrogate):
+    """Surrogate that applies hooks after each fit.
+
+    Parameters
+    ----------
+    inner : Surrogate
+        Surrogate whose fit and predictions are delegated.
+    hooks : sequence of callable, optional
+        ``fn(train_x, train_y, rng) -> None`` applied in order after ``fit``.
+    """
+
+    _required_importable_parameters = ("hooks",)
+
+    def __init__(
+        self,
+        inner: Surrogate,
+        hooks: Sequence[_SurrogateHook] = (),
+    ) -> None:
+        self.inner = inner
+        self.hooks = tuple(hooks)
+        _copy_declarations(self, inner)
+
+    @property
+    def provides_uncertainty(self) -> bool:
+        """Return whether the wrapped surrogate provides prediction uncertainty."""
+        return self.inner.provides_uncertainty
+
+    def contract(self) -> ComponentContract:
+        """Return the wrapped surrogate's contract."""
+        return self.inner.contract()
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        """Fit the wrapped surrogate and run the hooks."""
+        self.inner.fit(train_x, train_y)
+        _fit_hooks(self, train_x, train_y)
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        """Return the wrapped surrogate's prediction."""
+        return self.inner.predict(test_x)
+
+    def post_fit(
+        self,
+        train_x: np.ndarray,
+        train_y: np.ndarray,
+        ctx: Any = None,
+    ) -> None:
+        """Delegate to the wrapped surrogate's post-fit hook."""
+        self.inner.post_fit(train_x, train_y, ctx)
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Return the state pickle carries."""
+        return _wrapper_state(self)
+
+    def __copy__(self) -> PostFitSurrogate:
+        """Return a shallow copy that keeps the hooks."""
+        return _wrapper_copy(self)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> PostFitSurrogate:
+        """Return a deep copy that keeps the hooks."""
+        return _wrapper_deepcopy(self, memo)
+
+
+class PostFitComparisonSurrogate(PostFitSurrogate, ComparisonSurrogate):
+    """Comparison surrogate that applies hooks after each fit.
+
+    Parameters
+    ----------
+    inner : ComparisonSurrogate
+        Comparison surrogate whose fit and predictions are delegated.
+    hooks : sequence of callable, optional
+        ``fn(train_x, train_y, rng) -> None`` applied in order after ``fit``.
+    """
+
+    def __init__(
+        self,
+        inner: ComparisonSurrogate,
+        hooks: Sequence[_SurrogateHook] = (),
+    ) -> None:
+        super().__init__(inner, hooks)
+
+    def predict_proba(self, test_x: np.ndarray) -> SurrogatePrediction:
+        """Return the wrapped surrogate's win-probability prediction."""
+        return cast(ComparisonSurrogate, self.inner).predict_proba(test_x)

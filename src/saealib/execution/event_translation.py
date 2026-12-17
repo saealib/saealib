@@ -37,10 +37,6 @@ if TYPE_CHECKING:
 class _RoleEventContext(OptimizationState):
     """Read-only role-event context with the run's root comparator."""
 
-    __slots__ = ("_comparator",)
-
-    _comparator: Any
-
     def __init__(
         self,
         observation: OptimizationState,
@@ -70,13 +66,8 @@ class _RoleEventContext(OptimizationState):
             seed=observation.seed,
             data=observation.data,
             position=position,
+            comparator=comparator,
         )
-        object.__setattr__(self, "_comparator", comparator)
-
-    @property
-    def comparator(self) -> Any:
-        """Return the run's root comparator."""
-        return self._comparator
 
 
 class _EventTranslator:

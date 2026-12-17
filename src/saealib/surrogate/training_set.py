@@ -55,7 +55,6 @@ from saealib.core.contracts import (
     PortSpec,
     ServiceRequirement,
     StateContract,
-    Var,
 )
 from saealib.core.state import RUNTIME_RNG
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -63,6 +62,7 @@ from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
+from saealib.space.representation import Var
 from saealib.space.space import _encode_features, _encode_features_with_default
 from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
 

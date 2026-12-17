@@ -18,9 +18,7 @@ from saealib.core.contracts import (
     PortSpec,
     is_data_spec_compatible,
 )
-from saealib.core.contracts.feedback import (
-    COMPLETE_BATCH,
-)
+from saealib.core.contracts.feedback import COMPLETE_BATCH
 from saealib.core.contracts.flow import _apply_transforms
 from saealib.core.contracts.schema import unify_data_specs
 from saealib.core.contracts.vocabulary import (

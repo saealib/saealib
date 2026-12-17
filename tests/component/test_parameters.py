@@ -34,6 +34,11 @@ from saealib.diagnostics import (
 from saealib.exceptions import ConfigurationError, ValidationError
 
 
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
+
 @runtime_parameters("sigma")
 class Leaf(Component):
     def __init__(self, sigma: float = 0.3) -> None:
@@ -341,7 +346,9 @@ def _close_bindings() -> Any:
 
 def _bind(component: Component, notifier: Any = None) -> None:
     store = _BindingStore()
-    store.bind(component, rng=object(), problem=object(), on_external_write=notifier)
+    store.bind(
+        component, rng=object(), problem=_ProblemDouble(), on_external_write=notifier
+    )
     _STORES.append(store)
 
 

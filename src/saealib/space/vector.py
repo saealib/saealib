@@ -8,10 +8,9 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 from scipy.spatial import cKDTree  # type: ignore
 
-from saealib.core.contracts.data import Fixed
-from saealib.core.contracts.representation import ParameterSpec, RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 from saealib.space.space import (
     DerivedSamplingService,
     DerivedValidationService,

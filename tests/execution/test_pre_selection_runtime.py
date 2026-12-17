@@ -89,9 +89,7 @@ from saealib.execution.driving import (
     ProposalResults,
     StepStatus,
 )
-from saealib.execution.initializer import (
-    GenomeInitializer,
-)
+from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.initializer import (
     RandomInitializer as DrivenRandom,
 )

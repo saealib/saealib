@@ -3,11 +3,11 @@ from typing import Any, cast
 
 import pytest
 
-from saealib.core.contracts.assumptions import (
+from saealib._preparation_vocabulary import (
     AssumptionDescriptor,
     validate_assumption_name,
 )
-from saealib.core.contracts.vocabulary import (
+from saealib._vocabulary import (
     Vocabulary,
     VocabularyDescriptor,
     is_valid_name,

@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Any, NoReturn, Protocol, cast
 import numpy as np
 
 from saealib._deprecation import deprecated_function
+from saealib._preparation_vocabulary import RuntimeCapability
+from saealib._vocabulary import validate_name
 from saealib.callback import (
     ConfigurationChange,
     ConfigurationCommittedEvent,
@@ -44,8 +46,6 @@ from saealib.core.compiler.regions import (
 )
 from saealib.core.compiler.structured import StructuredGraph
 from saealib.core.contracts.contract import ComponentContract
-from saealib.core.contracts.execution import RuntimeCapability
-from saealib.core.contracts.vocabulary import validate_name
 from saealib.core.runtime import (
     ExecutionRuntime,
     NodeResult,

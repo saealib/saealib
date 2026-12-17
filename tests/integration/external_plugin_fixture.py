@@ -7,6 +7,22 @@ from typing import Any, cast
 
 import numpy as np
 
+from saealib._observations import (
+    BEHAVIOR,
+    OBJECTIVE,
+    OK,
+    TRUE,
+    ObservationBatch,
+    ObservationRecord,
+    ObservationRecords,
+    ObservationSchema,
+    ObservationSubject,
+    QuantityRef,
+)
+from saealib._preparation_vocabulary import (
+    COMPLETE_BATCH,
+    PARTIAL_ALLOWED,
+)
 from saealib.core.adapters import FeedbackAccumulator
 from saealib.core.compiler import (
     ComponentBindings,
@@ -16,31 +32,19 @@ from saealib.core.compiler import (
     NodeRef,
 )
 from saealib.core.contracts import (
-    BEHAVIOR,
-    COMPLETE_BATCH,
     MANY,
-    OBJECTIVE,
-    PARTIAL_ALLOWED,
-    TRUE,
     ComponentContract,
     DataSpec,
     FeedbackBatch,
     FeedbackContract,
     FeedbackRequirement,
-    ObservationBatch,
-    ObservationRecord,
-    ObservationRecords,
-    ObservationSchema,
-    ObservationSubject,
     PortContract,
     PortDirection,
     PortSpec,
     ProposalBatch,
     ProposalRelations,
-    QuantityRef,
     QuantityRequirement,
 )
-from saealib.core.contracts.observation import OK
 from saealib.exceptions import ValidationError
 from saealib.execution import SerialEvaluator
 from saealib.execution.evaluator import (

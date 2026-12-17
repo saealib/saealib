@@ -27,15 +27,23 @@ from saealib.core.contracts import ComponentContract
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.component_streams import _bind_tree, _standalone
 from saealib.execution.random_streams import _RandomStreams
-from saealib.operators import Crossover, CrossoverBLXAlpha, Mutation, MutationUniform
+from saealib.operators import (
+    Crossover,
+    CrossoverBLXAlpha,
+    Mutation,
+    MutationUniform,
+    PostCrossover,
+    PostMutation,
+)
+from saealib.surrogate import PostFitComparisonSurrogate, PostFitSurrogate
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
 from saealib.surrogate.prediction import SurrogatePrediction
-from saealib.wrappers import (
-    _PostCrossover,
-    _PostFitComparisonSurrogate,
-    _PostFitSurrogate,
-    _PostMutation,
-)
+
+
+class _ProblemDouble:
+    direction = (-1.0,)
+    n_obj = 1
+
 
 PARENTS = np.array([[0.2, 0.4], [0.6, 0.8]])
 BATCH = np.stack([PARENTS, PARENTS[::-1]], axis=0)
@@ -113,12 +121,12 @@ def _hook_for(kind: str) -> Callable[..., Any]:
 
 def _make_wrapper(kind: str, hooks: tuple[Callable[..., Any], ...]) -> Any:
     if kind == "crossover":
-        return _PostCrossover(_DistinctCrossover(), hooks)
+        return PostCrossover(_DistinctCrossover(), hooks)
     if kind == "mutation":
-        return _PostMutation(MutationUniform(prob=0.5, prob_var=0.4), hooks)
+        return PostMutation(MutationUniform(prob=0.5, prob_var=0.4), hooks)
     if kind == "surrogate":
-        return _PostFitSurrogate(_RecordingComparison(), hooks)
-    return _PostFitComparisonSurrogate(_RecordingComparison(), hooks)
+        return PostFitSurrogate(_RecordingComparison(), hooks)
+    return PostFitComparisonSurrogate(_RecordingComparison(), hooks)
 
 
 @pytest.mark.parametrize("kind", ["crossover", "mutation"])
@@ -134,19 +142,19 @@ def test_hooks_run_per_group_in_order_for_batch_and_single_calls(kind: str) -> N
         return offspring * 2.0
 
     if kind == "crossover":
-        wrapper_type: Any = _PostCrossover
+        wrapper_type: Any = PostCrossover
         inner: Any = CrossoverBLXAlpha(prob=1.0, alpha=0.4)
         batch_input = BATCH
         single_input = BATCH[0]
         batch_method, single_method = "crossover_batch", "crossover"
     else:
-        wrapper_type = _PostMutation
+        wrapper_type = PostMutation
         inner = MutationUniform(prob=1.0, prob_var=1.0)
         batch_input = CANDIDATES
         single_input = CANDIDATES[0]
         batch_method, single_method = "mutate_batch", "mutate"
     wrapper = wrapper_type(inner, (first, second_hook))
-    with _standalone(wrapper, object(), seed=5):
+    with _standalone(wrapper, _ProblemDouble(), seed=5):
         reference = np.random.default_rng()
         reference.bit_generator.state = copy.deepcopy(inner.rng.bit_generator.state)
         raw_batch = getattr(inner, batch_method)(batch_input, BOUNDS, rng=reference)
@@ -165,7 +173,7 @@ def test_hooks_run_per_group_in_order_for_batch_and_single_calls(kind: str) -> N
 
 def test_wrappers_forward_contract_properties_and_roles() -> None:
     inner_crossover = _DistinctCrossover()
-    crossover = _PostCrossover(inner_crossover, (identity_crossover,))
+    crossover = PostCrossover(inner_crossover, (identity_crossover,))
     assert isinstance(crossover, Crossover)
     assert roles_of(type(crossover))[0].name == "crossover"
     assert (crossover.n_parents, crossover.n_children, crossover.prob) == (3, 1, 0.4)
@@ -174,7 +182,7 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
         crossover.prob = 0.2
 
     inner_mutation = MutationUniform(prob=0.3, prob_var=0.4)
-    mutation = _PostMutation(inner_mutation, (identity_mutation,))
+    mutation = PostMutation(inner_mutation, (identity_mutation,))
     assert isinstance(mutation, Mutation)
     assert roles_of(type(mutation))[0].name == "mutation"
     assert (mutation.prob, mutation.prob_var) == (0.3, 0.4)
@@ -183,7 +191,7 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
         mutation.prob = 0.2
 
     inner_surrogate = _RecordingComparison()
-    surrogate = _PostFitSurrogate(inner_surrogate, ())
+    surrogate = PostFitSurrogate(inner_surrogate, ())
     assert isinstance(surrogate, Surrogate)
     assert [role.name for role in roles_of(type(surrogate))] == ["surrogate"]
     assert surrogate.provides_uncertainty is True
@@ -195,7 +203,7 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
     )
 
     comparison_inner = _RecordingComparison()
-    comparison = _PostFitComparisonSurrogate(comparison_inner, ())
+    comparison = PostFitComparisonSurrogate(comparison_inner, ())
     assert isinstance(comparison, ComparisonSurrogate)
     assert [role.name for role in roles_of(type(comparison))] == [
         "comparison_surrogate",
@@ -221,28 +229,28 @@ def test_surrogate_fit_hooks_run_after_inner_fit_in_order_with_wrapper_stream() 
     def second(train_x, train_y, rng):
         log.append(("second", rng))
 
-    wrapper = _PostFitSurrogate(inner, (first, second))
-    with _standalone(wrapper, object(), seed=7):
+    wrapper = PostFitSurrogate(inner, (first, second))
+    with _standalone(wrapper, _ProblemDouble(), seed=7):
         wrapper.fit(TRAIN_X, TRAIN_Y)
         assert log == [("first", wrapper.rng), ("second", wrapper.rng)]
     log.clear()
-    wrapper = _PostFitComparisonSurrogate(
+    wrapper = PostFitComparisonSurrogate(
         _RecordingComparison(),
         (lambda train_x, train_y, rng: log.append(("hook", rng)),),
     )
-    with _standalone(wrapper, object(), seed=7):
+    with _standalone(wrapper, _ProblemDouble(), seed=7):
         wrapper.fit(TRAIN_X, np.array([0, 1, 0]))
         assert log == [("hook", wrapper.rng)]
 
 
 def test_an_unbound_wrapper_rejects_fit_and_crossover_calls() -> None:
-    crossover = _PostCrossover(
+    crossover = PostCrossover(
         CrossoverBLXAlpha(prob=1.0, alpha=0.4), (identity_crossover,)
     )
     with pytest.raises(ConfigurationError) as crossover_error:
         crossover.crossover_batch(BATCH, BOUNDS)
     assert crossover_error.value.code == "component_unbound"
-    surrogate = _PostFitSurrogate(_RecordingComparison(), (identity_fit,))
+    surrogate = PostFitSurrogate(_RecordingComparison(), (identity_fit,))
     with pytest.raises(ConfigurationError) as fit_error:
         surrogate.fit(TRAIN_X, TRAIN_Y)
     assert fit_error.value.code == "component_unbound"
@@ -256,8 +264,8 @@ def test_wrapper_hooks_use_the_wrapper_stream_and_explicit_generator() -> None:
         return offspring + rng.random(offspring.shape)
 
     inner = CrossoverBLXAlpha(prob=1.0, alpha=0.4)
-    wrapper = _PostCrossover(inner, (hook,))
-    with _standalone(wrapper, object(), seed=9):
+    wrapper = PostCrossover(inner, (hook,))
+    with _standalone(wrapper, _ProblemDouble(), seed=9):
         assert wrapper.rng is not inner.rng
         inner_before = copy.deepcopy(inner.rng.bit_generator.state)
         wrapper_before = copy.deepcopy(wrapper.rng.bit_generator.state)
@@ -286,7 +294,7 @@ def test_wrapper_hooks_use_the_wrapper_stream_and_explicit_generator() -> None:
         seen.append(rng)
         return offspring + rng.random(offspring.shape)
 
-    wrapper = _PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4), (explicit_hook,))
+    wrapper = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4), (explicit_hook,))
     result = wrapper.crossover_batch(BATCH, BOUNDS, rng=explicit)
     raw = wrapper.inner.crossover_batch(BATCH, BOUNDS, rng=reference)
     expected = np.stack(
@@ -297,11 +305,11 @@ def test_wrapper_hooks_use_the_wrapper_stream_and_explicit_generator() -> None:
     assert explicit.bit_generator.state == reference.bit_generator.state
 
     mutation_seen: list[np.random.Generator] = []
-    mutation = _PostMutation(
+    mutation = PostMutation(
         MutationUniform(prob=1.0, prob_var=1.0),
         (lambda offspring, mutate_range, rng: mutation_seen.append(rng) or offspring,),
     )
-    with _standalone(mutation, object(), seed=9):
+    with _standalone(mutation, _ProblemDouble(), seed=9):
         mutation.mutate_batch(CANDIDATES, BOUNDS)
         assert mutation_seen == [mutation.rng] * len(CANDIDATES)
 
@@ -313,7 +321,7 @@ def test_ended_frames_in_copied_contexts_do_not_mark_calls_nested() -> None:
         saved_contexts.append(copy_context())
         return offspring
 
-    wrapper = _PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4), (hook,))
+    wrapper = PostCrossover(CrossoverBLXAlpha(prob=1.0, alpha=0.4), (hook,))
     hooks = _RoleHooks(trace=[])
     events: list[tuple[str, str, bool]] = []
     hooks.subscribe(
@@ -327,7 +335,7 @@ def test_ended_frames_in_copied_contexts_do_not_mark_calls_nested() -> None:
             store,
             wrapper_tree,
             _RandomStreams(5),
-            {position: object() for position in wrapper_tree},
+            {position: _ProblemDouble() for position in wrapper_tree},
         )
         wrapper.crossover_batch(BATCH, BOUNDS)
         events.clear()

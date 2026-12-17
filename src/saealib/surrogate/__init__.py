@@ -9,7 +9,13 @@ from saealib.surrogate.accuracy import (
     SurrogateAccuracy,
     SurrogateAccuracyMetric,
 )
-from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate, Surrogate
+from saealib.surrogate.base import (
+    ComparisonSurrogate,
+    PostFitComparisonSurrogate,
+    PostFitSurrogate,
+    RegressionSurrogate,
+    Surrogate,
+)
 from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,
@@ -91,6 +97,8 @@ __all__ = [
     "PairwiseComparisonSet",
     "PairwiseSurrogateManager",
     "PerObjectiveSurrogate",
+    "PostFitComparisonSurrogate",
+    "PostFitSurrogate",
     "PredictionChannel",
     "R2Score",
     "RBFKernel",

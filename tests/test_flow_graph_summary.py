@@ -34,7 +34,6 @@ from saealib.core.contracts import (
     ComponentContract,
     DataSpec,
     ExecutionContract,
-    Fixed,
     FlowEdge,
     PartSpec,
     PortContract,
@@ -53,6 +52,7 @@ from saealib.core.graph_builder import (
 from saealib.core.state import StateKey
 from saealib.exceptions import ValidationError
 from saealib.pipeline import Branch, Loop, Pipeline, Repeat, Stage
+from saealib.space.representation import Fixed
 from saealib.stages import (
     EvaluationApplyStage,
     EvaluationCollectStage,

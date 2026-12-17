@@ -21,6 +21,7 @@ from saealib.problem.constraint import (
     InequalityConstraint,
     StaticToleranceHandler,
 )
+from saealib.problem.view import _unwrap_problem
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -318,6 +319,7 @@ class Problem:
             self.comparator = default_comparator(
                 n_obj, direction, eps_cv=eps_cv, eps_obj=eps_obj
             )
+        source = _unwrap_problem(source)
         if source is not None and not isinstance(source, Problem):
             raise ValidationError("source must be a Problem or None")
         self._source: Problem | None = source

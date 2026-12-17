@@ -3820,13 +3820,14 @@ class _Optimization:
             population=population,
             archive=archive,
             pareto_archive=pareto_archive,
-            problem=self.problem,
+            problem=self.tables.store.problem_view(self.problem),
             direction=direction,
             n_obj=n_obj,
             entropy=self.tables.streams.entropy,
             seed=self._run.seed,
             data=self._run.data,
             position=self.position,
+            comparator=getattr(self.root, "comparator", None),
         )
         if self.finish_reason is None:
             return observation

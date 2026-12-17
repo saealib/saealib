@@ -7,10 +7,9 @@ from typing import Any, cast
 
 import numpy as np
 
-from saealib.core.contracts.data import Fixed
-from saealib.core.contracts.representation import ParameterSpec, RepresentationSpec
 from saealib.exceptions import ValidationError
 from saealib.population.genome import GenomeBatch, PermutationBatch
+from saealib.space.representation import Fixed, ParameterSpec, RepresentationSpec
 from saealib.space.space import (
     DerivedSamplingService,
     DerivedValidationService,

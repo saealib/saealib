@@ -6,6 +6,7 @@ import copy
 import enum
 import pickle
 import struct
+import threading
 from typing import Any, ClassVar, cast
 
 import numpy as np
@@ -25,6 +26,8 @@ from saealib.component.bindings import _BindingStore
 from saealib.component.config import _CONSTRUCTION_KEY
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.driving import Optimizer
+from saealib.problem import Problem
 
 
 class _ProblemDouble:
@@ -145,6 +148,18 @@ class Appending(Component):
 class Uncopyable:
     def __deepcopy__(self, memo: dict[int, Any]) -> Any:
         raise TypeError("this value cannot be copied")
+
+
+class _LockedObjective:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+
+    def __call__(self, x: Any) -> Any:
+        return x
+
+
+def _objective(x: Any) -> Any:
+    return x
 
 
 class HoldsUncopyable(Component):
@@ -1205,3 +1220,32 @@ def test_enum_members_are_identified_by_name() -> None:
     }
     rebuilt = cast(Any, build_from_spec(spec))
     assert rebuilt.value is NaNChoice.FIRST
+
+
+def test_problem_arguments_are_recorded_by_reference_without_uncopied() -> None:
+    problem = Problem(_objective, 2, 1, np.array([-1.0]), [-1.0, -1.0], [1.0, 1.0])
+    optimizer = Optimizer(problem=problem)
+    argument = next(
+        item for item in _record(optimizer).arguments if item.name == "problem"
+    )
+    optimizer_entry = _capture(optimizer)[Position.root()]
+    listed = _capture(Value([problem]))[Position.root()]
+    tupled = _capture(Value((problem,)))[Position.root()]
+    mapped = _capture(Value({"problem": problem}))[Position.root()]
+
+    assert optimizer_entry.parameters["problem"] is problem
+    assert optimizer_entry.uncopied == ()
+    assert argument.copied is True
+    assert argument.value is problem
+    assert listed.parameters["value"][0] is problem
+    assert tupled.parameters["value"][0] is problem
+    assert mapped.parameters["value"]["problem"] is problem
+
+    locked = Problem(
+        _LockedObjective(), 2, 1, np.array([-1.0]), [-1.0, -1.0], [1.0, 1.0]
+    )
+    locked_optimizer = Optimizer(problem=locked)
+    locked_entry = _capture(locked_optimizer)[Position.root()]
+
+    assert locked_entry.parameters["problem"] is locked
+    assert locked_entry.uncopied == ()

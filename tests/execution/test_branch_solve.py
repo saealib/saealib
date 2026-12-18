@@ -1417,7 +1417,7 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
         assert results
         assert len(seen) == 1
         assert isinstance(seen[0], ProblemView)
-        assert seen[0].space is child_problem.space
+        assert seen[0]._identity is child_problem._identity
         assert seen[0] is not child_problem
     finally:
         runtime.close()

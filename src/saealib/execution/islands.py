@@ -40,11 +40,12 @@ class Islands(Optimizer):
     generation per island in a round. Migration selects the best rows of a
     source by that island's comparator and overwrites the worst rows of a
     target by its own comparator, keeping the target rows' candidate IDs.
-    Values move only between islands whose problems evaluate the same objective
-    function with the same evaluation adapter, constraints, direction, kind of
-    space, number of variables, and number of objectives. Bounds may differ when
-    either problem was derived with other bounds; a moved row may then lie outside
-    the target island's range.
+    Values move only between islands whose problems produce the same evaluated
+    row values: the same objective function, evaluation adapter, constraints,
+    constraint aggregation and handler, direction, kind of space, number of
+    variables, and number of objectives. Bounds may differ when either problem
+    was derived with other bounds; a moved row may then lie outside the target
+    island's range.
 
     The component has no strategy, initializer, termination condition, or
     comparator of its own and publishes empty collections. Its islands are the
@@ -255,16 +256,13 @@ class Islands(Optimizer):
             right_position = tree.position_of(self.islands[target])
             left = problems[left_position]
             right = problems[right_position]
-            if (
-                _same_evaluated_problem(left, right)
-                and left.space.representation == right.space.representation
-            ):
+            if _same_evaluated_problem(left, right):
                 continue
             message = (
                 f"migration edge ({source}, {target}) joins islands whose "
                 "problems differ in their objective function, evaluation "
-                "adapter, constraints, direction, space, dimension, or number "
-                "of objectives"
+                "adapter, constraints, constraint aggregation, constraint "
+                "handler, direction, space, dimension, or number of objectives"
             )
             diagnostics.append(
                 Diagnostic(

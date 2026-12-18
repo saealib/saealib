@@ -1688,8 +1688,8 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
                 if status is StepStatus.FINISHED:
                     break
             count = (
-                runtime._problem_counts[nested_problem].value
-                if nested_problem in runtime._problem_counts
+                runtime._problem_counts[nested_problem._identity].value
+                if nested_problem._identity in runtime._problem_counts
                 else None
             )
             return box, count, runtime.ledger.charged, failures

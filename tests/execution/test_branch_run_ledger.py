@@ -57,7 +57,7 @@ def test_solve_without_evaluator_uses_run_ledger_and_counts_problem() -> None:
         assert result.finish_reason == "termination"
         assert runtime.ledger.charged_for(problem) >= result.fe
         assert calls["n"] == runtime.ledger.charged_for(problem)
-        assert runtime.ledger._problem_records[id(problem)].branch is False
+        assert runtime.ledger._problem_records[problem._identity].branch is False
     finally:
         runtime.close()
 
@@ -248,7 +248,7 @@ def test_two_branches_retry_together_without_cross_adoption() -> None:
                 snapshots[-2],
                 snapshots[-1],
                 calls["n"],
-                runtime._problem_counts[problem].value,
+                runtime._problem_counts[problem._identity].value,
                 failures,
             )
         finally:
@@ -537,7 +537,7 @@ def test_reused_run_ledger_problem_keeps_its_count_across_steps() -> None:
                     problem=shared,
                 )
             )
-            charged.append(runtime._problem_counts[shared].value)
+            charged.append(runtime._problem_counts[shared._identity].value)
 
     runtime, _, _, _ = _run(
         action, problem, attrs={"inner": inner}, generations=2, seed=14
@@ -1076,7 +1076,7 @@ def test_retry_with_another_persistent_problem_uses_one_count() -> None:
     def action(caller: Caller, progress: Any) -> None:
         if progress.step == 1:
             caller.solve(caller.tmpl, key="first", problem=persistent)
-            box["first"] = runtime._problem_counts[persistent].value
+            box["first"] = runtime._problem_counts[persistent._identity].value
         if progress.step == 2:
             if state["phase"] == 0:
                 state["phase"] = 1
@@ -1092,10 +1092,12 @@ def test_retry_with_another_persistent_problem_uses_one_count() -> None:
                 caller.solve(caller.tmpl, key="second", problem=other)
                 raise RuntimeError("another persistent problem")
             caller.solve(caller.tmpl, key="second", problem=persistent)
-            record = runtime.ledger._problem_records[id(persistent)]
-            box["shared"] = record.count is runtime._problem_counts[persistent]
+            record = runtime.ledger._problem_records[persistent._identity]
+            box["shared"] = (
+                record.count is runtime._problem_counts[persistent._identity]
+            )
             box["key"] = record.key
-            box["last"] = runtime._problem_counts[persistent].value
+            box["last"] = runtime._problem_counts[persistent._identity].value
 
     runtime, _, _, _ = _run(
         action,
@@ -1174,7 +1176,7 @@ def test_receive_on_branch_retries_with_failed_outer_step() -> None:
             return (
                 snapshots[-1],
                 calls["n"],
-                runtime._problem_counts[problem].value,
+                runtime._problem_counts[problem._identity].value,
                 failures,
             )
         finally:

@@ -1,0 +1,475 @@
+"""Problem identity, copies, function equality, and row compatibility."""
+
+from __future__ import annotations
+
+import copy
+import pickle
+from contextlib import closing
+from typing import Any
+
+import numpy as np
+import pytest
+from test_branch_run_ledger import _counting_problem
+from test_branch_solve import Caller, _drive, _problem, _run, _template
+from test_driver import Strategy
+from test_genome_ga_pso_runtime import _genome_algorithm
+
+from saealib import (
+    EqualityConstraint,
+    InequalityConstraint,
+    Problem,
+    ProblemView,
+    RandomInitializer,
+    SerialEvaluator,
+    StaticToleranceHandler,
+    max_gen,
+)
+from saealib.exceptions import ConfigurationError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+)
+from saealib.execution.initializer import GenomeInitializer
+from saealib.execution.islands import Islands
+from saealib.space import PermutationSpace
+from saealib.strategies.direct import _direct_component
+
+
+def _sphere(x: Any) -> np.ndarray:
+    values = np.asarray(x, dtype=float)
+    return np.array([float(np.sum(values**2))])
+
+
+def _tour(values: Any) -> np.ndarray:
+    return np.asarray([sum((i + 1) * float(v) for i, v in enumerate(values))])
+
+
+class _Counter:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def evaluate(self, x: Any) -> np.ndarray:
+        self.calls += 1
+        return _sphere(x)
+
+
+class _EqualProblem(Problem):
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _EqualProblem)
+
+    def __hash__(self) -> int:
+        return 0
+
+
+class _UnhashableProblem(Problem):
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _UnhashableProblem)
+
+
+def test_equal_problems_do_not_share_evaluation_counts_or_budget() -> None:
+    parent_counter = _Counter()
+    child_counter = _Counter()
+    parent = _EqualProblem(
+        parent_counter.evaluate, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0]
+    )
+    child = _EqualProblem(
+        child_counter.evaluate,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        hard_max_fe=2,
+    )
+    seen: list[Any] = []
+    inner = _template(1, 1)
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            seen.append(strategy.solve(strategy.inner, key="child", problem=child))
+
+    runtime, _, _, _ = _run(
+        action, parent, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert seen and seen[0].fe == 2
+        assert runtime.ledger.charged_for(parent) == 1
+        assert parent_counter.calls == 1
+        assert child_counter.calls == 2
+    finally:
+        runtime.close()
+
+
+def test_a_problem_with_only_equality_runs_through_the_runtime() -> None:
+    problem = _UnhashableProblem(
+        _sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0]
+    )
+    runtime, _, _, _ = _run(lambda strategy, progress: None, problem, generations=1)
+    with closing(runtime):
+        _drive(runtime)
+        assert runtime.optimization.observation.fe == 1
+
+
+def test_copying_a_problem_returns_the_same_problem() -> None:
+    problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    view = ProblemView(problem)
+
+    assert copy.copy(problem) is problem
+    assert copy.deepcopy(problem) is problem
+    assert copy.copy(view) is view
+    assert copy.deepcopy(view) is view
+    assert view._identity is problem._identity
+    restored = pickle.loads(pickle.dumps(problem))
+    assert restored._identity is not problem._identity
+    assert copy.deepcopy(restored) is restored
+
+
+def test_derive_creates_a_new_problem_with_the_original_as_source() -> None:
+    problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    derived = problem.derive(hard_max_fe=3)
+
+    assert derived is not problem
+    assert derived.source is problem
+    assert derived._identity is not problem._identity
+    assert copy.deepcopy(derived) is derived
+
+
+class _Log:
+    def __init__(self) -> None:
+        self.items: list[Any] = []
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _Log:
+        del memo
+        return self
+
+
+class _RegionStrategy(OptimizationStrategy):
+    requires_surrogate = False
+
+    def __init__(self, leaf: Optimizer, region: Problem, log: _Log) -> None:
+        self.leaf = leaf
+        self.region = region
+        self.log = log
+
+    def propose(
+        self,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        limit: Any,
+        comparator: Any = None,
+    ) -> Proposal:
+        del progress, limit, comparator
+        result = self.solve(self.leaf, key="region", problem=self.region)
+        self.log.items.append(
+            (self.region, result.fe, result.finish_reason, len(result.archive))
+        )
+        return Proposal(candidates=population.empty_like())
+
+    def apply_results(
+        self,
+        results: Any,
+        population: Any,
+        archive: Any,
+        *,
+        progress: Any,
+        comparator: Any = None,
+    ) -> None:
+        del results, population, archive, progress, comparator
+
+
+def test_a_template_attribute_problem_is_shared_and_its_budget_holds() -> None:
+    base, calls = _counting_problem()
+    region = base.derive(hard_max_fe=2)
+    log = _Log()
+    template = Optimizer(
+        _RegionStrategy(_template(1, 1), region, log),
+        RandomInitializer(1, 1),
+        max_gen(1),
+    )
+
+    def outer(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            for key in range(2):
+                strategy.solve(
+                    strategy.inner,
+                    key=key,
+                    problem=_problem(2),
+                )
+
+    runtime, _, _, _ = _run(
+        outer, base, attrs={"inner": template}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(log.items) == 2
+        assert all(seen[0] is region for seen in log.items)
+        assert log.items[0][1] == 2
+        assert log.items[1][1] == 2
+        assert log.items[1][3] == 0
+        assert log.items[1][2] == "hard_max_fe"
+        assert calls["n"] == 3
+    finally:
+        runtime.close()
+
+
+def test_a_bound_method_is_the_same_function_for_a_child_problem() -> None:
+    counter = _Counter()
+    outer = _problem(2, func=counter.evaluate)
+    inner = _template(1, 1)
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            with pytest.raises(ConfigurationError) as info:
+                strategy.solve(
+                    strategy.inner,
+                    key="bound",
+                    problem=_problem(2, func=counter.evaluate),
+                )
+            errors.append(info.value)
+
+    runtime, _, _, _ = _run(
+        action, outer, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(errors) == 1
+        assert errors[0].code == "unrelated_problem_shares_function"
+        assert "strategy.inner" in str(errors[0])
+        assert counter.calls == 1
+    finally:
+        runtime.close()
+
+
+def test_a_bound_method_is_the_same_function_between_islands() -> None:
+    counter = _Counter()
+
+    def island() -> Optimizer:
+        return Optimizer(
+            Strategy(n=1),
+            RandomInitializer(1, 1),
+            max_gen(1),
+            problem=Problem(
+                func=counter.evaluate,
+                dim=2,
+                n_obj=1,
+                direction=np.array([-1.0]),
+                lb=[-5.0, -5.0],
+                ub=[5.0, 5.0],
+            ),
+        )
+
+    root = Islands([island(), island()], topology="ring", migration_interval=1)
+    runtime = _Runtime(
+        root,
+        _problem(2, func=lambda x: np.array([0.0])),
+        SerialEvaluator(),
+        seed=1,
+    )
+    with closing(runtime):
+        runtime.run()
+        assert counter.calls > 0
+        assert root.migration_events
+
+
+def test_separately_built_problems_with_same_function_migrate_and_take_rows() -> None:
+    def island() -> Optimizer:
+        return Optimizer(
+            Strategy(n=1),
+            RandomInitializer(1, 1),
+            max_gen(1),
+            problem=Problem(
+                _sphere,
+                2,
+                1,
+                np.array([-1.0]),
+                [-5.0, -5.0],
+                [5.0, 5.0],
+            ),
+        )
+
+    root = Islands([island(), island()], topology="ring", migration_interval=1)
+    runtime = _Runtime(
+        root,
+        _problem(2, func=lambda x: np.array([0.0])),
+        SerialEvaluator(),
+        seed=1,
+    )
+    with closing(runtime):
+        runtime.run()
+        assert root.migration_events
+
+    problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    other = problem.derive(hard_max_fe=1)
+    other.handler = StaticToleranceHandler()
+    inner = _template(1, 1)
+    added: list[int] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key="separate", problem=other)
+            trial = runtime.optimization._trial
+            before = len(trial.archive)
+            strategy.take(result)
+            added.append(len(trial.archive) - before)
+
+    runtime, _, _, _ = _run(
+        action, problem, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert added == [1]
+    finally:
+        runtime.close()
+
+
+def test_take_refuses_rows_with_another_cv_aggregator_with_position() -> None:
+    constraint = InequalityConstraint(lambda x: 1.0)
+    problem = Problem(
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        constraints=[constraint],
+    )
+    other = problem.derive(hard_max_fe=1)
+    other.cv_aggregator = lambda constraints, x, g: 0.0
+    inner = _template(1, 1)
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key="cv", problem=other)
+            trial = runtime.optimization._trial
+            before = len(trial.archive)
+            with pytest.raises(ConfigurationError) as info:
+                strategy.take(result)
+            errors.append(info.value)
+            assert len(trial.archive) == before
+
+    runtime, _, _, _ = _run(
+        action, problem, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(errors) == 1
+        assert errors[0].code == "take_problem"
+        assert "strategy" in str(errors[0])
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("difference", ["handler", "constraint_tolerance"])
+def test_take_refuses_rows_with_different_handler_or_constraint_tolerance(
+    difference: str,
+) -> None:
+    constraints = (
+        [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-4)]
+        if difference == "constraint_tolerance"
+        else []
+    )
+    problem = Problem(
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        constraints=constraints,
+    )
+    other = problem.derive(hard_max_fe=1)
+    if difference == "handler":
+        other.handler = StaticToleranceHandler(eps_cv=0.5)
+    else:
+        other.constraints = [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-1)]
+    inner = _template(1, 1)
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key=difference, problem=other)
+            with pytest.raises(ConfigurationError) as info:
+                strategy.take(result)
+            errors.append(info.value)
+
+    runtime, _, _, _ = _run(
+        action, problem, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(errors) == 1
+        assert errors[0].code == "take_problem"
+    finally:
+        runtime.close()
+
+
+def test_take_refuses_rows_with_different_space_representation() -> None:
+    problem = Problem(
+        _tour, 3, 1, np.array([-1.0]), [-5.0, -5.0, -5.0], [5.0, 5.0, 5.0]
+    )
+    other = Problem(
+        _tour,
+        3,
+        1,
+        np.array([-1.0]),
+        space=PermutationSpace(3),
+        source=problem,
+        handler=problem.handler,
+        hard_max_fe=1,
+    )
+    inner = Optimizer(
+        _direct_component(n_offspring=1, algorithm=_genome_algorithm(other)),
+        GenomeInitializer(1, 1),
+        max_gen(1),
+    )
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key="space", problem=other)
+            assert len(result.archive) == 1
+            with pytest.raises(ConfigurationError) as info:
+                strategy.take(result)
+            errors.append(info.value)
+
+    runtime, _, _, _ = _run(
+        action, problem, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(errors) == 1
+        assert errors[0].code == "take_problem"
+    finally:
+        runtime.close()
+
+
+def test_islands_refuse_rows_when_cv_aggregators_differ() -> None:
+    problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    left_problem = problem.derive()
+    right_problem = problem.derive()
+    right_problem.cv_aggregator = lambda constraints, x, g: 0.0
+
+    def island(explicit: Problem) -> Optimizer:
+        return Optimizer(
+            Strategy(n=1),
+            RandomInitializer(1, 1),
+            max_gen(1),
+            problem=explicit,
+        )
+
+    root = Islands(
+        [island(left_problem), island(right_problem)],
+        topology="ring",
+        migration_interval=1,
+    )
+    with pytest.raises(ConfigurationError) as info:
+        _Runtime(root, problem, SerialEvaluator(), seed=1)
+    assert info.value.diagnostics[0].code == "island_problem_mismatch"
+    assert str(info.value.diagnostics[0].path) == "islands[1]"

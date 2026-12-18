@@ -63,6 +63,7 @@ from saealib.component.bindings import (
     _data_descriptor,
     _stored_binding,
 )
+from saealib.component.config import capture_configuration
 from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
     _runtime_set_params,
@@ -109,6 +110,7 @@ from saealib.execution.transition import (
     _stage_at,
 )
 from saealib.population.population import _same_column_spec
+from saealib.problem.problem import _problem_identity
 from saealib.termination import _MaxFe
 
 _VALUE = "value"
@@ -2359,29 +2361,54 @@ def _enclosing_problems(
 
 def _same_evaluation_function(left: Any, right: Any) -> bool:
     """Return whether two problems evaluate the same objective function."""
-    return getattr(left, "func", None) is getattr(right, "func", None)
+    return bool(getattr(left, "func", None) == getattr(right, "func", None))
 
 
 def _same_evaluation_problem(left: Any, right: Any) -> bool:
     """Return whether two problems share function, adapter, and constraints."""
     return (
         _same_evaluation_function(left, right)
-        and getattr(left, "evaluation_adapter", None)
-        is getattr(right, "evaluation_adapter", None)
-        and [id(item) for item in getattr(left, "constraints", ())]
-        == [id(item) for item in getattr(right, "constraints", ())]
+        and bool(
+            getattr(left, "evaluation_adapter", None)
+            == getattr(right, "evaluation_adapter", None)
+        )
+        and tuple(getattr(left, "constraints", ()))
+        == tuple(getattr(right, "constraints", ()))
+    )
+
+
+def _same_handler(left: Any, right: Any) -> bool:
+    """Return whether two constraint handlers have the same configuration."""
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    return (
+        capture_configuration(build_tree(left)).fingerprint()
+        == capture_configuration(build_tree(right)).fingerprint()
     )
 
 
 def _same_evaluated_problem(left: Any, right: Any) -> bool:
-    """Return whether two problems have the same evaluated and objective facts."""
+    """Return whether two problems produce the same evaluated row values."""
+    left_space = getattr(left, "space", None)
+    right_space = getattr(right, "space", None)
     return (
         _same_evaluation_problem(left, right)
+        and bool(
+            getattr(left, "cv_aggregator", None)
+            == getattr(right, "cv_aggregator", None)
+        )
+        and _same_handler(
+            getattr(left, "handler", None), getattr(right, "handler", None)
+        )
         and getattr(left, "dim", None) == getattr(right, "dim", None)
         and getattr(left, "n_obj", None) == getattr(right, "n_obj", None)
         and np.array_equal(
             getattr(left, "direction", ()), getattr(right, "direction", ())
         )
+        and getattr(left_space, "representation", None)
+        == getattr(right_space, "representation", None)
     )
 
 
@@ -2389,13 +2416,16 @@ def _check_child_problem(
     part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
 ) -> None:
     """Raise when a child's explicit problem keeps another problem's count or budget."""
-    sources: set[int] = set()
+    sources: set[Any] = set()
     node = getattr(child_problem, "source", None)
     while node is not None:
-        sources.add(id(node))
+        identity = _problem_identity(node)
+        if identity in sources:
+            break
+        sources.add(identity)
         node = getattr(node, "source", None)
     for problem in enclosing:
-        if child_problem is problem:
+        if _problem_identity(child_problem) == _problem_identity(problem):
             if any(
                 isinstance(part.tree[position], _MaxFe) for position in part.positions
             ):
@@ -2414,7 +2444,7 @@ def _check_child_problem(
             continue
         if (
             _same_evaluation_function(child_problem, problem)
-            and id(problem) not in sources
+            and _problem_identity(problem) not in sources
         ):
             raise _config_error(
                 part.root,

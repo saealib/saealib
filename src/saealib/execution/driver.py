@@ -208,6 +208,7 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
     _same_column_spec,
 )
+from saealib.problem.problem import _problem_identity
 
 _ROLE = "optimization"
 _CLOSED = "runtime_closed"
@@ -518,7 +519,7 @@ class _OptimizationTables:
         while getattr(chain[-1], "source", None) is not None:
             chain.append(chain[-1].source)
         for node in chain:
-            count = counts.get(node)
+            count = counts.get(_problem_identity(node))
             conflict = count is not None and count.owner not in (None, side)
             if not conflict and not run_side:
                 conflict = run.ledger._knows_problem(node)
@@ -547,9 +548,10 @@ class _OptimizationTables:
             journal=journal if branch else None,
             scope=self.problem_scope,
         )
-        snapshots = [
-            (counts[node], counts[node].owner, counts[node].value) for node in chain
-        ]
+        snapshots = []
+        for node in chain:
+            count = counts[_problem_identity(node)]
+            snapshots.append((count, count.owner, count.value))
         for count, _, _ in snapshots:
             if count.owner is None:
                 count.owner = side

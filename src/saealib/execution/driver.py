@@ -1599,7 +1599,7 @@ class _Optimization:
                 position.parts[: len(prefix)] != prefix
             ):
                 continue
-            if optimization._rows or optimization._trial is not None:
+            if optimization._rows:
                 return True
         return False
 
@@ -1911,14 +1911,9 @@ class _Optimization:
         self._generation_start(step)
         trial = self._begin(step, self._memory.get(step), limit)
         trial.row_requests = row_requests
-        try:
-            self._propose(trial)
-        except BaseException:
-            self._dispatch_deferred_events(trial)
-            raise
+        self._propose(trial)
         if trial.shortfall:
             return self._finish_initial_shortfall(trial)
-        self._dispatch_deferred_events(trial)
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
@@ -1941,16 +1936,12 @@ class _Optimization:
 
     def _finish_initial_shortfall(self, trial: _Trial) -> StepStatus:
         """Finish on an initial shortfall without publishing a step or its events."""
-        self._stop_cause = "hard_max_fe"
         if self._owns_run:
             failure = self._run._undo_attempt()
             if failure is not None:
                 error = _rollback_failure()
                 self._run._fatal = error
                 raise error from failure
-            self._trial = None
-            self._translator.clear_trial()
-            self._memory.pop(trial.step, None)
             self._stop_cause = "hard_max_fe"
             return self._finish("hard_max_fe")
         self._undo_trial(trial)
@@ -2086,59 +2077,64 @@ class _Optimization:
         memory.proposed = True
         role = "initialize" if trial.step == 0 else "propose"
         method = getattr(self.root, role)
-        proposal = self._parent_call(
-            lambda: method(
-                trial.population,
-                trial.archive,
-                trial.pareto_archive,
-                progress=trial.progress,
-                limit=trial.limit,
+        try:
+            proposal = self._parent_call(
+                lambda: method(
+                    trial.population,
+                    trial.archive,
+                    trial.pareto_archive,
+                    progress=trial.progress,
+                    limit=trial.limit,
+                )
             )
-        )
-        if not isinstance(proposal, Proposal):
-            raise ValidationError(
-                f"the root component returned {type(proposal).__name__} from role "
-                f"{_ROLE!r} method {role!r}; it must return a Proposal"
+            if not isinstance(proposal, Proposal):
+                raise ValidationError(
+                    f"the root component returned {type(proposal).__name__} from "
+                    f"role {_ROLE!r} method {role!r}; it must return a Proposal"
+                )
+            candidates = proposal.candidates
+            if not isinstance(candidates, Population) or "id" not in candidates.schema:
+                raise ValidationError(
+                    "the root component's proposal carries candidates without a "
+                    "candidate ID column"
+                )
+            _assign_ids(
+                self.tables.hooks, (self.position, _ROLE, role), [candidates], False
             )
-        candidates = proposal.candidates
-        if not isinstance(candidates, Population) or "id" not in candidates.schema:
-            raise ValidationError(
-                "the root component's proposal carries candidates without a "
-                "candidate ID column"
-            )
-        _assign_ids(
-            self.tables.hooks, (self.position, _ROLE, role), [candidates], False
-        )
-        if (
-            self._refilling(trial.step)
-            and proposal.plan.completion_rule == "fidelity_promotion"
-        ):
-            raise ConfigurationError(
-                "a refilling root cannot issue a plan whose completion rule is "
-                "fidelity_promotion"
-            )
-        plan = self._plan_for(trial, proposal.plan)
-        if len(plan.requests) > 1 and any(
-            request.replicates > 1 for request in plan.requests
-        ):
-            raise ValidationError(
-                "a plan with several requests cannot carry replicated requests"
-            )
-        _require_plan_rows(plan, candidates, role)
-        if (
-            trial.step == 0
-            and getattr(self.root, "initializer", None) is not None
-            and trial.limit is not None
-            and plan.requests
-        ):
-            required = sum(
-                len(request.candidate_ids) * request.replicates
-                for request in plan.requests
-            )
-            if required > int(trial.limit):
-                trial.generations = proposal.generations
-                trial.shortfall = True
-                return
+            if (
+                self._refilling(trial.step)
+                and proposal.plan.completion_rule == "fidelity_promotion"
+            ):
+                raise ConfigurationError(
+                    "a refilling root cannot issue a plan whose completion rule is "
+                    "fidelity_promotion"
+                )
+            plan = self._plan_for(trial, proposal.plan)
+            if len(plan.requests) > 1 and any(
+                request.replicates > 1 for request in plan.requests
+            ):
+                raise ValidationError(
+                    "a plan with several requests cannot carry replicated requests"
+                )
+            _require_plan_rows(plan, candidates, role)
+            if (
+                trial.step == 0
+                and getattr(self.root, "initializer", None) is not None
+                and trial.limit is not None
+                and plan.requests
+            ):
+                required = sum(
+                    len(request.candidate_ids) * request.replicates
+                    for request in plan.requests
+                )
+                if required > int(trial.limit):
+                    trial.shortfall = True
+        except BaseException:
+            self._dispatch_deferred_events(trial)
+            raise
+        if trial.shortfall:
+            return
+        self._dispatch_deferred_events(trial)
         if not plan.requests and not len(candidates):
             trial.generations = proposal.generations
             return
@@ -2654,7 +2650,13 @@ class _Optimization:
         return StepStatus.ADVANCED
 
     def _plan_budget_refused(self, entry: _Plan) -> bool:
-        """Return whether the hard budget refused any row of one plan's request."""
+        """Return whether the hard budget refused a row of one plan's requests.
+
+        Only the primary ticket (the requests the strategy proposed) is read.  A
+        request in the continuation ticket promotes rows whose low-fidelity
+        values are already held, so its refusal leaves no proposed row without
+        a value and does not end the optimization.
+        """
         ticket = entry.ticket
         return ticket is not None and any(
             record.budget_exhausted for record in ticket.requests

@@ -443,6 +443,100 @@ def test_refill_results_arriving_do_not_make_an_empty_proposal_advance() -> None
         runtime.close()
 
 
+@pytest.mark.parametrize("fails", [False, True], ids=["returns", "raises"])
+def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> None:
+    class CallingInitial(Strategy):
+        supports_async_refill = True
+
+        def __init__(self) -> None:
+            super().__init__(n=1)
+            self.extra = RandomInitializer(1, 1, seed=3)
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            if progress.step >= 1:
+                self.extra.initial_candidates(
+                    population, archive, progress=progress, limit=limit
+                )
+                if fails:
+                    raise RuntimeError("proposal refused")
+                return Proposal(candidates=population.empty_like(capacity=0))
+            return super().propose(
+                population,
+                archive,
+                progress=progress,
+                limit=limit,
+                comparator=comparator,
+            )
+
+    root = Optimizer(CallingInitial(), RandomInitializer(1, 1, seed=2), max_gen(5))
+    runtime = _runtime_configured(
+        root, _problem(), SerialEvaluator(), seed=11, max_pending=4
+    )
+    events: list[Any] = []
+    runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert len(events) == 1
+        if fails:
+            with pytest.raises(RuntimeError, match="proposal refused"):
+                runtime.step()
+        else:
+            assert runtime.step() is StepStatus.FINISHED
+            assert runtime.optimization.finish_reason == "empty_proposal"
+        assert len(events) == 2
+        assert all(event.candidates_x.shape == (1, 2) for event in events)
+    finally:
+        runtime.close()
+
+
+def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
+    class Parent(Optimizer):
+        _required_children = ()
+
+        def __init__(self, child: Optimizer) -> None:
+            super().__init__(None, None, max_gen(5))
+            self.child = child
+
+        def initialize(
+            self, population, archive, pareto_archive, *, progress, limit
+        ) -> Proposal:
+            return Proposal(candidates=population.empty_like())
+
+        def propose(
+            self, population, archive, pareto_archive, *, progress, limit
+        ) -> Proposal:
+            if progress.step == 1:
+                self.child.step_once()
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ) -> None:
+            pass
+
+    child = Optimizer(
+        Strategy(n=1),
+        RandomInitializer(1, 1),
+        max_gen(5),
+        problem=_problem(),
+    )
+    evaluator = ScriptedEvaluator()
+    evaluator.delays[1] = 3
+    runtime = _runtime_configured(Parent(child), _problem(), evaluator, seed=12)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert child.observation.fe == 1
+        child_state = runtime._optimizations[child.observation.position]
+        assert child_state.open_step is None
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "empty_proposal"
+    finally:
+        runtime.close()
+
+
 def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
     base, calls = _counted_problem(
         lambda x: np.array([float(np.sum(np.asarray(x) ** 2))])

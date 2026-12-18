@@ -3706,19 +3706,25 @@ def test_a_candidates_only_retry_waits_for_its_released_records() -> None:
 
 def test_an_empty_proposal_with_released_records_finishes() -> None:
     evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("partial", 1)] + [("silent", 0)] * 10
+    evaluator.script[1] = [("complete", 0)]
+    evaluator.script[2] = [("partial", 1)] + [("silent", 0)] * 10
     node = Strategy(n=2, completion="partial_allowed", vary=True)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = _make(node, evaluator, failed_trial_results="budget")
     try:
+        assert runtime.step() is StepStatus.ADVANCED
+        node.fail_apply_on[2] = RuntimeError("the node refused")
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
+        entry = runtime.optimization.plans[-1]
+        ticket = entry.ticket
+        assert ticket is not None
         node.pending.n = 0
         node.pending.plan_factory = lambda strategy, offspring: EvaluationPlan()
-        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "empty_proposal"
-        assert len(runtime.optimization.orphan_ids(0)) == 1
+        assert runtime.optimization.step_index == 2
+        assert len(runtime.optimization.orphan_ids(1)) == 1
+        assert ticket.state is _TicketState.CANCELLED
         assert runtime.ledger.pending_arrivals() == 0
     finally:
         runtime.close()
@@ -4508,10 +4514,11 @@ def _assert_kept_rows(
     request_ids: set[int],
     request_id: int,
     *,
+    step: int = 0,
     archived_ids: bool = True,
 ) -> None:
     """Check the kept rows and their mapping against what the requests delivered."""
-    mapping = runtime.optimization.orphan_ids(0)
+    mapping = runtime.optimization.orphan_ids(step)
     expected = _mean_values(evaluator, request_ids)
     assert len(mapping) == len(expected) > 0
     assert {key[0] for key in mapping} == {request_id}
@@ -4532,12 +4539,12 @@ def _assert_kept_rows(
 
 
 class EmptyRetry(Strategy):
-    """Propose one plan, then an empty proposal after the failed attempt."""
+    """Return an empty proposal after a failed attempt in the same step."""
 
     def _propose(
         self, population: Population, progress: Any, limit: int | None
     ) -> Proposal:
-        if self.attempts:
+        if self.attempts.count(progress.step):
             return Proposal(candidates=population.empty_like(capacity=0))
         return super()._propose(population, progress, limit)
 
@@ -4555,14 +4562,23 @@ def _replanned(
 def test_an_empty_close_keeps_a_released_replicate_record_s_rows() -> None:
     evaluator = ScriptedEvaluator()
     node = EmptyRetry(n=2, plan_factory=_replicate_requests)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = _make(node, evaluator, seed=331, failed_trial_results="budget")
     try:
-        _fail_step(runtime, node.fail_apply_on[1])
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        step0_ids = {int(record.request_id) for record in evaluator.submitted}
+        error = RuntimeError("the node refused")
+        node.fail_apply_on[len(node.applied) + 1] = error
+        _fail_step(runtime, error)
+        entry = runtime.optimization.plans[-1]
+        assert entry.ticket is not None
         assert _settle(runtime) is StepStatus.FINISHED
-        request_ids = {int(record.request_id) for record in evaluator.submitted}
-        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.step_index == 2
+        assert entry.ticket.state is _TicketState.CANCELLED
+        request_ids = {
+            int(record.request_id) for record in evaluator.submitted
+        } - step0_ids
+        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids), step=1)
     finally:
         runtime.close()
 
@@ -4570,14 +4586,23 @@ def test_an_empty_close_keeps_a_released_replicate_record_s_rows() -> None:
 def test_an_empty_close_keeps_a_released_promotion_record_s_rows() -> None:
     evaluator = ScriptedEvaluator()
     node = EmptyRetry(n=2, plan_factory=_promotion_requests)
-    node.fail_apply_on[1] = RuntimeError("the node refused")
     runtime = _make(node, evaluator, seed=337, failed_trial_results="budget")
     try:
-        _fail_step(runtime, node.fail_apply_on[1])
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        step0_ids = {int(record.request_id) for record in evaluator.submitted}
+        error = RuntimeError("the node refused")
+        node.fail_apply_on[len(node.applied) + 1] = error
+        _fail_step(runtime, error)
+        entry = runtime.optimization.plans[-1]
+        assert entry.ticket is not None
         assert _settle(runtime) is StepStatus.FINISHED
-        request_ids = {int(record.request_id) for record in evaluator.submitted}
-        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.step_index == 2
+        assert entry.ticket.state is _TicketState.CANCELLED
+        request_ids = {
+            int(record.request_id) for record in evaluator.submitted
+        } - step0_ids
+        _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids), step=1)
     finally:
         runtime.close()
 

@@ -372,7 +372,7 @@ def test_repeating_the_replacement_evaluates_no_row_twice() -> None:
         runtime.close()
 
 
-def test_a_request_larger_than_the_remaining_budget_is_refused() -> None:
+def test_a_request_over_budget_is_refused_and_the_plan_finishes() -> None:
     runtime = _make(Strategy(n=6), hard_max_fe=10)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED

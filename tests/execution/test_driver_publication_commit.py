@@ -453,16 +453,18 @@ def test_a_suspended_settled_retry_closes_when_the_evaluator_refuses() -> None:
 
 def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> None:
     evaluator = ScriptedEvaluator()
-    evaluator.script[1] = [("partial", 1), ("silent", 0), ("silent", 0), ("fail", 0)]
+    evaluator.script[1] = [("complete", 0)]
+    evaluator.script[2] = [("partial", 1), ("silent", 0), ("silent", 0), ("fail", 0)]
     node = DistinctPlans(n=2, completion="partial_allowed")
     error = RuntimeError("the node refused")
-    node.fail_apply_on[1] = error
-    node.fail_apply_on[2] = error
     runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
     try:
+        assert runtime.step() is StepStatus.ADVANCED
+        node.fail_apply_on[len(node.applied) + 1] = error
+        node.fail_apply_on[len(node.applied) + 2] = error
         with pytest.raises(RuntimeError):
             runtime.step()
-        evaluator.delays[1] = 2
+        evaluator.delays[2] = 2
         _fail_step(runtime, error)
         record = runtime.optimization.plans[0].ticket.requests[0]
         assert record.closing_reason is None
@@ -470,10 +472,13 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
         node.pending.n = 0
         node.pending.plan_factory = _empty_plan
         node.fail_apply_on.clear()
-        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.step_index == 2
         assert record.closing_reason is not None
+        assert record.ticket.state is _TicketState.CANCELLED
         assert record.arrivals[-1].status[0] is EvaluationStatus.FAILED
+        assert runtime.optimization.orphan_ids(1)
     finally:
         runtime.close()
 
@@ -855,10 +860,15 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
 ) -> None:
     evaluator = FailsFailureAck()
     evaluator.script[1] = [("complete", 0)]
-    evaluator.script[2] = [("fail", 0)]
+    evaluator.script[2] = [("complete", 0)]
     node = DistinctPlans(n=2, plan_factory=_replicate_requests)
     runtime = _make(node, evaluator, retry_limit=1, failed_trial_results="budget")
     try:
+        assert runtime.step() is StepStatus.ADVANCED
+        evaluator.script[3] = [("complete", 0)]
+        evaluator.script[4] = [("fail", 0)]
+        archive_before = _rows(runtime.optimization.published.archive)
+        population_before = _rows(runtime.optimization.published.population)
         with pytest.raises(RuntimeError, match="acknowledgement failed"):
             runtime.step()
         entry = runtime.optimization.plans[0]
@@ -892,16 +902,18 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
 
         runtime.optimization._projected_final_status = project
         runtime.optimization._keep_released_rows = keep
-        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.optimization.step_index == 2
         expected = (
             EvaluationStatus.FAILED if stored_failure else EvaluationStatus.CANCELLED
         )
         assert expected in statuses
         assert any(entry.key in keys for keys in kept)
-        assert runtime.optimization.orphan_ids(0) == {}
-        assert _rows(runtime.optimization.published.archive)["id"] == []
-        assert _rows(runtime.optimization.published.population)["id"] == []
+        assert entry.ticket.state is _TicketState.CANCELLED
+        assert runtime.optimization.orphan_ids(1) == {}
+        assert _rows(runtime.optimization.published.archive) == archive_before
+        assert _rows(runtime.optimization.published.population) == population_before
     finally:
         runtime.close()
 

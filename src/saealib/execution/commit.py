@@ -2359,34 +2359,68 @@ def _enclosing_problems(
     return tuple(found)
 
 
+def _same_value(left: Any, right: Any) -> bool:
+    """Return whether two values are the same or ``==`` returns boolean true."""
+    if left is right:
+        return True
+    result = left == right
+    return (type(result) is bool or type(result) is np.bool_) and bool(result)
+
+
 def _same_evaluation_function(left: Any, right: Any) -> bool:
     """Return whether two problems evaluate the same objective function."""
-    return bool(getattr(left, "func", None) == getattr(right, "func", None))
+    return _same_value(getattr(left, "func", None), getattr(right, "func", None))
 
 
 def _same_evaluation_problem(left: Any, right: Any) -> bool:
     """Return whether two problems share function, adapter, and constraints."""
+    left_constraints = tuple(getattr(left, "constraints", ()))
+    right_constraints = tuple(getattr(right, "constraints", ()))
     return (
         _same_evaluation_function(left, right)
-        and bool(
-            getattr(left, "evaluation_adapter", None)
-            == getattr(right, "evaluation_adapter", None)
+        and _same_value(
+            getattr(left, "evaluation_adapter", None),
+            getattr(right, "evaluation_adapter", None),
         )
-        and tuple(getattr(left, "constraints", ()))
-        == tuple(getattr(right, "constraints", ()))
+        and len(left_constraints) == len(right_constraints)
+        and all(
+            _same_value(left_item, right_item)
+            for left_item, right_item in zip(
+                left_constraints, right_constraints, strict=True
+            )
+        )
+    )
+
+
+def _fully_verified(config: Any) -> bool:
+    """Return whether a configuration has no opaque or unrecorded value."""
+    return not config.unverified and all(
+        entry.captured and not entry.unrecorded for entry in config.entries
     )
 
 
 def _same_handler(left: Any, right: Any) -> bool:
-    """Return whether two constraint handlers have the same configuration."""
+    """Return whether two handlers have the same fully verified declared configuration.
+
+    The same object counts. Otherwise both must be components of the same type
+    whose captured declared configuration is fully verifiable and equal;
+    opaque values, unrecorded values, or a comparison that cannot build the
+    configuration count as different.
+    """
     if left is right:
         return True
     if type(left) is not type(right):
         return False
-    return (
-        capture_configuration(build_tree(left)).fingerprint()
-        == capture_configuration(build_tree(right)).fingerprint()
-    )
+    if not (_is_component(left) and _is_component(right)):
+        return False
+    try:
+        left_config = capture_configuration(build_tree(left))
+        right_config = capture_configuration(build_tree(right))
+    except ValidationError:
+        return False
+    if not (_fully_verified(left_config) and _fully_verified(right_config)):
+        return False
+    return left_config.fingerprint() == right_config.fingerprint()
 
 
 def _same_evaluated_problem(left: Any, right: Any) -> bool:
@@ -2395,9 +2429,9 @@ def _same_evaluated_problem(left: Any, right: Any) -> bool:
     right_space = getattr(right, "space", None)
     return (
         _same_evaluation_problem(left, right)
-        and bool(
-            getattr(left, "cv_aggregator", None)
-            == getattr(right, "cv_aggregator", None)
+        and _same_value(
+            getattr(left, "cv_aggregator", None),
+            getattr(right, "cv_aggregator", None),
         )
         and _same_handler(
             getattr(left, "handler", None), getattr(right, "handler", None)

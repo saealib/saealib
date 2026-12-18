@@ -388,6 +388,15 @@ class Problem:
         budget = _hard_max_fe_value(hard_max_fe)
         cloned = object.__new__(type(self))
         cloned.__dict__.update(self.__dict__)
+        for base in type(self).__mro__:
+            slots = base.__dict__.get("__slots__", ())
+            if isinstance(slots, str):
+                slots = (slots,)
+            for name in slots:
+                if name in ("__dict__", "__weakref__"):
+                    continue
+                if hasattr(self, name):
+                    setattr(cloned, name, getattr(self, name))
         cloned._identity = _ProblemIdentity()
         if lb is not None or ub is not None:
             method = getattr(self._space, "_with_bounds", None)

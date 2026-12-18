@@ -24,6 +24,7 @@ from saealib import (
     StaticToleranceHandler,
     max_gen,
 )
+from saealib.component import runtime_parameters
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
@@ -33,6 +34,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.islands import Islands
+from saealib.problem.constraint import ConstraintHandler, sum_violation
 from saealib.space import PermutationSpace
 from saealib.strategies.direct import _direct_component
 
@@ -66,6 +68,49 @@ class _EqualProblem(Problem):
 class _UnhashableProblem(Problem):
     def __eq__(self, other: object) -> bool:
         return isinstance(other, _UnhashableProblem)
+
+
+class _SlottedProblem(Problem):
+    __slots__ = ("tag",)
+
+
+class _LambdaHandler(ConstraintHandler):
+    def __init__(self, fn: Any) -> None:
+        self.fn = fn
+
+    def compute_cv(self, constraints: Any, x: Any, g: Any) -> float:
+        del constraints, x, g
+        return float(self.fn())
+
+
+@runtime_parameters("scale")
+class _WeightedHandler(ConstraintHandler):
+    def __init__(self, scale: float = 1.0) -> None:
+        self.scale = scale
+
+    def compute_cv(self, constraints: Any, x: Any, g: Any) -> float:
+        return self.scale * sum_violation(constraints, x, g)
+
+
+class _DuckHandler:
+    def __init__(self, scale: float) -> None:
+        self.scale = scale
+
+    def compute_cv(self, constraints: Any, x: Any, g: Any) -> float:
+        del constraints, x, g
+        return 0.0
+
+    def augment_objective(self, f: Any, constraints: Any, x: Any, g: Any) -> Any:
+        del constraints, x, g
+        return f
+
+
+class _ArrayEqualityCallable:
+    def __call__(self, x: Any) -> np.ndarray:
+        return _sphere(x)
+
+    def __eq__(self, other: object) -> Any:
+        return np.array([True, True])
 
 
 def test_equal_problems_do_not_share_evaluation_counts_or_budget() -> None:
@@ -135,6 +180,15 @@ def test_derive_creates_a_new_problem_with_the_original_as_source() -> None:
     assert derived.source is problem
     assert derived._identity is not problem._identity
     assert copy.deepcopy(derived) is derived
+
+
+def test_derive_copies_slots_of_a_problem_subclass() -> None:
+    problem = _SlottedProblem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    problem.tag = "keep"
+    derived = problem.derive(hard_max_fe=3)
+
+    assert derived is not problem
+    assert derived.tag == "keep"
 
 
 class _Log:
@@ -435,6 +489,138 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="space", problem=other)
             assert len(result.archive) == 1
+            with pytest.raises(ConfigurationError) as info:
+                strategy.take(result)
+            errors.append(info.value)
+
+    runtime, _, _, _ = _run(
+        action, problem, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(errors) == 1
+        assert errors[0].code == "take_problem"
+    finally:
+        runtime.close()
+
+
+def _take_with_handler(
+    parent: Problem,
+    handler: Any,
+    *,
+    hard_max_fe: int = 1,
+) -> tuple[list[ConfigurationError], list[int]]:
+    other = parent.derive(hard_max_fe=hard_max_fe)
+    other.handler = handler
+    inner = _template(1, 1)
+    errors: list[ConfigurationError] = []
+    added: list[int] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key="handler", problem=other)
+            trial = runtime.optimization._trial
+            before = len(trial.archive)
+            try:
+                strategy.take(result)
+            except ConfigurationError as error:
+                errors.append(error)
+            added.append(len(trial.archive) - before)
+
+    runtime, _, _, _ = _run(
+        action, parent, attrs={"inner": inner}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+    finally:
+        runtime.close()
+    return errors, added
+
+
+def test_two_handlers_built_with_different_lambdas_are_refused() -> None:
+    problem = Problem(
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        handler=_LambdaHandler(lambda: 0.0),
+    )
+    errors, added = _take_with_handler(problem, _LambdaHandler(lambda: 99.0))
+    assert len(errors) == 1
+    assert errors[0].code == "take_problem"
+    assert added == [0]
+
+
+def test_a_handler_whose_declared_parameter_changed_is_refused() -> None:
+    original = _WeightedHandler(1.0)
+    same = _WeightedHandler(1.0)
+    changed = _WeightedHandler(1.0)
+    changed.set_params(scale=2.0)
+    problem = Problem(
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        handler=original,
+    )
+
+    errors_same, added_same = _take_with_handler(problem, same)
+    errors_changed, added_changed = _take_with_handler(problem, changed)
+
+    assert errors_same == []
+    assert added_same == [1]
+    assert len(errors_changed) == 1
+    assert errors_changed[0].code == "take_problem"
+    assert added_changed == [0]
+
+
+def test_a_duck_typed_handler_is_compared_only_by_identity() -> None:
+    first = _DuckHandler(1.0)
+    second = _DuckHandler(1.0)
+    problem = Problem(
+        _sphere,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        handler=first,
+    )
+
+    errors_same, added_same = _take_with_handler(problem, first)
+    errors_other, added_other = _take_with_handler(problem, second)
+
+    assert errors_same == []
+    assert added_same == [1]
+    assert len(errors_other) == 1
+    assert errors_other[0].code == "take_problem"
+    assert added_other == [0]
+
+
+def test_equal_returning_an_array_counts_as_not_equal() -> None:
+    left = _ArrayEqualityCallable()
+    right = _ArrayEqualityCallable()
+    problem = Problem(left, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    other = Problem(
+        right,
+        2,
+        1,
+        np.array([-1.0]),
+        [-5.0, -5.0],
+        [5.0, 5.0],
+        source=problem,
+        hard_max_fe=1,
+    )
+    inner = _template(1, 1)
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key="array", problem=other)
             with pytest.raises(ConfigurationError) as info:
                 strategy.take(result)
             errors.append(info.value)

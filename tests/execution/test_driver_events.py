@@ -332,8 +332,8 @@ def test_a_run_without_a_step_zero_publication_starts_before_ending() -> None:
 
 
 def test_a_failed_run_start_after_a_finishing_publication_is_retried() -> None:
-    node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
-    runtime = _make(node)
+    node = Strategy(n=2)
+    runtime = _make(node, hard_max_fe=1)
     error = RuntimeError("run start")
     calls: list[int] = []
     events: list[Any] = []
@@ -1704,7 +1704,8 @@ def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
     seen: list[PostEvaluationRequestEvent] = []
     runtime.callbacks.register(PostEvaluationRequestEvent, seen.append)
 
-    assert _settle(runtime) is StepStatus.ADVANCED
+    assert _settle(runtime) is StepStatus.FINISHED
+    assert runtime.optimization.finish_reason == "hard_max_fe"
 
     assert runtime.ledger.charged == 0
     assert seen[-1].status is EvaluationStatus.CANCELLED

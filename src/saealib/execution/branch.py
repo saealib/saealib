@@ -247,6 +247,7 @@ def _create_branch(
         without_initializer=rows is not None,
         caller_enclosing=enclosing,
     )
+    _driver._check_initial_budgets(tree, problems, decided_only=False)
     seed = _branch_seed(
         tables.streams.entropy,
         caller_position=owner.position,

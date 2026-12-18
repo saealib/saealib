@@ -1053,9 +1053,7 @@ def test_an_evaluated_request_made_while_the_rows_are_evaluated_joins_the_trial(
         runtime.close()
 
 
-def test_a_refused_a_failed_and_a_successful_request_are_handled_once_in_order() -> (
-    None
-):
+def test_refused_failed_and_successful_requests_then_the_plan_finishes() -> None:
     evaluator = ScriptedEvaluator()
     runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6, on_failure="skip")
     try:
@@ -1087,7 +1085,8 @@ def test_a_refused_a_failed_and_a_successful_request_are_handled_once_in_order()
             "_AppendEvaluatedRows"
         ]
         assert runtime.ledger.charged == 2 + 2 + 1
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         _archive_has(runtime, [4.0, 4.0])
         assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert [1.0, 2.0] not in _x_values(runtime.optimization.published.archive)
@@ -1109,7 +1108,7 @@ def test_a_request_made_before_the_first_step_is_evaluated_at_step_zero() -> Non
 # --------------------------------------------------------------------- budget
 
 
-def test_a_request_over_the_remaining_budget_is_dropped_without_side_effects() -> None:
+def test_a_request_over_budget_is_dropped_then_the_plan_finishes() -> None:
     runtime = _make(Strategy(n=2), hard_max_fe=4)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -1126,7 +1125,8 @@ def test_a_request_over_the_remaining_budget_is_dropped_without_side_effects() -
         assert runtime.allocator.next_value == allocated
         assert _ids(runtime.optimization.published.archive) == archive_ids
         runtime.request(_request([3.0, 3.0]))
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         _archive_has(runtime, [3.0, 3.0])
     finally:
         runtime.close()

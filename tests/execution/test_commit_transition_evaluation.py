@@ -372,7 +372,7 @@ def test_repeating_the_replacement_evaluates_no_row_twice() -> None:
         runtime.close()
 
 
-def test_a_request_larger_than_the_remaining_budget_is_refused() -> None:
+def test_a_request_over_budget_is_refused_and_the_plan_finishes() -> None:
     runtime = _make(Strategy(n=6), hard_max_fe=10)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -380,7 +380,8 @@ def test_a_request_larger_than_the_remaining_budget_is_refused() -> None:
         before = len(runtime.evaluator.submitted)
         transition = Sequence(ids, ids[:2])
         _replace(runtime, transition)
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert transition.outcomes[0].refused is True
         assert transition.outcomes[0].candidate_ids.tolist() == []
         assert transition.outcomes[1].refused is False

@@ -338,26 +338,12 @@ def _qmc_seed(rng: np.random.Generator) -> int:
 
 
 def _candidate_count(initializer: Any, limit: int | None) -> int:
-    """Return how many candidates one driven step may draw, or refuse the step.
-
-    Raises
-    ------
-    ValidationError
-        If the remaining budget cannot hold the configured initial population.
-        Nothing is drawn and nothing is issued then.
-    """
-    count = (
+    """Return how many candidates one driven step draws for its archive sample."""
+    return (
         initializer.n_init_archive
         if limit is None
         else min(initializer.n_init_archive, limit)
     )
-    if count < initializer.n_init_population:
-        raise ValidationError(
-            f"{type(initializer).__name__} needs "
-            f"{initializer.n_init_population} candidates and the evaluation "
-            f"budget leaves room for {count}"
-        )
-    return count
 
 
 def _lhs_samples(problem: Problem, source: Any, count: int) -> np.ndarray:

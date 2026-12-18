@@ -68,6 +68,7 @@ from saealib.callback import (
     CallbackManager,
     GenerationEndEvent,
     GenerationStartEvent,
+    InitialEvaluationStartEvent,
     PostEvaluationEvent,
     PostEvaluationRequestEvent,
     RunEndEvent,
@@ -182,6 +183,7 @@ from saealib.execution.ledger import (
     _PlanTicket,
     _Request,
     _RequestState,
+    _source_chain_budget,
     _TicketState,
 )
 from saealib.execution.observation import (
@@ -341,6 +343,7 @@ def _take_from_component(component: Any, result: Any) -> None:
     if selected:
         rows = archive.extract(np.asarray(selected, dtype=np.intp))
         _intake(rows, range(len(rows)), trial.archive, trial.pareto_archive)
+        owner._note_work()
 
 
 def _require_parent_optimization(position: Position, method: str) -> _Optimization:
@@ -370,6 +373,40 @@ def _require_below(position: Position, caller: _Optimization, action: str) -> No
             f"{caller.position}",
             code="runtime_reentered",
         )
+
+
+def _declared_initial_population(initializer: Any) -> int | None:
+    """Return the initial population an initializer declares, if it does."""
+    required = getattr(initializer, "n_init_population", None)
+    if isinstance(required, bool) or not isinstance(required, (int, np.integer)):
+        return None
+    required = int(required)
+    return required if required > 0 else None
+
+
+def _check_initial_budgets(
+    tree: Any, problems: dict[Position, Any], *, decided_only: bool
+) -> None:
+    """Refuse an optimization whose own budget cannot cover its initial rows."""
+    for root_position, part in _optimization_parts(tree).items():
+        if decided_only and not _problem_decided(part):
+            continue
+        problem = problems.get(root_position)
+        if problem is None:
+            continue
+        initializer = getattr(part.tree[root_position], "initializer", None)
+        if initializer is None:
+            continue
+        required = _declared_initial_population(initializer)
+        if required is None:
+            continue
+        budget = _source_chain_budget(problem)
+        if budget is not None and 0 < budget < required:
+            label = str(root_position) or "root"
+            raise ConfigurationError(
+                f"{label}: {type(initializer).__name__} needs {required} "
+                f"initial evaluations and the hard evaluation budget is {budget}"
+            )
 
 
 class _OptimizationTables:
@@ -762,6 +799,7 @@ class _Runtime:
                 else _enclosing_problems(tree, root_position, position_problems)
             )
             _check_optimization(part, position_problems[root_position], enclosing)
+        _check_initial_budgets(tree, position_problems, decided_only=True)
         self.on_rejection = on_rejection
         self.seed = immutable_seed(seed)
         self.allocator = IDAllocator()
@@ -1546,15 +1584,28 @@ class _Optimization:
             and self.tables.ledger is not self._run.ledger
         )
 
-    def _has_child_optimizations(self) -> bool:
-        """Return whether this optimization holds another optimization below it."""
+    def _note_work(self) -> None:
+        """Record that the open trial of this optimization did work."""
+        if self._trial is not None:
+            self._trial.worked = True
+
+    def _pending_descendant_work(self) -> bool:
+        """Return whether an optimization below this one has pending work."""
         prefix = self.position.parts
-        return any(
-            root != self.position
-            and len(root.parts) > len(prefix)
-            and root.parts[: len(prefix)] == prefix
-            for root in set(self.tables.position_owners.values())
-        )
+        for position, optimization in self.tables.optimizations.items():
+            if optimization is self:
+                continue
+            if len(position.parts) <= len(prefix) or (
+                position.parts[: len(prefix)] != prefix
+            ):
+                continue
+            if optimization._rows:
+                return True
+        return False
+
+    def _attempt_worked(self, trial: _Trial) -> bool:
+        """Return whether this trial advanced in a way other than proposing rows."""
+        return trial.worked or bool(self._used_keys) or self._pending_descendant_work()
 
     def _require_child_call(self, method: str) -> _Attempt:
         """Return the open attempt when a parent role calls this child."""
@@ -1805,9 +1856,16 @@ class _Optimization:
             return
         if isinstance(translated, tuple):
             for item in translated:
-                self._run._dispatch(item)
+                self._show_role_event(item)
         else:
-            self._run._dispatch(translated)
+            self._show_role_event(translated)
+
+    def _show_role_event(self, event: Any) -> None:
+        """Publish one translated role event, holding an initial start for its trial."""
+        if isinstance(event, InitialEvaluationStartEvent) and self._trial is not None:
+            self._trial.deferred_events.append(event)
+            return
+        self._run._dispatch(event)
 
     def _dispatch_run_start(self) -> None:
         """Deliver the start of the run once, after its step-0 initial events."""
@@ -1840,17 +1898,26 @@ class _Optimization:
         if not self._owns_run:
             row_requests = self._evaluate_child_rows()
         limit = self._limit()
-        if limit == 0:
+        declared = (
+            None
+            if step != 0
+            else _declared_initial_population(getattr(self.root, "initializer", None))
+        )
+        if limit == 0 or (
+            declared is not None and limit is not None and limit < declared
+        ):
             self._stop_cause = "hard_max_fe"
             return self._take_rows_and_finish("hard_max_fe", row_requests)
         self._generation_start(step)
         trial = self._begin(step, self._memory.get(step), limit)
         trial.row_requests = row_requests
         self._propose(trial)
+        if trial.shortfall:
+            return self._finish_initial_shortfall(trial)
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
-            if self._has_child_optimizations():
+            if trial.step == 0 or self._attempt_worked(trial):
                 self._publish(trial)
                 return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
@@ -1860,6 +1927,27 @@ class _Optimization:
             self._issue(trial, entry)
             self._run._check_close()
         return None
+
+    def _dispatch_deferred_events(self, trial: _Trial) -> None:
+        """Publish the initial-evaluation events the trial held for its proposal."""
+        events, trial.deferred_events = trial.deferred_events, []
+        for event in events:
+            self._run._dispatch(event)
+
+    def _finish_initial_shortfall(self, trial: _Trial) -> StepStatus:
+        """Finish on an initial shortfall without publishing a step or its events."""
+        if self._owns_run:
+            failure = self._run._undo_attempt()
+            if failure is not None:
+                error = _rollback_failure()
+                self._run._fatal = error
+                raise error from failure
+            self._stop_cause = "hard_max_fe"
+            return self._finish("hard_max_fe")
+        self._undo_trial(trial)
+        self._memory.pop(trial.step, None)
+        self._stop_cause = "hard_max_fe"
+        return self._finish("hard_max_fe")
 
     def _stop_holds(self) -> bool:
         """Return whether the run stops on its current observation.
@@ -1989,45 +2077,64 @@ class _Optimization:
         memory.proposed = True
         role = "initialize" if trial.step == 0 else "propose"
         method = getattr(self.root, role)
-        proposal = self._parent_call(
-            lambda: method(
-                trial.population,
-                trial.archive,
-                trial.pareto_archive,
-                progress=trial.progress,
-                limit=trial.limit,
+        try:
+            proposal = self._parent_call(
+                lambda: method(
+                    trial.population,
+                    trial.archive,
+                    trial.pareto_archive,
+                    progress=trial.progress,
+                    limit=trial.limit,
+                )
             )
-        )
-        if not isinstance(proposal, Proposal):
-            raise ValidationError(
-                f"the root component returned {type(proposal).__name__} from role "
-                f"{_ROLE!r} method {role!r}; it must return a Proposal"
+            if not isinstance(proposal, Proposal):
+                raise ValidationError(
+                    f"the root component returned {type(proposal).__name__} from "
+                    f"role {_ROLE!r} method {role!r}; it must return a Proposal"
+                )
+            candidates = proposal.candidates
+            if not isinstance(candidates, Population) or "id" not in candidates.schema:
+                raise ValidationError(
+                    "the root component's proposal carries candidates without a "
+                    "candidate ID column"
+                )
+            _assign_ids(
+                self.tables.hooks, (self.position, _ROLE, role), [candidates], False
             )
-        candidates = proposal.candidates
-        if not isinstance(candidates, Population) or "id" not in candidates.schema:
-            raise ValidationError(
-                "the root component's proposal carries candidates without a "
-                "candidate ID column"
-            )
-        _assign_ids(
-            self.tables.hooks, (self.position, _ROLE, role), [candidates], False
-        )
-        if (
-            self._refilling(trial.step)
-            and proposal.plan.completion_rule == "fidelity_promotion"
-        ):
-            raise ConfigurationError(
-                "a refilling root cannot issue a plan whose completion rule is "
-                "fidelity_promotion"
-            )
-        plan = self._plan_for(trial, proposal.plan)
-        if len(plan.requests) > 1 and any(
-            request.replicates > 1 for request in plan.requests
-        ):
-            raise ValidationError(
-                "a plan with several requests cannot carry replicated requests"
-            )
-        _require_plan_rows(plan, candidates, role)
+            if (
+                self._refilling(trial.step)
+                and proposal.plan.completion_rule == "fidelity_promotion"
+            ):
+                raise ConfigurationError(
+                    "a refilling root cannot issue a plan whose completion rule is "
+                    "fidelity_promotion"
+                )
+            plan = self._plan_for(trial, proposal.plan)
+            if len(plan.requests) > 1 and any(
+                request.replicates > 1 for request in plan.requests
+            ):
+                raise ValidationError(
+                    "a plan with several requests cannot carry replicated requests"
+                )
+            _require_plan_rows(plan, candidates, role)
+            if (
+                trial.step == 0
+                and getattr(self.root, "initializer", None) is not None
+                and trial.limit is not None
+                and plan.requests
+            ):
+                required = sum(
+                    len(request.candidate_ids) * request.replicates
+                    for request in plan.requests
+                )
+                if required > int(trial.limit):
+                    trial.shortfall = True
+        except BaseException:
+            self._dispatch_deferred_events(trial)
+            raise
+        if trial.shortfall:
+            return
+        self._dispatch_deferred_events(trial)
         if not plan.requests and not len(candidates):
             trial.generations = proposal.generations
             return
@@ -2535,8 +2642,25 @@ class _Optimization:
         if not final:
             return None
         trial.finished.add(entry.key)
+        if self._plan_budget_refused(entry):
+            self._stop_cause = "hard_max_fe"
+            self._publish(trial, finish_reason="hard_max_fe")
+            return self._finish("hard_max_fe")
         self._publish(trial)
         return StepStatus.ADVANCED
+
+    def _plan_budget_refused(self, entry: _Plan) -> bool:
+        """Return whether the hard budget refused a row of one plan's requests.
+
+        Only the primary ticket (the requests the strategy proposed) is read.  A
+        request in the continuation ticket promotes rows whose low-fidelity
+        values are already held, so its refusal leaves no proposed row without
+        a value and does not end the optimization.
+        """
+        ticket = entry.ticket
+        return ticket is not None and any(
+            record.budget_exhausted for record in ticket.requests
+        )
 
     @property
     def _refilling_run(self) -> bool:
@@ -2619,7 +2743,7 @@ class _Optimization:
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
-            if self._has_child_optimizations():
+            if self._attempt_worked(trial):
                 self._publish_refill(trial, advance=True)
                 return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
@@ -2729,6 +2853,8 @@ class _Optimization:
         self._apply(trial, results)
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
+        if self._plan_budget_refused(entry):
+            self._stop_cause = "hard_max_fe"
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
         """Deliver a proposal that has candidates but nothing to evaluate."""
@@ -3311,19 +3437,23 @@ class _Optimization:
             cancel = tuple(self._unadopted_keys(trial))
             release, orphans = (), cancel
         else:
-            orphans = tuple(
-                key
-                for key in self._step_plans.get(trial.step, ())
-                if key in trial.orphans
-            )
-            release = tuple(
-                key
-                for key in orphans
-                if any(
-                    ticket.state is _TicketState.SUSPENDED
-                    for ticket in self._plans[key].tickets
+            if entry is None:
+                orphans = tuple(self._unadopted_keys(trial))
+                release = orphans
+            else:
+                orphans = tuple(
+                    key
+                    for key in self._step_plans.get(trial.step, ())
+                    if key in trial.orphans
                 )
-            )
+                release = tuple(
+                    key
+                    for key in orphans
+                    if any(
+                        ticket.state is _TicketState.SUSPENDED
+                        for ticket in self._plans[key].tickets
+                    )
+                )
             cancel = ()
         if finish_reason is not None:
             cancel += self._drop_keys(cancel)
@@ -3567,6 +3697,16 @@ class _Optimization:
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
+        parent_position = self.tables.tree.parent_of(self.position)
+        if parent_position is not None:
+            owner_position = self.tables.position_owners.get(parent_position)
+            parent = (
+                None
+                if owner_position is None
+                else self.tables.optimizations.get(owner_position)
+            )
+            if parent is not None and parent is not self:
+                parent._note_work()
         for name in (
             "_published",
             "_orphan_ids",
@@ -4053,6 +4193,9 @@ class _Trial:
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
     orphans: set[int] = field(default_factory=set)
     row_requests: tuple[tuple[Any, ...], ...] = ()
+    deferred_events: list[Any] = field(default_factory=list)
+    worked: bool = False
+    shortfall: bool = False
 
 
 class _PublicationKind(enum.Enum):

@@ -585,6 +585,20 @@ class _ProblemRecord:
         self.count.value = value
 
 
+def _source_chain_budget(problem: Any) -> int | None:
+    """Return the smallest hard evaluation budget along *problem*'s source chain."""
+    limits: list[int] = []
+    seen: set[int] = set()
+    node = problem
+    while node is not None and id(node) not in seen:
+        seen.add(id(node))
+        limit = getattr(node, "hard_max_fe", None)
+        if limit is not None:
+            limits.append(int(limit))
+        node = getattr(node, "source", None)
+    return min(limits) if limits else None
+
+
 class _BudgetHold:
     """Rows of the hard evaluation budget held for one plan."""
 

@@ -338,14 +338,7 @@ def _qmc_seed(rng: np.random.Generator) -> int:
 
 
 def _candidate_count(initializer: Any, limit: int | None) -> int:
-    """Return how many candidates one driven step asks to draw.
-
-    A hard budget below the configured initial population draws that population
-    so the run can finish without evaluating anything; a larger budget limits
-    the initial archive sample to the remaining budget.
-    """
-    if limit is not None and limit < initializer.n_init_population:
-        return initializer.n_init_population
+    """Return how many candidates one driven step draws for its archive sample."""
     return (
         initializer.n_init_archive
         if limit is None

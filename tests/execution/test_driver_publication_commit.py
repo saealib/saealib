@@ -170,7 +170,10 @@ def _closing_node(node: Strategy) -> Strategy:
 
 
 def _publish_closing_runtime() -> _Runtime:
-    return _make(_closing_node(Strategy(n=2, completion="partial_allowed")))
+    runtime = _make(Strategy(n=2, completion="partial_allowed"))
+    assert runtime.step() is StepStatus.ADVANCED
+    _closing_node(runtime.optimization.root.strategy)
+    return runtime
 
 
 def _refill_node() -> Strategy:
@@ -467,6 +470,7 @@ def test_closing_cancels_a_suspended_failed_record_with_its_attempt_values() -> 
         node.pending.n = 0
         node.pending.plan_factory = _empty_plan
         node.fail_apply_on.clear()
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert record.closing_reason is not None
         assert record.arrivals[-1].status[0] is EvaluationStatus.FAILED
@@ -888,6 +892,7 @@ def test_a_suspended_replicate_orphan_keeps_no_kept_row(
 
         runtime.optimization._projected_final_status = project
         runtime.optimization._keep_released_rows = keep
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         expected = (
             EvaluationStatus.FAILED if stored_failure else EvaluationStatus.CANCELLED

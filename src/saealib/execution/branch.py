@@ -324,7 +324,6 @@ def _create_branch(
     run.open_attempt.journal.record_restore(created.restore)
     owner._branches.append(branch_tables)
     owner._used_keys.add((template_position, key))
-    owner._note_work()
     return copied, branch_tables, owner
 
 

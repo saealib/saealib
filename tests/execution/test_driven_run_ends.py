@@ -13,6 +13,7 @@ from test_driver_refill import Node, PollEvaluator
 from test_driver_refill import _make as _make_refill
 
 from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
+from saealib.callback import InitialEvaluationStartEvent, PostEvaluationRequestEvent
 from saealib.exceptions import ConfigurationError
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
@@ -213,13 +214,25 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
         hard_max_fe=2,
     )
     root = Optimizer(Strategy(n=1), ThreeRows(), max_gen(2))
-    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
+    runtime = _runtime_configured(
+        root, problem, SerialEvaluator(), seed=5, history_channels=("summary",)
+    )
+    events: list[Any] = []
+    runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
+    runtime.callbacks.register(PostEvaluationRequestEvent, events.append)
     try:
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert runtime.optimization.observation.finish_reason == "hard_max_fe"
+        assert runtime.optimization.step_index == 0
+        assert runtime.optimization.observation.step == 0
         assert len(runtime.optimization.observation.population) == 0
         assert len(runtime.optimization.observation.archive) == 0
         assert runtime.ledger.charged == calls["n"] == 0
+        assert events == []
+        history = runtime.optimization.history
+        assert history is not None
+        assert not any(len(values) for values in history.channel("summary").values())
     finally:
         runtime.close()
 
@@ -284,6 +297,150 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
         assert position in message
         assert "needs 4 initial evaluations" in message
         assert evaluator.submitted == []
+
+
+def test_a_declared_initial_population_shortfall_skips_the_initializer() -> None:
+    called: list[int] = []
+
+    class Declared(Initializer):
+        n_init_population = 3
+
+        def initial_candidates(self, population, archive, *, progress, limit):
+            called.append(1)
+            candidates = population.empty_like(capacity=3)
+            candidates.extend({"x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])})
+            return candidates
+
+    problem, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        hard_max_fe=3,
+    )
+    inner = Optimizer(Strategy(n=1), Declared(), max_gen(1))
+    outcomes: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            result = strategy.solve(strategy.inner, key="short")
+            outcomes.append(
+                (
+                    result.finish_reason,
+                    len(result.population),
+                    len(result.archive),
+                    result.step,
+                )
+            )
+
+    caller = Caller(action)
+    caller.inner = inner
+    root = Optimizer(caller, RandomInitializer(2, 2), max_gen(1))
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=6)
+    events: list[Any] = []
+    runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        events.clear()
+        statuses = _drive(runtime, cap=20)
+        assert statuses[-1] is StepStatus.FINISHED
+        assert outcomes == [("hard_max_fe", 0, 0, 0)]
+        assert called == []
+        assert events == []
+        assert calls["n"] == runtime.ledger.charged == 2
+    finally:
+        runtime.close()
+
+
+def test_a_strategy_plan_refused_by_the_budget_finishes_the_run() -> None:
+    problem, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        hard_max_fe=2,
+    )
+    node = Strategy(n=4)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(node), problem, ScriptedEvaluator(), seed=7
+    )
+    try:
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert runtime.ledger.charged == calls["n"] == 0
+        assert node.applied[-1]["evaluated"] == [False, False, False, False]
+    finally:
+        runtime.close()
+
+
+def test_empty_islands_initialization_advances_to_the_stop_check() -> None:
+    runtime = _runtime_configured(Islands([]), _problem(), ScriptedEvaluator(), seed=8)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimization.observation.step == 0
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "termination"
+        assert runtime.optimization.observation.step == 0
+    finally:
+        runtime.close()
+
+
+def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
+    problem = _problem()
+    solved: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            solved.append(strategy.solve(strategy.inner, key="take"))
+        elif progress.step == 2:
+            strategy.take(solved[0])
+
+    caller = Caller(action)
+    caller.inner = _template(1, 1, vary=False)
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(10))
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=9)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        taken = [
+            int(value)
+            for value in runtime.optimization.observation.archive.get_array("id")
+        ]
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert set(taken) <= set(
+            int(value)
+            for value in runtime.optimization.observation.archive.get_array("id")
+        )
+    finally:
+        runtime.close()
+
+
+def test_refill_results_arriving_do_not_make_an_empty_proposal_advance() -> None:
+    class EmptyNext(Node):
+        def __init__(self, **options: Any) -> None:
+            super().__init__(**options)
+            self.calls = 0
+
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            self.calls += 1
+            if self.calls <= 2:
+                return super().propose(
+                    population,
+                    archive,
+                    progress=progress,
+                    limit=limit,
+                    comparator=comparator,
+                )
+            return Proposal(candidates=population.empty_like())
+
+    node = EmptyNext(n=2)
+    runtime = _make_refill(node, PollEvaluator(delay=0), max_pending=4, seed=10)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.ledger.outstanding() == 0
+    finally:
+        runtime.close()
 
 
 def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:

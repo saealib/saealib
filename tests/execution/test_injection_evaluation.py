@@ -1087,7 +1087,8 @@ def test_a_refused_a_failed_and_a_successful_request_are_handled_once_in_order()
             "_AppendEvaluatedRows"
         ]
         assert runtime.ledger.charged == 2 + 2 + 1
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         _archive_has(runtime, [4.0, 4.0])
         assert runtime.optimization.observation.fe == runtime.ledger.charged
         assert [1.0, 2.0] not in _x_values(runtime.optimization.published.archive)
@@ -1126,7 +1127,8 @@ def test_a_request_over_the_remaining_budget_is_dropped_without_side_effects() -
         assert runtime.allocator.next_value == allocated
         assert _ids(runtime.optimization.published.archive) == archive_ids
         runtime.request(_request([3.0, 3.0]))
-        assert _settle(runtime) is StepStatus.ADVANCED
+        assert _settle(runtime) is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         _archive_has(runtime, [3.0, 3.0])
     finally:
         runtime.close()

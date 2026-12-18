@@ -973,7 +973,7 @@ def test_each_training_set_builds_on_driver(name: str, encoded: bool) -> None:
         ),
         problem=problem,
         empty=True,
-        expected=StepStatus.FINISHED,
+        expected=StepStatus.ADVANCED,
         training_set=component,
     ).outcomes[0]
     _check_data(
@@ -1024,7 +1024,7 @@ def test_reference_point_source_selection_on_driver() -> None:
             archive, population, comparator=comparator
         ),
         empty=True,
-        expected=StepStatus.FINISHED,
+        expected=StepStatus.ADVANCED,
         training_set=ab,
     ).outcomes[0]
     exp_x, exp_y = _exp_ref(archive.x, archive, archive, comparator)
@@ -1071,7 +1071,7 @@ def test_level_based_set_uses_configured_n_levels_on_driver() -> None:
                 archive, population, comparator=comparator
             ),
             empty=True,
-            expected=StepStatus.FINISHED,
+            expected=StepStatus.ADVANCED,
             training_set=component,
         ).outcomes[0]
 
@@ -1119,7 +1119,7 @@ def test_encoded_knn_boundaries_on_driver() -> None:
         action,
         problem=problem,
         empty=True,
-        expected=StepStatus.FINISHED,
+        expected=StepStatus.ADVANCED,
         wide=wide,
         single=single,
         zero=zero,
@@ -1239,7 +1239,7 @@ def test_encoded_local_manager_uses_encoded_features_on_driver() -> None:
         action,
         problem=problem,
         empty=True,
-        expected=StepStatus.FINISHED,
+        expected=StepStatus.ADVANCED,
         manager=manager,
     ).outcomes[0]
     assert fit_accuracy is not None and fit_accuracy.n_samples == len(archive)
@@ -1293,7 +1293,7 @@ def test_encoded_pairwise_manager_uses_encoded_references_on_driver() -> None:
         action,
         problem=problem,
         empty=True,
-        expected=StepStatus.FINISHED,
+        expected=StepStatus.ADVANCED,
         manager=manager,
     )
     rng = np.random.default_rng()

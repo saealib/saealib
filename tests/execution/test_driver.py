@@ -616,10 +616,11 @@ def test_an_empty_proposal_finishes_the_run() -> None:
     node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
     runtime = _make(node)
     try:
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "empty_proposal"
         assert runtime.ledger.charged == 0
-        assert runtime.optimization.step_index == 1
+        assert runtime.optimization.step_index == 2
         assert runtime.step() is StepStatus.FINISHED
     finally:
         runtime.close()
@@ -1034,6 +1035,7 @@ def test_a_finished_run_does_no_work() -> None:
     node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
     runtime = _make(node)
     try:
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         calls = list(node.calls)
         assert runtime.step() is StepStatus.FINISHED
@@ -1134,6 +1136,7 @@ def test_a_component_that_only_declares_the_optimization_role_is_driven() -> Non
         Independent(), _problem(), ScriptedEvaluator(), seed=3
     )
     try:
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "empty_proposal"
         assert runtime.optimization.observation.finish_reason == "empty_proposal"
@@ -2345,11 +2348,11 @@ def test_a_closed_record_without_a_value_is_adopted_and_replayed() -> None:
     node = Strategy(n=2)
     runtime = _make(node, max_pending=1, hard_max_fe=1)
     try:
-        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert runtime.ledger.charged == 1
         assert node.applied[-1]["evaluated"] == [True, False]
         assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "hard_max_fe"
     finally:
         runtime.close()
 
@@ -2425,7 +2428,8 @@ def test_a_budget_exhausted_record_is_replayed_as_unevaluated() -> None:
         with pytest.raises(RuntimeError, match="refused"):
             runtime.step()
         assert runtime.ledger.charged == 1
-        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
         assert node.applied[-1]["evaluated"] == [True, False]
         assert len(evaluator.submitted) == 1
     finally:
@@ -3380,6 +3384,7 @@ def test_the_fatal_ledger_is_checked_before_the_finished_return() -> None:
     node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
     runtime = _make(node)
     try:
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         from saealib.exceptions import EvaluationProtocolError
 
@@ -3710,6 +3715,7 @@ def test_an_empty_proposal_with_released_records_finishes() -> None:
             runtime.step()
         node.pending.n = 0
         node.pending.plan_factory = lambda strategy, offspring: EvaluationPlan()
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "empty_proposal"
         assert len(runtime.optimization.orphan_ids(0)) == 1
@@ -4553,6 +4559,7 @@ def test_an_empty_close_keeps_a_released_replicate_record_s_rows() -> None:
     runtime = _make(node, evaluator, seed=331, failed_trial_results="budget")
     try:
         _fail_step(runtime, node.fail_apply_on[1])
+        assert _settle(runtime) is StepStatus.ADVANCED
         assert _settle(runtime) is StepStatus.FINISHED
         request_ids = {int(record.request_id) for record in evaluator.submitted}
         _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
@@ -4567,6 +4574,7 @@ def test_an_empty_close_keeps_a_released_promotion_record_s_rows() -> None:
     runtime = _make(node, evaluator, seed=337, failed_trial_results="budget")
     try:
         _fail_step(runtime, node.fail_apply_on[1])
+        assert _settle(runtime) is StepStatus.ADVANCED
         assert _settle(runtime) is StepStatus.FINISHED
         request_ids = {int(record.request_id) for record in evaluator.submitted}
         _assert_kept_rows(runtime, evaluator, request_ids, min(request_ids))
@@ -5278,6 +5286,7 @@ def test_an_empty_proposal_reports_empty_proposal() -> None:
     node = Strategy(n=0, plan_factory=lambda strategy, offspring: EvaluationPlan())
     runtime = _make(node)
     try:
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "empty_proposal"
         assert runtime.optimization.observation.finish_reason == "empty_proposal"
@@ -6048,7 +6057,7 @@ def test_a_termination_assigned_before_the_run_is_built_decides_the_stop() -> No
         runtime.close()
 
 
-def test_an_empty_initial_candidate_set_without_objective_values_finishes() -> None:
+def test_an_empty_initial_candidate_set_without_objective_values_advances() -> None:
     class WithoutObjective(Initializer):
         """Return an empty candidate population that has no objective column."""
 
@@ -6063,8 +6072,8 @@ def test_an_empty_initial_candidate_set_without_objective_values_finishes() -> N
         seed=1,
     )
     try:
-        assert runtime.step() is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "empty_proposal"
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimization.finish_reason is None
         assert runtime.ledger.charged == 0
     finally:
         runtime.close()

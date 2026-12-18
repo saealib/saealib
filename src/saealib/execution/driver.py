@@ -68,6 +68,7 @@ from saealib.callback import (
     CallbackManager,
     GenerationEndEvent,
     GenerationStartEvent,
+    InitialEvaluationStartEvent,
     PostEvaluationEvent,
     PostEvaluationRequestEvent,
     RunEndEvent,
@@ -182,6 +183,7 @@ from saealib.execution.ledger import (
     _PlanTicket,
     _Request,
     _RequestState,
+    _source_chain_budget,
     _TicketState,
 )
 from saealib.execution.observation import (
@@ -373,18 +375,13 @@ def _require_below(position: Position, caller: _Optimization, action: str) -> No
         )
 
 
-def _source_chain_budget(problem: Any) -> int | None:
-    """Return the smallest hard evaluation budget along *problem*'s source chain."""
-    limits: list[int] = []
-    seen: set[int] = set()
-    node = problem
-    while node is not None and id(node) not in seen:
-        seen.add(id(node))
-        limit = getattr(node, "hard_max_fe", None)
-        if limit is not None:
-            limits.append(int(limit))
-        node = getattr(node, "source", None)
-    return min(limits) if limits else None
+def _declared_initial_population(initializer: Any) -> int | None:
+    """Return the initial population an initializer declares, if it does."""
+    required = getattr(initializer, "n_init_population", None)
+    if isinstance(required, bool) or not isinstance(required, (int, np.integer)):
+        return None
+    required = int(required)
+    return required if required > 0 else None
 
 
 def _check_initial_budgets(
@@ -400,11 +397,8 @@ def _check_initial_budgets(
         initializer = getattr(part.tree[root_position], "initializer", None)
         if initializer is None:
             continue
-        required = getattr(initializer, "n_init_population", None)
-        if isinstance(required, bool) or not isinstance(required, (int, np.integer)):
-            continue
-        required = int(required)
-        if required <= 0:
+        required = _declared_initial_population(initializer)
+        if required is None:
             continue
         budget = _source_chain_budget(problem)
         if budget is not None and 0 < budget < required:
@@ -1609,24 +1603,9 @@ class _Optimization:
                 return True
         return False
 
-    def _has_descendant_optimizations(self) -> bool:
-        """Return whether the tree below this optimization has another one."""
-        prefix = self.position.parts
-        return any(
-            root != self.position
-            and len(root.parts) > len(prefix)
-            and root.parts[: len(prefix)] == prefix
-            for root in set(self.tables.position_owners.values())
-        )
-
     def _attempt_worked(self, trial: _Trial) -> bool:
         """Return whether this trial advanced in a way other than proposing rows."""
-        return (
-            trial.worked
-            or bool(self._used_keys)
-            or self._pending_descendant_work()
-            or (trial.step == 0 and self._has_descendant_optimizations())
-        )
+        return trial.worked or bool(self._used_keys) or self._pending_descendant_work()
 
     def _require_child_call(self, method: str) -> _Attempt:
         """Return the open attempt when a parent role calls this child."""
@@ -1658,9 +1637,6 @@ class _Optimization:
         old = self._rows
         self._on_failure(lambda old=old: setattr(self, "_rows", old))
         self._rows = [*old, entry]
-        caller = _PARENT_OPTIMIZATIONS.get()
-        if caller is not None:
-            caller._note_work()
 
     def _discard_rows(self) -> None:
         """Drop this optimization's queued rows until the open step fails."""
@@ -1880,9 +1856,16 @@ class _Optimization:
             return
         if isinstance(translated, tuple):
             for item in translated:
-                self._run._dispatch(item)
+                self._show_role_event(item)
         else:
-            self._run._dispatch(translated)
+            self._show_role_event(translated)
+
+    def _show_role_event(self, event: Any) -> None:
+        """Publish one translated role event, holding an initial start for its trial."""
+        if isinstance(event, InitialEvaluationStartEvent) and self._trial is not None:
+            self._trial.deferred_events.append(event)
+            return
+        self._run._dispatch(event)
 
     def _dispatch_run_start(self) -> None:
         """Deliver the start of the run once, after its step-0 initial events."""
@@ -1915,25 +1898,31 @@ class _Optimization:
         if not self._owns_run:
             row_requests = self._evaluate_child_rows()
         limit = self._limit()
-        if limit == 0:
+        declared = (
+            None
+            if step != 0
+            else _declared_initial_population(getattr(self.root, "initializer", None))
+        )
+        if limit == 0 or (
+            declared is not None and limit is not None and limit < declared
+        ):
             self._stop_cause = "hard_max_fe"
             return self._take_rows_and_finish("hard_max_fe", row_requests)
         self._generation_start(step)
         trial = self._begin(step, self._memory.get(step), limit)
         trial.row_requests = row_requests
-        self._propose(trial)
-        self._run._check_close()
+        try:
+            self._propose(trial)
+        except BaseException:
+            self._dispatch_deferred_events(trial)
+            raise
         if trial.shortfall:
-            trial.population = _copy_collection(self._published.population)
-            trial.archive = _copy_collection(self._published.archive)
-            trial.pareto_archive = _copy_collection(self._published.pareto_archive)
-            trial.plan_key = None
-            self._stop_cause = "hard_max_fe"
-            self._publish(trial, finish_reason="hard_max_fe")
-            return self._finish("hard_max_fe")
+            return self._finish_initial_shortfall(trial)
+        self._dispatch_deferred_events(trial)
+        self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
-            if self._attempt_worked(trial):
+            if trial.step == 0 or self._attempt_worked(trial):
                 self._publish(trial)
                 return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
@@ -1943,6 +1932,31 @@ class _Optimization:
             self._issue(trial, entry)
             self._run._check_close()
         return None
+
+    def _dispatch_deferred_events(self, trial: _Trial) -> None:
+        """Publish the initial-evaluation events the trial held for its proposal."""
+        events, trial.deferred_events = trial.deferred_events, []
+        for event in events:
+            self._run._dispatch(event)
+
+    def _finish_initial_shortfall(self, trial: _Trial) -> StepStatus:
+        """Finish on an initial shortfall without publishing a step or its events."""
+        self._stop_cause = "hard_max_fe"
+        if self._owns_run:
+            failure = self._run._undo_attempt()
+            if failure is not None:
+                error = _rollback_failure()
+                self._run._fatal = error
+                raise error from failure
+            self._trial = None
+            self._translator.clear_trial()
+            self._memory.pop(trial.step, None)
+            self._stop_cause = "hard_max_fe"
+            return self._finish("hard_max_fe")
+        self._undo_trial(trial)
+        self._memory.pop(trial.step, None)
+        self._stop_cause = "hard_max_fe"
+        return self._finish("hard_max_fe")
 
     def _stop_holds(self) -> bool:
         """Return whether the run stops on its current observation.
@@ -2209,11 +2223,6 @@ class _Optimization:
             decision_count=decision_count,
             decision_gen=decision_gen,
             decision_fe=decision_fe,
-            limit=(
-                None
-                if trial.limit is _UNDECIDED or trial.limit is None
-                else int(trial.limit)
-            ),
         )
         self._plans[key] = entry
         self._step_plans.setdefault(trial.step, []).append(key)
@@ -2480,8 +2489,6 @@ class _Optimization:
         self._refresh_plan_views()
         if failure is not None:
             raise failure
-        if brought:
-            trial.worked = True
         return brought
 
     def _evaluate_queued_rows(
@@ -2636,12 +2643,10 @@ class _Optimization:
         if trial.step == 0 and final and self._owns_run:
             self._dispatch_initial_requests(trial)
         self._apply(trial, results)
-        if written or new:
-            trial.worked = True
         if not final:
             return None
         trial.finished.add(entry.key)
-        if self._plan_budget_shortfall(entry):
+        if self._plan_budget_refused(entry):
             self._stop_cause = "hard_max_fe"
             self._publish(trial, finish_reason="hard_max_fe")
             return self._finish("hard_max_fe")
@@ -2654,16 +2659,6 @@ class _Optimization:
         return ticket is not None and any(
             record.budget_exhausted for record in ticket.requests
         )
-
-    def _plan_budget_shortfall(self, entry: _Plan) -> bool:
-        """Return whether a plan proposed within the step limit lost rows."""
-        if entry.limit is None or not self._plan_budget_refused(entry):
-            return False
-        rows = sum(
-            len(request.candidate_ids) * request.replicates
-            for request in entry.plan.requests
-        )
-        return rows <= entry.limit
 
     @property
     def _refilling_run(self) -> bool:
@@ -2854,10 +2849,9 @@ class _Optimization:
         results = self._plan_results(trial, entry, written, cursor.rows)
         trial.arrived = set(written)
         self._apply(trial, results)
-        trial.worked = True
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
-        if self._plan_budget_shortfall(entry):
+        if self._plan_budget_refused(entry):
             self._stop_cause = "hard_max_fe"
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
@@ -3441,19 +3435,23 @@ class _Optimization:
             cancel = tuple(self._unadopted_keys(trial))
             release, orphans = (), cancel
         else:
-            orphans = tuple(
-                key
-                for key in self._step_plans.get(trial.step, ())
-                if key in trial.orphans
-            )
-            release = tuple(
-                key
-                for key in orphans
-                if any(
-                    ticket.state is _TicketState.SUSPENDED
-                    for ticket in self._plans[key].tickets
+            if entry is None:
+                orphans = tuple(self._unadopted_keys(trial))
+                release = orphans
+            else:
+                orphans = tuple(
+                    key
+                    for key in self._step_plans.get(trial.step, ())
+                    if key in trial.orphans
                 )
-            )
+                release = tuple(
+                    key
+                    for key in orphans
+                    if any(
+                        ticket.state is _TicketState.SUSPENDED
+                        for ticket in self._plans[key].tickets
+                    )
+                )
             cancel = ()
         if finish_reason is not None:
             cancel += self._drop_keys(cancel)
@@ -4096,7 +4094,6 @@ class _Plan:
     decision_count: int = 0
     decision_gen: int = 0
     decision_fe: int = 0
-    limit: int | None = None
     ticket: _PlanTicket | None = None
     continuation_ticket: _PlanTicket | None = None
     published: bool = False
@@ -4194,6 +4191,7 @@ class _Trial:
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
     orphans: set[int] = field(default_factory=set)
     row_requests: tuple[tuple[Any, ...], ...] = ()
+    deferred_events: list[Any] = field(default_factory=list)
     worked: bool = False
     shortfall: bool = False
 

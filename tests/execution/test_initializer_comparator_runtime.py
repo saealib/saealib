@@ -503,6 +503,7 @@ def test_a_zero_count_initializer_proposes_nothing(
     target = _permutation() if problem == "genome" else _minimize()
     _, runtime = _run(initializer, target, evaluator=evaluator)
     try:
+        assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.FINISHED
         assert runtime.optimization.finish_reason == "empty_proposal"
         assert runtime.ledger.charged == 0

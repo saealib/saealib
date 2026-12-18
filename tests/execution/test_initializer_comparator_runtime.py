@@ -436,25 +436,14 @@ def _refuse_to_sample(*args: Any) -> None:
     raise AssertionError("the sampler was called")
 
 
-def test_a_budget_below_the_initial_population_is_refused_before_drawing(
+def test_a_budget_below_the_initial_population_refuses_the_built_run_before_drawing(
     monkeypatch,
 ) -> None:
     monkeypatch.setattr(initializer_module, "_lhs_samples", _refuse_to_sample)
     evaluator = ScriptedEvaluator()
-    _, runtime = _run(LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=2)
-    try:
-        before = runtime.streams.export_state()
-        with pytest.raises(ValidationError, match="evaluation budget"):
-            runtime.step()
-        assert runtime.optimization.step_index == 0
-        assert runtime.optimization.open_step is None
-        assert runtime.ledger.charged == 0
-        assert runtime.allocator.next_value == 0
-        assert runtime.streams.export_state() == before
-        assert evaluator.submitted == []
-        assert len(runtime.optimization.published.archive) == 0
-    finally:
-        runtime.close()
+    with pytest.raises(ConfigurationError, match="needs 3 initial evaluations"):
+        _run(LHSInitializer(6, 3, seed=5), evaluator=evaluator, hard_max_fe=2)
+    assert evaluator.submitted == []
 
 
 @pytest.mark.parametrize(("budget", "rows"), [(3, 3), (4, 4), (6, 6)])

@@ -247,6 +247,7 @@ def _create_branch(
         without_initializer=rows is not None,
         caller_enclosing=enclosing,
     )
+    _driver._check_initial_budgets(tree, problems, decided_only=False)
     seed = _branch_seed(
         tables.streams.entropy,
         caller_position=owner.position,
@@ -323,6 +324,7 @@ def _create_branch(
     run.open_attempt.journal.record_restore(created.restore)
     owner._branches.append(branch_tables)
     owner._used_keys.add((template_position, key))
+    owner._note_work()
     return copied, branch_tables, owner
 
 

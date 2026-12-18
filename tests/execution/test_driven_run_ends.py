@@ -1,0 +1,315 @@
+"""A driven run ends when its proposal is empty or its initial rows do not fit."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from _evaluator_limits import _runtime_configured
+from test_branch_solve import Caller, _template
+from test_driver import ScriptedEvaluator, ScriptedOptimizer, Strategy, _problem
+from test_driver_refill import Node, PollEvaluator
+from test_driver_refill import _make as _make_refill
+
+from saealib import RandomInitializer, SerialEvaluator, max_fe, max_gen
+from saealib.exceptions import ConfigurationError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
+from saealib.execution.islands import Islands
+from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
+from saealib.problem import Problem
+
+
+def _counted_problem(
+    func: Any, *, hard_max_fe: int | None = None
+) -> tuple[Problem, dict[str, int]]:
+    calls = {"n": 0}
+
+    def counted(x: Any) -> np.ndarray:
+        calls["n"] += 1
+        return func(x)
+
+    return (
+        Problem(
+            func=counted,
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+            hard_max_fe=hard_max_fe,
+        ),
+        calls,
+    )
+
+
+def _drive(runtime: _Runtime, cap: int = 100) -> list[StepStatus]:
+    statuses = []
+    for _ in range(cap):
+        status = runtime.step()
+        statuses.append(status)
+        if status is StepStatus.FINISHED:
+            return statuses
+    raise AssertionError("the run did not finish")
+
+
+def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
+    def run(with_template: bool) -> tuple[str | None, int, int]:
+        problem, calls = _counted_problem(
+            lambda x: np.array([float(np.sum(np.asarray(x) ** 2))])
+        )
+        caller = Caller(lambda strategy, progress: None)
+        if with_template:
+            caller.inner = _template(1, 2)
+        root = Optimizer(caller, RandomInitializer(2, 2), max_fe(50))
+        runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=1)
+        try:
+            _drive(runtime, cap=20)
+            return (
+                runtime.optimization.finish_reason,
+                runtime.optimization.step_index,
+                calls["n"],
+            )
+        finally:
+            runtime.close()
+
+    without = run(False)
+    with_template = run(True)
+    assert without == with_template
+    assert without == ("empty_proposal", 2, 2)
+
+
+def test_an_empty_refill_proposal_ignores_an_unused_template() -> None:
+    class EmptyAfterStart(Node):
+        def propose(
+            self, population, archive, *, progress, limit, comparator=None
+        ) -> Proposal:
+            if progress.step == 0:
+                return super().propose(
+                    population,
+                    archive,
+                    progress=progress,
+                    limit=limit,
+                    comparator=comparator,
+                )
+            return Proposal(candidates=population.empty_like())
+
+    outcomes: list[tuple[str | None, int]] = []
+    for with_template in (False, True):
+        node = EmptyAfterStart(n=1)
+        if with_template:
+            node.inner = _template(1, 2)
+        runtime = _make_refill(node, PollEvaluator(delay=0), max_pending=2, seed=3)
+        try:
+            assert runtime.step() is StepStatus.ADVANCED
+            assert runtime.step() is StepStatus.FINISHED
+            outcomes.append(
+                (runtime.optimization.finish_reason, runtime.optimization.step_index)
+            )
+        finally:
+            runtime.close()
+    assert outcomes == [("empty_proposal", 1), ("empty_proposal", 1)]
+
+
+def test_an_empty_proposal_after_a_branch_call_advances() -> None:
+    template = _template(1, 2)
+    problem = _problem()
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.branch(strategy.inner, key="held")
+
+    caller = Caller(action)
+    caller.inner = template
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=2)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimization.finish_reason is None
+    finally:
+        runtime.close()
+
+
+def test_a_retry_that_proposes_other_rows_ends_at_the_shortfall() -> None:
+    plans = {"n": 0}
+
+    def plan_factory(strategy: Strategy, offspring: Any) -> EvaluationPlan:
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        plans["n"] += 1
+        if plans["n"] == 1:
+            return EvaluationPlan.of(ids)
+        if plans["n"] == 2:
+            return EvaluationPlan(
+                requests=(
+                    PlannedEvaluation(candidate_ids=ids[:2]),
+                    PlannedEvaluation(candidate_ids=ids[2:]),
+                )
+            )
+        return EvaluationPlan.of(ids)
+
+    node = Strategy(n=4, plan_factory=plan_factory)
+    node.fail_apply_on[2] = RuntimeError("the delivery refused")
+    problem, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        hard_max_fe=8,
+    )
+    evaluator = ScriptedEvaluator()
+    runtime = _runtime_configured(ScriptedOptimizer(node), problem, evaluator, seed=7)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        with pytest.raises(RuntimeError, match="the delivery refused"):
+            runtime.step()
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert runtime.ledger.charged == calls["n"] == 8
+        assert node.applied[-1]["evaluated"] == [False, False, False, False]
+        limits = [limit for _, progress, limit in node.calls if progress.step == 1]
+        assert limits == [4, 4]
+    finally:
+        runtime.close()
+
+
+def test_a_child_initialization_shortfall_finishes_without_evaluating() -> None:
+    problem, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        hard_max_fe=10,
+    )
+    inner = _template(4, 4, vary=False)
+    outcomes: list[Any] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step in (1, 2):
+            result = strategy.solve(strategy.inner, key=f"s{progress.step}")
+            outcomes.append(
+                (result.finish_reason, len(result.population), len(result.archive))
+            )
+
+    caller = Caller(action)
+    caller.inner = inner
+    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4)
+    try:
+        statuses = _drive(runtime, cap=20)
+        assert statuses[-1] is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason is not None
+        assert len(outcomes) == 2
+        assert outcomes[-1] == ("hard_max_fe", 0, 0)
+        assert calls["n"] == runtime.ledger.charged <= 10
+    finally:
+        runtime.close()
+
+
+def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
+    class ThreeRows(Initializer):
+        def initial_candidates(self, population, archive, *, progress, limit):
+            candidates = population.empty_like(capacity=3)
+            candidates.extend({"x": np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])})
+            return candidates
+
+    problem, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
+        hard_max_fe=2,
+    )
+    root = Optimizer(Strategy(n=1), ThreeRows(), max_gen(2))
+    runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
+    try:
+        assert runtime.step() is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "hard_max_fe"
+        assert len(runtime.optimization.observation.population) == 0
+        assert len(runtime.optimization.observation.archive) == 0
+        assert runtime.ledger.charged == calls["n"] == 0
+    finally:
+        runtime.close()
+
+
+def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None:
+    def plain() -> Any:
+        return Optimizer(Strategy(n=2), RandomInitializer(4, 4), max_gen(2))
+
+    def held_template() -> Any:
+        class Holder(Optimizer):
+            _required_children = ()
+
+            def __init__(self, inner: Optimizer) -> None:
+                super().__init__(None, None, None)
+                self.inner = inner
+
+            def initialize(
+                self, population, archive, pareto_archive, *, progress, limit
+            ):
+                return Proposal(candidates=population.empty_like())
+
+            def propose(self, population, archive, pareto_archive, *, progress, limit):
+                return Proposal(candidates=population.empty_like())
+
+            def apply_results(
+                self, results, population, archive, pareto_archive, *, progress
+            ):
+                pass
+
+        inner = Optimizer(
+            Strategy(n=2),
+            RandomInitializer(4, 4),
+            max_gen(2),
+            problem=_problem().derive(hard_max_fe=3),
+        )
+        return Holder(inner)
+
+    def island() -> Any:
+        inner = Optimizer(
+            Strategy(n=2),
+            RandomInitializer(4, 4),
+            max_gen(2),
+            problem=_problem().derive(hard_max_fe=3),
+        )
+        return Islands([inner], migration_interval=0)
+
+    cases = [
+        (plain, "root", None),
+        (held_template, "inner", None),
+        (island, "islands[0]", None),
+    ]
+    for build, position, budget in cases:
+        problem = _problem()
+        if budget is not None:
+            problem = problem.derive(hard_max_fe=budget)
+        if position == "root":
+            problem = problem.derive(hard_max_fe=3)
+        evaluator = ScriptedEvaluator()
+        with pytest.raises(ConfigurationError) as raised:
+            _runtime_configured(build(), problem, evaluator, seed=6)
+        message = str(raised.value)
+        assert position in message
+        assert "needs 4 initial evaluations" in message
+        assert evaluator.submitted == []
+
+
+def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
+    base, calls = _counted_problem(
+        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))])
+    )
+    shared = base.derive(hard_max_fe=3)
+    islands = [
+        Optimizer(
+            Strategy(n=1),
+            RandomInitializer(2, 2),
+            max_gen(1),
+            problem=shared.derive(),
+        )
+        for _ in range(2)
+    ]
+    root = Islands(islands, migration_interval=0)
+    runtime = _runtime_configured(root, base, SerialEvaluator(), seed=7)
+    try:
+        statuses = _drive(runtime, cap=20)
+        assert statuses[-1] is StepStatus.FINISHED
+        assert runtime.optimization.finish_reason == "termination"
+        assert islands[1].observation.finish_reason == "hard_max_fe"
+        assert len(islands[1].observation.population) == 0
+        assert len(islands[1].observation.archive) == 0
+        assert islands[0].observation.finish_reason is not None
+        assert calls["n"] == runtime.ledger.charged_for(shared) <= 3
+    finally:
+        runtime.close()

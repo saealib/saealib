@@ -341,6 +341,7 @@ def _take_from_component(component: Any, result: Any) -> None:
     if selected:
         rows = archive.extract(np.asarray(selected, dtype=np.intp))
         _intake(rows, range(len(rows)), trial.archive, trial.pareto_archive)
+        owner._note_work()
 
 
 def _require_parent_optimization(position: Position, method: str) -> _Optimization:
@@ -370,6 +371,48 @@ def _require_below(position: Position, caller: _Optimization, action: str) -> No
             f"{caller.position}",
             code="runtime_reentered",
         )
+
+
+def _source_chain_budget(problem: Any) -> int | None:
+    """Return the smallest hard evaluation budget along *problem*'s source chain."""
+    limits: list[int] = []
+    seen: set[int] = set()
+    node = problem
+    while node is not None and id(node) not in seen:
+        seen.add(id(node))
+        limit = getattr(node, "hard_max_fe", None)
+        if limit is not None:
+            limits.append(int(limit))
+        node = getattr(node, "source", None)
+    return min(limits) if limits else None
+
+
+def _check_initial_budgets(
+    tree: Any, problems: dict[Position, Any], *, decided_only: bool
+) -> None:
+    """Refuse an optimization whose own budget cannot cover its initial rows."""
+    for root_position, part in _optimization_parts(tree).items():
+        if decided_only and not _problem_decided(part):
+            continue
+        problem = problems.get(root_position)
+        if problem is None:
+            continue
+        initializer = getattr(part.tree[root_position], "initializer", None)
+        if initializer is None:
+            continue
+        required = getattr(initializer, "n_init_population", None)
+        if isinstance(required, bool) or not isinstance(required, (int, np.integer)):
+            continue
+        required = int(required)
+        if required <= 0:
+            continue
+        budget = _source_chain_budget(problem)
+        if budget is not None and 0 < budget < required:
+            label = str(root_position) or "root"
+            raise ConfigurationError(
+                f"{label}: {type(initializer).__name__} needs {required} "
+                f"initial evaluations and the hard evaluation budget is {budget}"
+            )
 
 
 class _OptimizationTables:
@@ -762,6 +805,7 @@ class _Runtime:
                 else _enclosing_problems(tree, root_position, position_problems)
             )
             _check_optimization(part, position_problems[root_position], enclosing)
+        _check_initial_budgets(tree, position_problems, decided_only=True)
         self.on_rejection = on_rejection
         self.seed = immutable_seed(seed)
         self.allocator = IDAllocator()
@@ -1546,14 +1590,42 @@ class _Optimization:
             and self.tables.ledger is not self._run.ledger
         )
 
-    def _has_child_optimizations(self) -> bool:
-        """Return whether this optimization holds another optimization below it."""
+    def _note_work(self) -> None:
+        """Record that the open trial of this optimization did work."""
+        if self._trial is not None:
+            self._trial.worked = True
+
+    def _pending_descendant_work(self) -> bool:
+        """Return whether an optimization below this one has pending work."""
+        prefix = self.position.parts
+        for position, optimization in self.tables.optimizations.items():
+            if optimization is self:
+                continue
+            if len(position.parts) <= len(prefix) or (
+                position.parts[: len(prefix)] != prefix
+            ):
+                continue
+            if optimization._rows or optimization._trial is not None:
+                return True
+        return False
+
+    def _has_descendant_optimizations(self) -> bool:
+        """Return whether the tree below this optimization has another one."""
         prefix = self.position.parts
         return any(
             root != self.position
             and len(root.parts) > len(prefix)
             and root.parts[: len(prefix)] == prefix
             for root in set(self.tables.position_owners.values())
+        )
+
+    def _attempt_worked(self, trial: _Trial) -> bool:
+        """Return whether this trial advanced in a way other than proposing rows."""
+        return (
+            trial.worked
+            or bool(self._used_keys)
+            or self._pending_descendant_work()
+            or (trial.step == 0 and self._has_descendant_optimizations())
         )
 
     def _require_child_call(self, method: str) -> _Attempt:
@@ -1586,6 +1658,9 @@ class _Optimization:
         old = self._rows
         self._on_failure(lambda old=old: setattr(self, "_rows", old))
         self._rows = [*old, entry]
+        caller = _PARENT_OPTIMIZATIONS.get()
+        if caller is not None:
+            caller._note_work()
 
     def _discard_rows(self) -> None:
         """Drop this optimization's queued rows until the open step fails."""
@@ -1848,9 +1923,17 @@ class _Optimization:
         trial.row_requests = row_requests
         self._propose(trial)
         self._run._check_close()
+        if trial.shortfall:
+            trial.population = _copy_collection(self._published.population)
+            trial.archive = _copy_collection(self._published.archive)
+            trial.pareto_archive = _copy_collection(self._published.pareto_archive)
+            trial.plan_key = None
+            self._stop_cause = "hard_max_fe"
+            self._publish(trial, finish_reason="hard_max_fe")
+            return self._finish("hard_max_fe")
         entry = self._plan_of(trial)
         if entry is None:
-            if self._has_child_optimizations():
+            if self._attempt_worked(trial):
                 self._publish(trial)
                 return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
@@ -2028,6 +2111,20 @@ class _Optimization:
                 "a plan with several requests cannot carry replicated requests"
             )
         _require_plan_rows(plan, candidates, role)
+        if (
+            trial.step == 0
+            and getattr(self.root, "initializer", None) is not None
+            and trial.limit is not None
+            and plan.requests
+        ):
+            required = sum(
+                len(request.candidate_ids) * request.replicates
+                for request in plan.requests
+            )
+            if required > int(trial.limit):
+                trial.generations = proposal.generations
+                trial.shortfall = True
+                return
         if not plan.requests and not len(candidates):
             trial.generations = proposal.generations
             return
@@ -2112,6 +2209,11 @@ class _Optimization:
             decision_count=decision_count,
             decision_gen=decision_gen,
             decision_fe=decision_fe,
+            limit=(
+                None
+                if trial.limit is _UNDECIDED or trial.limit is None
+                else int(trial.limit)
+            ),
         )
         self._plans[key] = entry
         self._step_plans.setdefault(trial.step, []).append(key)
@@ -2378,6 +2480,8 @@ class _Optimization:
         self._refresh_plan_views()
         if failure is not None:
             raise failure
+        if brought:
+            trial.worked = True
         return brought
 
     def _evaluate_queued_rows(
@@ -2532,11 +2636,34 @@ class _Optimization:
         if trial.step == 0 and final and self._owns_run:
             self._dispatch_initial_requests(trial)
         self._apply(trial, results)
+        if written or new:
+            trial.worked = True
         if not final:
             return None
         trial.finished.add(entry.key)
+        if self._plan_budget_shortfall(entry):
+            self._stop_cause = "hard_max_fe"
+            self._publish(trial, finish_reason="hard_max_fe")
+            return self._finish("hard_max_fe")
         self._publish(trial)
         return StepStatus.ADVANCED
+
+    def _plan_budget_refused(self, entry: _Plan) -> bool:
+        """Return whether the hard budget refused any row of one plan's request."""
+        ticket = entry.ticket
+        return ticket is not None and any(
+            record.budget_exhausted for record in ticket.requests
+        )
+
+    def _plan_budget_shortfall(self, entry: _Plan) -> bool:
+        """Return whether a plan proposed within the step limit lost rows."""
+        if entry.limit is None or not self._plan_budget_refused(entry):
+            return False
+        rows = sum(
+            len(request.candidate_ids) * request.replicates
+            for request in entry.plan.requests
+        )
+        return rows <= entry.limit
 
     @property
     def _refilling_run(self) -> bool:
@@ -2619,7 +2746,7 @@ class _Optimization:
         self._run._check_close()
         entry = self._plan_of(trial)
         if entry is None:
-            if self._has_child_optimizations():
+            if self._attempt_worked(trial):
                 self._publish_refill(trial, advance=True)
                 return StepStatus.ADVANCED
             self._stop_cause = "empty_proposal"
@@ -2727,8 +2854,11 @@ class _Optimization:
         results = self._plan_results(trial, entry, written, cursor.rows)
         trial.arrived = set(written)
         self._apply(trial, results)
+        trial.worked = True
         trial.finished.add(entry.key)
         trial.delivered_plans.append(entry.key)
+        if self._plan_budget_shortfall(entry):
+            self._stop_cause = "hard_max_fe"
 
     def _deliver_proposal(self, trial: _Trial, entry: _Plan) -> None:
         """Deliver a proposal that has candidates but nothing to evaluate."""
@@ -3567,6 +3697,16 @@ class _Optimization:
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
+        parent_position = self.tables.tree.parent_of(self.position)
+        if parent_position is not None:
+            owner_position = self.tables.position_owners.get(parent_position)
+            parent = (
+                None
+                if owner_position is None
+                else self.tables.optimizations.get(owner_position)
+            )
+            if parent is not None and parent is not self:
+                parent._note_work()
         for name in (
             "_published",
             "_orphan_ids",
@@ -3956,6 +4096,7 @@ class _Plan:
     decision_count: int = 0
     decision_gen: int = 0
     decision_fe: int = 0
+    limit: int | None = None
     ticket: _PlanTicket | None = None
     continuation_ticket: _PlanTicket | None = None
     published: bool = False
@@ -4053,6 +4194,8 @@ class _Trial:
     orphan_mapping: dict[tuple[int, int], int] = field(default_factory=dict)
     orphans: set[int] = field(default_factory=set)
     row_requests: tuple[tuple[Any, ...], ...] = ()
+    worked: bool = False
+    shortfall: bool = False
 
 
 class _PublicationKind(enum.Enum):

@@ -43,6 +43,7 @@ from saealib.execution.evaluator import (
     PendingEvaluation,
 )
 from saealib.population.genome import GenomeBatch
+from saealib.problem.problem import _problem_identity, _ProblemIdentity
 
 _EXTERNAL_ID_METADATA = "external_id"
 _ATTEMPT_METADATA = "attempt"
@@ -588,10 +589,13 @@ class _ProblemRecord:
 def _source_chain_budget(problem: Any) -> int | None:
     """Return the smallest hard evaluation budget along *problem*'s source chain."""
     limits: list[int] = []
-    seen: set[int] = set()
+    seen: set[_ProblemIdentity] = set()
     node = problem
-    while node is not None and id(node) not in seen:
-        seen.add(id(node))
+    while node is not None:
+        identity = _problem_identity(node)
+        if identity in seen:
+            break
+        seen.add(identity)
         limit = getattr(node, "hard_max_fe", None)
         if limit is not None:
             limits.append(int(limit))
@@ -962,7 +966,7 @@ class _EvaluationLedger:
         self.retry_limit = int(retry_limit)
         self.on_failure = on_failure
         self._counts: Any = {} if counts is None else counts
-        self._problem_records: dict[int, _ProblemRecord] = {}
+        self._problem_records: dict[_ProblemIdentity, _ProblemRecord] = {}
         self._key_records: dict[tuple[str, int], _ProblemRecord] = {}
         self._next_request_id = 1
         self._next_ticket_id = 0
@@ -1030,7 +1034,8 @@ class _EvaluationLedger:
         undo: list[Any],
     ) -> _ProblemRecord:
         """Return the record of *problem*, claiming its sources first."""
-        record = self._problem_records.get(id(problem))
+        identity = _problem_identity(problem)
+        record = self._problem_records.get(identity)
         if record is not None:
             if not branch and record.branch:
                 record.branch = False
@@ -1057,8 +1062,8 @@ class _EvaluationLedger:
             if branch and self._can_take_over(record, problem, source_record):
                 record.problem = problem
                 record.codec = _genome_codec(problem)
-                self._problem_records[id(problem)] = record
-                self._counts.setdefault(problem, record.count)
+                self._problem_records[identity] = record
+                self._counts.setdefault(identity, record.count)
                 break
             number += 1
         if branch:
@@ -1066,8 +1071,9 @@ class _EvaluationLedger:
             def vacate(record: _ProblemRecord = record, problem: Any = problem) -> None:
                 if not record.branch:
                     return
-                if self._problem_records.get(id(problem)) is record:
-                    del self._problem_records[id(problem)]
+                identity = _problem_identity(problem)
+                if self._problem_records.get(identity) is record:
+                    del self._problem_records[identity]
 
             undo.append(vacate)
         return record
@@ -1081,14 +1087,16 @@ class _EvaluationLedger:
         """Return whether a vacated branch record can take *problem* over."""
         from saealib.execution.commit import _same_evaluation_problem
 
+        identity = _problem_identity(problem)
         return (
             record.branch
-            and self._problem_records.get(id(record.problem)) is not record
+            and self._problem_records.get(_problem_identity(record.problem))
+            is not record
             and record.source_record is source_record
             and getattr(record.problem, "hard_max_fe", None)
             == getattr(problem, "hard_max_fe", None)
             and _same_evaluation_problem(record.problem, problem)
-            and self._counts.get(problem) in (None, record.count)
+            and self._counts.get(identity) in (None, record.count)
         )
 
     def _add_problem_record(
@@ -1101,7 +1109,8 @@ class _EvaluationLedger:
         source_record: _ProblemRecord | None = None,
     ) -> _ProblemRecord:
         """Create and index one problem record."""
-        count = self._counts.setdefault(problem, _ProblemCount(charged))
+        identity = _problem_identity(problem)
+        count = self._counts.setdefault(identity, _ProblemCount(charged))
         record = _ProblemRecord(
             problem=problem,
             key=key,
@@ -1110,22 +1119,20 @@ class _EvaluationLedger:
             branch=branch,
             source_record=source_record,
         )
-        self._problem_records[id(problem)] = record
+        self._problem_records[identity] = record
         self._key_records[key] = record
         return record
 
     def _record_for(self, problem: Any) -> _ProblemRecord:
         """Return the record of *problem*, refusing an unregistered problem."""
-        record = self._problem_records.get(id(problem))
+        record = self._problem_records.get(_problem_identity(problem))
         if record is None:
             raise ValidationError("the problem is not registered in this ledger")
         return record
 
     def _knows_problem(self, problem: Any) -> bool:
         """Return whether the ledger holds *problem*."""
-        return any(
-            record.problem is problem for record in self._problem_records.values()
-        )
+        return _problem_identity(problem) in self._problem_records
 
     def _record_for_exported_key(self, raw_key: Any) -> _ProblemRecord:
         """Return the record named by an exported problem key."""
@@ -1779,8 +1786,9 @@ class _EvaluationLedger:
         for record in list(self._key_records.values()):
             if not record.branch or record in retained:
                 continue
-            if self._problem_records.get(id(record.problem)) is record:
-                del self._problem_records[id(record.problem)]
+            identity = _problem_identity(record.problem)
+            if self._problem_records.get(identity) is record:
+                del self._problem_records[identity]
             if self._key_records.get(record.key) is record:
                 del self._key_records[record.key]
 
@@ -2064,7 +2072,7 @@ class _EvaluationLedger:
             for item in state.get("plan_serials", [])
         }
         for key, problem, charged in entries:
-            if id(problem) in ledger._problem_records:
+            if _problem_identity(problem) in ledger._problem_records:
                 _checkpoint_error(
                     f"the same problem object is named by more than one key near "
                     f"{key!r}"
@@ -2072,13 +2080,18 @@ class _EvaluationLedger:
             ledger._add_problem_record(problem, key, charged=charged)
         for record in ledger._key_records.values():
             source = record.problem.source
-            if source is not None and id(source) not in ledger._problem_records:
+            if (
+                source is not None
+                and _problem_identity(source) not in ledger._problem_records
+            ):
                 _checkpoint_error(
                     f"the source problem of key {record.key!r} is missing "
                     "from the state"
                 )
             record.source_record = (
-                None if source is None else ledger._problem_records[id(source)]
+                None
+                if source is None
+                else ledger._problem_records[_problem_identity(source)]
             )
         for item in state.get("holds", []):
             _require_fields(

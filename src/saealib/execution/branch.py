@@ -123,14 +123,27 @@ def _check_start_rows(rows: Population, schema: Any, position: Position) -> None
 
 def _copy_template(
     template: Any,
+    outer_problems: dict[Position, Any],
     problem: Any,
     template_position: Position,
     *,
     without_initializer: bool = False,
     caller_enclosing: tuple[Any, ...] = (),
 ) -> tuple[Any, Any, dict[Position, Any]]:
+    memo: dict[int, Any] = {}
+
+    def pin(value: Any) -> None:
+        node = value
+        seen: set[int] = set()
+        while node is not None and id(node) not in seen:
+            seen.add(id(node))
+            memo[id(node)] = node
+            node = getattr(node, "source", None)
+
+    for value in outer_problems.values():
+        pin(value)
     try:
-        copied = copy.deepcopy(template)
+        copied = copy.deepcopy(template, memo)
     except Exception as error:
         raise ConfigurationError(
             f"{template_position}: the branch template cannot be copied: {error}",
@@ -226,6 +239,7 @@ def _create_branch(
     )
     copied, tree, problems = _copy_template(
         template,
+        outer_problems,
         resolved,
         template_position,
         without_initializer=rows is not None,

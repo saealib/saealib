@@ -5,8 +5,12 @@ binds the call to the signature of ``__init__``, resolves the defaults, and
 snapshots the arguments *before* ``__init__`` runs, so a value the constructor
 mutates is recorded as the caller passed it.  A placed component is kept by
 identity and every other value is recorded as an independent copy; a value that
-cannot be copied is recorded by reference and marked as not copied.  The record
-is attached only when the construction returns an instance of the called class.
+cannot be copied is recorded by reference and marked as not copied.  A
+``Problem`` is the evaluation target and is kept by reference whether passed
+directly or inside a list, tuple, or dictionary; a problem nested inside another
+custom object (such as a dataclass, a namespace, or a set) is part of that
+object's opaque value and is copied with it.  The record is attached only when
+the construction returns an instance of the called class.
 
 The record lives in the instance dictionary under the reserved name
 ``__saealib_construction__`` as a `_ConstructionRecord`: ``copy.copy``,
@@ -245,12 +249,19 @@ def _recordable_parameters(
     return ()
 
 
+def _is_problem(value: Any) -> bool:
+    """Return whether *value* is a Problem kept by reference in a record."""
+    from saealib.problem.problem import Problem
+
+    return isinstance(value, Problem)
+
+
 class _Recorder:
     """One snapshot of one construction argument.
 
-    The recorder copies a value and keeps a component by identity.  A built-in
-    list, tuple, or dictionary is rebuilt item by item, so the copying applies at
-    any depth and a cycle is rebuilt as a cycle.
+    The recorder copies a value and keeps a component by identity and a problem
+    by reference.  A built-in list, tuple, or dictionary is rebuilt item by item,
+    so the copying applies at any depth and a cycle is rebuilt as a cycle.
 
     Attributes
     ----------
@@ -268,6 +279,8 @@ class _Recorder:
     def value(self, value: Any) -> Any:
         """Return the value to record in place of ``value``."""
         if _mro_has(type(value), self._component_type):
+            return value
+        if _is_problem(value):
             return value
         value_type = type(value)
         if value_type is list or value_type is tuple or value_type is dict:
@@ -1184,8 +1197,9 @@ def _is_dotted_identity(identity: str) -> bool:
 def _plain_value(value: _Value, *, detached: bool = True) -> Any:
     """Return one canonical value as an independent plain value.
 
-    A value is copied so a caller cannot reach the capture through it.  A
-    dictionary whose copied keys cannot be inserted falls back to the keys the
+    A value is copied so a caller cannot reach the capture through it, except a
+    Problem, which is the evaluation target and is returned as the same object.
+    A dictionary whose copied keys cannot be inserted falls back to the keys the
     record kept, so reading ``parameters`` never fails on such a dictionary.
     """
     tag = value.tag
@@ -1232,7 +1246,7 @@ def _plain_value(value: _Value, *, detached: bool = True) -> Any:
         type_name, original = payload
         if original is _MISSING:
             return UnrecordedValue(type_name=type_name)
-        if not detached:
+        if _is_problem(original) or not detached:
             return original
         try:
             return copy.deepcopy(original)

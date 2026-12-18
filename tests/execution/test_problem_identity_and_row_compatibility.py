@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import pickle
+import threading
 from contextlib import closing
 from typing import Any
 
@@ -57,6 +58,16 @@ class _Counter:
         return _sphere(x)
 
 
+class _LockedFunc:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.calls = 0
+
+    def __call__(self, x: Any) -> np.ndarray:
+        self.calls += 1
+        return _sphere(x)
+
+
 class _EqualProblem(Problem):
     def __eq__(self, other: object) -> bool:
         return isinstance(other, _EqualProblem)
@@ -71,7 +82,9 @@ class _UnhashableProblem(Problem):
 
 
 class _SlottedProblem(Problem):
-    __slots__ = ("tag",)
+    __slots__ = ("count", "tag")
+    count: int
+    tag: str
 
 
 class _LambdaHandler(ConstraintHandler):
@@ -158,18 +171,31 @@ def test_a_problem_with_only_equality_runs_through_the_runtime() -> None:
         assert runtime.optimization.observation.fe == 1
 
 
-def test_copying_a_problem_returns_the_same_problem() -> None:
+def test_a_shallow_copy_shares_identity_and_a_deep_copy_has_its_own() -> None:
     problem = Problem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
     view = ProblemView(problem)
 
-    assert copy.copy(problem) is problem
-    assert copy.deepcopy(problem) is problem
+    shallow = copy.copy(problem)
+    deep = copy.deepcopy(problem)
+    assert shallow is not problem
+    assert shallow._identity is problem._identity
+    assert shallow.func is problem.func
+    assert shallow.constraints is problem.constraints
+    assert shallow.space is problem.space
+    assert deep is not problem
+    assert deep._identity is not problem._identity
+    assert deep.func is problem.func
+    assert np.array_equal(deep.lb, problem.lb)
+    assert np.array_equal(deep.ub, problem.ub)
+    assert deep.space is not problem.space
     assert copy.copy(view) is view
     assert copy.deepcopy(view) is view
     assert view._identity is problem._identity
     restored = pickle.loads(pickle.dumps(problem))
     assert restored._identity is not problem._identity
-    assert copy.deepcopy(restored) is restored
+    restored_copy = copy.deepcopy(restored)
+    assert restored_copy is not restored
+    assert restored_copy._identity is not restored._identity
 
 
 def test_derive_creates_a_new_problem_with_the_original_as_source() -> None:
@@ -179,16 +205,43 @@ def test_derive_creates_a_new_problem_with_the_original_as_source() -> None:
     assert derived is not problem
     assert derived.source is problem
     assert derived._identity is not problem._identity
-    assert copy.deepcopy(derived) is derived
+    copied = copy.deepcopy(derived)
+    assert copied is not derived
+    assert copied._identity is not derived._identity
+    assert np.array_equal(copied.lb, derived.lb)
+    assert copied.hard_max_fe == derived.hard_max_fe == 3
+    copied_source = copied.source
+    assert copied_source is not None
+    assert copied_source is not problem
+    assert copied_source._identity is not problem._identity
 
 
 def test_derive_copies_slots_of_a_problem_subclass() -> None:
     problem = _SlottedProblem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
     problem.tag = "keep"
+    problem.count = 2
     derived = problem.derive(hard_max_fe=3)
 
     assert derived is not problem
     assert derived.tag == "keep"
+    assert getattr(derived, "count") == 2
+
+
+def test_copying_a_slotted_problem_subclass_copies_every_slot() -> None:
+    problem = _SlottedProblem(_sphere, 2, 1, np.array([-1.0]), [-5.0, -5.0], [5.0, 5.0])
+    problem.tag = "keep"
+    problem.count = 2
+    shallow = copy.copy(problem)
+    deep = copy.deepcopy(problem)
+
+    assert shallow is not problem
+    assert deep is not problem
+    assert shallow.tag == "keep"
+    assert shallow.count == 2
+    assert deep.tag == "keep"
+    assert deep.count == 2
+    assert shallow._identity is problem._identity
+    assert deep._identity is not problem._identity
 
 
 class _Log:
@@ -236,8 +289,8 @@ class _RegionStrategy(OptimizationStrategy):
         del results, population, archive, progress, comparator
 
 
-def test_a_template_attribute_problem_is_shared_and_its_budget_holds() -> None:
-    base, calls = _counting_problem()
+def test_a_template_attribute_problem_is_copied_and_its_source_budget_holds() -> None:
+    base, calls = _counting_problem(hard_max_fe=3)
     region = base.derive(hard_max_fe=2)
     log = _Log()
     template = Optimizer(
@@ -261,12 +314,75 @@ def test_a_template_attribute_problem_is_shared_and_its_budget_holds() -> None:
     try:
         _drive(runtime)
         assert len(log.items) == 2
-        assert all(seen[0] is region for seen in log.items)
+        first_region, second_region = log.items[0][0], log.items[1][0]
+        assert first_region is not region
+        assert second_region is not region
+        assert first_region is not second_region
+        assert first_region._identity is not region._identity
+        assert second_region._identity is not region._identity
+        assert first_region._identity is not second_region._identity
+        assert first_region.source is base
+        assert second_region.source is base
+        assert first_region.hard_max_fe == region.hard_max_fe == 2
+        assert second_region.hard_max_fe == region.hard_max_fe == 2
         assert log.items[0][1] == 2
-        assert log.items[1][1] == 2
+        assert log.items[1][1] == 0
         assert log.items[1][3] == 0
         assert log.items[1][2] == "hard_max_fe"
-        assert calls["n"] == 3
+        assert calls["n"] == base.hard_max_fe == 3
+    finally:
+        runtime.close()
+
+
+def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> None:
+    func = _LockedFunc()
+    problem = _problem(2, func=func, hard_max_fe=2)
+    template = Optimizer(
+        _template(1, 1).strategy,
+        RandomInitializer(1, 1),
+        max_gen(1),
+        problem=problem,
+    )
+    seen: list[Any] = []
+
+    def action(strategy: Any, progress: Any) -> None:
+        if progress.step == 1:
+            for key in range(2):
+                result = strategy.solve(strategy.inner, key=key)
+                seen.append((result.fe, result.finish_reason, len(result.archive)))
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"inner": template}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert seen == [(2, "termination", 2), (2, "hard_max_fe", 0)]
+        assert func.calls == 2
+    finally:
+        runtime.close()
+
+
+def test_a_template_attribute_problem_with_an_uncopyable_function_is_refused() -> None:
+    template = Optimizer(
+        _RegionStrategy(_template(1, 1), _problem(2, func=_LockedFunc()), _Log()),
+        RandomInitializer(1, 1),
+        max_gen(1),
+    )
+    errors: list[ConfigurationError] = []
+
+    def action(strategy: Any, progress: Any) -> None:
+        if progress.step == 1:
+            with pytest.raises(ConfigurationError) as info:
+                strategy.solve(strategy.inner, key="locked", problem=_problem(2))
+            errors.append(info.value)
+
+    runtime, _, _, _ = _run(
+        action, _problem(2), attrs={"inner": template}, generations=1, seed=1
+    )
+    try:
+        _drive(runtime)
+        assert len(errors) == 1
+        assert errors[0].code == "branch_template_copy_failed"
     finally:
         runtime.close()
 

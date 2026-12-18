@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
@@ -336,15 +337,6 @@ class Problem:
         self._hard_max_fe: int | None = _hard_max_fe_value(hard_max_fe)
         self._identity = _ProblemIdentity()
 
-    def __copy__(self) -> Problem:
-        """Return this problem; a copy does not create another problem."""
-        return self
-
-    def __deepcopy__(self, memo: dict[int, Any]) -> Problem:
-        """Return this problem; a copy does not create another problem."""
-        del memo
-        return self
-
     @property
     def space(self) -> SearchSpace:
         """Return the SearchSpace owned by this problem."""
@@ -386,17 +378,7 @@ class Problem:
             this problem.
         """
         budget = _hard_max_fe_value(hard_max_fe)
-        cloned = object.__new__(type(self))
-        cloned.__dict__.update(self.__dict__)
-        for base in type(self).__mro__:
-            slots = base.__dict__.get("__slots__", ())
-            if isinstance(slots, str):
-                slots = (slots,)
-            for name in slots:
-                if name in ("__dict__", "__weakref__"):
-                    continue
-                if hasattr(self, name):
-                    setattr(cloned, name, getattr(self, name))
+        cloned = copy.copy(self)
         cloned._identity = _ProblemIdentity()
         if lb is not None or ub is not None:
             method = getattr(self._space, "_with_bounds", None)

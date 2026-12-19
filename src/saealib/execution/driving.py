@@ -56,6 +56,7 @@ from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.policies.evaluation import FidelityPromotion
 from saealib.population import Population
+from saealib.registry import register
 from saealib.termination import Termination
 
 if TYPE_CHECKING:
@@ -435,6 +436,7 @@ def _set_comparator_default_provenance(
     )
 
 
+@register()
 class Optimizer(Component):
     """One optimization, managed: the root of a driven run.
 
@@ -804,6 +806,24 @@ class Optimizer(Component):
         """
         runtime = _optimizer_runtime(self)
         runtime._optimization_for_component(self).receive(x, target)
+
+    def request(self, command: Any) -> None:
+        """Apply a population edit command to this optimization at once.
+
+        Call this where ``step_once()`` may be called: inside the enclosing
+        optimization's ``initialize``, ``propose``, or ``apply_results``.
+        Unlike :meth:`saealib.execution.runtime_public.Runtime.request`, which
+        queues a change for the next commit point, this method applies
+        :class:`~saealib.execution.commit.ReplaceInPopulation` at once inside
+        the issuing optimization's step and undoes it if that step fails.
+
+        Parameters
+        ----------
+        command : ReplaceInPopulation
+            The population edit command to apply to this optimization.
+        """
+        runtime = _optimizer_runtime(self)
+        runtime._optimization_for_component(self).request(command)
 
     def _prepare_comparator(self, problem: Problem) -> None:
         """Place the comparison component this run ranks its archive with.

@@ -1252,7 +1252,7 @@ def test_injected_population_rows_are_refused_by_deap_component(kind: str) -> No
             if kind == "evaluated"
             else _AppendUnevaluatedRows(batch, target="population")
         )
-        with pytest.raises(ValidationError, match=r"strategy\.algorithm") as raised:
+        with pytest.raises(ConfigurationError, match=r"strategy\.algorithm") as raised:
             run.request(command)
         assert "population.accepts_injected_rows=False" in str(raised.value)
         assert run._rows == []

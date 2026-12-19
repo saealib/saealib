@@ -70,6 +70,7 @@ from saealib.execution.initializer import (
     RandomInitializer,
     SobolInitializer,
 )
+from saealib.execution.islands import Islands
 from saealib.execution.runtime_public import Runtime
 from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.islands import IslandModel
@@ -262,6 +263,7 @@ __all__ = [
     "Initializer",
     "IntegerVariable",
     "IslandModel",
+    "Islands",
     "LHSInitializer",
     "Loop",
     "MixedFeedback",
@@ -365,6 +367,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "ThresholdController": "saealib.controllers",
     # runtime commands
     "ReplaceComponent": "saealib.execution.commit",
+    "ReplaceInPopulation": "saealib.execution.commit",
     "SetParameter": "saealib.execution.commit",
     # comparators (less common)
     "Dominator": "saealib.comparators",

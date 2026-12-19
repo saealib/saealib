@@ -31,7 +31,9 @@ _FLAT_CHILD_KEYS = (
 _FLAT_PRESET_KEYS = frozenset(
     {"schema_version", "strategy", "termination", *_FLAT_CHILD_KEYS}
 )
-_NESTED_PRESET_KEYS = frozenset({"schema_version", *_PRESET_TOP_LEVEL_KEYS})
+_NESTED_PRESET_KEYS = frozenset(
+    {"schema_version", "optimizer", *_PRESET_TOP_LEVEL_KEYS}
+)
 _STRIPPED_PARAMS = ("dim", "direction")
 
 
@@ -131,6 +133,37 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     """
     preset: dict[str, Any] = {"schema_version": 2}
     policy = _PresetWritePolicy()
+    from saealib.execution.driving import Optimizer as _DrivenOptimizer
+
+    if type(opt) is not _DrivenOptimizer:
+        root_spec = _to_spec_with_unknown(
+            opt,
+            position=Position.root(),
+            policy=policy,
+        )
+        root_spec = _serialize_spec_values(root_spec, Position.root(), policy)
+        if (
+            _is_unknown(root_spec)
+            or not _is_component_spec(root_spec)
+            or _contains_unknown(root_spec)
+        ):
+            reason = (
+                policy.events[-1]
+                if policy.events
+                else f"cannot serialize {type(opt).__name__}"
+            )
+            raise ValidationError(
+                f"Cannot save preset for root optimizer {type(opt).__name__}: {reason}"
+            )
+        preset["optimizer"] = _strip_params(root_spec, *_STRIPPED_PARAMS)
+        destination = Path(path)
+        if not destination.suffix:
+            destination = destination.with_suffix(".yaml")
+        destination.write_text(
+            yaml.safe_dump(preset, sort_keys=False, allow_unicode=True),
+            encoding="utf-8",
+        )
+        return destination
     omitted = getattr(opt, "_omitted_components", None)
     omitted_names = omitted if isinstance(omitted, set) else set()
     has_omitted_record = isinstance(omitted, set)
@@ -162,6 +195,79 @@ def save_preset(opt: Any, path: str | Path) -> Path:
         encoding="utf-8",
     )
     return destination
+
+
+def _optimizer_to_spec(
+    opt: Any, position: Position, policy: _PresetWritePolicy
+) -> dict[str, Any]:
+    """Serialize a plain ``Optimizer`` node to its registry spec."""
+    omitted = getattr(opt, "_omitted_components", set())
+    has_omitted = isinstance(omitted, set)
+    omitted_names = omitted if has_omitted else set()
+    params: dict[str, Any] = {}
+    for name in _PRESET_TOP_LEVEL_KEYS:
+        value = getattr(opt, name, None)
+        if name == "comparator" and value is None:
+            value = getattr(opt, "_requested_comparator", None)
+        if value is None:
+            if (
+                name in {"strategy", "initializer", "termination"}
+                and has_omitted
+                and name not in omitted_names
+            ):
+                params[name] = None
+            continue
+        spec = _to_spec_with_unknown(
+            value,
+            position=position.child_attribute(name),
+            policy=policy,
+        )
+        params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
+    return {"type": type(opt).__name__, "params": params}
+
+
+def _serialize_spec_values(
+    node: Any, position: Position, policy: _PresetWritePolicy
+) -> Any:
+    """Recursively serialize any live components nested inside a ``_registry_spec``."""
+    from saealib.execution.driving import Optimizer as _DrivenOptimizer
+
+    if isinstance(node, Mapping):
+        if _is_component_spec(node) and "params" in node:
+            params = node["params"]
+            if isinstance(params, Mapping):
+                return {
+                    **node,
+                    "params": {
+                        key: _serialize_spec_values(
+                            val, _param_position(position, key), policy
+                        )
+                        for key, val in params.items()
+                    },
+                }
+            if isinstance(params, list | tuple):
+                return {
+                    **node,
+                    "params": [
+                        _serialize_spec_values(val, position.child_index(idx), policy)
+                        for idx, val in enumerate(params)
+                    ],
+                }
+        return {
+            key: _serialize_spec_values(val, _dict_position(position, key), policy)
+            for key, val in node.items()
+        }
+    if isinstance(node, list | tuple):
+        return [
+            _serialize_spec_values(val, position.child_index(idx), policy)
+            for idx, val in enumerate(node)
+        ]
+    if type(node) is _DrivenOptimizer:
+        return _optimizer_to_spec(node, position, policy)
+    if policy.is_component_object(node):
+        spec = _to_spec_with_unknown(node, position=position, policy=policy)
+        return _serialize_spec_values(spec, position, policy)
+    return node
 
 
 def _read_mapping(source: str | Path | Mapping[str, Any]) -> dict[str, Any]:
@@ -268,8 +374,33 @@ def _read_nested(source: str | Path | Mapping[str, Any]) -> dict[str, Any]:
                 f"Unknown preset key(s): {sorted(unknown)}. Allowed keys: "
                 f"{sorted(_NESTED_PRESET_KEYS)}."
             )
+        if "optimizer" in data:
+            extra = sorted(set(data) & set(_PRESET_TOP_LEVEL_KEYS))
+            if extra:
+                raise ValidationError(
+                    "Preset with top-level 'optimizer' must not also specify "
+                    f"{extra}; put the root optimizer's arguments inside "
+                    "'optimizer.params'."
+                )
+            opt_spec = data["optimizer"]
+            if not _is_component_spec(opt_spec):
+                raise ValidationError(
+                    "Preset 'optimizer' must be a component spec mapping with "
+                    "'type' and optional 'params'."
+                )
+            return {"optimizer": opt_spec}
         return {key: data[key] for key in _PRESET_TOP_LEVEL_KEYS if key in data}
     raise ValidationError(f"Unsupported preset schema_version: {version!r}.")
+
+
+def _contains_unknown(node: Any) -> bool:
+    if _is_unknown(node):
+        return True
+    if isinstance(node, Mapping):
+        return any(_contains_unknown(value) for value in node.values())
+    if isinstance(node, list | tuple):
+        return any(_contains_unknown(value) for value in node)
+    return False
 
 
 def _is_unknown(node: Any) -> bool:

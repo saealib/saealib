@@ -3,7 +3,11 @@
 from saealib.core.runtime import PollResult as PollResult
 from saealib.exceptions import EvaluationError as EvaluationError
 from saealib.execution.commit import ReplaceComponent as ReplaceComponent
+from saealib.execution.commit import ReplaceInPopulation as ReplaceInPopulation
 from saealib.execution.commit import SetParameter as SetParameter
+from saealib.execution.commit import position_problems as position_problems
+from saealib.execution.commit import refuses_injected_rows as refuses_injected_rows
+from saealib.execution.commit import same_evaluated_problem as same_evaluated_problem
 from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
 from saealib.execution.evaluator import EvaluationAdapter as EvaluationAdapter
 from saealib.execution.evaluator import EvaluationErrorInfo as EvaluationErrorInfo
@@ -25,6 +29,7 @@ from saealib.execution.initializer import Initializer as Initializer
 from saealib.execution.initializer import LHSInitializer as LHSInitializer
 from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
+from saealib.execution.islands import Islands as Islands
 from saealib.execution.runtime import RuntimeFactory as RuntimeFactory
 from saealib.execution.runtime import RuntimeRegistration as RuntimeRegistration
 from saealib.execution.runtime import RuntimeRegistry as RuntimeRegistry
@@ -54,12 +59,14 @@ __all__: list[str] = [
     "GenomeInitializer",
     "History",
     "Initializer",
+    "Islands",
     "JoblibEvaluator",
     "LHSInitializer",
     "PendingEvaluation",
     "PollResult",
     "RandomInitializer",
     "ReplaceComponent",
+    "ReplaceInPopulation",
     "Runtime",
     "RuntimeFactory",
     "RuntimeRegistration",
@@ -70,4 +77,7 @@ __all__: list[str] = [
     "ThreadPoolEvaluator",
     "create_runtime",
     "default_runtime_registry",
+    "position_problems",
+    "refuses_injected_rows",
+    "same_evaluated_problem",
 ]

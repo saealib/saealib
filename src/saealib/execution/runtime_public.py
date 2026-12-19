@@ -22,6 +22,7 @@ from saealib.execution._optimization_parts import (
     _optimization_parts,
 )
 from saealib.execution.bindings import _fill_defaults
+from saealib.execution.commit import same_evaluated_problem
 from saealib.execution.conversion import _convert_components
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
@@ -119,7 +120,89 @@ class Runtime:
             target = self._runtime.optimization
         else:
             target = self._optimization_for_result(optimizer)
-        return _result_from_observation(target.observation, history=target.history)
+        observation = target.observation
+        if (
+            len(observation.archive) == 0
+            and getattr(target.root, "strategy", None) is None
+        ):
+            merged = self._merged_child_observation(target)
+            if merged is not None:
+                observation = merged
+        return _result_from_observation(observation, history=target.history)
+
+    def _collect_result_children(self, target: Any, tree: Any, parts: Any) -> list[Any]:
+        """Collect evaluating descendants of a strategy-less optimization."""
+        prefix = target.position.parts
+        child_positions = [
+            position
+            for position in parts
+            if position != target.position
+            and len(position.parts) > len(prefix)
+            and position.parts[: len(prefix)] == prefix
+        ]
+        direct_positions = [
+            position
+            for position in child_positions
+            if not any(
+                len(other.parts) < len(position.parts)
+                and position.parts[: len(other.parts)] == other.parts
+                for other in child_positions
+            )
+        ]
+        collected: list[Any] = []
+        for position in direct_positions:
+            child = self._runtime._optimization_for_component(tree[position])
+            if (
+                getattr(child.root, "strategy", None) is None
+                and len(child.published.archive) == 0
+            ):
+                nested = self._collect_result_children(child, tree, parts)
+                if nested:
+                    collected.extend(nested)
+                    continue
+            collected.append(child)
+        return collected
+
+    def _merged_child_observation(self, target: Any) -> Any | None:
+        """Merge child archives when a strategy-less optimization has children."""
+        tree = self._runtime.tree
+        parts = _optimization_parts(tree)
+        children = self._collect_result_children(target, tree, parts)
+        if not children:
+            return None
+        first_problem = children[0].observation.problem
+        for child in children[1:]:
+            if not same_evaluated_problem(first_problem, child.observation.problem):
+                raise ValidationError(
+                    "Cannot merge archives of child optimizations with different "
+                    "evaluation components; call runtime.result(child) for each "
+                    "child optimization."
+                )
+        archives = [child.published.archive for child in children]
+        total_fe = sum(int(child.observation.fe) for child in children)
+        if all(len(archive) == 0 for archive in archives):
+            return None
+        non_empty = [archive for archive in archives if len(archive) > 0]
+        total_rows = sum(len(archive) for archive in non_empty)
+        merged = non_empty[0].empty_like(capacity=max(total_rows, 1))
+        merged._extend_internal(non_empty[0], preserve_ids=True)
+        seen_ids = {int(cid) for cid in merged.get_array("id")}
+        for archive in non_empty[1:]:
+            archive_ids = np.asarray(archive.get_array("id"), dtype=np.int64)
+            keep = np.array(
+                [
+                    idx
+                    for idx, cid in enumerate(archive_ids)
+                    if int(cid) not in seen_ids
+                ],
+                dtype=np.intp,
+            )
+            if len(keep) == 0:
+                continue
+            subset = archive.extract(keep)
+            merged._extend_internal(subset, preserve_ids=True)
+            seen_ids.update(int(archive_ids[idx]) for idx in keep)
+        return target.observation._with_merged_archive(merged, total_fe)
 
     @property
     def histories(self) -> tuple[_HistoryEntry, ...]:

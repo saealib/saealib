@@ -131,6 +131,7 @@ from saealib.exceptions import ValidationError as ValidationError
 
 # runtime commands
 from saealib.execution.commit import ReplaceComponent as ReplaceComponent
+from saealib.execution.commit import ReplaceInPopulation as ReplaceInPopulation
 from saealib.execution.commit import SetParameter as SetParameter
 from saealib.execution.driving import Optimizer as Optimizer
 from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
@@ -153,6 +154,7 @@ from saealib.execution.initializer import Initializer as Initializer
 from saealib.execution.initializer import LHSInitializer as LHSInitializer
 from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
+from saealib.execution.islands import Islands as Islands
 from saealib.execution.runtime_public import Runtime as Runtime
 from saealib.execution.scheduler import (
     AsyncEvaluationScheduler as AsyncEvaluationScheduler,

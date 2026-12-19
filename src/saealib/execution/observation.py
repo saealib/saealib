@@ -256,6 +256,15 @@ class OptimizationState:
         )
         return clone
 
+    def _with_merged_archive(self, archive: Any, fe: int) -> OptimizationState:
+        """Return an instance of this observation with a merged archive and fe."""
+        clone = object.__new__(OptimizationState)
+        for name in OptimizationState.__slots__:
+            object.__setattr__(clone, name, object.__getattribute__(self, name))
+        object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
+        object.__setattr__(clone, "_fe", int(fe))
+        return clone
+
     @property
     def step(self) -> int:
         """Return the last published step number."""

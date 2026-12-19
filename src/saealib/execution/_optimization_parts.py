@@ -80,6 +80,11 @@ def _position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position,
     return problems
 
 
+def position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position, Any]:
+    """Return the problem every position of *tree* is bound to."""
+    return _position_problems(tree, root_problem)
+
+
 def _prepare_child_comparators(
     tree: ComponentTree,
     root_problem: Any,

@@ -84,7 +84,7 @@ class DirectStrategy(TemplateStrategy):
     required.
     """
 
-    requires_surrogate: bool = False
+    requires_surrogate: bool = False  # ty: ignore[incompatible-mutable-override]
 
     evaluation_planner = EvaluateAll()
     feedback_builder = TrueOnlyFeedback()

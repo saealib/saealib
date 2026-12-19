@@ -240,7 +240,7 @@ class TemplateStrategy(OptimizationStrategy):
         declaration.
     """
 
-    requires_surrogate: bool | None = None
+    requires_surrogate: bool | None = None  # ty: ignore[incompatible-attribute-override]
 
     def __init__(
         self,

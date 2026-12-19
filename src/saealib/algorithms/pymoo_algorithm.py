@@ -466,6 +466,10 @@ def _build_pymoo_problem(
     """Build the pymoo problem and classify its constraint indices."""
     from pymoo.core.problem import Problem as PymooProblem
 
+    class _MetadataProblem(PymooProblem):
+        def _evaluate(self, x: Any, out: Any, *args: Any, **kwargs: Any) -> None:
+            pass
+
     eq_mask = np.array(
         [isinstance(c, EqualityConstraint) for c in problem.constraints],
         dtype=bool,
@@ -473,7 +477,7 @@ def _build_pymoo_problem(
     ieq_idx = np.where(~eq_mask)[0]
     eq_idx = np.where(eq_mask)[0]
     lb, ub = bounds
-    pymoo_problem = PymooProblem(
+    pymoo_problem = _MetadataProblem(
         n_var=problem.dim,
         n_obj=problem.n_obj,
         n_ieq_constr=len(ieq_idx),

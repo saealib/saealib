@@ -61,7 +61,7 @@ import inspect
 import keyword
 import types
 import weakref
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from types import MappingProxyType
@@ -660,7 +660,7 @@ def _handler_calls(
 
 
 @contextmanager
-def _runtime_set_params(component: Component) -> Iterator[None]:
+def _runtime_set_params(component: Component) -> Generator[None]:
     """Mark one ``set_params`` call the runtime itself makes on ``component``.
 
     The mark lives in the context and names the component, so an override of

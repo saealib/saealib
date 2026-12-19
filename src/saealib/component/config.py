@@ -1502,15 +1502,16 @@ class Configuration:
     ) -> None:
         self._entries = _validated(entries)
         self._by_position = {entry.position: entry for entry in self._entries}
-        collected = tuple(diagnostics)
-        for diagnostic in collected:
-            if type(diagnostic.path) is not Position:
+        collected: list[tuple[Position, _diagnostics.Diagnostic]] = []
+        for diagnostic in diagnostics:
+            path = diagnostic.path
+            if type(path) is not Position:
                 raise ValidationError(
                     "A configuration reports diagnostics at positions"
                 )
-        self.diagnostics = tuple(
-            sorted(collected, key=lambda diagnostic: diagnostic.path)
-        )
+            collected.append((path, diagnostic))
+        collected.sort(key=lambda item: item[0])
+        self.diagnostics = tuple(diagnostic for _, diagnostic in collected)
         found: list[UnverifiedValue] = []
         for entry in self._entries:
             for name, value in entry._values:

@@ -74,7 +74,7 @@ class PreSelectionStrategy(TemplateStrategy):
         Number of top-scoring candidates to evaluate with the true objective.
     """
 
-    requires_surrogate: bool = True
+    requires_surrogate: bool = True  # ty: ignore[incompatible-mutable-override]
     feedback_builder = TrueOnlyFeedback()
     _node_namespace = ""
 
@@ -94,7 +94,7 @@ class PreSelectionStrategy(TemplateStrategy):
         self.__dict__.setdefault("_generated_ask", declaration.find("ask"))
 
     @property
-    def evaluation_planner(self) -> TopKEvaluation:
+    def evaluation_planner(self) -> TopKEvaluation:  # ty: ignore[incompatible-property-override]
         """Return the top-k planner for the current candidate counts."""
         return TopKEvaluation(
             min(self.n_select, self.n_candidates), sanitize_nonfinite=True

@@ -272,7 +272,7 @@ class Mutation(Component):
         """
         new = copy.copy(self)
         prev = self.post_mutation
-        new.post_mutation = lambda offspring, mutate_range, rng, ctx=None: fn(  # type: ignore  # lambda hook; slot type stricter than inferred lambda signature
+        new.post_mutation = lambda offspring, mutate_range, rng, ctx=None: fn(
             prev(offspring, mutate_range, rng, ctx), mutate_range, rng, ctx
         )
         return new
@@ -1035,12 +1035,12 @@ class PostMutation(Mutation):
         _copy_declarations(self, inner)
 
     @property
-    def prob(self) -> float:
+    def prob(self) -> float:  # ty: ignore[incompatible-property-override]
         """Return the mutation probability of the wrapped mutation."""
         return self.inner.prob
 
     @property
-    def prob_var(self) -> float | None:
+    def prob_var(self) -> float | None:  # ty: ignore[incompatible-property-override]
         """Return the per-variable mutation probability of the wrapped mutation."""
         return self.inner.prob_var
 

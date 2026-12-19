@@ -281,7 +281,7 @@ class Crossover(Component):
         """
         new = copy.copy(self)
         prev = self.post_crossover
-        new.post_crossover = lambda offspring, parents, rng, ctx=None: fn(  # type: ignore  # lambda hook; slot type stricter than inferred lambda signature
+        new.post_crossover = lambda offspring, parents, rng, ctx=None: fn(
             prev(offspring, parents, rng, ctx), parents, rng, ctx
         )
         return new
@@ -1125,17 +1125,17 @@ class PostCrossover(Crossover):
         _copy_declarations(self, inner)
 
     @property
-    def n_parents(self) -> int:
+    def n_parents(self) -> int:  # ty: ignore[incompatible-property-override]
         """Return the parent count of the wrapped crossover."""
         return self.inner.n_parents
 
     @property
-    def n_children(self) -> int:
+    def n_children(self) -> int:  # ty: ignore[incompatible-property-override]
         """Return the child count of the wrapped crossover."""
         return self.inner.n_children
 
     @property
-    def prob(self) -> float:
+    def prob(self) -> float:  # ty: ignore[incompatible-property-override]
         """Return the crossover probability of the wrapped crossover."""
         return self.inner.prob
 

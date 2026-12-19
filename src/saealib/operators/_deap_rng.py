@@ -22,14 +22,14 @@ adapter imports the numpy variant from here rather than duplicating it.
 from __future__ import annotations
 
 import random
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 import numpy as np
 
 
 @contextmanager
-def seeded_global_random(rng: np.random.Generator) -> Iterator[None]:
+def seeded_global_random(rng: np.random.Generator) -> Generator[None]:
     """Temporarily seed Python's global ``random`` module from ``rng``.
 
     Parameters
@@ -59,7 +59,7 @@ def seeded_global_random(rng: np.random.Generator) -> Iterator[None]:
 
 
 @contextmanager
-def seeded_global_numpy_random(rng: np.random.Generator) -> Iterator[None]:
+def seeded_global_numpy_random(rng: np.random.Generator) -> Generator[None]:
     """Temporarily seed numpy's legacy global RNG (``numpy.random``) from ``rng``.
 
     Parameters

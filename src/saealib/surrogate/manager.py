@@ -226,7 +226,7 @@ class SurrogateManager(ABC):
             prev(gen, archive, ctx)
             fn(gen, archive, ctx)
 
-        new.on_generation_end = _chained  # type: ignore  # chained callable; hook slot type narrower than Callable
+        new.on_generation_end = _chained
         return new
 
     def _for_driver(self) -> _SurrogateManagerComponent:

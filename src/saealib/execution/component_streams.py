@@ -17,7 +17,7 @@ Both are internal to the runtime.
 from __future__ import annotations
 
 import gc
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from typing import Any, Protocol
 
@@ -198,7 +198,7 @@ def _standalone(
     problem: object,
     *,
     seed: _SeedInput | None = None,
-) -> Iterator[_RandomStreams]:
+) -> Generator[_RandomStreams]:
     """Bind one component and the tree below it to fresh streams for one block.
 
     Parameters

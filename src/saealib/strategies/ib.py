@@ -98,7 +98,7 @@ class IndividualBasedStrategy(TemplateStrategy):
     configured on the :class:`~saealib.surrogate.manager.SurrogateManager`.
     """
 
-    requires_surrogate: bool = True
+    requires_surrogate: bool = True  # ty: ignore[incompatible-mutable-override]
     feedback_builder = MixedFeedback()
     _node_namespace = ""
 
@@ -117,7 +117,7 @@ class IndividualBasedStrategy(TemplateStrategy):
         return None
 
     @property
-    def evaluation_planner(self) -> RatioEvaluation:
+    def evaluation_planner(self) -> RatioEvaluation:  # ty: ignore[incompatible-property-override]
         """Return the ratio planner for the current evaluation ratio."""
         return RatioEvaluation(self.evaluation_ratio, sanitize_nonfinite=True)
 

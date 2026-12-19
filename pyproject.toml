@@ -69,7 +69,7 @@ dev = [
     "pytest-cov>=5.0.0",
     # opfunu imports pkg_resources, which setuptools removed in 81.
     "setuptools>=80.9.0,<81",
-    "ty==0.0.69",
+    "ty==1.5.0",
     "ruff",
     "scikit-learn>=1.0.0",
     "xgboost>=1.7.0",
@@ -95,14 +95,14 @@ docs = [
 python-version = "3.10"
 
 [tool.ty.rules]
-unresolved-attribute = "error"
+missing-attribute = "error"
 unknown-argument = "error"
 invalid-assignment = "error"
-invalid-method-override = "error"
+incompatible-method-override = "error"
 invalid-argument-type = "error"
 unsupported-operator = "error"
 no-matching-overload = "error"
-invalid-return-type = "error"
+invalid-explicit-return = "error"
 
 
 [tool.coverage.run]

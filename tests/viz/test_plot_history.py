@@ -10,6 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import numpy as np
+import pytest
 from matplotlib.figure import Figure
 
 from saealib import (
@@ -27,7 +28,7 @@ from saealib.operators import (
     TruncationSelection,
 )
 from saealib.optimizer import Optimizer
-from saealib.result import HistorySeries, Result
+from saealib.result import HistorySeries, Result, _result_from_state
 from saealib.space import PermutationSpace
 from saealib.viz import plot_history
 
@@ -81,24 +82,11 @@ def test_plot_history_delegates_and_labels_axes() -> None:
     )
 
 
-def test_plot_history_converts_state_to_result(monkeypatch) -> None:
-    result = _result()
-    result.history_series = Mock(
-        return_value=HistorySeries(
-            x=np.array([1.0]),
-            y=np.array([2.0]),
-            x_name="Function evaluations",
-            y_name="metric",
-        )
-    )
+def test_plot_history_refuses_non_result_with_runtime_result_hint() -> None:
     state = object()
-    from_state = Mock(return_value=result)
-    monkeypatch.setattr(Result, "from_state", from_state)
 
-    plot_history(state, "metric")  # ty: ignore[invalid-argument-type]
-
-    from_state.assert_called_once_with(state)
-    result.history_series.assert_called_once_with("metric", x="fe", channel=None)
+    with pytest.raises(TypeError, match=r"runtime\.result\(\)"):
+        plot_history(state, "metric")  # ty: ignore[invalid-argument-type]
 
 
 def test_non_dense_state_best_history_plot_succeeds():
@@ -126,4 +114,4 @@ def test_non_dense_state_best_history_plot_succeeds():
         .run()
     )
 
-    assert isinstance(plot_history(state, "best"), Figure)
+    assert isinstance(plot_history(_result_from_state(state), "best"), Figure)

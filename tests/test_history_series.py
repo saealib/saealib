@@ -114,7 +114,9 @@ def test_removed_diversity_name_is_unknown():
 
 def test_front_channel_error_is_actionable():
     result, _ = _result()
-    with pytest.raises(ValidationError, match=r"front.*history_channels.*set_history"):
+    with pytest.raises(
+        ValidationError, match=r"front.*history_channels.*create_runtime"
+    ):
         result.history_series("spacing")
 
 
@@ -122,7 +124,7 @@ def test_population_channel_error_is_actionable():
     result, _ = _result()
     with pytest.raises(
         ValidationError,
-        match=r"mean_normalized_pairwise_distance.*population.*history_channels.*set_history",
+        match=r"mean_normalized_pairwise_distance.*population.*history_channels.*create_runtime",
     ):
         result.history_series("mean_normalized_pairwise_distance")
 
@@ -169,7 +171,7 @@ def test_invalid_x_and_missing_history_raise():
         result.ctx,
         history=None,
     )
-    with pytest.raises(ValidationError, match=r"history_channels.*set_history"):
+    with pytest.raises(ValidationError, match=r"history_channels.*create_runtime"):
         no_history.history_series("min_cv")
 
 

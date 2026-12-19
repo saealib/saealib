@@ -28,7 +28,7 @@ from saealib.operators import (
     TruncationSelection,
 )
 from saealib.optimizer import Optimizer
-from saealib.result import Result
+from saealib.result import Result, _result_from_state
 from saealib.space import PermutationSpace
 from saealib.viz import plot_result
 
@@ -135,24 +135,13 @@ def test_existing_axes_and_subfigure_return_root_figure() -> None:
     assert len(ax.collections) == 1
 
 
-def test_state_is_accepted() -> None:
-    result = _result()
-    state = SimpleNamespace(
-        archive=result.archive,
-        pareto_archive=result.pareto_archive,
-        problem=SimpleNamespace(
-            n_obj=2,
-            direction=np.array([-1.0, -1.0]),
-            eps_cv=0.0,
-            constraints=[],
-        ),
-        fe=1,
-        gen=1,
-        history=None,
-    )
-    fig = plot_result(state, space="objective")  # ty: ignore[invalid-argument-type]
+def test_non_result_is_refused_with_runtime_result_hint() -> None:
+    state = SimpleNamespace()
 
-    assert isinstance(fig, Figure) is True
+    with pytest.raises(TypeError, match=r"runtime\.result\(\)"):
+        plot_result(state, space="objective")  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError, match=r"runtime\.result\(\)"):
+        plot_result(state, space="bad")  # ty: ignore[invalid-argument-type]
 
 
 def test_decision_requires_dense_numeric_view() -> None:
@@ -195,11 +184,11 @@ def _non_dense_state(n_obj: int = 2):
 
 
 def test_non_dense_state_objective_plot_succeeds():
-    fig = plot_result(_non_dense_state(), space="objective")
+    fig = plot_result(_result_from_state(_non_dense_state()), space="objective")
 
     assert isinstance(fig, Figure)
 
 
 def test_non_dense_state_decision_plot_raises_dense_view_error():
     with pytest.raises(ValidationError, match="does not provide a dense numeric view"):
-        plot_result(_non_dense_state(), space="decision")
+        plot_result(_result_from_state(_non_dense_state()), space="decision")

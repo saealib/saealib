@@ -17,8 +17,6 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
-    from saealib.context import OptimizationState
-
 
 class _ServiceRegistry(Protocol):
     def get(self, name: str) -> object | None: ...
@@ -115,7 +113,7 @@ def _normalize(values: np.ndarray) -> np.ndarray:
 
 
 def plot_result(
-    result: Result | OptimizationState,
+    result: Result,
     *,
     space: str = "objective",
     source: str = "result",
@@ -125,6 +123,11 @@ def plot_result(
 ) -> Figure:
     """Plot objective or decision values from an optimization result."""
     _require_matplotlib()
+    if not isinstance(result, Result):
+        raise TypeError(
+            "plot_result accepts only a Result; pass runtime.result() or "
+            "runtime.result(optimizer)."
+        )
     if not isinstance(space, str) or space not in {"objective", "decision"}:
         raise ValidationError("space must be 'objective' or 'decision'.")
     if not isinstance(source, str) or source not in {
@@ -136,10 +139,7 @@ def plot_result(
     if not isinstance(kind, str) or kind not in {"auto", "scatter", "parallel"}:
         raise ValidationError("kind must be 'auto', 'scatter', or 'parallel'.")
 
-    normalized_result = (
-        result if isinstance(result, Result) else Result.from_state(result)
-    )
-    values = _values(normalized_result, space, source)
+    values = _values(result, space, source)
     selected = _select_dimensions(values.shape[1], dimensions)
     values = values[:, selected]
     n_dimensions = values.shape[1]

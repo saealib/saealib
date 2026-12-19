@@ -103,7 +103,7 @@ def _single_objective():
         "f": np.array([[4.0], [1.0], [2.0]]),
         "cv": np.zeros(3),
     }
-    return problem, _archive(problem, rows), np.array([1.0])
+    return problem, _archive(problem, rows), np.array([1.0]), np.array([1.0, 0.0])
 
 
 def _multi_objective():
@@ -113,7 +113,12 @@ def _multi_objective():
         "f": np.array([[1.0, 9.0], [9.0, 1.0], [5.0, 10.0]]),
         "cv": np.zeros(3),
     }
-    return problem, _archive(problem, rows), np.array([[1.0, 9.0], [9.0, 1.0]])
+    return (
+        problem,
+        _archive(problem, rows),
+        np.array([[1.0, 9.0], [9.0, 1.0]]),
+        np.array([[0.0, 0.0], [1.0, 0.0]]),
+    )
 
 
 def _single_objective_equality_tolerance():
@@ -128,7 +133,7 @@ def _single_objective_equality_tolerance():
         "g": np.array([[5e-5], [2e-5], [1e-3]]),
         "cv": np.array([5e-5, 2e-5, 1e-3]),
     }
-    return problem, _archive(problem, rows), np.array([1.0])
+    return problem, _archive(problem, rows), np.array([1.0]), np.array([0.0, 0.0])
 
 
 def _multi_objective_equality_tolerance():
@@ -143,7 +148,12 @@ def _multi_objective_equality_tolerance():
         "g": np.array([[5e-5], [2e-5], [1e-3]]),
         "cv": np.array([5e-5, 1e-3, 2e-5]),
     }
-    return problem, _archive(problem, rows), np.array([[1.0, 9.0], [9.0, 1.0]])
+    return (
+        problem,
+        _archive(problem, rows),
+        np.array([[1.0, 9.0], [9.0, 1.0]]),
+        np.array([[0.0, 0.0], [1.0, 0.0]]),
+    )
 
 
 def _without_dense_x():
@@ -156,7 +166,7 @@ def _without_dense_x():
     ]
     collection = Archive(attrs, 1, key_attr="id", duplicate_policy="append")
     collection.extend({"f": np.array([[4.0], [1.0]]), "cv": np.zeros(2)})
-    return problem, collection, np.array([1.0])
+    return problem, collection, np.array([1.0]), None
 
 
 _CASES = [
@@ -173,7 +183,7 @@ _CASES = [
 
 
 def test_observation_collection_schema_is_a_read_only_copy() -> None:
-    problem, collection, _ = _single_objective_equality_tolerance()
+    problem, collection, _, _ = _single_objective_equality_tolerance()
     observation = _observation(problem, collection)
 
     schema = observation.archive.schema
@@ -189,10 +199,17 @@ def test_observation_collection_schema_is_a_read_only_copy() -> None:
 
 
 @pytest.mark.parametrize("case", _CASES)
-def test_result_from_observation_matches_result_from_state(case) -> None:
-    problem, collection, expected = case()
+def test_result_from_observation_matches_expected_values(case) -> None:
+    problem, collection, expected, expected_x = case()
     observation = _observation(problem, collection)
-    reference = Result.from_state(_state(problem, collection))
+    reference_state = _state(problem, collection)
+    reference = Result(
+        x=None,
+        f=np.empty((0,), dtype=float),
+        fe=7,
+        gen=3,
+        ctx=reference_state,
+    )._with_default_view()
 
     result = _result_from_observation(observation)
 
@@ -204,12 +221,13 @@ def test_result_from_observation_matches_result_from_state(case) -> None:
         _feasible_rows(collection, problem.constraints),
     )
     np.testing.assert_array_equal(result.f, expected)
+    if expected_x is None:
+        assert result.x is None
+    else:
+        assert result.x is not None
+        np.testing.assert_array_equal(result.x, expected_x)
     np.testing.assert_array_equal(result.f, reference.f)
     np.testing.assert_array_equal(result.x, reference.x)
-    if "x" in collection.schema:
-        assert result.x is not None
-    else:
-        assert result.x is None
 
     criteria = [
         None,
@@ -240,21 +258,19 @@ def test_result_from_observation_rejects_an_empty_archive() -> None:
     ]
     observation = _observation(problem, Archive(attrs, 1))
 
-    with pytest.raises(
-        ValidationError,
-        match="Cannot build a result from a state whose archive is empty",
-    ) as observed:
+    expected_message = (
+        "Cannot build a result from a state whose archive is empty. "
+        "Evaluate at least one candidate before requesting a result; "
+        "for an optimization whose candidates belong to a child, use "
+        "runtime.result(child)."
+    )
+    with pytest.raises(ValidationError) as observed:
         _result_from_observation(observation)
-    with pytest.raises(
-        ValidationError,
-        match="Cannot build a result from a state whose archive is empty",
-    ) as from_state:
-        Result.from_state(_state(problem, Archive(attrs, 1)))
-    assert str(observed.value) == str(from_state.value)
+    assert str(observed.value) == expected_message
 
 
 def test_result_from_observation_carries_the_given_history() -> None:
-    problem, collection, _ = _single_objective()
+    problem, collection, _, _ = _single_objective()
     observation = _observation(problem, collection)
     history = History(["evaluation"])
 
@@ -263,7 +279,7 @@ def test_result_from_observation_carries_the_given_history() -> None:
 
 
 def test_result_from_observation_reads_without_writing_the_observation() -> None:
-    problem, collection, _ = _single_objective()
+    problem, collection, _, _ = _single_objective()
     observation = _observation(problem, collection)
     f_before = collection.get_array("f").copy()
     versions_before = (

@@ -27,7 +27,7 @@ from saealib.operators import (
     TruncationSelection,
 )
 from saealib.optimizer import Optimizer
-from saealib.result import Result
+from saealib.result import _result_from_state
 from saealib.space import PermutationSpace
 
 
@@ -88,7 +88,7 @@ def _state(f, cv, direction, pareto=None, g=None, constraints=None):
     )
 
 
-def test_from_state_matches_old_optimizer_minimize_and_maximize():
+def test_old_optimizer_state_result_matches_minimize_and_maximize():
     for direction in (-1.0, 1.0):
         problem = Problem(
             func=lambda x: np.sum(np.asarray(x) ** 2),
@@ -104,8 +104,8 @@ def test_from_state_matches_old_optimizer_minimize_and_maximize():
             .set_termination(Termination(max_fe(12)))
             .run()
         )
-        result = Result.from_state(state)
-        rebuilt = Result.from_state(result.ctx)
+        result = _result_from_state(state)
+        rebuilt = _result_from_state(result.ctx)
         np.testing.assert_array_equal(rebuilt.x, result.x)
         np.testing.assert_array_equal(rebuilt.f, result.f)
         assert rebuilt.fe == result.fe
@@ -134,9 +134,9 @@ def test_minimize_and_maximize_results_match_driven_observation():
 
 def test_single_objective_min_and_max():
     state = _state([[4], [1], [2]], [0, 0, 0], [-1])
-    assert Result.from_state(state).f[0] == 1
+    assert _result_from_state(state).f[0] == 1
     state = _state([[4], [1], [2]], [0, 0, 0], [1])
-    assert Result.from_state(state).f[0] == 4
+    assert _result_from_state(state).f[0] == 4
 
 
 def test_multi_objective_front_is_recomputed_from_main_archive():
@@ -146,7 +146,7 @@ def test_multi_objective_front_is_recomputed_from_main_archive():
         [-1, -1],
         pareto=([[3, 3]], [[2, 2]]),
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     np.testing.assert_array_equal(result.f, [[1, 9], [9, 1]])
     front_x, front_f = result.front()
     np.testing.assert_array_equal(front_f, [[1, 9], [9, 1]])
@@ -155,7 +155,7 @@ def test_multi_objective_front_is_recomputed_from_main_archive():
 
 def test_multi_objective_best_uses_the_first_row_of_the_default_front():
     state = _state([[1, 9], [9, 1]], [0, 0], [-1, -1])
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     x, f = result.best()
     np.testing.assert_array_equal(f, [1, 9])
     np.testing.assert_array_equal(x, [0, 1])
@@ -169,7 +169,7 @@ def test_front_uses_the_criterion_sorter_like_best():
         return ranks, [[int(index)] for index in ranks]
 
     state = _state([[0, 0], [1, 1], [2, 2]], [0, 0, 0], [-1, -1])
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     criterion = ParetoComparator(
         direction=np.array([-1.0, -1.0]), sorter=inverted_sorter
     )
@@ -193,7 +193,7 @@ def test_multi_objective_front_ignores_an_epsilon_relaxed_pareto_archive():
         g=[[-0.1], [0.1]],
         constraints=[constraint],
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     np.testing.assert_array_equal(result.f, [[1, 9]])
     np.testing.assert_array_equal(result.pareto_archive.get_array("f"), [[2, 2]])
 
@@ -204,7 +204,7 @@ def test_multi_objective_without_feasible_rows_uses_the_minimum_cv_front():
         [0.5, 0.2, 0.3, 0.2],
         [-1, -1],
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     np.testing.assert_array_equal(result.f, [[9, 1], [4, 4]])
 
 
@@ -216,7 +216,7 @@ def test_front_accepts_a_custom_criterion():
         [0, 0, 0.4],
         [-1, -1],
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
 
     _, relaxed = result.front(
         ParetoComparator(direction=np.array([-1.0, -1.0]), eps_cv=0.5)
@@ -228,21 +228,21 @@ def test_front_accepts_a_custom_criterion():
 
 
 def test_invalid_criterion_is_rejected():
-    result = Result.from_state(_state([[1]], [0], [-1]))
+    result = _result_from_state(_state([[1]], [0], [-1]))
     with pytest.raises(ValidationError, match="Comparator"):
         result.best(object())  # ty: ignore[invalid-argument-type]
 
 
 def test_multi_objective_empty_pareto_archive_uses_first_front():
     state = _state([[1, 9], [9, 1], [8, 10]], [0, 0, 0], [-1, -1])
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     np.testing.assert_array_equal(result.f, [[1, 9], [9, 1]])
 
 
 def test_single_objective_without_feasible_rows_keeps_the_first_minimum_cv_row():
     state = _state([[100], [1]], [0.2, 0.2], [-1])
 
-    result = Result.from_state(state)
+    result = _result_from_state(state)
 
     np.testing.assert_array_equal(result.f, [100])
     np.testing.assert_array_equal(result.best()[1], [100])
@@ -252,7 +252,7 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
     from saealib.comparators import SingleObjectiveComparator, WeightedSumComparator
 
     state = _state([[100], [1]], [0.2, 0.2], [-1])
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     np.testing.assert_array_equal(result.best()[1], [100])
 
     for criterion in (
@@ -267,9 +267,9 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
 
 def test_feasibility_is_prioritized_and_impossible_uses_min_cv():
     state = _state([[100], [1], [2]], [0.1, 0, 0], [-1])
-    assert Result.from_state(state).f[0] == 1
+    assert _result_from_state(state).f[0] == 1
     state = _state([[100], [1], [2]], [0.5, 0.2, 0.3], [-1])
-    assert Result.from_state(state).f[0] == 1
+    assert _result_from_state(state).f[0] == 1
 
 
 def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
@@ -283,12 +283,12 @@ def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
         g=[[5e-5], [1e-3]],
         constraints=[constraint],
     )
-    assert Result.from_state(state).f[0] == 1
+    assert _result_from_state(state).f[0] == 1
 
 
 def test_empty_archive_raises_validation_error():
     with pytest.raises(ValidationError):
-        Result.from_state(_state([], [], [-1]))
+        _result_from_state(_state([], [], [-1]))
 
 
 def test_optimizer_run_state_can_build_result():
@@ -306,7 +306,7 @@ def test_optimizer_run_state_can_build_result():
         .set_termination(Termination(max_fe(12)))
         .run()
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     assert result.ctx is state
     assert isinstance(state, OptimizationState)
     assert isinstance(result.x, np.ndarray)
@@ -344,14 +344,14 @@ def _permutation_state(n_obj: int) -> OptimizationState:
 
 
 def test_non_dense_single_objective_result_has_no_x():
-    result = Result.from_state(_permutation_state(1))
+    result = _result_from_state(_permutation_state(1))
 
     assert result.x is None
     assert isinstance(result.f, np.ndarray)
 
 
 def test_non_dense_multi_objective_result_has_no_x():
-    result = Result.from_state(_permutation_state(2))
+    result = _result_from_state(_permutation_state(2))
 
     assert result.x is None
     assert result.f.ndim == 2
@@ -374,7 +374,7 @@ def test_iterate_result_copies_are_stable_after_continuing():
     )
     try:
         state = next(iterator)
-        result = Result.from_state(state)
+        result = _result_from_state(state)
         assert result.x is not None
         x_before = result.x.copy()
         f_before = result.f.copy()
@@ -386,9 +386,9 @@ def test_iterate_result_copies_are_stable_after_continuing():
     np.testing.assert_array_equal(result.f, f_before)
 
 
-def test_direct_result_from_state_copies_arrays_and_normalizes_counters():
+def test_old_state_result_copies_arrays_and_normalizes_counters():
     state = _state([[1]], [0], [-1])
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     assert result.x is not None
     state.archive._arrays["x"][0, 0] = 99
     state.archive._arrays["f"][0, 0] = 99
@@ -400,7 +400,7 @@ def test_direct_result_from_state_copies_arrays_and_normalizes_counters():
 
 def test_state_properties_delegate_by_identity():
     state = _state([[1]], [0], [-1])
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     assert result.problem is state.problem
     assert result.archive is state.archive
     assert result.pareto_archive is state.pareto_archive
@@ -430,7 +430,7 @@ def test_epsilon_relaxed_run_can_differ_from_the_pareto_archive():
         .set_termination(Termination(max_gen(8)))
         .run()
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
 
     assert result.f.shape == (8, 2)
     assert state.pareto_archive.get_array("f").shape == (10, 2)

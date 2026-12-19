@@ -83,32 +83,14 @@ class Result:
     ctx: OptimizationState
     history: History | None = None
 
-    @classmethod
-    def from_state(cls, state: OptimizationState) -> Result:
-        """Build a result from the final or currently observed state.
-
-        ``x`` and ``f`` are the default-criterion view: the best solution for a
-        single-objective problem and the non-dominated set of the truly
-        evaluated main-archive rows for a multi-objective problem. The
-        default criterion is feasibility first, then Pareto dominance; see
-        :meth:`best` and :meth:`front`.
-        """
-        result = cls(
-            x=None,
-            f=np.empty((0,), dtype=float),
-            fe=int(state.fe),
-            gen=int(state.gen),
-            history=state.history,
-            ctx=state,
-        )
-        return result._with_default_view()
-
     def _with_default_view(self) -> Result:
         """Set ``x``/``f`` to the default-criterion view and return the result."""
         if len(self.ctx.archive) == 0:
             raise ValidationError(
                 "Cannot build a result from a state whose archive is empty. "
-                "Evaluate at least one candidate before requesting a result."
+                "Evaluate at least one candidate before requesting a result; "
+                "for an optimization whose candidates belong to a child, use "
+                "runtime.result(child)."
             )
         if self.problem.n_obj == 1:
             self.x, self.f = self.best()
@@ -362,8 +344,8 @@ class Result:
         if self.history is None:
             raise ValidationError(
                 "history_series requires execution history, but the result has none. "
-                "Record it by passing history_channels=[...] to minimize() or by "
-                "enabling it on the Optimizer with set_history([...])."
+                "Record it by passing history_channels=[...] to minimize() or "
+                "create_runtime()."
             )
 
         if isinstance(value, str):
@@ -380,8 +362,8 @@ class Result:
                 raise ValidationError(
                     f'history_series value "{value}" requires the '
                     f'"{spec.channel}" history channel. '
-                    "Enable it with minimize(..., history_channels=[...]) or "
-                    "Optimizer.set_history([...]), then rerun the optimization."
+                    "Enable it with history_channels=[...] passed to minimize() "
+                    "or create_runtime(), then rerun the optimization."
                 )
             y = _builtin_values(self, value, spec, value_kwargs)
             y_name = value
@@ -395,8 +377,8 @@ class Result:
                 raise ValidationError(
                     f'history_series callable value requires the "{channel}" '
                     "history channel. Enable it with "
-                    "minimize(..., history_channels=[...]) or "
-                    "Optimizer.set_history([...]), then rerun the optimization."
+                    "history_channels=[...] passed to minimize() or "
+                    "create_runtime(), then rerun the optimization."
                 )
             records = list(self.history.records(channel))
             try:
@@ -428,28 +410,45 @@ class Result:
         )
 
 
-def _result_from_observation(
-    observation: Any, history: History | None = None
-) -> Result:
-    """Build a result from a driven observation and an optional history.
+def _result_from_state(state: Any) -> Result:
+    """Build a result from an optimization state.
 
     Parameters
     ----------
-    observation : OptimizationState
-        Observation a driven run published. Its ``archive`` is the main
-        archive, so every row it holds is truly evaluated; its collections are
-        read-only views.
+    state : saealib.context.OptimizationState
+        State whose archive, counters, and history are read.
+
+    Returns
+    -------
+    Result
+        Result whose ``ctx`` is *state*, carrying its counters, history, and
+        default-criterion view.
+    """
+    return _result_from_observation(state, getattr(state, "history", None))
+
+
+def _result_from_observation(
+    observation: Any, history: History | None = None
+) -> Result:
+    """Build a result from an observation and an optional history.
+
+    Parameters
+    ----------
+    observation : saealib.execution.observation.OptimizationState
+        Observation a run published. Its ``archive`` is the main archive, so
+        every row it holds is truly evaluated; its collections are read-only
+        views.
     history : History, optional
-        History of the run. An observation does not carry one, so it is passed
-        separately and stays ``None`` when the run recorded none.
+        History of the optimization. An observation does not carry one, so it
+        is passed separately and stays ``None`` when the run recorded none.
 
     Returns
     -------
     Result
         ``ctx`` is ``observation``, ``fe``/``gen`` are its counters, and
-        ``x``/``f`` are the same default-criterion view :meth:`Result.from_state`
-        builds: the best row for a single-objective problem, the non-dominated
-        set for a multi-objective one.
+        ``x``/``f`` are the default-criterion view: the best row for a
+        single-objective problem, the non-dominated set for a multi-objective
+        one.
 
     Raises
     ------

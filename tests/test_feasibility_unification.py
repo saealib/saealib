@@ -36,7 +36,7 @@ from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import PymooProblem, sum_violation
 from saealib.problem.constraint import _feasible_mask, _feasible_rows
-from saealib.result import Result
+from saealib.result import _result_from_state
 from saealib.surrogate.training_set import FeasibilityClassificationSet
 
 _DIM = 2
@@ -218,7 +218,7 @@ def test_result_history_training_set_and_archive_agree_at_tolerances() -> None:
     )
 
     expected_best = float(np.min(_BOUNDARY_F[_BOUNDARY_FEASIBLE]))
-    assert Result.from_state(state).f[0] == pytest.approx(expected_best)
+    assert _result_from_state(state).f[0] == pytest.approx(expected_best)
 
     record_generation(state)
     assert state.history is not None
@@ -289,7 +289,7 @@ def test_reported_feasibility_ignores_the_epsilon_relaxation() -> None:
     assert state.history is not None
     summary = state.history.channel("summary")
     assert summary["feasible_ratio"][0] == pytest.approx(0.5)
-    assert Result.from_state(state).f[0] == pytest.approx(0.0)
+    assert _result_from_state(state).f[0] == pytest.approx(0.0)
 
 
 def test_problem_eps_cv_is_deprecated_and_relaxes_search_only() -> None:
@@ -486,9 +486,9 @@ def test_portable_checkpoint_rebuilds_the_archive_under_the_bound_constraints(
     np.testing.assert_array_equal(
         archive.get_array("g")[0], np.array([min(_RELAXED_CV)])
     )
-    result = Result.from_state(loaded)
+    result = _result_from_state(loaded)
     assert result.f.shape == (1, 2)
-    assert Result.from_state(loaded).f[0, 0] == pytest.approx(min(_RELAXED_CV))
+    assert _result_from_state(loaded).f[0, 0] == pytest.approx(min(_RELAXED_CV))
 
 
 def test_pickle_restore_rebuilds_the_archive_under_the_bound_constraints(

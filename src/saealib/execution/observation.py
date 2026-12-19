@@ -98,6 +98,9 @@ class OptimizationState:
         Reason the run finished, or ``None`` while it runs.
     position : Position
         Position of the optimization the observation belongs to.
+    key : str, int, or None
+        Key of the ``branch`` or ``solve`` call that made this copy, or ``None``
+        for an optimization that lives for the whole run.
     """
 
     __slots__ = (
@@ -110,6 +113,7 @@ class OptimizationState:
         "_fe",
         "_finish_reason",
         "_gen",
+        "_key",
         "_n_obj",
         "_pareto_archive",
         "_population",
@@ -130,6 +134,7 @@ class OptimizationState:
     _population: Any
     _archive: Any
     _comparator: Any
+    _key: Any
     _surrogate_accuracy: Any
     _pareto_archive: Any
     _position: Position
@@ -162,6 +167,7 @@ class OptimizationState:
         position: Any,
         comparator: Any = None,
         surrogate_accuracy: Mapping[str, Any] | None = None,
+        key: Any = None,
     ) -> None:
         direction = _frozen_array(direction)
         setters = (
@@ -184,6 +190,7 @@ class OptimizationState:
             ("_direction", direction),
             ("_n_obj", int(n_obj)),
             ("_comparator", comparator),
+            ("_key", key),
             (
                 "_surrogate_accuracy",
                 MappingProxyType(dict(surrogate_accuracy or {})),
@@ -305,6 +312,11 @@ class OptimizationState:
     def surrogate_accuracy(self) -> Mapping[str, Any]:
         """Return a read-only mapping of positions to reported accuracies."""
         return self._surrogate_accuracy
+
+    @property
+    def key(self) -> Any:
+        """Return the branch or solve key of this optimization, or ``None``."""
+        return self._key
 
     @property
     def entropy(self) -> Any:

@@ -60,7 +60,7 @@ from saealib.problem import (
     linear_epsilon_schedule,
 )
 from saealib.problem.constraint import _feasible_mask
-from saealib.result import Result
+from saealib.result import _result_from_state
 from saealib.space import ObjectSpace
 from saealib.space.representation import RepresentationSpec
 from saealib.stages import AsyncEvaluationSubmitStage, EvaluationPlanStage
@@ -1236,7 +1236,7 @@ def test_summary_best_f_uses_archive_selection_for_equal_infeasible_cv() -> None
 
     assert state.history is not None
     summary = state.history.channel("summary")
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     assert summary["best_f"][0] == pytest.approx(float(result.f[0]))
     assert summary["best_f"][0] not in {
         summary["f_min_0"][0],

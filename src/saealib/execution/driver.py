@@ -1536,6 +1536,7 @@ class _Optimization:
         self._finished = False
         self._generation_started: set[int] = set()
         self._stop_checked: OptimizationState | None = None
+        self._stop_checked_count: int | None = None
         self._stop_result = False
         self._memory: dict[int, _StepMemory] = {}
         self._plans: dict[int, _Plan] = {}
@@ -1704,7 +1705,7 @@ class _Optimization:
 
     def _on_failure(self, restore: Any) -> None:
         """Register what puts this optimization back when the open step fails."""
-        if self.tables.outlives_step:
+        if self.tables.outlives_step and self._run.attempt is not None:
             self._run.open_attempt.journal.record_restore(restore)
 
     def _close_branches(self) -> None:
@@ -1890,6 +1891,12 @@ class _Optimization:
             self._run._commit_point()
         if step >= 1 and self._stop_holds():
             self._stop_cause = "termination"
+        if (
+            step >= 1
+            and self._stop_cause is None
+            and self._inner_optimizations_finished()
+        ):
+            self._stop_cause = "children_finished"
         if step >= 1 and self._stop_cause is not None and not self._refilling(step):
             return self._take_rows_and_finish(self._stop_cause)
         if self._refilling(step):
@@ -1954,21 +1961,61 @@ class _Optimization:
     def _stop_holds(self) -> bool:
         """Return whether the run stops on its current observation.
 
-        The condition is evaluated once per published observation and not at
-        all once a stop cause is decided: the first call after a publication
-        decides, later calls at the same observation reuse the answer, and a
-        condition that raised remembers nothing.
+        The condition is evaluated against the evaluation count the ledger
+        holds at decision time.  Its result is reused once while both the
+        published observation and that count are unchanged, and not at all once
+        a stop cause is decided; a condition that raised remembers nothing.
         """
         if self._stop_cause is not None:
             return False
         observation = self._observation
-        if self._stop_checked is observation:
+        count, remaining = self._current_evaluation_counts()
+        if self._stop_checked is observation and self._stop_checked_count == count:
             return self._stop_result
-        result = self.root.should_stop(observation)
+        current = observation
+        if observation.fe != count or observation.remaining_fe != remaining:
+            current = observation._with_evaluation_counts(count, remaining)
+        result = self.root.should_stop(current)
         self._run._check_close()
         self._stop_checked = observation
+        self._stop_checked_count = count
         self._stop_result = result
         return result
+
+    def _current_evaluation_counts(self) -> tuple[int, int | None]:
+        """Return this optimization's current evaluation count and budget left."""
+        ledger = self.tables.ledger
+        return (
+            ledger.attempt_charged(self.problem),
+            ledger.attempt_remaining_fe(self.problem),
+        )
+
+    def _inner_optimizations_finished(self) -> bool:
+        """Return whether a holder without a strategy has finished children."""
+        if self._has_strategy_role():
+            return False
+        descendants = self._descendant_optimizations()
+        return bool(descendants) and all(item._finished for item in descendants)
+
+    def _has_strategy_role(self) -> bool:
+        """Return whether the root has a component carrying the strategy role."""
+        strategy = getattr(self.root, "strategy", None)
+        if strategy is None:
+            return False
+        return any(role.name == "strategy" for role in roles_of(type(strategy)))
+
+    def _descendant_optimizations(self) -> list[_Optimization]:
+        """Return the live optimizations below this one in its tree."""
+        prefix = self.position.parts
+        found: list[_Optimization] = []
+        for position, optimization in self.tables.optimizations.items():
+            if optimization is self:
+                continue
+            parts = position.parts
+            if len(parts) > len(prefix) and parts[: len(prefix)] == prefix:
+                found.append(optimization)
+        found.sort(key=lambda item: item.position)
+        return found
 
     def _take_rows_and_finish(
         self, reason: str, row_requests: tuple[tuple[Any, ...], ...] = ()
@@ -3398,6 +3445,13 @@ class _Optimization:
     def _defer_publication(self, publication: _Publication) -> None:
         """Show a publication and settle what its consumers do not need."""
         self._show_publication(publication)
+        if self._run.attempt is None:
+            if not publication.settled:
+                self._settle_publication(publication)
+            publication.trial = None
+            publication.entry = None
+            publication.settled = True
+            return
         if self._owns_ledger:
             self._prepare_publication_records(publication)
             serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
@@ -3640,6 +3694,7 @@ class _Optimization:
                 serial = max(self._consumed_serial, self.tables.ledger.delivered_serial)
                 self.tables.ledger.publish(serial, step=publication.step)
                 self._show_publication(publication)
+                children = list(attempt.publications)
                 self._run.attempt = None
                 for child in children:
                     if not child.settled:
@@ -3971,13 +4026,19 @@ class _Optimization:
 
         The caller passes the cause it decided, so an earlier stop of the run
         stays the finish reason wherever the finish is reached from.  The last
-        observation is replaced by one carrying that reason.
+        observation is replaced by one carrying that reason, and every live
+        descendant optimization not yet finished finishes with
+        ``enclosing_finished`` through the same finish path; one that already
+        finished keeps its own reason.
         """
         if self._finished:
             return
         self._finished = True
         self.finish_reason = reason
         self._observation = self._observation._with_finish_reason(self.finish_reason)
+        for descendant in self._descendant_optimizations():
+            if not descendant._finished:
+                descendant._finish("enclosing_finished")
         if self._owns_run:
             self._run._run_end_pending = True
 

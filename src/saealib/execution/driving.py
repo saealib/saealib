@@ -37,7 +37,7 @@ from saealib.comparators._component import (
     _mark_framework_default_comparator,
 )
 from saealib.component.base import Component, _suspended_role_context
-from saealib.component.parameters import updates
+from saealib.component.position import Position
 from saealib.component.roles import (
     ParameterKind,
     ParameterSpec,
@@ -46,6 +46,7 @@ from saealib.component.roles import (
     register_role,
 )
 from saealib.component.tree import _instance_dictionary, _slot_values
+from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.archive_rows import _STANDARD_COLUMNS, append_archive_rows
 from saealib.execution.bindings import _default_comparator
@@ -53,6 +54,7 @@ from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.policies.evaluation import FidelityPromotion
 from saealib.population import Population
+from saealib.termination import Termination
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
@@ -392,6 +394,14 @@ def _written_comparator_parameters(component: Any) -> dict[str, Any]:
     return {name: getattr(component, name) for name in names}
 
 
+def _termination_slot_value(value: Any) -> Any:
+    """Return the component a termination slot holds, wrapping a plain callable."""
+    if value is not None and not isinstance(value, Component) and callable(value):
+        value = Termination(value)
+    _StopPredicate(value)
+    return value
+
+
 def _set_comparator_default_provenance(
     optimizer: Any, problem: Problem, selected: Any
 ) -> None:
@@ -428,8 +438,12 @@ class Optimizer(Component):
     termination : TerminationCondition, Termination, callable, or None, optional
         Condition the run stops on, evaluated once per published observation
         while the run may still propose.  ``None`` never stops the run.  A
-        change applied at a commit point takes effect from the next observation
-        the run consults, and an unusable value is refused where it is set.
+        plain callable is wrapped in ``Termination(callable)`` so the slot
+        holds a component.  Replace the component at ``"termination"`` with
+        ``ReplaceComponent`` or a pending write; a plain callable given at run
+        time is refused and points to ``Termination(fn)``.  The change takes
+        effect from the next observation the run consults, and an unusable
+        component is refused at the commit point.
     comparator : Comparator or None, optional
         Comparator the run ranks the initial archive with.  The runtime places
         it at this node's ``comparator`` position before the first step; a
@@ -472,6 +486,18 @@ class Optimizer(Component):
     """
 
     _required_children: ClassVar[tuple[str, ...]] = ("strategy",)
+    _optional_children: ClassVar[tuple[str, ...]] = (
+        "strategy",
+        "initializer",
+        "termination",
+        "comparator",
+    )
+    _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
+        "termination": (
+            "wrap a plain condition in Termination(fn) and replace the "
+            "termination component with it (ReplaceComponent)"
+        )
+    }
 
     def __init__(
         self,
@@ -484,8 +510,7 @@ class Optimizer(Component):
     ) -> None:
         self.strategy = strategy
         self.initializer = initializer
-        _StopPredicate(termination)  # refuse a condition the run cannot evaluate
-        self.termination = termination
+        self.termination = _termination_slot_value(termination)
         self.comparator: Any = None
         self._requested_comparator: Comparator | None = comparator
         self._requested_problem = problem
@@ -553,12 +578,6 @@ class Optimizer(Component):
         """
         runtime = _optimizer_runtime(self)
         runtime._optimization_for_component(self).receive(x, target)
-
-    @updates("termination")
-    def _change_termination(self, termination: Any) -> None:
-        """Validate and take one new stop condition."""
-        _StopPredicate(termination)
-        self.termination = termination
 
     def _prepare_comparator(self, problem: Problem) -> None:
         """Place the comparison component this run ranks its archive with.
@@ -715,6 +734,26 @@ class Optimizer(Component):
         """
         with _suspended_role_context():
             return _StopPredicate(self.termination).holds(observation)
+
+    def _replacement_diagnostics(
+        self, problem: Problem, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Refuse a termination value the run cannot evaluate."""
+        del problem, population_size
+        if self.termination is None:
+            return ()
+        try:
+            _StopPredicate(self.termination)
+        except ValidationError as error:
+            return (
+                Diagnostic(
+                    severity=Severity.ERROR,
+                    code="component_protocol_mismatch",
+                    message=str(error),
+                    path=Position.root().child_attribute("termination"),
+                ),
+            )
+        return ()
 
 
 OPTIMIZATION_ROLE = Role(

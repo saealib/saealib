@@ -57,10 +57,12 @@ class OptimizationState:
         published proposal from step 1 on.
     fe : int
         Rows charged to the optimization's problem at publication, including
-        the rows of step 0.
+        the rows of step 0.  The observation handed to the stop test carries
+        the current ledger count at decision time instead.
     remaining_fe : int or None
         Smallest remaining budget over the problem's source chain, or ``None``
-        when no problem of the chain has a budget.
+        when no problem of the chain has a budget.  The observation handed to
+        the stop test carries the current remaining budget at decision time.
     decision_count : int
         Evaluated plans the run published.
     population : Population
@@ -210,6 +212,19 @@ class OptimizationState:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
         object.__setattr__(
             clone, "_population", _read_only_collection_value(population)
+        )
+        return clone
+
+    def _with_evaluation_counts(
+        self, fe: int, remaining_fe: int | None
+    ) -> OptimizationState:
+        """Return an instance of this observation with current evaluation counts."""
+        clone = object.__new__(OptimizationState)
+        for name in OptimizationState.__slots__:
+            object.__setattr__(clone, name, object.__getattribute__(self, name))
+        object.__setattr__(clone, "_fe", int(fe))
+        object.__setattr__(
+            clone, "_remaining_fe", None if remaining_fe is None else int(remaining_fe)
         )
         return clone
 

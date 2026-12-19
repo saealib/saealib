@@ -32,7 +32,7 @@ from saealib.exceptions import (
     TrialRollbackError,
     ValidationError,
 )
-from saealib.execution.commit import SetParameter
+from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
     Initializer,
@@ -6130,8 +6130,21 @@ def test_a_new_stop_condition_applies_from_the_next_observation() -> None:
         with pytest.raises(RuntimeError, match="partial delivery"):
             runtime.step()
         assert calls == [0]
+        with pytest.raises(ConfigurationError) as refused:
+            runtime.request(
+                SetParameter(runtime.optimization.position, "termination", later)
+            )
+        assert refused.value.code == "parameter_not_settable"
+        assert any(
+            "Termination(fn)" in text
+            for diagnostic in refused.value.diagnostics
+            for text in diagnostic.resolutions
+        )
         runtime.request(
-            SetParameter(runtime.optimization.position, "termination", later)
+            ReplaceComponent(
+                runtime.tree.position_of(runtime.optimization.root.termination),
+                Termination(later),
+            )
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert calls == [0]

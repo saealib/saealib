@@ -556,7 +556,7 @@ def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
     try:
         statuses = _drive(runtime, cap=20)
         assert statuses[-1] is StepStatus.FINISHED
-        assert runtime.optimization.finish_reason == "termination"
+        assert runtime.optimization.finish_reason == "children_finished"
         assert islands[1].observation.finish_reason == "hard_max_fe"
         assert len(islands[1].observation.population) == 0
         assert len(islands[1].observation.archive) == 0

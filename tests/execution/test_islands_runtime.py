@@ -408,7 +408,7 @@ def test_islands_end_at_different_times_and_finished_island_skips_later_edges() 
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
     try:
         runtime.run()
-        assert root.observation.finish_reason == "termination"
+        assert root.observation.finish_reason == "children_finished"
         assert all(island.observation.finish_reason is not None for island in islands)
         assert len(root.observation.population) == 0
         assert len(root.observation.archive) == 0

@@ -66,6 +66,7 @@ from saealib.component.bindings import (
 from saealib.component.config import capture_configuration
 from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
+    _parameter_advice,
     _runtime_set_params,
     diagnostic_for,
     settable_parameters,
@@ -2006,8 +2007,12 @@ def _value_record(
         raise _reserved_error(component, name)
     if name not in settable_parameters(type(component)):
         error = diagnostic_for(type(component), (name,), position)
+        message = f"{type(component).__name__} does not declare {name!r} settable"
+        hint = _parameter_advice(type(component), name)
+        if hint is not None:
+            message += f"; {name!r}: {hint}"
         raise ConfigurationError(
-            f"{type(component).__name__} does not declare {name!r} settable",
+            message,
             code=error.code,
             diagnostics=(error,),
         )
@@ -2027,6 +2032,15 @@ def _value_record(
     )
 
 
+def _place_value_advice(runtime: Any, position: Position) -> str | None:
+    """Return the component slot's advice for a refused plain place value."""
+    last = position.parts[-1]
+    if type(last) is not Attribute:
+        return None
+    owner = runtime._tables.tree.get(Position(*position.parts[:-1]))
+    return _parameter_advice(type(owner), last.name)
+
+
 def _place_record(
     runtime: Any,
     position: Position,
@@ -2039,11 +2053,16 @@ def _place_record(
     if not position.parts:
         raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
     if not _structural_value_ok(value):
-        raise _config_error(
-            position,
-            "a place change needs a component, None, or a built-in container of them",
-            _PLACEMENT,
+        message = (
+            "a place change needs a component, None, or a built-in container of them"
         )
+        hint = _place_value_advice(runtime, position)
+        if hint is not None:
+            message += f"; {hint}"
+            raise _config_error(
+                position, message, _PLACEMENT, (f"{hint[0].upper()}{hint[1:]}.",)
+            )
+        raise _config_error(position, message, _PLACEMENT)
     failure, _place = _walk(runtime._tables.tree.root, position)
     if failure is not None and not any(
         len(other) <= failure + 1 and position.parts[: len(other)] == other.parts
@@ -2086,6 +2105,19 @@ def _reserved_error(component: Any, name: str) -> ConfigurationError:
 # --------------------------------------------------------------------- places
 
 
+def _declared_children(cls: type) -> tuple[str, ...]:
+    """Return the child slot names one component class declares."""
+    names: list[str] = []
+    for attribute in ("_required_children", "_optional_children"):
+        declared = getattr(cls, attribute, ())
+        if type(declared) is not tuple and type(declared) is not list:
+            continue
+        for name in declared:
+            if type(name) is str and name.isidentifier() and name not in names:
+                names.append(name)
+    return tuple(names)
+
+
 def _attribute_instance(storage: Any, segment: Attribute) -> dict[str, Any] | None:
     """Return the instance dictionary of one editable attribute, or ``None``."""
     if not _is_component(storage):
@@ -2105,7 +2137,11 @@ def _attribute_instance(storage: Any, segment: Attribute) -> dict[str, Any] | No
         return None
     if name in settable_parameters(type(storage)):
         return None
-    return instance if _places_component(instance[name], set()) else None
+    if _places_component(instance[name], set()):
+        return instance
+    if instance[name] is None and name in _declared_children(type(storage)):
+        return instance
+    return None
 
 
 def _editable(storage: Any, segment: Any) -> bool:
@@ -2205,6 +2241,7 @@ def _walk(
         return 0, None
     storage = root
     owner = last_instance = old = None
+    placed = False
     for index, segment in enumerate(parts):
         if type(segment) is Attribute:
             instance = _attribute_instance(storage, segment)
@@ -2215,12 +2252,13 @@ def _walk(
                 owner = storage
                 last_instance = instance
                 old = value
+                placed = True
             storage = value
         else:
             if not _editable(storage, segment):
                 return index, None
             storage = _raw_child(storage, segment)
-    assert last_instance is not None and old is not None
+    assert last_instance is not None and placed
     last = cast(Attribute, parts[cut - 1])
     return None, (owner, last_instance, last.name, old, storage, parts[cut:])
 

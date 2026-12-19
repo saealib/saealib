@@ -91,11 +91,13 @@ def fidelity_continuation(
     if continued is None:
         return None
     high = continued.requests[1]
+    metadata = dict(high.metadata)
+    fidelity = metadata.pop("fidelity", None)
     request = PlannedEvaluation(
         candidate_ids=np.asarray(high.candidate_ids, dtype=np.int64),
         replicates=1,
-        fidelity=high.metadata.get("fidelity"),
-        metadata=dict(high.metadata),
+        fidelity=fidelity,
+        metadata=metadata,
     )
     return Continuation(request, continued.continuation)
 

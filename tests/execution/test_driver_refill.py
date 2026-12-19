@@ -428,16 +428,17 @@ def _promotion_plan(
     ids: np.ndarray,
     progress: Progress,
     *,
+    fidelity: int = 0,
     next_fidelity: int = 1,
     promotion_count: int | None = 1,
 ) -> EvaluationPlan:
-    """Return a low-fidelity plan that promotes the best rows to a higher one."""
+    """Return a fidelity plan that promotes the best rows to another level."""
     return EvaluationPlan(
         requests=(
             PlannedEvaluation(
                 candidate_ids=ids,
+                fidelity=fidelity,
                 metadata={
-                    "fidelity": 0,
                     "next_fidelity": next_fidelity,
                     "promotion_count": promotion_count,
                 },
@@ -1024,6 +1025,52 @@ def test_a_promotion_count_larger_than_the_rows_promotes_every_row() -> None:
         for row, candidate in enumerate(high_update.candidate_ids):
             np.testing.assert_allclose(
                 written[positions[int(candidate)]], high_update.result.f[row]
+            )
+    finally:
+        runtime.close()
+
+
+def test_a_promotion_with_lower_next_fidelity_keeps_the_planned_fidelity_order() -> (
+    None
+):
+    node = Node(
+        n=2,
+        plan_factory=lambda ids, progress: (
+            _promotion_plan(ids, progress, fidelity=1, next_fidelity=0)
+            if progress.step
+            else EvaluationPlan.of(ids)
+        ),
+    )
+    node.supports_async_refill = False
+    evaluator = PollEvaluator(delay=0)
+    runtime = _make(node, evaluator, seed=17)
+    try:
+        _to_step(runtime, 2)
+        lows, highs = _promotions(evaluator)
+        assert len(lows) == 1
+        assert len(highs) == 1
+        low = lows[0]
+        high = highs[0]
+        low_update = _last_update(evaluator, int(low.request_id))
+        high_update = _last_update(evaluator, int(high.request_id))
+        low_result = low_update.result
+        high_result = high_update.result
+        assert low_result is not None
+        assert high_result is not None
+        promoted = int(high.candidate_ids[0])
+        low_row = int(np.flatnonzero(low.candidate_ids == promoted)[0])
+        high_row = int(np.flatnonzero(high.candidate_ids == promoted)[0])
+        assert (low_result.f[low_row] != high_result.f[high_row]).any()
+        delivers = [entry for entry in node.applied if entry["plan"] == 1]
+        assert len(delivers) == 1
+        assert delivers[0]["final"] is True
+        positions = {
+            int(candidate): row for row, candidate in enumerate(delivers[0]["ids"])
+        }
+        written = np.asarray(delivers[0]["f"], dtype=np.float64)
+        for row, candidate in enumerate(low_update.candidate_ids):
+            np.testing.assert_allclose(
+                written[positions[int(candidate)]], low_result.f[row]
             )
     finally:
         runtime.close()

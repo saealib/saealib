@@ -1127,11 +1127,28 @@ class _CommitPoint:
                         f"{record.position} no longer places "
                         f"{type(component).__name__}, which the change targets",
                     )
+        from saealib.comparators._component import _FRAMEWORK_DEFAULT_MARK
+
+        cleared: set[int] = set()
+        for position in sorted(self.entering):
+            component = new[position]
+            if id(component) in cleared:
+                continue
+            data, _ = _instance_dictionary(component)
+            if data is None or data.get(_FRAMEWORK_DEFAULT_MARK) is not True:
+                continue
+            cleared.add(id(component))
+            self.undo.append((data, _FRAMEWORK_DEFAULT_MARK, True))
+            data[_FRAMEWORK_DEFAULT_MARK] = False
         entering = {id(new[position]) for position in self.entering}
 
         def record(component: Any) -> None:
             data = component.__dict__
-            for name in ("comparator", "_default_component_provenance"):
+            for name in (
+                "comparator",
+                "_default_component_provenance",
+                "_required_children",
+            ):
                 self.undo.append((data, name, data.get(name, MISSING)))
 
         if _prepare_child_comparators(
@@ -1291,6 +1308,43 @@ class _CommitPoint:
                 if owner is not None:
                     by_part.setdefault(owner, set()).add(node)
                 node = self.applied_tree.parent_of(node)
+        changed_parts = set(by_part)
+        for record, _before, _written in self.events:
+            parts_prefix = record.position.parts[:-1]
+            while True:
+                holder = Position(*parts_prefix)
+                owner = owners.get(holder)
+                if owner is not None:
+                    changed_parts.add(owner)
+                    break
+                if not parts_prefix:
+                    break
+                parts_prefix = parts_prefix[:-1]
+        from saealib.execution.preparation.components import (
+            _required_component_diagnostics,
+        )
+
+        for root_position in sorted(changed_parts):
+            part = parts[root_position]
+            for diagnostic in _required_component_diagnostics(part):
+                if diagnostic.severity is not Severity.ERROR:
+                    continue
+                error = ConfigurationError(
+                    diagnostic.message,
+                    code=diagnostic.code,
+                    diagnostics=(diagnostic,),
+                )
+                position = (
+                    diagnostic.path
+                    if isinstance(diagnostic.path, Position)
+                    else root_position
+                )
+                raise _RejectionError(
+                    position,
+                    error,
+                    diagnostic=diagnostic,
+                    source=self._source_for(diagnostic),
+                )
         for root_position, positions in by_part.items():
             part = parts[root_position]
             existing = self.tables.optimizations.get(root_position)

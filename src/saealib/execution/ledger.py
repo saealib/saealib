@@ -48,6 +48,17 @@ from saealib.problem.problem import _problem_identity, _ProblemIdentity
 _EXTERNAL_ID_METADATA = "external_id"
 _ATTEMPT_METADATA = "attempt"
 _FIDELITY_METADATA = "fidelity"
+
+
+def _reject_fidelity_metadata(metadata: Mapping[str, Any]) -> None:
+    """Refuse a request that gives its fidelity in metadata."""
+    if _FIDELITY_METADATA in metadata:
+        raise ValidationError(
+            "a request's fidelity belongs in the dedicated fidelity field, "
+            "not in metadata"
+        )
+
+
 _COST_METADATA = "estimated_cost"
 
 _STATE_VERSION = 5
@@ -423,11 +434,14 @@ class PlannedEvaluation:
         Independent re-evaluations of the same rows.  Each replicate is its
         own physical request and is charged on its own.
     fidelity : int, float, str or None, optional
-        Fidelity level handed to the evaluator through the request metadata.
+        Fidelity level of the request.  It is the only place a request carries
+        its fidelity; the evaluator receives it as ``metadata["fidelity"]``
+        only when the request is submitted or reattached.
     metadata : Mapping[str, PortableValue], optional
         Values the ledger returns with the request's arrivals and uses in the
         logical identity.  They must be portable and picklable; sequence
-        shapes are kept.
+        shapes are kept.  The key ``"fidelity"`` is refused, because fidelity
+        belongs in the dedicated field.
     """
 
     candidate_ids: np.ndarray
@@ -463,6 +477,7 @@ class PlannedEvaluation:
         metadata = _portable_copy(
             dict(self.metadata), where="metadata", error=ValidationError
         )
+        _reject_fidelity_metadata(metadata)
         try:
             pickle.dumps(metadata)
         except (TypeError, pickle.PickleError) as exc:
@@ -2215,6 +2230,7 @@ class _EvaluationLedger:
         problem_record: _ProblemRecord,
     ) -> tuple[GenomeBatch | None, str | None, str]:
         """Return the payload, identity and input digest of one request."""
+        _reject_fidelity_metadata(request.metadata)
         candidate_ids = request.candidate_ids
         payload: GenomeBatch | None = None
         genome_digest: str | None = None

@@ -4246,7 +4246,7 @@ class _CombinedRequestView:
         self.request_id = np.int64(request.request_id)
         self.candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
         metadata = dict(request.metadata)
-        if "fidelity" not in metadata and request.fidelity is not None:
+        if request.fidelity is not None:
             metadata["fidelity"] = request.fidelity
         self.metadata = metadata
 

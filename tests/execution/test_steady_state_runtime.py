@@ -1007,7 +1007,7 @@ def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> N
         lambda ids: EvaluationPlan(
             requests=(
                 PlannedEvaluation(
-                    candidate_ids=ids, metadata={"fidelity": 0, "next_fidelity": 1}
+                    candidate_ids=ids, fidelity=0, metadata={"next_fidelity": 1}
                 ),
             ),
             completion_rule="fidelity_promotion",

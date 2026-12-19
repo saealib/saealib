@@ -1,0 +1,54 @@
+"""A driven request carries its fidelity only in the dedicated field."""
+
+from __future__ import annotations
+
+from typing import Any, cast
+
+import numpy as np
+import pytest
+from test_branch_solve import _problem
+from test_driver import ScriptedEvaluator, Strategy
+
+from saealib import RandomInitializer, max_gen
+from saealib.exceptions import ValidationError
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import Optimizer, StepStatus
+from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
+from saealib.execution.ledger import PlannedEvaluation
+
+
+def test_a_planned_evaluation_refuses_fidelity_in_metadata() -> None:
+    ids = np.array([1, 2], dtype=np.int64)
+    with pytest.raises(ValidationError, match="dedicated fidelity field"):
+        PlannedEvaluation(candidate_ids=ids, metadata={"fidelity": 0})
+    with pytest.raises(ValidationError, match="dedicated fidelity field"):
+        LedgerEvaluationPlan.of(ids, metadata={"fidelity": 0})
+
+
+def test_a_planner_request_with_fidelity_in_metadata_is_refused_before_booking() -> (
+    None
+):
+    def plan_factory(strategy: Any, offspring: Any) -> Any:
+        del strategy
+        ids = np.asarray(offspring.get_array("id")[: len(offspring)], dtype=np.int64)
+        plan = LedgerEvaluationPlan.of(ids)
+        cast(Any, plan.requests[0].metadata)["fidelity"] = 0
+        return plan
+
+    root = Optimizer(
+        Strategy(n=1, plan_factory=plan_factory),
+        RandomInitializer(2, 2),
+        max_gen(3),
+    )
+    evaluator = ScriptedEvaluator()
+    runtime = _Runtime(root, _problem(2), evaluator, seed=1)
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        charged = runtime.ledger.charged
+        submitted = len(evaluator.submitted)
+        with pytest.raises(ValidationError, match="dedicated fidelity field"):
+            runtime.step()
+        assert runtime.ledger.charged == charged
+        assert len(evaluator.submitted) == submitted
+    finally:
+        runtime.close()

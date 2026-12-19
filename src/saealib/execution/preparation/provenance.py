@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from saealib.comparators._component import _is_framework_default_comparator
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary
 from saealib.diagnostics import Diagnostic, Severity
@@ -31,6 +32,10 @@ def _check_default_component_provenance(
             selected_position = position.child_attribute(attribute)
             selected = part.tree.get(selected_position)
             if selected is None or id(selected) != recorded_id:
+                continue
+            if attribute == "comparator" and not _is_framework_default_comparator(
+                selected
+            ):
                 continue
             diagnostics.append(
                 Diagnostic(

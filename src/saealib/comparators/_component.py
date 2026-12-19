@@ -37,6 +37,18 @@ if TYPE_CHECKING:
 
 __all__ = ["_comparator_component"]
 
+_FRAMEWORK_DEFAULT_MARK = "_framework_default_comparator"
+
+
+def _is_framework_default_comparator(component: Any) -> bool:
+    """Return whether the framework chose the comparator component."""
+    return getattr(component, _FRAMEWORK_DEFAULT_MARK, False) is True
+
+
+def _mark_framework_default_comparator(component: Any) -> None:
+    """Mark a comparator component as chosen by the framework."""
+    setattr(component, _FRAMEWORK_DEFAULT_MARK, True)
+
 
 class _ComparatorComponent(Component):
     """Rank a working collection with a conventional comparator.
@@ -65,6 +77,15 @@ class _ComparatorComponent(Component):
     def __init__(self, comparator: Comparator, *, seed: Any = None) -> None:
         self.comparator = comparator
         self.seed = seed
+        self._written_parameters: tuple[str, ...] = ()
+
+    def set_params(self, /, **changes: Any) -> None:
+        """Apply declared parameter changes and remember the names written."""
+        super().set_params(**changes)
+        recorded = self.__dict__.get("_written_parameters", ())
+        added = tuple(name for name in changes if name not in recorded)
+        if added:
+            self.__dict__["_written_parameters"] = (*recorded, *added)
 
     @property
     def eps_cv(self) -> float:

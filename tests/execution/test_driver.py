@@ -4469,7 +4469,8 @@ def _promotion(ids: Any) -> EvaluationPlan:
         requests=(
             PlannedEvaluation(
                 candidate_ids=np.asarray(ids, dtype=np.int64),
-                metadata={"fidelity": 0, "next_fidelity": 1, "promotion_count": 1},
+                fidelity=0,
+                metadata={"next_fidelity": 1, "promotion_count": 1},
             ),
         ),
         completion_rule="fidelity_promotion",

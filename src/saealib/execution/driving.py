@@ -31,7 +31,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 import numpy as np
 
 from saealib.comparators import Comparator
-from saealib.comparators._component import _comparator_component
+from saealib.comparators._component import (
+    _comparator_component,
+    _is_framework_default_comparator,
+    _mark_framework_default_comparator,
+)
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.parameters import updates
 from saealib.component.roles import (
@@ -371,6 +375,38 @@ register_role(
 )
 
 
+def _declare_required_comparator(optimizer: Any) -> None:
+    """Declare the comparator slot required on an optimizer that placed one."""
+    records = getattr(optimizer, "_required_children", ())
+    if not isinstance(records, (tuple, list)) or not all(
+        isinstance(item, str) for item in records
+    ):
+        return
+    if "comparator" not in records:
+        optimizer._required_children = (*records, "comparator")
+
+
+def _written_comparator_parameters(component: Any) -> dict[str, Any]:
+    """Return the published values of settable parameters written to a comparator."""
+    names = getattr(component, "_written_parameters", ())
+    return {name: getattr(component, name) for name in names}
+
+
+def _set_comparator_default_provenance(
+    optimizer: Any, problem: Problem, selected: Any
+) -> None:
+    """Record the framework-default provenance report of a chosen comparator."""
+    optimizer._default_component_provenance = (
+        (
+            "comparator",
+            "framework default",
+            "Selected from the number of objectives: n_obj = "
+            f"{problem.n_obj} uses {type(selected).__name__}.",
+            id(optimizer.comparator),
+        ),
+    )
+
+
 class Optimizer(Component):
     """One optimization, managed: the root of a driven run.
 
@@ -527,31 +563,42 @@ class Optimizer(Component):
     def _prepare_comparator(self, problem: Problem) -> None:
         """Place the comparison component this run ranks its archive with.
 
-        The runtime calls this once, before it builds the component tree, so
-        the component joins the run's columns and streams.  An explicit
-        comparator wins and enters the run as a copy, so a later change to the
-        caller's object does not reach the run; without one the objective
-        count, direction, and tolerances of the problem choose the comparator,
-        and a later run of another problem chooses again.
+        The runtime calls this before it builds the component tree, so the
+        component joins the run's columns and streams.  An explicit comparator
+        given at construction or by a run-time replacement keeps its published
+        component and current parameters; it enters the run as a copy when the
+        construction request is first prepared.  A comparator chosen by the
+        framework from the problem is chosen again for another problem, keeps
+        its provenance report, and carries over the settable parameters written
+        to it by a run.  The slot becomes a required child wherever a comparator
+        is placed.
         """
-        requested = self._requested_comparator
-        if requested is None:
-            if self.strategy is None:
+        published = self.comparator
+        if published is not None:
+            if _is_framework_default_comparator(published):
+                written = _written_comparator_parameters(published)
+                selected = cast(Comparator, _default_comparator(problem))
+                component = _comparator_component(selected, problem)
+                if written:
+                    component.set_params(**written)
+                _mark_framework_default_comparator(component)
+                self.comparator = component
+                _set_comparator_default_provenance(self, problem, selected)
+        else:
+            requested = self._requested_comparator
+            if requested is not None:
+                self.comparator = _comparator_component(requested, problem)
+            elif self.strategy is None:
                 self.comparator = None
                 return
-            selected = cast(Comparator, _default_comparator(problem))
-            self.comparator = _comparator_component(selected, problem)
-            self._default_component_provenance = (
-                (
-                    "comparator",
-                    "framework default",
-                    "Selected from the number of objectives: n_obj = "
-                    f"{problem.n_obj} uses {type(selected).__name__}.",
-                    id(self.comparator),
-                ),
-            )
-        else:
-            self.comparator = _comparator_component(requested, problem)
+            else:
+                selected = cast(Comparator, _default_comparator(problem))
+                component = _comparator_component(selected, problem)
+                _mark_framework_default_comparator(component)
+                self.comparator = component
+                _set_comparator_default_provenance(self, problem, selected)
+        if getattr(self, "comparator", None) is not None:
+            _declare_required_comparator(self)
 
     def initialize(
         self,

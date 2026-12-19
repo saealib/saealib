@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
 
@@ -31,7 +31,7 @@ from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
-from saealib.problem import Problem
+from saealib.problem import Problem, ProblemView
 from saealib.registry import register
 from saealib.space import BoundsService
 from saealib.space.representation import RepresentationSpec
@@ -149,7 +149,7 @@ def _updated_pbest(
     return pbest_x, pbest_f, pbest_cv
 
 
-def _pso_problem_refusal(problem: Problem) -> str | None:
+def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
     """Return why a driven swarm cannot optimise ``problem``, or ``None``."""
     if problem.n_obj != 1:
         return (
@@ -512,8 +512,8 @@ class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
         """Return the particle-state columns the driven collections carry."""
         return _particle_columns(problem)
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Refuse a bound problem the swarm does not drive before entry."""
         del population_size
@@ -530,7 +530,7 @@ class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
                     ),
                 ),
             )
-        _driver_bounds(problem)
+        _driver_bounds(cast(Any, problem))
         return ()
 
     def ask(

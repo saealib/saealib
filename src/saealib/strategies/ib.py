@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
     from saealib.problem import Problem
+    from saealib.problem.view import ProblemView
 
 
 def build_ib_template() -> Pipeline:
@@ -214,7 +215,7 @@ def _select_feature_encoder(space: Any, feature_encoder: Any) -> tuple[Any, str 
 
 
 def _feature_encoder_diagnostics(
-    problem: Problem, feature_encoder: Any
+    problem: Problem | ProblemView, feature_encoder: Any
 ) -> tuple[Diagnostic, ...]:
     """Return the default-encoder diagnostic for ``problem``."""
     encoder, reason = _select_feature_encoder(problem.space, feature_encoder)
@@ -316,8 +317,8 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         )
         self.feature_encoder = feature_encoder
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Return the feature-encoder diagnostics for ``problem``."""
         del population_size

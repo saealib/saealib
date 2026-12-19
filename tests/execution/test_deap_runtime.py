@@ -640,7 +640,7 @@ def test_the_deap_hook_checks_the_problem_when_it_enters() -> None:
             allow_partial_tell=False,
         )
         with pytest.raises(ConfigurationError, match="DeapGenerateUpdateAlgorithm"):
-            component._replacement_diagnostics(problem, None)
+            component.check_problem(problem, None)
 
 
 def test_generation_based_deap_run_completes() -> None:

@@ -11,6 +11,7 @@ from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
 from saealib.execution._optimization_parts import (
+    _carries_optimization_role,
     _optimization_parts,
     _position_problems,
 )
@@ -102,9 +103,10 @@ class Islands(Optimizer):
     ) -> None:
         islands = tuple(optimizers)
         for index, island in enumerate(islands):
-            if not isinstance(island, Optimizer):
+            if not _carries_optimization_role(island):
                 raise ValidationError(
-                    f"island {index} must be an Optimizer, not {type(island).__name__}"
+                    f"island {index} must carry the optimization role, not "
+                    f"{type(island).__name__}"
                 )
         if isinstance(migration_interval, (bool, np.bool_)) or not isinstance(
             migration_interval, (int, np.integer)
@@ -224,12 +226,12 @@ class Islands(Optimizer):
             return True
         return super().should_stop(observation)
 
-    def _replacement_diagnostics(
+    def check_problem(
         self, problem: Any, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Return the diagnostics of migration between the islands."""
         diagnostics: list[Diagnostic] = list(
-            super()._replacement_diagnostics(problem, population_size)
+            super().check_problem(problem, population_size)
         )
         if self.migration_interval <= 0:
             return tuple(diagnostics)

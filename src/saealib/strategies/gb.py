@@ -65,7 +65,7 @@ from saealib.surrogate.training_set import _require_own_for_driver
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
-    from saealib.problem import Problem
+    from saealib.problem.view import ProblemView
 
 
 def build_gb_template(gen_ctrl: int) -> Pipeline:
@@ -321,8 +321,8 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         if self.gen_ctrl > 0:
             self._require_surrogate_ready()
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Return the feature-encoder diagnostics for ``problem``."""
         del population_size

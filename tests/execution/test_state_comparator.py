@@ -49,9 +49,11 @@ def test_an_explicit_comparator_is_reported_by_the_state() -> None:
         runtime.step()
         state = runtime.optimization.observation
         root_comparator = runtime.optimization.root.comparator
-        assert state.comparator is root_comparator
+        assert state.comparator is root_comparator.comparator
+        assert state.comparator is not explicit
         assert state.comparator is not problem.comparator
-        assert isinstance(state.comparator.comparator, ParetoComparator)
+        assert isinstance(state.comparator, ParetoComparator)
+        assert state.comparator.direction.tolist() == [-1.0, -1.0]
         assert isinstance(problem.comparator, NSGA2Comparator)
 
 
@@ -61,5 +63,7 @@ def test_the_default_run_reports_the_root_comparator_it_ranks_with() -> None:
     with closing(runtime):
         runtime.step()
         state = runtime.optimization.observation
-        assert state.comparator is runtime.optimization.root.comparator
+        assert state.comparator is runtime.optimization.root.comparator.comparator
+        assert isinstance(state.comparator, NSGA2Comparator)
+        assert state.comparator.direction.tolist() == [-1.0, -1.0]
         assert state.comparator is not problem.comparator

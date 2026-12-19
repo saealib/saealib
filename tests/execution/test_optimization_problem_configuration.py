@@ -344,7 +344,7 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
     seen: dict[str, int | None] = {}
 
     class Recording(Strategy):
-        def _replacement_diagnostics(
+        def check_problem(
             self, problem: Any, population_size: int | None
         ) -> tuple[Any, ...]:
             seen[self.label] = population_size

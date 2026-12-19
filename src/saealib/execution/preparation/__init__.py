@@ -30,6 +30,8 @@ from saealib.execution._optimization_parts import (
     _problem_decided,
 )
 from saealib.execution.preparation import _checks, components
+from saealib.execution.preparation.problem_hooks import _problem_hook_checks
+from saealib.problem.view import ProblemView
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
@@ -77,14 +79,34 @@ def _ordered_unique(diagnostics: Iterable[Diagnostic]) -> tuple[Diagnostic, ...]
 
 
 def _problem_checks(
-    part: _OptimizationPart, problem: Problem
+    part: _OptimizationPart,
+    problem: Problem,
+    *,
+    problem_view: ProblemView | None = None,
 ) -> tuple[Diagnostic, ...]:
     """Return the diagnostics of one optimization part for its problem."""
-    return tuple(
-        diagnostic
-        for check in _checks._PROBLEM_CHECKS
-        for diagnostic in check(part, problem)
+    if problem_view is None:
+        problem_view = ProblemView(problem)
+    return (
+        *(
+            diagnostic
+            for check in _checks._PROBLEM_CHECKS
+            for diagnostic in check(part, problem)
+        ),
+        *_problem_hook_checks(part, problem_view),
     )
+
+
+def _preparation_view(problem: Any, views: dict[int, ProblemView]) -> ProblemView:
+    """Return the one preparation view of ``problem`` for one call."""
+    if isinstance(problem, ProblemView):
+        return problem
+    key = id(problem)
+    view = views.get(key)
+    if view is None:
+        view = ProblemView(problem)
+        views[key] = view
+    return view
 
 
 def preparation_diagnostics(
@@ -126,10 +148,18 @@ def preparation_diagnostics(
         for check in _checks._CHECKS:
             diagnostics.extend(check(part))
     position_problems = _position_problems(tree, problem)
+    views: dict[int, ProblemView] = {}
     for root_position, part in parts.items():
         if not _problem_decided(part):
             continue
-        diagnostics.extend(_problem_checks(part, position_problems[root_position]))
+        part_problem = position_problems[root_position]
+        diagnostics.extend(
+            _problem_checks(
+                part,
+                part_problem,
+                problem_view=_preparation_view(part_problem, views),
+            )
+        )
     return tree, _ordered_unique(diagnostics)
 
 

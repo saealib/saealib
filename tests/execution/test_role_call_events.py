@@ -1,0 +1,414 @@
+"""Role-call callback events and their delivery timing."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from _evaluator_limits import _runtime_configured
+from test_branch_solve import Caller, _inner_problem, _template
+from test_branch_solve import _problem as _branch_problem
+from test_branch_solve import _run as _branch_run
+from test_driver import ScriptedEvaluator, Strategy, _problem
+from test_islands_runtime import _island
+from test_islands_runtime import _problem as _island_problem
+
+from saealib import RandomInitializer, RoleCallEvent, SerialEvaluator, max_gen
+from saealib.component import Component, boundary, register_role, roles_of
+from saealib.component.position import Position
+from saealib.execution.driver import _Runtime
+from saealib.execution.driving import (
+    OptimizationStrategy,
+    Optimizer,
+    Proposal,
+    StepStatus,
+)
+from saealib.execution.islands import Islands
+
+
+def test_role_call_events_reach_the_root_with_positions() -> None:
+    problem = _problem()
+    root = Optimizer(
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        problem=problem,
+    )
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=1)
+    events: list[RoleCallEvent] = []
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        for _ in range(6):
+            if runtime.step() is StepStatus.FINISHED:
+                break
+        assert events
+        assert any(event.position == Position.root() for event in events)
+        assert any(
+            str(event.position) == "strategy" and event.role == "strategy"
+            for event in events
+        )
+        assert {event.phase for event in events} == {"before", "after"}
+        assert all(isinstance(event.position, Position) for event in events)
+    finally:
+        runtime.close()
+
+
+def test_role_call_events_reach_islands_with_positions() -> None:
+    base = _island_problem()
+    islands = [
+        _island(base.derive(), [[0.0, 0.0]], generations=1),
+        _island(base.derive(), [[1.0, 1.0]], generations=1),
+    ]
+    root = Islands(islands, migration_interval=0)
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
+    events: list[RoleCallEvent] = []
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.run()
+        positions = {str(event.position) for event in events}
+        assert any(
+            position == "islands[0]" or position.startswith("islands[0].")
+            for position in positions
+        )
+        assert any(
+            position == "islands[1]" or position.startswith("islands[1].")
+            for position in positions
+        )
+        assert all(
+            position == ""
+            or position == "termination"
+            or position == "islands[0]"
+            or position.startswith("islands[0].")
+            or position == "islands[1]"
+            or position.startswith("islands[1].")
+            for position in positions
+        )
+    finally:
+        runtime.close()
+
+
+def test_role_call_events_reach_a_solve_copy_after_the_outer_step_commits() -> None:
+    inner = _template(1, 1)
+    outer = _branch_problem(2)
+    events: list[RoleCallEvent] = []
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            position = runtime.tree.position_of(getattr(strategy, "inner"))
+            baseline = len(events)
+            seen["result"] = strategy.solve(
+                getattr(strategy, "inner"),
+                key="events",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+            seen["position"] = position
+            seen["during"] = list(events[baseline:])
+
+    runtime, _root, _caller, _statuses = _branch_run(
+        action, outer, attrs={"inner": inner}, generations=1
+    )
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        before = len(events)
+        runtime.step()
+        position = seen["position"]
+        assert seen["position"].parts
+        assert not any(
+            event.position is not None
+            and event.position.parts[: len(position.parts)] == position.parts
+            for event in seen["during"]
+        )
+        delivered = [
+            event
+            for event in events[before:]
+            if event.position is not None
+            and event.position.parts[: len(position.parts)] == position.parts
+        ]
+        assert delivered
+        assert {event.phase for event in delivered} == {"before", "after"}
+        assert seen["result"].position == position
+    finally:
+        runtime.close()
+
+
+def test_role_call_events_of_a_failed_solve_copy_are_not_delivered() -> None:
+    class Failing(Strategy):
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            raise RuntimeError("the copy failed")
+
+    inner = Optimizer(
+        strategy=Failing(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    outer = _branch_problem(2)
+    events: list[RoleCallEvent] = []
+    seen: dict[str, Any] = {}
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            seen["position"] = runtime.tree.position_of(getattr(strategy, "inner"))
+            strategy.solve(
+                getattr(strategy, "inner"),
+                key="failed",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _root, _caller, _statuses = _branch_run(
+        action, outer, attrs={"inner": inner}, generations=1
+    )
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        with pytest.raises(RuntimeError, match="the copy failed"):
+            runtime.step()
+        position = seen["position"]
+        assert not any(
+            event.position is not None
+            and event.position.parts[: len(position.parts)] == position.parts
+            for event in events
+        )
+    finally:
+        runtime.close()
+
+
+def test_role_call_events_are_built_only_with_a_handler(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class RoleOnly(Component):
+        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ) -> None:
+            pass
+
+        def should_stop(self, observation: Any) -> bool:
+            return False
+
+    register_role(RoleOnly, roles_of(Optimizer)[0])
+    problem = _branch_problem(2)
+    original = boundary.RoleCallEvent
+    built: list[tuple[Any, ...]] = []
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        built.append(args)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(boundary, "RoleCallEvent", counting)
+    without = _Runtime(RoleOnly(), problem, SerialEvaluator(), seed=1)
+    try:
+        without.run()
+    finally:
+        without.close()
+    assert built == []
+
+    received: list[RoleCallEvent] = []
+    with_handler = _Runtime(RoleOnly(), problem, SerialEvaluator(), seed=1)
+    try:
+        with_handler.callbacks.register(RoleCallEvent, received.append)
+        with_handler.run()
+    finally:
+        with_handler.close()
+    assert built
+    assert received
+    assert {event.phase for event in received} == {"before", "after"}
+
+
+class _FailOnce(Strategy):
+    def __init__(self, n: int = 2, state: dict[str, bool] | None = None) -> None:
+        super().__init__(n=n)
+        self.fail_state = {"fail": True} if state is None else state
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        if self.fail_state["fail"] and progress.step >= 1:
+            self.fail_state["fail"] = False
+            raise RuntimeError("the root failed")
+        return super().propose(
+            population,
+            archive,
+            progress=progress,
+            limit=limit,
+            comparator=comparator,
+        )
+
+
+def _event_trace(runtime: Any, events: list[RoleCallEvent]) -> list[tuple[Any, ...]]:
+    return [
+        (str(event.position), event.role, event.method, event.phase) for event in events
+    ]
+
+
+def test_a_failed_root_step_delivers_no_role_call_events() -> None:
+    problem = _problem()
+    root = Optimizer(
+        strategy=_FailOnce(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        problem=problem,
+    )
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5)
+    events: list[RoleCallEvent] = []
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        before = list(events)
+        with pytest.raises(RuntimeError, match="the root failed"):
+            runtime.step()
+        assert events == before
+    finally:
+        runtime.close()
+
+
+def test_a_retried_root_step_delivers_each_role_call_once() -> None:
+    problem = _problem()
+    root = Optimizer(
+        strategy=_FailOnce(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        problem=problem,
+    )
+    runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=5)
+    events: list[RoleCallEvent] = []
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        with pytest.raises(RuntimeError, match="the root failed"):
+            runtime.step()
+        before_retry = list(events)
+        for _ in range(20):
+            if runtime.step() is not StepStatus.WAITING:
+                break
+        delivered = _event_trace(runtime, events[len(before_retry) :])
+        assert delivered.count(("", "optimization", "propose", "before")) == 1
+        assert delivered.count(("", "optimization", "propose", "after")) == 1
+        assert delivered.count(("strategy", "strategy", "propose", "before")) == 1
+        assert delivered.count(("strategy", "strategy", "propose", "after")) == 1
+        assert delivered.count(("", "optimization", "should_stop", "before")) <= 1
+        assert delivered.count(("", "optimization", "should_stop", "after")) <= 1
+    finally:
+        runtime.close()
+
+
+def test_role_call_events_follow_call_order_around_an_inner_solve() -> None:
+    inner = _template(1, 1)
+    outer = _branch_problem(2)
+    events: list[RoleCallEvent] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                getattr(strategy, "inner"),
+                key="ordered",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _root, _caller, _statuses = _branch_run(
+        action, outer, attrs={"inner": inner}, generations=1
+    )
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        before = len(events)
+        runtime.step()
+        delivered = events[before:]
+        outer_before = next(
+            index
+            for index, event in enumerate(delivered)
+            if str(event.position) == "strategy"
+            and event.role == "strategy"
+            and event.method == "propose"
+            and event.phase == "before"
+        )
+        outer_after = next(
+            index
+            for index, event in enumerate(delivered)
+            if str(event.position) == "strategy"
+            and event.role == "strategy"
+            and event.method == "propose"
+            and event.phase == "after"
+        )
+        inner_indices = [
+            index
+            for index, event in enumerate(delivered)
+            if event.position is not None
+            and str(event.position).startswith("strategy.inner")
+        ]
+        assert inner_indices
+        assert outer_before < min(inner_indices)
+        assert max(inner_indices) < outer_after
+    finally:
+        runtime.close()
+
+
+def test_role_call_events_reach_a_nested_copy_with_position_and_key() -> None:
+    child = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
+    seen_child: list[tuple[str, Any]] = []
+
+    class Holder(OptimizationStrategy):
+        requires_surrogate = False
+
+        def __init__(self, nested: Optimizer) -> None:
+            self.child = nested
+
+        def propose(self, population, archive, *, progress, limit, comparator=None):
+            del archive, progress, limit, comparator
+            self.child.step_once()
+            seen_child.append(
+                (str(self.child.observation.position), self.child.observation.key)
+            )
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, *, progress, comparator=None
+        ) -> None:
+            pass
+
+    template = Optimizer(
+        strategy=Holder(child),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
+    events: list[RoleCallEvent] = []
+
+    def action(strategy: Caller, progress: Any) -> None:
+        if progress.step == 1:
+            strategy.solve(
+                getattr(strategy, "inner"),
+                key="nested",
+                problem=_inner_problem(),
+                evaluator=SerialEvaluator(),
+            )
+
+    runtime, _root, _caller, _statuses = _branch_run(
+        action, _branch_problem(2), attrs={"inner": template}, generations=1
+    )
+    runtime.callbacks.register(RoleCallEvent, events.append)
+    try:
+        runtime.step()
+        runtime.step()
+        positions = {str(event.position) for event in events}
+        assert any(
+            position == "strategy.inner.strategy.child"
+            or position.startswith("strategy.inner.strategy.child.")
+            for position in positions
+        )
+        assert seen_child
+        child_position, child_key = seen_child[-1]
+        assert child_position == "strategy.inner.strategy.child"
+        assert child_key == "nested"
+    finally:
+        runtime.close()

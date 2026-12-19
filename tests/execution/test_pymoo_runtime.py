@@ -75,7 +75,7 @@ from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.feedback import MixedFeedback
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
-from saealib.problem import Problem
+from saealib.problem import Problem, ProblemView
 from saealib.problem.constraint import (
     EqualityConstraint,
     InequalityConstraint,
@@ -1319,8 +1319,9 @@ def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None
 
     problem = _problem()
     component = _pymoo(problem, _SimulatedSizeEngine(4))
-    assert component._replacement_diagnostics(problem, 4) == ()
-    mismatch = component._replacement_diagnostics(problem, 5)
+    view = ProblemView(problem)
+    assert component.check_problem(view, 4) == ()
+    mismatch = component.check_problem(view, 5)
     assert [item.code for item in mismatch] == ["pymoo_pop_size_mismatch"]
     root = DrivenOptimizer(
         strategy=_direct_component(n_offspring=4, algorithm=component),

@@ -16,7 +16,7 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import driver as _driver
-from saealib.execution._optimization_parts import _carries_role
+from saealib.execution._optimization_parts import _carries_optimization_role
 from saealib.execution.commit import _check_child_problem, _refuses_injected_rows
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import (
@@ -57,7 +57,7 @@ def _check_template(tables: Any, template: Any, position: Position) -> Position:
         template_position = tables.tree.position_of(template)
     except KeyError:
         _refuse(position, "template is not in the caller's tree", "component_unbound")
-    if not _carries_role(template, "optimization"):
+    if not _carries_optimization_role(template):
         _refuse(
             template_position, "a template needs the optimization role", "template_role"
         )
@@ -127,6 +127,7 @@ def _copy_template(
     problem: Any,
     template_position: Position,
     *,
+    store: Any,
     without_initializer: bool = False,
     caller_enclosing: tuple[Any, ...] = (),
 ) -> tuple[Any, Any, dict[Position, Any]]:
@@ -167,7 +168,11 @@ def _copy_template(
             *caller_enclosing,
         )
         _check_child_problem(part, part_problem, enclosing)
-        for diagnostic in _problem_checks(part, part_problem):
+        for diagnostic in _problem_checks(
+            part,
+            part_problem,
+            problem_view=store.problem_view(part_problem),
+        ):
             if diagnostic.severity is Severity.ERROR:
                 raise ConfigurationError(
                     diagnostic.message,
@@ -237,11 +242,20 @@ def _create_branch(
         *_driver._enclosing_problems(tables.tree, template_position, outer_problems),
         *tables.enclosing,
     )
+    # A refused copy is undone alone, because its caller may catch the error.
+    created = _driver._TrialJournal()
+    hooks = _driver._RoleHooks(
+        allocator=run.allocator,
+        trace=run.hooks.trace,
+        journal=created,
+    )
+    store = _driver._BindingStore(hooks=hooks)
     copied, tree, problems = _copy_template(
         template,
         outer_problems,
         resolved,
         template_position,
+        store=store,
         without_initializer=rows is not None,
         caller_enclosing=enclosing,
     )
@@ -255,14 +269,6 @@ def _create_branch(
         common=common,
     )
     streams = _RandomStreams(seed)
-    # A refused copy is undone alone, because its caller may catch the error.
-    created = _driver._TrialJournal()
-    hooks = _driver._RoleHooks(
-        allocator=run.allocator,
-        trace=run.hooks.trace,
-        journal=created,
-    )
-    store = _driver._BindingStore(hooks=hooks)
     ledger = run.ledger
     if evaluator is not None:
         limits = _read_evaluation_limits(evaluator)

@@ -47,7 +47,7 @@ from saealib.operators.mutation import (
 )
 from saealib.population import Archive, Population
 from saealib.population.genome import DenseVectorBatch
-from saealib.problem import Problem
+from saealib.problem import Problem, ProblemView
 from saealib.registry import register
 from saealib.space import BoundsService
 from saealib.space.representation import RepresentationSpec
@@ -1057,12 +1057,12 @@ class _GAComponent(_AlgorithmComponent):
         _resolve_variation_execution(self.variation_execution, "crossover")
         _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Check the bound problem's bounds before the component enters."""
         del population_size
-        _driver_bounds(problem)
+        _driver_bounds(cast(Any, problem))
         return ()
 
     def ask(

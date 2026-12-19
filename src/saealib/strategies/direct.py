@@ -226,7 +226,7 @@ class _DirectStrategyComponent(OptimizationStrategy):
         self.feedback_builder = feedback_builder
         self.supports_async_refill = bool(supports_async_refill)
 
-    def _replacement_diagnostics(
+    def check_problem(
         self, problem: Any, population_size: int | None
     ) -> tuple[Any, ...]:
         """Refuse a refill capability the bound algorithm cannot honour."""

@@ -58,10 +58,12 @@ class _NonSpecSpace:
 
 class _NoSpaceProblem:
     n_obj = 1
+    direction = (-1.0,)
 
 
 class _RaisingSpaceProblem:
     n_obj = 1
+    direction = (-1.0,)
 
     @property
     def space(self) -> Any:

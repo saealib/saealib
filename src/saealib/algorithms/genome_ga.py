@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from saealib.policies.feedback import FeedbackResult
     from saealib.population import Archive, Population
     from saealib.problem import Problem
+    from saealib.problem.view import ProblemView
 
 __all__ = ["GenomeGA"]
 
@@ -131,7 +132,7 @@ def _candidate_rows(
     return candidates
 
 
-def _require_genome_codec(problem: Problem) -> None:
+def _require_genome_codec(problem: Problem | ProblemView) -> None:
     """Refuse a bound problem whose search space has no usable genome codec."""
     codec = problem.space.services.require("GenomeCodec")
     if not callable(getattr(codec, "encode", None)):
@@ -314,8 +315,8 @@ class _GenomeGAComponent(_AlgorithmComponent):
         self.parent_selection = parent_selection
         self.survivor_selection = survivor_selection
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Refuse a bound problem whose search space has no usable genome codec."""
         del population_size

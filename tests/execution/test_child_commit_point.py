@@ -600,7 +600,7 @@ def test_a_refusal_before_the_transitions_leaves_unused_children_without_state()
     )
 
     class Refusing(Strategy):
-        def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+        def check_problem(self, problem: Any, population_size: Any) -> Any:
             raise ConfigurationError("entering strategy refused by its problem")
 
     try:

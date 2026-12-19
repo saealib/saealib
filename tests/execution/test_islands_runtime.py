@@ -26,7 +26,13 @@ from saealib import (
     max_gen,
 )
 from saealib.comparators import SingleObjectiveComparator
-from saealib.component import Component
+from saealib.component import (
+    Component,
+    Role,
+    RoleMethod,
+    register_role,
+    roles_of,
+)
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -792,8 +798,49 @@ def test_an_island_that_only_gives_rows_may_decline_to_take_them() -> None:
 
 
 def test_islands_refuse_anything_but_optimizers() -> None:
-    with pytest.raises(ValidationError, match="island 1 must be an Optimizer"):
+    with pytest.raises(
+        ValidationError, match="island 1 must carry the optimization role"
+    ):
         Islands([_island(_problem(), [[0.0, 0.0]], generations=1), _Neutral()])
+
+
+def test_islands_accept_a_component_carrying_the_optimization_role() -> None:
+    class RoleOnly(Component):
+        def initialize(self, population, archive, pareto_archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def propose(self, population, archive, pareto_archive, *, progress, limit):
+            return Proposal(candidates=population.empty_like())
+
+        def apply_results(
+            self, results, population, archive, pareto_archive, *, progress
+        ) -> None:
+            pass
+
+        def should_stop(self, observation: Any) -> bool:
+            return False
+
+    register_role(RoleOnly, roles_of(Optimizer)[0])
+    root = Islands([RoleOnly()])
+    assert len(root.islands) == 1
+
+
+def test_islands_refuse_a_component_with_a_different_optimization_role() -> None:
+    class Other(Component):
+        def optimize_report(self) -> None:
+            return None
+
+    register_role(
+        Other,
+        Role(
+            name="optimization",
+            methods=(
+                RoleMethod(name="optimize_report", parameters=(), returns="nothing"),
+            ),
+        ),
+    )
+    with pytest.raises(ValidationError, match="must carry the optimization role"):
+        Islands([Other()])
 
 
 @pytest.mark.parametrize("nested", [False, True])

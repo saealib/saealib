@@ -44,15 +44,15 @@ def test_a_root_finish_marks_unfinished_islands_enclosing_finished(
     base = _problem(hard_max_fe=8 if reason == "hard_max_fe" else None)
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(5 if reason == "hard_max_fe" else 100),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(5 if reason == "hard_max_fe" else 100),
             problem=base.derive(),
         ),
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(100),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(100),
             problem=base.derive(),
         ),
     ]
@@ -74,9 +74,9 @@ def test_a_root_finish_marks_unfinished_islands_enclosing_finished(
 def test_a_nested_islands_finish_reaches_every_descendant() -> None:
     base = _problem()
     leaf = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(2, 2),
-        max_gen(5),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(5),
         problem=base.derive(),
     )
     inner = Islands([leaf], migration_interval=0)
@@ -96,15 +96,15 @@ def test_an_enclosing_budget_finish_keeps_a_finished_island_reason() -> None:
     base = _problem(hard_max_fe=8)
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(1),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
             problem=base.derive(),
         ),
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(100),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(100),
             problem=base.derive(),
         ),
     ]
@@ -135,7 +135,7 @@ class _Holder(Optimizer):
         strategy: Any = None,
         initializer: Any = None,
     ) -> None:
-        super().__init__(strategy, initializer, None)
+        super().__init__(strategy=strategy, initializer=initializer, termination=None)
         self.child = child
 
     def initialize(
@@ -184,9 +184,9 @@ class _Holder(Optimizer):
 def test_a_held_child_of_a_root_finish_gets_enclosing_finished(reason: str) -> None:
     base = _problem(hard_max_fe=1 if reason == "hard_max_fe" else None)
     child = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(1, 1),
-        max_gen(5),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(5),
         problem=base.derive(),
     )
     if reason == "termination":
@@ -212,7 +212,7 @@ class _CollectionHolder(Optimizer):
     _required_children = ()
 
     def __init__(self, first: Optimizer, second: Optimizer) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.children = [first]
         self.named = {"second": second}
 
@@ -257,15 +257,15 @@ class _CollectionHolder(Optimizer):
 def test_children_in_lists_and_dicts_finish_and_keep_their_last_observation() -> None:
     base = _problem()
     first = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(1, 1),
-        max_gen(5),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(5),
         problem=base.derive(),
     )
     second = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(1, 1),
-        max_gen(5),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(5),
         problem=base.derive(),
     )
     root = _CollectionHolder(first, second)

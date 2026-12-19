@@ -263,7 +263,9 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
     node = Node(first=probe)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
-        _runtime_configured(ScriptedOptimizer(node), problem, evaluator, seed=11)
+        _runtime_configured(
+            ScriptedOptimizer(strategy=node), problem, evaluator, seed=11
+        )
     assert raised.value.code == "pristine_copy_unavailable"
     assert raised.value.diagnostics[0].code == "pristine_copy_unavailable"
     assert raised.value.diagnostics[0].path == Position.parse("strategy.first")
@@ -296,7 +298,7 @@ def test_preparation_reports_hook_diagnostics_with_positions() -> None:
             ),
         ),
     )
-    root = Optimizer(strategy, None, None)
+    root = Optimizer(strategy=strategy, initializer=None, termination=None)
     _, diagnostics = preparation_diagnostics(root, problem)
     found = {
         item.code: item

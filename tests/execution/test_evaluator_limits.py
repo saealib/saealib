@@ -97,9 +97,9 @@ def _direct_root(n: int = 2, *, archive: int | None = None) -> Any:
         survivor_selection=_ga_operators()[3],
     )._for_driver()
     return Optimizer(
-        DirectStrategy(n)._for_driver(algorithm=algorithm),
-        LHSInitializer(size, n, seed=7),
-        max_fe(2 * max(n, size)),
+        strategy=DirectStrategy(n)._for_driver(algorithm=algorithm),
+        initializer=LHSInitializer(size, n, seed=7),
+        termination=max_fe(2 * max(n, size)),
     )
 
 
@@ -838,9 +838,9 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
     replacement = _recording_ga(problem)
     replacement._allows_concurrent_asks = False
     root = Optimizer(
-        SteadyStateStrategy()._for_driver(algorithm=first),
-        RandomInitializer(8, 5),
-        max_gen(3),
+        strategy=SteadyStateStrategy()._for_driver(algorithm=first),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(3),
     )
 
     class LimitedEvaluator(ScriptedEvaluator):
@@ -866,9 +866,9 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
         runtime.close()
 
     second_root = Optimizer(
-        SteadyStateStrategy()._for_driver(algorithm=_recording_ga(problem)),
-        RandomInitializer(8, 5),
-        max_gen(3),
+        strategy=SteadyStateStrategy()._for_driver(algorithm=_recording_ga(problem)),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(3),
     )
     stopping = _Runtime(
         second_root,
@@ -1031,7 +1031,9 @@ def _limited_run_setup(
     strategy = (
         DirectStrategy(8) if kind == "batch" else SteadyStateStrategy()
     )._for_driver(algorithm=algorithm)
-    root = Optimizer(strategy, RandomInitializer(8, 8), max_fe(40))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(8, 8), termination=max_fe(40)
+    )
     evaluator: Evaluator
     if kind == "batch":
         evaluator = SerialEvaluator()

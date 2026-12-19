@@ -1173,9 +1173,9 @@ def test_non_copyable_deap_strategy_is_refused_by_preparation() -> None:
     problem = _problem()
     component = DeapGenerateUpdateAlgorithm(_LockedStrategy())._for_driver()
     root = DrivenOptimizer(
-        _direct_component(n_offspring=4, algorithm=component),
-        DrivenRandom(8, 5),
-        max_gen(2),
+        strategy=_direct_component(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(2),
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     found = [item for item in diagnostics if item.code == "pristine_copy_unavailable"]

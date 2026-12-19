@@ -80,7 +80,9 @@ def test_default_comparator_records_component_binding_selected(
     problem_factory: Any, n_obj: int, comparator_name: str
 ) -> None:
     problem = problem_factory()
-    root = Optimizer(OptimizationStrategy(), None, None)
+    root = Optimizer(
+        strategy=OptimizationStrategy(), initializer=None, termination=None
+    )
     assert _binding_diagnostics(root, problem) == []
 
     root._prepare_comparator(problem)
@@ -99,9 +101,9 @@ def test_default_comparator_records_component_binding_selected(
     assert validate_preparation(root, problem) == []
 
     explicit = Optimizer(
-        OptimizationStrategy(),
-        None,
-        None,
+        strategy=OptimizationStrategy(),
+        initializer=None,
+        termination=None,
         comparator=default_comparator(n_obj, problem.direction),
     )
     explicit._prepare_comparator(problem)

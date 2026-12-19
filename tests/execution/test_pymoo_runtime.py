@@ -1229,9 +1229,9 @@ def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
     problem = _problem()
     component = _pymoo(problem, _NonCopyableGA(pop_size=4))
     root = DrivenOptimizer(
-        _direct_component(n_offspring=4, algorithm=component),
-        DrivenRandom(4, 4),
-        max_gen(2),
+        strategy=_direct_component(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
     )
     tree, diagnostics = preparation_diagnostics(root, problem)
     found = [item for item in diagnostics if item.code == "pristine_copy_unavailable"]
@@ -1304,9 +1304,9 @@ def test_unverified_population_size_is_reported_by_preparation_at_engine_positio
     problem = _problem()
     component = _pymoo(problem, _UnverifiableEngine())
     root = DrivenOptimizer(
-        _direct_component(n_offspring=4, algorithm=component),
-        DrivenRandom(4, 4),
-        max_gen(2),
+        strategy=_direct_component(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
     )
     tree, diagnostics = preparation_diagnostics(root, problem)
     found = [item for item in diagnostics if item.code == "pymoo_pop_size_unverified"]
@@ -1325,9 +1325,9 @@ def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None
     mismatch = component._replacement_diagnostics(problem, 5)
     assert [item.code for item in mismatch] == ["pymoo_pop_size_mismatch"]
     root = DrivenOptimizer(
-        _direct_component(n_offspring=4, algorithm=component),
-        DrivenRandom(4, 4),
-        max_gen(2),
+        strategy=_direct_component(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert all(item.code != "pymoo_pop_size_unverified" for item in diagnostics)
@@ -1382,9 +1382,9 @@ def test_size_simulation_leaves_global_random_states_unchanged() -> None:
     problem = _problem()
     component = _pymoo(problem, _SimulatedSizeEngine(4))
     root = DrivenOptimizer(
-        _direct_component(n_offspring=4, algorithm=component),
-        DrivenRandom(4, 4),
-        max_gen(2),
+        strategy=_direct_component(n_offspring=4, algorithm=component),
+        initializer=DrivenRandom(4, 4),
+        termination=max_gen(2),
     )
     np.random.seed(123)  # noqa: NPY002
     random.seed(123)

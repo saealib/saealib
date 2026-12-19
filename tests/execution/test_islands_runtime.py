@@ -184,9 +184,9 @@ def _island(
         max_fe(max_evaluations) if max_evaluations is not None else max_gen(generations)
     )
     return Optimizer(
-        selected,
-        FixedInitializer(rows),
-        termination,
+        strategy=selected,
+        initializer=FixedInitializer(rows),
+        termination=termination,
         problem=problem,
         comparator=comparator,
     )
@@ -320,15 +320,15 @@ def test_initial_populations_precede_generations_in_island_order() -> None:
     events: list[str] = []
     islands = [
         Optimizer(
-            RecordingStrategy("a", events),
-            RecordingInitializer([[0.0, 0.0]], "a", events),
-            max_gen(1),
+            strategy=RecordingStrategy("a", events),
+            initializer=RecordingInitializer([[0.0, 0.0]], "a", events),
+            termination=max_gen(1),
             problem=base.derive(),
         ),
         Optimizer(
-            RecordingStrategy("b", events),
-            RecordingInitializer([[1.0, 0.0]], "b", events),
-            max_gen(2),
+            strategy=RecordingStrategy("b", events),
+            initializer=RecordingInitializer([[1.0, 0.0]], "b", events),
+            termination=max_gen(2),
             problem=base.derive(),
         ),
     ]
@@ -583,9 +583,11 @@ def test_failed_step_after_migration_retries_to_the_uninterrupted_run() -> None:
             strategies[2].fail_on_call = {1: RuntimeError("third island failed")}
         islands = [
             Optimizer(
-                strategy,
-                FixedInitializer([[float(index), 0.0], [float(index) + 0.5, 0.5]]),
-                max_gen(2),
+                strategy=strategy,
+                initializer=FixedInitializer(
+                    [[float(index), 0.0], [float(index) + 0.5, 0.5]]
+                ),
+                termination=max_gen(2),
                 problem=base.derive(),
             )
             for index, strategy in enumerate(strategies)
@@ -629,9 +631,11 @@ def test_migration_events_and_rows_are_undone_when_a_later_island_fails() -> Non
     strategies[2].fail_on_call = {1: RuntimeError("third island failed")}
     islands = [
         Optimizer(
-            strategies[index],
-            FixedInitializer([[float(index), 0.0], [float(index) + 0.5, 0.5]]),
-            max_gen(2),
+            strategy=strategies[index],
+            initializer=FixedInitializer(
+                [[float(index), 0.0], [float(index) + 0.5, 0.5]]
+            ),
+            termination=max_gen(2),
             problem=base.derive(),
         )
         for index in range(3)
@@ -758,9 +762,9 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
     base = _problem()
     algorithm = PymooAlgorithm(GA(pop_size=2))._for_driver()
     pymoo_island = Optimizer(
-        _direct_component(n_offspring=2, algorithm=algorithm),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=_direct_component(n_offspring=2, algorithm=algorithm),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=base.derive(),
     )
     other = _island(base.derive(), [[1.0, 0.0]], generations=1)
@@ -796,7 +800,9 @@ def test_islands_refuse_anything_but_optimizers() -> None:
 def test_an_optimizer_without_a_strategy_is_refused_before_any_evaluation(
     nested: bool,
 ) -> None:
-    bare = Optimizer(None, RandomInitializer(2, 2), max_gen(2))
+    bare = Optimizer(
+        strategy=None, initializer=RandomInitializer(2, 2), termination=max_gen(2)
+    )
     root = Islands([bare]) if nested else bare
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match="strategy is not set") as raised:
@@ -949,9 +955,9 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
                 TruncationSelection(),
             )._for_driver()
             return Optimizer(
-                _direct_component(algorithm=algorithm, n_offspring=2),
-                GenomeInitializer(4, 4),
-                max_gen(2),
+                strategy=_direct_component(algorithm=algorithm, n_offspring=2),
+                initializer=GenomeInitializer(4, 4),
+                termination=max_gen(2),
                 problem=problem.derive(),
             )
 
@@ -981,9 +987,9 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
                 TruncationSelection(),
             )._for_driver()
             return Optimizer(
-                _direct_component(algorithm=algorithm, n_offspring=2),
-                GenomeInitializer(4, 4),
-                max_gen(2),
+                strategy=_direct_component(algorithm=algorithm, n_offspring=2),
+                initializer=GenomeInitializer(4, 4),
+                termination=max_gen(2),
                 problem=problem.derive(),
             )
 
@@ -1005,9 +1011,9 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
             strategy = FixedStrategy(n=1)
             strategy.generator = FixedDrawer([0.5, 4.0, 1.0])
             return Optimizer(
-                strategy,
-                FixedInitializer([[0.2, 3.0, 1.0], [0.7, 5.0, 2.0]]),
-                max_gen(2),
+                strategy=strategy,
+                initializer=FixedInitializer([[0.2, 3.0, 1.0], [0.7, 5.0, 2.0]]),
+                termination=max_gen(2),
                 problem=problem.derive(),
             )
 
@@ -1058,7 +1064,7 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
             return parents.take(swapped.reshape(-1))
 
     permutation_island = Optimizer(
-        _direct_component(
+        strategy=_direct_component(
             algorithm=GenomeGA(
                 OrderCrossover(),
                 SwapMutation(),
@@ -1067,12 +1073,12 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
             )._for_driver(),
             n_offspring=2,
         ),
-        GenomeInitializer(2, 2),
-        max_gen(1),
+        initializer=GenomeInitializer(2, 2),
+        termination=max_gen(1),
         problem=permutation.derive(),
     )
     sequence_island = Optimizer(
-        _direct_component(
+        strategy=_direct_component(
             algorithm=GenomeGA(
                 SequenceCrossover(),
                 SequenceMutation(alphabet=(0, 1), min_length=2, max_length=2),
@@ -1081,8 +1087,8 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
             )._for_driver(),
             n_offspring=2,
         ),
-        GenomeInitializer(2, 2),
-        max_gen(1),
+        initializer=GenomeInitializer(2, 2),
+        termination=max_gen(1),
         problem=sequence.derive(),
     )
     root = Islands(

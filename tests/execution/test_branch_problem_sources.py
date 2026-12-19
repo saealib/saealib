@@ -90,7 +90,11 @@ def test_copy_of_unrelated_problem_with_caller_function_is_refused_before_eval()
 def test_copy_sharing_caller_problem_with_max_fe_is_refused_before_eval() -> None:
     score = _Recorder()
     outer = _problem_with_func(score)
-    inner = Optimizer(Strategy(n=1), RandomInitializer(2, 2), max_fe(10))
+    inner = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(10),
+    )
     seen: list[ConfigurationError] = []
     before: list[int] = []
 
@@ -125,9 +129,16 @@ def test_inner_part_of_a_copy_is_checked_against_the_caller_problem() -> None:
     decoy = _problem_with_func(lambda x: np.array([1.0]))
     child_problem = _problem_with_func(child_func, source=decoy)
     child = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=child_problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+        problem=child_problem,
     )
-    template = Optimizer(_Holder(child), RandomInitializer(1, 1), max_gen(2))
+    template = Optimizer(
+        strategy=_Holder(child),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
     seen: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -310,7 +321,9 @@ def test_nested_branch_inside_given_evaluator_without_evaluator_names_evaluator(
         ) -> None:
             pass
 
-    middle = Optimizer(Mid(leaf), RandomInitializer(1, 1), max_gen(1))
+    middle = Optimizer(
+        strategy=Mid(leaf), initializer=RandomInitializer(1, 1), termination=max_gen(1)
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step != 1:
@@ -361,7 +374,13 @@ def test_copy_inside_a_copy_is_checked_against_every_problem_around_it() -> None
     runtime, _, _, _ = _run(
         action,
         outer,
-        attrs={"middle": Optimizer(mid, RandomInitializer(1, 1), max_gen(1))},
+        attrs={
+            "middle": Optimizer(
+                strategy=mid,
+                initializer=RandomInitializer(1, 1),
+                termination=max_gen(1),
+            )
+        },
         generations=1,
         seed=8,
     )
@@ -613,10 +632,20 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
             ) -> None:
                 pass
 
-        leaf = Optimizer(Leaf(), RandomInitializer(2, 2), max_gen(1))
-        mid = Optimizer(Mid(leaf), RandomInitializer(2, 2), max_gen(1))
+        leaf = Optimizer(
+            strategy=Leaf(), initializer=RandomInitializer(2, 2), termination=max_gen(1)
+        )
+        mid = Optimizer(
+            strategy=Mid(leaf),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
         top_strategy = Top(mid)
-        top = Optimizer(top_strategy, RandomInitializer(2, 2), max_gen(1))
+        top = Optimizer(
+            strategy=top_strategy,
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
+        )
         runtime = _runtime_configured(top, outer, SerialEvaluator(), seed=12)
         failures: list[str] = []
         try:

@@ -117,7 +117,10 @@ def test_take_refuses_factory_without_role_and_unbound_component() -> None:
 def test_take_skips_ids_already_in_archive_and_adds_child_rows_once() -> None:
     problem = _problem(2)
     child = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(3), problem=problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(3),
+        problem=problem,
     )
     seen_counts: list[tuple[int, int]] = []
 
@@ -184,7 +187,11 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
         return np.array([float(np.sum((np.asarray(x) - 0.5) ** 2))])
 
     problem = _problem(2, func=shared)
-    inner = Optimizer(FixedStrategy(n=1), FixedInitializer([0.5, 0.5]), max_gen(1))
+    inner = Optimizer(
+        strategy=FixedStrategy(n=1),
+        initializer=FixedInitializer([0.5, 0.5]),
+        termination=max_gen(1),
+    )
     inner_problem = problem.derive()
     box: dict[str, Any] = {}
 
@@ -199,7 +206,11 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(caller, FixedInitializer([0.5, 0.5]), max_gen(1)),
+        Optimizer(
+            strategy=caller,
+            initializer=FixedInitializer([0.5, 0.5]),
+            termination=max_gen(1),
+        ),
         problem,
         SerialEvaluator(),
         seed=9,
@@ -371,7 +382,11 @@ def _predicted_result(problem: Problem, missing: bool) -> Optimizer:
                 entry["f"] = np.asarray([1.0])
             archive.add(entry)
 
-    return Optimizer(Predicted(n=1), RandomInitializer(1, 1), max_gen(1))
+    return Optimizer(
+        strategy=Predicted(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
 
 
 @pytest.mark.parametrize("missing", [False, True])
@@ -487,7 +502,11 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
             entry["genome"] = self.problem.space.sample(1, self.rng).take([0])
             archive.add(entry)
 
-    inner = Optimizer(DuplicateIdStrategy(), RandomInitializer(1, 1), max_gen(1))
+    inner = Optimizer(
+        strategy=DuplicateIdStrategy(),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
     box: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:

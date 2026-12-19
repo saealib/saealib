@@ -24,7 +24,7 @@ class Root(ScriptedOptimizer):
     """A root that declares one value of its own."""
 
     def __init__(self, strategy: Any) -> None:
-        super().__init__(strategy)
+        super().__init__(strategy=strategy)
         self.tag = 1
 
 
@@ -304,7 +304,11 @@ def test_a_request_from_a_root_getter_is_refused_by_the_commit_point() -> None:
             return "complete_batch"
 
     runtime = _runtime_configured(
-        ReadingRoot(Node()), _problem(), SerialEvaluator(), seed=11, on_rejection="stop"
+        ReadingRoot(strategy=Node()),
+        _problem(),
+        SerialEvaluator(),
+        seed=11,
+        on_rejection="stop",
     )
     holder.append(runtime)
     try:

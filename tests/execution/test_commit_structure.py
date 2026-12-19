@@ -472,7 +472,7 @@ def test_a_same_key_write_is_accepted_after_the_live_place_disappears() -> None:
             )
 
     runtime = _runtime_configured(
-        ScriptedOptimizer(Strategy(first=Leaf())),
+        ScriptedOptimizer(strategy=Strategy(first=Leaf())),
         _problem(),
         SerialEvaluator(),
         seed=11,

@@ -73,7 +73,7 @@ class _Relay(Optimizer):
         action: Callable[[Optimizer, int], None] | None = None,
         after_step: Callable[[int], None] | None = None,
     ) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.child = child
         self.action = action
         self.after_step = after_step
@@ -126,9 +126,9 @@ def _child_strategy(
 ) -> tuple[Optimizer, Strategy]:
     strategy = Strategy(n=n)
     child = Optimizer(
-        strategy,
-        RandomInitializer(n, n),
-        max_gen(5) if termination is None else termination,
+        strategy=strategy,
+        initializer=RandomInitializer(n, n),
+        termination=max_gen(5) if termination is None else termination,
         problem=problem,
     )
     return child, strategy
@@ -330,7 +330,7 @@ def test_receive_works_for_a_child_inside_a_child() -> None:
         _required_children = ()
 
         def __init__(self, inner: Optimizer) -> None:
-            super().__init__(None, None, max_gen(3))
+            super().__init__(strategy=None, initializer=None, termination=max_gen(3))
             self.inner = inner
 
         def initialize(self, population, archive, pareto_archive, *, progress, limit):
@@ -385,7 +385,7 @@ def test_receive_from_a_sibling_is_refused() -> None:
         _required_children = ()
 
         def __init__(self, first: Optimizer, second: Optimizer) -> None:
-            super().__init__(None, None, None)
+            super().__init__(strategy=None, initializer=None, termination=None)
             self.first = first
             self.second = second
 
@@ -409,12 +409,15 @@ def test_receive_from_a_sibling_is_refused() -> None:
             )
 
     second = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     first = Optimizer(
-        Reaching(lambda: second.receive([1.0, 2.0])),
-        RandomInitializer(1, 1),
-        max_gen(1),
+        strategy=Reaching(lambda: second.receive([1.0, 2.0])),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
         problem=_problem(2),
     )
     evaluator = ScriptedEvaluator()
@@ -914,7 +917,12 @@ def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
 def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> None:
     problem = _problem(2)
     strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
-    child = Optimizer(strategy, RandomInitializer(4, 4), max_gen(3), problem=problem)
+    child = Optimizer(
+        strategy=strategy,
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(3),
+        problem=problem,
+    )
     received = [1.0, 2.0]
 
     def action(target: Optimizer, step: int) -> None:
@@ -938,9 +946,9 @@ def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> Non
     base = PSO()._for_driver()
     algorithm = type(base)(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
     child = Optimizer(
-        _direct_component(n_offspring=4, algorithm=algorithm),
-        RandomInitializer(4, 4),
-        max_gen(3),
+        strategy=_direct_component(n_offspring=4, algorithm=algorithm),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(3),
         problem=problem,
     )
     received = [1.0, 2.0]
@@ -983,7 +991,12 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
     surrogate = RecordingRBF()
     manager = GlobalSurrogateManager(surrogate)._for_driver()
     strategy = _ib(problem, algorithm=_ga(problem), manager=manager)
-    child = Optimizer(strategy, RandomInitializer(4, 4), max_gen(3), problem=problem)
+    child = Optimizer(
+        strategy=strategy,
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(3),
+        problem=problem,
+    )
     received = [1.0, 2.0]
 
     def action(target: Optimizer, step: int) -> None:
@@ -1004,7 +1017,12 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
 def test_steady_state_receiver_takes_the_received_row_without_refilling() -> None:
     problem = _problem(2)
     strategy = SteadyStateStrategy()._for_driver(algorithm=_ga(problem))
-    child = Optimizer(strategy, RandomInitializer(4, 4), max_gen(3), problem=problem)
+    child = Optimizer(
+        strategy=strategy,
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(3),
+        problem=problem,
+    )
     received = [1.0, 2.0]
 
     def action(target: Optimizer, step: int) -> None:
@@ -1058,9 +1076,11 @@ def test_a_received_row_is_reported_before_the_results_of_the_step() -> None:
 def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
     problem = _permutation_problem()
     child = Optimizer(
-        _direct_component(n_offspring=None, algorithm=_genome_algorithm(problem)),
-        GenomeInitializer(4, 4),
-        max_gen(3),
+        strategy=_direct_component(
+            n_offspring=None, algorithm=_genome_algorithm(problem)
+        ),
+        initializer=GenomeInitializer(4, 4),
+        termination=max_gen(3),
         problem=problem,
     )
 

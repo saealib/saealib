@@ -38,9 +38,9 @@ def test_islands_with_its_own_max_gen_stops_before_its_islands() -> None:
     base = _problem()
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(5),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(5),
             problem=base.derive(),
         )
     ]
@@ -60,9 +60,9 @@ def test_islands_without_its_own_condition_finishes_children_finished() -> None:
     base = _problem()
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(1),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
             problem=base.derive(),
         )
         for _ in range(2)
@@ -89,7 +89,7 @@ class _Holder(Optimizer):
     _required_children = ()
 
     def __init__(self, child: Optimizer) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.child = child
 
     def initialize(
@@ -133,7 +133,11 @@ class _StrategyHolder(Optimizer):
     """Hold a strategy and a child optimization advanced every step."""
 
     def __init__(self, child: Optimizer) -> None:
-        super().__init__(Strategy(n=1), RandomInitializer(1, 1), max_gen(3))
+        super().__init__(
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(3),
+        )
         self.child = child
 
     def initialize(
@@ -176,9 +180,9 @@ class _StrategyHolder(Optimizer):
 def test_an_optimization_with_a_strategy_keeps_running_after_children_finish() -> None:
     base = _problem()
     child = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=base.derive(),
     )
     runtime = _runtime_configured(
@@ -196,9 +200,9 @@ def test_an_optimization_with_a_strategy_keeps_running_after_children_finish() -
 def test_a_generic_holder_finishes_children_finished_without_islands() -> None:
     base = _problem()
     child = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=base.derive(),
     )
     runtime = _runtime_configured(_Holder(child), base, SerialEvaluator(), seed=1)

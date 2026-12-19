@@ -57,7 +57,7 @@ class _BrokenStrategy(OptimizationStrategy):
 
 
 def _nested(inner_strategy: Any, **outer: Any) -> Optimizer:
-    inner = Optimizer(inner_strategy, None, None)
+    inner = Optimizer(strategy=inner_strategy, initializer=None, termination=None)
     return _root(_InnerStrategy(inner=inner, **outer))
 
 
@@ -67,7 +67,7 @@ def test_outer_requirement_ignores_inner_surrogate_manager() -> None:
     inner_strategy.requires_surrogate = True
     inner_strategy.acquisition = MeanPrediction()
     inner_strategy.surrogate_manager = _manager()
-    inner = Optimizer(inner_strategy, None, None)
+    inner = Optimizer(strategy=inner_strategy, initializer=None, termination=None)
     outer_strategy = _RequiringStrategy()
     outer_strategy.acquisition = MeanPrediction()
     outer_strategy.inner = inner
@@ -82,7 +82,7 @@ def test_outer_requirement_ignores_inner_surrogate_manager() -> None:
 
 def test_required_child_that_is_an_inner_optimization_is_not_missing() -> None:
     problem = _problem()
-    inner = Optimizer(_ValidStrategy(), None, None)
+    inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
     strategy = _InnerStrategy(inner=inner)
     strategy._required_children = ("inner",)
     root = _root(strategy)
@@ -92,7 +92,7 @@ def test_required_child_that_is_an_inner_optimization_is_not_missing() -> None:
 
 def test_inner_optimization_in_algorithm_slot_is_a_protocol_mismatch() -> None:
     problem = _problem()
-    inner = Optimizer(_ValidStrategy(), None, None)
+    inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
     strategy = _BrokenStrategy()
     strategy.algorithm = inner
     root = _root(strategy)
@@ -130,7 +130,7 @@ def test_inner_requirement_fault_uses_the_root_code_at_its_absolute_position() -
     broken = _RequiringStrategy()
     broken.acquisition = MeanPrediction()
     root_only = _root(broken)
-    inner = Optimizer(_RequiringStrategy(), None, None)
+    inner = Optimizer(strategy=_RequiringStrategy(), initializer=None, termination=None)
     inner.strategy.acquisition = MeanPrediction()
     nested = _root(_InnerStrategy(inner=inner))
 
@@ -159,7 +159,9 @@ def test_outer_feedback_ancestor_does_not_resolve_an_inner_prediction_input() ->
     inner_strategy = _ValidStrategy()
     inner_strategy.feedback_builder = PredictedFeedback()
     carrier = PredictedFeedback()
-    carrier.inner = Optimizer(inner_strategy, None, None)
+    carrier.inner = Optimizer(
+        strategy=inner_strategy, initializer=None, termination=None
+    )
     root = _root(_InnerStrategy(extra=carrier))
 
     unresolved = _diagnostics_for(root, problem, "unresolved_input")
@@ -199,7 +201,9 @@ def test_inner_delivery_fault_uses_its_own_mode_at_its_absolute_position() -> No
     )
     nested = _root(
         _InnerStrategy(
-            inner=Optimizer(inner_strategy, None, None),
+            inner=Optimizer(
+                strategy=inner_strategy, initializer=None, termination=None
+            ),
             completion="partial_allowed",
         )
     )
@@ -236,7 +240,7 @@ def test_inner_problem_dependent_check_waits_for_the_inner_problem() -> None:
 
 def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
     problem = _problem()
-    inner = Optimizer(_ValidStrategy(), None, None)
+    inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
     inner.nested = Score("nested_only")
     inner.conflict = IntegerScoreColumns()
     outer_strategy = _InnerStrategy(inner=inner, extra=Score("outer_only"))
@@ -254,7 +258,7 @@ def test_inner_declarations_stay_out_of_outer_runtime_columns() -> None:
 
 def test_inner_part_columns_are_computed_by_the_same_function() -> None:
     problem = _problem()
-    inner = Optimizer(_ValidStrategy(), None, None)
+    inner = Optimizer(strategy=_ValidStrategy(), initializer=None, termination=None)
     inner.nested = Score("nested_only")
     inner.conflict = IntegerScoreColumns()
     outer_strategy = _InnerStrategy(inner=inner, extra=Score("outer_only"))

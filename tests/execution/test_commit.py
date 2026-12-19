@@ -505,7 +505,7 @@ def _make(
     root = (
         node
         if isinstance(node, Optimizer)
-        else ScriptedOptimizer(node, termination=termination)
+        else ScriptedOptimizer(strategy=node, termination=termination)
     )
     problem = _problem()
     hard_max_fe = options.pop("hard_max_fe", None)
@@ -2060,7 +2060,7 @@ def test_a_close_and_a_failing_trial_rollback_keeps_the_rollback_error() -> None
     node = Node()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
     )
     writer.holder.append(runtime)
     try:
@@ -2253,7 +2253,7 @@ def test_an_own_role_set_params_is_not_held() -> None:
     node = Node()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2870,7 +2870,7 @@ def test_a_close_that_returns_normally_and_a_failing_rollback_reports_none() -> 
     node = Node()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
     )
     writer.holder.append(runtime)
     try:
@@ -2908,7 +2908,7 @@ def test_a_request_on_a_fatal_waiting_run_rolls_nothing_back() -> None:
     node = Node()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), Malformed(), seed=11
+        ScriptedOptimizer(strategy=node), _problem(), Malformed(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.WAITING
@@ -3327,7 +3327,7 @@ def test_an_interrupt_while_stopping_the_collector_after_a_value_change_is_fatal
 def test_on_rejection_validation_follows_every_existing_check() -> None:
     from saealib.component.bindings import _binding_of
 
-    root = ScriptedOptimizer(Node())
+    root = ScriptedOptimizer(strategy=Node())
     with pytest.raises(ConfigurationError) as existing:
         _runtime_configured(
             root,
@@ -3339,7 +3339,7 @@ def test_on_rejection_validation_follows_every_existing_check() -> None:
     assert existing.value.code == "invalid_seed"
     assert _binding_of(root) is None
 
-    root = ScriptedOptimizer(Node())
+    root = ScriptedOptimizer(strategy=Node())
     with pytest.raises(ValidationError, match="on_rejection"):
         _runtime_configured(
             root, _problem(), SerialEvaluator(), seed=11, on_rejection=[]

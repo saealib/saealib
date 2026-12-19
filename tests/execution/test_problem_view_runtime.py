@@ -96,7 +96,11 @@ class _SavingStrategy(Strategy):
 
 
 def test_a_component_holding_its_view_survives_copies_and_a_branch_template() -> None:
-    inner = Optimizer(_SavingStrategy(), RandomInitializer(1, 1), max_gen(1))
+    inner = Optimizer(
+        strategy=_SavingStrategy(),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
     seen: list[tuple[Any, Any, Any]] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -146,7 +150,9 @@ def test_a_component_holding_its_view_survives_a_retry() -> None:
         lb=[-5.0, -5.0],
         ub=[5.0, 5.0],
     )
-    root = Optimizer(strategy, RandomInitializer(1, 1), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+    )
     runtime = _Runtime(root, problem, ScriptedEvaluator(), seed=7)
     with closing(runtime):
         assert runtime.step() is StepStatus.ADVANCED

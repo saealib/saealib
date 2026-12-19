@@ -287,7 +287,9 @@ def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None
     bounds = problem.space.services.require("BoundsService")
     algorithm = _PlainDE(bounds=bounds)
     strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
-    root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(6, 5), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4, trace=True)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -599,7 +601,9 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
     bounds = problem.space.services.require("BoundsService")
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
     strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
-    root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(5))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(6, 5), termination=max_gen(5)
+    )
     with closing(
         _runtime_configured(root, problem, SerialEvaluator(), seed=4)
     ) as runtime:
@@ -634,9 +638,9 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
     unchanged_evaluator = ScriptedEvaluator()
     changed = _runtime_configured(
         Optimizer(
-            DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm),
-            FixedRows(rows),
-            max_gen(3),
+            strategy=DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm),
+            initializer=FixedRows(rows),
+            termination=max_gen(3),
         ),
         problem,
         changed_evaluator,
@@ -644,9 +648,9 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
     )
     unchanged_run = _runtime_configured(
         Optimizer(
-            DirectStrategy(n_offspring=None)._for_driver(algorithm=unchanged),
-            FixedRows(rows),
-            max_gen(3),
+            strategy=DirectStrategy(n_offspring=None)._for_driver(algorithm=unchanged),
+            initializer=FixedRows(rows),
+            termination=max_gen(3),
         ),
         problem,
         unchanged_evaluator,
@@ -684,7 +688,9 @@ def test_a_population_size_change_is_refused_and_keeps_the_published_config() ->
     bounds = problem.space.services.require("BoundsService")
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
     strategy = DirectStrategy(n_offspring=None)._for_driver(algorithm=algorithm)
-    root = Optimizer(strategy, RandomInitializer(6, 5), max_gen(3))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(6, 5), termination=max_gen(3)
+    )
     with closing(
         _runtime_configured(root, problem, SerialEvaluator(), seed=4)
     ) as runtime:

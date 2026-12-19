@@ -92,7 +92,7 @@ class _RaisingRequirement(Component):
 def _extra_root(extra: Component) -> Optimizer:
     strategy = _Strategy()
     strategy.extra = extra
-    return Optimizer(strategy, None, None)
+    return Optimizer(strategy=strategy, initializer=None, termination=None)
 
 
 def _problem_with_space(space: object) -> Problem:

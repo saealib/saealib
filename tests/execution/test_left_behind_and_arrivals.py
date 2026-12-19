@@ -179,7 +179,11 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
                 state["fail"] = False
                 raise RuntimeError("the application failed")
 
-    root = FailingApply(Strategy(n=2), RecordingInitializer(2, 2), max_gen(2))
+    root = FailingApply(
+        strategy=Strategy(n=2),
+        initializer=RecordingInitializer(2, 2),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=1)
     try:
         runtime.callbacks.register(
@@ -256,7 +260,11 @@ def test_retry_that_fails_again_keeps_the_records_adoptable_and_unpaid() -> None
 
     evaluator = ScriptedEvaluator()
     problem = _problem().derive(hard_max_fe=4)
-    root = FailingApply(Strategy(n=2), RecordingInitializer(2, 2), max_gen(2))
+    root = FailingApply(
+        strategy=Strategy(n=2),
+        initializer=RecordingInitializer(2, 2),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(root, problem, evaluator, seed=7)
     try:
         for _ in range(2):

@@ -279,7 +279,7 @@ def _make(
     if hard_max_fe is not None:
         chosen = chosen.derive(hard_max_fe=hard_max_fe)
     return _runtime_configured(
-        ScriptedOptimizer(Node()),
+        ScriptedOptimizer(strategy=Node()),
         chosen,
         SerialEvaluator() if evaluator is None else evaluator,
         seed=11,
@@ -582,7 +582,9 @@ def _initializer_row(problem: Problem) -> _Runtime:
             return None
 
     return _runtime_configured(
-        Optimizer(Strategy(), InitialRows()), problem, SerialEvaluator()
+        Optimizer(strategy=Strategy(), initializer=InitialRows()),
+        problem,
+        SerialEvaluator(),
     )
 
 
@@ -713,7 +715,7 @@ def test_a_held_place_record_does_not_block_the_queued_rows_of_a_retry() -> None
     evaluator = Recording()
     node = FailOnce()
     runtime = _runtime_configured(
-        ScriptedOptimizer(node),
+        ScriptedOptimizer(strategy=node),
         _problem(),
         evaluator,
         seed=11,
@@ -752,7 +754,7 @@ def _failed_trial(mode: str) -> tuple[_Runtime, FailOnce, Recording, list[Any]]:
     evaluator = Recording()
     node = FailOnce()
     runtime = _runtime_configured(
-        ScriptedOptimizer(node),
+        ScriptedOptimizer(strategy=node),
         _problem(),
         evaluator,
         seed=11,
@@ -1022,7 +1024,7 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
         return propose(self, population, archive, progress=progress, limit=limit)
 
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), problem, SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node), problem, SerialEvaluator(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1077,7 +1079,7 @@ def test_a_fatal_ledger_left_by_the_intake_rolls_the_trial_back() -> None:
             )
 
     runtime = _runtime_configured(
-        ScriptedOptimizer(Empty()), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=Empty()), _problem(), SerialEvaluator(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1159,7 +1161,7 @@ def test_a_run_takes_the_evaluated_rows_before_it_finishes() -> None:
     finally:
         spent.close()
     stopped = _runtime_configured(
-        ScriptedOptimizer(Node(), termination=lambda state: True),
+        ScriptedOptimizer(strategy=Node(), termination=lambda state: True),
         _problem(),
         SerialEvaluator(),
         seed=11,

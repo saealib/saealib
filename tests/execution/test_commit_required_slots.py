@@ -42,7 +42,11 @@ def _assert_required_slot_refused(
 def test_replacing_a_required_slot_with_none_is_refused_for_an_optimizer(
     name: str,
 ) -> None:
-    root = Optimizer(Strategy(n=1), RandomInitializer(2, 2), max_gen(3))
+    root = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(3),
+    )
     runtime = _Runtime(
         root, _problem(2), SerialEvaluator(), seed=1, on_rejection="stop"
     )
@@ -62,7 +66,9 @@ def test_replacing_a_required_slot_with_none_is_refused_for_a_template(
     inner = _template(1, 1)
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(3))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
+    )
     runtime = _Runtime(
         root, _problem(2), SerialEvaluator(), seed=1, on_rejection="stop"
     )
@@ -99,7 +105,11 @@ def test_replacing_a_required_slot_with_none_is_refused_for_an_island(
 
 
 def test_a_refused_empty_required_slot_keeps_the_run_usable() -> None:
-    root = Optimizer(Strategy(n=1), RandomInitializer(2, 2), max_gen(3))
+    root = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(3),
+    )
     runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED

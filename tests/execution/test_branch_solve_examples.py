@@ -58,9 +58,9 @@ def _inner(
         TruncationSelection(),
     )._for_driver()
     return Optimizer(
-        _direct_component(n_offspring=n_offspring, algorithm=algorithm),
-        RandomInitializer(n_offspring, n_offspring),
-        max_gen(generations),
+        strategy=_direct_component(n_offspring=n_offspring, algorithm=algorithm),
+        initializer=RandomInitializer(n_offspring, n_offspring),
+        termination=max_gen(generations),
     )
 
 
@@ -170,7 +170,9 @@ def test_bayesian_optimization_maximizes_acquisition_and_compares_with_common() 
     strategy = _AcquisitionMaximizer(
         manager, MeanPrediction(), EvaluateAll()._for_driver(), _inner()
     )
-    root = Optimizer(strategy, RandomInitializer(4, 4), max_fe(8))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(4, 4), termination=max_fe(8)
+    )
     evaluator = SerialEvaluator()
     runtime = _runtime_configured(root, _problem(), evaluator, seed=3)
     try:
@@ -250,7 +252,9 @@ class _TrustRegionSearch(OptimizationStrategy):
 
 def test_trust_region_branch_has_narrower_bounds_each_step() -> None:
     strategy = _TrustRegionSearch(_inner(n_offspring=2, generations=1))
-    root = Optimizer(strategy, RandomInitializer(4, 4), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(4, 4), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=5)
     try:
         while runtime.step() is not StepStatus.FINISHED:
@@ -338,9 +342,9 @@ def test_surrogate_strategy_takes_local_search_rows_for_next_fit() -> None:
         _inner(n_offspring=2, generations=1),
     )
     root = Optimizer(
-        strategy,
-        RandomInitializer(2, 2),
-        max_gen(2),
+        strategy=strategy,
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
     )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=6)
     try:
@@ -412,7 +416,9 @@ def test_trust_region_derives_run_problem_with_budget_per_region() -> None:
     strategy = _DerivedTrustRegion(
         _inner(n_offspring=2, generations=1), region_budget=2
     )
-    root = Optimizer(strategy, RandomInitializer(2, 2), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(2, 2), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, _problem(), SerialEvaluator(), seed=7)
     try:
         while runtime.step() is not StepStatus.FINISHED:

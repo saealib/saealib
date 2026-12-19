@@ -528,10 +528,21 @@ def _split_declarable(
     return declarable, blocked
 
 
+def _parameter_advice(cls: type, name: str) -> str | None:
+    """Return the class's replacement advice for one undeclared parameter name."""
+    advice = getattr(cls, "_parameter_replacement_advice", None)
+    if not isinstance(advice, Mapping):
+        return None
+    hint = advice.get(name)
+    return hint if isinstance(hint, str) and hint else None
+
+
 def _not_settable_message(cls: type, names: Iterable[str]) -> str:
     """Build the message of a write that names undeclared values."""
     listed = tuple(names)
-    declarable, blocked = _split_declarable(cls, listed)
+    declarable, blocked = _split_declarable(
+        cls, [name for name in listed if _parameter_advice(cls, name) is None]
+    )
     message = (
         f"{cls.__name__} does not declare {_parameter_text(listed)} as settable "
         "during a run"
@@ -544,6 +555,10 @@ def _not_settable_message(cls: type, names: Iterable[str]) -> str:
         )
     for name, reason in blocked:
         message += f"; {name!r} cannot be declared because {reason}"
+    for name in listed:
+        hint = _parameter_advice(cls, name)
+        if hint is not None:
+            message += f"; {name!r}: {hint}"
     return message
 
 
@@ -565,11 +580,12 @@ def diagnostic_for(
     -------
     Diagnostic
         An error with the code ``parameter_not_settable``, the class and the
-        names in its message, and resolutions only for the names that can be
-        declared.  A declarable name shows the ``@runtime_parameters`` and the
-        ``@updates`` alternative, and notes that declaring one name with both
-        is not allowed; a reserved, invalid, or variadic name gets its reason
-        and the replacement advice instead.
+        names in its message, and resolutions for the names.  A declarable
+        name shows the ``@runtime_parameters`` and the ``@updates``
+        alternative, and notes that declaring one name with both is not
+        allowed; a reserved, invalid, or variadic name gets its reason and the
+        replacement advice instead.  A name with class replacement advice
+        shows only that advice and no declaration resolution.
 
     Raises
     ------
@@ -581,7 +597,9 @@ def diagnostic_for(
     if type(position) is not Position:
         raise ValidationError("diagnostic_for takes a component position")
     listed = tuple(names)
-    declarable, blocked = _split_declarable(cls, listed)
+    declarable, blocked = _split_declarable(
+        cls, [name for name in listed if _parameter_advice(cls, name) is None]
+    )
     resolutions: list[str] = []
     if declarable:
         resolutions.append(
@@ -600,6 +618,10 @@ def diagnostic_for(
             f"{reason}; replace the component with one built for the new value "
             "(ReplaceComponent)."
         )
+    for name in listed:
+        hint = _parameter_advice(cls, name)
+        if hint is not None:
+            resolutions.append(f"For {name!r}, {hint}.")
     return _diagnostics.Diagnostic(
         severity=_diagnostics.Severity.ERROR,
         code=_NOT_SETTABLE,

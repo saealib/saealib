@@ -27,7 +27,7 @@ from saealib.core.state import (
     RUNTIME_STEP,
 )
 from saealib.exceptions import ValidationError
-from saealib.registry import register
+from saealib.registry import register, to_spec
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
@@ -129,7 +129,13 @@ class TerminationCondition(_Component):
         # Registry.to_spec() reads this instead of reflecting the constructor
         # (``func`` is an arbitrary callable and cannot be serialized
         # generically). A factory-built condition overrides it with a property
-        # derived from its threshold attributes.
+        # derived from its threshold attributes. A callable that has a
+        # registry spec records it here, so ``Termination(fn)`` serializes.
+        if spec is None:
+            try:
+                spec = to_spec(func)
+            except ValidationError:
+                spec = None
         self._registry_spec = spec
 
     @staticmethod

@@ -69,7 +69,7 @@ def test_observation_and_role_event_context_report_optimization_position() -> No
         runtime.close()
 
 
-def test_optimizer_problem_survives_set_params_copy_and_configuration() -> None:
+def test_optimizer_problem_survives_copy_and_configuration_change() -> None:
     problem = _problem()
     optimizer = Optimizer(Strategy(n=1), None, max_gen(2), problem=problem)
     captured = capture_configuration(build_tree(optimizer))[Position.root()]
@@ -87,7 +87,7 @@ def test_optimizer_problem_survives_set_params_copy_and_configuration() -> None:
         problem.evaluate(np.zeros(problem.dim)),
     )
 
-    optimizer.set_params(termination=max_gen(3))
+    optimizer.termination = max_gen(3)
     assert _explicit_problem(optimizer) is problem
     updated = capture_configuration(build_tree(optimizer))[Position.root()]
     assert "problem" in updated.parameters

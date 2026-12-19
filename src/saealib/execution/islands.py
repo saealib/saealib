@@ -47,10 +47,12 @@ class Islands(Optimizer):
     was derived with other bounds; a moved row may then lie outside the target
     island's range.
 
-    The component has no strategy, initializer, termination condition, or
-    comparator of its own and publishes empty collections. Its islands are the
-    optimizations in ``islands``; hand candidates to one of them, since what this
-    component itself receives reaches no island.
+    The component has no strategy, initializer, or comparator of its own and
+    publishes empty collections. Its own ``termination`` condition stops the
+    root before the islands finish, and once every island has finished the root
+    finishes with ``children_finished``. Its islands are the optimizations in
+    ``islands``; hand candidates to one of them, since what this component
+    itself receives reaches no island.
 
     Parameters
     ----------
@@ -212,19 +214,25 @@ class Islands(Optimizer):
         del results, population, archive, pareto_archive, progress
 
     def should_stop(self, observation: OptimizationState) -> bool:
-        """Return whether every island ended."""
-        del observation
-        return all(
-            island.observation.finish_reason is not None for island in self.islands
-        )
+        """Return whether the islands' own stop condition holds.
+
+        An islands root with no islands has nothing left to advance.  Otherwise
+        its termination condition decides, and the runtime ends it with
+        ``children_finished`` once every island has finished.
+        """
+        if not self.islands:
+            return True
+        return super().should_stop(observation)
 
     def _replacement_diagnostics(
         self, problem: Any, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Return the diagnostics of migration between the islands."""
-        del population_size
+        diagnostics: list[Diagnostic] = list(
+            super()._replacement_diagnostics(problem, population_size)
+        )
         if self.migration_interval <= 0:
-            return ()
+            return tuple(diagnostics)
         tree = build_tree(self)
         parts = _optimization_parts(tree)
         problems = _position_problems(tree, problem)
@@ -232,7 +240,6 @@ class Islands(Optimizer):
             (int(source), int(target))
             for source, target in np.argwhere(self._adjacency)
         ]
-        diagnostics: list[Diagnostic] = []
         for index in sorted({target for _, target in edges}):
             island_position = tree.position_of(self.islands[index])
             refusal = _refuses_injected_rows(parts[island_position])

@@ -332,9 +332,9 @@ def _runtime(
     **options: Any,
 ) -> _Runtime:
     root = Optimizer(
-        strategy,
-        RandomInitializer(8, 5) if initializer is None else initializer,
-        max_gen(2) if termination is None else termination,
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        termination=max_gen(2) if termination is None else termination,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
@@ -677,7 +677,9 @@ def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
     evaluator = _HeldEvaluator()
     algorithm = _recording_ga(problem)
     root = Optimizer(
-        mutated._for_driver(algorithm=algorithm), RandomInitializer(8, 5), max_gen(3)
+        strategy=mutated._for_driver(algorithm=algorithm),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(3),
     )
     entry = capture_configuration(build_tree(root))[Position.parse("strategy")]
     assert dict(entry.parameters)["n_offspring"] == 1
@@ -702,7 +704,11 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
     component = _RefillingDirect(2)._for_driver(algorithm=algorithm)
     assert component.supports_async_refill is True
     runtime = _runtime_configured(
-        Optimizer(component, RandomInitializer(8, 5), max_gen(3)),
+        Optimizer(
+            strategy=component,
+            initializer=RandomInitializer(8, 5),
+            termination=max_gen(3),
+        ),
         problem,
         evaluator,
         seed=7,
@@ -732,9 +738,9 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
         evaluator = _HeldEvaluator(delay=1)
         algorithm = _recording_ga(_sphere_problem())
         root = Optimizer(
-            DirectStrategy(n_offspring)._for_driver(algorithm=algorithm),
-            RandomInitializer(8, 5),
-            max_gen(2),
+            strategy=DirectStrategy(n_offspring)._for_driver(algorithm=algorithm),
+            initializer=RandomInitializer(8, 5),
+            termination=max_gen(2),
         )
         parameters = dict(
             capture_configuration(build_tree(root))[
@@ -979,13 +985,21 @@ def test_a_refilling_root_refuses_a_combination_it_cannot_hold(
 ) -> None:
     with pytest.raises(ConfigurationError, match=match):
         _runtime_configured(
-            Optimizer(build(), RandomInitializer(8, 5), max_gen(2)),
+            Optimizer(
+                strategy=build(),
+                initializer=RandomInitializer(8, 5),
+                termination=max_gen(2),
+            ),
             _sphere_problem(),
             SerialEvaluator(),
             **options,
         )
     runtime = _runtime_configured(
-        Optimizer(accepted(), RandomInitializer(8, 5), max_gen(2)),
+        Optimizer(
+            strategy=accepted(),
+            initializer=RandomInitializer(8, 5),
+            termination=max_gen(2),
+        ),
         _sphere_problem(),
         SerialEvaluator(),
         **accepted_options,
@@ -1419,11 +1433,11 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
     for options, build in cases:
         runtime = _runtime_configured(
             Optimizer(
-                DirectStrategy(2)._for_driver(
+                strategy=DirectStrategy(2)._for_driver(
                     algorithm=_recording_ga(_sphere_problem())
                 ),
-                RandomInitializer(8, 5),
-                max_gen(3),
+                initializer=RandomInitializer(8, 5),
+                termination=max_gen(3),
             ),
             _sphere_problem(),
             ScriptedEvaluator(),
@@ -1508,7 +1522,13 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
     records = []
     for component in (direct, first):
         configuration = capture_configuration(
-            build_tree(Optimizer(component, RandomInitializer(8, 5), max_gen(2)))
+            build_tree(
+                Optimizer(
+                    strategy=component,
+                    initializer=RandomInitializer(8, 5),
+                    termination=max_gen(2),
+                )
+            )
         )
         parameters = dict(configuration[Position.parse("strategy")].parameters)
         records.append(
@@ -1523,7 +1543,13 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
         supports_async_refill=1,
     )
     configuration = capture_configuration(
-        build_tree(Optimizer(forced, RandomInitializer(8, 5), max_gen(2)))
+        build_tree(
+            Optimizer(
+                strategy=forced,
+                initializer=RandomInitializer(8, 5),
+                termination=max_gen(2),
+            )
+        )
     )
     recorded = dict(configuration[Position.parse("strategy")].parameters)[
         "supports_async_refill"

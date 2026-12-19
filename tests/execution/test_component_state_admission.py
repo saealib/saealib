@@ -57,7 +57,7 @@ def test_a_portable_run_refuses_a_non_checkpointable_initial_component() -> None
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
         _runtime_configured(
-            ScriptedOptimizer(node),
+            ScriptedOptimizer(strategy=node),
             _problem(),
             evaluator,
             seed=11,

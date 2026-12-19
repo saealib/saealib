@@ -113,9 +113,9 @@ def _root_with_comparator(
     strategy: Any, problem: Problem, comparator: Any
 ) -> Optimizer:
     root = Optimizer(
-        strategy,
-        DrivenRandom(8, 5),
-        max_gen(2),
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(2),
         comparator=comparator,
     )
     root._prepare_comparator(problem)
@@ -225,7 +225,9 @@ def test_missing_root_strategy_is_reported() -> None:
 
 def test_custom_strategy_with_optional_initializer_and_termination_is_valid() -> None:
     problem = _problem()
-    root = Optimizer(OptimizationStrategy(), None, None)
+    root = Optimizer(
+        strategy=OptimizationStrategy(), initializer=None, termination=None
+    )
 
     assert _diagnostics_for(root, problem, "missing_required_component") == []
     assert _diagnostics_for(root, problem, "component_protocol_mismatch") == []

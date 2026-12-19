@@ -294,9 +294,9 @@ def test_a_template_attribute_problem_is_copied_and_its_source_budget_holds() ->
     region = base.derive(hard_max_fe=2)
     log = _Log()
     template = Optimizer(
-        _RegionStrategy(_template(1, 1), region, log),
-        RandomInitializer(1, 1),
-        max_gen(1),
+        strategy=_RegionStrategy(_template(1, 1), region, log),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
     )
 
     def outer(strategy: Caller, progress: Any) -> None:
@@ -338,9 +338,9 @@ def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> N
     func = _LockedFunc()
     problem = _problem(2, func=func, hard_max_fe=2)
     template = Optimizer(
-        _template(1, 1).strategy,
-        RandomInitializer(1, 1),
-        max_gen(1),
+        strategy=_template(1, 1).strategy,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
         problem=problem,
     )
     seen: list[Any] = []
@@ -364,9 +364,11 @@ def test_a_tree_problem_with_an_uncopyable_function_is_shared_by_branches() -> N
 
 def test_a_template_attribute_problem_with_an_uncopyable_function_is_refused() -> None:
     template = Optimizer(
-        _RegionStrategy(_template(1, 1), _problem(2, func=_LockedFunc()), _Log()),
-        RandomInitializer(1, 1),
-        max_gen(1),
+        strategy=_RegionStrategy(
+            _template(1, 1), _problem(2, func=_LockedFunc()), _Log()
+        ),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
     )
     errors: list[ConfigurationError] = []
 
@@ -421,9 +423,9 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
 
     def island() -> Optimizer:
         return Optimizer(
-            Strategy(n=1),
-            RandomInitializer(1, 1),
-            max_gen(1),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
             problem=Problem(
                 func=counter.evaluate,
                 dim=2,
@@ -450,9 +452,9 @@ def test_a_bound_method_is_the_same_function_between_islands() -> None:
 def test_separately_built_problems_with_same_function_migrate_and_take_rows() -> None:
     def island() -> Optimizer:
         return Optimizer(
-            Strategy(n=1),
-            RandomInitializer(1, 1),
-            max_gen(1),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
             problem=Problem(
                 _sphere,
                 2,
@@ -595,9 +597,9 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         hard_max_fe=1,
     )
     inner = Optimizer(
-        _direct_component(n_offspring=1, algorithm=_genome_algorithm(other)),
-        GenomeInitializer(1, 1),
-        max_gen(1),
+        strategy=_direct_component(n_offspring=1, algorithm=_genome_algorithm(other)),
+        initializer=GenomeInitializer(1, 1),
+        termination=max_gen(1),
     )
     errors: list[ConfigurationError] = []
 
@@ -760,9 +762,9 @@ def test_islands_refuse_rows_when_cv_aggregators_differ() -> None:
 
     def island(explicit: Problem) -> Optimizer:
         return Optimizer(
-            Strategy(n=1),
-            RandomInitializer(1, 1),
-            max_gen(1),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
             problem=explicit,
         )
 

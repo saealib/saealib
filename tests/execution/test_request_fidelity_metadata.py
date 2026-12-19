@@ -36,9 +36,9 @@ def test_a_planner_request_with_fidelity_in_metadata_is_refused_before_booking()
         return plan
 
     root = Optimizer(
-        Strategy(n=1, plan_factory=plan_factory),
-        RandomInitializer(2, 2),
-        max_gen(3),
+        strategy=Strategy(n=1, plan_factory=plan_factory),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(3),
     )
     evaluator = ScriptedEvaluator()
     runtime = _Runtime(root, _problem(2), evaluator, seed=1)

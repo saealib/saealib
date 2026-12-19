@@ -95,7 +95,9 @@ def _algorithm_for_source(kind: str, source: Problem) -> Any:
 
 def _run_direct(algorithm: Any, problem: Problem) -> Any:
     strategy = DirectStrategy(4)._for_driver(algorithm=algorithm)
-    root = Optimizer(strategy, DrivenRandom(4, 4), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(4, 4), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED
@@ -169,7 +171,9 @@ def test_preparation_reports_default_encoder_of_given_problem() -> None:
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),
     )
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     _, diagnostics = preparation_diagnostics(root, target)
     selected = [
         item
@@ -188,7 +192,9 @@ def test_preparation_reports_missing_encoder_as_error() -> None:
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),
     )
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     _, diagnostics = preparation_diagnostics(root, object_problem)
     selected = [
         item
@@ -327,7 +333,9 @@ def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
         surrogate_manager=_manager(),
         acquisition=acquisition,
     )
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     configuration = capture_configuration(build_tree(root))
     strategy_parameters = dict(configuration[Position.parse("strategy")].parameters)
     assert "problem" not in strategy_parameters
@@ -346,8 +354,12 @@ def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
 def test_each_optimization_is_checked_against_the_problem_it_solves() -> None:
     problem = _problem()
     outer = _ib(problem)
-    outer.inner = Optimizer(_ib(problem), DrivenRandom(8, 5), max_gen(2))
-    root = Optimizer(outer, DrivenRandom(8, 5), max_gen(2))
+    outer.inner = Optimizer(
+        strategy=_ib(problem), initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
+    root = Optimizer(
+        strategy=outer, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     parts = _optimization_parts(build_tree(root))
     selected = {
         str(position): [
@@ -367,11 +379,13 @@ def test_an_inner_optimization_is_not_refused_for_the_outer_problem() -> None:
     problem = _sphere_problem(n_obj=2)
     outer = _direct_component(n_offspring=3, algorithm=_ga(problem))
     outer.inner = Optimizer(
-        _direct_component(n_offspring=3, algorithm=PSO()._for_driver()),
-        DrivenRandom(8, 5),
-        max_gen(2),
+        strategy=_direct_component(n_offspring=3, algorithm=PSO()._for_driver()),
+        initializer=DrivenRandom(8, 5),
+        termination=max_gen(2),
     )
-    root = Optimizer(outer, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=outer, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert [item for item in diagnostics if item.severity is Severity.ERROR] == []
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
@@ -384,7 +398,9 @@ def test_an_inner_optimization_is_not_refused_for_the_outer_problem() -> None:
 def test_strategy_without_usable_encoder_is_refused_before_initial_evaluation() -> None:
     problem = _problem()
     strategy = _ib(problem, feature_encoder=object())
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
         _runtime_configured(root, problem, evaluator, seed=5)
@@ -459,7 +475,9 @@ def test_direction_insensitive_acquisition_has_no_direction_length_warning(
 ) -> None:
     problem = _problem()
     strategy = _ib(problem, acquisition=acquisition)
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert not any(
         item.code == "cannot_verify_direction_length"
@@ -497,7 +515,9 @@ def test_swarm_rejects_incompatible_bound_problem_before_initial_evaluation() ->
     ):
         algorithm = PSO()._for_driver()
         strategy = _direct_component(n_offspring=4, algorithm=algorithm)
-        root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+        root = Optimizer(
+            strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+        )
         evaluator = ScriptedEvaluator()
         with pytest.raises(ConfigurationError, match=match):
             _runtime_configured(root, problem, evaluator, seed=5)
@@ -508,7 +528,9 @@ def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
     problem = _sphere_problem(n_obj=2)
     algorithm = _ga(problem)
     strategy = _direct_component(n_offspring=4, algorithm=algorithm)
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(3))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(3)
+    )
     runtime = _runtime_configured(
         root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
@@ -532,7 +554,9 @@ def test_genome_ga_rejects_problem_without_codec_before_initial_evaluation() -> 
     problem = _permutation_problem()
     problem.space.services.register("GenomeCodec", None)
     strategy = _direct_component(n_offspring=3, algorithm=component)
-    root = Optimizer(strategy, GenomeInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=GenomeInitializer(8, 5), termination=max_gen(2)
+    )
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError, match=r"encode|GenomeCodec"):
         _runtime_configured(root, problem, evaluator, seed=5)
@@ -543,7 +567,9 @@ def test_genome_ga_rejects_problem_without_codec_when_entering_running_run() -> 
     problem = _permutation_problem()
     algorithm = _genome_algorithm(problem)
     strategy = _direct_component(n_offspring=3, algorithm=algorithm)
-    root = Optimizer(strategy, GenomeInitializer(8, 5), max_gen(3))
+    root = Optimizer(
+        strategy=strategy, initializer=GenomeInitializer(8, 5), termination=max_gen(3)
+    )
     runtime = _runtime_configured(
         root, problem, ScriptedEvaluator(), seed=5, on_rejection="stop"
     )
@@ -577,7 +603,11 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         strategy = _direct_component(
             n_offspring=3, algorithm=_genome_algorithm(problem)
         )
-        return Optimizer(strategy, GenomeInitializer(8, 5), max_gen(3))
+        return Optimizer(
+            strategy=strategy,
+            initializer=GenomeInitializer(8, 5),
+            termination=max_gen(3),
+        )
 
     expected = [("component_protocol_mismatch", "strategy.algorithm", message)]
     problem = _permutation_problem()

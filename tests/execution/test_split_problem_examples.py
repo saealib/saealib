@@ -38,9 +38,9 @@ def _search(size: int, generations: int, problem: Problem | None = None) -> Opti
         TruncationSelection(),
     )._for_driver()
     return Optimizer(
-        DirectStrategy()._for_driver(algorithm=algorithm),
-        RandomInitializer(size, size),
-        max_gen(generations),
+        strategy=DirectStrategy()._for_driver(algorithm=algorithm),
+        initializer=RandomInitializer(size, size),
+        termination=max_gen(generations),
         problem=problem,
     )
 
@@ -115,7 +115,9 @@ def test_cooperative_search_counts_every_call_of_the_whole_problem() -> None:
 
     problem = Problem(objective, 4, 1, np.array([-1.0]), lb=[-5.0] * 4, ub=[5.0] * 4)
     strategy = _CooperativeSearch([np.array([0, 2]), np.array([1, 3])], _search(6, 4))
-    root = Optimizer(strategy, RandomInitializer(1, 1), max_gen(5))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(5)
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=3)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -214,9 +216,9 @@ def test_one_search_for_each_weight_spreads_points_along_the_front() -> None:
     )
     weights = np.array([[0.9, 0.1], [0.5, 0.5], [0.1, 0.9]])
     root = Optimizer(
-        _SearchPerWeight(weights, np.zeros(2), _search(20, 12)),
-        RandomInitializer(12, 12),
-        max_gen(4),
+        strategy=_SearchPerWeight(weights, np.zeros(2), _search(20, 12)),
+        initializer=RandomInitializer(12, 12),
+        termination=max_gen(4),
     )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=5)
     try:
@@ -238,7 +240,7 @@ class _TransferBetweenTasks(Optimizer):
     _required_children = ()
 
     def __init__(self, first: Optimizer, second: Optimizer, exchange: bool) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.first = first
         self.second = second
         self.exchange = exchange

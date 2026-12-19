@@ -470,7 +470,7 @@ def test_a_root_getter_close_stops_before_the_next_getter() -> None:
     holder: list[Any] = []
     armed: list[int] = []
     runtime = _runtime_configured(
-        ClosingRoot(Node()), _problem(), SerialEvaluator(), seed=11
+        ClosingRoot(strategy=Node()), _problem(), SerialEvaluator(), seed=11
     )
     holder.append(runtime)
     armed.append(1)
@@ -560,7 +560,7 @@ def test_the_payload_reports_a_child_written_after_its_parent() -> None:
 def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
     from saealib.component.bindings import _binding_of
 
-    root = ScriptedOptimizer(Node())
+    root = ScriptedOptimizer(strategy=Node())
     with pytest.raises(ValidationError, match="failed_trial_results"):
         _runtime_configured(
             root,
@@ -571,7 +571,7 @@ def test_an_invalid_on_rejection_does_not_preempt_an_existing_failure() -> None:
             on_rejection="bad",
         )
     assert _binding_of(root) is None
-    root = ScriptedOptimizer(Node())
+    root = ScriptedOptimizer(strategy=Node())
     with pytest.raises(ValidationError, match="on_rejection"):
         _runtime_configured(
             root, _problem(), SerialEvaluator(), seed=11, on_rejection="bad"
@@ -622,7 +622,11 @@ def test_a_fact_change_while_a_plan_is_outstanding_stops() -> None:
 def test_a_value_change_that_newly_refills_with_a_planner_is_refused() -> None:
     node = Planner()
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11, max_pending=1
+        ScriptedOptimizer(strategy=node),
+        _problem(),
+        SerialEvaluator(),
+        seed=11,
+        max_pending=1,
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED

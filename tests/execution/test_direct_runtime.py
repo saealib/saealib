@@ -162,7 +162,9 @@ def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
 def _assert_problem_refused(problem: Problem, exception: type, match: str) -> None:
     evaluator = ScriptedEvaluator()
     strategy = _direct_component(n_offspring=3, algorithm=_make_ga()._for_driver())
-    root = Optimizer(strategy, RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(8, 5), termination=max_gen(2)
+    )
     with pytest.raises(exception, match=match):
         _runtime_configured(root, problem, evaluator, seed=5)
     assert evaluator.submitted == []
@@ -370,7 +372,11 @@ def _rows(collection: Any, *names: str) -> dict[str, Any]:
 
 def test_a_randominitializer_and_three_offspring_publish_two_generations() -> None:
     problem = _problem()
-    root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=_strategy(problem),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=17, trace=True)
     try:
         counters = []
@@ -396,7 +402,11 @@ def test_a_randominitializer_and_three_offspring_publish_two_generations() -> No
 
 def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -> None:
     problem = _problem()
-    root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=_strategy(problem),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(
         root, problem, ScriptedEvaluator(), seed=17, trace=True
     )
@@ -415,7 +425,11 @@ def test_the_algorithm_asks_once_per_generation_and_never_tells_at_step_zero() -
 
 def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
     problem = _problem()
-    root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=_strategy(problem),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=17)
     try:
         for _ in range(3):
@@ -452,7 +466,11 @@ def test_every_published_row_carries_its_genome_and_evaluated_value() -> None:
 
 def test_the_population_keeps_the_best_evaluated_rows_of_each_generation() -> None:
     problem = _problem()
-    root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=_strategy(problem),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=17)
     try:
         for _ in range(3):
@@ -479,7 +497,9 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
     problem = _problem()
     evaluator = ScriptedEvaluator()
     root = Optimizer(
-        _strategy(problem, n_offspring), RandomInitializer(8, 5), max_gen(1)
+        strategy=_strategy(problem, n_offspring),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(1),
     )
     runtime = _runtime_configured(root, problem, evaluator, seed=5)
     try:
@@ -496,7 +516,11 @@ def test_the_offspring_count_defaults_to_the_population_and_takes_explicit_value
 def test_a_hard_budget_leaving_one_row_generates_one_candidate_and_stops() -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=_strategy(problem),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(
         root, problem.derive(hard_max_fe=9), evaluator, seed=5
     )
@@ -525,7 +549,11 @@ def test_initial_evaluations_that_all_fail_raise_and_leave_the_run_unpublished()
     problem = _problem()
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
-    root = Optimizer(_strategy(problem), RandomInitializer(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=_strategy(problem),
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+    )
     runtime = _runtime_configured(root, problem, evaluator, seed=5, trace=True)
     try:
         with pytest.raises(EvaluationError, match="Boom"):
@@ -550,7 +578,10 @@ def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None
     strategy = _direct_component(
         n_offspring=None, algorithm=algorithm, evaluation_planner=EmptyPlan()
     )
-    root = Optimizer(strategy, EvaluatedRows([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]))
+    root = Optimizer(
+        strategy=strategy,
+        initializer=EvaluatedRows([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]),
+    )
     runtime = _runtime_configured(root, problem, evaluator, seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -586,7 +617,10 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
     strategy = _direct_component(
         n_offspring=3, algorithm=TwoCandidates([]), evaluation_planner=planner
     )
-    root = Optimizer(strategy, EvaluatedRows([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]))
+    root = Optimizer(
+        strategy=strategy,
+        initializer=EvaluatedRows([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]),
+    )
     runtime = _runtime_configured(root, problem, evaluator, seed=5)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -820,9 +854,9 @@ def _driven_runtime(
     **options: Any,
 ) -> _Runtime:
     root = Optimizer(
-        strategy,
-        RandomInitializer(8, 5) if initializer is None else initializer,
-        max_gen(2),
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        termination=max_gen(2),
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
@@ -1600,7 +1634,7 @@ def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> N
     strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
     with pytest.raises(ConfigurationError) as refused:
         _runtime_configured(
-            Optimizer(strategy, RandomInitializer(8, 5)),
+            Optimizer(strategy=strategy, initializer=RandomInitializer(8, 5)),
             problem,
             SerialEvaluator(),
         )

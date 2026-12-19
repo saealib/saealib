@@ -63,9 +63,9 @@ class CustomEvent(Event):
 
 def _initialized_runtime() -> _Runtime:
     root = Optimizer(
-        Strategy(),
-        RandomInitializer(6, 4, seed=5),
-        max_gen(2),
+        strategy=Strategy(),
+        initializer=RandomInitializer(6, 4, seed=5),
+        termination=max_gen(2),
     )
     return _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=11)
 

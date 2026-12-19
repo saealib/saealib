@@ -46,7 +46,7 @@ class _Parent(Optimizer):
     def __init__(
         self, first: Optimizer, second: Optimizer, state: dict[str, Any] | None = None
     ) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.first = first
         self.second = second
         self.state = {} if state is None else state
@@ -83,14 +83,25 @@ class _Parent(Optimizer):
 
 
 def test_unbound_and_refused_step_once_and_observation() -> None:
-    child = Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+    child = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=None,
+        termination=max_gen(1),
+        problem=_problem(2),
+    )
     with pytest.raises(ConfigurationError, match="not bound"):
         child.observation
     with pytest.raises(ConfigurationError, match="not bound"):
         child.step_once()
 
     parent = _Parent(
-        child, Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+        child,
+        Optimizer(
+            strategy=Strategy(n=1),
+            initializer=None,
+            termination=max_gen(1),
+            problem=_problem(2),
+        ),
     )
     runtime = _runtime_configured(parent, _problem(1), ScriptedEvaluator(), seed=1)
     try:
@@ -121,10 +132,16 @@ def test_child_finished_step_once_does_nothing_inside_parent() -> None:
             return Proposal(candidates=population.empty_like())
 
     first = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     second = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     root = Parent(first, second, state)
     runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=2)
@@ -173,10 +190,16 @@ def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() ->
             return Proposal(candidates=population.empty_like())
 
     first = Optimizer(
-        Failing(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+        strategy=Failing(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+        problem=_problem(2),
     )
     second = Optimizer(
-        Second(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+        strategy=Second(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+        problem=_problem(2),
     )
     state: dict[str, Any] = {}
     root = Catching(first, second, state)
@@ -201,10 +224,16 @@ def test_child_failure_caught_by_parent_fails_step_and_refuses_second_child() ->
 
 def test_events_of_children_are_published_after_root_publication() -> None:
     first = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     second = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     root = _Parent(first, second)
     runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=4)
@@ -234,7 +263,7 @@ class _RetryParent(Optimizer):
     def __init__(
         self, first: Optimizer, second: Optimizer, fail: dict[str, Any], point: str
     ) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.shared = np.zeros(4)
         self.first = first
         self.second = second
@@ -315,15 +344,15 @@ def _retry_run(point: str | None, monkeypatch: pytest.MonkeyPatch) -> tuple[Any,
 
     parent = FailParent(None, None, fail, point)  # type: ignore[arg-type]
     first = Optimizer(
-        FailStrategy(n=2),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=FailStrategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=_problem(2, objective),
     )
     second = Optimizer(
-        Strategy(n=2),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=_problem(2, objective2),
     )
     parent.first = first
@@ -402,7 +431,7 @@ class _ChildHolder(Optimizer):
     _required_children = ()
 
     def __init__(self, grandchild: Optimizer, termination: Any) -> None:
-        super().__init__(None, None, termination)
+        super().__init__(strategy=None, initializer=None, termination=termination)
         self.grandchild = grandchild
 
     def initialize(self, population, archive, pareto_archive, *, progress, limit):
@@ -424,13 +453,19 @@ def test_nested_child_and_derived_problem_counts() -> None:
     child_problem = base.derive()
     grand_problem = child_problem.derive()
     grandchild = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=grand_problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=grand_problem,
     )
     middle = _ChildHolder(grandchild, max_gen(4))
     middle._requested_problem = child_problem
     other_problem = _problem(2)
     other = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=other_problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=other_problem,
     )
     parent = _Parent(middle, other)
     runtime = _runtime_configured(parent, base, ScriptedEvaluator(), seed=11)
@@ -455,9 +490,17 @@ def test_implicit_child_with_max_fe_is_checked_on_its_first_step() -> None:
     from saealib import max_fe
 
     parent_problem = _problem(2)
-    child = Optimizer(Strategy(n=1), None, max_fe(2), problem=None)
+    child = Optimizer(
+        strategy=Strategy(n=1), initializer=None, termination=max_fe(2), problem=None
+    )
     root = _Parent(
-        child, Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+        child,
+        Optimizer(
+            strategy=Strategy(n=1),
+            initializer=None,
+            termination=max_gen(1),
+            problem=_problem(2),
+        ),
     )
     runtime = _runtime_configured(root, parent_problem, ScriptedEvaluator(), seed=12)
     try:
@@ -485,10 +528,16 @@ def test_entering_component_in_used_child_gets_child_problem_and_population_size
 
     child_problem = _problem(2)
     first = Optimizer(
-        Strategy(n=2), RandomInitializer(2, 2), max_gen(2), problem=child_problem
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(2),
+        problem=child_problem,
     )
     second = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+        problem=_problem(2),
     )
     root = _Parent(first, second)
     runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=13)
@@ -518,8 +567,18 @@ def test_entering_optimizer_is_checked_and_unadvanced_one_may_leave() -> None:
         supports_async_refill = False
 
     root = _Parent(
-        Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2)),
-        Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2)),
+        Optimizer(
+            strategy=Strategy(n=1),
+            initializer=None,
+            termination=max_gen(1),
+            problem=_problem(2),
+        ),
+        Optimizer(
+            strategy=Strategy(n=1),
+            initializer=None,
+            termination=max_gen(1),
+            problem=_problem(2),
+        ),
     )
     root.strategy = RefillingNoOp()
     root.strategy.extra = Slot()
@@ -529,12 +588,20 @@ def test_entering_optimizer_is_checked_and_unadvanced_one_may_leave() -> None:
     try:
         position = runtime.tree.position_of(root.strategy.extra)
         refused = Optimizer(
-            Strategy(n=1), None, max_fe(2), problem=runtime.optimization.problem
+            strategy=Strategy(n=1),
+            initializer=None,
+            termination=max_fe(2),
+            problem=runtime.optimization.problem,
         )
         runtime.request(ReplaceComponent(position, refused))
         with pytest.raises(ReplacementRejectedError, match="derive"):
             runtime.step()
-        accepted = Optimizer(Strategy(n=1), None, max_gen(1), problem=_problem(2))
+        accepted = Optimizer(
+            strategy=Strategy(n=1),
+            initializer=None,
+            termination=max_gen(1),
+            problem=_problem(2),
+        )
         runtime.request(ReplaceComponent(position, accepted))
         runtime.step()
         assert runtime.tree.position_of(accepted) == position
@@ -550,10 +617,16 @@ def test_child_under_refilling_root_and_refilling_child_waits_itself() -> None:
         supports_async_refill = True
 
     first = Optimizer(
-        Refilling(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Refilling(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     second = Optimizer(
-        Refilling(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Refilling(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     root = _Parent(first, second)
     root.strategy = Refilling()
@@ -578,11 +651,17 @@ def test_replacing_an_advanced_optimizer_is_refused() -> None:
         pass
 
     grandchild = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     middle = _ChildHolder(grandchild, max_gen(2))
     other = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=_problem(2)
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+        problem=_problem(2),
     )
     root = _Parent(middle, other)
     runtime = _runtime_configured(

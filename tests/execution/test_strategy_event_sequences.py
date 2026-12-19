@@ -143,7 +143,9 @@ def _driven_events(
 ) -> list[str]:
     problem = _problem()
     component = build(strategy_factory(), problem, _ga(problem, deterministic=True))
-    root = DrivenOptimizer(component, DrivenRandom(8, 5), max_gen(2))
+    root = DrivenOptimizer(
+        strategy=component, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=11)
     events = _record(runtime.callbacks)
     with closing(runtime):

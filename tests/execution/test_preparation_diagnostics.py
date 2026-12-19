@@ -28,9 +28,9 @@ class _PropertyInitializer(DrivenRandom):
 
 def _root(strategy, initializer=None):
     return Optimizer(
-        strategy,
-        DrivenRandom(8, 5) if initializer is None else initializer,
-        max_gen(2),
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5) if initializer is None else initializer,
+        termination=max_gen(2),
     )
 
 

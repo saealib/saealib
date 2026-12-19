@@ -140,7 +140,11 @@ def test_two_branch_keys_same_genomes_do_not_take_each_others_requests(
     strategy = Strategy(n=1)
     strategy.seed = 31
     strategy.generator.seed = 32
-    inner = Optimizer(strategy, RandomInitializer(1, 1, seed=33), max_gen(2))
+    inner = Optimizer(
+        strategy=strategy,
+        initializer=RandomInitializer(1, 1, seed=33),
+        termination=max_gen(2),
+    )
     snapshots: list[tuple[Any, Any]] = []
 
     def _snapshot(copy: Any) -> tuple[Any, Any]:
@@ -201,7 +205,11 @@ def test_two_branches_retry_together_without_cross_adoption() -> None:
         strategy = Strategy(n=1)
         strategy.seed = 41
         strategy.generator.seed = 42
-        inner = Optimizer(strategy, RandomInitializer(1, 1, seed=43), max_gen(2))
+        inner = Optimizer(
+            strategy=strategy,
+            initializer=RandomInitializer(1, 1, seed=43),
+            termination=max_gen(2),
+        )
         state = {"fail": fail}
         snapshots: list[Any] = []
 
@@ -611,7 +619,9 @@ def test_async_evaluator_waits_for_branch_run_requests() -> None:
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
+        Optimizer(
+            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
+        ),
         problem,
         evaluator,
         seed=16,
@@ -640,7 +650,9 @@ def test_scripted_out_of_order_arrivals_wait_for_branch() -> None:
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
+        Optimizer(
+            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
+        ),
         problem,
         evaluator,
         seed=17,
@@ -674,7 +686,11 @@ class _FixedProbeStrategy(Strategy):
 
 
 def test_long_inner_search_time_does_not_grow_with_steps() -> None:
-    inner = Optimizer(_FixedProbeStrategy(n=1), RandomInitializer(1, 1), max_gen(2000))
+    inner = Optimizer(
+        strategy=_FixedProbeStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2000),
+    )
     problem, _ = _counting_problem()
     times: list[float] = []
     holder: dict[str, Any] = {}
@@ -762,7 +778,9 @@ def test_branch_wait_keeps_caller_pending_arrival_for_caller() -> None:
     evaluator = _BranchReleasingEvaluator()
     holder: dict[str, Any] = {}
     strategy = _RefillingBranching(inner, holder)
-    root = Optimizer(strategy, RandomInitializer(1, 1), max_gen(3))
+    root = Optimizer(
+        strategy=strategy, initializer=RandomInitializer(1, 1), termination=max_gen(3)
+    )
     runtime = _runtime_configured(root, problem, evaluator, seed=19, max_pending=2)
     holder["runtime"] = runtime
     try:
@@ -803,7 +821,9 @@ def test_close_during_branch_wait_closes_run() -> None:
     caller = Caller(action)
     caller.inner = inner
     runtime = _runtime_configured(
-        Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
+        Optimizer(
+            strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
+        ),
         problem,
         evaluator,
         seed=20,
@@ -846,7 +866,11 @@ def test_retry_during_branch_wait_equals_uninterrupted(interrupt: bool) -> None:
         caller = Caller(action)
         caller.inner = inner
         runtime = _runtime_configured(
-            Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
+            Optimizer(
+                strategy=caller,
+                initializer=RandomInitializer(1, 1),
+                termination=max_gen(1),
+            ),
             problem,
             evaluator,
             seed=21,
@@ -925,7 +949,11 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
         nested_calls.clear()
         problem, calls = _counting_problem()
         inner = _template(1, 1)
-        outer = Optimizer(Nesting(inner), RandomInitializer(1, 1), max_gen(1))
+        outer = Optimizer(
+            strategy=Nesting(inner),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+        )
         state = {"fail": fail}
         results: list[Any] = []
 
@@ -940,7 +968,11 @@ def test_nested_run_ledger_branch_retries_equal_and_releases_problems() -> None:
         caller = Caller(action)
         caller.outer = outer
         runtime = _runtime_configured(
-            Optimizer(caller, RandomInitializer(1, 1), max_gen(1)),
+            Optimizer(
+                strategy=caller,
+                initializer=RandomInitializer(1, 1),
+                termination=max_gen(1),
+            ),
             problem,
             SerialEvaluator(),
             seed=22,
@@ -1350,7 +1382,11 @@ def test_nested_branches_with_equal_inner_keys_keep_outer_keys() -> None:
             ) -> None:
                 pass
 
-        outer = Optimizer(Nesting(inner), RandomInitializer(1, 1), max_gen(1))
+        outer = Optimizer(
+            strategy=Nesting(inner),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+        )
         box: dict[str, Any] = {"attempt": 0}
         failures: list[str] = []
 
@@ -1469,7 +1505,11 @@ def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
         supports_async_refill = True
 
     problem, _ = _counting_problem()
-    inner = Optimizer(Refilling(n=1), RandomInitializer(1, 1), max_gen(2))
+    inner = Optimizer(
+        strategy=Refilling(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
     results: list[Any] = []
 
     def action(caller: Caller, progress: Any) -> None:
@@ -1478,7 +1518,9 @@ def test_a_branch_template_with_refill_does_not_refill_with_a_pending_limit(
 
     caller = Caller(action)
     caller.inner = inner
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+    )
     runtime = _runtime_configured(
         root,
         problem,

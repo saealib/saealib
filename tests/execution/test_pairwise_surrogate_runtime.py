@@ -39,7 +39,10 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
     )._for_driver()
     strategy = _ib(problem, manager=manager, acquisition=WinRateAcquisition())
     root = Optimizer(
-        strategy, RandomInitializer(8, 5), max_gen(2), comparator=comparator
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5),
+        termination=max_gen(2),
+        comparator=comparator,
     )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=11)
     try:

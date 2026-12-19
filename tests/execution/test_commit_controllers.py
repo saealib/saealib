@@ -144,7 +144,7 @@ def test_a_declared_child_cannot_be_removed_and_a_root_value_change_is_accepted(
     @runtime_parameters("tag")
     class Root(ScriptedOptimizer):
         def __init__(self, strategy: Any) -> None:
-            super().__init__(strategy)
+            super().__init__(strategy=strategy)
             self.tag = 1
 
     from test_commit import Node, _problem

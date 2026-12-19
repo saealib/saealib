@@ -33,9 +33,9 @@ def _problem() -> Problem:
 
 def _runtime(problem: Problem, comparator: Any = None) -> _Runtime:
     root = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(1, 1),
-        max_gen(1),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
         comparator=comparator,
     )
     return _Runtime(root, problem, ScriptedEvaluator(), seed=7)

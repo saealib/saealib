@@ -123,9 +123,9 @@ class _ParamsStrategy(Strategy):
 
 def _template(generations: int = 2, n: int = 2, *, vary: bool = True) -> Optimizer:
     return Optimizer(
-        Strategy(n=n, vary=vary),
-        RandomInitializer(n, n),
-        max_gen(generations),
+        strategy=Strategy(n=n, vary=vary),
+        initializer=RandomInitializer(n, n),
+        termination=max_gen(generations),
     )
 
 
@@ -141,7 +141,11 @@ def _run(
     caller = Caller(action)
     for name, value in ({} if attrs is None else attrs).items():
         setattr(caller, name, value)
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(generations))
+    root = Optimizer(
+        strategy=caller,
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(generations),
+    )
     runtime = _runtime_configured(root, outer, SerialEvaluator(), seed=seed)
     if callbacks is not None:
         callbacks(runtime)
@@ -571,7 +575,11 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
                 comparator=comparator,
             )
 
-    inner = Optimizer(Capture(n=1), RandomInitializer(1, 1), max_gen(1))
+    inner = Optimizer(
+        strategy=Capture(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -605,9 +613,9 @@ def test_solve_unbinds_copied_components_before_returning() -> None:
 
 def test_template_with_max_fe_and_no_problem_is_legal_and_narrow_bounds_run() -> None:
     inner = Optimizer(
-        Strategy(n=2, vary=False),
-        RandomInitializer(2, 2),
-        max_fe(2),
+        strategy=Strategy(n=2, vary=False),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(2),
     )
     results: list[Any] = []
 
@@ -638,7 +646,11 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
             super().__init__(n=1)
             self.shift = shift
 
-    inner = Optimizer(ShiftStrategy(0.0), RandomInitializer(1, 1), max_gen(1))
+    inner = Optimizer(
+        strategy=ShiftStrategy(0.0),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
     seen: list[float] = []
     external: dict[str, Any] = {}
 
@@ -706,7 +718,11 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
     class VectorStrategy(Strategy):
         _representation_requirement = RepresentationSpec(kind="vector")
 
-    inner = Optimizer(VectorStrategy(n=1), RandomInitializer(1, 1), max_gen(1))
+    inner = Optimizer(
+        strategy=VectorStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
     permutation = _problem(2, space=PermutationSpace(2), func=lambda x: x)
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -731,7 +747,11 @@ def test_template_component_checked_against_branch_problem_at_creation() -> None
 
 
 def test_template_advanced_as_child_is_refused() -> None:
-    child = Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(2))
+    child = Optimizer(
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
     external: dict[str, Any] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -761,7 +781,9 @@ def test_branch_outside_role_and_in_callback_is_refused() -> None:
     inner = _template(1, 1)
     caller = Caller(lambda strategy, progress: None)
     caller.inner = inner
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(1))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(1)
+    )
     runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=4)
     external: dict[str, Any] = {}
     try:
@@ -1116,9 +1138,9 @@ def test_nested_branch_and_branch_inside_branch() -> None:
             pass
 
     outer_template = Optimizer(
-        Nesting(inner),
-        RandomInitializer(1, 1),
-        max_gen(1),
+        strategy=Nesting(inner),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
     )
     outer_results: list[Any] = []
 
@@ -1162,7 +1184,9 @@ def test_a_failed_step_closes_a_branch_created_inside_a_branch() -> None:
 
     nesting = Caller(nest)
     nesting.inner = _template(3, 1)
-    outer = Optimizer(nesting, RandomInitializer(1, 1), max_gen(2))
+    outer = Optimizer(
+        strategy=nesting, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         strategy.solve(
@@ -1250,10 +1274,16 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
         def apply(self, context: Any) -> Any:
             self.contexts.append(context)
 
-    child = Optimizer(Strategy(n=2), RandomInitializer(2, 2), max_fe(5))
+    child = Optimizer(
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(5),
+    )
     caller = Caller(lambda strategy, progress: None)
     caller.child = child
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, _problem(2), SerialEvaluator(), seed=13)
     look = Look()
     try:
@@ -1328,8 +1358,16 @@ class _ChildCaller(OptimizationStrategy):
 def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
     results_left: list[Any] = []
     results_right: list[Any] = []
-    left = Optimizer(_ChildCaller(_template(1, 2), results_left), None, max_gen(10))
-    right = Optimizer(_ChildCaller(_template(1, 2), results_right), None, max_gen(10))
+    left = Optimizer(
+        strategy=_ChildCaller(_template(1, 2), results_left),
+        initializer=None,
+        termination=max_gen(10),
+    )
+    right = Optimizer(
+        strategy=_ChildCaller(_template(1, 2), results_right),
+        initializer=None,
+        termination=max_gen(10),
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -1348,7 +1386,11 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
         assert results_left[0] != results_right[0]
 
         per_step: list[Any] = []
-        child = Optimizer(_ChildCaller(_template(1, 2), per_step), None, max_gen(10))
+        child = Optimizer(
+            strategy=_ChildCaller(_template(1, 2), per_step),
+            initializer=None,
+            termination=max_gen(10),
+        )
 
         def action_steps(strategy: Caller, progress: Any) -> None:
             if progress.step == 1:
@@ -1375,7 +1417,10 @@ def test_child_step_and_caller_position_enter_the_branch_stream_seed() -> None:
 def test_nested_template_optimizer_keeps_its_own_problem() -> None:
     child_problem = _problem(3, direction=1.0, lb=[0.0] * 3, ub=[1.0] * 3)
     inner = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(1), problem=child_problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+        problem=child_problem,
     )
     seen: list[Any] = []
 
@@ -1397,7 +1442,11 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
         ) -> None:
             pass
 
-    outer = Optimizer(Nesting(inner), RandomInitializer(1, 1), max_gen(1))
+    outer = Optimizer(
+        strategy=Nesting(inner),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
     results: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1426,7 +1475,7 @@ def test_nested_template_optimizer_keeps_its_own_problem() -> None:
 def test_many_short_branches_are_released_and_flat() -> None:
     import time
 
-    inner = Optimizer(Strategy(n=1), None, max_gen(0))
+    inner = Optimizer(strategy=Strategy(n=1), initializer=None, termination=max_gen(0))
     weak_refs: list[Any] = []
     commit_times: list[float] = []
 
@@ -1464,9 +1513,16 @@ def test_nested_optimization_with_run_problem_is_refused_before_evaluation() -> 
 
     run_problem = _problem(2, func=score, hard_max_fe=4)
     child = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_gen(2), problem=run_problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+        problem=run_problem,
     )
-    template = Optimizer(_Holder(child), RandomInitializer(1, 1), max_gen(2))
+    template = Optimizer(
+        strategy=_Holder(child),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
     seen: dict[str, int] = {}
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1504,7 +1560,10 @@ def test_run_child_after_branch_counting_same_problem_refused_before_eval() -> N
 
     problem = _problem(2, func=score, hard_max_fe=6)
     child = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_fe(100), problem=problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_fe(100),
+        problem=problem,
     )
     inner = _template(2, 2)
     seen: dict[str, Any] = {}
@@ -1550,7 +1609,10 @@ def test_branch_after_run_child_counting_same_problem_refused_before_eval() -> N
 
     problem = _problem(2, func=score, hard_max_fe=6)
     child = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_fe(100), problem=problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_fe(100),
+        problem=problem,
     )
     inner = _template(2, 2)
     seen: dict[str, Any] = {}
@@ -1588,9 +1650,16 @@ def test_nested_child_sharing_branch_problem_and_max_fe_is_refused_at_creation()
 ):
     problem = _inner_problem()
     child = Optimizer(
-        Strategy(n=1), RandomInitializer(1, 1), max_fe(5), problem=problem
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_fe(5),
+        problem=problem,
     )
-    template = Optimizer(_Holder(child), RandomInitializer(1, 1), max_gen(2))
+    template = Optimizer(
+        strategy=_Holder(child),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -1639,12 +1708,16 @@ def test_nested_own_problem_count_is_kept_after_failed_outer_step() -> None:
     def run(fail: bool) -> tuple[dict[str, Any], Any, Any, list[str]]:
         nested_problem = _problem(2, hard_max_fe=4)
         child = Optimizer(
-            Strategy(n=1),
-            RandomInitializer(1, 1),
-            max_gen(2),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(2),
             problem=nested_problem,
         )
-        template = Optimizer(Nested(child), RandomInitializer(1, 1), max_gen(2))
+        template = Optimizer(
+            strategy=Nested(child),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(2),
+        )
         box: dict[str, Any] = {}
         state = {"fail": fail}
 
@@ -1731,7 +1804,11 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
                 comparator=comparator,
             )
 
-    inner = Optimizer(PendingStrategy(n=1), RandomInitializer(1, 1), max_gen(2))
+    inner = Optimizer(
+        strategy=PendingStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -1756,7 +1833,11 @@ def test_pending_write_in_branch_copy_names_copy_and_no_pending_change() -> None
 
 
 def test_set_params_on_branch_copy_outside_its_role_names_copy() -> None:
-    inner = Optimizer(_ParamsStrategy(n=1), RandomInitializer(1, 1), max_gen(2))
+    inner = Optimizer(
+        strategy=_ParamsStrategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
     errors: list[ConfigurationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -1809,7 +1890,11 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
         strategy = Adaptive(n=2)
         strategy.seed = 31
         strategy.generator.seed = 32
-        return Optimizer(strategy, RandomInitializer(2, 2, seed=33), max_gen(3))
+        return Optimizer(
+            strategy=strategy,
+            initializer=RandomInitializer(2, 2, seed=33),
+            termination=max_gen(3),
+        )
 
     given = _inner_problem()
     standalone_template = build()
@@ -1918,7 +2003,11 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
         strategy = RecordedParams(n=2)
         strategy.seed = 31
         strategy.generator.seed = 32
-        return Optimizer(strategy, RandomInitializer(2, 2, seed=33), max_gen(3))
+        return Optimizer(
+            strategy=strategy,
+            initializer=RandomInitializer(2, 2, seed=33),
+            termination=max_gen(3),
+        )
 
     given = _inner_problem()
     standalone_template = build()
@@ -1963,7 +2052,11 @@ def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None
             calls.append(problem)
             return ()
 
-    inner = Optimizer(Counting(n=1), RandomInitializer(1, 1), max_gen(2))
+    inner = Optimizer(
+        strategy=Counting(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
@@ -1997,7 +2090,11 @@ def test_non_problem_argument_is_refused_with_position_before_copy(
             copied["value"] = True
             raise AssertionError("template copied")
 
-    inner = Optimizer(NoCopy(n=1), RandomInitializer(1, 1), max_gen(2))
+    inner = Optimizer(
+        strategy=NoCopy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
     errors: list[ValidationError] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -2157,9 +2254,9 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
             strategy.generator.seed = 41 + index
             islands.append(
                 Optimizer(
-                    strategy,
-                    RandomInitializer(2, 2, seed=51 + index),
-                    max_gen(2),
+                    strategy=strategy,
+                    initializer=RandomInitializer(2, 2, seed=51 + index),
+                    termination=max_gen(2),
                     problem=base.derive(),
                 )
             )

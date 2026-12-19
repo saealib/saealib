@@ -437,13 +437,17 @@ def _ib(
 
 
 def _preparation_errors(strategy: Any, problem: Problem) -> tuple[Any, ...]:
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     _, diagnostics = preparation_diagnostics(root, problem)
     return tuple(d for d in diagnostics if d.severity is Severity.ERROR)
 
 
 def _encoder_diagnostics(strategy: Any, problem: Problem) -> tuple[Any, ...]:
-    root = Optimizer(strategy, DrivenRandom(8, 5), max_gen(2))
+    root = Optimizer(
+        strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
+    )
     _, diagnostics = preparation_diagnostics(root, problem)
     return tuple(
         d
@@ -470,9 +474,9 @@ def _runtime(
     **options: Any,
 ):
     root = Optimizer(
-        strategy,
-        DrivenRandom(8, 5) if initializer is None else initializer,
-        max_gen(2) if termination is None else termination,
+        strategy=strategy,
+        initializer=DrivenRandom(8, 5) if initializer is None else initializer,
+        termination=max_gen(2) if termination is None else termination,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:

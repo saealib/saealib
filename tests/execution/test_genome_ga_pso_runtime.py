@@ -242,9 +242,9 @@ def _runtime(
     **options: Any,
 ) -> _Runtime:
     root = Optimizer(
-        strategy,
-        RandomInitializer(8, 5) if initializer is None else initializer,
-        max_gen(2) if termination is None else termination,
+        strategy=strategy,
+        initializer=RandomInitializer(8, 5) if initializer is None else initializer,
+        termination=max_gen(2) if termination is None else termination,
     )
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:

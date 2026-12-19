@@ -62,7 +62,9 @@ def _branching_runtime(
     template: Any, outer_problem: Any, branch_problem: Any
 ) -> tuple[_Runtime, _Branching]:
     caller = _Branching(template, branch_problem)
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(3))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
+    )
     runtime = _Runtime(root, outer_problem, SerialEvaluator(), seed=1)
     return runtime, caller
 
@@ -71,7 +73,9 @@ def _branching_strategy_runtime(
     template: Any, outer_problem: Any, branch_problem: Any, *, branch_step: int
 ) -> tuple[_Runtime, _BranchingStrategy]:
     caller = _BranchingStrategy(template, branch_problem, branch_step=branch_step)
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(5))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(5)
+    )
     runtime = _Runtime(root, outer_problem, SerialEvaluator(), seed=1)
     return runtime, caller
 
@@ -121,9 +125,9 @@ def test_branch_default_comparator_uses_its_problem_and_written_values() -> None
 def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
     outer = _problem(2)
     template = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(1, 1),
-        max_gen(3),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(3),
         comparator=SingleObjectiveComparator(direction=1.0),
     )
     runtime, caller = _branching_runtime(template, outer, _problem(2, direction=-1.0))
@@ -181,7 +185,11 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
         ) -> None:
             pass
 
-    outer_template = Optimizer(Nesting(inner), RandomInitializer(1, 1), max_gen(1))
+    outer_template = Optimizer(
+        strategy=Nesting(inner),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(1),
+    )
     runtime, caller = _branching_runtime(
         outer_template, _problem(2), _problem(2, direction=1.0)
     )
@@ -199,7 +207,11 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
 
 def test_an_islands_template_branch_rechooses_each_island_comparator() -> None:
     def island() -> Optimizer:
-        return Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(1))
+        return Optimizer(
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+        )
 
     template = Islands(
         [island(), island()],
@@ -262,7 +274,11 @@ def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         original = template.comparator
-        replacement = Optimizer(Strategy(n=1), RandomInitializer(1, 1), max_gen(1))
+        replacement = Optimizer(
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(1, 1),
+            termination=max_gen(1),
+        )
         replacement.comparator = _comparator_component(
             SingleObjectiveComparator(direction=-1.0), outer
         )
@@ -305,7 +321,11 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
             pass
 
     inner = _template(1, 1)
-    outer_template = Optimizer(Nesting(inner), RandomInitializer(1, 1), max_gen(2))
+    outer_template = Optimizer(
+        strategy=Nesting(inner),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(2),
+    )
 
     class Outer(Caller):
         def __init__(self, outer: Any) -> None:
@@ -330,7 +350,9 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
             )
 
     caller = Outer(outer_template)
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(3))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(3)
+    )
     runtime = _Runtime(root, _problem(2), SerialEvaluator(), seed=1)
     try:
         assert runtime.step() is StepStatus.ADVANCED

@@ -16,7 +16,7 @@ class _Alternating(Optimizer):
     _required_children = ()
 
     def __init__(self, first: Optimizer, second: Optimizer) -> None:
-        super().__init__(None, None, max_gen(5))
+        super().__init__(strategy=None, initializer=None, termination=max_gen(5))
         self.first = first
         self.second = second
 
@@ -48,10 +48,16 @@ def _problem(dim: int, func: Any | None = None) -> Problem:
 
 def test_two_children_of_different_dimensions_advance_alternately() -> None:
     first = Optimizer(
-        Strategy(n=2), RandomInitializer(2, 2), max_gen(1), problem=_problem(2)
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+        problem=_problem(2),
     )
     second = Optimizer(
-        Strategy(n=2), RandomInitializer(2, 2), max_gen(1), problem=_problem(3)
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
+        problem=_problem(3),
     )
     root = _Alternating(first, second)
     runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=3)
@@ -76,7 +82,7 @@ class _Cooperative(Optimizer):
     _required_children = ()
 
     def __init__(self, fail: dict[str, bool] | None = None) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.shared = np.zeros(4)
         self.first: Optimizer | None = None
         self.second: Optimizer | None = None
@@ -127,15 +133,15 @@ def _cooperative_run(fail_once: bool) -> tuple[Any, ...]:
         return objective
 
     first = Optimizer(
-        Strategy(n=2),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=_problem(2, block(0)),
     )
     second = Optimizer(
-        Strategy(n=2),
-        RandomInitializer(2, 2),
-        max_gen(1),
+        strategy=Strategy(n=2),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(1),
         problem=_problem(2, block(2)),
     )
     parent.first = first

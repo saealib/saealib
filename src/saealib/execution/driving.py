@@ -429,6 +429,9 @@ class Optimizer(Component):
 
     Parameters
     ----------
+    problem : Problem or None, optional
+        Problem this optimization solves.  ``None`` solves the problem of the
+        enclosing optimization, or the problem of the run for the root.
     strategy : OptimizationStrategy or None, optional
         Component that describes one generation's flow.  ``None`` is for a
         component that implements the role methods itself and has no strategy.
@@ -451,9 +454,6 @@ class Optimizer(Component):
         the run's copy.  ``None`` chooses one from the problem's objective
         count, direction, and tolerances, and a run of another problem chooses
         again.
-    problem : Problem or None, optional
-        Problem this optimization solves.  ``None`` solves the problem of the
-        enclosing optimization, or the problem of the run for the root.
 
     Attributes
     ----------
@@ -501,12 +501,12 @@ class Optimizer(Component):
 
     def __init__(
         self,
+        problem: Problem | None = None,
+        *,
         strategy: OptimizationStrategy | None = None,
         initializer: Initializer | None = None,
         termination: Any = None,
-        *,
         comparator: Comparator | None = None,
-        problem: Problem | None = None,
     ) -> None:
         self.strategy = strategy
         self.initializer = initializer

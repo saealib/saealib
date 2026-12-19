@@ -63,7 +63,9 @@ def test_an_unused_template_does_not_change_an_empty_proposal_finish() -> None:
         caller = Caller(lambda strategy, progress: None)
         if with_template:
             caller.inner = _template(1, 2)
-        root = Optimizer(caller, RandomInitializer(2, 2), max_fe(50))
+        root = Optimizer(
+            strategy=caller, initializer=RandomInitializer(2, 2), termination=max_fe(50)
+        )
         runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=1)
         try:
             _drive(runtime, cap=20)
@@ -123,7 +125,9 @@ def test_an_empty_proposal_after_a_branch_call_advances() -> None:
 
     caller = Caller(action)
     caller.inner = template
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=2)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -157,7 +161,9 @@ def test_a_retry_that_proposes_other_rows_ends_at_the_shortfall() -> None:
         hard_max_fe=8,
     )
     evaluator = ScriptedEvaluator()
-    runtime = _runtime_configured(ScriptedOptimizer(node), problem, evaluator, seed=7)
+    runtime = _runtime_configured(
+        ScriptedOptimizer(strategy=node), problem, evaluator, seed=7
+    )
     try:
         assert runtime.step() is StepStatus.ADVANCED
         with pytest.raises(RuntimeError, match="the delivery refused"):
@@ -189,7 +195,9 @@ def test_a_child_initialization_shortfall_finishes_without_evaluating() -> None:
 
     caller = Caller(action)
     caller.inner = inner
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(2))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(2)
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=4)
     try:
         statuses = _drive(runtime, cap=20)
@@ -213,7 +221,9 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
         lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
         hard_max_fe=2,
     )
-    root = Optimizer(Strategy(n=1), ThreeRows(), max_gen(2))
+    root = Optimizer(
+        strategy=Strategy(n=1), initializer=ThreeRows(), termination=max_gen(2)
+    )
     runtime = _runtime_configured(
         root, problem, SerialEvaluator(), seed=5, history_channels=("summary",)
     )
@@ -239,14 +249,18 @@ def test_a_user_initializer_shortfall_finishes_without_evaluating() -> None:
 
 def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None:
     def plain() -> Any:
-        return Optimizer(Strategy(n=2), RandomInitializer(4, 4), max_gen(2))
+        return Optimizer(
+            strategy=Strategy(n=2),
+            initializer=RandomInitializer(4, 4),
+            termination=max_gen(2),
+        )
 
     def held_template() -> Any:
         class Holder(Optimizer):
             _required_children = ()
 
             def __init__(self, inner: Optimizer) -> None:
-                super().__init__(None, None, None)
+                super().__init__(strategy=None, initializer=None, termination=None)
                 self.inner = inner
 
             def initialize(
@@ -263,18 +277,18 @@ def test_a_built_run_refuses_an_optimization_short_of_its_initial_rows() -> None
                 pass
 
         inner = Optimizer(
-            Strategy(n=2),
-            RandomInitializer(4, 4),
-            max_gen(2),
+            strategy=Strategy(n=2),
+            initializer=RandomInitializer(4, 4),
+            termination=max_gen(2),
             problem=_problem().derive(hard_max_fe=3),
         )
         return Holder(inner)
 
     def island() -> Any:
         inner = Optimizer(
-            Strategy(n=2),
-            RandomInitializer(4, 4),
-            max_gen(2),
+            strategy=Strategy(n=2),
+            initializer=RandomInitializer(4, 4),
+            termination=max_gen(2),
             problem=_problem().derive(hard_max_fe=3),
         )
         return Islands([inner], migration_interval=0)
@@ -315,7 +329,9 @@ def test_a_declared_initial_population_shortfall_skips_the_initializer() -> None
         lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
         hard_max_fe=3,
     )
-    inner = Optimizer(Strategy(n=1), Declared(), max_gen(1))
+    inner = Optimizer(
+        strategy=Strategy(n=1), initializer=Declared(), termination=max_gen(1)
+    )
     outcomes: list[Any] = []
 
     def action(strategy: Caller, progress: Any) -> None:
@@ -332,7 +348,9 @@ def test_a_declared_initial_population_shortfall_skips_the_initializer() -> None
 
     caller = Caller(action)
     caller.inner = inner
-    root = Optimizer(caller, RandomInitializer(2, 2), max_gen(1))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(2, 2), termination=max_gen(1)
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=6)
     events: list[Any] = []
     runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
@@ -356,7 +374,7 @@ def test_a_strategy_plan_refused_by_the_budget_finishes_the_run() -> None:
     )
     node = Strategy(n=4)
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), problem, ScriptedEvaluator(), seed=7
+        ScriptedOptimizer(strategy=node), problem, ScriptedEvaluator(), seed=7
     )
     try:
         assert runtime.step() is StepStatus.FINISHED
@@ -391,7 +409,9 @@ def test_taking_rows_in_a_later_step_keeps_the_run_alive() -> None:
 
     caller = Caller(action)
     caller.inner = _template(1, 1, vary=False)
-    root = Optimizer(caller, RandomInitializer(1, 1), max_gen(10))
+    root = Optimizer(
+        strategy=caller, initializer=RandomInitializer(1, 1), termination=max_gen(10)
+    )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=9)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -470,7 +490,11 @@ def test_a_refill_propose_delivers_its_initial_evaluation_start(fails: bool) -> 
                 comparator=comparator,
             )
 
-    root = Optimizer(CallingInitial(), RandomInitializer(1, 1, seed=2), max_gen(5))
+    root = Optimizer(
+        strategy=CallingInitial(),
+        initializer=RandomInitializer(1, 1, seed=2),
+        termination=max_gen(5),
+    )
     runtime = _runtime_configured(
         root, _problem(), SerialEvaluator(), seed=11, max_pending=4
     )
@@ -496,7 +520,7 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
         _required_children = ()
 
         def __init__(self, child: Optimizer) -> None:
-            super().__init__(None, None, max_gen(5))
+            super().__init__(strategy=None, initializer=None, termination=max_gen(5))
             self.child = child
 
         def initialize(
@@ -517,9 +541,9 @@ def test_a_child_waiting_for_results_finishes_its_step_in_the_parent() -> None:
             pass
 
     child = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(1, 1),
-        max_gen(5),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(1, 1),
+        termination=max_gen(5),
         problem=_problem(),
     )
     evaluator = ScriptedEvaluator()
@@ -544,9 +568,9 @@ def test_an_island_initialization_shortfall_finishes_that_island_only() -> None:
     shared = base.derive(hard_max_fe=3)
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_gen(1),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_gen(1),
             problem=shared.derive(),
         )
         for _ in range(2)

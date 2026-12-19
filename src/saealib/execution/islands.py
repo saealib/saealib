@@ -121,7 +121,7 @@ class Islands(Optimizer):
         ):
             raise ValidationError("specify either topology or adjacency, not both")
         topology_value = adjacency if adjacency is not None else topology
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.islands = islands
         self.migration_interval = int(migration_interval)
         self.migration_size = int(migration_size)

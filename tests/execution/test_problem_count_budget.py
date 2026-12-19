@@ -734,9 +734,9 @@ def test_optimization_state_requires_remaining_fe() -> None:
 def test_role_event_context_reports_remaining_fe() -> None:
     problem = _problem().derive(hard_max_fe=6)
     root = Optimizer(
-        _direct_component(n_offspring=2, algorithm=_ga(problem)),
-        RandomInitializer(2, 2),
-        max_gen(3),
+        strategy=_direct_component(n_offspring=2, algorithm=_ga(problem)),
+        initializer=RandomInitializer(2, 2),
+        termination=max_gen(3),
     )
     runtime = _runtime_configured(root, problem, SerialEvaluator(), seed=1)
     seen: list[tuple[int, int | None]] = []
@@ -760,9 +760,9 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     problem = source.derive(hard_max_fe=10)
     evaluator = SerialEvaluator()
     root = Optimizer(
-        _direct_component(n_offspring=4, algorithm=_ga(problem)),
-        RandomInitializer(4, 4),
-        max_gen(99),
+        strategy=_direct_component(n_offspring=4, algorithm=_ga(problem)),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(99),
     )
     with _run_out(_runtime_configured(root, problem, evaluator, seed=1)) as runtime:
         while runtime.step() is not StepStatus.FINISHED:
@@ -778,9 +778,9 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     unbounded = _problem()
     budgeted = unbounded.derive(hard_max_fe=10)
     root = Optimizer(
-        _direct_component(n_offspring=4, algorithm=_ga(budgeted)),
-        RandomInitializer(4, 4),
-        max_gen(99),
+        strategy=_direct_component(n_offspring=4, algorithm=_ga(budgeted)),
+        initializer=RandomInitializer(4, 4),
+        termination=max_gen(99),
     )
     with _run_out(
         _runtime_configured(root, budgeted, SerialEvaluator(), seed=1)
@@ -794,9 +794,9 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
 
     capped_problem = _problem()
     root = Optimizer(
-        _direct_component(n_offspring=4, algorithm=_ga(capped_problem)),
-        RandomInitializer(4, 4),
-        max_fe(10),
+        strategy=_direct_component(n_offspring=4, algorithm=_ga(capped_problem)),
+        initializer=RandomInitializer(4, 4),
+        termination=max_fe(10),
     )
     with _run_out(
         _runtime_configured(root, capped_problem, SerialEvaluator(), seed=1)

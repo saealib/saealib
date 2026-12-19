@@ -225,14 +225,14 @@ class FactNode(Node):
 def test_an_invalid_completion_is_refused_at_run_start_and_at_a_commit_point() -> None:
     with pytest.raises(Exception):
         _runtime_configured(
-            ScriptedOptimizer(FactNode(completion="bad")),
+            ScriptedOptimizer(strategy=FactNode(completion="bad")),
             _problem(),
             SerialEvaluator(),
             seed=11,
         )
     node = FactNode()
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), SerialEvaluator(), seed=11
+        ScriptedOptimizer(strategy=node), _problem(), SerialEvaluator(), seed=11
     )
     old = runtime.optimization.completion
     try:
@@ -264,7 +264,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
 
     node = PartNode()
     runtime = _runtime_configured(
-        LengthRoot(node), _problem(), SerialEvaluator(), seed=11, max_pending=4
+        LengthRoot(strategy=node), _problem(), SerialEvaluator(), seed=11, max_pending=4
     )
     seen: list[Any] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
@@ -304,7 +304,7 @@ def test_the_root_facts_are_stored_as_the_getters_return_them() -> None:
 
     for max_pending in (None, 2):
         runtime = _runtime_configured(
-            Root(Node(first=Box())),
+            Root(strategy=Node(first=Box())),
             _problem(),
             SerialEvaluator(),
             seed=11,
@@ -338,7 +338,7 @@ def test_an_invalid_column_default_precedes_an_invalid_rejection_mode() -> None:
 
     for mode in ("continue", "bad"):
         child = InvalidDeclarer()
-        root = ScriptedOptimizer(Node(first=child))
+        root = ScriptedOptimizer(strategy=Node(first=child))
         with pytest.raises(LookupError, match="column default conversion"):
             _runtime_configured(
                 root,
@@ -370,7 +370,7 @@ def test_an_old_root_fact_is_kept_until_the_commit_point_ends() -> None:
             return Refill()
 
     runtime = _runtime_configured(
-        Root(Node(first=Box())), _problem(), SerialEvaluator(), seed=11
+        Root(strategy=Node(first=Box())), _problem(), SerialEvaluator(), seed=11
     )
     try:
         runtime.request(ReplaceComponent("strategy.first.first", Leaf("new")))
@@ -413,7 +413,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
     )
     with pytest.raises(ConfigurationError, match="unconstrained"):
         _runtime_configured(
-            ScriptedOptimizer(Node(first=DeapColumns(algorithm))),
+            ScriptedOptimizer(strategy=Node(first=DeapColumns(algorithm))),
             constrained,
             SerialEvaluator(),
             seed=11,

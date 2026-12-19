@@ -493,7 +493,7 @@ def _optimizer(strategy: Strategy | None, termination: Any = None) -> Optimizer:
     node = Strategy() if strategy is None else strategy
     if isinstance(node, Optimizer):
         return node
-    return ScriptedOptimizer(node, termination=termination)
+    return ScriptedOptimizer(strategy=node, termination=termination)
 
 
 def _make(
@@ -1836,7 +1836,9 @@ def test_a_failed_initialization_retries_the_same_step() -> None:
     node = RecordsValues()
     attempts: list[dict[str, Any]] = []
     runtime = _runtime_configured(
-        Optimizer(node, ReusingBest(2), comparator=RefusingRank(attempts)),
+        Optimizer(
+            strategy=node, initializer=ReusingBest(2), comparator=RefusingRank(attempts)
+        ),
         _problem(),
         ScriptedEvaluator(),
         seed=131,
@@ -5896,7 +5898,7 @@ class UnplannedValue(Strategy):
 def _builtin(initializer: Any, termination: Any = None, **options: Any) -> _Runtime:
     node = Strategy(**options)
     return _runtime_configured(
-        Optimizer(node, initializer, termination),
+        Optimizer(strategy=node, initializer=initializer, termination=termination),
         _problem(),
         ScriptedEvaluator(),
         seed=options.pop("seed", 11) if "seed" in options else 11,
@@ -5917,7 +5919,7 @@ def test_the_optimizer_evaluates_the_initializer_candidates_at_step_zero() -> No
 def test_a_candidate_that_carries_a_value_stays_out_of_the_step_zero_plan() -> None:
     node = RecordsValues()
     runtime = _runtime_configured(
-        Optimizer(node, Reusing(3)),
+        Optimizer(strategy=node, initializer=Reusing(3)),
         _problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -5940,7 +5942,7 @@ def test_the_intake_records_a_carried_step_zero_row_and_no_later_unplanned_row()
 ):
     node = UnplannedValue(n=3)
     runtime = _runtime_configured(
-        Optimizer(node, ReusingBest(3)),
+        Optimizer(strategy=node, initializer=ReusingBest(3)),
         _problem(),
         ScriptedEvaluator(),
         seed=11,
@@ -6032,7 +6034,7 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
         """An optimizer whose promotion planner is declared by a raising property."""
 
         def __init__(self, strategy: Any) -> None:
-            super().__init__(strategy)
+            super().__init__(strategy=strategy)
             self.reads = 0
 
         @property
@@ -6071,7 +6073,7 @@ def test_a_termination_assigned_before_the_run_is_built_decides_the_stop() -> No
         calls.append(observation.step)
         return True
 
-    root = Optimizer(Strategy(n=1), Drawing(1))
+    root = Optimizer(strategy=Strategy(n=1), initializer=Drawing(1))
     root.termination = stop
     runtime = _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=1)
     try:
@@ -6092,7 +6094,7 @@ def test_an_empty_initial_candidate_set_without_objective_values_advances() -> N
             return Population(attributes, 1, space=population.space)
 
     runtime = _runtime_configured(
-        Optimizer(Strategy(n=1), WithoutObjective()),
+        Optimizer(strategy=Strategy(n=1), initializer=WithoutObjective()),
         _problem(),
         ScriptedEvaluator(),
         seed=1,
@@ -6120,7 +6122,7 @@ def test_a_new_stop_condition_applies_from_the_next_observation() -> None:
     node = Strategy(n=2, completion="partial_allowed")
     node.fail_apply_on[1] = RuntimeError("the partial delivery failed")
     runtime = _runtime_configured(
-        Optimizer(node, Drawing(2), first),
+        Optimizer(strategy=node, initializer=Drawing(2), termination=first),
         _problem(),
         evaluator,
         seed=17,
@@ -7211,7 +7213,7 @@ def test_a_step_from_a_logged_rollback_setter_is_refused() -> None:
     node = Strategy()
     node.generator = writer
     runtime = _runtime_configured(
-        ScriptedOptimizer(node), _problem(), Malformed(), seed=11
+        ScriptedOptimizer(strategy=node), _problem(), Malformed(), seed=11
     )
     try:
         assert runtime.step() is StepStatus.WAITING
@@ -7225,3 +7227,12 @@ def test_a_step_from_a_logged_rollback_setter_is_refused() -> None:
         assert cause.code == "runtime_reentered"
     finally:
         runtime.close()
+
+
+def test_optimizer_component_arguments_are_keyword_only() -> None:
+    with pytest.raises(TypeError):
+        Optimizer(None, Strategy(n=1))
+    with pytest.raises(TypeError):
+        Optimizer(None, None, max_gen(1))
+    root = Optimizer(None, strategy=Strategy(n=1), termination=max_gen(1))
+    assert isinstance(root.strategy, Strategy)

@@ -137,7 +137,9 @@ class RecordingRoot(Optimizer):
     """Record the deliveries the built-in root receives."""
 
     def __init__(self, strategy, initializer, *, comparator=None) -> None:
-        super().__init__(strategy, initializer, comparator=comparator)
+        super().__init__(
+            strategy=strategy, initializer=initializer, comparator=comparator
+        )
         self.deliveries: list[tuple[int, bool]] = []
 
     def apply_results(
@@ -269,7 +271,7 @@ def _run(
     **options: Any,
 ) -> tuple[RecordingStrategy, _Runtime]:
     node = RecordingStrategy()
-    root = Optimizer(node, initializer, comparator=comparator)
+    root = Optimizer(strategy=node, initializer=initializer, comparator=comparator)
     chosen = _minimize() if problem is None else problem
     hard_max_fe = options.pop("hard_max_fe", None)
     if hard_max_fe is not None:
@@ -767,8 +769,8 @@ def test_a_qmc_run_exports_its_streams_and_repeats_its_sample_after_a_failure(
 def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
     comparator = SingleObjectiveComparator(direction=-1.0)
     root = Optimizer(
-        RecordingStrategy(),
-        PreparedRows(
+        strategy=RecordingStrategy(),
+        initializer=PreparedRows(
             [
                 {"x": [0.0, 0.0], "f": [1.0], "cv": 1.0},
                 {"x": [1.0, 1.0], "f": [2.0], "cv": 0.0},
@@ -1013,7 +1015,9 @@ def test_a_failure_in_the_publication_preparation_restores_the_step(
 
 
 def test_a_root_another_run_binds_is_refused_before_preparation() -> None:
-    root = Optimizer(RecordingStrategy(), LHSInitializer(4, 2, seed=5))
+    root = Optimizer(
+        strategy=RecordingStrategy(), initializer=LHSInitializer(4, 2, seed=5)
+    )
     first = _runtime_configured(root, _minimize(), ScriptedEvaluator(), seed=91)
     try:
         with pytest.raises(ConfigurationError) as refused:
@@ -1038,7 +1042,7 @@ def test_a_prepared_root_does_not_export_a_configuration_spec() -> None:
 
 def test_a_closed_root_chooses_its_comparator_again_for_another_problem() -> None:
     rows = [{"x": [0.0, 0.0], "f": [1.0]}, {"x": [2.0, 2.0], "f": [2.0]}]
-    root = Optimizer(RecordingStrategy(), PreparedRows(rows))
+    root = Optimizer(strategy=RecordingStrategy(), initializer=PreparedRows(rows))
     runtime = _runtime_configured(root, _maximize(), ScriptedEvaluator(), seed=91)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -1234,7 +1238,9 @@ def test_fixed_samples_give_the_same_initial_rows_in_both_entries(monkeypatch) -
 
 
 def test_the_runtime_prepares_a_comparator_for_the_built_in_root() -> None:
-    root = Optimizer(RecordingStrategy(), LHSInitializer(4, 2, seed=5))
+    root = Optimizer(
+        strategy=RecordingStrategy(), initializer=LHSInitializer(4, 2, seed=5)
+    )
     assert root.comparator is None
     runtime = _runtime_configured(root, _minimize(2), ScriptedEvaluator(), seed=91)
     try:

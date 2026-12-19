@@ -389,7 +389,7 @@ def _make(
     root = (
         node
         if isinstance(node, Optimizer)
-        else ScriptedOptimizer(node, termination=termination)
+        else ScriptedOptimizer(strategy=node, termination=termination)
     )
     problem = _problem()
     hard_max_fe = options.pop("hard_max_fe", None)
@@ -1998,7 +1998,7 @@ def test_a_rollback_forgets_the_stop_of_its_trial(
 def test_a_refilling_run_cannot_keep_the_rows_of_a_failed_trial() -> None:
     with pytest.raises(ConfigurationError, match="failed_trial_results"):
         _runtime_configured(
-            ScriptedOptimizer(Node(n=1)),
+            ScriptedOptimizer(strategy=Node(n=1)),
             _problem(),
             PollEvaluator(),
             max_pending=2,

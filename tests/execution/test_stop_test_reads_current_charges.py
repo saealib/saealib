@@ -30,9 +30,9 @@ def test_two_islands_on_one_problem_share_their_stop_count() -> None:
     shared = base.derive()
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            max_fe(6),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=max_fe(6),
             problem=shared,
         )
         for _ in range(2)
@@ -68,9 +68,9 @@ def test_a_shared_problem_stop_condition_sees_a_siblings_charges() -> None:
 
     islands = [
         Optimizer(
-            Strategy(n=1),
-            RandomInitializer(2, 2),
-            condition(index),
+            strategy=Strategy(n=1),
+            initializer=RandomInitializer(2, 2),
+            termination=condition(index),
             problem=shared,
         )
         for index in range(2)
@@ -99,7 +99,7 @@ class _SiblingHolder(Optimizer):
     _required_children = ()
 
     def __init__(self, first: Optimizer, second: Optimizer) -> None:
-        super().__init__(None, None, None)
+        super().__init__(strategy=None, initializer=None, termination=None)
         self.first = first
         self.second = second
 
@@ -153,15 +153,15 @@ def test_a_stop_decision_is_reused_only_while_observation_and_count_are_unchange
     base = _problem()
     shared = base.derive()
     first = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(2, 2),
-        condition,
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=condition,
         problem=shared,
     )
     second = Optimizer(
-        Strategy(n=1),
-        RandomInitializer(2, 2),
-        max_fe(100),
+        strategy=Strategy(n=1),
+        initializer=RandomInitializer(2, 2),
+        termination=max_fe(100),
         problem=shared,
     )
     runtime = _runtime_configured(

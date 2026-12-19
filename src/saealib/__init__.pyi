@@ -109,10 +109,6 @@ from saealib.controllers import SmoothedController as SmoothedController
 from saealib.controllers import StagnationController as StagnationController
 from saealib.controllers import ThresholdController as ThresholdController
 
-# runtime commands
-from saealib.core.runtime import ReplaceComponent as ReplaceComponent
-from saealib.core.runtime import SetParameter as SetParameter
-
 # decomposition
 from saealib.decomposition import Decomposition as Decomposition
 from saealib.decomposition import DecompositionComparator as DecompositionComparator
@@ -129,6 +125,10 @@ from saealib.exceptions import RejectedChange as RejectedChange
 from saealib.exceptions import ReplacementRejectedError as ReplacementRejectedError
 from saealib.exceptions import SaealibError as SaealibError
 from saealib.exceptions import ValidationError as ValidationError
+
+# runtime commands
+from saealib.execution.commit import ReplaceComponent as ReplaceComponent
+from saealib.execution.commit import SetParameter as SetParameter
 from saealib.execution.driving import Optimizer as Optimizer
 from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
 from saealib.execution.evaluator import EvaluationAdapter as EvaluationAdapter
@@ -154,6 +154,13 @@ from saealib.execution.runtime_public import Runtime as Runtime
 from saealib.execution.scheduler import (
     AsyncEvaluationScheduler as AsyncEvaluationScheduler,
 )
+from saealib.execution.transition import Chain as Chain
+from saealib.execution.transition import EvaluateRequest as EvaluateRequest
+from saealib.execution.transition import EvaluationOutcome as EvaluationOutcome
+from saealib.execution.transition import StagedColumns as StagedColumns
+from saealib.execution.transition import Transition as Transition
+from saealib.execution.transition import TransitionContext as TransitionContext
+from saealib.execution.transition import chain as chain
 from saealib.islands import IslandModel as IslandModel
 from saealib.operators import Crossover as Crossover
 
@@ -344,13 +351,6 @@ from saealib.termination import max_fe as max_fe
 from saealib.termination import max_gen as max_gen
 from saealib.termination import max_steps as max_steps
 from saealib.termination import stalled as stalled
-from saealib.transition import AlignColumns as AlignColumns
-from saealib.transition import Chain as Chain
-from saealib.transition import EvaluateRequest as EvaluateRequest
-from saealib.transition import EvaluationOutcome as EvaluationOutcome
-from saealib.transition import Transition as Transition
-from saealib.transition import TransitionContext as TransitionContext
-from saealib.transition import chain as chain
 from saealib.utils.indicators import hypervolume as hypervolume
 from saealib.utils.indicators import (
     hypervolume_contributions as hypervolume_contributions,

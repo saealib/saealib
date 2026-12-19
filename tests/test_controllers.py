@@ -1,4 +1,4 @@
-"""Behavior of the controller helpers and the controller registration."""
+"""Behavior of the controller helpers on driven observations."""
 
 from __future__ import annotations
 
@@ -9,31 +9,30 @@ import pytest
 
 from saealib import (
     Controller,
+    DirectStrategy,
     FixedSchedule,
+    LHSInitializer,
+    Optimizer,
+    ParetoArchive,
+    Population,
+    PopulationAttribute,
     Problem,
     ReplaceComponent,
     SetParameter,
     ThresholdController,
+    max_gen,
 )
-from saealib.context import OptimizationState
+from saealib.component.position import Position
 from saealib.controllers import SmoothedController, StagnationController
-from saealib.core.state import (
-    RUNTIME_STAGNATION,
-    SURROGATES_ACCURACY,
-    SURROGATES_SMOOTHED_ERROR,
-    StateKey,
-)
 from saealib.exceptions import ValidationError
-from saealib.execution.history import History
-from saealib.optimizer import Optimizer
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.execution.observation import OptimizationState
 from saealib.registry import build, to_spec
-
-_OBSERVED = StateKey[object](namespace="user", name="observed", schema_version=1)
+from saealib.surrogate.accuracy import SurrogateAccuracy
 
 
 def _measured(state: Any) -> float:
     """Module-level measure, so a controller spec can name it."""
+    del state
     return 1.0
 
 
@@ -49,7 +48,12 @@ def _problem() -> Problem:
     )
 
 
-def _state() -> OptimizationState:
+def _state(
+    *,
+    step: int = 0,
+    gen: int = 0,
+    accuracy: dict[str, Any] | None = None,
+) -> OptimizationState:
     problem = _problem()
     attributes = [
         PopulationAttribute("x", np.float64, (2,), np.nan),
@@ -62,37 +66,42 @@ def _state() -> OptimizationState:
         "id": np.full(1, -1, dtype=np.int64),
     }
     population = Population(attributes, 4)
-    archive = Archive(attributes, 4)
+    archive = Population(attributes, 4)
     population.extend(rows)
     archive.extend(rows)
     return OptimizationState(
-        problem=problem,
+        step=step,
+        gen=gen,
+        fe=0,
+        remaining_fe=None,
+        decision_count=0,
         population=population,
         archive=archive,
         pareto_archive=ParetoArchive(
             attributes, 4, direction=problem.direction, constraints=[]
         ),
-        rng=np.random.default_rng(0),
-        history=History(),
-    )
-
-
-def _accuracy(state: OptimizationState, spearman: float) -> None:
-    state.set_state(
-        SURROGATES_ACCURACY,
-        {"metrics": {"spearman": spearman}, "n_samples": 8},
+        problem=problem,
+        direction=problem.direction,
+        n_obj=problem.n_obj,
+        entropy=0,
+        seed=0,
+        data={},
+        position=Position.root(),
+        comparator=None,
+        surrogate_accuracy={} if accuracy is None else accuracy,
     )
 
 
 def test_fixed_schedule_emits_the_commands_of_the_keyed_counter() -> None:
-    command = SetParameter(slot="algorithm", path="crossover.prob", value=0.5)
-    state = _state()
+    command = SetParameter("strategy", "evaluation_ratio", 0.5)
     schedule = FixedSchedule({1: [command]})
 
-    assert schedule.decide(state) == ()
-    state.step = 1
-    assert schedule.decide(state) == (command,)
-    assert FixedSchedule({0: [command]}, key="gen").decide(state) == (command,)
+    assert schedule.decide(_state(step=0)) == ()
+    assert schedule.decide(_state(step=1)) == (command,)
+    assert FixedSchedule({0: [command]}, key="gen").decide(_state(step=1, gen=0)) == (
+        command,
+    )
+    assert FixedSchedule({0: [command]}).decide(_state(step=1, gen=0)) == ()
 
 
 def test_fixed_schedule_rejects_an_unknown_counter() -> None:
@@ -100,43 +109,101 @@ def test_fixed_schedule_rejects_an_unknown_counter() -> None:
         FixedSchedule({}, key="fe")
 
 
+def test_fixed_schedule_keeps_its_time_axis_and_has_no_state_key() -> None:
+    controller = FixedSchedule({}, key="gen")
+
+    assert controller.key == "gen"
+    assert not hasattr(controller, "state_keys")
+
+
 def test_threshold_controller_selects_the_level_the_metric_reaches() -> None:
-    state = _state()
     low, mid, high = object(), object(), object()
     controller = ThresholdController(
-        slot="strategy", levels=[(0.0, low), (0.5, mid), (0.9, high)]
+        position="strategy", levels=[(0.0, low), (0.5, mid), (0.9, high)]
     )
 
-    assert cast(Any, controller.decide(state)[0]).component is low
-    _accuracy(state, 0.6)
-    assert cast(Any, controller.decide(state)[0]).component is mid
-    _accuracy(state, 0.95)
+    def command(value: float) -> Any:
+        state = _state(
+            accuracy={
+                "strategy.surrogate_manager": SurrogateAccuracy(
+                    metrics={"spearman": value}, n_samples=8
+                )
+            }
+        )
+        return controller.decide(state)[0]
+
+    assert command(0.1).component is low
+    assert command(0.6).component is mid
+    assert command(0.95).component is high
+    assert command(float("nan")).component is low
+    missing = controller.decide(_state())[0]
+    assert cast(Any, missing).component is low
+    assert cast(Any, missing).position == "strategy"
+
+
+def test_threshold_controller_reads_the_named_source() -> None:
+    low, high = object(), object()
+    controller = ThresholdController(
+        position="strategy",
+        levels=[(0.0, low), (0.5, high)],
+        source="islands[0].strategy.surrogate_manager",
+    )
+    state = _state(
+        accuracy={
+            "strategy.surrogate_manager": SurrogateAccuracy(metrics={"spearman": 0.0}),
+            "islands[0].strategy.surrogate_manager": SurrogateAccuracy(
+                metrics={"spearman": 0.9}
+            ),
+        }
+    )
+
     assert cast(Any, controller.decide(state)[0]).component is high
-    _accuracy(state, float("nan"))
-    assert cast(Any, controller.decide(state)[0]).component is low
 
 
 def test_threshold_controller_requires_ascending_levels() -> None:
     with pytest.raises(ValidationError):
-        ThresholdController(slot="strategy", levels=[(0.5, object()), (0.1, object())])
+        ThresholdController(
+            position="strategy", levels=[(0.5, object()), (0.1, object())]
+        )
     with pytest.raises(ValidationError):
-        ThresholdController(slot="strategy", levels=[])
+        ThresholdController(position="strategy", levels=[])
 
 
 def test_smoothed_controller_writes_the_mapped_parameter_and_keeps_its_state() -> None:
-    state = _state()
     controller = SmoothedController(gm_max=5, gm_min=0, update_rate=0.5)
 
-    first = cast(Any, controller.decide(state)[0])
+    first = cast(Any, controller.decide(_state())[0])
     assert isinstance(first, SetParameter)
-    assert first.path == "gen_ctrl"
+    assert first.position == "strategy"
+    assert first.name == "gen_ctrl"
     assert first.value == round((1.0 - 0.5) * 5)
-    assert state.get_state(controller.key) == {"smoothed_error": 0.5}
+    assert controller.smoothed_error == pytest.approx(0.5)
 
-    _accuracy(state, 1.0)
+    state = _state(
+        accuracy={
+            "strategy.surrogate_manager": SurrogateAccuracy(metrics={"spearman": 1.0})
+        }
+    )
     second = cast(Any, controller.decide(state)[0])
     assert second.value == round((1.0 - 0.25) * 5)
-    assert state.get_state(controller.key)["smoothed_error"] == pytest.approx(0.25)
+    assert controller.smoothed_error == pytest.approx(0.25)
+
+
+def test_smoothed_controllers_do_not_share_their_state() -> None:
+    first = SmoothedController()
+    second = SmoothedController(initial_error=0.25)
+    state = _state(
+        accuracy={
+            "strategy.surrogate_manager": SurrogateAccuracy(metrics={"spearman": 1.0})
+        }
+    )
+
+    first.decide(state)
+    second.decide(state)
+
+    assert first.smoothed_error == pytest.approx(0.25)
+    assert second.smoothed_error == pytest.approx(0.125)
+    assert not hasattr(first, "state_keys")
 
 
 def test_smoothed_controller_rejects_a_rate_outside_the_unit_interval() -> None:
@@ -145,38 +212,38 @@ def test_smoothed_controller_rejects_a_rate_outside_the_unit_interval() -> None:
 
 
 def test_stagnation_controller_fires_once_per_patience_window() -> None:
-    state = _state()
-    command = SetParameter(slot="algorithm", path="crossover.prob", value=0.2)
+    command = SetParameter("comparator", "eps_cv", 0.2)
     controller = StagnationController(
         patience=2, commands=[command], measure=lambda current: 1.0
     )
 
     fired: list[int] = []
     for step in range(5):
-        state.step = step
-        if controller.decide(state):
+        if controller.decide(_state(step=step)):
             fired.append(step)
 
     assert fired == [2, 4]
-    assert state.get_state(RUNTIME_STAGNATION)["last_improvement_step"] == 4
+    assert controller.best == pytest.approx(1.0)
+    assert controller.last_improvement_step == 4
+    assert not hasattr(controller, "state_keys")
 
 
 def test_stagnation_controller_restarts_its_window_on_improvement() -> None:
-    state = _state()
     measures = {0: 1.0, 1: 2.0, 2: 2.0, 3: 3.0, 4: 3.0}
     controller = StagnationController(
         patience=2,
-        commands=[SetParameter(slot="algorithm", path="crossover.prob", value=0.2)],
-        measure=lambda current: measures[cast(Any, current).step],
+        commands=[SetParameter("comparator", "eps_cv", 0.2)],
+        measure=lambda current: measures[current.step],
     )
 
     fired: list[int] = []
     for step in range(5):
-        state.step = step
-        if controller.decide(state):
+        if controller.decide(_state(step=step)):
             fired.append(step)
 
     assert fired == []
+    assert controller.best == pytest.approx(3.0)
+    assert controller.last_improvement_step == 3
 
 
 def test_stagnation_controller_requires_a_measure() -> None:
@@ -186,12 +253,10 @@ def test_stagnation_controller_requires_a_measure() -> None:
 
 def test_every_helper_round_trips_through_to_spec() -> None:
     helpers: list[Controller] = [
-        FixedSchedule(
-            {1: [SetParameter(slot="algorithm", path="crossover.prob", value=0.5)]}
-        ),
+        FixedSchedule({1: [SetParameter("comparator", "eps_cv", 0.5)]}),
         FixedSchedule({}, key="gen"),
         ThresholdController(
-            slot="strategy", levels=[(0.0, "fallback"), (1.0, "primary")]
+            position="strategy", levels=[(0.0, "fallback"), (1.0, "primary")]
         ),
         SmoothedController(),
         StagnationController(patience=2, commands=[], measure=_measured),
@@ -202,42 +267,39 @@ def test_every_helper_round_trips_through_to_spec() -> None:
         assert to_spec(build(spec)) == spec
 
 
-def test_the_helpers_declare_their_state_keys() -> None:
-    assert SmoothedController().state_keys() == (SURROGATES_SMOOTHED_ERROR,)
-    assert StagnationController(
-        patience=1, commands=[], measure=_measured
-    ).state_keys() == (RUNTIME_STAGNATION,)
-    assert (
-        ThresholdController(slot="strategy", levels=[(0.0, object())]).state_keys()
-        == ()
-    )
-
-
 def test_add_controller_requires_a_callable_decide() -> None:
-    optimizer = Optimizer(_problem(), seed=0)
-
-    with pytest.raises(ValidationError):
-        optimizer.add_controller(object())
-
-    assert optimizer.controllers == []
+    optimizer = Optimizer(
+        _problem(),
+        strategy=DirectStrategy(),
+        initializer=LHSInitializer(3, 2),
+        termination=max_gen(2),
+    )
+    runtime = optimizer.create_runtime(seed=1)
+    try:
+        with pytest.raises(ValidationError):
+            runtime.add_controller(object())
+    finally:
+        runtime.close()
 
 
 def test_a_registered_controller_keeps_its_constructor_arguments() -> None:
     controller = ThresholdController(
-        slot="surrogate_manager", levels=[(0.0, "fallback"), (0.5, "primary")]
+        position="surrogate_manager", levels=[(0.0, "fallback"), (0.5, "primary")]
     )
 
-    assert vars(controller)["slot"] == "surrogate_manager"
+    assert vars(controller)["position"] == "surrogate_manager"
+    assert controller.source == "strategy.surrogate_manager"
     assert not hasattr(controller, "contract")
+    assert not hasattr(controller, "slot")
     assert isinstance(FixedSchedule({}).decide(_state()), tuple)
 
 
-def test_a_replacement_command_names_the_slot_and_component() -> None:
-    command = ReplaceComponent(slot="strategy", component="strategy")
+def test_a_replacement_command_names_the_position_and_component() -> None:
+    command = ReplaceComponent("strategy", "strategy")
 
-    assert command.slot == "strategy"
+    assert command.position == "strategy"
     assert command.component == "strategy"
     with pytest.raises(ValidationError):
-        ReplaceComponent(slot="", component="strategy")
+        ReplaceComponent("", "strategy")
     with pytest.raises(ValidationError):
-        SetParameter(slot="strategy", path="", value=1)
+        SetParameter("strategy", "", 1)

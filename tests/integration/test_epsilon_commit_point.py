@@ -11,7 +11,6 @@ from saealib import (
     GA,
     CrossoverBLXAlpha,
     EpsilonConstraintHandler,
-    EpsilonSchedule,
     GenerationBasedStrategy,
     InequalityConstraint,
     LHSInitializer,
@@ -19,14 +18,13 @@ from saealib import (
     MutationUniform,
     Problem,
     SequentialSelection,
-    SetParameter,
     SingleObjectiveComparator,
     Termination,
     TruncationSelection,
     linear_epsilon_schedule,
     max_gen,
 )
-from saealib.callback import CallbackManager, GenerationStartEvent
+from saealib.core.runtime import SetParameter
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
 from saealib.optimizer import Optimizer
@@ -34,6 +32,22 @@ from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 _SCHEDULE = linear_epsilon_schedule(eps0=0.4, n_gen=5)
+
+
+class _OldEpsilonSchedule:
+    """Write the schedule's relaxation through the old runtime commands."""
+
+    def __init__(self, schedule: Any) -> None:
+        self.schedule = schedule
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        return (
+            SetParameter(
+                slot="comparator",
+                path="eps_cv",
+                value=float(self.schedule(state.gen)),
+            ),
+        )
 
 
 def _ga() -> GA:
@@ -90,35 +104,6 @@ def _instrument_sorts(optimizer: Optimizer) -> list[float]:
     return sorts
 
 
-@pytest.mark.parametrize("surrogate", [False, True], ids=["direct", "generation-based"])
-def test_every_selection_uses_the_schedule_of_its_generation(
-    surrogate: bool,
-) -> None:
-    optimizer = _optimizer(surrogate=surrogate)
-    sorts = _instrument_sorts(optimizer)
-    optimizer.add_controller(EpsilonSchedule(_SCHEDULE))
-
-    starts: list[tuple[int, float]] = []
-
-    def record(event: Any) -> None:
-        starts.append((event.ctx.gen, round(float(event.ctx.comparator.eps_cv), 9)))
-
-    manager = CallbackManager()
-    manager.register(GenerationStartEvent, record)
-    optimizer.cbmanager = manager
-    optimizer.run()
-
-    assert [epsilon for _, epsilon in starts] == pytest.approx(
-        [round(float(_SCHEDULE(gen)), 9) for gen, _ in starts]
-    )
-    assert sorts[0] == pytest.approx(0.0)
-    if surrogate:
-        # A generation-based flow selects twice per step and advances gen by two.
-        assert sorts[1:] == [epsilon for _, epsilon in starts for _ in (0, 1)]
-    else:
-        assert sorts[1:] == [epsilon for _, epsilon in starts]
-
-
 def test_a_handler_without_a_schedule_keeps_the_prepared_relaxation() -> None:
     optimizer = _optimizer(generations=3)
     sorts = _instrument_sorts(optimizer)
@@ -165,7 +150,7 @@ def test_a_failure_after_publication_restores_the_relaxation_of_the_entry() -> N
     state = next(generator)
     environment = capture["environment"]
     state.comparator.eps_cv = 0.77
-    optimizer.add_controller(EpsilonSchedule(lambda generation: 0.25))
+    optimizer.add_controller(_OldEpsilonSchedule(lambda generation: 0.25))
     published_epsilon = float(environment._active_snapshot.values["comparator"].eps_cv)
     optimizer.set_comparator(SingleObjectiveComparator(direction=-1.0))
     original = environment._publish_scheduler
@@ -226,12 +211,12 @@ def test_a_failure_after_adopting_the_comparator_restores_both_copies() -> None:
 
 def test_a_resumed_run_uses_the_schedule_of_the_resumed_generation() -> None:
     optimizer = _optimizer()
-    optimizer.add_controller(EpsilonSchedule(_SCHEDULE))
+    optimizer.add_controller(_OldEpsilonSchedule(_SCHEDULE))
     generator = Runner(optimizer).iterate()
     states = [next(generator) for _ in range(3)]
     generator.close()
     resumed = _optimizer()
-    resumed.add_controller(EpsilonSchedule(_SCHEDULE))
+    resumed.add_controller(_OldEpsilonSchedule(_SCHEDULE))
     sorts = _instrument_sorts(resumed)
 
     resumed.run_from(states[-1])

@@ -270,7 +270,7 @@ def _prepared_copy(
             diagnostics=diagnostics,
         ) from error
     try:
-        return _convert_components(copied)
+        return _convert_components(copied, problem=problem)
     except Exception as error:
         target = _failing_object(error, copy_failure=False)
         position = _position_of(copied, target)

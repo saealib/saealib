@@ -300,7 +300,7 @@ def test_a_pymoo_instance_without_a_construction_copy_is_rejected_on_reinsertion
 
 
 def test_a_rebuild_transition_does_not_make_alignment_declare_nothing() -> None:
-    from saealib import AlignColumns, chain
+    from saealib.transition import AlignColumns, chain
 
     pymoo = _pymoo()
     composed = chain(AlignColumns(_problem()), pymoo._replacement_transition())

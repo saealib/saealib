@@ -191,9 +191,9 @@ class ReplaceComponent:
     ----------
     position : Position or str
         Typed absolute position the change replaces, or the path string of it.
-    value : object
-        Value the position takes: a component, ``None``, or a built-in
-        container of them.
+    component : object
+        Component, ``None``, or a built-in container of them the position
+        takes.
     transition : Transition or None
         Transition the commit point runs once the change is applied.  It runs
         after the new structure and values are in effect and receives the
@@ -203,7 +203,7 @@ class ReplaceComponent:
     """
 
     position: Position | str
-    value: Any = None
+    component: Any = None
     transition: Any = None
     parsed: Position = field(init=False, compare=False, repr=False)
 
@@ -813,7 +813,7 @@ class _CommitPoint:
         self.taken: list[_Record] = []
         self.places: list[_Record] = []
         self.value_groups: dict[int, list[Any]] = {}
-        self.taken_previous: dict[tuple[Any, ...], Any] = {}
+        self.priors: dict[tuple[Any, ...], Any] = {}
         self.undo: list[tuple[Any, Any, Any]] = []
         self.events: list[tuple[_Record, Any, Any]] = []
         self.applied_tree: Any = None
@@ -957,6 +957,20 @@ class _CommitPoint:
                             _accept_command(runtime, command, source, self.earlier)
                         )
                     except ConfigurationError as error:
+                        if runtime.on_rejection == "stop":
+                            diagnostic = (
+                                error.diagnostics[0] if error.diagnostics else None
+                            )
+                            path = getattr(diagnostic, "path", None)
+                            position = (
+                                path if type(path) is Position else command.parsed
+                            )
+                            raise _RejectionError(
+                                position,
+                                error,
+                                diagnostic=diagnostic,
+                                source=source,
+                            ) from error
                         warnings.warn(
                             f"{source}: {type(error).__name__} refused a command; "
                             "its commands are dropped",
@@ -1034,14 +1048,14 @@ class _CommitPoint:
         for record in self.taken:
             if record.kind is _VALUE:
                 name = _record_name(record)
-                previous = _raw_value(record.component, name)
-                self.taken_previous[record.key()] = previous
+                prior = _raw_value(record.component, name)
+                self.priors[record.key()] = prior
                 group: list[Any] | None = self.value_groups.get(id(record.component))
                 if group is None:
                     group = [record.component, [], []]
                     self.value_groups[id(record.component)] = group
                 group[1].append(record)
-                if not _unchanged(record.value, previous):
+                if not _unchanged(record.value, prior):
                     group[2].append(record)
         self.places = [r for r in self.taken if r.kind is _PLACE]
         if self.places:
@@ -1117,18 +1131,6 @@ class _CommitPoint:
                     position,
                     f"{position} enters the tree with a component another run binds",
                 )
-        for group in self.value_groups.values():
-            for record in group[1]:
-                component = record.component
-                if (
-                    new.get(record.position) is not component
-                    or _stored_binding(self.tables.store, component) is None
-                ):
-                    self._reject_with_source(
-                        record.position,
-                        f"{record.position} no longer places "
-                        f"{type(component).__name__}, which the change targets",
-                    )
         from saealib.comparators._component import _FRAMEWORK_DEFAULT_MARK
 
         cleared: set[int] = set()
@@ -1159,6 +1161,70 @@ class _CommitPoint:
             new = build_tree(self.tables.tree.root)
             self.applied_tree = new
             self._compare_with_published(new)
+        self._resolve_value_targets(self.applied_tree)
+
+    def _resolve_value_targets(self, tree: Any) -> None:
+        """Resolve value records against the components the new tree places.
+
+        A value record names a position; after this commit point applies its
+        structure, that position holds the component the write targets.  A
+        replaced component takes the write when it declares the parameter; a
+        missing position or a component that does not declare it rejects the
+        change.
+        """
+        resolved: dict[int, list[Any]] = {}
+        priors: dict[tuple[Any, ...], Any] = {}
+        for group in self.value_groups.values():
+            old_component, records, _effective = group
+            if not records:
+                continue
+            position = records[0].position
+            component = tree.get(position)
+            if component is None:
+                for record in records:
+                    self._reject_with_source(
+                        record.position,
+                        f"{record.position} no longer places "
+                        f"{type(old_component).__name__}, which the change targets",
+                    )
+            if component is old_component:
+                if _stored_binding(self.tables.store, old_component) is None:
+                    for record in records:
+                        self._reject_with_source(
+                            record.position,
+                            f"{record.position} no longer places "
+                            f"{type(old_component).__name__}, which the change targets",
+                        )
+            else:
+                for record in records:
+                    try:
+                        _check_declared_parameter(
+                            component, position, _record_name(record)
+                        )
+                    except ConfigurationError as error:
+                        diagnostic = (
+                            error.diagnostics[0]
+                            if error.diagnostics
+                            else _diagnostic(position, str(error), _REFUSED)
+                        )
+                        raise _RejectionError(
+                            position,
+                            error,
+                            diagnostic=diagnostic,
+                            source=record.source,
+                        ) from error
+            target = resolved.get(id(component))
+            if target is None:
+                target = [component, [], []]
+                resolved[id(component)] = target
+            for record in records:
+                target[1].append(record)
+                prior = _raw_value(component, _record_name(record))
+                priors[record.key()] = prior
+                if not _unchanged(record.value, prior):
+                    target[2].append(record)
+        self.value_groups = resolved
+        self.priors = priors
 
     def _compare_with_published(self, tree: Any) -> None:
         """Record which components of *tree* enter and which published ones leave."""
@@ -1853,11 +1919,11 @@ class _CommitPoint:
             if record.kind is _VALUE:
                 changes.append(
                     RejectedParameterChange(
-                        position=record.position,
-                        name=_record_name(record),
-                        previous=self.taken_previous.get(record.key(), MISSING),
-                        candidate=record.value,
-                        source=record.source,
+                        record.position,
+                        _record_name(record),
+                        self.priors.get(record.key(), MISSING),
+                        record.value,
+                        record.source,
                     )
                 )
                 continue
@@ -1942,11 +2008,11 @@ def _accept_command(
                 _NOT_PLACED,
             )
         _check_value_target(component, position, command.name)
-        value = _convert_command_value(command.value, position, _REFUSED)
+        value = _convert_command_value(command.value, position, _REFUSED, runtime)
         return _value_record(runtime, position, component, command.name, value, source)
     position = command.parsed
-    _check_place_before_conversion(runtime, position, command.value, earlier)
-    value = _convert_command_value(command.value, position, _PLACEMENT)
+    _check_place_before_conversion(runtime, position, command.component, earlier)
+    value = _convert_command_value(command.component, position, _PLACEMENT, runtime)
     return _place_record(
         runtime,
         position,
@@ -1958,10 +2024,24 @@ def _accept_command(
     )
 
 
-def _convert_command_value(value: Any, position: Position, code: str) -> Any:
+def _owning_problem(runtime: Any, position: Position) -> Any:
+    """Return the problem of the optimization that owns ``position``."""
+    tree = runtime._tables.tree
+    parts = _optimization_parts(tree)
+    roots = [root for root in parts if root.parts == position.parts[: len(root.parts)]]
+    if not roots:
+        return runtime.optimization.problem
+    owner = max(roots, key=lambda root: len(root.parts))
+    return _position_problems(tree, runtime.optimization.problem)[owner]
+
+
+def _convert_command_value(
+    value: Any, position: Position, code: str, runtime: Any
+) -> Any:
     """Convert one accepted value, refusing a failed conversion at its position."""
     try:
-        return _convert_components(value)
+        problem = _owning_problem(runtime, position)
+        return _convert_components(value, problem=problem)
     except Exception as error:
         raise _config_error(
             position,
@@ -2011,16 +2091,15 @@ def _record_pending(
     return _accept_command(runtime, command, source, runtime._earlier)
 
 
-def _check_value_target(component: Any, position: Position, name: str) -> None:
-    """Refuse a value target that cannot take a change, without converting it."""
-    if _binding_of(component) is None:
+def _check_declared_parameter(component: Any, position: Position, name: str) -> None:
+    """Refuse a parameter that the component at ``position`` does not declare."""
+    if name in _RESERVED_PARAMETER_NAMES:
         raise _config_error(
             position,
-            f"{type(component).__name__} is not bound to a run",
-            _UNBOUND,
+            f"{type(component).__name__} cannot change {name!r} during a run: "
+            "the component base reserves it",
+            "reserved_attribute",
         )
-    if name in _RESERVED_PARAMETER_NAMES:
-        raise _reserved_error(component, name)
     if name not in settable_parameters(type(component)):
         error = diagnostic_for(type(component), (name,), position)
         message = f"{type(component).__name__} does not declare {name!r} settable"
@@ -2032,6 +2111,17 @@ def _check_value_target(component: Any, position: Position, name: str) -> None:
             code=error.code,
             diagnostics=(error,),
         )
+
+
+def _check_value_target(component: Any, position: Position, name: str) -> None:
+    """Refuse a value target that cannot take a change, without converting it."""
+    if _binding_of(component) is None:
+        raise _config_error(
+            position,
+            f"{type(component).__name__} is not bound to a run",
+            _UNBOUND,
+        )
+    _check_declared_parameter(component, position, name)
 
 
 def _value_record(
@@ -2083,7 +2173,11 @@ def _refuse_place_shape(runtime: Any, position: Position) -> NoReturn:
 def _place_shape_ok(value: Any) -> bool:
     if _structural_value_ok(value):
         return True
-    return not _is_component(value) and callable(getattr(value, "_for_driver", None))
+    if not _is_component(value) and callable(getattr(value, "_for_driver", None)):
+        return True
+    from saealib.comparators.comparators import Comparator
+
+    return isinstance(value, Comparator)
 
 
 def _check_place_position(

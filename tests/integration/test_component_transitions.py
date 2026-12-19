@@ -17,29 +17,21 @@ import pytest
 
 from saealib import (
     PSO,
-    AlignColumns,
-    Chain,
     Controller,
     CrossoverBLXAlpha,
     CrossoverSBX,
-    EpsilonSchedule,
-    EvaluateRequest,
     LHSInitializer,
     MutationUniform,
     NSGA3Comparator,
     PopulationAttribute,
-    ReplaceComponent,
     SequentialSelection,
     SingleObjectiveComparator,
     Termination,
-    Transition,
-    TransitionContext,
     TruncationSelection,
-    chain,
 )
 from saealib.algorithms import GA
 from saealib.context import OptimizationState
-from saealib.core.runtime import SetParameter
+from saealib.core.runtime import ReplaceComponent, SetParameter
 from saealib.core.state import StateKey
 from saealib.exceptions import (
     CheckpointError,
@@ -58,8 +50,32 @@ from saealib.execution.runtime import create_runtime, resolve_plan
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy
+from saealib.transition import (
+    AlignColumns,
+    Chain,
+    EvaluateRequest,
+    Transition,
+    TransitionContext,
+    chain,
+)
 
 _DECISIONS = StateKey[object](namespace="user", name="decisions", schema_version=1)
+
+
+class _OldEpsilonSchedule:
+    """Write the schedule's relaxation through the old runtime commands."""
+
+    def __init__(self, schedule: Any) -> None:
+        self.schedule = schedule
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        return (
+            SetParameter(
+                slot="comparator",
+                path="eps_cv",
+                value=float(self.schedule(state.gen)),
+            ),
+        )
 
 
 def _sphere(x: Any) -> np.ndarray:
@@ -1287,7 +1303,7 @@ def _prepare_mutation(optimizer: Any, mutation: str) -> None:
     elif mutation == "controller_command":
         optimizer.add_controller(_QueueCommand())
     elif mutation == "schedule_write":
-        optimizer.add_controller(EpsilonSchedule(lambda generation: 0.25))
+        optimizer.add_controller(_OldEpsilonSchedule(lambda generation: 0.25))
     else:  # pragma: no cover - the parametrization lists every mutation
         raise AssertionError(f"unknown mutation {mutation!r}")
 
@@ -1634,7 +1650,7 @@ def test_a_restored_generator_keeps_the_stream_of_a_captured_reference(
     state = session.state
     environment._last_state = state
     environment._mark_checkpoint_state(state, phase="running")
-    optimizer.add_controller(EpsilonSchedule(lambda generation: 0.25))
+    optimizer.add_controller(_OldEpsilonSchedule(lambda generation: 0.25))
     expected = copy.deepcopy(state.rng)
     transition = _CapturingEvaluation()
     optimizer.set_comparator(

@@ -2,6 +2,8 @@
 
 from saealib.core.runtime import PollResult as PollResult
 from saealib.exceptions import EvaluationError as EvaluationError
+from saealib.execution.commit import ReplaceComponent as ReplaceComponent
+from saealib.execution.commit import SetParameter as SetParameter
 from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
 from saealib.execution.evaluator import EvaluationAdapter as EvaluationAdapter
 from saealib.execution.evaluator import EvaluationErrorInfo as EvaluationErrorInfo
@@ -57,11 +59,13 @@ __all__: list[str] = [
     "PendingEvaluation",
     "PollResult",
     "RandomInitializer",
+    "ReplaceComponent",
     "Runtime",
     "RuntimeFactory",
     "RuntimeRegistration",
     "RuntimeRegistry",
     "SerialEvaluator",
+    "SetParameter",
     "SobolInitializer",
     "ThreadPoolEvaluator",
     "create_runtime",

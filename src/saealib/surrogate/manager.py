@@ -30,7 +30,7 @@ import copy
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
@@ -862,8 +862,20 @@ def _pairwise_win_rates(
 
 
 class _SurrogateManagerComponent(Component):
-    """Fit surrogates and predict candidates for a driven run."""
+    """Fit surrogates and predict candidates for a driven run.
 
+    Attributes
+    ----------
+    reports_surrogate_accuracy : bool
+        Declaration that the component reports a surrogate accuracy.  A
+        component that sets it to ``True`` exposes its last accuracy as
+        ``last_accuracy``, and the run's observation publishes that value at
+        the component's position.
+    last_accuracy : SurrogateAccuracy or None
+        Accuracy metrics computed after the most recent fit or prediction.
+    """
+
+    reports_surrogate_accuracy: ClassVar[bool] = True
     last_accuracy: SurrogateAccuracy | None = None
     surrogate: Any
     training_set: Any

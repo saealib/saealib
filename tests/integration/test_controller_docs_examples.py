@@ -1,10 +1,10 @@
 """The documented switcher examples rebuilt with controllers.
 
 Each test keeps the loop the documentation shows as the oracle and runs the
-same decision as a controller registered on the optimizer.  Both runs are
-compared by what the run had bound at each yield, not by reading the helper.
-A loop applies its choice at the next commit point, so a controller's bound
-value at one yield is the loop's choice at the previous one.
+same decision as a controller registered on a runtime.  Both runs are compared
+by what the run had bound at each yield, not by reading the helper.  A loop
+applies its choice at the next commit point, so a controller's bound value at
+one yield is the loop's choice at the yield before it.
 """
 
 from __future__ import annotations
@@ -16,26 +16,32 @@ import pytest
 
 from saealib import (
     GA,
+    ComparatorWorstFallback,
     CrossoverBLXAlpha,
+    EvaluateAll,
     GenerationBasedStrategy,
     GlobalSurrogateManager,
     IndividualBasedStrategy,
     KFoldAccuracyEvaluator,
     LHSInitializer,
     MeanPrediction,
+    MixedFeedback,
     MutationUniform,
+    Optimizer,
     PreSelectionStrategy,
     Problem,
+    RatioEvaluation,
+    ReplaceComponent,
     SequentialSelection,
+    SetParameter,
     SklearnGPRSurrogate,
-    Termination,
     ThresholdController,
     TruncationSelection,
     max_fe,
     max_gen,
 )
+from saealib.callback import ConfigurationCommittedEvent
 from saealib.controllers import SmoothedController
-from saealib.optimizer import Optimizer
 from saealib.surrogate import ArchiveObjectiveSet
 from saealib.surrogate.switching import (
     GenCtrlSwitcher,
@@ -69,17 +75,37 @@ def _ga() -> GA:
     )
 
 
-def _optimizer(termination: Termination, strategy: Any = None) -> Optimizer:
-    optimizer = (
-        Optimizer(_problem(), seed=0)
-        .set_initializer(LHSInitializer(6, 4, 0))
-        .set_algorithm(_ga())
-        .set_acquisition(MeanPrediction())
-        .set_termination(termination)
+def _children(manager: Any) -> dict[str, Any]:
+    return {
+        "algorithm": _ga(),
+        "surrogate_manager": manager,
+        "acquisition": MeanPrediction(),
+        "evaluation_planner": RatioEvaluation(0.1, sanitize_nonfinite=True),
+        "feedback_builder": ComparatorWorstFallback(MixedFeedback()),
+    }
+
+
+def _ib(manager: Any) -> IndividualBasedStrategy:
+    return IndividualBasedStrategy(0.1, **_children(manager))
+
+
+def _gb(manager: Any, *, gen_ctrl: int = 1) -> GenerationBasedStrategy:
+    children = _children(manager)
+    children["evaluation_planner"] = EvaluateAll()
+    return GenerationBasedStrategy(gen_ctrl, **children)
+
+
+def _ps(manager: Any) -> PreSelectionStrategy:
+    return PreSelectionStrategy(8, 4, **_children(manager))
+
+
+def _optimizer(termination: Any, strategy: Any) -> Optimizer:
+    return Optimizer(
+        _problem(),
+        strategy=strategy,
+        initializer=LHSInitializer(6, 4, 0),
+        termination=termination,
     )
-    if strategy is not None:
-        optimizer.set_strategy(strategy)
-    return optimizer
 
 
 def _manager_pair() -> tuple[Any, Any]:
@@ -91,37 +117,84 @@ def _manager_pair() -> tuple[Any, Any]:
     return primary, fallback
 
 
+def _accuracy(state: Any) -> Any:
+    return state.surrogate_accuracy.get("strategy.surrogate_manager")
+
+
+def _kind_name(value: Any) -> str:
+    name = type(value).__name__
+    if name.startswith("_"):
+        name = name[1:]
+    if name.endswith("Component"):
+        name = name[: -len("Component")]
+    return name
+
+
 def _assert_shifted(in_effect: list[Any], applied: list[Any], initial: Any) -> None:
     """The loop's last choice has no step left to affect."""
-    assert in_effect[0] is initial
+    assert in_effect[0] is initial or in_effect[0] == initial
     assert in_effect[1:] == applied[:-1]
+
+
+def _run_oracle(optimizer: Optimizer, decide: Any) -> tuple[list[Any], list[Any]]:
+    runtime = optimizer.create_runtime(seed=0)
+    applied: list[Any] = []
+    states: list[Any] = []
+    try:
+        for state in runtime.iterate():
+            states.append(state)
+            record, command = decide(state)
+            applied.append(record)
+            if command is not None:
+                runtime.request(command)
+    finally:
+        runtime.close()
+    return applied, states
+
+
+def _run_controller(
+    optimizer: Optimizer,
+    controller: Any,
+    inspect: Any,
+) -> tuple[list[Any], list[Any]]:
+    runtime = optimizer.create_runtime(seed=0)
+    runtime.add_controller(controller)
+    records: list[Any] = []
+    states: list[Any] = []
+    try:
+        for state in runtime.iterate():
+            states.append(state)
+            records.append(inspect(runtime.optimizer))
+    finally:
+        runtime.close()
+    return records, states
 
 
 @pytest.mark.filterwarnings("ignore:ManagerSwitcher is deprecated:DeprecationWarning")
 def test_the_manager_switcher_example_runs_as_a_threshold_controller() -> None:
-    oracle_primary, oracle_fallback = _manager_pair()
-    oracle = _optimizer(Termination(max_fe(30))).set_surrogate_manager(oracle_primary)
-    switcher = ManagerSwitcher(oracle_primary, oracle_fallback)
-    applied: list[Any] = []
-    loop_states = []
-    for state in oracle.iterate():
-        loop_states.append(state)
-        chosen = switcher.switch(oracle.surrogate_manager.last_accuracy)
-        applied.append(0 if chosen is oracle_primary else 1)
-        oracle.set_surrogate_manager(chosen)
-
     primary, fallback = _manager_pair()
-    controller = _optimizer(Termination(max_fe(30))).set_surrogate_manager(primary)
-    controller.add_controller(
-        ThresholdController(
-            slot="surrogate_manager", levels=[(0.0, fallback), (0.5, primary)]
+    switcher = ManagerSwitcher(primary, fallback)
+
+    def decide(state: Any) -> tuple[int, Any]:
+        chosen = switcher.switch(_accuracy(state))
+        return (
+            0 if chosen is primary else 1,
+            ReplaceComponent("strategy.surrogate_manager", chosen),
         )
+
+    applied, loop_states = _run_oracle(_optimizer(max_fe(30), _ib(primary)), decide)
+
+    controller_primary, controller_fallback = _manager_pair()
+    in_effect, run_states = _run_controller(
+        _optimizer(max_fe(30), _ib(controller_primary)),
+        ThresholdController(
+            position="strategy.surrogate_manager",
+            levels=[(0.0, controller_fallback), (0.5, controller_primary)],
+        ),
+        lambda root: (
+            0 if root.strategy.surrogate_manager.accuracy_evaluator is not None else 1
+        ),
     )
-    in_effect: list[Any] = []
-    run_states = []
-    for state in controller.iterate():
-        run_states.append(state)
-        in_effect.append(0 if controller.surrogate_manager is primary else 1)
 
     _assert_shifted(in_effect, applied, 0)
     assert len(run_states) == len(loop_states)
@@ -132,38 +205,33 @@ def test_the_manager_switcher_example_runs_as_a_threshold_controller() -> None:
 
 
 def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
-    oracle_primary, _ = _manager_pair()
-    ps_strategy = PreSelectionStrategy(n_candidates=8, n_select=4)
-    ib_strategy = IndividualBasedStrategy(evaluation_ratio=0.1)
+    primary, _ = _manager_pair()
+    ps_strategy = _ps(primary)
+    ib_strategy = _ib(primary)
     switcher = StrategySwitcher(primary=ps_strategy, fallback=ib_strategy)
 
-    oracle = _optimizer(Termination(max_fe(90)), ib_strategy).set_surrogate_manager(
-        oracle_primary
-    )
-    applied: list[Any] = []
-    loop_states = []
-    for state in oracle.iterate():
-        loop_states.append(state)
-        chosen = switcher.switch(oracle.surrogate_manager.last_accuracy)
-        applied.append(type(chosen).__name__)
-        oracle.set_strategy(chosen)
-
-    primary, _ = _manager_pair()
-    controller = _optimizer(Termination(max_fe(90)), ib_strategy).set_surrogate_manager(
-        primary
-    )
-    controller.add_controller(
-        ThresholdController(
-            slot="strategy", levels=[(0.0, ib_strategy), (0.56, ps_strategy)]
+    def decide(state: Any) -> tuple[str, Any]:
+        chosen = switcher.switch(_accuracy(state))
+        return (
+            _kind_name(chosen),
+            ReplaceComponent("strategy", chosen),
         )
-    )
-    in_effect: list[Any] = []
-    run_states = []
-    for state in controller.iterate():
-        run_states.append(state)
-        in_effect.append(type(controller.strategy).__name__)
 
-    _assert_shifted(in_effect, applied, type(ib_strategy).__name__)
+    applied, loop_states = _run_oracle(_optimizer(max_fe(90), ib_strategy), decide)
+
+    controller_primary, _ = _manager_pair()
+    controller_ps = _ps(controller_primary)
+    controller_ib = _ib(controller_primary)
+    in_effect, run_states = _run_controller(
+        _optimizer(max_fe(90), controller_ib),
+        ThresholdController(
+            position="strategy",
+            levels=[(0.0, controller_ib), (0.56, controller_ps)],
+        ),
+        lambda root: _kind_name(root.strategy),
+    )
+
+    _assert_shifted(in_effect, applied, _kind_name(controller_ib))
     assert len(run_states) == len(loop_states)
     assert (run_states[-1].fe, run_states[-1].gen) == (
         loop_states[-1].fe,
@@ -172,10 +240,10 @@ def test_the_strategy_switcher_example_runs_as_a_threshold_controller() -> None:
 
 
 def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None:
-    oracle_primary, _ = _manager_pair()
-    ps_strategy = PreSelectionStrategy(n_candidates=8, n_select=4)
-    ib_strategy = IndividualBasedStrategy(evaluation_ratio=0.1)
-    gb_strategy = GenerationBasedStrategy(gen_ctrl=1)
+    primary, _ = _manager_pair()
+    ps_strategy = _ps(primary)
+    ib_strategy = _ib(primary)
+    gb_strategy = _gb(primary)
     switcher = StrategySwitcher(
         primary=ps_strategy,
         fallback=ib_strategy,
@@ -184,30 +252,38 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
         mid_threshold=1.0,
     )
 
-    oracle = _optimizer(Termination(max_fe(120)), ib_strategy).set_surrogate_manager(
-        oracle_primary
-    )
-    applied: list[Any] = []
-    for state in oracle.iterate():
-        chosen = switcher.switch(oracle.surrogate_manager.last_accuracy)
-        applied.append(type(chosen).__name__)
-        oracle.set_strategy(chosen)
-
-    primary, _ = _manager_pair()
-    controller = _optimizer(
-        Termination(max_fe(120)), ib_strategy
-    ).set_surrogate_manager(primary)
-    controller.add_controller(
-        ThresholdController(
-            slot="strategy",
-            levels=[(0.0, ib_strategy), (0.57, gb_strategy), (1.0, ps_strategy)],
+    def decide(state: Any) -> tuple[str, Any]:
+        chosen = switcher.switch(_accuracy(state))
+        return (
+            _kind_name(chosen),
+            ReplaceComponent("strategy", chosen),
         )
-    )
-    in_effect: list[Any] = []
-    for state in controller.iterate():
-        in_effect.append(type(controller.strategy).__name__)
 
-    _assert_shifted(in_effect, applied, type(ib_strategy).__name__)
+    applied, loop_states = _run_oracle(_optimizer(max_fe(120), ib_strategy), decide)
+
+    controller_primary, _ = _manager_pair()
+    controller_ps = _ps(controller_primary)
+    controller_ib = _ib(controller_primary)
+    controller_gb = _gb(controller_primary)
+    in_effect, run_states = _run_controller(
+        _optimizer(max_fe(120), controller_ib),
+        ThresholdController(
+            position="strategy",
+            levels=[
+                (0.0, controller_ib),
+                (0.57, controller_gb),
+                (1.0, controller_ps),
+            ],
+        ),
+        lambda root: _kind_name(root.strategy),
+    )
+
+    _assert_shifted(in_effect, applied, _kind_name(controller_ib))
+    assert len(run_states) == len(loop_states)
+    assert (run_states[-1].fe, run_states[-1].gen) == (
+        loop_states[-1].fe,
+        loop_states[-1].gen,
+    )
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
@@ -215,41 +291,45 @@ def test_the_three_way_switcher_example_runs_as_a_threshold_controller() -> None
 def test_the_gen_ctrl_example_runs_as_a_smoothed_controller(
     asynchronous: bool,
 ) -> None:
+    from saealib import AsyncEvaluator, SerialEvaluator
+
     switcher = GenCtrlSwitcher(gm_max=5, gm_min=0)
     switcher.smoothed_error = 0.5
 
-    def build() -> Optimizer:
-        primary, _ = _manager_pair()
-        optimizer = _optimizer(
-            Termination(max_gen(6)), GenerationBasedStrategy(gen_ctrl=0)
-        ).set_surrogate_manager(primary)
-        if asynchronous:
-            from saealib import (
-                AsyncEvaluationScheduler,
-                AsyncEvaluator,
-                SerialEvaluator,
-            )
+    def evaluator() -> Any:
+        return AsyncEvaluator(SerialEvaluator()) if asynchronous else None
 
-            optimizer.evaluator = AsyncEvaluator(SerialEvaluator())
-            optimizer.async_evaluation_scheduler = AsyncEvaluationScheduler(
-                optimizer.evaluator, max_pending=2
-            )
-        return optimizer
-
-    oracle = build()
+    primary, _ = _manager_pair()
+    oracle = _optimizer(max_gen(6), _gb(primary, gen_ctrl=0))
+    runtime = oracle.create_runtime(seed=0, evaluator=evaluator())
     applied: list[int] = []
-    for state in oracle.iterate():
-        applied.append(switcher.switch(oracle.surrogate_manager.last_accuracy))
-        cast(Any, oracle.strategy).gen_ctrl = applied[-1]
+    try:
+        for state in runtime.iterate():
+            value = switcher.switch(_accuracy(state))
+            applied.append(value)
+            runtime.request(SetParameter("strategy", "gen_ctrl", value))
+    finally:
+        runtime.close()
 
-    controller = build()
-    controller.add_controller(SmoothedController(gm_max=5, gm_min=0))
+    controller_primary, _ = _manager_pair()
+    controller = _optimizer(max_gen(6), _gb(controller_primary, gen_ctrl=0))
+    runtime = controller.create_runtime(seed=0, evaluator=evaluator())
+    runtime.add_controller(SmoothedController(gm_max=5, gm_min=0))
+    committed: list[int] = []
+    runtime.callbacks.register(
+        ConfigurationCommittedEvent, lambda event: committed.append(event.version)
+    )
     in_effect: list[int] = []
     versions: list[int] = []
-    for state in controller.iterate():
-        in_effect.append(cast(Any, controller.strategy).gen_ctrl)
-        versions.append(state.__dict__["_binding_version"])
+    try:
+        for _state in runtime.iterate():
+            in_effect.append(int(cast(Any, runtime.optimizer.strategy).gen_ctrl))
+            versions.append(runtime._runtime.configuration_version)
+    finally:
+        runtime.close()
 
     assert in_effect[0] == 0
     assert in_effect[1:] == applied[:-1]
-    assert versions[-1] >= 1
+    assert in_effect[-1] == applied[-1] == 2
+    assert all(version == 0 for version in versions)
+    assert committed == []

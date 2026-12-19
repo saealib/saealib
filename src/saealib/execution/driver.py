@@ -210,6 +210,7 @@ from saealib.population.population import (
     _same_column_spec,
 )
 from saealib.problem.problem import _problem_identity
+from saealib.surrogate.accuracy import SurrogateAccuracy
 
 _ROLE = "optimization"
 _CLOSED = "runtime_closed"
@@ -1571,6 +1572,27 @@ class _Runtime:
     def _on_external_write(self, operation: _ExternalWrite) -> None:
         """Refuse a write outside a role; a change goes through ``pending``."""
         raise _pending_error(operation.component, (operation.name,), self._tables)
+
+
+def _surrogate_accuracy_for(tree: Any, position: Position) -> dict[str, Any]:
+    """Return the reported surrogate accuracies of one optimization subtree."""
+    part = _optimization_parts(tree).get(position)
+    if part is None:
+        return {}
+    reported: dict[str, Any] = {}
+    for placed in part.positions:
+        component = tree[placed]
+        if getattr(component, "reports_surrogate_accuracy", False) is not True:
+            continue
+        accuracy = getattr(component, "last_accuracy", None)
+        if accuracy is None:
+            reported[str(placed)] = None
+            continue
+        reported[str(placed)] = SurrogateAccuracy(
+            metrics=dict(getattr(accuracy, "metrics", {})),
+            n_samples=int(getattr(accuracy, "n_samples", 0)),
+        )
+    return reported
 
 
 class _Optimization:
@@ -4178,6 +4200,7 @@ class _Optimization:
             data=self._run.data,
             position=self.position,
             comparator=getattr(self.root, "comparator", None),
+            surrogate_accuracy=_surrogate_accuracy_for(self.tables.tree, self.position),
         )
         if self.finish_reason is None:
             return observation

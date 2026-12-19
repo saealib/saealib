@@ -94,7 +94,14 @@ def _make_island(problem: Problem, *, n_gen: int = 2) -> Optimizer:
 
 
 def test_merged_result_uses_evaluating_child_problem_and_direction() -> None:
-    holder_problem = _make_problem(_shifted_sphere, direction=1)
+    holder_problem = Problem(
+        func=lambda x: np.array([_sphere(x), _shifted_sphere(x)]),
+        dim=2,
+        n_obj=2,
+        direction=np.array([1.0, 1.0]),
+        lb=-5.0,
+        ub=5.0,
+    )
     child_problem = _make_problem(_sphere, direction=-1)
     root = Islands(
         [_make_island(child_problem.derive()), _make_island(child_problem.derive())],

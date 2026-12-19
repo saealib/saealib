@@ -535,15 +535,15 @@ def _serialize_flat_components(
 
 
 def _load_preset_kwargs(
-    source: str | Path | Mapping[str, Any] | None,
+    nested: Mapping[str, Any],
     *,
     fill: Mapping[str, Any] | None = None,
     components: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    nested: dict[str, Any] = {} if source is None else _read_nested(source)
+    tree: dict[str, Any] = dict(nested)
     if components:
-        nested = _nested_from_flat_keys(_serialize_flat_components(components), nested)
-    return {key: build(value) for key, value in _checked_specs(nested, fill).items()}
+        tree = _nested_from_flat_keys(_serialize_flat_components(components), tree)
+    return {key: build(value) for key, value in _checked_specs(tree, fill).items()}
 
 
 def _checked_specs(
@@ -671,4 +671,4 @@ def load_preset(
         If the preset is not valid, a fill position matches nothing, or an
         unwritable ``{"unknown": ...}`` value remains unfilled.
     """
-    return _load_preset_kwargs(source, fill=fill)
+    return _load_preset_kwargs(_read_nested(source), fill=fill)

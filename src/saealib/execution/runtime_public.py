@@ -134,27 +134,16 @@ class Runtime:
         self, target: Any, tree: Any, optimizations: dict[Position, Any]
     ) -> list[Any]:
         """Collect evaluating descendants of a strategy-less optimization."""
-        prefix = target.position.parts
-        direct_positions: list[Position] = []
+        collected: list[Any] = []
         for position in tree:
-            if (
-                position not in optimizations
-                or len(position.parts) <= len(prefix)
-                or position.parts[: len(prefix)] != prefix
-            ):
+            child = optimizations.get(position)
+            if child is None:
                 continue
             parent = tree.parent_of(position)
-            has_closer_owner = False
-            while parent is not None and parent != target.position:
-                if parent in optimizations:
-                    has_closer_owner = True
-                    break
+            while parent is not None and parent not in optimizations:
                 parent = tree.parent_of(parent)
-            if not has_closer_owner:
-                direct_positions.append(position)
-        collected: list[Any] = []
-        for position in direct_positions:
-            child = optimizations[position]
+            if parent != target.position:
+                continue
             if (
                 getattr(child.root, "strategy", None) is None
                 and len(child.published.archive) == 0

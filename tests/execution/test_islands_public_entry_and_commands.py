@@ -571,3 +571,55 @@ def test_replace_in_population_refuses_rows_missing_evaluated_columns() -> None:
         ).copy()
 
     assert np.array_equal(before_f, after_f)
+
+
+def test_preset_file_is_read_once_per_entry_point(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from saealib import minimize
+    from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
+
+    preset_path = (tmp_path / "preset.yaml").resolve()
+    preset_path.write_text(
+        "schema_version: 2\ntermination: {type: max_gen, params: {value: 2}}\n",
+        encoding="utf-8",
+    )
+    problem_path = (tmp_path / "problem.py").resolve()
+    problem_path.write_text(
+        "import numpy as np\n"
+        "from saealib import Problem\n"
+        "problem = Problem(\n"
+        "    func=lambda x: float((x**2).sum()),\n"
+        "    dim=2,\n"
+        "    n_obj=1,\n"
+        "    direction=np.array([-1.0]),\n"
+        "    lb=-5.0,\n"
+        "    ub=5.0,\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    entry = AlgorithmEntry("sample", preset_path)
+    config = ExperimentConfig(
+        [problem_path],
+        [entry],
+        [1],
+        tmp_path / "out",
+        termination={"max_gen": 5},
+    )
+    orig_read_text = Path.read_text
+    calls = (
+        lambda: Optimizer.from_problem_file(problem_path, preset=preset_path),
+        lambda: minimize(_make_problem(), preset=preset_path, seed=1, verbose=False),
+        lambda: config.build_optimizer(TrialSpec(problem_path, entry, 1)),
+    )
+    for call in calls:
+        reads: list[Path] = []
+
+        def counted(self: Path, *args: Any, **kwargs: Any) -> str:
+            if self == preset_path:
+                reads.append(self)
+            return orig_read_text(self, *args, **kwargs)
+
+        with patch.object(Path, "read_text", counted):
+            call()
+        assert len(reads) == 1

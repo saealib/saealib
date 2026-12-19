@@ -1006,6 +1006,9 @@ class _CommitPoint:
                         )
                     self._accept_controller_command(command)
                     if self.current is None:
+                        close = getattr(iterator, "close", None)
+                        if callable(close):
+                            close()
                         break
                 if self.current is not None:
                     self.finished.append(self.current)
@@ -1024,7 +1027,7 @@ class _CommitPoint:
         source = self.controller_source
         assert source is not None
         try:
-            self.add_command(_accept_command(runtime, command, source, self.earlier))
+            self.add_operation(_accept_command(runtime, command, source, self.earlier))
         except ConfigurationError as error:
             if runtime.on_rejection == "stop":
                 diagnostic = error.diagnostics[0] if error.diagnostics else None
@@ -1044,19 +1047,12 @@ class _CommitPoint:
             )
             self.current = None
 
-    def add_command(self, record: _Record) -> None:
-        """Take one command the controller being consulted asks for."""
-        if self.controller_source is not None and self.current is None:
+    def add_operation(self, operation: _Record | tuple[Any, ...]) -> None:
+        """Take one command or cancellation from the consulted controller."""
+        if self.current is None:
+            assert self.controller_source is not None
             return
-        assert self.current is not None
-        self.current.append(record)
-
-    def add_cancel(self, key: tuple[Any, ...]) -> None:
-        """Take one cancellation the controller being consulted asks for."""
-        if self.controller_source is not None and self.current is None:
-            return
-        assert self.current is not None
-        self.current.append(key)
+        self.current.append(operation)
 
     def _effective(self) -> dict[tuple[Any, ...], _Record]:
         """Return the records the store and the operation lists leave in effect."""

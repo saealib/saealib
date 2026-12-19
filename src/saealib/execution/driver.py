@@ -1539,7 +1539,7 @@ class _Runtime:
         record = _record_pending(self, component, name, value, self._commit_source())
         commit = self._commit
         if commit is not None:
-            commit.add_command(record)
+            commit.add_operation(record)
             return
         self._records.put(record)
 
@@ -1557,7 +1557,7 @@ class _Runtime:
         commit = self._commit
         if commit is not None:
             for key in keys:
-                commit.add_cancel(key)
+                commit.add_operation(key)
             return
         for key in keys:
             self._records.pop(key)
@@ -3736,11 +3736,8 @@ class _Optimization:
         if self._run.attempt is None:
             if self.history is not None:
                 publication.record_history(
-                    self.history,
-                    publication.observation,
-                    advances=publication.advances,
-                    decision=_publication_history_decision(publication),
-                    arrivals=publication.history_arrivals,
+                    _publication_history_decision(publication),
+                    publication.history_arrivals,
                 )
             if not publication.settled:
                 self._settle_publication(publication)
@@ -3999,23 +3996,13 @@ class _Optimization:
                         child.owner._settle_publication(child)
                 self._settle_publication(publication)
                 for child in children:
-                    child_history = child.owner.history
-                    if child_history is not None:
+                    if child.owner.history is not None:
                         child.record_history(
-                            child_history,
-                            child.observation,
-                            advances=child.advances,
-                            decision=_publication_history_decision(child),
-                            arrivals=child.history_arrivals,
+                            _publication_history_decision(child),
+                            child.history_arrivals,
                         )
                 if history is not None:
-                    publication.record_history(
-                        history,
-                        publication.observation,
-                        advances=publication.advances,
-                        decision=recorded_decision,
-                        arrivals=recorded_arrivals,
-                    )
+                    publication.record_history(recorded_decision, recorded_arrivals)
             except BaseException as error:
                 in_progress = error
                 raise
@@ -4608,11 +4595,11 @@ class _Publication:
 
     def record_history(
         self,
-        history: History,
-        observation: OptimizationState,
-        **kwargs: Any,
+        decision: Any,
+        arrivals: Any,
     ) -> None:
         """Register the history entry on first advancing publication and record."""
+        history = self.owner.history
         if self.advances and self.step == 0:
             tables = self.owner.tables
             self.owner._run._histories.append(
@@ -4623,7 +4610,13 @@ class _Publication:
                     history=history,
                 )
             )
-        record_publication(history, observation, **kwargs)
+        record_publication(
+            history,
+            self.observation,
+            advances=self.advances,
+            decision=decision,
+            arrivals=arrivals,
+        )
 
     @property
     def advances(self) -> bool:

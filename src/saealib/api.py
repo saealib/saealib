@@ -251,9 +251,13 @@ def _run(
 ) -> Result:
     dim = problem.dim
 
-    from saealib.defaults import load_defaults, load_preset
+    from saealib.defaults import load_defaults
     from saealib.defaults.loader import select_preset_name
-    from saealib.defaults.presets import _bind_preset_optimizer, _read_nested
+    from saealib.defaults.presets import (
+        _bind_preset_optimizer,
+        _load_preset_kwargs,
+        _read_nested,
+    )
 
     termination_given = termination is not _UNSET and termination is not None
     if max_fe is not None and termination_given:
@@ -281,9 +285,9 @@ def _run(
         )
         opt = _bind_preset_optimizer(problem, nested["optimizer"], given)
     else:
-        loaded: dict[str, Any] = {}
-        if preset is not None:
-            loaded = dict(load_preset(preset))
+        loaded: dict[str, Any] = (
+            _load_preset_kwargs(nested) if preset is not None else {}
+        )
 
         if "termination" in loaded and (max_fe is not None or termination_given):
             which = "max_fe" if max_fe is not None else "termination"

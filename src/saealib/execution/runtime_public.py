@@ -135,23 +135,23 @@ class Runtime:
     ) -> list[Any]:
         """Collect evaluating descendants of a strategy-less optimization."""
         prefix = target.position.parts
-        child_positions = [
-            position
-            for position, optimization in optimizations.items()
-            if position != target.position
-            and len(position.parts) > len(prefix)
-            and position.parts[: len(prefix)] == prefix
-            and tree.get(position) is optimization.root
-        ]
-        direct_positions = [
-            position
-            for position in child_positions
-            if not any(
-                len(other.parts) < len(position.parts)
-                and position.parts[: len(other.parts)] == other.parts
-                for other in child_positions
-            )
-        ]
+        direct_positions: list[Position] = []
+        for position in tree:
+            if (
+                position not in optimizations
+                or len(position.parts) <= len(prefix)
+                or position.parts[: len(prefix)] != prefix
+            ):
+                continue
+            parent = tree.parent_of(position)
+            has_closer_owner = False
+            while parent is not None and parent != target.position:
+                if parent in optimizations:
+                    has_closer_owner = True
+                    break
+                parent = tree.parent_of(parent)
+            if not has_closer_owner:
+                direct_positions.append(position)
         collected: list[Any] = []
         for position in direct_positions:
             child = optimizations[position]
@@ -211,9 +211,7 @@ class Runtime:
         return target.observation._with_merged_archive(
             merged,
             total_fe,
-            problem=representative.problem,
-            direction=representative.direction,
-            n_obj=representative.n_obj,
+            representative,
         )
 
     @property

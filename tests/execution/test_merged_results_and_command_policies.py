@@ -107,6 +107,8 @@ def test_merged_result_uses_evaluating_child_problem_and_direction() -> None:
 
     assert merged.problem.func is _sphere
     assert np.array_equal(merged.problem.direction, np.array([-1.0]))
+    assert np.array_equal(merged.ctx.direction, np.array([-1.0]))
+    assert merged.ctx.n_obj == 1
     assert np.isclose(
         float(merged.f[0]), float(merged.ctx.archive.get_array("f").min())
     )
@@ -130,13 +132,37 @@ def test_result_enumeration_does_not_materialize_unused_template_or_history() ->
             seed=1, history_channels={re.compile(".*"): ("summary",)}
         ) as runtime:
             runtime.run()
+            before_positions = set(runtime._runtime._tables.optimizations)
             before = [str(entry.position) for entry in runtime.histories]
             result = runtime.result()
+            after_positions = set(runtime._runtime._tables.optimizations)
             after = [str(entry.position) for entry in runtime.histories]
 
         assert result.fe == 12
+        assert before_positions == after_positions
         assert "unused" not in before
         assert before == after
+
+
+def test_materialized_unused_child_with_different_problem_allows_merge() -> None:
+    class Container(Islands):
+        def __init__(self, p: Problem, q: Problem) -> None:
+            super().__init__(
+                [_make_island(p.derive()), _make_island(p.derive())],
+                problem=p,
+                migration_interval=0,
+            )
+            self.unused = _make_island(q)
+
+    problem = _make_problem()
+    with Container(problem, _make_problem(_shifted_sphere)).create_runtime(
+        seed=1
+    ) as runtime:
+        _ = runtime._runtime._tables.tree.root.unused.observation.step
+        runtime.run()
+        result = runtime.result()
+
+    assert result.fe == 12
 
 
 def test_replaced_island_does_not_inherit_original_object_or_duplicate_history() -> (
@@ -338,6 +364,46 @@ def test_controller_own_configuration_error_is_not_swallowed() -> None:
         runtime.step()
         with pytest.raises(ConfigurationError, match="controller bug"):
             runtime.step()
+
+
+@pytest.mark.parametrize("bad_first", [True, False])
+@pytest.mark.parametrize("yield_good", [True, False])
+def test_controller_drops_all_commands_when_mixed_with_rejected_command(
+    bad_first: bool,
+    yield_good: bool,
+) -> None:
+    problem = _make_problem()
+    opt = _make_island(problem)
+
+    class MixedController:
+        def __init__(self, rt: Any) -> None:
+            self._rt = rt
+
+        def decide(self, state: Any) -> Any:
+            del state
+            good = SetParameter("comparator", "eps_cv", 0.33)
+            bad = SetParameter("comparator", "no_such_parameter", 0.5)
+            if bad_first:
+                self._rt.request(bad)
+                if yield_good:
+                    yield good
+                else:
+                    self._rt.request(good)
+            else:
+                if yield_good:
+                    yield good
+                else:
+                    self._rt.request(good)
+                self._rt.request(bad)
+
+    with opt.create_runtime(seed=1, on_rejection="continue") as runtime:
+        runtime.add_controller(MixedController(runtime))
+        runtime.step()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            runtime.step()
+        assert len(caught) == 1
+        assert runtime.result().ctx.tree.root.comparator.eps_cv == 0.0
 
 
 def test_optimizer_form_preset_runs_and_refuses_overlaps(tmp_path: Path) -> None:

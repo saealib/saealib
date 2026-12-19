@@ -652,10 +652,13 @@ def test_failed_outer_step_removes_nested_branch_histories_at_every_depth() -> N
         }
 
 
-def test_failed_outer_step_leaves_no_history_records_and_retry_records_once() -> None:
+@pytest.mark.parametrize("failure_step", [1, 2])
+def test_failed_outer_step_leaves_no_history_records_and_retry_records_once(
+    failure_step: int,
+) -> None:
     child = _leaf(_problem(), generations=2)
     template = _leaf(_problem(), generations=2)
-    strategy = _ChildStepStrategy(child, template, failures=(2,))
+    strategy = _ChildStepStrategy(child, template, failures=(failure_step,))
     root = Optimizer(
         _problem(),
         strategy=strategy,
@@ -670,17 +673,23 @@ def test_failed_outer_step_leaves_no_history_records_and_retry_records_once() ->
         },
     ) as runtime:
         events = _record_events(runtime)
-        runtime.step()
-        runtime.step()
+        for _ in range(failure_step):
+            runtime.step()
         before = _record_count(runtime)
         with pytest.raises(RuntimeError, match="the step failed"):
             runtime.step()
         assert _record_count(runtime) == before
-        assert not any(entry.key == "failed-2" for entry in runtime.histories)
+        assert not any(
+            entry.key == f"failed-{failure_step}" for entry in runtime.histories
+        )
+        if failure_step == 1:
+            assert runtime.histories == ()
 
         runtime.run()
         assert _record_count(runtime) > before
-        assert not any(entry.key == "failed-2" for entry in runtime.histories)
+        assert not any(
+            entry.key == f"failed-{failure_step}" for entry in runtime.histories
+        )
         for entry in runtime.histories:
             _assert_history_matches_events(entry, events)
         child_entry = _entry_for(runtime, "strategy.child")

@@ -543,6 +543,13 @@ def _load_preset_kwargs(
     nested: dict[str, Any] = {} if source is None else _read_nested(source)
     if components:
         nested = _nested_from_flat_keys(_serialize_flat_components(components), nested)
+    return {key: build(value) for key, value in _checked_specs(nested, fill).items()}
+
+
+def _checked_specs(
+    nested: Mapping[str, Any],
+    fill: Mapping[str, Any] | None,
+) -> dict[str, Any]:
     if fill is None:
         fill_values: dict[Position, Any] = {}
     elif isinstance(fill, Mapping):
@@ -601,13 +608,13 @@ def _load_preset_kwargs(
             f"Cannot load preset: unwritable value(s) remain at {listed}. Pass "
             "them with fill={...}."
         )
-    return {key: build(value) for key, value in transformed.items()}
+    return transformed
 
 
 def _bind_preset_optimizer(
     problem: Any,
     spec: Mapping[str, Any],
-    given: tuple[str, ...] = (),
+    given: tuple[str, ...],
 ) -> Any:
     """Build an optimizer-form preset spec bound to ``problem``.
 
@@ -620,6 +627,7 @@ def _bind_preset_optimizer(
             f"Cannot combine optimizer-form preset with {names}; "
             "configure them inside 'optimizer.params'."
         )
+    spec = _checked_specs({"optimizer": spec}, None)["optimizer"]
     params = dict(spec.get("params") or {})
     if "problem" in params:
         raise ValidationError(

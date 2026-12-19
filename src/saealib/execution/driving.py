@@ -638,7 +638,8 @@ class Optimizer(Component):
         Top-level flat component variables (``algorithm``, ``strategy``,
         ``surrogate_manager``, ``evaluation_planner``, ``feedback_builder``,
         ``termination``) are mapped into the nested preset form and override
-        the components of *preset*.
+        the components of *preset*. With an optimizer-form preset, component
+        variables in the problem file are refused.
 
         Parameters
         ----------

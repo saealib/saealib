@@ -288,7 +288,6 @@ def _create_branch(
     scope = f"{owner.position}/{template_position}/{key!r}"
     if tables.problem_scope is not None:
         scope = f"{tables.problem_scope}/{scope}"
-    history_step = run.optimization.step_index
     branch_tables = _driver._OptimizationTables(
         run=run,
         tree=tree,
@@ -299,7 +298,7 @@ def _create_branch(
         problem_scope=scope,
         enclosing=enclosing,
         call_key=key,
-        call_step=history_step,
+        call_step=run.optimization.step_index,
     )
     branch_tables.problems_checked = True
     completion, _refill, failure = _driver._mode_facts(

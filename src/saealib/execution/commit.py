@@ -876,7 +876,6 @@ class _CommitPoint:
         self.finished: list[list[Any]] = []
         self.current: list[Any] | None = None
         self.controller_source: str | None = None
-        self._controller_rejected = False
         self.outgoing: dict[tuple[Any, ...], Any] = {}
         self.numbers: dict[Any, int] = {}
         self.generators: dict[Any, Any] = {}
@@ -969,17 +968,13 @@ class _CommitPoint:
                 runtime._check_close()
                 source = f"controller {index} ({type(controller).__name__})"
                 self.controller_source = source
-                self._controller_rejected = False
-                operations: list[Any] = []
-                self.current = operations
+                self.current = []
                 returned = controller.decide(self.optimization.observation)
                 runtime._check_close()
-                if self._controller_rejected:
-                    self.current = None
-                    self._controller_rejected = False
+                if self.current is None:
                     continue
                 if returned is None:
-                    self.finished.append(operations)
+                    self.finished.append(self.current)
                     self.current = None
                     continue
                 if _protocol_entry(type(returned), "__iter__") is MISSING:
@@ -1009,29 +1004,27 @@ class _CommitPoint:
                             f"{source} returned {type(command).__name__}, which is "
                             "not a SetParameter or ReplaceComponent"
                         )
-                    record = self._accept_controller_command(command)
-                    if record is None:
-                        operations = []
+                    self._accept_controller_command(command)
+                    if self.current is None:
                         break
-                    operations.append(record)
+                if self.current is not None:
+                    self.finished.append(self.current)
                 self.current = None
-                self.finished.append(operations)
         finally:
             self.current = None
             self.controller_source = None
-            self._controller_rejected = False
         for operations in self.finished:
             self.runtime._records.apply(operations)
 
     def _accept_controller_command(
         self, command: SetParameter | ReplaceComponent
-    ) -> _Record | None:
+    ) -> None:
         """Accept one command from the consulted controller using ``on_rejection``."""
         runtime = self.runtime
         source = self.controller_source
         assert source is not None
         try:
-            return _accept_command(runtime, command, source, self.earlier)
+            self.add_command(_accept_command(runtime, command, source, self.earlier))
         except ConfigurationError as error:
             if runtime.on_rejection == "stop":
                 diagnostic = error.diagnostics[0] if error.diagnostics else None
@@ -1049,21 +1042,21 @@ class _CommitPoint:
                 RuntimeWarning,
                 stacklevel=2,
             )
-            self._controller_rejected = True
-            self.current = []
-            return None
+            self.current = None
 
     def add_command(self, record: _Record) -> None:
         """Take one command the controller being consulted asks for."""
+        if self.controller_source is not None and self.current is None:
+            return
         assert self.current is not None
-        if not self._controller_rejected:
-            self.current.append(record)
+        self.current.append(record)
 
     def add_cancel(self, key: tuple[Any, ...]) -> None:
         """Take one cancellation the controller being consulted asks for."""
+        if self.controller_source is not None and self.current is None:
+            return
         assert self.current is not None
-        if not self._controller_rejected:
-            self.current.append(key)
+        self.current.append(key)
 
     def _effective(self) -> dict[tuple[Any, ...], _Record]:
         """Return the records the store and the operation lists leave in effect."""
@@ -1390,15 +1383,13 @@ class _CommitPoint:
                 )
         parts = _optimization_parts(self.applied_tree)
         for opt_position, optimization in list(self.tables.optimizations.items()):
-            if not any(
-                entry.target == _POPULATION_TARGET for entry in optimization._rows
-            ):
-                continue
             part = parts.get(opt_position)
             if part is None:
                 continue
-            refusal = _injected_rows_refusal(part, _POPULATION_TARGET)
-            if refusal is not None:
+            for target in dict.fromkeys(entry.target for entry in optimization._rows):
+                refusal = _injected_rows_refusal(part, target)
+                if refusal is None:
+                    continue
                 position, error = refusal
                 diagnostic = _diagnostic(position, str(error), _PLACEMENT)
                 raise _RejectionError(
@@ -1729,17 +1720,7 @@ class _CommitPoint:
     def _refresh_ancestor_observations(self) -> None:
         """Rebuild existing ancestor observations whose subtree changed."""
         changed_positions = {
-            prepared.position
-            for prepared in self.prepared.values()
-            if prepared.tree_changed
-        }
-        changed_positions |= {
             self._place_owner(record.position) for record, _, _ in self.events
-        }
-        changed_positions |= {
-            self.applied_tree.position_of(component)
-            for component, _records, effective in self.value_groups.values()
-            if effective
         }
         ancestors: set[Position] = set()
         for position in changed_positions:
@@ -1754,8 +1735,7 @@ class _CommitPoint:
         for position in ancestors:
             owner = self.tables.optimizations[position]
             published = owner.published
-            finish_reason = owner.observation.finish_reason
-            updated = owner._observation_for(
+            owner._observation = owner._observation_for(
                 step=owner.observation.step,
                 gen=owner.observation.gen,
                 decision_count=owner.observation.decision_count,
@@ -1765,9 +1745,6 @@ class _CommitPoint:
                 attempted=not owner._owns_run,
                 fe=owner.observation.fe,
             )
-            if finish_reason is not None:
-                updated = updated._with_finish_reason(finish_reason)
-            owner._observation = updated
 
     def _dispatch(self) -> None:
         """Dispatch the published configuration once."""
@@ -2804,7 +2781,7 @@ def same_evaluated_problem(left: Any, right: Any) -> bool:
     right_space = getattr(right, "space", None)
     return (
         _same_evaluation_problem(left, right)
-        and _same_value(
+        and _same_callable_identity(
             getattr(left, "cv_aggregator", None),
             getattr(right, "cv_aggregator", None),
         )

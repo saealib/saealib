@@ -784,8 +784,6 @@ class _OptimizationTables:
             refill=False,
             history_channels=self.run._history_channels.get(position, ()),
             tables=self,
-            key=self.call_key,
-            history_step=self.call_step,
         )
         self.optimizations[position] = optimization
         return optimization
@@ -823,8 +821,6 @@ class _OptimizationTables:
             refill=refill,
             history_channels=history_channels,
             tables=self,
-            key=self.call_key,
-            history_step=self.call_step,
         )
         self.optimization = optimization
         self.optimizations[position] = optimization
@@ -1065,29 +1061,6 @@ class _Runtime:
         except BaseException:
             store.close()
             raise
-
-    def _register_history(self, optimization: _Optimization) -> _HistoryEntry | None:
-        """Record one optimization's history entry when it has a history."""
-        if optimization.history is None:
-            return None
-        tables = optimization.tables
-        entry = _HistoryEntry(
-            position=optimization.position,
-            step=tables.call_step,
-            key=tables.call_key,
-            history=optimization.history,
-        )
-        self._histories.append(entry)
-        if not tables.outlives_step:
-            journal = tables.hooks.journal
-            if journal is not None:
-                journal.record_restore(lambda entry=entry: self._remove_history(entry))
-        return entry
-
-    def _remove_history(self, entry: _HistoryEntry) -> None:
-        """Drop one history entry when its branch creation is rolled back."""
-        with contextlib.suppress(ValueError):
-            self._histories.remove(entry)
 
     @property
     def optimization(self) -> _Optimization:
@@ -1498,15 +1471,7 @@ class _Runtime:
         self._refuse_commit_window()
         commit = self._commit
         if commit is not None:
-            if commit.controller_source is not None:
-                record = commit._accept_controller_command(command)
-                if record is not None:
-                    commit.add_command(record)
-                return
-            record = _accept_command(
-                self, command, self._commit_source(), self._earlier
-            )
-            commit.add_command(record)
+            commit._accept_controller_command(command)
             return
         record = _accept_command(self, command, self._commit_source(), self._earlier)
         self._records.put(record)
@@ -1809,16 +1774,12 @@ class _Optimization:
         refill: Any,
         history_channels: Sequence[str] | None = None,
         tables: _OptimizationTables | None = None,
-        key: Any = None,
-        history_step: int | None = None,
     ) -> None:
         self._run = run
         self.tables = run._tables if tables is None else tables
         self.root = root
         self.position = position
         self.problem = problem
-        self.key = key
-        self.history_step = history_step
         self._advancing = False
         self._branches: list[_OptimizationTables] = []
         self._used_keys: set[tuple[Position, str | int]] = set()
@@ -3692,7 +3653,7 @@ class _Optimization:
             self._receive(trial)
         return taken
 
-    def _check_takes_rows(self, target: str = _POPULATION_TARGET) -> None:
+    def _check_takes_rows(self, target: str) -> None:
         """Refuse when a component of this optimization refuses outside rows."""
         refusal = _injected_rows_refusal(
             _optimization_parts(self.tables.tree)[self.position], target
@@ -3774,7 +3735,7 @@ class _Optimization:
         self._prepare_history_publication(publication)
         if self._run.attempt is None:
             if self.history is not None:
-                record_publication(
+                publication.record_history(
                     self.history,
                     publication.observation,
                     advances=publication.advances,
@@ -4040,7 +4001,7 @@ class _Optimization:
                 for child in children:
                     child_history = child.owner.history
                     if child_history is not None:
-                        record_publication(
+                        child.record_history(
                             child_history,
                             child.observation,
                             advances=child.advances,
@@ -4048,7 +4009,7 @@ class _Optimization:
                             arrivals=child.history_arrivals,
                         )
                 if history is not None:
-                    record_publication(
+                    publication.record_history(
                         history,
                         publication.observation,
                         advances=publication.advances,
@@ -4130,17 +4091,12 @@ class _Optimization:
             publication.observation = publication.observation._with_finish_reason(
                 publication.finish_reason
             )
-        register_history = self.step_index == 0 and publication.step_index > 0
         if trial is not None:
             self._swap_published(trial)
             self.gen = publication.gen
             self.decision_count = publication.decision_count
             self.step_index = publication.step_index
         self._observation = publication.observation
-        if register_history:
-            entry = self._run._register_history(self)
-            if entry is not None:
-                self._on_failure(lambda entry=entry: self._run._remove_history(entry))
         if publication.finish_reason is not None:
             self._mark_finished(publication.finish_reason)
         self._trial = None
@@ -4458,7 +4414,7 @@ class _Optimization:
             seed=self._run.seed,
             data=self._run.data,
             position=self.position,
-            key=self.key,
+            key=self.tables.call_key,
             comparator=getattr(self.root, "comparator", None),
             tree=_optimization_tree(self.tables.tree, self.position),
             surrogate_accuracy=_surrogate_accuracy_for(self.tables.tree, self.position),
@@ -4649,6 +4605,25 @@ class _Publication:
     generation_start: Any = None
     settled: bool = False
     history_arrivals: tuple[tuple[Any, Any], ...] = ()
+
+    def record_history(
+        self,
+        history: History,
+        observation: OptimizationState,
+        **kwargs: Any,
+    ) -> None:
+        """Register the history entry on first advancing publication and record."""
+        if self.advances and self.step == 0:
+            tables = self.owner.tables
+            self.owner._run._histories.append(
+                _HistoryEntry(
+                    position=self.owner.position,
+                    step=tables.call_step,
+                    key=tables.call_key,
+                    history=history,
+                )
+            )
+        record_publication(history, observation, **kwargs)
 
     @property
     def advances(self) -> bool:
@@ -5168,10 +5143,7 @@ def _owned_rows_request(optimization: Any, command: Any) -> Any:
             f"{commit.controller_source} cannot add rows: a controller changes "
             "components and parameters only"
         )
-    part = _optimization_parts(runtime._tables.tree)[optimization.position]
-    refusal = _injected_rows_refusal(part, command.target)
-    if refusal is not None:
-        raise refusal[1]
+    optimization._check_takes_rows(command.target)
     problem = optimization.problem
     rows = len(command.genomes)
     genomes = command.genomes.take(np.arange(rows, dtype=np.intp))

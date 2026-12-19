@@ -1,0 +1,610 @@
+"""Preset file round trips, fills, and problem-file component loading."""
+
+from __future__ import annotations
+
+import textwrap
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from saealib import (
+    GA,
+    CrossoverBLXAlpha,
+    DirectStrategy,
+    GenerationBasedStrategy,
+    IndividualBasedStrategy,
+    LocalSurrogateManager,
+    MutationUniform,
+    PreSelectionStrategy,
+    Problem,
+    RBFSurrogate,
+    SequentialSelection,
+    Termination,
+    TruncationSelection,
+    max_fe,
+)
+from saealib import (
+    Optimizer as PublicOptimizer,
+)
+from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.defaults.presets import load_preset, save_preset
+from saealib.exceptions import ValidationError
+from saealib.execution import driving
+from saealib.execution.driving import OptimizationStrategy
+from saealib.registry import register, to_spec
+from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.termination import max_gen
+
+
+def _problem() -> Problem:
+    return Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-5.0, -5.0],
+        ub=[5.0, 5.0],
+    )
+
+
+def _ga() -> GA:
+    return GA(
+        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+        MutationUniform(prob_var=0.3),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+
+
+@pytest.mark.parametrize(
+    "strategy_factory",
+    (
+        pytest.param(
+            lambda: IndividualBasedStrategy(0.2, algorithm=_ga()),
+            id="individual_based",
+        ),
+        pytest.param(
+            lambda: GenerationBasedStrategy(3, algorithm=_ga()),
+            id="generation_based",
+        ),
+        pytest.param(
+            lambda: DirectStrategy(algorithm=_ga()),
+            id="direct",
+        ),
+        pytest.param(
+            lambda: PreSelectionStrategy(6, 2, algorithm=_ga()),
+            id="pre_selection",
+        ),
+    ),
+)
+def test_saved_preset_round_trips_each_strategy_composition(
+    tmp_path: Path, strategy_factory
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(problem, strategy=strategy_factory())
+
+    path = save_preset(optimizer, tmp_path / "composition.yaml")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+
+    assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=IndividualBasedStrategy(0.25, algorithm=_ga())
+    )
+    optimizer.describe()
+    runtime = optimizer.create_runtime(seed=1)
+    runtime.close()
+
+    path = save_preset(optimizer, tmp_path / "configured.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+
+    assert saved["schema_version"] == 2
+    assert set(saved) == {"schema_version", "strategy"}
+    assert saved["strategy"]["type"] == "IndividualBasedStrategy"
+    assert saved["strategy"]["params"]["evaluation_ratio"] == 0.25
+    assert "initializer" not in saved
+    assert "termination" not in saved
+    assert "comparator" not in saved
+    assert "surrogate_manager" not in saved["strategy"]["params"]
+    assert "evaluation_planner" not in saved["strategy"]["params"]
+
+
+@register("PresetTemplateHolderStrategy")
+class _TemplateHolderStrategy(OptimizationStrategy):
+    def __init__(self, template: driving.Optimizer, ratio: float = 0.5) -> None:
+        self.template = template
+        self.ratio = ratio
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        raise NotImplementedError
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        raise NotImplementedError
+
+
+@register("PresetProblemHolderStrategy")
+class _ProblemHolderStrategy(OptimizationStrategy):
+    def __init__(self, target_problem=None, ratio: float = 0.5) -> None:
+        self.target_problem = target_problem
+        self.ratio = ratio
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        raise NotImplementedError
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        raise NotImplementedError
+
+
+@register("PresetPipelineHolderStrategy")
+class _PipelineHolderStrategy(OptimizationStrategy):
+    def __init__(self, pipeline) -> None:
+        self.pipeline = pipeline
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        raise NotImplementedError
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        raise NotImplementedError
+
+
+@register("PresetVarargHolderStrategy")
+class _VarargHolderStrategy(OptimizationStrategy):
+    def __init__(self, *items, note: str = "default") -> None:
+        self.items = items
+        self.note = note
+
+    def propose(self, population, archive, *, progress, limit, comparator=None):
+        raise NotImplementedError
+
+    def apply_results(self, results, population, archive, *, progress, comparator=None):
+        raise NotImplementedError
+
+
+def test_problem_argument_is_not_written_as_a_component(tmp_path: Path) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_ProblemHolderStrategy(problem, ratio=0.4)
+    )
+
+    path = save_preset(optimizer, tmp_path / "problem_holder.yaml")
+    text = path.read_text("utf-8")
+    assert "target_problem" not in text
+    assert "saealib.problem" not in text
+    assert "func:" not in text
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy.ratio == 0.4
+    assert reloaded.strategy.target_problem is None
+
+
+def test_pipeline_stage_argument_is_written_and_rebuilt(tmp_path: Path) -> None:
+    from saealib.pipeline import Pipeline
+    from saealib.stages import CountGenerationStage
+
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=_PipelineHolderStrategy(Pipeline([CountGenerationStage()])),
+    )
+
+    path = save_preset(optimizer, tmp_path / "pipeline_holder.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    pipeline = saved["strategy"]["params"]["pipeline"]
+    assert pipeline["params"]["stages"][0]["type"].endswith("CountGenerationStage")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert isinstance(reloaded.strategy.pipeline, Pipeline)
+    assert len(reloaded.strategy.pipeline.stages) == 1
+
+
+def test_vararg_component_with_keyword_setting_is_unknown_with_warning(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    holder = _VarargHolderStrategy(CrossoverBLXAlpha(prob=0.7, alpha=0.4), note="kept")
+    optimizer = driving.Optimizer(problem, strategy=holder)
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "vararg_holder.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any(
+        "strategy" in message and "note" in message and "settings" in message
+        for message in messages
+    )
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"] == {"unknown": type(holder).__name__}
+    with pytest.raises(ValidationError, match="strategy"):
+        load_preset(path)
+    assert load_preset(path, fill={"strategy": holder})["strategy"] is holder
+
+
+def test_optimizer_with_inner_optimizer_template_round_trips(tmp_path: Path) -> None:
+    problem = _problem()
+    inner = driving.Optimizer(
+        strategy=IndividualBasedStrategy(0.1), termination=max_fe(5)
+    )
+    optimizer = driving.Optimizer(
+        problem, strategy=_TemplateHolderStrategy(inner, ratio=0.7)
+    )
+
+    path = save_preset(optimizer, tmp_path / "template.yaml")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+
+    assert to_spec(reloaded) == to_spec(optimizer)
+    template = reloaded.strategy.template
+    assert isinstance(template, driving.Optimizer)
+    assert type(template.strategy).__name__ == "IndividualBasedStrategy"
+    assert reloaded.strategy.ratio == 0.7
+
+
+def test_with_post_lambda_is_written_as_unknown_with_position_warning(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    hooked = CrossoverBLXAlpha(prob=0.7, alpha=0.4).with_post(
+        lambda offspring, parents, rng, ctx=None: offspring
+    )
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                hooked,
+                MutationUniform(prob_var=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        ),
+    )
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "hooked.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any(
+        "strategy.algorithm.crossover" in message
+        and "post_crossover" in message
+        and "without that component's settings" in message
+        for message in messages
+    )
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    crossover = saved["strategy"]["params"]["algorithm"]["params"]["crossover"]
+    assert crossover == {"unknown": "CrossoverBLXAlpha"}
+
+
+def test_save_preset_warning_points_at_the_calling_file(tmp_path: Path) -> None:
+    problem = _problem()
+    hooked = CrossoverBLXAlpha(prob=0.7, alpha=0.4).with_post(
+        lambda offspring, parents, rng, ctx=None: offspring
+    )
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                hooked,
+                MutationUniform(prob_var=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        ),
+    )
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        save_preset(optimizer, tmp_path / "warning_source.yaml")
+
+    warning = next(item for item in recorded if "post_crossover" in str(item.message))
+    assert Path(warning.filename).resolve() == Path(__file__).resolve()
+
+
+def test_pymoo_engine_is_written_as_unknown_with_position_warning(
+    tmp_path: Path,
+) -> None:
+    import pymoo.algorithms.soo.nonconvex.ga as pymoo_ga
+
+    problem = _problem()
+    engine = pymoo_ga.GA(pop_size=6)
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=GenerationBasedStrategy(gen_ctrl=2, algorithm=PymooAlgorithm(engine)),
+    )
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "engine.yaml")
+
+    messages = [str(item.message) for item in recorded]
+    assert any("strategy.algorithm.pymoo_algorithm" in message for message in messages)
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm = saved["strategy"]["params"]["algorithm"]
+    assert algorithm["params"]["pymoo_algorithm"] == {"unknown": type(engine).__name__}
+
+
+def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    hooked = CrossoverBLXAlpha(prob=0.7, alpha=0.4).with_post(
+        lambda offspring, parents, rng, ctx=None: offspring
+    )
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                hooked,
+                MutationUniform(prob_var=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        ),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        path = save_preset(optimizer, tmp_path / "hooked.yaml")
+
+    with pytest.raises(ValidationError) as refused:
+        load_preset(path)
+    assert "strategy.algorithm.crossover" in str(refused.value)
+
+    with pytest.raises(ValidationError) as unmatched:
+        load_preset(
+            path,
+            fill={
+                "strategy.missing": hooked,
+                "strategy.algorithm.crossover": hooked,
+            },
+        )
+    assert "strategy.missing" in str(unmatched.value)
+    assert "'strategy.algorithm.crossover'" in str(unmatched.value)
+
+    loaded = load_preset(path, fill={"strategy.algorithm.crossover": hooked})
+    reloaded = driving.Optimizer(problem, **loaded)
+    built_algorithm = reloaded.strategy.children["algorithm"]
+    assert isinstance(built_algorithm, GA)
+    assert built_algorithm.crossover is hooked
+
+    unknown_file = tmp_path / "two_unknowns.yaml"
+    unknown_file.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 2,
+                "strategy": {
+                    "type": "IndividualBasedStrategy",
+                    "params": {
+                        "evaluation_ratio": 0.1,
+                        "algorithm": {"unknown": "GA"},
+                        "surrogate_manager": {"unknown": "LocalSurrogateManager"},
+                    },
+                },
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError) as both:
+        load_preset(unknown_file)
+    assert "strategy.algorithm" in str(both.value)
+    assert "strategy.surrogate_manager" in str(both.value)
+
+    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    filled = load_preset(
+        unknown_file,
+        fill={
+            "strategy.algorithm": _ga(),
+            "strategy.surrogate_manager": manager,
+        },
+    )
+    strategy = filled["strategy"]
+    assert strategy.children["algorithm"].crossover is not None
+    assert strategy.children["surrogate_manager"] is manager
+
+
+def test_filled_pymoo_engine_rebuilds_configured_algorithm(tmp_path: Path) -> None:
+    import pymoo.algorithms.soo.nonconvex.ga as pymoo_ga
+
+    problem = _problem()
+    engine = pymoo_ga.GA(pop_size=6)
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=GenerationBasedStrategy(gen_ctrl=2, algorithm=PymooAlgorithm(engine)),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        path = save_preset(optimizer, tmp_path / "engine.yaml")
+
+    loaded = load_preset(path, fill={"strategy.algorithm.pymoo_algorithm": engine})
+    reloaded = driving.Optimizer(problem, **loaded)
+    assert reloaded.strategy.children["algorithm"].pymoo_algorithm is engine
+
+
+def test_flat_schema_preset_loads_nested_components(tmp_path: Path) -> None:
+    path = tmp_path / "flat.yaml"
+    path.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 1
+            algorithm:
+              type: GA
+              params:
+                crossover: {type: CrossoverBLXAlpha, params: {prob: 0.7, alpha: 0.4}}
+                mutation: {type: MutationUniform, params: {prob_var: 0.3}}
+                parent_selection: {type: SequentialSelection}
+                survivor_selection: {type: TruncationSelection}
+            strategy:
+              type: IndividualBasedStrategy
+              params: {evaluation_ratio: 0.2}
+            termination:
+              type: Termination
+              params: [{type: max_fe, params: {value: 60}}]
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_preset(path)
+    optimizer = driving.Optimizer(_problem(), **loaded)
+
+    assert isinstance(loaded["strategy"], IndividualBasedStrategy)
+    assert loaded["strategy"].evaluation_ratio == 0.2
+    assert isinstance(loaded["strategy"].children["algorithm"], GA)
+    assert isinstance(loaded["termination"], Termination)
+    assert optimizer.validate() == []
+
+
+def test_flat_schema_algorithm_without_strategy_uses_bundled_strategy(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "algorithm_only.yaml"
+    path.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 1
+            algorithm:
+              type: PSO
+              params: {}
+            termination:
+              type: Termination
+              params: [{type: max_fe, params: {value: 20}}]
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_preset(path)
+    strategy = loaded["strategy"]
+    assert isinstance(strategy, IndividualBasedStrategy)
+    assert type(strategy.children["algorithm"]).__name__ == "PSO"
+
+
+def test_problem_file_seed_is_refused_but_components_merge_with_preset(
+    tmp_path: Path,
+) -> None:
+    problem_only = textwrap.dedent(
+        """
+        import numpy as np
+        from saealib import Problem
+        problem = Problem(
+            func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=2,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-5.0, -5.0],
+            ub=[5.0, 5.0],
+        )
+        """
+    )
+    with_seed = tmp_path / "problem_seed.py"
+    with_seed.write_text(problem_only + "\nseed = 42\n", encoding="utf-8")
+
+    with pytest.raises(ValidationError, match=r"create_runtime\(seed="):
+        driving.Optimizer.from_problem_file(with_seed)
+
+    preset = tmp_path / "preset.yaml"
+    preset.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 1
+            algorithm:
+              type: GA
+              params:
+                crossover: {type: CrossoverBLXAlpha, params: {prob: 0.7, alpha: 0.4}}
+                mutation: {type: MutationUniform, params: {prob_var: 0.3}}
+                parent_selection: {type: SequentialSelection}
+                survivor_selection: {type: TruncationSelection}
+            strategy:
+              type: IndividualBasedStrategy
+              params: {evaluation_ratio: 0.2}
+            """
+        ),
+        encoding="utf-8",
+    )
+    problem_file = tmp_path / "problem_components.py"
+    problem_file.write_text(
+        problem_only
+        + textwrap.dedent(
+            """
+            from saealib.strategies.gb import GenerationBasedStrategy
+            from saealib.termination import Termination, max_fe
+            strategy = GenerationBasedStrategy(gen_ctrl=7)
+            termination = Termination(max_fe(30))
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    optimizer = driving.Optimizer.from_problem_file(problem_file, preset=preset)
+
+    assert isinstance(optimizer.strategy, GenerationBasedStrategy)
+    assert optimizer.strategy.gen_ctrl == 7
+    assert isinstance(optimizer.strategy.children["algorithm"], GA)
+    assert isinstance(optimizer.termination, Termination)
+    assert optimizer.validate() == []
+
+    # The public problem-file loader keeps its own variable handling.
+    public = PublicOptimizer.from_problem_file(with_seed)
+    assert public.seed == 42
+
+
+def test_problem_file_refuses_a_variable_of_the_wrong_role(tmp_path: Path) -> None:
+    problem_file = tmp_path / "wrong_role.py"
+    problem_file.write_text(
+        textwrap.dedent(
+            """
+            import numpy as np
+            from saealib import CrossoverBLXAlpha, Problem
+            problem = Problem(
+                func=lambda x: float(np.sum(np.asarray(x) ** 2)),
+                dim=2,
+                n_obj=1,
+                direction=np.array([-1.0]),
+                lb=[-5.0, -5.0],
+                ub=[5.0, 5.0],
+            )
+            algorithm = CrossoverBLXAlpha(prob=0.7, alpha=0.4)
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="algorithm"):
+        driving.Optimizer.from_problem_file(problem_file)
+
+
+def test_explicit_none_components_round_trip(tmp_path: Path) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.1),
+        initializer=None,
+        termination=None,
+    )
+
+    path = save_preset(optimizer, tmp_path / "explicit_none.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["initializer"] is None
+    assert saved["termination"] is None
+
+    loaded = load_preset(path)
+    assert loaded["initializer"] is None
+    assert loaded["termination"] is None
+    reloaded = driving.Optimizer(problem, **loaded)
+    assert to_spec(reloaded) == to_spec(optimizer)
+    assert reloaded._omitted_components == set()
+
+
+def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.1),
+        termination=Termination(max_fe(10), max_gen(2)),
+    )
+    path = save_preset(optimizer, tmp_path / "termination.yaml")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert to_spec(reloaded) == to_spec(optimizer)

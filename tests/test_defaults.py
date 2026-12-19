@@ -1,8 +1,9 @@
-"""Tests for the bundled defaults/presets file (saealib/defaults/presets.yaml).
+"""Tests for the bundled defaults in saealib.defaults.builtin.
 
-Also guards against staleness: every static component spec in the file must
-still be buildable via the Registry, so a renamed/removed constructor
-parameter is caught here instead of silently breaking Optimizer defaults.
+Also guards against staleness: every static component spec in the bundled
+composition must still be buildable via the Registry, so a renamed/removed
+constructor parameter is caught here instead of silently breaking Optimizer
+defaults.
 """
 
 from saealib.defaults import load_defaults

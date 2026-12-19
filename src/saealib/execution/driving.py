@@ -26,6 +26,7 @@ import numbers
 import weakref
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
@@ -611,6 +612,88 @@ class Optimizer(Component):
             history_channels=history_channels,
             on_rejection=on_rejection,
         )
+
+    @classmethod
+    def from_problem_file(
+        cls,
+        problem_path: str | Path,
+        preset: str | Path | dict | None = None,
+    ) -> Optimizer:
+        """Build an optimizer from a Python file defining a problem.
+
+        The file is executed as a standalone module and must define a top-level
+        ``problem`` variable holding a :class:`~saealib.problem.Problem`.
+        Top-level flat component variables (``algorithm``, ``strategy``,
+        ``surrogate_manager``, ``evaluation_planner``, ``feedback_builder``,
+        ``termination``) are mapped into the nested preset form and override
+        the components of *preset*.
+
+        Parameters
+        ----------
+        problem_path : str or Path
+            Path to the problem definition file.
+        preset : str, Path, dict, or None, optional
+            Preset applied before the file's own components.
+
+        Returns
+        -------
+        Optimizer
+            The configured optimizer.
+
+        Raises
+        ------
+        ValidationError
+            If the file has no valid ``problem``, defines a ``seed`` variable,
+            or defines a component variable that is not a component instance.
+        """
+        import importlib.util
+
+        from saealib.algorithms.base import Algorithm
+        from saealib.defaults.presets import _load_preset_kwargs
+        from saealib.policies.evaluation import EvaluationPlanner
+        from saealib.policies.feedback import FeedbackBuilder
+        from saealib.problem import Problem
+        from saealib.strategies.base import OptimizationStrategy
+        from saealib.surrogate.manager import SurrogateManager
+        from saealib.termination import Termination
+
+        path = Path(problem_path)
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        if spec is None or spec.loader is None:
+            raise ValidationError(f"Cannot load module from {path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        problem = getattr(module, "problem", None)
+        if not isinstance(problem, Problem):
+            raise ValidationError(
+                f"{path} must define a top-level `problem` variable holding a "
+                "Problem instance"
+            )
+        if hasattr(module, "seed"):
+            raise ValidationError(
+                f"{path}: top-level 'seed' is not read from a problem file; "
+                "pass seed to create_runtime(seed=...)."
+            )
+        components: dict[str, Any] = {}
+        for name, expected in (
+            ("algorithm", Algorithm),
+            ("strategy", OptimizationStrategy),
+            ("surrogate_manager", SurrogateManager),
+            ("evaluation_planner", EvaluationPlanner),
+            ("feedback_builder", FeedbackBuilder),
+            ("termination", Termination),
+        ):
+            component = getattr(module, name, None)
+            if component is None:
+                continue
+            if not isinstance(component, expected):
+                raise ValidationError(
+                    f"{path}: top-level '{name}' must be a {expected.__name__} "
+                    f"instance, got {type(component).__name__}"
+                )
+            components[name] = component
+        kwargs = _load_preset_kwargs(preset, components=components)
+        return cls(problem, **kwargs)
 
     def validate(self, *, evaluator: Any = None) -> list[str]:
         """Return the error diagnostics of a prepared copy of this optimizer.

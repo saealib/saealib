@@ -47,11 +47,12 @@ from __future__ import annotations
 import importlib
 import inspect
 from collections.abc import Callable, Mapping
-from typing import Any, Protocol, TypeVar
+from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
 from saealib.component.base import _RESERVED_DESCRIPTORS
+from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 
 _REGISTRY: dict[str, Any] = {}
@@ -185,6 +186,38 @@ def _find_registered_name(cls: Any) -> str | None:
 
 def _path_text(path: tuple[object, ...], root: str = "value") -> str:
     return root + "".join(f"[{part!r}]" for part in path)
+
+
+def _attribute_position(position: Position | None, name: str) -> Position | None:
+    if position is None:
+        return None
+    if name.isidentifier():
+        return position.child_attribute(name)
+    return position.child_key(name)
+
+
+def _mapping_position(position: Position | None, key: object) -> Position | None:
+    if position is None:
+        return None
+    if type(key) in (str, int):
+        return position.child_key(cast(str | int, key))
+    return position
+
+
+def _index_position(position: Position | None, index: int) -> Position | None:
+    return None if position is None else position.child_index(index)
+
+
+def _shadowed_instance_member(obj: Any, parameter_names: set[str]) -> str | None:
+    attributes = getattr(obj, "__dict__", None)
+    if not isinstance(attributes, dict):
+        return None
+    for name, value in attributes.items():
+        if name.startswith("_") or name in parameter_names:
+            continue
+        if callable(value) and getattr(type(obj), name, None) is not None:
+            return name
+    return None
 
 
 def _validate_importable_type(
@@ -424,6 +457,8 @@ def _constructor_spec(
     *,
     strict: bool,
     source_declaration: bool = False,
+    position: Position | None = None,
+    policy: Any = None,
 ) -> dict[str, Any]:
     from saealib.pipeline import Branch, Loop, Pipeline, Repeat, Stage
     from saealib.stages import EvaluationPlanStage
@@ -443,6 +478,17 @@ def _constructor_spec(
     }
     stage_fields = _builtin_stage_fields(obj) if isinstance(obj, Stage) else {}
     allow_private = strict or isinstance(obj, Stage)
+    if policy is not None:
+        hook = _shadowed_instance_member(
+            obj, {parameter.name for parameter in parameters}
+        )
+        if hook is not None:
+            hook_position = _attribute_position(position, hook)
+            return policy.unknown_component(
+                obj,
+                position,
+                f"its instance state at {hook_position} cannot be written.",
+            )
 
     def unavailable(name: str, required: bool) -> None:
         if strict:
@@ -486,6 +532,8 @@ def _constructor_spec(
                 allow_private=allow_private,
             )
             if other_value is _OMIT:
+                continue
+            if policy is not None and policy.skip_parameter(other.name, other_value):
                 continue
             if (
                 other_value is _MISSING
@@ -534,7 +582,15 @@ def _constructor_spec(
         spec = {
             "type": type_name,
             "params": [
-                _to_spec(item, (*path, parameter.name, index), active, seen, root)
+                _to_spec(
+                    item,
+                    (*path, parameter.name, index),
+                    active,
+                    seen,
+                    root,
+                    position=_index_position(position, index),
+                    policy=policy,
+                )
                 for index, item in enumerate(value)
             ],
         }
@@ -552,6 +608,8 @@ def _constructor_spec(
             )
             if value is _OMIT:
                 continue
+            if policy is not None and policy.skip_parameter(name, value):
+                continue
             if parameter.kind is parameter.VAR_KEYWORD:
                 if value is _MISSING:
                     unavailable(name, True)
@@ -564,12 +622,22 @@ def _constructor_spec(
                         "parameter is not a mapping."
                     )
                 for key, item in value.items():
+                    if policy is not None and policy.skip_parameter(str(key), item):
+                        continue
                     if key in params:
                         raise ValidationError(
                             f"Cannot serialize {_path_text(path, root)}[{key!r}]: "
                             f"**{name} key collides with a constructor parameter"
                         )
-                    params[key] = _to_spec(item, (*path, key), active, seen, root)
+                    params[key] = _to_spec(
+                        item,
+                        (*path, key),
+                        active,
+                        seen,
+                        root,
+                        position=_attribute_position(position, str(key)),
+                        policy=policy,
+                    )
                 continue
             if (
                 name == "planner"
@@ -602,6 +670,8 @@ def _constructor_spec(
                 seen,
                 value_root,
                 structural_condition=condition_slot,
+                position=_attribute_position(position, name),
+                policy=policy,
             )
         emitted_parameter_names = set(params)
         spec = {"type": type_name, "params": params}
@@ -624,6 +694,8 @@ def _to_spec(
     root: str = "value",
     *,
     structural_condition: bool = False,
+    position: Position | None = None,
+    policy: Any = None,
 ) -> Any:
     """Serialize one value while walking a declaration or component graph.
 
@@ -641,6 +713,17 @@ def _to_spec(
     ``seen`` retains strong references throughout traversal. ``root`` names
     the source of the reported path.
     """
+    if policy is not None and isinstance(obj, np.generic):
+        return _to_spec(
+            obj.item(),
+            path,
+            active,
+            seen,
+            root,
+            structural_condition=structural_condition,
+            position=position,
+            policy=policy,
+        )
     if obj is None or isinstance(obj, bool | int | float | str):
         return obj
     if isinstance(obj, np.ndarray):
@@ -655,11 +738,27 @@ def _to_spec(
         try:
             if isinstance(obj, dict):
                 return {
-                    k: _to_spec(v, (*path, k), active, seen, root)
+                    k: _to_spec(
+                        v,
+                        (*path, k),
+                        active,
+                        seen,
+                        root,
+                        position=_mapping_position(position, k),
+                        policy=policy,
+                    )
                     for k, v in obj.items()
                 }
             return [
-                _to_spec(v, (*path, index), active, seen, root)
+                _to_spec(
+                    v,
+                    (*path, index),
+                    active,
+                    seen,
+                    root,
+                    position=_index_position(position, index),
+                    policy=policy,
+                )
                 for index, v in enumerate(obj)
             ]
         finally:
@@ -671,12 +770,17 @@ def _to_spec(
         except ValidationError:
             resolved = None
         if resolved is not obj:
+            if policy is not None:
+                return policy.unknown_value(obj, position)
             raise ValidationError(
                 f"Cannot serialize {_path_text(path, root)} ({obj!r}) as "
                 f"{callable_path!r}: lambdas and nested "
                 "functions cannot be serialized; use a module-level function."
             )
         return {"callable": callable_path}
+
+    if policy is not None and not policy.is_component_object(obj):
+        return policy.unknown_value(obj, position)
 
     from saealib.pipeline import Stage
 
@@ -717,6 +821,12 @@ def _to_spec(
         seen[identity] = (obj, _path_text(path, root), structural_condition)
         spec = obj._registry_spec
         if spec is None:
+            if policy is not None:
+                return policy.unknown_component(
+                    obj,
+                    position,
+                    "it has no recorded registry specification.",
+                )
             raise ValidationError(
                 f"Cannot serialize {_path_text(path, root)}: {type(obj).__name__} "
                 "instance has no recorded spec and "
@@ -728,7 +838,12 @@ def _to_spec(
     from saealib.strategies.base import TemplateStrategy
 
     if isinstance(obj, ComponentRef):
-        _validate_importable_type(type(obj), path, root)
+        try:
+            _validate_importable_type(type(obj), path, root)
+        except ValidationError as error:
+            if policy is not None:
+                return policy.unknown_component(obj, position, str(error))
+            raise
         return {
             "type": _find_registered_name(type(obj)) or _dotted_path(type(obj)),
             "params": {"role": obj.role, "slot": obj.slot},
@@ -748,7 +863,12 @@ def _to_spec(
                 "reconstructed; define _registry_spec."
             )
 
-    _validate_importable_type(type(obj), path, root)
+    try:
+        _validate_importable_type(type(obj), path, root)
+    except ValidationError as error:
+        if policy is not None:
+            return policy.unknown_component(obj, position, str(error))
+        raise
 
     identity = id(obj)
     if identity in active:
@@ -773,19 +893,37 @@ def _to_spec(
     active.add(identity)
     seen[identity] = (obj, _path_text(path, root), structural_condition)
     try:
-        if isinstance(obj, TemplateStrategy):
-            return _constructor_spec(
-                obj,
-                path,
-                active,
-                seen,
-                root,
-                strict=True,
-                source_declaration=source_declaration,
+        try:
+            if isinstance(obj, TemplateStrategy):
+                return _constructor_spec(
+                    obj,
+                    path,
+                    active,
+                    seen,
+                    root,
+                    strict=True,
+                    source_declaration=source_declaration,
+                    position=position,
+                    policy=policy,
+                )
+            if isinstance(obj, (Pipeline, Repeat, Loop, Branch, Stage)):
+                return _constructor_spec(
+                    obj,
+                    path,
+                    active,
+                    seen,
+                    root,
+                    strict=True,
+                    position=position,
+                    policy=policy,
+                )
+            return _to_spec_reflected(
+                obj, path, active, seen, root, position=position, policy=policy
             )
-        if isinstance(obj, (Pipeline, Repeat, Loop, Branch, Stage)):
-            return _constructor_spec(obj, path, active, seen, root, strict=True)
-        return _to_spec_reflected(obj, path, active, seen, root)
+        except ValidationError as error:
+            if policy is not None:
+                return policy.unknown_component(obj, position, str(error))
+            raise
     finally:
         active.remove(identity)
 
@@ -796,8 +934,28 @@ def _to_spec_reflected(
     active: set[int],
     seen: dict[int, tuple[Any, str, bool]],
     root: str = "value",
+    *,
+    position: Position | None = None,
+    policy: Any = None,
 ) -> Any:
-    return _constructor_spec(obj, path, active, seen, root, strict=False)
+    return _constructor_spec(
+        obj,
+        path,
+        active,
+        seen,
+        root,
+        strict=False,
+        position=position,
+        policy=policy,
+    )
+
+
+def _to_spec_with_unknown(obj: Any, *, position: Position, policy: Any) -> Any:
+    """Serialize ``obj`` with a policy that records unwritable values."""
+    from saealib.strategies.base import TemplateStrategy
+
+    root = "declaration" if isinstance(obj, TemplateStrategy) else "value"
+    return _to_spec(obj, (), set(), {}, root, position=position, policy=policy)
 
 
 def to_spec(obj: Any) -> Any:

@@ -16,7 +16,6 @@ from saealib import (
     InequalityConstraint,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     StaticToleranceHandler,
@@ -33,6 +32,7 @@ from saealib.decomposition import (
 )
 from saealib.execution import SerialEvaluator
 from saealib.execution.history import History, record_generation
+from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import PymooProblem, sum_violation
 from saealib.problem.constraint import _feasible_mask, _feasible_rows

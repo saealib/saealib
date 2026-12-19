@@ -12,7 +12,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -37,6 +36,7 @@ from saealib.execution import (
     Evaluator,
     SerialEvaluator,
 )
+from saealib.optimizer import Optimizer
 from saealib.pipeline import ComponentRef, Pipeline, Stage
 from saealib.policies.feedback import ComparatorWorstFallback, TrueOnlyFeedback
 from saealib.problem import Problem

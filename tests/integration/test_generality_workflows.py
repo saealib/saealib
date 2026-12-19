@@ -1,10 +1,10 @@
-import importlib.util
 import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+from _example_loader import load_example_module
 
 from saealib import (
     PSO,
@@ -14,7 +14,6 @@ from saealib import (
     Evaluator,
     GlobalSurrogateManager,
     LHSInitializer,
-    Optimizer,
     PredictionChannel,
     PreSelectionStrategy,
     Problem,
@@ -28,6 +27,7 @@ from saealib import (
 from saealib.core.contracts import FeedbackBatch
 from saealib.core.state import StatePatch, StateView
 from saealib.execution.driving import Progress
+from saealib.optimizer import Optimizer
 from saealib.surrogate import ArchiveObjectiveSet
 
 
@@ -55,16 +55,7 @@ def reference_problem(dim=2, shift=0.0):
 
 def _load_example(name):
     path = Path(__file__).parents[2] / "examples" / name
-    import sys
-
-    if str(path.parent) not in sys.path:
-        sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
+    return load_example_module(name, path)
 
 
 def test_qei_is_joint_and_uses_candidate_covariance():

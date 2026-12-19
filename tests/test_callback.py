@@ -473,12 +473,12 @@ class TestPostEvaluationDispatch:
             IndividualBasedStrategy,
             LHSInitializer,
             MutationUniform,
-            Optimizer,
             SequentialSelection,
             Termination,
             TruncationSelection,
             max_fe,
         )
+        from saealib.optimizer import Optimizer
 
         problem = _make_problem()
         opt = (
@@ -625,7 +625,8 @@ def _progress_ga():
 
 
 def _progress_optimizer(strategy, seed=7):
-    from saealib import LHSInitializer, Optimizer, Termination
+    from saealib import LHSInitializer, Termination
+    from saealib.optimizer import Optimizer
 
     return (
         Optimizer(_progress_problem(), seed=seed)

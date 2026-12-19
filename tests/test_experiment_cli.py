@@ -113,7 +113,8 @@ def test_resume_cli_works_in_a_subprocess(tmp_path):
 def test_checkpoint_interval_requires_output_dir():
     import numpy as np
 
-    from saealib import Optimizer, Problem
+    from saealib import Problem
+    from saealib.optimizer import Optimizer
 
     optimizer = Optimizer(
         Problem(

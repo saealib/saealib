@@ -3,12 +3,13 @@ import json
 
 import numpy as np
 
-from saealib import Optimizer, Problem
+from saealib import Problem
 from saealib.algorithms import GenomeGA
 from saealib.execution.initializer import GenomeInitializer
 from saealib.experiment import RunResult, run_trial
 from saealib.operators import OrderCrossover, SequentialSelection, SwapMutation
 from saealib.operators.selection import TruncationSelection
+from saealib.optimizer import Optimizer
 from saealib.space import PermutationSpace
 from saealib.strategies import DirectStrategy
 from saealib.termination import Termination, max_fe, max_gen

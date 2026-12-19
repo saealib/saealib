@@ -1,15 +1,11 @@
-import importlib.util
 from pathlib import Path
+
+from _example_loader import load_example_module
 
 
 def _load_example():
     path = Path(__file__).parents[2] / "examples" / "generality_coevolution.py"
-    spec = importlib.util.spec_from_file_location("generality_coevolution", path)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_example_module("generality_coevolution", path)
 
 
 def test_coevolution_optimizes_all_coordinate_blocks():

@@ -17,9 +17,6 @@ from saealib import (
     SequentialSelection,
     TruncationSelection,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib._observations import TRUE
 from saealib.algorithms.ga import _GAComponent
 from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
@@ -41,6 +38,7 @@ from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
 from saealib.operators import OrderCrossover, SwapMutation
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     EvaluateAll,
     FidelityPromotion,

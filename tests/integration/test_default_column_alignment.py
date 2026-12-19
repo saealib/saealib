@@ -15,7 +15,6 @@ from saealib import (
     GenomeInitializer,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     PymooAlgorithm,
     SPEA2Comparator,
     Termination,
@@ -30,6 +29,7 @@ from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
 from saealib.operators import OrderCrossover, SwapMutation
 from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.space import PermutationSpace
 from saealib.strategies import DirectStrategy

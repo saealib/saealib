@@ -15,7 +15,6 @@ from saealib import (
     InequalityConstraint,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     PerObjectiveSurrogate,
     PreSelectionStrategy,
     Problem,
@@ -28,6 +27,7 @@ from saealib import (
     product_combine,
 )
 from saealib.execution.driving import Progress
+from saealib.optimizer import Optimizer
 from saealib.surrogate import SklearnGPRSurrogate
 from saealib.surrogate.training_set import ArchiveObjectiveSet, ConstraintObjectiveSet
 

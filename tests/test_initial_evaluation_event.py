@@ -19,7 +19,6 @@ from saealib import (
     IndividualBasedStrategy,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     RBFSurrogate,
     RunStartEvent,
     SequentialSelection,
@@ -33,6 +32,7 @@ from saealib.callback import (
     InitialEvaluationStartEvent,
 )
 from saealib.comparators import SingleObjectiveComparator
+from saealib.optimizer import Optimizer
 from saealib.population import Archive
 from saealib.problem import Problem
 

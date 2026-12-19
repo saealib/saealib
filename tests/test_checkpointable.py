@@ -13,7 +13,6 @@ import pytest
 from saealib import (
     GA,
     LHSInitializer,
-    Optimizer,
     SerialEvaluator,
     Termination,
     max_fe,
@@ -40,6 +39,7 @@ from saealib.operators import (
     SequentialSelection,
     TruncationSelection,
 )
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy
 

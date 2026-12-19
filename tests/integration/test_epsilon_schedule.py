@@ -16,7 +16,6 @@ from saealib import (
     InequalityConstraint,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     Termination,
@@ -26,6 +25,7 @@ from saealib import (
 )
 from saealib.callback import CallbackManager, GenerationStartEvent
 from saealib.execution.runner import Runner
+from saealib.optimizer import Optimizer
 from saealib.registry import build, to_spec
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel

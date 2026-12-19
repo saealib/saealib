@@ -63,7 +63,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import Optimizer as PublicOptimizer
 from saealib.acquisition import (
     AcquisitionFunction,
     AcquisitionResult,
@@ -95,6 +94,7 @@ from saealib.execution.initializer import (
 )
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     EvaluateAll,
     _StrategyTopKPlanner,

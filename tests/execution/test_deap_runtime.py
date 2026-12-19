@@ -41,7 +41,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import Optimizer as PublicOptimizer
 from saealib.algorithms import DeapGenerateUpdateAlgorithm
 from saealib.algorithms.deap_algorithm import _DeapComponent
 from saealib.component.position import Position
@@ -70,6 +69,7 @@ from saealib.execution.preparation import (
 from saealib.execution.random_streams import _derive_stream
 from saealib.operators import DeapCrossover, DeapMutation
 from saealib.operators._deap_rng import seeded_global_numpy_random
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import _direct_component

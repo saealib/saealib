@@ -17,7 +17,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib import EvaluationResult, Evaluator, Optimizer, SerialEvaluator
+from saealib import EvaluationResult, Evaluator, SerialEvaluator
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.execution.evaluator import (
     EvaluationRequest,
@@ -26,6 +26,7 @@ from saealib.execution.evaluator import (
     JoblibEvaluator,
     PendingEvaluation,
 )
+from saealib.optimizer import Optimizer
 from saealib.problem import InequalityConstraint, Problem
 
 

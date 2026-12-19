@@ -16,7 +16,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     TruncationSelection,
 )
@@ -31,6 +30,7 @@ from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
 from saealib.core.compiler import ContractPath
 from saealib.execution.evaluator import SerialEvaluator
+from saealib.optimizer import Optimizer
 from saealib.pipeline import Stage
 from saealib.policies import EvaluationPlanner, FeedbackBuilder
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute

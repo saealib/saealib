@@ -17,7 +17,6 @@ from saealib import (
     PSO,
     CallbackManager,
     LHSInitializer,
-    Optimizer,
     Termination,
     max_gen,
 )
@@ -35,6 +34,7 @@ from saealib.execution.runtime import (
 )
 from saealib.operators import CrossoverBLXAlpha, MutationUniform
 from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.optimizer import Optimizer
 from saealib.policies.feedback import MixedFeedback
 from saealib.problem import Problem
 from saealib.strategies import (

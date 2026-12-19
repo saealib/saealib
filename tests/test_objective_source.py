@@ -14,7 +14,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Termination,
     TruncationSelection,
 )
@@ -36,6 +35,7 @@ from saealib.execution.initializer import (
 )
 from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.operators.selection import SequentialSelection
+from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import EvaluationPlan
 from saealib.policies.feedback import FeedbackBuilder, FeedbackResult
 from saealib.population import Archive, Population

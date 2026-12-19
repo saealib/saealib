@@ -22,7 +22,6 @@ from saealib import (
     LHSInitializer,
     MeanPrediction,
     MutationUniform,
-    Optimizer,
     PostEvaluationEvent,
     PostEvaluationRequestEvent,
     SequentialSelection,
@@ -52,6 +51,7 @@ from saealib.execution.history import (
 )
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import RepeatedEvaluation
 from saealib.problem import Problem
 from saealib.stages import TrueEvaluationStage

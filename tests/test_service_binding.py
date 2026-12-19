@@ -12,7 +12,7 @@ import pytest
 from _algorithm_boundary import ask as algorithm_ask
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
-from saealib import LHSInitializer, Optimizer, Termination, max_fe
+from saealib import LHSInitializer, Termination, max_fe
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
@@ -26,6 +26,7 @@ from saealib.execution.runtime import PipelineRuntime, resolve_plan
 from saealib.operators.crossover import CrossoverSBX
 from saealib.operators.mutation import MutationPolynomial
 from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 

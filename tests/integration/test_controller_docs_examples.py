@@ -24,7 +24,6 @@ from saealib import (
     LHSInitializer,
     MeanPrediction,
     MutationUniform,
-    Optimizer,
     PreSelectionStrategy,
     Problem,
     SequentialSelection,
@@ -36,6 +35,7 @@ from saealib import (
     max_gen,
 )
 from saealib.controllers import SmoothedController
+from saealib.optimizer import Optimizer
 from saealib.surrogate import ArchiveObjectiveSet
 from saealib.surrogate.switching import (
     GenCtrlSwitcher,

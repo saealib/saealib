@@ -39,9 +39,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib._observations import IMPUTED, SURROGATE, TRUE
 from saealib.acquisition import (
     AcquisitionResult,
@@ -77,6 +74,7 @@ from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.operators import OrderCrossover, SwapMutation
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import EvaluateAll
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,

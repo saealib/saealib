@@ -215,7 +215,8 @@ def _problem():
 
 
 def test_one_operator_instance_at_two_positions_of_one_configuration_runs() -> None:
-    from saealib import DirectStrategy, LHSInitializer, Optimizer, Termination, max_gen
+    from saealib import DirectStrategy, LHSInitializer, Termination, max_gen
+    from saealib.optimizer import Optimizer
 
     crossover = CrossoverSBX(prob=0.9, eta=20.0)
     mutation = MutationUniform(prob=0.8, prob_var=0.3)

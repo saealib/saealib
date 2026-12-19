@@ -14,11 +14,11 @@ from _algorithm_boundary import ask as algorithm_ask  # noqa: E402
 from _algorithm_boundary import tell as algorithm_tell  # noqa: E402
 from deap import cma  # noqa: E402
 
-from saealib import Optimizer  # noqa: E402
 from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
 from saealib.comparators import SingleObjectiveComparator  # noqa: E402
 from saealib.context import OptimizationState  # noqa: E402
 from saealib.exceptions import ConfigurationError  # noqa: E402
+from saealib.optimizer import Optimizer  # noqa: E402
 from saealib.population import (  # noqa: E402
     Archive,
     ParetoArchive,

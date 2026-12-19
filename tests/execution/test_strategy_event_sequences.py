@@ -25,7 +25,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import Optimizer as PublicOptimizer
 from saealib.callback import (
     AcquisitionEndEvent,
     AcquisitionStartEvent,
@@ -47,6 +46,7 @@ from saealib.callback import (
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.initializer import RandomInitializer as DrivenRandom
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.surrogate import LocalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 

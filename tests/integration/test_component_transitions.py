@@ -27,7 +27,6 @@ from saealib import (
     LHSInitializer,
     MutationUniform,
     NSGA3Comparator,
-    Optimizer,
     PopulationAttribute,
     ReplaceComponent,
     SequentialSelection,
@@ -56,6 +55,7 @@ from saealib.execution import (
 from saealib.execution.bindings import BINDING_SLOTS
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy
 

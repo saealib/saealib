@@ -13,8 +13,6 @@ from saealib.algorithms.pso import PSO
 from saealib.api import _UNSET, _UnsetType
 from saealib.exceptions import ValidationError
 from saealib.problem import Problem
-from saealib.strategies.gb import GenerationBasedStrategy
-from saealib.strategies.ps import PreSelectionStrategy
 from saealib.surrogate.manager import (
     LocalSurrogateManager,
     PairwiseSurrogateManager,
@@ -28,10 +26,25 @@ class _ResolvedConfigurationError(Exception):
     pass
 
 
+def _component_type(component: Any) -> str:
+    name = type(component).__name__
+    aliases = {
+        "_StrategyRatioPlanner": "RatioEvaluation",
+        "_StrategyTopKPlanner": "TopKEvaluation",
+        "_MaxFe": "max_fe",
+        "_MaxGen": "max_gen",
+    }
+    if name in aliases:
+        return aliases[name]
+    if name.startswith("_") and name.endswith("Component"):
+        return name[1:-9]
+    return name
+
+
 def _component_descriptor(component):
     if component is None:
         return None
-    descriptor = {"type": type(component).__name__}
+    descriptor = {"type": _component_type(component)}
     for name in (
         "prob",
         "alpha",
@@ -57,46 +70,86 @@ def _component_descriptor(component):
         descriptor["inner"] = _component_descriptor(component.inner)
     if hasattr(component, "kernel"):
         descriptor["kernel"] = _component_descriptor(component.kernel)
-    if hasattr(component, "conditions"):
-        descriptor["conditions"] = tuple(
-            condition._registry_spec for condition in component.conditions
-        )
     return descriptor
 
 
 def _resolution_descriptor(optimizer):
-    algorithm = _component_descriptor(optimizer.algorithm)
+    strategy = optimizer.strategy
+    algorithm = _component_descriptor(strategy.algorithm)
     for name in (
         "crossover",
         "mutation",
         "parent_selection",
         "survivor_selection",
     ):
-        algorithm[name] = _component_descriptor(
-            getattr(optimizer.algorithm, name, None)
-        )
-    manager = _component_descriptor(optimizer.surrogate_manager)
+        algorithm[name] = _component_descriptor(getattr(strategy.algorithm, name, None))
+    manager = _component_descriptor(strategy.surrogate_manager)
     if manager is not None:
         manager["training_set"] = _component_descriptor(
-            optimizer.surrogate_manager.training_set
+            strategy.surrogate_manager.training_set
         )
         manager["surrogate"] = _component_descriptor(
-            optimizer.surrogate_manager.surrogate
+            strategy.surrogate_manager.surrogate
         )
     return {
         "algorithm": algorithm,
         "surrogate_manager": manager,
-        "acquisition": _component_descriptor(optimizer.acquisition),
-        "strategy": _component_descriptor(optimizer.strategy),
-        "evaluation_planner": _component_descriptor(optimizer.evaluation_planner),
-        "feedback_builder": _component_descriptor(optimizer.feedback_builder),
+        "acquisition": _component_descriptor(strategy.acquisition),
+        "strategy": _component_descriptor(strategy),
+        "evaluation_planner": _component_descriptor(strategy.evaluation_planner),
+        "feedback_builder": _component_descriptor(strategy.feedback_builder),
         "initializer": {
             "n_init_archive": optimizer.initializer.n_init_archive,
             "n_init_population": optimizer.initializer.n_init_population,
             "seed": optimizer.initializer.seed,
         },
-        "termination": {"type": type(optimizer.termination).__name__},
+        "termination": {"type": _component_type(optimizer.termination)},
     }
+
+
+def _capture_optimizer(monkeypatch, runner, *args, **kwargs):
+    captured: dict[str, Any] = {}
+    original = api.Optimizer.create_runtime
+
+    def create_runtime(self, *runtime_args, **runtime_kwargs):
+        captured["constructed"] = self
+        runtime = original(self, *runtime_args, **runtime_kwargs)
+        captured["prepared"] = runtime.optimizer
+        return runtime
+
+    monkeypatch.setattr(api.Optimizer, "create_runtime", create_runtime)
+    captured["result"] = runner(*args, **kwargs)
+    return captured
+
+
+def _prepared_optimizer(monkeypatch, runner, *args, **kwargs):
+    captured: dict[str, Any] = {}
+    original = api.Optimizer.create_runtime
+
+    def create_runtime(self, *runtime_args, **runtime_kwargs):
+        captured["constructed"] = self
+        runtime = original(self, *runtime_args, **runtime_kwargs)
+        captured["prepared"] = runtime.optimizer
+        runtime.close()
+        raise _ResolvedConfigurationError
+
+    monkeypatch.setattr(api.Optimizer, "create_runtime", create_runtime)
+    with pytest.raises(_ResolvedConfigurationError):
+        runner(*args, **kwargs)
+    return captured
+
+
+def _constructed_optimizer(monkeypatch, runner, *args, **kwargs):
+    captured: dict[str, Any] = {}
+
+    def create_runtime(self, *runtime_args, **runtime_kwargs):
+        captured["constructed"] = self
+        raise _ResolvedConfigurationError
+
+    monkeypatch.setattr(api.Optimizer, "create_runtime", create_runtime)
+    with pytest.raises(_ResolvedConfigurationError):
+        runner(*args, **kwargs)
+    return captured["constructed"]
 
 
 class TestUnsetType:
@@ -135,12 +188,6 @@ class TestResolvedConfiguration:
         ],
     )
     def test_api_resolution_snapshot(self, monkeypatch, case_id):
-        def stub_run(self, *args, **kwargs):
-            self.resolve_defaults()
-            raise _ResolvedConfigurationError(_resolution_descriptor(self))
-
-        monkeypatch.setattr(api.Optimizer, "run", stub_run)
-
         ga = {
             "type": "GA",
             "crossover": {"type": "CrossoverBLXAlpha", "prob": 0.7, "alpha": 0.4},
@@ -180,9 +227,9 @@ class TestResolvedConfiguration:
             "initializer": {
                 "n_init_archive": 10,
                 "n_init_population": 6,
-                "seed": 7,
+                "seed": None,
             },
-            "termination": {"type": "Termination"},
+            "termination": {"type": "max_fe"},
         }
         cases: dict[str, tuple[Any, dict[str, Any], dict[str, Any]]] = {
             "defaults": (
@@ -301,32 +348,32 @@ class TestResolvedConfiguration:
         }
 
         runner, components, expected = cases[case_id]
-        with pytest.raises(_ResolvedConfigurationError) as caught:
-            runner(
-                lambda x: np.sum(x**2),
-                dim=2,
-                lb=[-1, -1],
-                ub=[1, 1],
-                pop_size=6,
-                max_fe=30,
-                seed=7,
-                verbose=False,
-                **components,
-            )
-        assert caught.value.args[0] == expected
+        captured = _prepared_optimizer(
+            monkeypatch,
+            runner,
+            lambda x: np.sum(x**2),
+            dim=2,
+            lb=[-1, -1],
+            ub=[1, 1],
+            pop_size=6,
+            max_fe=30,
+            seed=7,
+            verbose=False,
+            **components,
+        )
+        assert _resolution_descriptor(captured["prepared"]) == expected
 
     def test_api_and_optimizer_bundle_inject_problem_params(self, monkeypatch):
         import saealib.defaults as defaults_module
         import saealib.registry as registry
         from saealib.algorithms.base import Algorithm
         from saealib.population import Archive, Population
-        from saealib.registry import register, to_spec
+        from saealib.registry import register
         from saealib.strategies.base import OptimizationStrategy
 
         previous = {
             name: registry._REGISTRY[name] for name in ("GA", "GenerationBasedStrategy")
         }
-        captured: dict[str, Any] = {}
         try:
 
             @register("GA")
@@ -373,40 +420,26 @@ class TestResolvedConfiguration:
             }
             monkeypatch.setattr(defaults_module, "load_defaults", lambda: defaults)
 
-            def stub_run(self, *args, **kwargs):
-                captured["optimizer"] = self
-                raise _ResolvedConfigurationError
-
-            monkeypatch.setattr(api.Optimizer, "run", stub_run)
-            with pytest.raises(_ResolvedConfigurationError):
-                minimize(
-                    lambda x: np.sum(x),
-                    algorithm="GA",
-                    dim=3,
-                    lb=[-1, -1, -1],
-                    ub=[1, 1, 1],
-                    strategy="gb",
-                    verbose=False,
-                )
-
-            api_optimizer = captured["optimizer"]
-            problem = api_optimizer.problem
-            user_optimizer = api.Optimizer(problem).set_preset(
-                copy.deepcopy(bundled_preset)
+            optimizer = _constructed_optimizer(
+                monkeypatch,
+                minimize,
+                lambda x: np.sum(x),
+                algorithm="GA",
+                dim=3,
+                lb=[-1, -1, -1],
+                ub=[1, 1, 1],
+                strategy="gb",
+                verbose=False,
             )
-            user_optimizer.resolve_defaults()
-            bundled_optimizer = api.Optimizer(problem)
-            bundled_optimizer.resolve_defaults()
 
-            for name in ("algorithm", "strategy"):
-                api_spec = to_spec(getattr(api_optimizer, name))
-                user_spec = to_spec(getattr(user_optimizer, name))
-                bundled_spec = to_spec(getattr(bundled_optimizer, name))
-                assert api_spec == user_spec == bundled_spec
-                assert api_spec["params"]["dim"] == problem.dim
-                np.testing.assert_array_equal(
-                    api_spec["params"]["direction"], problem.direction
-                )
+            strategy = optimizer.strategy
+            algorithm = strategy.children["algorithm"]
+            assert isinstance(strategy, _DimensionAwareStrategy)
+            assert isinstance(algorithm, _DimensionAwareAlgorithm)
+            assert strategy.dim == 3
+            assert algorithm.dim == 3
+            np.testing.assert_array_equal(strategy.direction, np.array([-1.0]))
+            np.testing.assert_array_equal(algorithm.direction, np.array([-1.0]))
         finally:
             registry._REGISTRY.update(previous)
 
@@ -436,31 +469,15 @@ class TestMinimizePreset:
         assert result.fe > 0
 
     def test_preset_strategy_is_actually_used(self, monkeypatch):
-        calls = {"gb": 0, "ps": 0}
-        orig_gb_graph = GenerationBasedStrategy.build_graph
-        orig_ps_graph = PreSelectionStrategy.build_graph
-
-        def gb_graph(self, provider):
-            calls["gb"] += 1
-            return orig_gb_graph(self, provider)
-
-        def ps_graph(self, provider):
-            calls["ps"] += 1
-            return orig_ps_graph(self, provider)
-
-        # Observe the selected strategy at the graph/plan boundary, rather
-        # than strategy.step(), which sync runtime execution intentionally
-        # does not call.
-        monkeypatch.setattr(GenerationBasedStrategy, "build_graph", gb_graph)
-        monkeypatch.setattr(PreSelectionStrategy, "build_graph", ps_graph)
-
         preset = {
             "strategy": {
                 "type": "GenerationBasedStrategy",
                 "params": {"gen_ctrl": 2},
             },
         }
-        minimize(
+        captured = _capture_optimizer(
+            monkeypatch,
+            minimize,
             lambda x: np.sum(x**2),
             dim=2,
             lb=[-1, -1],
@@ -473,49 +490,32 @@ class TestMinimizePreset:
             seed=0,
             verbose=False,
         )
-        assert calls["gb"] > 0
-        assert calls["ps"] == 0
+        prepared = captured["prepared"]
+        assert _component_type(prepared.strategy) == "GenerationBasedStrategy"
+        assert prepared.strategy.gen_ctrl == 2
 
-    def test_explicit_strategy_overrides_preset(self, monkeypatch):
-        calls = {"gb": 0, "ps": 0}
-        orig_gb_graph = GenerationBasedStrategy.build_graph
-        orig_ps_graph = PreSelectionStrategy.build_graph
-
-        def gb_graph(self, provider):
-            calls["gb"] += 1
-            return orig_gb_graph(self, provider)
-
-        def ps_graph(self, provider):
-            calls["ps"] += 1
-            return orig_ps_graph(self, provider)
-
-        monkeypatch.setattr(GenerationBasedStrategy, "build_graph", gb_graph)
-        monkeypatch.setattr(PreSelectionStrategy, "build_graph", ps_graph)
-
-        # preset requests PreSelectionStrategy, but the explicit strategy="gb"
-        # argument must take precedence.
+    def test_preset_strategy_and_explicit_strategy_are_refused(self):
         preset = {
             "strategy": {
                 "type": "PreSelectionStrategy",
                 "params": {"n_candidates": 6, "n_select": 2},
             },
         }
-        minimize(
-            lambda x: np.sum(x**2),
-            dim=2,
-            lb=[-1, -1],
-            ub=[1, 1],
-            algorithm="GA",
-            surrogate="rbf",
-            strategy="gb",
-            preset=preset,
-            max_fe=30,
-            pop_size=6,
-            seed=0,
-            verbose=False,
-        )
-        assert calls["gb"] > 0
-        assert calls["ps"] == 0
+        with pytest.raises(ValidationError, match="preset provides 'strategy'"):
+            minimize(
+                lambda x: np.sum(x**2),
+                dim=2,
+                lb=[-1, -1],
+                ub=[1, 1],
+                algorithm="GA",
+                surrogate="rbf",
+                strategy="gb",
+                preset=preset,
+                max_fe=30,
+                pop_size=6,
+                seed=0,
+                verbose=False,
+            )
 
 
 class TestMaximizePreset:
@@ -565,15 +565,6 @@ class TestSurrogateResolution:
         class CustomPairwiseManager(PairwiseSurrogateManager):
             pass
 
-        captured: dict[str, Any] = {}
-
-        def stub_run(self, *args, **kwargs):
-            captured["acquisition"] = self.acquisition
-            raise _ResolvedConfigurationError
-
-        def fail_set_acquisition(self, acquisition):
-            raise AssertionError("set_acquisition should not override the manager")
-
         surrogate = CustomPairwiseManager(SklearnRFCClassificationSurrogate())
         problem = api.Problem(
             func=lambda x: np.sum(x**2),
@@ -586,25 +577,25 @@ class TestSurrogateResolution:
         _, direct_acquisition = api._resolve_surrogate(surrogate, problem, {})
         assert isinstance(direct_acquisition, WinRateAcquisition)
 
-        monkeypatch.setattr(api.Optimizer, "run", stub_run)
-        monkeypatch.setattr(api.Optimizer, "set_acquisition", fail_set_acquisition)
+        optimizer = _constructed_optimizer(
+            monkeypatch,
+            minimize,
+            lambda x: np.sum(x**2),
+            dim=2,
+            lb=[-1, -1],
+            ub=[1, 1],
+            algorithm="GA",
+            surrogate=surrogate,
+            strategy="ib",
+            max_fe=30,
+            pop_size=6,
+            seed=7,
+            verbose=False,
+        )
 
-        with pytest.raises(_ResolvedConfigurationError):
-            minimize(
-                lambda x: np.sum(x**2),
-                dim=2,
-                lb=[-1, -1],
-                ub=[1, 1],
-                algorithm="GA",
-                surrogate=surrogate,
-                strategy="ib",
-                max_fe=30,
-                pop_size=6,
-                seed=7,
-                verbose=False,
-            )
-
-        assert isinstance(captured["acquisition"], WinRateAcquisition)
+        children = optimizer.strategy.children
+        assert children["surrogate_manager"] is surrogate
+        assert isinstance(children["acquisition"], WinRateAcquisition)
 
     def test_pairwise_subclass_spec_uses_win_rate_acquisition(self):
         import saealib.registry as registry
@@ -618,7 +609,7 @@ class TestSurrogateResolution:
             class CustomPairwiseManager(PairwiseSurrogateManager):
                 pass
 
-            manager, acquisition = api.Optimizer._build_components_from_spec_static(
+            manager, acquisition = api._build_components_from_spec_static(
                 {
                     "type": "CustomPairwiseManager",
                     "params": {
@@ -661,31 +652,24 @@ class TestSurrogateResolution:
                 registry._REGISTRY["FactoryMadeManager"] = previous
 
     def test_api_path_preserves_user_surrogate_identity(self, monkeypatch):
-        captured: dict[str, Any] = {}
-
-        def stub_run(self, *args, **kwargs):
-            captured["manager"] = self.surrogate_manager
-            raise _ResolvedConfigurationError
-
-        monkeypatch.setattr(api.Optimizer, "run", stub_run)
         surrogate = RBFSurrogate(GaussianKernel())
-
-        with pytest.raises(_ResolvedConfigurationError):
-            minimize(
-                lambda x: np.sum(x**2),
-                dim=2,
-                lb=[-1, -1],
-                ub=[1, 1],
-                algorithm="GA",
-                surrogate=surrogate,
-                strategy="ib",
-                max_fe=30,
-                pop_size=6,
-                seed=7,
-                verbose=False,
-            )
-
-        assert captured["manager"].surrogate is surrogate
+        captured = _prepared_optimizer(
+            monkeypatch,
+            minimize,
+            lambda x: np.sum(x**2),
+            dim=2,
+            lb=[-1, -1],
+            ub=[1, 1],
+            algorithm="GA",
+            surrogate=surrogate,
+            strategy="ib",
+            max_fe=30,
+            pop_size=6,
+            seed=7,
+            verbose=False,
+        )
+        manager = captured["constructed"].strategy.children["surrogate_manager"]
+        assert manager.surrogate is surrogate
 
     def test_same_spec_builds_do_not_share_surrogate_instances(self):
         from saealib.defaults import load_defaults
@@ -696,12 +680,8 @@ class TestSurrogateResolution:
         spec = copy.deepcopy(default_spec)
         spec.setdefault("params", {})["surrogate"] = RBFSurrogate(GaussianKernel())
 
-        manager1, _ = api.Optimizer._build_components_from_spec_static(
-            spec, 2, np.array([-1.0])
-        )
-        manager2, _ = api.Optimizer._build_components_from_spec_static(
-            spec, 2, np.array([-1.0])
-        )
+        manager1, _ = api._build_components_from_spec_static(spec, 2, np.array([-1.0]))
+        manager2, _ = api._build_components_from_spec_static(spec, 2, np.array([-1.0]))
 
         assert isinstance(manager1, LocalSurrogateManager)
         assert isinstance(manager2, LocalSurrogateManager)

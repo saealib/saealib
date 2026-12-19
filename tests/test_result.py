@@ -9,7 +9,6 @@ from saealib import (
     DirectStrategy,
     GenomeInitializer,
     LHSInitializer,
-    Optimizer,
     Problem,
     Termination,
     max_fe,
@@ -20,12 +19,14 @@ from saealib import (
 from saealib.algorithms import GenomeGA
 from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
+from saealib.execution.observation import OptimizationState as DrivenObservation
 from saealib.operators import (
     OrderCrossover,
     SequentialSelection,
     SwapMutation,
     TruncationSelection,
 )
+from saealib.optimizer import Optimizer
 from saealib.result import Result
 from saealib.space import PermutationSpace
 
@@ -87,7 +88,31 @@ def _state(f, cv, direction, pareto=None, g=None, constraints=None):
     )
 
 
-def test_from_state_matches_minimize_and_maximize():
+def test_from_state_matches_old_optimizer_minimize_and_maximize():
+    for direction in (-1.0, 1.0):
+        problem = Problem(
+            func=lambda x: np.sum(np.asarray(x) ** 2),
+            dim=2,
+            n_obj=1,
+            direction=np.array([direction]),
+            lb=[-1, -1],
+            ub=[1, 1],
+        )
+        state = (
+            Optimizer(problem, seed=0)
+            .set_initializer(LHSInitializer(10, 4))
+            .set_termination(Termination(max_fe(12)))
+            .run()
+        )
+        result = Result.from_state(state)
+        rebuilt = Result.from_state(result.ctx)
+        np.testing.assert_array_equal(rebuilt.x, result.x)
+        np.testing.assert_array_equal(rebuilt.f, result.f)
+        assert rebuilt.fe == result.fe
+        assert rebuilt.gen == result.gen
+
+
+def test_minimize_and_maximize_results_match_driven_observation():
     kwargs = {
         "dim": 2,
         "lb": [-1, -1],
@@ -99,11 +124,12 @@ def test_from_state_matches_minimize_and_maximize():
     }
     for optimize in (minimize, maximize):
         result = optimize(lambda x: np.sum(x**2), **kwargs)  # ty: ignore[invalid-argument-type]
-        rebuilt = Result.from_state(result.ctx)
-        np.testing.assert_array_equal(rebuilt.x, result.x)
-        np.testing.assert_array_equal(rebuilt.f, result.f)
-        assert rebuilt.fe == result.fe
-        assert rebuilt.gen == result.gen
+        assert isinstance(result.ctx, DrivenObservation)
+        assert result.fe == result.ctx.fe
+        assert result.gen == result.ctx.gen
+        best_x, best_f = result.best()
+        np.testing.assert_array_equal(result.x, best_x)
+        np.testing.assert_array_equal(result.f, best_f)
 
 
 def test_single_objective_min_and_max():

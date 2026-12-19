@@ -16,7 +16,6 @@ from saealib import (
     GenomeInitializer,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     RandomInitializer,
     RepeatedEvaluation,
@@ -50,6 +49,7 @@ from saealib.execution.history import (
     record_evaluations,
     record_generation,
 )
+from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import EvaluateAll
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN

@@ -129,6 +129,7 @@ from saealib.exceptions import RejectedChange as RejectedChange
 from saealib.exceptions import ReplacementRejectedError as ReplacementRejectedError
 from saealib.exceptions import SaealibError as SaealibError
 from saealib.exceptions import ValidationError as ValidationError
+from saealib.execution.driving import Optimizer as Optimizer
 from saealib.execution.evaluator import AsyncEvaluator as AsyncEvaluator
 from saealib.execution.evaluator import EvaluationAdapter as EvaluationAdapter
 from saealib.execution.evaluator import EvaluationErrorInfo as EvaluationErrorInfo
@@ -185,7 +186,6 @@ from saealib.operators import SwapMutation as SwapMutation
 from saealib.operators import TournamentSelection as TournamentSelection
 from saealib.operators import TruncationSelection as TruncationSelection
 from saealib.operators import repair_clipping as repair_clipping
-from saealib.optimizer import Optimizer as Optimizer
 from saealib.pipeline import Branch as Branch
 from saealib.pipeline import Condition as Condition
 from saealib.pipeline import Loop as Loop

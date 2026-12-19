@@ -19,7 +19,6 @@ from saealib import (
     CrossoverSBX,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     Transition,
@@ -50,6 +49,7 @@ from saealib.execution import (
 from saealib.execution.bindings import BINDING_SLOTS
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline, Stage
 from saealib.policies.evaluation import EvaluateAll, RepeatedEvaluation
 from saealib.policies.feedback import MixedFeedback, TrueOnlyFeedback

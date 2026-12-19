@@ -2146,13 +2146,13 @@ def _ctx_progress_optimizer(strategy, seed=42, gen_limit=3):
         CrossoverBLXAlpha,
         LHSInitializer,
         MutationUniform,
-        Optimizer,
         SequentialSelection,
         Termination,
         TruncationSelection,
     )
     from saealib.acquisition import MeanPrediction
     from saealib.comparators import SingleObjectiveComparator
+    from saealib.optimizer import Optimizer
     from saealib.surrogate.manager import LocalSurrogateManager
     from saealib.surrogate.rbf import RBFSurrogate
     from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -2283,7 +2283,8 @@ def _direct_async_optimizer(evaluator: Any, max_pending: int) -> Any:
     sys.path.insert(0, str(Path(__file__).parent))
     from test_component_replacement import _problem, _RecordingGA
 
-    from saealib import LHSInitializer, Optimizer, Termination
+    from saealib import LHSInitializer, Termination
+    from saealib.optimizer import Optimizer
 
     return (
         Optimizer(_problem(), seed=11)
@@ -2347,7 +2348,8 @@ def test_async_direct_submissions_use_the_scheduler_evaluator() -> None:
         _RecordingGA,
     )
 
-    from saealib import LHSInitializer, Optimizer, Termination
+    from saealib import LHSInitializer, Termination
+    from saealib.optimizer import Optimizer
 
     optimizer_evaluator = _DeterministicEvaluator(max_collects=20000)
     scheduler_evaluator = _DeterministicEvaluator(max_collects=20000)

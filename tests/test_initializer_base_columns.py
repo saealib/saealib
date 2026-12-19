@@ -12,7 +12,6 @@ from saealib import (
     PSO,
     GenomeInitializer,
     LHSInitializer,
-    Optimizer,
     Termination,
     max_gen,
 )
@@ -25,6 +24,7 @@ from saealib.operators import (
     SequentialSelection,
     TruncationSelection,
 )
+from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy

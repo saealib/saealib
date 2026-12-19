@@ -14,7 +14,6 @@ from saealib import (
     IndividualBasedStrategy,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     RBFSurrogate,
     SequentialSelection,
     Termination,
@@ -26,6 +25,7 @@ from saealib.context import OptimizationState
 from saealib.core.contracts import FeedbackRequirement, ProposalBatch, ProposalRelations
 from saealib.core.state import StatePatch, StateView
 from saealib.exceptions import ValidationError
+from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.stages import AskStage

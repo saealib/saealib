@@ -14,7 +14,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -27,6 +26,7 @@ from saealib.core.compiler.contract_diagnostics import (
 from saealib.core.compiler.diagnostics import Diagnostic
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
 from saealib.execution.evaluator import SerialEvaluator
+from saealib.optimizer import Optimizer
 from saealib.pipeline import ComponentRef, Pipeline, Repeat
 from saealib.problem import Problem
 from saealib.stages import AskStage, CountGenerationStage, SurrogatePredictStage

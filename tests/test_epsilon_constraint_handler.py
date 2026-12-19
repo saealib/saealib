@@ -198,12 +198,12 @@ def _make_optimizer(problem, n_gen: int):
         IndividualBasedStrategy,
         LHSInitializer,
         MutationUniform,
-        Optimizer,
         SequentialSelection,
         Termination,
         TruncationSelection,
         max_gen,
     )
+    from saealib.optimizer import Optimizer
     from saealib.surrogate.rbf import RBFSurrogate
     from saealib.surrogate.rbf_kernels import GaussianKernel
 

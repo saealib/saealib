@@ -45,7 +45,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import Optimizer as PublicOptimizer
 from saealib.component.position import Position
 from saealib.exceptions import (
     ConfigurationError,
@@ -57,6 +56,7 @@ from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import EvaluationResult
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     FidelityEvaluation,
     FidelityPromotion,

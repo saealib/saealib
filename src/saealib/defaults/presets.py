@@ -535,14 +535,21 @@ def _serialize_flat_components(
 
 
 def _load_preset_kwargs(
-    source: str | Path | Mapping[str, Any] | None,
+    nested: Mapping[str, Any],
     *,
     fill: Mapping[str, Any] | None = None,
     components: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    nested: dict[str, Any] = {} if source is None else _read_nested(source)
+    tree: dict[str, Any] = dict(nested)
     if components:
-        nested = _nested_from_flat_keys(_serialize_flat_components(components), nested)
+        tree = _nested_from_flat_keys(_serialize_flat_components(components), tree)
+    return {key: build(value) for key, value in _checked_specs(tree, fill).items()}
+
+
+def _checked_specs(
+    nested: Mapping[str, Any],
+    fill: Mapping[str, Any] | None,
+) -> dict[str, Any]:
     if fill is None:
         fill_values: dict[Position, Any] = {}
     elif isinstance(fill, Mapping):
@@ -601,7 +608,35 @@ def _load_preset_kwargs(
             f"Cannot load preset: unwritable value(s) remain at {listed}. Pass "
             "them with fill={...}."
         )
-    return {key: build(value) for key, value in transformed.items()}
+    return transformed
+
+
+def _bind_preset_optimizer(
+    problem: Any,
+    spec: Mapping[str, Any],
+    given: tuple[str, ...],
+) -> Any:
+    """Build an optimizer-form preset spec bound to ``problem``.
+
+    Raises :class:`ValidationError` when *given* names any overlapping argument
+    or component variable, or when the preset spec itself passes ``problem``.
+    """
+    if given:
+        names = ", ".join(repr(name) for name in given)
+        raise ValidationError(
+            f"Cannot combine optimizer-form preset with {names}; "
+            "configure them inside 'optimizer.params'."
+        )
+    spec = _checked_specs({"optimizer": spec}, None)["optimizer"]
+    params = dict(spec.get("params") or {})
+    if "problem" in params:
+        raise ValidationError(
+            "Optimizer-form preset must not specify 'problem' inside "
+            "'optimizer.params'; the entry point supplies it."
+        )
+    bound_spec = dict(spec)
+    bound_spec["params"] = {**params, "problem": problem}
+    return build(bound_spec)
 
 
 def load_preset(
@@ -626,7 +661,9 @@ def load_preset(
     Returns
     -------
     dict
-        Keyword arguments for ``Optimizer`` for the components in the preset.
+        Either keyword arguments for ``Optimizer`` for the components in the
+        preset, or ``{"optimizer": root}`` when the preset uses top-level
+        ``optimizer:`` form (with ``root`` built without ``problem``).
 
     Raises
     ------
@@ -634,4 +671,4 @@ def load_preset(
         If the preset is not valid, a fill position matches nothing, or an
         unwritable ``{"unknown": ...}`` value remains unfilled.
     """
-    return _load_preset_kwargs(source, fill=fill)
+    return _load_preset_kwargs(_read_nested(source), fill=fill)

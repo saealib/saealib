@@ -91,12 +91,9 @@ from saealib.exceptions import (
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
-    _position_problems,
     _prepare_child_comparators,
     _problem_decided,
-)
-from saealib.execution._optimization_parts import (
-    position_problems as position_problems,
+    position_problems,
 )
 from saealib.execution.conversion import _convert_components
 from saealib.execution.driven_history import record_commit_point
@@ -908,7 +905,7 @@ class _CommitPoint:
                     return
                 self._apply_structure()
                 self._check_structure()
-                self.position_problems = _position_problems(
+                self.position_problems = position_problems(
                     self.applied_tree, self.optimization.problem
                 )
                 self._check_entering()
@@ -971,12 +968,13 @@ class _CommitPoint:
                 runtime._check_close()
                 source = f"controller {index} ({type(controller).__name__})"
                 self.controller_source = source
-                operations: list[Any] = []
-                self.current = operations
+                self.current = []
                 returned = controller.decide(self.optimization.observation)
                 runtime._check_close()
+                if self.current is None:
+                    continue
                 if returned is None:
-                    self.finished.append(operations)
+                    self.finished.append(self.current)
                     self.current = None
                     continue
                 if _protocol_entry(type(returned), "__iter__") is MISSING:
@@ -1006,50 +1004,55 @@ class _CommitPoint:
                             f"{source} returned {type(command).__name__}, which is "
                             "not a SetParameter or ReplaceComponent"
                         )
-                    try:
-                        operations.append(
-                            _accept_command(runtime, command, source, self.earlier)
-                        )
-                    except ConfigurationError as error:
-                        if runtime.on_rejection == "stop":
-                            diagnostic = (
-                                error.diagnostics[0] if error.diagnostics else None
-                            )
-                            path = getattr(diagnostic, "path", None)
-                            position = (
-                                path if type(path) is Position else command.parsed
-                            )
-                            raise _RejectionError(
-                                position,
-                                error,
-                                diagnostic=diagnostic,
-                                source=source,
-                            ) from error
-                        warnings.warn(
-                            f"{source}: {type(error).__name__} refused a command; "
-                            "its commands are dropped",
-                            RuntimeWarning,
-                            stacklevel=2,
-                        )
-                        operations = []
+                    self._accept_controller_command(command)
+                    if self.current is None:
+                        close = getattr(iterator, "close", None)
+                        if callable(close):
+                            close()
                         break
+                if self.current is not None:
+                    self.finished.append(self.current)
                 self.current = None
-                self.finished.append(operations)
         finally:
             self.current = None
             self.controller_source = None
         for operations in self.finished:
             self.runtime._records.apply(operations)
 
-    def add_command(self, record: _Record) -> None:
-        """Take one command the controller being consulted asks for."""
-        assert self.current is not None
-        self.current.append(record)
+    def _accept_controller_command(
+        self, command: SetParameter | ReplaceComponent
+    ) -> None:
+        """Accept one command from the consulted controller using ``on_rejection``."""
+        runtime = self.runtime
+        source = self.controller_source
+        assert source is not None
+        try:
+            self.add_operation(_accept_command(runtime, command, source, self.earlier))
+        except ConfigurationError as error:
+            if runtime.on_rejection == "stop":
+                diagnostic = error.diagnostics[0] if error.diagnostics else None
+                path = getattr(diagnostic, "path", None)
+                position = path if type(path) is Position else command.parsed
+                raise _RejectionError(
+                    position,
+                    error,
+                    diagnostic=diagnostic,
+                    source=source,
+                ) from error
+            warnings.warn(
+                f"{source}: {type(error).__name__} refused a command; "
+                "its commands are dropped",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            self.current = None
 
-    def add_cancel(self, key: tuple[Any, ...]) -> None:
-        """Take one cancellation the controller being consulted asks for."""
-        assert self.current is not None
-        self.current.append(key)
+    def add_operation(self, operation: _Record | tuple[Any, ...]) -> None:
+        """Take one command or cancellation from the consulted controller."""
+        if self.current is None:
+            assert self.controller_source is not None
+            return
+        self.current.append(operation)
 
     def _effective(self) -> dict[tuple[Any, ...], _Record]:
         """Return the records the store and the operation lists leave in effect."""
@@ -1376,15 +1379,13 @@ class _CommitPoint:
                 )
         parts = _optimization_parts(self.applied_tree)
         for opt_position, optimization in list(self.tables.optimizations.items()):
-            if not any(
-                entry.target == _POPULATION_TARGET for entry in optimization._rows
-            ):
-                continue
             part = parts.get(opt_position)
             if part is None:
                 continue
-            refusal = _injected_rows_refusal(part, _POPULATION_TARGET)
-            if refusal is not None:
+            for target in dict.fromkeys(entry.target for entry in optimization._rows):
+                refusal = _injected_rows_refusal(part, target)
+                if refusal is None:
+                    continue
                 position, error = refusal
                 diagnostic = _diagnostic(position, str(error), _PLACEMENT)
                 raise _RejectionError(
@@ -1705,10 +1706,41 @@ class _CommitPoint:
         runtime.configuration_version += int(version)
         for prepared in self.prepared.values():
             prepared.publish_normal()
+        if version:
+            self._refresh_ancestor_observations()
         self._consume()
         for prepared in self.prepared.values():
             prepared.record_history()
         return version
+
+    def _refresh_ancestor_observations(self) -> None:
+        """Rebuild existing ancestor observations whose subtree changed."""
+        changed_positions = {
+            self._place_owner(record.position) for record, _, _ in self.events
+        }
+        ancestors: set[Position] = set()
+        for position in changed_positions:
+            parent = self.applied_tree.parent_of(position)
+            while parent is not None:
+                prepared = self.prepared.get(parent)
+                if parent in self.tables.optimizations and (
+                    prepared is None or not prepared.tree_changed
+                ):
+                    ancestors.add(parent)
+                parent = self.applied_tree.parent_of(parent)
+        for position in ancestors:
+            owner = self.tables.optimizations[position]
+            published = owner.published
+            owner._observation = owner._observation_for(
+                step=owner.observation.step,
+                gen=owner.observation.gen,
+                decision_count=owner.observation.decision_count,
+                population=published.population,
+                archive=published.archive,
+                pareto_archive=published.pareto_archive,
+                attempted=not owner._owns_run,
+                fe=owner.observation.fe,
+            )
 
     def _dispatch(self) -> None:
         """Dispatch the published configuration once."""
@@ -2086,7 +2118,7 @@ def _owning_problem(runtime: Any, position: Position) -> Any:
     if not roots:
         return runtime.optimization.problem
     owner = max(roots, key=lambda root: len(root.parts))
-    return _position_problems(tree, runtime.optimization.problem)[owner]
+    return position_problems(tree, runtime.optimization.problem)[owner]
 
 
 def _convert_command_value(
@@ -2667,9 +2699,20 @@ def _same_value(left: Any, right: Any) -> bool:
     return (type(result) is bool or type(result) is np.bool_) and bool(result)
 
 
+def _same_callable_identity(left: Any, right: Any) -> bool:
+    """Return whether two callables are the same object or bound method target."""
+    if left is right:
+        return True
+    if type(left) is types.MethodType and type(right) is types.MethodType:
+        return left.__self__ is right.__self__ and left.__func__ is right.__func__
+    return False
+
+
 def _same_evaluation_function(left: Any, right: Any) -> bool:
-    """Return whether two problems evaluate the same objective function."""
-    return _same_value(getattr(left, "func", None), getattr(right, "func", None))
+    """Return whether two problems evaluate the same objective function object."""
+    return _same_callable_identity(
+        getattr(left, "func", None), getattr(right, "func", None)
+    )
 
 
 def _same_evaluation_problem(left: Any, right: Any) -> bool:
@@ -2678,13 +2721,13 @@ def _same_evaluation_problem(left: Any, right: Any) -> bool:
     right_constraints = tuple(getattr(right, "constraints", ()))
     return (
         _same_evaluation_function(left, right)
-        and _same_value(
+        and _same_callable_identity(
             getattr(left, "evaluation_adapter", None),
             getattr(right, "evaluation_adapter", None),
         )
         and len(left_constraints) == len(right_constraints)
         and all(
-            _same_value(left_item, right_item)
+            _same_callable_identity(left_item, right_item)
             for left_item, right_item in zip(
                 left_constraints, right_constraints, strict=True
             )
@@ -2723,13 +2766,18 @@ def _same_handler(left: Any, right: Any) -> bool:
     return left_config.fingerprint() == right_config.fingerprint()
 
 
-def _same_evaluated_problem(left: Any, right: Any) -> bool:
-    """Return whether two problems produce the same evaluated row values."""
+def same_evaluated_problem(left: Any, right: Any) -> bool:
+    """Return whether two problems produce the same evaluated row values.
+
+    Checks the objective function, evaluation adapter, constraints, constraint
+    aggregation and handler, direction, kind of space, number of variables, and
+    number of objectives.
+    """
     left_space = getattr(left, "space", None)
     right_space = getattr(right, "space", None)
     return (
         _same_evaluation_problem(left, right)
-        and _same_value(
+        and _same_callable_identity(
             getattr(left, "cv_aggregator", None),
             getattr(right, "cv_aggregator", None),
         )
@@ -2744,16 +2792,6 @@ def _same_evaluated_problem(left: Any, right: Any) -> bool:
         and getattr(left_space, "representation", None)
         == getattr(right_space, "representation", None)
     )
-
-
-def same_evaluated_problem(left: Any, right: Any) -> bool:
-    """Return whether two problems produce the same evaluated row values.
-
-    Checks the objective function, evaluation adapter, constraints, constraint
-    aggregation and handler, direction, kind of space, number of variables, and
-    number of objectives.
-    """
-    return _same_evaluated_problem(left, right)
 
 
 def _check_child_problem(
@@ -2853,26 +2891,35 @@ def _portable_checkpointing_refusal(
 def _injected_rows_refusal(
     part: _OptimizationPart, target: str
 ) -> tuple[Position, ConfigurationError] | None:
-    """Return the refusal of population rows by a component of one optimization."""
-    if target != _POPULATION_TARGET:
-        return None
-    position = _refuses_injected_rows(part)
+    """Return the refusal of injected rows for ``target`` by one optimization."""
+    assumption = f"{target}.accepts_injected_rows"
+    position = _refuses_injected_rows(part, assumption)
     if position is None:
         return None
-    message = (
-        f"{type(part.tree[position]).__name__} at {position} declares "
-        "population.accepts_injected_rows=False, so "
-        f"the optimization at {part.root} cannot take rows from outside"
-    )
+    root_label = str(part.root) or "<root>"
+    position_label = str(position) or "<root>"
+    component_name = type(part.tree[position]).__name__
+    if position == part.root:
+        message = (
+            f"{component_name} at {position_label} keeps no rows of its own in "
+            f"its {target}; pass rows to one of its child optimizations through "
+            "the holder's own method (for example receive())"
+        )
+    else:
+        message = (
+            f"{component_name} at {position_label} declares "
+            f"{assumption}=False, so the optimization at {root_label} cannot "
+            "take rows from outside"
+        )
     return position, _config_error(position, message, "optimization_takes_no_rows")
 
 
-def _refuses_injected_rows(part: _OptimizationPart) -> Position | None:
-    """Return the place in *part* whose component takes no rows from outside."""
+def _refuses_injected_rows(
+    part: _OptimizationPart, assumption: str = "population.accepts_injected_rows"
+) -> Position | None:
+    """Return the place in *part* whose component refuses *assumption*."""
     for position in part.positions:
-        if _declares_assumption_false(
-            part.tree[position], "population.accepts_injected_rows"
-        ):
+        if _declares_assumption_false(part.tree[position], assumption):
             return position
     return None
 

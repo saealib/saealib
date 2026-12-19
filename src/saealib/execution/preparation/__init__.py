@@ -26,8 +26,8 @@ from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.execution._optimization_parts import (
     _optimization_parts,
     _OptimizationPart,
-    _position_problems,
     _problem_decided,
+    position_problems,
 )
 from saealib.execution.preparation import _checks, components
 from saealib.execution.preparation.problem_hooks import _problem_hook_checks
@@ -147,12 +147,12 @@ def preparation_diagnostics(
     for part in parts.values():
         for check in _checks._CHECKS:
             diagnostics.extend(check(part))
-    position_problems = _position_problems(tree, problem)
+    problems_by_position = position_problems(tree, problem)
     views: dict[int, ProblemView] = {}
     for root_position, part in parts.items():
         if not _problem_decided(part):
             continue
-        part_problem = position_problems[root_position]
+        part_problem = problems_by_position[root_position]
         diagnostics.extend(
             _problem_checks(
                 part,

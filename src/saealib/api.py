@@ -251,8 +251,13 @@ def _run(
 ) -> Result:
     dim = problem.dim
 
-    from saealib.defaults import load_defaults, load_preset
+    from saealib.defaults import load_defaults
     from saealib.defaults.loader import select_preset_name
+    from saealib.defaults.presets import (
+        _bind_preset_optimizer,
+        _load_preset_kwargs,
+        _read_nested,
+    )
 
     termination_given = termination is not _UNSET and termination is not None
     if max_fe is not None and termination_given:
@@ -260,112 +265,139 @@ def _run(
             "max_fe and termination cannot both be given; pass one of them."
         )
 
-    loaded: dict[str, Any] = {}
-    if preset is not None:
-        loaded = dict(load_preset(preset))
-
     algorithm_given = algorithm is not _UNSET and algorithm is not None
     surrogate_given = surrogate is not _UNSET
     strategy_given = strategy is not _UNSET and strategy is not None
 
-    if "termination" in loaded and (max_fe is not None or termination_given):
-        which = "max_fe" if max_fe is not None else "termination"
-        raise ValidationError(
-            f"preset provides 'termination' and {which} was also given; "
-            "pass one of them."
-        )
-    if "initializer" in loaded and pop_size is not None:
-        raise ValidationError(
-            "preset provides 'initializer' and pop_size was also given; "
-            "pass one of them."
-        )
-    if "strategy" in loaded and strategy_given:
-        raise ValidationError(
-            "preset provides 'strategy' and strategy was also given; pass one of them."
-        )
-
-    if algorithm is _UNSET or algorithm is None:
-        algorithm_name = None
-    elif isinstance(algorithm, str):
-        algorithm_name = algorithm.upper()
-    else:
-        algorithm_name = type(algorithm).__name__
-    defaults = load_defaults()
-    preset_name = select_preset_name(defaults, problem, algorithm_name)
-    bundled_preset = defaults["presets"][preset_name]
-
-    strategy_in_preset = "strategy" in loaded
-    strategy_value: Any = loaded.get("strategy") if strategy_in_preset else None
-    if strategy_given:
-        strategy_value = _resolve_strategy(
-            strategy,
-            pop_size if pop_size is not None else 4 * dim,
-            bundled_preset,
-            problem,
-        )
-    elif not strategy_in_preset and (algorithm_given or surrogate_given):
-        strategy_value = _default_strategy(bundled_preset, problem)
-
-    if (algorithm_given or surrogate_given) and strategy_value is None:
-        which = "algorithm" if algorithm_given else "surrogate"
-        source = (
-            "preset 'strategy' is None" if strategy_in_preset else "strategy is None"
-        )
-        raise ValidationError(
-            f"{which} was given but {source}; pass a strategy or drop {which}."
-        )
-
-    children = _strategy_children(strategy_value)
-    if algorithm_given and "algorithm" in children:
-        raise ValidationError(
-            "algorithm was given and the strategy already has an algorithm child; "
-            "pass one of them."
-        )
-    if surrogate_given and "surrogate_manager" in children:
-        raise ValidationError(
-            "surrogate was given and the strategy already has a surrogate_manager "
-            "child; pass one of them."
-        )
-
-    if isinstance(strategy_value, Component) and (algorithm_given or surrogate_given):
-        given = " and ".join(
+    nested = _read_nested(preset) if preset is not None else {}
+    if "optimizer" in nested:
+        given = tuple(
             name
-            for given, name in (
-                (algorithm_given, "algorithm"),
-                (surrogate_given, "surrogate"),
+            for name, is_given in (
+                ("algorithm", algorithm_given),
+                ("surrogate", surrogate_given),
+                ("strategy", strategy_given),
+                ("pop_size", pop_size is not None),
+                ("max_fe", max_fe is not None),
+                ("termination", termination_given),
             )
-            if given
+            if is_given
         )
-        raise ValidationError(
-            f"{given} cannot be added to a driven strategy component; its children "
-            "are given when it is built."
+        opt = _bind_preset_optimizer(problem, nested["optimizer"], given)
+    else:
+        loaded: dict[str, Any] = (
+            _load_preset_kwargs(nested) if preset is not None else {}
         )
 
-    updates: dict[str, Any] = {}
-    if algorithm_given:
-        updates["algorithm"] = _resolve_algorithm(algorithm, bundled_preset, problem)
-    if surrogate_given:
-        manager, acquisition = _resolve_surrogate(surrogate, problem, bundled_preset)
-        updates["surrogate_manager"] = manager
-        if acquisition is not None and "acquisition" not in children:
-            updates["acquisition"] = acquisition
+        if "termination" in loaded and (max_fe is not None or termination_given):
+            which = "max_fe" if max_fe is not None else "termination"
+            raise ValidationError(
+                f"preset provides 'termination' and {which} was also given; "
+                "pass one of them."
+            )
+        if "initializer" in loaded and pop_size is not None:
+            raise ValidationError(
+                "preset provides 'initializer' and pop_size was also given; "
+                "pass one of them."
+            )
+        if "strategy" in loaded and strategy_given:
+            raise ValidationError(
+                "preset provides 'strategy' and strategy was also given; "
+                "pass one of them."
+            )
 
-    optimizer_kwargs: dict[str, Any] = {}
-    for key in ("strategy", "initializer", "termination", "comparator"):
-        if key in loaded:
-            optimizer_kwargs[key] = loaded[key]
-    if strategy_given or updates:
-        optimizer_kwargs["strategy"] = _with_strategy_children(strategy_value, updates)
-    if pop_size is not None:
-        optimizer_kwargs["initializer"] = LHSInitializer(
-            max(5 * dim, pop_size), pop_size
-        )
-    if max_fe is not None:
-        optimizer_kwargs["termination"] = max_fe_cond(max_fe)
-    elif termination_given:
-        optimizer_kwargs["termination"] = termination
+        if algorithm is _UNSET or algorithm is None:
+            algorithm_name = None
+        elif isinstance(algorithm, str):
+            algorithm_name = algorithm.upper()
+        else:
+            algorithm_name = type(algorithm).__name__
+        defaults = load_defaults()
+        preset_name = select_preset_name(defaults, problem, algorithm_name)
+        bundled_preset = defaults["presets"][preset_name]
 
-    opt = Optimizer(problem, **optimizer_kwargs)
+        strategy_in_preset = "strategy" in loaded
+        strategy_value: Any = loaded.get("strategy") if strategy_in_preset else None
+        if strategy_given:
+            strategy_value = _resolve_strategy(
+                strategy,
+                pop_size if pop_size is not None else 4 * dim,
+                bundled_preset,
+                problem,
+            )
+        elif not strategy_in_preset and (algorithm_given or surrogate_given):
+            strategy_value = _default_strategy(bundled_preset, problem)
+
+        if (algorithm_given or surrogate_given) and strategy_value is None:
+            which = "algorithm" if algorithm_given else "surrogate"
+            source = (
+                "preset 'strategy' is None"
+                if strategy_in_preset
+                else "strategy is None"
+            )
+            raise ValidationError(
+                f"{which} was given but {source}; pass a strategy or drop {which}."
+            )
+
+        children = _strategy_children(strategy_value)
+        if algorithm_given and "algorithm" in children:
+            raise ValidationError(
+                "algorithm was given and the strategy already has an algorithm "
+                "child; pass one of them."
+            )
+        if surrogate_given and "surrogate_manager" in children:
+            raise ValidationError(
+                "surrogate was given and the strategy already has a "
+                "surrogate_manager child; pass one of them."
+            )
+
+        if isinstance(strategy_value, Component) and (
+            algorithm_given or surrogate_given
+        ):
+            given = " and ".join(
+                name
+                for flag, name in (
+                    (algorithm_given, "algorithm"),
+                    (surrogate_given, "surrogate"),
+                )
+                if flag
+            )
+            raise ValidationError(
+                f"{given} cannot be added to a driven strategy component; its "
+                "children are given when it is built."
+            )
+
+        updates: dict[str, Any] = {}
+        if algorithm_given:
+            updates["algorithm"] = _resolve_algorithm(
+                algorithm, bundled_preset, problem
+            )
+        if surrogate_given:
+            manager, acquisition = _resolve_surrogate(
+                surrogate, problem, bundled_preset
+            )
+            updates["surrogate_manager"] = manager
+            if acquisition is not None and "acquisition" not in children:
+                updates["acquisition"] = acquisition
+
+        optimizer_kwargs: dict[str, Any] = {}
+        for key in ("strategy", "initializer", "termination", "comparator"):
+            if key in loaded:
+                optimizer_kwargs[key] = loaded[key]
+        if strategy_given or updates:
+            optimizer_kwargs["strategy"] = _with_strategy_children(
+                strategy_value, updates
+            )
+        if pop_size is not None:
+            optimizer_kwargs["initializer"] = LHSInitializer(
+                max(5 * dim, pop_size), pop_size
+            )
+        if max_fe is not None:
+            optimizer_kwargs["termination"] = max_fe_cond(max_fe)
+        elif termination_given:
+            optimizer_kwargs["termination"] = termination
+
+        opt = Optimizer(problem, **optimizer_kwargs)
     with opt.create_runtime(
         seed=seed,
         evaluator=evaluator,

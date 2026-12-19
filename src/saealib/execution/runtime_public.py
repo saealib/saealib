@@ -130,47 +130,42 @@ class Runtime:
                 observation = merged
         return _result_from_observation(observation, history=target.history)
 
-    def _collect_result_children(self, target: Any, tree: Any, parts: Any) -> list[Any]:
+    def _collect_result_children(
+        self, target: Any, tree: Any, optimizations: dict[Position, Any]
+    ) -> list[Any]:
         """Collect evaluating descendants of a strategy-less optimization."""
-        prefix = target.position.parts
-        child_positions = [
-            position
-            for position in parts
-            if position != target.position
-            and len(position.parts) > len(prefix)
-            and position.parts[: len(prefix)] == prefix
-        ]
-        direct_positions = [
-            position
-            for position in child_positions
-            if not any(
-                len(other.parts) < len(position.parts)
-                and position.parts[: len(other.parts)] == other.parts
-                for other in child_positions
-            )
-        ]
         collected: list[Any] = []
-        for position in direct_positions:
-            child = self._runtime._optimization_for_component(tree[position])
+        for position in tree:
+            child = optimizations.get(position)
+            if child is None:
+                continue
+            parent = tree.parent_of(position)
+            while parent is not None and parent not in optimizations:
+                parent = tree.parent_of(parent)
+            if parent != target.position:
+                continue
             if (
                 getattr(child.root, "strategy", None) is None
                 and len(child.published.archive) == 0
             ):
-                nested = self._collect_result_children(child, tree, parts)
+                nested = self._collect_result_children(child, tree, optimizations)
                 if nested:
                     collected.extend(nested)
                     continue
-            collected.append(child)
+            if int(child.observation.fe) > 0:
+                collected.append(child)
         return collected
 
     def _merged_child_observation(self, target: Any) -> Any | None:
         """Merge child archives when a strategy-less optimization has children."""
-        tree = self._runtime.tree
-        parts = _optimization_parts(tree)
-        children = self._collect_result_children(target, tree, parts)
+        tables = self._runtime._tables
+        children = self._collect_result_children(
+            target, tables.tree, tables.optimizations
+        )
         if not children:
             return None
-        first_problem = children[0].observation.problem
+        representative = children[0].observation
+        first_problem = representative.problem
         for child in children[1:]:
             if not same_evaluated_problem(first_problem, child.observation.problem):
                 raise ValidationError(
@@ -202,7 +197,11 @@ class Runtime:
             subset = archive.extract(keep)
             merged._extend_internal(subset, preserve_ids=True)
             seen_ids.update(int(archive_ids[idx]) for idx in keep)
-        return target.observation._with_merged_archive(merged, total_fe)
+        return target.observation._with_merged_archive(
+            merged,
+            total_fe,
+            representative,
+        )
 
     @property
     def histories(self) -> tuple[_HistoryEntry, ...]:
@@ -228,10 +227,17 @@ class Runtime:
         if position is None:
             original = self._runtime._original_optimizations.get(id(optimizer))
             if original is not None and original[0] is optimizer:
-                original_position = original[1]
-                if original_position in parts:
-                    component = tree[original_position]
-                    return self._runtime._optimization_for_component(component)
+                _original_object, copied_component, original_position = original
+                if (
+                    original_position in parts
+                    and tree[original_position] is copied_component
+                ):
+                    return self._runtime._optimization_for_component(copied_component)
+                raise ConfigurationError(
+                    f"the optimization built from this object is no longer placed at "
+                    f"{original_position}",
+                    code="component_unbound",
+                )
         raise ConfigurationError(
             "runtime.result(optimizer) needs an optimization of this run that "
             "lives for the whole run: pass runtime.optimizer, one of its islands "
@@ -288,14 +294,14 @@ def _value_at_position(root: Any, position: Position) -> Any:
 
 def _original_optimizations(
     optimizer: Component, prepared_tree: Any
-) -> dict[int, tuple[Any, Position]]:
-    """Map the user's optimization objects to the run's optimization positions."""
-    found: dict[int, tuple[Any, Position]] = {}
+) -> dict[int, tuple[Any, Any, Position]]:
+    """Map the user's optimization objects to their copies and positions."""
+    found: dict[int, tuple[Any, Any, Position]] = {}
     for position in _optimization_parts(prepared_tree):
         candidate = _value_at_position(optimizer, position)
         if candidate is None or not _carries_optimization_role(candidate):
             continue
-        found[id(candidate)] = (candidate, position)
+        found[id(candidate)] = (candidate, prepared_tree[position], position)
     return found
 
 

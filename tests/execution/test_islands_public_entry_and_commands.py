@@ -162,6 +162,31 @@ def test_fully_connected_migration_keeps_every_sources_migrants() -> None:
 def test_migration_runs_inside_solve_through_replace_in_population() -> None:
     problem = _make_problem()
     captured: list[Any] = []
+    observed_migrations: list[tuple[float, np.ndarray, np.ndarray, np.ndarray]] = []
+
+    class ObservingIslands(Islands):
+        def _migrate_ready(self) -> None:
+            before_count = len(self.migration_events)
+            snapshots = [
+                (
+                    island.observation.population.get_array("id").copy(),
+                    island.observation.population.get_array("f").copy(),
+                )
+                for island in self.islands
+            ]
+            super()._migrate_ready()
+            for source_idx, target_idx in self.migration_events[before_count:]:
+                source_best_f = float(np.min(snapshots[source_idx][1]))
+                target_ids_before = snapshots[target_idx][0]
+                target_obs = self.islands[target_idx].observation.population
+                observed_migrations.append(
+                    (
+                        source_best_f,
+                        target_ids_before,
+                        target_obs.get_array("id").copy(),
+                        target_obs.get_array("f").copy(),
+                    )
+                )
 
     class SolverStrategy(OptimizationStrategy):
         def __init__(self, inner: Islands) -> None:
@@ -194,7 +219,7 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
             del results, population, archive, progress, comparator
 
     inner_problem = problem.derive()
-    inner = Islands(
+    inner = ObservingIslands(
         [_make_island(inner_problem.derive(), n_gen=3) for _ in range(3)],
         problem=inner_problem,
         topology="ring",
@@ -212,6 +237,10 @@ def test_migration_runs_inside_solve_through_replace_in_population() -> None:
 
     assert len(captured) == 1
     assert captured[0].finish_reason == "children_finished"
+    assert observed_migrations
+    for source_best_f, ids_before, ids_after, f_after in observed_migrations:
+        assert np.array_equal(ids_before, ids_after)
+        assert any(np.isclose(source_best_f, float(val)) for val in f_after.ravel())
 
 
 def test_migration_is_undone_when_issuing_step_fails() -> None:
@@ -542,3 +571,55 @@ def test_replace_in_population_refuses_rows_missing_evaluated_columns() -> None:
         ).copy()
 
     assert np.array_equal(before_f, after_f)
+
+
+def test_preset_file_is_read_once_per_entry_point(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from saealib import minimize
+    from saealib.experiment._config import AlgorithmEntry, ExperimentConfig, TrialSpec
+
+    preset_path = (tmp_path / "preset.yaml").resolve()
+    preset_path.write_text(
+        "schema_version: 2\ntermination: {type: max_gen, params: {value: 2}}\n",
+        encoding="utf-8",
+    )
+    problem_path = (tmp_path / "problem.py").resolve()
+    problem_path.write_text(
+        "import numpy as np\n"
+        "from saealib import Problem\n"
+        "problem = Problem(\n"
+        "    func=lambda x: float((x**2).sum()),\n"
+        "    dim=2,\n"
+        "    n_obj=1,\n"
+        "    direction=np.array([-1.0]),\n"
+        "    lb=-5.0,\n"
+        "    ub=5.0,\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    entry = AlgorithmEntry("sample", preset_path)
+    config = ExperimentConfig(
+        [problem_path],
+        [entry],
+        [1],
+        tmp_path / "out",
+        termination={"max_gen": 5},
+    )
+    orig_read_text = Path.read_text
+    calls = (
+        lambda: Optimizer.from_problem_file(problem_path, preset=preset_path),
+        lambda: minimize(_make_problem(), preset=preset_path, seed=1, verbose=False),
+        lambda: config.build_optimizer(TrialSpec(problem_path, entry, 1)),
+    )
+    for call in calls:
+        reads: list[Path] = []
+
+        def counted(self: Path, *args: Any, **kwargs: Any) -> str:
+            if self == preset_path:
+                reads.append(self)
+            return orig_read_text(self, *args, **kwargs)
+
+        with patch.object(Path, "read_text", counted):
+            call()
+        assert len(reads) == 1

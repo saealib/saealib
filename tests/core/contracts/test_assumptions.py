@@ -17,6 +17,7 @@ def test_assumptions_use_restrictive_unaware_defaults() -> None:
         "evaluation.deterministic",
         "population.fixed_size",
         "population.accepts_injected_rows",
+        "archive.accepts_injected_rows",
         "state.checkpointable",
     )
     assumptions = AssumptionSet()
@@ -25,6 +26,7 @@ def test_assumptions_use_restrictive_unaware_defaults() -> None:
     assert assumptions["evaluation.deterministic"] is True
     assert assumptions["population.fixed_size"] is True
     assert assumptions["population.accepts_injected_rows"] is True
+    assert assumptions["archive.accepts_injected_rows"] is True
     assert assumptions["state.checkpointable"] is True
     assert "feedback.complete_batch" not in ASSUMPTION_KEYS
 

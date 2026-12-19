@@ -638,7 +638,8 @@ class Optimizer(Component):
         Top-level flat component variables (``algorithm``, ``strategy``,
         ``surrogate_manager``, ``evaluation_planner``, ``feedback_builder``,
         ``termination``) are mapped into the nested preset form and override
-        the components of *preset*.
+        the components of *preset*. With an optimizer-form preset, component
+        variables in the problem file are refused.
 
         Parameters
         ----------
@@ -658,10 +659,24 @@ class Optimizer(Component):
             If the file has no valid ``problem``, defines a ``seed`` variable,
             or defines a component variable that is not a component instance.
         """
+        return cls._from_problem_file(problem_path, preset=preset)
+
+    @classmethod
+    def _from_problem_file(
+        cls,
+        problem_path: str | Path,
+        preset: str | Path | Mapping[str, Any] | None = None,
+        *,
+        termination_given: bool = False,
+    ) -> Optimizer:
         import importlib.util
 
         from saealib.algorithms.base import Algorithm
-        from saealib.defaults.presets import _load_preset_kwargs
+        from saealib.defaults.presets import (
+            _bind_preset_optimizer,
+            _load_preset_kwargs,
+            _read_nested,
+        )
         from saealib.policies.evaluation import EvaluationPlanner
         from saealib.policies.feedback import FeedbackBuilder
         from saealib.problem import Problem
@@ -704,7 +719,20 @@ class Optimizer(Component):
                     f"instance, got {type(component).__name__}"
                 )
             components[name] = component
-        kwargs = _load_preset_kwargs(preset, components=components)
+        nested = _read_nested(preset) if preset is not None else {}
+        if "optimizer" in nested:
+            if termination_given:
+                raise ValidationError(
+                    "Cannot combine experiment 'termination' with an optimizer-form "
+                    "preset; set the termination inside the preset's "
+                    "'optimizer.params'."
+                )
+            return _bind_preset_optimizer(
+                problem,
+                nested["optimizer"],
+                tuple(components),
+            )
+        kwargs = _load_preset_kwargs(nested, components=components)
         return cls(problem, **kwargs)
 
     def validate(self, *, evaluator: Any = None) -> list[str]:

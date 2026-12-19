@@ -226,3 +226,36 @@ def test_a_public_comparator_enters_as_an_explicit_comparator_component(
         assert component.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()
+
+
+def test_rejected_generator_controller_finalizes_within_its_own_consultation() -> None:
+    finalized_in: list[str | None] = []
+
+    class _YieldingReject:
+        def __init__(self, rt: Any) -> None:
+            self._rt = rt
+
+        def decide(self, state: Any) -> Any:
+            del state
+            try:
+                yield SetParameter("comparator", "missing", 0.3)
+            finally:
+                finalized_in.append(self._rt._runtime._commit.controller_source)
+                self._rt.request(SetParameter("comparator", "eps_cv", 0.77))
+
+    class _Empty:
+        def decide(self, state: Any) -> list[Any]:
+            del state
+            return []
+
+    runtime = _optimizer().create_runtime(seed=1, on_rejection="continue")
+    runtime.add_controller(_YieldingReject(runtime))
+    runtime.add_controller(_Empty())
+    try:
+        assert runtime.step().name == "ADVANCED"
+        with pytest.warns(RuntimeWarning, match="refused a command"):
+            assert runtime.step().name == "ADVANCED"
+        assert finalized_in == ["controller 0 (_YieldingReject)"]
+        assert float(runtime.optimizer.comparator.eps_cv) == pytest.approx(0.0)
+    finally:
+        runtime.close()

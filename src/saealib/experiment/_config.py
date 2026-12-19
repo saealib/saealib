@@ -96,9 +96,11 @@ class ExperimentConfig:
     termination : Mapping or None
         Shared budget as ``{condition_name: value}``, for example
         ``{"max_fe": 500}``. Conditions are combined with OR, matching
-        :class:`~saealib.termination.Termination`. When given it replaces the
-        termination a problem file or preset sets, so every trial in the
-        sweep runs on one budget.
+        :class:`~saealib.termination.Termination`. In the component form,
+        when given it replaces the termination a problem file or preset sets,
+        so every trial in the sweep runs on one budget. With an optimizer-form
+        preset it cannot be combined; specify the termination inside the
+        preset's ``optimizer.params`` instead.
     n_workers : int
         Trials to run at once.
     history_channels : sequence of str
@@ -306,9 +308,11 @@ class ExperimentConfig:
         from saealib.execution.driving import Optimizer
 
         preset = trial.algorithm.preset
-        optimizer = Optimizer.from_problem_file(
+        preset_data = dict(preset) if isinstance(preset, Mapping) else preset
+        optimizer = Optimizer._from_problem_file(
             trial.problem,
-            preset=dict(preset) if isinstance(preset, Mapping) else preset,
+            preset=preset_data,
+            termination_given=self.termination is not None,
         )
         if self.termination is not None:
             optimizer.termination = build_termination(self.termination)

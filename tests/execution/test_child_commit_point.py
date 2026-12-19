@@ -424,13 +424,14 @@ def test_one_optimization_prepares_its_own_facts_and_history_only() -> None:
         second_before = second.observation
         root_before = runtime.optimization.observation
         state["skip"] = True
-        runtime.request(
-            ReplaceComponent(runtime.tree.position_of(first.strategy.extra), _Slot())
-        )
+        replacement_slot = _Slot()
+        slot_position = runtime.tree.position_of(first.strategy.extra)
+        runtime.request(ReplaceComponent(slot_position, replacement_slot))
         runtime._commit_point()
         assert first.observation is not first_before
         assert second.observation is second_before
-        assert runtime.optimization.observation is root_before
+        assert runtime.optimization.observation is not root_before
+        assert runtime.optimization.observation.tree[slot_position] is replacement_slot
     finally:
         runtime.close()
 
@@ -657,7 +658,8 @@ def test_the_place_of_a_nested_optimizer_belongs_to_its_parent() -> None:
         runtime._commit_point()
         (context,) = look.contexts
         assert context.observation.position == runtime.tree.position_of(child)
-        assert runtime.optimization.observation is before
+        assert runtime.optimization.observation is not before
+        assert runtime.optimization.observation.tree[position] is new
     finally:
         runtime.close()
 

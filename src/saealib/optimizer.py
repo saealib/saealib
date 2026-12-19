@@ -8,7 +8,7 @@ import importlib.util
 import logging
 import pickle
 import warnings
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
@@ -55,6 +55,12 @@ from saealib.execution.bindings import (
     _signature,
     resolve_components,
 )
+from saealib.execution.bindings import (
+    _build_components_from_spec_static as _build_spec_static,
+)
+from saealib.execution.bindings import (
+    _default_acquisition_spec as _default_acquisition_spec,
+)
 from saealib.execution.evaluator import Evaluator, SerialEvaluator
 from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
 from saealib.execution.prepare import (
@@ -76,7 +82,6 @@ from saealib.surrogate.manager import (
     PairwiseSurrogateManager,
     SurrogateManager,
 )
-from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import Termination
 from saealib.transition import Transition
 
@@ -92,21 +97,18 @@ if TYPE_CHECKING:
     from saealib.surrogate.base import Surrogate
 
 
-def _default_acquisition_spec(manager_type: str | type | None, direction) -> dict:
-    from saealib.registry import get
-
-    if isinstance(manager_type, type):
-        manager_cls = manager_type
-    else:
-        try:
-            manager_cls = get(manager_type) if manager_type is not None else None
-        except ValidationError:
-            manager_cls = None
-    if isinstance(manager_cls, type) and issubclass(
-        manager_cls, PairwiseSurrogateManager
-    ):
-        return {"type": "WinRateAcquisition", "params": {}}
-    return {"type": "MeanPrediction", "params": {"direction": direction}}
+def _refuse_strategy_children(strategy: object | None) -> None:
+    """Refuse a strategy carrying child arguments on the old optimizer path."""
+    if strategy is None:
+        return
+    children = getattr(strategy, "children", None)
+    if not isinstance(children, Mapping) or not children:
+        return
+    listed = ", ".join(repr(name) for name in children)
+    raise ConfigurationError(
+        f"{type(strategy).__name__} was given child argument(s) {listed}; "
+        "the optimizer does not apply child arguments to a strategy"
+    )
 
 
 def _restored_problem_comparator(problem: object) -> object | None:
@@ -420,6 +422,7 @@ class Optimizer:
         self, *, require_initializer: bool
     ) -> DiagnosticBag:
         resolution = resolve_components(self)
+        _refuse_strategy_children(resolution.components.get("strategy"))
         diagnostics = DiagnosticBag()
         contracts: dict[str, ComponentContract] = {}
         provenance = {
@@ -1224,6 +1227,7 @@ class Optimizer:
     def resolve_defaults(self) -> None:
         """Resolve component and semantic defaults for the current composition."""
         resolution = resolve_components(self)
+        _refuse_strategy_children(resolution.components.get("strategy"))
         self._publish_component_resolution(resolution)
         component_types = {
             name: type(component).__name__
@@ -1284,30 +1288,7 @@ class Optimizer:
     def _build_components_from_spec_static(
         spec: dict, dim: int, direction, *, surrogate: Surrogate | None = None
     ) -> tuple[SurrogateManager, AcquisitionFunction]:
-        from saealib.registry import _inject_params, build
-
-        manager_spec = copy.deepcopy(spec)
-        params = manager_spec.setdefault("params", {})
-        if surrogate is None:
-            params.setdefault(
-                "surrogate",
-                {
-                    "type": "RBFSurrogate",
-                    "params": {"kernel": GaussianKernel()},
-                },
-            )
-        else:
-            params["surrogate"] = surrogate
-        acquisition_spec = params.pop("acquisition", None)
-        if acquisition_spec is None:
-            acquisition_spec = _default_acquisition_spec(
-                manager_spec.get("type"), direction
-            )
-        manager_spec = _inject_params(manager_spec, dim=dim, direction=direction)
-        acquisition_spec = _inject_params(
-            acquisition_spec, dim=dim, direction=direction
-        )
-        return build(manager_spec), build(acquisition_spec)
+        return _build_spec_static(spec, dim, direction, surrogate=surrogate)
 
     def _register_checkpoint(
         self,

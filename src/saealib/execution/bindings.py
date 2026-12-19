@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from math import ceil
@@ -11,7 +11,8 @@ from typing import Any, cast
 from saealib.defaults.keys import INITIAL_ARCHIVE_SIZE, MAX_EVALUATIONS, POPULATION_SIZE
 from saealib.defaults.model import DefaultResolution, ResolvedDefault
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.exceptions import ConfigurationError
+from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.conversion import _merge_records
 
 BINDING_SLOTS = (
     "algorithm",
@@ -53,10 +54,67 @@ class _ComponentResolution:
 
 
 @dataclass(frozen=True)
+class _Composition:
+    components: Mapping[str, object]
+    origins: Mapping[str, _ComponentOrigin]
+    defaults: DefaultResolution
+    bundled_preset: str
+
+
+@dataclass(frozen=True)
 class _Candidate:
     value: object
     source: str
     reason: str
+
+
+def _default_acquisition_spec(manager_type: str | type | None, direction) -> dict:
+    """Return the default acquisition specification for a surrogate manager."""
+    from saealib.registry import get
+
+    if isinstance(manager_type, type):
+        manager_cls = manager_type
+    else:
+        try:
+            manager_cls = get(manager_type) if manager_type is not None else None
+        except ValidationError:
+            manager_cls = None
+    from saealib.surrogate.manager import PairwiseSurrogateManager
+
+    if isinstance(manager_cls, type) and issubclass(
+        manager_cls, PairwiseSurrogateManager
+    ):
+        return {"type": "WinRateAcquisition", "params": {}}
+    return {"type": "MeanPrediction", "params": {"direction": direction}}
+
+
+def _build_components_from_spec_static(
+    spec: dict, dim: int, direction, *, surrogate: object | None = None
+) -> tuple[Any, Any]:
+    """Build a surrogate manager and its paired acquisition from a spec."""
+    from saealib.registry import _inject_params, build
+    from saealib.surrogate.rbf_kernels import GaussianKernel
+
+    manager_spec = deepcopy(spec)
+    params = manager_spec.setdefault("params", {})
+    if surrogate is None:
+        params.setdefault(
+            "surrogate",
+            {
+                "type": "RBFSurrogate",
+                "params": {"kernel": GaussianKernel()},
+            },
+        )
+    else:
+        params["surrogate"] = surrogate
+    acquisition_spec = params.pop("acquisition", None)
+    if acquisition_spec is None:
+        acquisition_spec = _default_acquisition_spec(
+            manager_spec.get("type"), direction
+        )
+    manager_spec = _inject_params(manager_spec, dim=dim, direction=direction)
+    acquisition_spec = _inject_params(acquisition_spec, dim=dim, direction=direction)
+    return build(manager_spec), build(acquisition_spec)
 
 
 def _signature(value: object) -> str:
@@ -118,7 +176,9 @@ def _resolve_comparator(
 ) -> tuple[object, _ComponentOrigin]:
     """Resolve the comparator slot, falling back to the objective-count default."""
     assigned = getattr(optimizer, "comparator", None)
-    origin = _stored_origin(optimizer, "comparator", assigned)
+    origin = _stored_origin(
+        getattr(optimizer, "_component_origins", {}), "comparator", assigned
+    )
     if assigned is not None and (
         origin is None or origin.source != "framework default"
     ):
@@ -172,10 +232,12 @@ def _strategy_default(strategy: object, value: object) -> object:
 
 
 def _stored_origin(
-    optimizer: object, slot: str, value: object
+    component_origins: Mapping[str, _ComponentOrigin] | object,
+    slot: str,
+    value: object,
 ) -> _ComponentOrigin | None:
-    origins = getattr(optimizer, "_component_origins", {})
-    origin = origins.get(slot) if isinstance(origins, dict) else None
+    origins = component_origins
+    origin = origins.get(slot) if isinstance(origins, Mapping) else None
     return (
         origin
         if isinstance(origin, _ComponentOrigin) and origin.value is value
@@ -184,11 +246,13 @@ def _stored_origin(
 
 
 def _assigned_candidate(
-    optimizer: object, slot: str, value: object
+    component_origins: Mapping[str, _ComponentOrigin] | object,
+    slot: str,
+    value: object,
 ) -> tuple[_Candidate | None, _ComponentOrigin | None]:
     if value is None:
         return None, None
-    origin = _stored_origin(optimizer, slot, value)
+    origin = _stored_origin(component_origins, slot, value)
     if origin is None:
         return _Candidate(
             value, "direct assignment", "Assigned directly to the optimizer."
@@ -227,7 +291,7 @@ def _preset_acquisition_spec(spec: object) -> object | None:
 
 
 def _preset_candidates(
-    optimizer: object,
+    build_spec: Callable[[str, object], tuple[object, object | None]],
     preset: Mapping[str, object] | None,
     source: str,
     label: str,
@@ -246,7 +310,7 @@ def _preset_candidates(
     ):
         if slot not in preset or (slots is not None and slot not in slots):
             continue
-        value, acquisition = _build_spec(optimizer, slot, preset[slot])
+        value, acquisition = build_spec(slot, preset[slot])
         result[slot] = _Candidate(
             value, source, f"Selected from {label} for the {slot} slot."
         )
@@ -259,8 +323,7 @@ def _preset_candidates(
     return result
 
 
-def _resolve_defaults(optimizer: object, comparator: object) -> DefaultResolution:
-    problem = getattr(optimizer, "problem")
+def _resolve_defaults_for(problem: Any, comparator: Any) -> DefaultResolution:
     dim = problem.dim
     reference_points = getattr(comparator, "reference_points", None)
     aligns_to_reference_points = getattr(
@@ -309,6 +372,10 @@ def _resolve_defaults(optimizer: object, comparator: object) -> DefaultResolutio
             ),
         },
     )
+
+
+def _resolve_defaults(optimizer: object, comparator: object) -> DefaultResolution:
+    return _resolve_defaults_for(getattr(optimizer, "problem"), comparator)
 
 
 def _feature_encoder_default_diagnostic(
@@ -435,28 +502,50 @@ def _resolve_explicit_feature_encoder(
     )
 
 
-def resolve_components(
-    optimizer: object,
-    configured: Mapping[str, object] | None = None,
-) -> _ComponentResolution:
-    """Resolve one optimizer composition without changing its configuration."""
-    raw = {slot: getattr(optimizer, slot, None) for slot in _COMPONENT_SLOTS}
-    if configured is not None:
-        raw.update(
-            {slot: configured[slot] for slot in BINDING_SLOTS if slot in configured}
-        )
-    problem = getattr(optimizer, "problem")
-    comparator, comparator_origin = _resolve_comparator(optimizer, problem)
-    feature_encoder_space = getattr(problem, "space", None)
-    feature_encoder, feature_encoder_origin = _resolve_explicit_feature_encoder(
-        optimizer, feature_encoder_space
-    )
+def _spec_builder(
+    problem: Any,
+) -> Callable[[str, object], tuple[object, object | None]]:
+    """Return the spec builder for one problem."""
+
+    def build_spec(slot: str, spec: Any) -> tuple[object, object | None]:
+        from saealib.registry import _inject_params, build
+
+        if slot == "surrogate_manager":
+            return _build_components_from_spec_static(
+                spec, problem.dim, problem.direction
+            )
+        if slot in {"algorithm", "strategy", "termination"}:
+            spec = _inject_params(spec, dim=problem.dim, direction=problem.direction)
+        return build(spec), None
+
+    return build_spec
+
+
+def _resolve_composition(
+    problem: Any,
+    strategy: object | None,
+    slots: Mapping[str, object],
+    build_spec: Callable[[str, object], tuple[object, object | None]],
+    *,
+    comparator: object | None = None,
+    comparator_origin: _ComponentOrigin | None = None,
+    component_origins: Mapping[str, _ComponentOrigin] | object = None,
+    user_preset: Mapping[str, object] | None = None,
+    seed: object = None,
+) -> _Composition:
+    """Resolve one composition from a problem, strategy, slots and spec builder."""
+    raw = {slot: slots.get(slot) for slot in _COMPONENT_SLOTS}
+    raw["strategy"] = strategy
+    if comparator is None:
+        comparator = _default_comparator(problem)
+    if not isinstance(component_origins, Mapping):
+        component_origins = {}
 
     explicit: dict[str, _Candidate] = {}
     materialized: dict[str, _ComponentOrigin | None] = {}
     framework: dict[str, _Candidate] = {}
     for slot in _SELECTION_SLOTS:
-        candidate, origin = _assigned_candidate(optimizer, slot, raw.get(slot))
+        candidate, origin = _assigned_candidate(component_origins, slot, raw.get(slot))
         if candidate is not None:
             explicit[slot] = candidate
         elif origin is not None and origin.source == "framework default":
@@ -468,7 +557,6 @@ def resolve_components(
         else:
             materialized[slot] = origin
 
-    user_preset = getattr(optimizer, "_preset", None)
     user_slots = {
         slot
         for slot in _SELECTION_SLOTS
@@ -502,7 +590,7 @@ def resolve_components(
         else:
             user_slots.discard("surrogate_manager")
     user_candidates = _preset_candidates(
-        optimizer,
+        build_spec,
         user_preset,
         "user preset",
         "the user preset",
@@ -522,9 +610,7 @@ def resolve_components(
 
     defaults = load_defaults()
     algorithm_name = None if algorithm is None else type(algorithm.value).__name__
-    bundled_name = select_preset_name(
-        defaults, getattr(optimizer, "problem"), algorithm_name
-    )
+    bundled_name = select_preset_name(defaults, problem, algorithm_name)
     bundled_preset = defaults["presets"][bundled_name]
     selected_strategy = (
         explicit.get("strategy")
@@ -547,7 +633,7 @@ def resolve_components(
         )
     }
     bundled_candidates = _preset_candidates(
-        optimizer,
+        build_spec,
         bundled_preset,
         "bundled preset",
         f"the {bundled_name} bundled preset",
@@ -555,15 +641,17 @@ def resolve_components(
     )
 
     strategy_candidate = selected_strategy or bundled_candidates.get("strategy")
-    strategy = strategy_candidate.value if strategy_candidate is not None else None
+    resolved_strategy = (
+        strategy_candidate.value if strategy_candidate is not None else None
+    )
     strategy_defaults: Mapping[str, object] = {}
-    default_components = getattr(strategy, "_default_components", None)
+    default_components = getattr(resolved_strategy, "_default_components", None)
     if callable(default_components):
         try:
             strategy_defaults = default_components()
         except Exception as error:
             raise ConfigurationError(
-                f"{type(strategy).__name__}._default_components() failed: "
+                f"{type(resolved_strategy).__name__}._default_components() failed: "
                 f"{type(error).__name__}: {error}"
             ) from error
     persisted_strategy_defaults: dict[str, _Candidate] = {}
@@ -572,9 +660,10 @@ def resolve_components(
             value = strategy_defaults.get(slot)
             if raw.get(slot) is None and value is not None:
                 persisted_strategy_defaults[slot] = _Candidate(
-                    _strategy_default(strategy, value),
+                    _strategy_default(resolved_strategy, value),
                     "strategy default",
-                    f"Provided by {type(strategy).__name__} for the {slot} slot.",
+                    f"Provided by {type(resolved_strategy).__name__} "
+                    f"for the {slot} slot.",
                 )
 
     candidates: dict[str, _Candidate] = {}
@@ -593,9 +682,9 @@ def resolve_components(
             candidates[slot] = framework[slot]
         elif slot in strategy_defaults and strategy_defaults[slot] is not None:
             candidates[slot] = _Candidate(
-                _strategy_default(strategy, strategy_defaults[slot]),
+                _strategy_default(resolved_strategy, strategy_defaults[slot]),
                 "strategy default",
-                f"Provided by {type(strategy).__name__} for the {slot} slot.",
+                f"Provided by {type(resolved_strategy).__name__} for the {slot} slot.",
             )
 
     if (
@@ -603,7 +692,6 @@ def resolve_components(
         and candidates.get("surrogate_manager") is not None
     ):
         manager = candidates["surrogate_manager"].value
-        from saealib.optimizer import _default_acquisition_spec
         from saealib.registry import build
 
         candidates["acquisition"] = _Candidate(
@@ -634,7 +722,7 @@ def resolve_components(
                 raw["cbmanager"], origin.source, origin.reason
             )
 
-    defaults_resolution = _resolve_defaults(optimizer, comparator)
+    defaults_resolution = _resolve_defaults_for(problem, comparator)
     if "initializer" not in explicit:
         if "initializer" in user_candidates:
             candidates["initializer"] = user_candidates["initializer"]
@@ -648,7 +736,7 @@ def resolve_components(
                 LHSInitializer(
                     n_init_archive=defaults_resolution.get(INITIAL_ARCHIVE_SIZE),
                     n_init_population=defaults_resolution.get(POPULATION_SIZE),
-                    seed=getattr(optimizer, "seed", None),
+                    seed=seed,
                 ),
                 "composition rule",
                 "Uses the resolved population and archive sizes.",
@@ -671,13 +759,16 @@ def resolve_components(
 
     origins: dict[str, _ComponentOrigin] = {}
     resolved_values: dict[str, object] = {"comparator": comparator}
-    origins["comparator"] = comparator_origin
-    reuse_origins = getattr(optimizer, "_component_origins", {})
+    if comparator_origin is not None:
+        origins["comparator"] = comparator_origin
+    reuse_origins = component_origins
     for slot in _SELECTION_SLOTS:
         candidate = candidates.get(slot)
         if candidate is None:
             resolved_values[slot] = raw.get(slot)
-            old = reuse_origins.get(slot) if isinstance(reuse_origins, dict) else None
+            old = (
+                reuse_origins.get(slot) if isinstance(reuse_origins, Mapping) else None
+            )
             if (
                 isinstance(old, _ComponentOrigin)
                 and old.source == "persisted"
@@ -686,7 +777,7 @@ def resolve_components(
                 origins[slot] = old
             continue
         signature = _signature(candidate.value)
-        old = reuse_origins.get(slot) if isinstance(reuse_origins, dict) else None
+        old = reuse_origins.get(slot) if isinstance(reuse_origins, Mapping) else None
         current = raw.get(slot)
         if (
             isinstance(old, _ComponentOrigin)
@@ -717,7 +808,9 @@ def resolve_components(
         candidate = candidates.get(slot)
         if candidate is None:
             resolved_values[slot] = raw.get(slot)
-            old = reuse_origins.get(slot) if isinstance(reuse_origins, dict) else None
+            old = (
+                reuse_origins.get(slot) if isinstance(reuse_origins, Mapping) else None
+            )
             if (
                 isinstance(old, _ComponentOrigin)
                 and old.source == "persisted"
@@ -726,7 +819,7 @@ def resolve_components(
                 origins[slot] = old
             continue
         signature = _signature(candidate.value)
-        old = reuse_origins.get(slot) if isinstance(reuse_origins, dict) else None
+        old = reuse_origins.get(slot) if isinstance(reuse_origins, Mapping) else None
         current = raw.get(slot)
         if (
             isinstance(old, _ComponentOrigin)
@@ -757,13 +850,278 @@ def resolve_components(
         values=defaults_resolution.values,
         resolved=defaults_resolution.resolved,
     )
-    return _ComponentResolution(
+    return _Composition(
         components=resolved_values,
-        bindings={slot: resolved_values.get(slot) for slot in BINDING_SLOTS},
         origins=origins,
         defaults=defaults_resolution,
         bundled_preset=bundled_name,
+    )
+
+
+def resolve_components(
+    optimizer: object,
+    configured: Mapping[str, object] | None = None,
+) -> _ComponentResolution:
+    """Resolve one optimizer composition without changing its configuration."""
+    raw = {slot: getattr(optimizer, slot, None) for slot in _COMPONENT_SLOTS}
+    if configured is not None:
+        raw.update(
+            {slot: configured[slot] for slot in BINDING_SLOTS if slot in configured}
+        )
+    problem = getattr(optimizer, "problem")
+    comparator, comparator_origin = _resolve_comparator(optimizer, problem)
+    feature_encoder_space = getattr(problem, "space", None)
+    feature_encoder, feature_encoder_origin = _resolve_explicit_feature_encoder(
+        optimizer, feature_encoder_space
+    )
+    composition = _resolve_composition(
+        problem,
+        raw.get("strategy"),
+        {slot: raw[slot] for slot in _COMPONENT_SLOTS if slot != "strategy"},
+        lambda slot, spec: _build_spec(optimizer, slot, spec),
+        comparator=comparator,
+        comparator_origin=comparator_origin,
+        component_origins=getattr(optimizer, "_component_origins", {}),
+        user_preset=getattr(optimizer, "_preset", None),
+        seed=getattr(optimizer, "seed", None),
+    )
+    return _ComponentResolution(
+        components=composition.components,
+        bindings={slot: composition.components.get(slot) for slot in BINDING_SLOTS},
+        origins=composition.origins,
+        defaults=composition.defaults,
+        bundled_preset=composition.bundled_preset,
         feature_encoder=feature_encoder,
         feature_encoder_origin=feature_encoder_origin,
         feature_encoder_space=feature_encoder_space,
     )
+
+
+def _raw_comparator(component: object) -> object:
+    comparator = getattr(component, "comparator", None)
+    if comparator is None:
+        return None
+    return getattr(comparator, "comparator", comparator)
+
+
+def _origin_record(
+    name: str, origin: _ComponentOrigin | None, value: object
+) -> tuple[str, str, str, int] | None:
+    if origin is None or value is None:
+        return None
+    return (name, origin.source, origin.reason, id(value))
+
+
+def _prepare_comparator(component: object, problem: object) -> None:
+    if getattr(component, "comparator", None) is not None:
+        return
+    prepare = getattr(component, "_prepare_comparator", None)
+    if callable(prepare):
+        prepare(problem)
+
+
+def _children_copy(strategy: object) -> dict[str, Any]:
+    children = getattr(strategy, "children", None)
+    return dict(children) if isinstance(children, Mapping) else {}
+
+
+def _strategy_slots(
+    children: Mapping[str, object], component: Any
+) -> dict[str, object]:
+    slots = {
+        name: value for name, value in children.items() if name in _SELECTION_SLOTS
+    }
+    slots["initializer"] = getattr(component, "initializer", None)
+    slots["termination"] = getattr(component, "termination", None)
+    return slots
+
+
+def _fill_optimization_defaults(
+    component: Any, problem: object, position: Any, *, outer: bool
+) -> None:
+    from saealib.component.tree import _is_component
+
+    omitted = getattr(component, "_omitted_components", None)
+    if not isinstance(omitted, set):
+        omitted = set()
+    strategy = getattr(component, "strategy", None)
+    strategy_omitted = strategy is None and "strategy" in omitted
+    is_old_strategy = (
+        strategy is not None
+        and not _is_component(strategy)
+        and callable(getattr(strategy, "_for_driver", None))
+    )
+    build_spec = _spec_builder(problem)
+    composition: _Composition | None = None
+
+    def compose(
+        strategy_argument: object | None, slots: Mapping[str, object]
+    ) -> _Composition:
+        nonlocal composition
+        if composition is None:
+            comparator = _raw_comparator(component)
+            if comparator is None:
+                comparator = _default_comparator(problem)
+            composition = _resolve_composition(
+                problem,
+                strategy_argument,
+                slots,
+                build_spec,
+                comparator=comparator,
+            )
+        return composition
+
+    if strategy_omitted:
+        _prepare_comparator(component, problem)
+        resolved = compose(None, _strategy_slots({}, component))
+        selected = resolved.components.get("strategy")
+        if selected is not None:
+            if _is_component(selected):
+                copied = selected
+                record = _origin_record(
+                    "strategy", resolved.origins.get("strategy"), copied
+                )
+                _merge_records(component, (record,) if record is not None else ())
+            else:
+                names = tuple(getattr(selected, "_DRIVER_CHILD_NAMES", ()))
+                children = _children_copy(selected)
+                records: list[tuple[str, str, str, int]] = []
+                for name in names:
+                    value = resolved.components.get(name)
+                    if value is None:
+                        continue
+                    children[name] = value
+                    record = _origin_record(name, resolved.origins.get(name), value)
+                    if record is not None:
+                        records.append(record)
+                copied = copy(selected)
+                object.__setattr__(copied, "children", children)
+                _merge_records(copied, tuple(records))
+                record = _origin_record(
+                    "strategy", resolved.origins.get("strategy"), copied
+                )
+                _merge_records(component, (record,) if record is not None else ())
+            component.strategy = copied
+            strategy = copied
+        _prepare_comparator(component, problem)
+    elif is_old_strategy:
+        _prepare_comparator(component, problem)
+        names = tuple(getattr(strategy, "_DRIVER_CHILD_NAMES", ()))
+        original_children = _children_copy(strategy)
+        children = dict(original_children)
+        missing = [
+            name
+            for name in names
+            if name not in original_children
+            and name not in ("evaluation_planner", "feedback_builder")
+        ]
+        records = []
+        if missing:
+            resolved = compose(strategy, _strategy_slots(original_children, component))
+            for name in missing:
+                value = resolved.components.get(name)
+                if value is None:
+                    continue
+                children[name] = value
+                record = _origin_record(name, resolved.origins.get(name), value)
+                if record is not None:
+                    records.append(record)
+        copied = copy(strategy)
+        object.__setattr__(copied, "children", children)
+        _merge_records(copied, tuple(records))
+        component.strategy = copied
+        strategy = copied
+    elif strategy is not None:
+        _prepare_comparator(component, problem)
+
+    strategy_present = strategy is not None
+
+    missing_init = (
+        outer
+        and strategy_present
+        and "initializer" in omitted
+        and getattr(component, "initializer", None) is None
+    )
+    missing_term = (
+        outer
+        and strategy_present
+        and "termination" in omitted
+        and getattr(component, "termination", None) is None
+    )
+    if missing_init or missing_term:
+        if composition is None:
+            _prepare_comparator(component, problem)
+            if is_old_strategy or (
+                not _is_component(strategy)
+                and callable(getattr(strategy, "_for_driver", None))
+            ):
+                slots = _strategy_slots(_children_copy(strategy), component)
+            else:
+                slots = {}
+            resolved = compose(strategy, slots)
+        else:
+            resolved = composition
+        if missing_init:
+            initializer = resolved.components.get("initializer")
+            if initializer is not None:
+                component.initializer = initializer
+                record = _origin_record(
+                    "initializer", resolved.origins.get("initializer"), initializer
+                )
+                _merge_records(component, (record,) if record is not None else ())
+        if missing_term:
+            termination = resolved.components.get("termination")
+            if termination is not None:
+                component.termination = termination
+                record = _origin_record(
+                    "termination", resolved.origins.get("termination"), termination
+                )
+                _merge_records(component, (record,) if record is not None else ())
+
+    if not outer and strategy_present:
+        missing_required = [
+            name
+            for name in ("initializer", "termination")
+            if name in omitted and getattr(component, name, None) is None
+        ]
+        if missing_required:
+            names = " and ".join(missing_required)
+            raise ConfigurationError(
+                f"{position}: the inner optimization omits {names}; an inner "
+                "optimization with a strategy needs both an initializer and a "
+                "termination"
+            )
+
+    if isinstance(getattr(component, "_omitted_components", None), set):
+        getattr(component, "_omitted_components").clear()
+
+
+def _fill_defaults(optimizer: Any, problem: Any) -> Any:
+    """Fill omitted parts of ``optimizer`` for ``problem`` in place.
+
+    Components are filled in the old-style classes resolved from the bundled
+    preset and strategy defaults; the result is converted by the conversion
+    function separately.  Strategy children are filled for every optimization
+    that has a strategy; default initializer and termination are filled only
+    for the outermost optimization.  Inner optimizations that have a strategy
+    and omitted them are refused with their position.
+    """
+    from saealib.component.tree import build_tree
+    from saealib.execution._optimization_parts import (
+        _optimization_parts,
+        _position_problems,
+    )
+
+    tree = build_tree(optimizer)
+    problems = _position_problems(tree, problem)
+    parts = _optimization_parts(tree)
+    for position in sorted(parts, key=lambda part_position: len(part_position.parts)):
+        part = parts[position]
+        component = part.tree[position]
+        _fill_optimization_defaults(
+            component,
+            problems[position],
+            position,
+            outer=position == tree.root_position,
+        )
+    return optimizer

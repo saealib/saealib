@@ -15,7 +15,7 @@ from saealib.execution.bindings import (
     _feature_encoder_default,
     _feature_encoder_default_diagnostic,
 )
-from saealib.execution.driving import OptimizationStrategy, Proposal
+from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
 from saealib.execution.evaluator import EvaluationResult
 from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import (
@@ -40,7 +40,11 @@ from saealib.stages import (
     SurrogatePredictStage,
     TellStage,
 )
-from saealib.strategies.base import TemplateStrategy
+from saealib.strategies.base import (
+    TemplateStrategy,
+    _driver_children,
+    _driver_kwargs,
+)
 from saealib.strategies.direct import (
     _offspring_for_feedback,
     _require_plan,
@@ -97,8 +101,11 @@ class IndividualBasedStrategy(TemplateStrategy):
     feedback_builder = MixedFeedback()
     _node_namespace = ""
 
-    def __init__(self, evaluation_ratio: float = 0.1) -> None:
+    def __init__(self, evaluation_ratio: float = 0.1, **children: Any) -> None:
         self.evaluation_ratio = evaluation_ratio
+        self.children = _driver_children(
+            type(self).__name__, self._DRIVER_CHILD_NAMES, children
+        )
         super().__init__(build_ib_template())
 
     def _restore_missing_declaration(self) -> Pipeline:
@@ -123,23 +130,30 @@ class IndividualBasedStrategy(TemplateStrategy):
     def _for_driver(
         self,
         *,
-        algorithm: Any,
-        surrogate_manager: Any,
-        acquisition: Any,
-        evaluation_planner: Any = None,
-        feedback_builder: Any = None,
-        feature_encoder: Any = None,
+        algorithm: Any = _OMITTED,
+        surrogate_manager: Any = _OMITTED,
+        acquisition: Any = _OMITTED,
+        evaluation_planner: Any = _OMITTED,
+        feedback_builder: Any = _OMITTED,
+        feature_encoder: Any = _OMITTED,
     ) -> _IndividualBasedStrategyComponent:
         """Return this strategy's settings as a driven-run strategy component."""
         _require_own_for_driver(self)
+        values = _driver_kwargs(
+            self.children,
+            {
+                "algorithm": algorithm,
+                "surrogate_manager": surrogate_manager,
+                "acquisition": acquisition,
+                "evaluation_planner": evaluation_planner,
+                "feedback_builder": feedback_builder,
+                "feature_encoder": feature_encoder,
+            },
+            _OMITTED,
+        )
         return _IndividualBasedStrategyComponent(
             evaluation_ratio=self.evaluation_ratio,
-            algorithm=algorithm,
-            surrogate_manager=surrogate_manager,
-            acquisition=acquisition,
-            evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
-            feature_encoder=feature_encoder,
+            **values,
         )
 
     def build_template(self) -> Pipeline:

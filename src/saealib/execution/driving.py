@@ -59,6 +59,8 @@ from saealib.termination import Termination
 if TYPE_CHECKING:
     from saealib.problem import Problem
 
+_OMITTED: Any = object()
+
 _OPTIMIZER_RUNTIMES: weakref.WeakKeyDictionary[Any, weakref.ReferenceType[Any]] = (
     weakref.WeakKeyDictionary()
 )
@@ -406,13 +408,25 @@ def _set_comparator_default_provenance(
     optimizer: Any, problem: Problem, selected: Any
 ) -> None:
     """Record the framework-default provenance report of a chosen comparator."""
-    optimizer._default_component_provenance = (
+    existing = tuple(
+        record
+        for record in getattr(optimizer, "_default_component_provenance", ())
+        if not (
+            isinstance(record, tuple) and len(record) == 4 and record[0] == "comparator"
+        )
+    )
+    object.__setattr__(
+        optimizer,
+        "_default_component_provenance",
         (
-            "comparator",
-            "framework default",
-            "Selected from the number of objectives: n_obj = "
-            f"{problem.n_obj} uses {type(selected).__name__}.",
-            id(optimizer.comparator),
+            *existing,
+            (
+                "comparator",
+                "framework default",
+                "Selected from the number of objectives: n_obj = "
+                f"{problem.n_obj} uses {type(selected).__name__}.",
+                id(optimizer.comparator),
+            ),
         ),
     )
 
@@ -503,14 +517,25 @@ class Optimizer(Component):
         self,
         problem: Problem | None = None,
         *,
-        strategy: OptimizationStrategy | None = None,
-        initializer: Initializer | None = None,
-        termination: Any = None,
+        strategy: Any = _OMITTED,
+        initializer: Any = _OMITTED,
+        termination: Any = _OMITTED,
         comparator: Comparator | None = None,
     ) -> None:
+        omitted: set[str] = set()
+        if strategy is _OMITTED:
+            strategy = None
+            omitted.add("strategy")
+        if initializer is _OMITTED:
+            initializer = None
+            omitted.add("initializer")
+        if termination is _OMITTED:
+            termination = None
+            omitted.add("termination")
         self.strategy = strategy
         self.initializer = initializer
         self.termination = _termination_slot_value(termination)
+        self._omitted_components = omitted
         self.comparator: Any = None
         self._requested_comparator: Comparator | None = comparator
         self._requested_problem = problem

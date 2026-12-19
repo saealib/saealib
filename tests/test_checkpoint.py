@@ -17,7 +17,6 @@ from _evaluation_helpers import _ControlledEvaluator
 from saealib import (
     GA,
     PSO,
-    CheckpointCallback,
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
@@ -35,6 +34,7 @@ from saealib.callback import (
     PostEvaluationEvent,
     RunEndEvent,
 )
+from saealib.checkpoint import _CheckpointCallback
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import (
     CURRENT_CHECKPOINT_SCHEMA_VERSION,
@@ -810,7 +810,7 @@ def test_acquisition_result_without_scores_is_checkpoint_error():
 
 def test_checkpoint_callback_files_created(tmp_path):
     problem = _make_problem()
-    cb = CheckpointCallback(tmp_path / "ckpts", interval=1, format="npz")
+    cb = _CheckpointCallback(tmp_path / "ckpts", interval=1, format="npz")
     opt = _make_optimizer(problem, seed=0, n_gen=3)
     cb.register(opt.cbmanager)
     opt.run()
@@ -821,7 +821,7 @@ def test_checkpoint_callback_files_created(tmp_path):
 
 def test_checkpoint_callback_interval(tmp_path):
     problem = _make_problem()
-    cb = CheckpointCallback(tmp_path / "ckpts", interval=2, format="npz")
+    cb = _CheckpointCallback(tmp_path / "ckpts", interval=2, format="npz")
     opt = _make_optimizer(problem, seed=0, n_gen=4)
     cb.register(opt.cbmanager)
     opt.run()
@@ -832,7 +832,7 @@ def test_checkpoint_callback_interval(tmp_path):
 
 def test_checkpoint_callback_delete_on_success(tmp_path):
     problem = _make_problem()
-    cb = CheckpointCallback(
+    cb = _CheckpointCallback(
         tmp_path / "ckpts", interval=1, format="npz", delete_on_success=True
     )
     opt = _make_optimizer(problem, seed=0, n_gen=3)
@@ -846,7 +846,7 @@ def test_checkpoint_callback_delete_on_success(tmp_path):
 def test_checkpoint_callback_both_formats(tmp_path):
     problem = _make_problem()
     opt = _make_optimizer(problem, seed=0, n_gen=2)
-    cb = CheckpointCallback(
+    cb = _CheckpointCallback(
         tmp_path / "ckpts", interval=1, format="both", optimizer=opt
     )
     cb.register(opt.cbmanager)
@@ -866,7 +866,7 @@ def test_checkpoint_callback_both_prevalidates_unpicklable_evaluator(tmp_path):
         AsyncEvaluationScheduler(evaluator, max_pending=2)
     )
     checkpoint_dir = tmp_path / "both"
-    callback = CheckpointCallback(
+    callback = _CheckpointCallback(
         checkpoint_dir, interval=1, format="both", optimizer=optimizer
     )
     callback.register(optimizer.cbmanager)
@@ -931,12 +931,12 @@ def test_run_with_checkpoint_path(tmp_path):
 
 def test_checkpoint_callback_invalid_format():
     with pytest.raises(ValueError, match="format must be"):
-        CheckpointCallback("/tmp", format="json")
+        _CheckpointCallback("/tmp", format="json")
 
 
 def test_checkpoint_callback_pickle_requires_optimizer():
     with pytest.raises(ValueError, match="optimizer must be provided"):
-        CheckpointCallback("/tmp", format="pickle")
+        _CheckpointCallback("/tmp", format="pickle")
 
 
 # ---------------------------------------------------------------------------
@@ -2093,7 +2093,7 @@ def test_pickle_callback_format_mutation_requires_optimizer(tmp_path):
     optimizer = _make_optimizer(_make_problem(), seed=15, n_gen=1)
     state = optimizer.run()
     callback_path = tmp_path / "checkpoints"
-    callback = CheckpointCallback(callback_path)
+    callback = _CheckpointCallback(callback_path)
     callback.format = "pickle"
     callback.register(optimizer.cbmanager)
 
@@ -2109,7 +2109,7 @@ def test_pickle_callback_format_mutation_requires_optimizer(tmp_path):
 def test_pickle_callback_requires_optimizer_when_created(tmp_path):
     callback_path = tmp_path / "checkpoints"
     with pytest.raises(ValidationError, match="optimizer must be provided"):
-        CheckpointCallback(callback_path, format="pickle")
+        _CheckpointCallback(callback_path, format="pickle")
 
     assert not callback_path.exists()
 

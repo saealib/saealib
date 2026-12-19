@@ -9,11 +9,12 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
 
 if TYPE_CHECKING:
-    from saealib.optimizer import Optimizer
+    from saealib.execution.driving import Optimizer
 
 CONFIG_FILE = "config.yaml"
 INDICATOR_SPECS = {
@@ -37,8 +38,8 @@ class AlgorithmEntry:
         Label used for the result directory and the summary column.
     preset : str, Path, dict, or None
         Preset applied when building the optimizer, in any form
-        :meth:`Optimizer.set_preset` accepts. ``None`` leaves the problem
-        file's own components and saealib's defaults in place.
+        :func:`~saealib.defaults.load_preset` accepts. ``None`` leaves the
+        problem file's own components and saealib's defaults in place.
     """
 
     name: str
@@ -108,7 +109,8 @@ class ExperimentConfig:
         ``{"type": "hypervolume", "params": {"reference_point": [11.0, 11.0]}}``.
         ``None`` leaves multi-objective runs without an aggregate column.
     checkpoint_interval : int or None
-        Generations between checkpoints, or ``None`` to disable checkpoints.
+        Refused when not ``None``: saving and resuming a run is not supported
+        by the runtime in this version.
     result_format : str
         Result file format, either ``"csv"`` or ``"hdf5"``.
     """
@@ -156,8 +158,8 @@ class ExperimentConfig:
             raise ValidationError(f"Unknown history channel(s): {', '.join(unknown)}.")
         if self.n_workers < 1:
             raise ValidationError("n_workers must be at least 1.")
-        if self.checkpoint_interval is not None and self.checkpoint_interval < 1:
-            raise ValidationError("checkpoint_interval must be at least 1.")
+        if self.checkpoint_interval is not None:
+            raise _checkpoint_unsupported("ExperimentConfig checkpoint_interval")
         if self.result_format not in {"csv", "hdf5"}:
             raise ValidationError("result_format must be 'csv' or 'hdf5'.")
         _validate_indicator(self.indicator)
@@ -263,8 +265,6 @@ class ExperimentConfig:
             "history_channels": list(self.history_channels),
             "result_format": self.result_format,
         }
-        if self.checkpoint_interval is not None:
-            data["checkpoint_interval"] = self.checkpoint_interval
         if self.termination is not None:
             data["termination"] = dict(self.termination)
         if self.indicator is not None:
@@ -303,17 +303,15 @@ class ExperimentConfig:
         Optimizer
             A configured, not-yet-run optimizer.
         """
-        from saealib.optimizer import Optimizer
+        from saealib.execution.driving import Optimizer
 
         preset = trial.algorithm.preset
         optimizer = Optimizer.from_problem_file(
             trial.problem,
             preset=dict(preset) if isinstance(preset, Mapping) else preset,
         )
-        optimizer.set_seed(trial.seed)
-        optimizer.set_history(list(self.history_channels))
         if self.termination is not None:
-            optimizer.set_termination(build_termination(self.termination))
+            optimizer.termination = build_termination(self.termination)
         return optimizer
 
 

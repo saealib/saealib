@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-import json
-import math
-import re
 import shutil
-import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from saealib.context import OptimizationState
+from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.experiment._config import (
     CONFIG_FILE,
@@ -20,8 +16,7 @@ from saealib.experiment._config import (
 )
 from saealib.experiment._progress import ProgressReporter, SilentProgress
 from saealib.experiment._summary import write_aggregate, write_summary
-from saealib.experiment._trial import RunResult, _write_result, run_trial
-from saealib.result import _result_from_state
+from saealib.experiment._trial import RunResult, run_trial
 
 
 def execute_trial(
@@ -55,89 +50,38 @@ def execute_trial(
         seed=trial.seed,
         output_dir=directory,
         labels=trial.labels,
-        checkpoint_interval=config.checkpoint_interval,
+        history_channels=config.history_channels,
         result_format=config.result_format,
     )
 
 
 def latest_checkpoint(directory: Path) -> Path:
-    """Return the checkpoint holding the most generations.
+    """Refuse checkpoint lookup: resuming a run is not supported.
 
     Parameters
     ----------
     directory : Path
-        Checkpoint directory written during the trial.
-
-    Returns
-    -------
-    Path
-        The newest ``checkpoint_<gen>.npz``, selected by its integer
-        generation number.
+        Checkpoint directory.
 
     Raises
     ------
-    ValidationError
-        If the directory holds no checkpoint.
+    ConfigurationError
+        Always. Saving and resuming a run is not supported by the runtime in
+        this version.
     """
-    checkpoints = list(Path(directory).glob("checkpoint_*.npz"))
-    if not checkpoints:
-        raise ValidationError(f"No checkpoint found in {directory}.")
-    pattern = re.compile(r"^checkpoint_(\d+)\.npz$")
-    numbered = [
-        (int(match.group(1)), path)
-        for path in checkpoints
-        if (match := pattern.match(path.name))
-    ]
-    if not numbered:
-        raise ValidationError(f"No checkpoint found in {directory}.")
-    return max(numbered, key=lambda item: item[0])[1]
+    raise _checkpoint_unsupported("latest_checkpoint")
 
 
 def resume_trial(config: ExperimentConfig, trial: TrialSpec) -> RunResult:
-    """Resume a trial from its newest portable checkpoint.
+    """Refuse to resume a trial from a checkpoint.
 
-    If ``meta.json`` is absent or malformed, the returned wall time covers
-    only the resumed interval; otherwise it includes the prior wall time.
+    Raises
+    ------
+    ConfigurationError
+        Always. Saving and resuming a run is not supported by the runtime in
+        this version.
     """
-    optimizer = config.build_optimizer(trial)
-    optimizer.resolve_defaults()
-    directory = _validated_trial_directory(Path(config.output_dir), trial)
-    ctx = OptimizationState.load(
-        latest_checkpoint(directory / "checkpoint"), optimizer.problem
-    )
-    try:
-        metadata = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
-        recorded = float(metadata["wall_time"])
-    except (OSError, ValueError, TypeError, KeyError):
-        recorded = 0.0
-    previous_wall_time = recorded if math.isfinite(recorded) else 0.0
-    started = time.perf_counter()
-    state = optimizer.run_from(
-        ctx,
-        checkpoint_path=directory / "checkpoint",
-        checkpoint_interval=config.checkpoint_interval or 1,
-    )
-    wall_time = previous_wall_time + time.perf_counter() - started
-    _write_result(
-        directory,
-        state,
-        seed=trial.seed,
-        wall_time=wall_time,
-        labels=trial.labels,
-        result_format=config.result_format,
-    )
-    result = _result_from_state(state)
-    return RunResult(
-        seed=trial.seed,
-        fe=result.fe,
-        gen=result.gen,
-        best_f=result.f,
-        best_x=result.x,
-        wall_time=wall_time,
-        output_dir=directory,
-        labels=trial.labels,
-        direction=state.problem.direction.copy(),
-    )
+    raise _checkpoint_unsupported("resume_trial")
 
 
 class ExperimentRunner:

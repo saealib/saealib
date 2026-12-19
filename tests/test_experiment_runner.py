@@ -178,6 +178,19 @@ def test_empty_trial_directory_is_allowed(tmp_path):
     assert (trial_dir / "meta.json").exists()
 
 
+def test_config_history_channels_reach_trial_meta(tmp_path):
+    config = dataclasses.replace(
+        _config(tmp_path, seeds=(0,)),
+        history_channels=("summary", "front"),
+    )
+
+    ExperimentRunner(config).run()
+
+    trial_dir = tmp_path / "results" / "sphere" / "default" / "seed0"
+    meta = json.loads((trial_dir / "meta.json").read_text(encoding="utf-8"))
+    assert meta["history_channels"] == ["front", "summary"]
+
+
 def test_nonempty_trial_directory_requires_overwrite_even_without_meta(tmp_path):
     config = _config(tmp_path, seeds=(0,))
     trial_dir = config.output_dir / "sphere" / "default" / "seed0"

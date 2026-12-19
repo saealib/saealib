@@ -2,20 +2,21 @@ import csv
 import json
 
 import numpy as np
+import pytest
 
-from saealib import Problem
+from saealib import Optimizer, Problem
 from saealib.algorithms import GenomeGA
+from saealib.exceptions import ValidationError
 from saealib.execution.initializer import GenomeInitializer
 from saealib.experiment import RunResult, run_trial
 from saealib.operators import OrderCrossover, SequentialSelection, SwapMutation
 from saealib.operators.selection import TruncationSelection
-from saealib.optimizer import Optimizer
 from saealib.space import PermutationSpace
 from saealib.strategies import DirectStrategy
 from saealib.termination import Termination, max_fe, max_gen
 
 
-def _sphere_optimizer(channels=("summary",), seed=None):
+def _sphere_optimizer():
     problem = Problem(
         func=lambda x: float(np.sum(x**2)),
         dim=3,
@@ -24,11 +25,7 @@ def _sphere_optimizer(channels=("summary",), seed=None):
         lb=[-2.0] * 3,
         ub=[2.0] * 3,
     )
-    return (
-        Optimizer(problem, seed=seed)
-        .set_termination(Termination(max_fe(60)))
-        .set_history(list(channels))
-    )
+    return Optimizer(problem, termination=Termination(max_fe(60)))
 
 
 def _read_csv(path):
@@ -90,7 +87,7 @@ def test_run_trial_without_output_dir_writes_nothing(tmp_path):
 def test_run_trial_omits_history_file_when_the_channel_is_off(tmp_path):
     out = tmp_path / "run"
 
-    run_trial(_sphere_optimizer(channels=()), seed=1, output_dir=out)
+    run_trial(_sphere_optimizer(), seed=1, output_dir=out, history_channels=())
 
     assert (out / "archive.csv").exists()
     assert (out / "meta.json").exists()
@@ -101,16 +98,18 @@ def test_run_trial_omits_history_file_when_the_channel_is_off(tmp_path):
     )
 
 
-def test_run_trial_writes_checkpoints_at_the_requested_interval(tmp_path):
+def test_run_trial_records_the_requested_history_channels(tmp_path):
     out = tmp_path / "run"
 
-    result = run_trial(
-        _sphere_optimizer(), seed=1, output_dir=out, checkpoint_interval=2
+    run_trial(
+        _sphere_optimizer(),
+        seed=1,
+        output_dir=out,
+        history_channels=("summary", "front"),
     )
 
-    checkpoints = sorted((out / "checkpoint").glob("checkpoint_*.npz"))
-    generations = [int(path.stem.rsplit("_", 1)[1]) for path in checkpoints]
-    assert generations == list(range(2, result.gen + 1, 2))
+    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    assert meta["history_channels"] == ["front", "summary"]
 
 
 def test_run_trial_seed_argument_drives_reproducibility(tmp_path):
@@ -122,14 +121,43 @@ def test_run_trial_seed_argument_drives_reproducibility(tmp_path):
     assert not np.allclose(first.best_f, other.best_f)
 
 
-def test_run_trial_records_the_optimizers_own_seed_when_none_is_given(tmp_path):
-    out = tmp_path / "run"
+def test_run_trial_same_seed_writes_identical_files_apart_from_wall_time(tmp_path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
 
-    result = run_trial(_sphere_optimizer(seed=5), output_dir=out)
+    run_trial(_sphere_optimizer(), seed=3, output_dir=first)
+    run_trial(_sphere_optimizer(), seed=3, output_dir=second)
 
-    assert result.seed == 5
-    meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
-    assert meta["seed"] == 5
+    assert (first / "archive.csv").read_text(encoding="utf-8") == (
+        second / "archive.csv"
+    ).read_text(encoding="utf-8")
+    assert (first / "history.csv").read_text(encoding="utf-8") == (
+        second / "history.csv"
+    ).read_text(encoding="utf-8")
+    first_meta = json.loads((first / "meta.json").read_text(encoding="utf-8"))
+    second_meta = json.loads((second / "meta.json").read_text(encoding="utf-8"))
+    for meta in (first_meta, second_meta):
+        meta.pop("wall_time")
+        meta.pop("finished_at")
+    assert first_meta == second_meta
+
+
+def test_run_trial_requires_a_seed():
+    with pytest.raises(ValidationError, match="seed"):
+        run_trial(_sphere_optimizer())
+    with pytest.raises(ValidationError, match="seed"):
+        run_trial(_sphere_optimizer(), seed=None)
+
+
+def test_run_trial_leaves_the_given_optimizer_unchanged():
+    optimizer = _sphere_optimizer()
+    termination = optimizer.termination
+
+    result = run_trial(optimizer, seed=3)
+
+    assert result.fe == 60
+    assert optimizer.termination is termination
+    assert optimizer.strategy is None
 
 
 def test_run_trial_on_a_non_dense_space_writes_an_archive_without_x(tmp_path):
@@ -141,24 +169,22 @@ def test_run_trial_on_a_non_dense_space_writes_an_archive_without_x(tmp_path):
         direction=np.array([-1.0]),
         space=space,
     )
-    optimizer = (
-        Optimizer(problem, seed=1)
-        .set_algorithm(
-            GenomeGA(
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GenomeGA(
                 OrderCrossover(),
                 SwapMutation(),
                 SequentialSelection(),
                 TruncationSelection(),
             )
-        )
-        .set_strategy(DirectStrategy())
-        .set_initializer(GenomeInitializer(24, 24))
-        .set_termination(Termination(max_gen(3)))
-        .set_history(["summary"])
+        ),
+        initializer=GenomeInitializer(24, 24),
+        termination=Termination(max_gen(3)),
     )
     out = tmp_path / "permutation"
 
-    result = run_trial(optimizer, output_dir=out)
+    result = run_trial(optimizer, seed=1, output_dir=out)
 
     assert result.best_x is None
     header = _read_csv(out / "archive.csv")[0]

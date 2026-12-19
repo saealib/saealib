@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.result import Result
 
 
 def _require_h5py() -> ModuleType:
@@ -27,7 +27,7 @@ def _require_h5py() -> ModuleType:
 
 def write_trial(
     path: str | Path,
-    state: OptimizationState,
+    result: Result,
     *,
     seed: int | None,
     wall_time: float,
@@ -46,12 +46,12 @@ def write_trial(
         trial_metadata,
     )
 
-    history = state.history
-    meta = trial_metadata(state, seed=seed, wall_time=wall_time, labels=labels)
+    history = result.history
+    meta = trial_metadata(result, seed=seed, wall_time=wall_time, labels=labels)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(destination, "w") as handle:
         archive = handle.create_group("archive")
-        for name, array in _archive_columns(state).items():
+        for name, array in _archive_columns(result).items():
             archive.create_dataset(name, data=_hdf5_data(array))
         history_group = handle.create_group("history")
         if history is not None:

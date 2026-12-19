@@ -8,13 +8,13 @@ from saealib import (
     IndividualBasedStrategy,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     Termination,
     TruncationSelection,
     max_fe,
 )
+from saealib.optimizer import Optimizer
 from saealib.surrogate import SklearnGPRSurrogate
 
 logging.basicConfig(level=logging.INFO)

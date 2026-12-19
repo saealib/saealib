@@ -17,7 +17,6 @@ from saealib import (
     IndividualBasedStrategy,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     Termination,
@@ -39,6 +38,7 @@ from saealib.core.compiler.contract_diagnostics import (
 )
 from saealib.execution import SerialEvaluator
 from saealib.execution.bindings import resolve_components
+from saealib.optimizer import Optimizer
 from saealib.registry import build, to_spec
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel

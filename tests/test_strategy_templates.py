@@ -17,7 +17,6 @@ from saealib import (
     IndividualBasedStrategy,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     PreSelectionStrategy,
     SequentialSelection,
     Termination,
@@ -38,6 +37,7 @@ from saealib.execution import (
     SerialEvaluator,
 )
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.optimizer import Optimizer
 from saealib.pipeline import (
     Branch,
     ComponentRef,

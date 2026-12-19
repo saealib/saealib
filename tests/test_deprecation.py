@@ -16,7 +16,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -41,6 +40,7 @@ from saealib.execution import (
 )
 from saealib.execution.runtime import execute_strategy_step
 from saealib.identity import PopulationAttribute
+from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline
 from saealib.population import Archive, ParetoArchive, Population
 from saealib.problem import ConstraintHandler, Problem
@@ -386,7 +386,8 @@ def test_build_graph_override_is_shown_to_a_script_under_the_default_filters(
         """\
             import numpy as np
 
-            from saealib import Optimizer, SteadyStateStrategy, Termination
+            from saealib import SteadyStateStrategy, Termination
+            from saealib.optimizer import Optimizer
             from saealib.problem import ConstraintHandler, Problem
 
 

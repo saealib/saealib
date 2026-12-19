@@ -22,7 +22,6 @@ from saealib import (
     LHSInitializer,
     MeanPrediction,
     MutationUniform,
-    Optimizer,
     PopulationAttribute,
     PostEvaluationRequestEvent,
     SequentialSelection,
@@ -43,6 +42,7 @@ from saealib.execution.evaluator import (
 from saealib.execution.history import History, record_evaluations
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy
 from saealib.surrogate.manager import LocalSurrogateManager

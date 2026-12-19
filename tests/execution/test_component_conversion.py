@@ -21,9 +21,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib.algorithms.ga import _GAComponent
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
@@ -34,6 +31,7 @@ from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import RandomInitializer
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.registry import to_spec
 from saealib.surrogate.rbf_kernels import GaussianKernel
 

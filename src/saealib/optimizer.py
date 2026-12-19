@@ -1053,7 +1053,7 @@ class Optimizer:
         The preset fills components that are not already configured via
         ``set_*()``; explicitly set components take precedence.
         """
-        from saealib.defaults import load_preset
+        from saealib.defaults.loader import load_preset
 
         self._preset = load_preset(preset)
         self._configuration_version += 1

@@ -16,9 +16,6 @@ from saealib import (
     Problem,
     max_gen,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
@@ -27,6 +24,7 @@ from saealib.execution.conversion import _convert_components
 from saealib.execution.initializer import LHSInitializer, RandomInitializer
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import preparation_diagnostics
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.optimizer import Optimizer as ResolverOptimizer
 from saealib.registry import to_spec
 from saealib.strategies.ib import _IndividualBasedStrategyComponent

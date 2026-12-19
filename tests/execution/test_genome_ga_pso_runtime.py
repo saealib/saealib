@@ -19,7 +19,6 @@ from saealib import (
     TournamentSelection,
     TruncationSelection,
 )
-from saealib import Optimizer as PublicOptimizer
 from saealib._observations import TRUE
 from saealib.algorithms.base import _AlgorithmComponent, algorithm_context
 from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
@@ -36,6 +35,7 @@ from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
 from saealib.operators import OrderCrossover, SequenceMutation, SwapMutation
 from saealib.operators._rng import _operator_rng
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import _EvaluationPlannerComponent
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,

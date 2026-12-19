@@ -27,9 +27,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib.exceptions import ValidationError
 from saealib.execution.driver import _copy_collection
 from saealib.execution.driving import Optimizer as DrivenOptimizer
@@ -42,6 +39,7 @@ from saealib.execution.initializer import (
 from saealib.operators import OrderCrossover, SwapMutation
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.population.genome import (
     DenseVectorBatch,
     ObjectBatch,

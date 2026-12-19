@@ -17,7 +17,6 @@ from saealib import (
     DirectStrategy,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     ParetoArchive,
     Population,
     PopulationAttribute,
@@ -43,6 +42,7 @@ from saealib.core.contracts import (
     StateContract,
 )
 from saealib.core.state import RUNTIME_GENERATION, StatePatch
+from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline, Stage
 from saealib.population import Archive
 from saealib.strategies.base import TemplateStrategy

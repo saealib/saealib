@@ -23,7 +23,6 @@ from saealib import (
     GenerationStartEvent,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     SerialEvaluator,
@@ -37,6 +36,7 @@ from saealib.core.runtime import SetParameter
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.optimizer import Optimizer
 
 
 def _sphere(x: Any) -> float:

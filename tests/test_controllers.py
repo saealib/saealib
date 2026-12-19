@@ -10,7 +10,6 @@ import pytest
 from saealib import (
     Controller,
     FixedSchedule,
-    Optimizer,
     Problem,
     ReplaceComponent,
     SetParameter,
@@ -26,6 +25,7 @@ from saealib.core.state import (
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.history import History
+from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.registry import build, to_spec
 

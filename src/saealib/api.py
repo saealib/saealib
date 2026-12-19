@@ -2,23 +2,29 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING
+import copy
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from saealib.acquisition.base import AcquisitionFunction
 from saealib.callback import GenerationStartEvent, logging_generation
+from saealib.component.base import Component
+from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.exceptions import ValidationError
+from saealib.execution.bindings import (
+    _build_components_from_spec_static,
+    _default_acquisition_spec,
+)
+from saealib.execution.driving import Optimizer
 from saealib.execution.initializer import LHSInitializer
-from saealib.optimizer import Optimizer, _default_acquisition_spec
 from saealib.problem import Problem
-from saealib.result import Result
+from saealib.result import Result, _result_from_observation
 from saealib.strategies.gb import GenerationBasedStrategy
 from saealib.strategies.ib import IndividualBasedStrategy
 from saealib.strategies.ps import PreSelectionStrategy
 from saealib.surrogate.manager import SurrogateManager
-from saealib.termination import Termination
 from saealib.termination import max_fe as max_fe_cond
 
 if TYPE_CHECKING:
@@ -27,11 +33,11 @@ if TYPE_CHECKING:
     from saealib.algorithms.base import Algorithm
     from saealib.strategies.base import OptimizationStrategy
     from saealib.surrogate.base import Surrogate
+    from saealib.termination import Termination, TerminationCondition
 
 
 # Sentinel distinguishing "argument omitted" (defer to Optimizer's own
-# default resolution) from an explicit ``None`` passed by the caller (which
-# keeps its pre-existing meaning, e.g. surrogate=None raises ValidationError).
+# default resolution) from an explicit ``None`` passed by the caller.
 class _UnsetType:
     def __repr__(self) -> str:
         return "UNSET"
@@ -96,8 +102,8 @@ def _ensure_problem(
 
 
 def _resolve_algorithm(
-    algorithm: str | Algorithm | None, preset: dict, problem: Problem
-) -> Algorithm | None:
+    algorithm: str | Algorithm, preset: dict, problem: Problem
+) -> Algorithm:
     if isinstance(algorithm, str):
         from saealib.registry import _inject_params, build, get
 
@@ -135,14 +141,14 @@ def _resolve_surrogate(
         return surrogate, acquisition
     if isinstance(surrogate, str):
         if surrogate.lower() == "rbf":
-            return Optimizer._build_components_from_spec_static(
+            return _build_components_from_spec_static(
                 preset["surrogate_manager"], problem.dim, problem.direction
             )
         raise ValidationError(
             f"Unknown surrogate: {surrogate!r}. "
             "Use 'rbf' or a Surrogate/SurrogateManager instance."
         )
-    return Optimizer._build_components_from_spec_static(
+    return _build_components_from_spec_static(
         preset["surrogate_manager"],
         problem.dim,
         problem.direction,
@@ -179,6 +185,53 @@ def _resolve_strategy(
         return PreSelectionStrategy(n_candidates=pop_size, n_select=n_select)
 
 
+def _driven_strategy_children(strategy: Component) -> Mapping[str, Any]:
+    attributes, _ = _instance_dictionary(strategy)
+    values: dict[str, Any] = dict(attributes or {})
+    for name, value in _slot_values(strategy).items():
+        values.setdefault(name, value)
+    children: dict[str, Any] = {}
+    for name, value in values.items():
+        if type(name) is not str or not name.isidentifier():
+            continue
+        if isinstance(value, Component) or callable(
+            getattr(type(value), "_for_driver", None)
+        ):
+            children[name] = value
+    return children
+
+
+def _strategy_children(strategy: Any) -> Mapping[str, Any]:
+    if isinstance(strategy, Component):
+        return _driven_strategy_children(strategy)
+    children = getattr(strategy, "children", None)
+    return children if isinstance(children, Mapping) else {}
+
+
+def _with_strategy_children(strategy: Any, updates: Mapping[str, Any]) -> Any:
+    if not updates:
+        return strategy
+    if isinstance(strategy, Component):
+        raise ValidationError(
+            "cannot add children to a driven strategy component; its children are "
+            "given when it is built."
+        )
+    children = dict(_strategy_children(strategy))
+    children.update(updates)
+    copied = copy.copy(strategy)
+    object.__setattr__(copied, "children", children)
+    return copied
+
+
+def _default_strategy(bundled_preset: dict, problem: Problem) -> Any:
+    from saealib.registry import _inject_params, build
+
+    spec = bundled_preset.get("strategy")
+    if isinstance(spec, dict):
+        return build(_inject_params(spec, dim=problem.dim, direction=problem.direction))
+    return IndividualBasedStrategy()
+
+
 def _run(
     problem: Problem,
     algorithm: str | Algorithm | None,
@@ -190,11 +243,43 @@ def _run(
     verbose: bool,
     preset: str | Path | dict | None,
     history_channels: Sequence[str] | None,
+    evaluator: Any,
+    termination: Termination | TerminationCondition | Callable | None,
 ) -> Result:
     dim = problem.dim
 
-    from saealib.defaults import load_defaults
+    from saealib.defaults import load_defaults, load_preset
     from saealib.defaults.loader import select_preset_name
+
+    termination_given = termination is not _UNSET and termination is not None
+    if max_fe is not None and termination_given:
+        raise ValidationError(
+            "max_fe and termination cannot both be given; pass one of them."
+        )
+
+    loaded: dict[str, Any] = {}
+    if preset is not None:
+        loaded = dict(load_preset(preset))
+
+    algorithm_given = algorithm is not _UNSET and algorithm is not None
+    surrogate_given = surrogate is not _UNSET
+    strategy_given = strategy is not _UNSET and strategy is not None
+
+    if "termination" in loaded and (max_fe is not None or termination_given):
+        which = "max_fe" if max_fe is not None else "termination"
+        raise ValidationError(
+            f"preset provides 'termination' and {which} was also given; "
+            "pass one of them."
+        )
+    if "initializer" in loaded and pop_size is not None:
+        raise ValidationError(
+            "preset provides 'initializer' and pop_size was also given; "
+            "pass one of them."
+        )
+    if "strategy" in loaded and strategy_given:
+        raise ValidationError(
+            "preset provides 'strategy' and strategy was also given; pass one of them."
+        )
 
     if algorithm is _UNSET or algorithm is None:
         algorithm_name = None
@@ -206,47 +291,88 @@ def _run(
     preset_name = select_preset_name(defaults, problem, algorithm_name)
     bundled_preset = defaults["presets"][preset_name]
 
-    opt = Optimizer(problem, seed=seed)
-    if pop_size is not None:
-        initializer = LHSInitializer(
-            n_init_archive=max(5 * dim, pop_size),
-            n_init_population=pop_size,
-            seed=seed,
+    strategy_in_preset = "strategy" in loaded
+    strategy_value: Any = loaded.get("strategy") if strategy_in_preset else None
+    if strategy_given:
+        strategy_value = _resolve_strategy(
+            strategy,
+            pop_size if pop_size is not None else 4 * dim,
+            bundled_preset,
+            problem,
         )
-        opt.set_initializer(initializer)
-    if max_fe is not None:
-        opt.set_termination(Termination(max_fe_cond(max_fe)))
-    if history_channels is not None:
-        opt.set_history(history_channels)
+    elif not strategy_in_preset and (algorithm_given or surrogate_given):
+        strategy_value = _default_strategy(bundled_preset, problem)
 
-    if preset is not None:
-        opt.set_preset(preset)
+    if (algorithm_given or surrogate_given) and strategy_value is None:
+        which = "algorithm" if algorithm_given else "surrogate"
+        source = (
+            "preset 'strategy' is None" if strategy_in_preset else "strategy is None"
+        )
+        raise ValidationError(
+            f"{which} was given but {source}; pass a strategy or drop {which}."
+        )
 
-    # Arguments left at _UNSET are not passed to set_*(); Optimizer.run()'s
-    # resolve_defaults() then fills them from the library's bundled preset.
-    if algorithm is not _UNSET:
-        # An explicit None resolves to None here, same as never calling
-        # set_algorithm(); Optimizer.resolve_defaults() then fills it in.
-        opt.set_algorithm(_resolve_algorithm(algorithm, bundled_preset, problem))  # type: ignore
-    if surrogate is not _UNSET:
+    children = _strategy_children(strategy_value)
+    if algorithm_given and "algorithm" in children:
+        raise ValidationError(
+            "algorithm was given and the strategy already has an algorithm child; "
+            "pass one of them."
+        )
+    if surrogate_given and "surrogate_manager" in children:
+        raise ValidationError(
+            "surrogate was given and the strategy already has a surrogate_manager "
+            "child; pass one of them."
+        )
+
+    if isinstance(strategy_value, Component) and (algorithm_given or surrogate_given):
+        given = " and ".join(
+            name
+            for given, name in (
+                (algorithm_given, "algorithm"),
+                (surrogate_given, "surrogate"),
+            )
+            if given
+        )
+        raise ValidationError(
+            f"{given} cannot be added to a driven strategy component; its children "
+            "are given when it is built."
+        )
+
+    updates: dict[str, Any] = {}
+    if algorithm_given:
+        updates["algorithm"] = _resolve_algorithm(algorithm, bundled_preset, problem)
+    if surrogate_given:
         manager, acquisition = _resolve_surrogate(surrogate, problem, bundled_preset)
-        opt.set_surrogate_manager(manager)
-        if opt.acquisition is None and acquisition is not None:
-            opt.set_acquisition(acquisition)
-    if strategy is not _UNSET:
-        opt.set_strategy(
-            _resolve_strategy(
-                strategy,
-                pop_size if pop_size is not None else 4 * dim,
-                bundled_preset,
-                problem,
-            )  # type: ignore
+        updates["surrogate_manager"] = manager
+        if acquisition is not None and "acquisition" not in children:
+            updates["acquisition"] = acquisition
+
+    optimizer_kwargs: dict[str, Any] = {}
+    for key in ("strategy", "initializer", "termination", "comparator"):
+        if key in loaded:
+            optimizer_kwargs[key] = loaded[key]
+    if strategy_given or updates:
+        optimizer_kwargs["strategy"] = _with_strategy_children(strategy_value, updates)
+    if pop_size is not None:
+        optimizer_kwargs["initializer"] = LHSInitializer(
+            max(5 * dim, pop_size), pop_size
         )
+    if max_fe is not None:
+        optimizer_kwargs["termination"] = max_fe_cond(max_fe)
+    elif termination_given:
+        optimizer_kwargs["termination"] = termination
 
-    if not verbose:
-        opt.cbmanager.unregister(GenerationStartEvent, logging_generation)
-
-    return Result.from_state(opt.run())
+    opt = Optimizer(problem, **optimizer_kwargs)
+    with opt.create_runtime(
+        seed=seed,
+        evaluator=evaluator,
+        history_channels=history_channels,
+    ) as runtime:
+        if not verbose:
+            runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
+        observation = runtime.run()
+        history = runtime._runtime.optimization.history
+    return _result_from_observation(observation, history=history)
 
 
 # ---------------------------------------------------------------------------
@@ -270,6 +396,8 @@ def minimize(
     pop_size: int | None = None,
     seed: int | None = None,
     history_channels: Sequence[str] | None = None,
+    evaluator: Any = None,
+    termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted minimization.
@@ -307,21 +435,28 @@ def minimize(
         omitted, the library's bundled default preset resolves it (currently
         individual-based).
     preset : str, Path, dict, or None, optional
-        A preset (YAML file path or dict) providing default component
-        configuration. See :meth:`Optimizer.set_preset`. Components explicitly
-        passed via *algorithm*/*surrogate*/*strategy* still take precedence.
+        A preset (YAML file path or dict) providing component configuration.
+        See :func:`saealib.defaults.load_preset`. Passing a preset key
+        together with an explicit argument for the same part is an error.
     max_fe : int or None
-        Maximum true function evaluations. If omitted, semantic defaults or the
-        ``200 * dim`` fallback are used.
+        Maximum true function evaluations, as the soft termination
+        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a
+        preset ``termination``.
     pop_size : int or None
-        Population size. Semantic defaults from the configured composition are
-        used when omitted, with ``4 * dim`` as the fallback.
+        Population size. Uses an :class:`LHSInitializer` sized for the
+        population and authoritative archive when given.
     seed : int or None
-        Random seed for :class:`LHSInitializer`.
+        Random seed of the run's stream table.
     history_channels : sequence of str or None
         Execution history channels to record. ``None`` keeps the default
         summary history. Include ``"evaluation"`` to record every true
         evaluation result.
+    evaluator : Evaluator or None
+        Evaluator the run submits to. ``None`` uses a serial evaluator.
+    termination : Termination, TerminationCondition, callable, or None
+        Stopping condition. ``None`` means omitted, so the default stop
+        condition applies. Cannot be combined with ``max_fe`` or a preset
+        ``termination``.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -351,6 +486,8 @@ def minimize(
         verbose,
         preset,
         history_channels,
+        evaluator,
+        termination,
     )
 
 
@@ -370,6 +507,8 @@ def maximize(
     pop_size: int | None = None,
     seed: int | None = None,
     history_channels: Sequence[str] | None = None,
+    evaluator: Any = None,
+    termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     verbose: bool = True,
 ) -> Result:
     """Run surrogate-assisted maximization.
@@ -411,21 +550,28 @@ def maximize(
         omitted, the library's bundled default preset resolves it (currently
         individual-based).
     preset : str, Path, dict, or None, optional
-        A preset (YAML file path or dict) providing default component
-        configuration. See :meth:`Optimizer.set_preset`. Components explicitly
-        passed via *algorithm*/*surrogate*/*strategy* still take precedence.
+        A preset (YAML file path or dict) providing component configuration.
+        See :func:`saealib.defaults.load_preset`. Passing a preset key
+        together with an explicit argument for the same part is an error.
     max_fe : int or None
-        Maximum true function evaluations. If omitted, semantic defaults or the
-        ``200 * dim`` fallback are used.
+        Maximum true function evaluations, as the soft termination
+        ``max_fe(max_fe)``. Cannot be combined with ``termination`` or a
+        preset ``termination``.
     pop_size : int or None
-        Population size. Semantic defaults from the configured composition are
-        used when omitted, with ``4 * dim`` as the fallback.
+        Population size. Uses an :class:`LHSInitializer` sized for the
+        population and authoritative archive when given.
     seed : int or None
-        Random seed for :class:`LHSInitializer`.
+        Random seed of the run's stream table.
     history_channels : sequence of str or None
         Execution history channels to record. ``None`` keeps the default
         summary history. Include ``"evaluation"`` to record every true
         evaluation result.
+    evaluator : Evaluator or None
+        Evaluator the run submits to. ``None`` uses a serial evaluator.
+    termination : Termination, TerminationCondition, callable, or None
+        Stopping condition. ``None`` means omitted, so the default stop
+        condition applies. Cannot be combined with ``max_fe`` or a preset
+        ``termination``.
     verbose : bool
         If ``False``, suppress per-generation log output. Default: ``True``.
 
@@ -455,4 +601,6 @@ def maximize(
         verbose,
         preset,
         history_channels,
+        evaluator,
+        termination,
     )

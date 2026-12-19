@@ -26,7 +26,6 @@ from saealib import (
     LHSInitializer,
     MutationUniform,
     OptimizationState,
-    Optimizer,
     ParetoArchive,
     Population,
     PopulationAttribute,
@@ -44,6 +43,7 @@ from saealib.core.state import (
 )
 from saealib.execution import AsyncEvaluationScheduler
 from saealib.execution.evaluator import AsyncEvaluator, SerialEvaluator
+from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import _RequestPlanner
 from saealib.policies.feedback import ComparatorWorstFallback, MixedFeedback
 from saealib.surrogate.training_set import (

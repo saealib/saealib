@@ -13,7 +13,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -24,6 +23,7 @@ from saealib.core.compiler.diagnostics import ContractPath
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline
 from saealib.policies.feedback import TrueOnlyFeedback
 from saealib.problem import Problem

@@ -15,7 +15,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -24,6 +23,7 @@ from saealib import (
 from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
 from saealib.identity import PopulationAttribute
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import (
     DirectStrategy,

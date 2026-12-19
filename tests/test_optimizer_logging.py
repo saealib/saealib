@@ -7,21 +7,23 @@ from integration.test_async_workflow import (
     requests,
 )
 
-from saealib import minimize
+from saealib import Problem
 from saealib.execution import AsyncEvaluationScheduler
+from saealib.optimizer import Optimizer
+from saealib.termination import Termination, max_fe
 
 
-def test_minimize_logs_resolved_bundled_defaults_and_run_boundaries(caplog):
+def test_optimizer_logs_resolved_bundled_defaults_and_run_boundaries(caplog):
+    problem = Problem(
+        func=lambda x: np.sum(x**2),
+        dim=1,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0],
+        ub=[1.0],
+    )
     with caplog.at_level(logging.DEBUG, logger="saealib.optimizer"):
-        minimize(
-            lambda x: np.sum(x**2),
-            dim=1,
-            lb=[-1.0],
-            ub=[1.0],
-            max_fe=1,
-            seed=0,
-            verbose=False,
-        )
+        (Optimizer(problem, seed=0).set_termination(Termination(max_fe(1))).run())
 
     records = [
         record for record in caplog.records if record.name == "saealib.optimizer"

@@ -1,23 +1,16 @@
 """Contract tests for dynamic-environment named archives."""
 
-import importlib.util
-import sys
 from pathlib import Path
 
 import numpy as np
+from _example_loader import load_example_module
 
 from saealib.callback import GenerationStartEvent, logging_generation
 
 
 def _load_example():
     path = Path(__file__).parents[1] / "examples" / "generality_dynamic_archive.py"
-    if str(path.parent) not in sys.path:
-        sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location("generality_dynamic_archive", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_example_module("generality_dynamic_archive", path)
 
 
 def test_environment_archives_are_distinct_and_keep_distinct_rows():

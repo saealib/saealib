@@ -27,7 +27,6 @@ from saealib import (
     LHSInitializer,
     MutationUniform,
     NonDominatedSorter,
-    Optimizer,
     Problem,
     RBFSurrogate,
     SequentialSelection,
@@ -58,6 +57,7 @@ from saealib.comparators import (
 )
 from saealib.comparators.comparators import _normalize_objectives
 from saealib.context import OptimizationState
+from saealib.optimizer import Optimizer
 from saealib.population import (
     Archive,
     ParetoArchive,

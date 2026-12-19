@@ -26,7 +26,6 @@ from saealib import (
     GaussianKernel,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     Termination,
@@ -43,6 +42,7 @@ from saealib.core.graph_builder import (
 from saealib.exceptions import ValidationError
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.optimizer import Optimizer
 from saealib.pipeline import ComponentRef, Pipeline, Repeat, Stage
 from saealib.policies.evaluation import (
     EvaluateAll,

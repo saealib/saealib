@@ -4,6 +4,7 @@ import pytest
 
 import saealib
 from saealib.exceptions import ConfigurationError, SaealibError, ValidationError
+from saealib.optimizer import Optimizer
 
 
 class TestHierarchy:
@@ -80,7 +81,7 @@ class TestMinimizeBoundary:
 
 
 class TestOptimizerBoundary:
-    def _misconfigured_optimizer(self) -> saealib.Optimizer:
+    def _misconfigured_optimizer(self) -> Optimizer:
         """An Optimizer with an inconsistency that library defaults cannot
         resolve (comparator direction length mismatched with n_obj), as
         opposed to merely-unset components, which are auto-filled by
@@ -97,7 +98,7 @@ class TestOptimizerBoundary:
             lb=[-5.0, -5.0],
             ub=[5.0, 5.0],
         )
-        return saealib.Optimizer(problem).set_comparator(
+        return Optimizer(problem).set_comparator(
             ParetoComparator(direction=np.array([1.0, 1.0]))
         )
 

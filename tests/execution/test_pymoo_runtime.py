@@ -46,9 +46,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm, _PymooComponent
 from saealib.component.position import Position
@@ -74,6 +71,7 @@ from saealib.execution.initializer import RandomInitializer as DrivenRandom
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.execution.random_streams import _derive_stream
 from saealib.operators import PymooCrossover, PymooMutation
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.feedback import MixedFeedback
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch

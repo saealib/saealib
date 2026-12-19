@@ -21,7 +21,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     PreSelectionStrategy,
     SequentialSelection,
     Termination,
@@ -66,6 +65,7 @@ from saealib.execution.history import (
 )
 from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.optimizer import Optimizer
 from saealib.pipeline import Branch, Pipeline
 from saealib.policies.evaluation import EvaluationPlan
 from saealib.population.genome import DenseVectorBatch

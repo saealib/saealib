@@ -12,7 +12,6 @@ import pytest
 from saealib import (
     PSO,
     LHSInitializer,
-    Optimizer,
     PymooAlgorithm,
     Termination,
     max_gen,
@@ -23,6 +22,7 @@ from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
 from saealib.execution.runner import Runner
 from saealib.operators import CrossoverBLXAlpha, MutationUniform
 from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy
 

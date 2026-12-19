@@ -423,7 +423,6 @@ def _two_objective_problem():
 def test_one_surrogate_instance_at_two_positions_of_one_configuration_runs() -> None:
     from saealib import (
         GA,
-        Optimizer,
         RandomInitializer,
         Termination,
         TournamentSelection,
@@ -432,6 +431,7 @@ def test_one_surrogate_instance_at_two_positions_of_one_configuration_runs() -> 
     )
     from saealib.acquisition import MeanPrediction
     from saealib.operators import CrossoverSBX, MutationUniform
+    from saealib.optimizer import Optimizer
     from saealib.strategies import PreSelectionStrategy
     from saealib.surrogate.manager import GlobalSurrogateManager
 

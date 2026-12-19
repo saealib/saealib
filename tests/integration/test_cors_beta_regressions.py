@@ -21,7 +21,6 @@ from saealib import (
     GaussianKernel,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     RBFSurrogate,
     SequentialSelection,
     Termination,
@@ -33,6 +32,7 @@ from saealib.callback import AcquisitionEndEvent
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
 from saealib.execution.driving import Progress
+from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import TopKEvaluation
 from saealib.problem import Problem
 from saealib.strategies.ps import PreSelectionStrategy

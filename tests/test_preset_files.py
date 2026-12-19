@@ -26,14 +26,12 @@ from saealib import (
     TruncationSelection,
     max_fe,
 )
-from saealib import (
-    Optimizer as PublicOptimizer,
-)
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.defaults.presets import load_preset, save_preset
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
 from saealib.execution.driving import OptimizationStrategy
+from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.registry import register, to_spec
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen

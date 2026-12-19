@@ -15,7 +15,6 @@ from matplotlib.figure import Figure
 from saealib import (
     DirectStrategy,
     GenomeInitializer,
-    Optimizer,
     Problem,
     Termination,
     max_gen,
@@ -28,6 +27,7 @@ from saealib.operators import (
     SwapMutation,
     TruncationSelection,
 )
+from saealib.optimizer import Optimizer
 from saealib.result import Result
 from saealib.space import PermutationSpace
 from saealib.viz import plot_result

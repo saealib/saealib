@@ -13,7 +13,6 @@ from saealib import (
     CrossoverBLXAlpha,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -29,6 +28,7 @@ from saealib.execution import (
     Evaluator,
     SerialEvaluator,
 )
+from saealib.optimizer import Optimizer
 from saealib.problem import InequalityConstraint, Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy
 from saealib.surrogate.manager import LocalSurrogateManager

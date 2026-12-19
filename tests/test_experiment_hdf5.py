@@ -4,10 +4,11 @@ import importlib.util
 import numpy as np
 import pytest
 
-from saealib import Optimizer, Problem
+from saealib import Problem
 from saealib.exceptions import ValidationError
 from saealib.experiment import AlgorithmEntry, ExperimentConfig, run_trial
 from saealib.experiment._hdf5 import _require_h5py, read_hdf5_trial, write_trial
+from saealib.optimizer import Optimizer
 from saealib.space import PermutationSpace
 from saealib.termination import Termination, max_fe
 
@@ -101,11 +102,12 @@ def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
 @requires_h5py
 def test_hdf5_omits_x_for_non_dense_space(tmp_path):
     space = PermutationSpace(8)
-    from saealib import Optimizer, Problem
+    from saealib import Problem
     from saealib.algorithms import GenomeGA
     from saealib.execution.initializer import GenomeInitializer
     from saealib.operators import OrderCrossover, SequentialSelection, SwapMutation
     from saealib.operators.selection import TruncationSelection
+    from saealib.optimizer import Optimizer
     from saealib.strategies import DirectStrategy
     from saealib.termination import Termination, max_gen
 

@@ -22,7 +22,6 @@ from saealib import (
     GenerationEndEvent,
     LHSInitializer,
     MutationUniform,
-    Optimizer,
     SequentialSelection,
     Termination,
     TruncationSelection,
@@ -37,6 +36,7 @@ from saealib.execution.bindings import BINDING_SLOTS
 from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import _OptimizerEnvironment, create_runtime
+from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, SteadyStateStrategy
 

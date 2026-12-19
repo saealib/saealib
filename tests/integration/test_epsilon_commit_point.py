@@ -17,7 +17,6 @@ from saealib import (
     LHSInitializer,
     MeanPrediction,
     MutationUniform,
-    Optimizer,
     Problem,
     SequentialSelection,
     SetParameter,
@@ -30,6 +29,7 @@ from saealib import (
 from saealib.callback import CallbackManager, GenerationStartEvent
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.optimizer import Optimizer
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 

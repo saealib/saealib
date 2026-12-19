@@ -10,7 +10,6 @@ from saealib import (
     InequalityConstraint,
     IslandModel,
     LHSInitializer,
-    Optimizer,
     Population,
     PopulationAttribute,
     Problem,
@@ -20,6 +19,7 @@ from saealib import (
     max_fe,
 )
 from saealib.exceptions import ValidationError
+from saealib.optimizer import Optimizer
 
 
 def _optimizer(seed: int, max_evaluations: int = 4) -> Optimizer:

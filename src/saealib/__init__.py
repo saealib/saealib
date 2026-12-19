@@ -46,6 +46,7 @@ from saealib.exceptions import (
     SaealibError,
     ValidationError,
 )
+from saealib.execution.driving import Optimizer
 from saealib.execution.evaluator import (
     AsyncEvaluator,
     EvaluationErrorInfo,
@@ -83,7 +84,6 @@ from saealib.operators import (
     TournamentSelection,
     TruncationSelection,
 )
-from saealib.optimizer import Optimizer
 from saealib.pipeline import (
     Branch,
     Condition,

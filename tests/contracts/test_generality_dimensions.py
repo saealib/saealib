@@ -21,12 +21,12 @@ from saealib import (
     DirectStrategy,
     IndividualBasedStrategy,
     LHSInitializer,
-    Optimizer,
     SklearnGPRSurrogate,
     Termination,
     max_fe,
 )
 from saealib.acquisition import EHVIAcquisition
+from saealib.optimizer import Optimizer
 
 
 def _run_direct(problem, seed=5):

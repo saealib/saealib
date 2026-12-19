@@ -303,12 +303,22 @@ class ExperimentConfig:
         Optimizer
             A configured, not-yet-run optimizer.
         """
+        from saealib.defaults.presets import _read_nested
         from saealib.execution.driving import Optimizer
 
         preset = trial.algorithm.preset
+        preset_data = dict(preset) if isinstance(preset, Mapping) else preset
+        if preset_data is not None and self.termination is not None:
+            nested = _read_nested(preset_data)
+            if "optimizer" in nested:
+                raise ValidationError(
+                    "Cannot combine experiment 'termination' with an optimizer-form "
+                    "preset; set the termination inside the preset's "
+                    "'optimizer.params'."
+                )
         optimizer = Optimizer.from_problem_file(
             trial.problem,
-            preset=dict(preset) if isinstance(preset, Mapping) else preset,
+            preset=preset_data,
         )
         if self.termination is not None:
             optimizer.termination = build_termination(self.termination)

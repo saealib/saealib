@@ -91,6 +91,7 @@ class Islands(Optimizer):
     _required_children: ClassVar[tuple[str, ...]] = ()
     _assumptions: ClassVar[dict[str, bool]] = {
         "population.accepts_injected_rows": False,
+        "archive.accepts_injected_rows": False,
     }
 
     def __init__(

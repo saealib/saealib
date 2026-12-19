@@ -931,12 +931,12 @@ class ComponentTree(Mapping[Position, Component]):
             owner = parents[position]
             if owner is not None:
                 children[owner].append(position)
-        object.__setattr__(self, "_components", MappingProxyType(dict(components)))
-        object.__setattr__(self, "_parents", MappingProxyType(dict(parents)))
+        object.__setattr__(self, "_components", MappingProxyType(components))
+        object.__setattr__(self, "_parents", MappingProxyType(parents))
         object.__setattr__(
             self,
             "_position_by_identity",
-            MappingProxyType(dict(position_by_identity)),
+            MappingProxyType(position_by_identity),
         )
         object.__setattr__(
             self,

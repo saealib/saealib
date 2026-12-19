@@ -256,13 +256,31 @@ class OptimizationState:
         )
         return clone
 
-    def _with_merged_archive(self, archive: Any, fe: int) -> OptimizationState:
+    def _with_merged_archive(
+        self,
+        archive: Any,
+        fe: int,
+        *,
+        problem: Any = None,
+        direction: Any = None,
+        n_obj: int | None = None,
+    ) -> OptimizationState:
         """Return an instance of this observation with a merged archive and fe."""
         clone = object.__new__(OptimizationState)
         for name in OptimizationState.__slots__:
             object.__setattr__(clone, name, object.__getattribute__(self, name))
         object.__setattr__(clone, "_archive", _read_only_collection_value(archive))
         object.__setattr__(clone, "_fe", int(fe))
+        if problem is not None:
+            object.__setattr__(
+                clone,
+                "_problem",
+                problem if isinstance(problem, ProblemView) else ProblemView(problem),
+            )
+        if direction is not None:
+            object.__setattr__(clone, "_direction", _frozen_array(direction))
+        if n_obj is not None:
+            object.__setattr__(clone, "_n_obj", int(n_obj))
         return clone
 
     @property

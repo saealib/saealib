@@ -111,9 +111,9 @@ from saealib.execution._optimization_parts import (
     _explicit_problem,
     _optimization_parts,
     _OptimizationPart,
-    _position_problems,
     _prepare_child_comparators,
     _problem_decided,
+    position_problems,
 )
 from saealib.execution.commit import (
     _POPULATION_TARGET,
@@ -135,13 +135,12 @@ from saealib.execution.commit import (
     _portable_checkpointing_refusal,
     _record_pending,
     _RecordStore,
-    _refuses_injected_rows,
     _request_payloads,
     _rollback_failure,
     _row_target,
     _run_commit_point,
-    _same_evaluated_problem,
     _value_key,
+    same_evaluated_problem,
 )
 from saealib.execution.component_streams import _bind_tree
 from saealib.execution.continuation import fidelity_continuation
@@ -381,7 +380,7 @@ def _take_from_component(component: Any, result: Any) -> None:
         )
     if result.data is not run.data:
         raise ValidationError(f"{position}: the observation belongs to another run")
-    if not _same_evaluated_problem(result.problem, owner.problem):
+    if not same_evaluated_problem(result.problem, owner.problem):
         raise ConfigurationError(
             f"{position}: the observation solves a different problem",
             code="take_problem",
@@ -629,12 +628,6 @@ class _OptimizationTables:
         """Return whether this table set outlives the step it was created in."""
         return self is self.run._tables
 
-    def _call_metadata(self) -> tuple[Any, int | None]:
-        """Return the branch call key and outer step for this table's copies."""
-        if self.outlives_step:
-            return None, None
-        return self.call_key, self.call_step
-
     @property
     def root_position(self) -> Position:
         """Return the position of the root component of this set's tree."""
@@ -774,7 +767,7 @@ class _OptimizationTables:
                 f"{type(component).__name__} is not an optimization of this run",
                 code="component_unbound",
             )
-        problems = _position_problems(self.tree, self.optimization.problem)
+        problems = position_problems(self.tree, self.optimization.problem)
         problem = problems[position]
         completion, _refill, failure = _mode_facts(
             component, None, self.run.failed_trial_results
@@ -782,7 +775,6 @@ class _OptimizationTables:
         if failure is not None:
             raise failure
         self._register_problem(position, problem)
-        key, history_step = self._call_metadata()
         optimization = _Optimization(
             self.run,
             component,
@@ -792,11 +784,10 @@ class _OptimizationTables:
             refill=False,
             history_channels=self.run._history_channels.get(position, ()),
             tables=self,
-            key=key,
-            history_step=history_step,
+            key=self.call_key,
+            history_step=self.call_step,
         )
         self.optimizations[position] = optimization
-        self.run._register_history(optimization)
         return optimization
 
     def _start(
@@ -815,7 +806,7 @@ class _OptimizationTables:
             self.store,
             self.tree,
             self,
-            _position_problems(self.tree, problem),
+            position_problems(self.tree, problem),
             on_external_write=self.run._on_external_write,
             notify_previous=False,
             on_set_params=self.run._on_set_params,
@@ -823,7 +814,6 @@ class _OptimizationTables:
             on_pending=self.run,
         )
         self._refresh_optimization_positions()
-        key, history_step = self._call_metadata()
         optimization = _Optimization(
             self.run,
             root,
@@ -833,12 +823,11 @@ class _OptimizationTables:
             refill=refill,
             history_channels=history_channels,
             tables=self,
-            key=key,
-            history_step=history_step,
+            key=self.call_key,
+            history_step=self.call_step,
         )
         self.optimization = optimization
         self.optimizations[position] = optimization
-        self.run._register_history(optimization)
         for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
             self.hooks.subscribe(self._route_role_call, role=role)
         self.hooks.subscribe(
@@ -938,7 +927,7 @@ class _Runtime:
         callbacks: CallbackManager | None = None,
         history_channels: Any = None,
         portable_checkpointing: bool = False,
-        original_optimizations: dict[int, tuple[Any, Position]] | None = None,
+        original_optimizations: dict[int, tuple[Any, Any, Position]] | None = None,
     ) -> None:
         if not _carries_optimization_role(root):
             raise ConfigurationError(
@@ -983,7 +972,7 @@ class _Runtime:
         self.allocator = IDAllocator()
         hooks = _RoleHooks(allocator=self.allocator, trace=[] if trace else None)
         store = _BindingStore(hooks=hooks)
-        position_problems = _position_problems(tree, problem)
+        problems_by_position = position_problems(tree, problem)
         root_problem = _explicit_problem(root)
         if root_problem is not None and root_problem is not problem:
             raise _config_error(
@@ -1010,14 +999,14 @@ class _Runtime:
             enclosing = (
                 ()
                 if root_position == Position.root()
-                else _enclosing_problems(tree, root_position, position_problems)
+                else _enclosing_problems(tree, root_position, problems_by_position)
             )
             _check_optimization(
                 part,
-                store.problem_view(position_problems[root_position]),
+                store.problem_view(problems_by_position[root_position]),
                 enclosing,
             )
-        _check_initial_budgets(tree, position_problems, decided_only=True)
+        _check_initial_budgets(tree, problems_by_position, decided_only=True)
         self._history_channels = _parse_history_channels(tree, history_channels)
         self._histories: list[_HistoryEntry] = []
         self._original_optimizations = (
@@ -1077,23 +1066,23 @@ class _Runtime:
             store.close()
             raise
 
-    def _register_history(self, optimization: _Optimization) -> None:
+    def _register_history(self, optimization: _Optimization) -> _HistoryEntry | None:
         """Record one optimization's history entry when it has a history."""
-        if optimization.history is None or optimization._history_entry is not None:
-            return
+        if optimization.history is None:
+            return None
+        tables = optimization.tables
         entry = _HistoryEntry(
             position=optimization.position,
-            step=optimization.history_step,
-            key=optimization.key,
+            step=tables.call_step,
+            key=tables.call_key,
             history=optimization.history,
         )
-        optimization._history_entry = entry
         self._histories.append(entry)
-        tables = optimization.tables
         if not tables.outlives_step:
             journal = tables.hooks.journal
             if journal is not None:
                 journal.record_restore(lambda entry=entry: self._remove_history(entry))
+        return entry
 
     def _remove_history(self, entry: _HistoryEntry) -> None:
         """Drop one history entry when its branch creation is rolled back."""
@@ -1445,14 +1434,16 @@ class _Runtime:
             If ``command`` is none of the accepted commands, if the rows of a
             row request are missing, misshaped, not numeric, or not accepted by
             the problem's space, if the values of an evaluated-row request are
-            missing, misshaped, or NaN, if a controller asks for rows while it
-            decides, or if the published tree refuses rows for the population
-            (``population.accepts_injected_rows=False``).
+            missing, misshaped, or NaN, or if a controller asks for rows while
+            it decides.
         ConfigurationError
             If the run is closed (``runtime_closed``), if a `ReplaceComponent`
             names the root or a position that is not a place, if a
             `SetParameter` names an unplaced or unbound target, a reserved name,
-            an undeclared name, or a structural value, or if the request is
+            an undeclared name, or a structural value, if the published tree
+            refuses rows for the target record
+            (``population.accepts_injected_rows=False`` or
+            ``archive.accepts_injected_rows=False``), or if the request is
             made while a commit point applies its records and is outside a
             controller's consultation (``commit_point_no_write``).
         BaseException
@@ -1505,11 +1496,19 @@ class _Runtime:
                 self.optimization._rows = [*self.optimization._rows, rows]
             return
         self._refuse_commit_window()
-        record = _accept_command(self, command, self._commit_source(), self._earlier)
         commit = self._commit
         if commit is not None:
+            if commit.controller_source is not None:
+                record = commit._accept_controller_command(command)
+                if record is not None:
+                    commit.add_command(record)
+                return
+            record = _accept_command(
+                self, command, self._commit_source(), self._earlier
+            )
             commit.add_command(record)
             return
+        record = _accept_command(self, command, self._commit_source(), self._earlier)
         self._records.put(record)
 
     def _refuse_unusable_request(self) -> None:
@@ -1820,7 +1819,6 @@ class _Optimization:
         self.problem = problem
         self.key = key
         self.history_step = history_step
-        self._history_entry: _HistoryEntry | None = None
         self._advancing = False
         self._branches: list[_OptimizationTables] = []
         self._used_keys: set[tuple[Position, str | int]] = set()
@@ -1933,9 +1931,7 @@ class _Optimization:
         """Queue candidate rows for this optimization's next step."""
         _row_target(target)
         self._require_child_call("receive()")
-        self._check_accepts_own_rows()
-        if target == _POPULATION_TARGET:
-            self._check_takes_rows()
+        self._check_takes_rows(target)
         genomes = _receive_genomes(self, x)
         if not len(genomes) or self._finished:
             return
@@ -1952,8 +1948,7 @@ class _Optimization:
                 f"{type(command).__name__}"
             )
         self._require_child_call("request()")
-        self._check_accepts_own_rows()
-        self._check_takes_rows()
+        self._check_takes_rows(_POPULATION_TARGET)
         self._apply_replace_in_population(command)
 
     def _discard_rows(self) -> None:
@@ -2010,7 +2005,7 @@ class _Optimization:
                 f"{self.position}: the optimization is no longer placed in its tree",
                 code="component_unbound",
             )
-        problems = _position_problems(tree, self.tables.optimization.problem)
+        problems = position_problems(tree, self.tables.optimization.problem)
         _check_optimization(
             part,
             self.tables.store.problem_view(self.problem),
@@ -3697,47 +3692,13 @@ class _Optimization:
             self._receive(trial)
         return taken
 
-    def _has_child_optimizations(self) -> bool:
-        """Return whether this optimization owns any nested optimization."""
-        tree = self.tables.tree
-        parts = _optimization_parts(tree)
-        prefix = self.position.parts
-        for position in parts:
-            if position == self.position:
-                continue
-            if (
-                len(position.parts) > len(prefix)
-                and position.parts[: len(prefix)] == prefix
-            ):
-                return True
-        return False
-
-    def _check_accepts_own_rows(self) -> None:
-        """Refuse row requests on a strategy-less container's own record."""
-        if getattr(self.root, "strategy", None) is not None:
-            return
-        if not self._has_child_optimizations():
-            return
-        where = str(self.position) or "<root>"
-        raise _config_error(
-            self.position,
-            f"{type(self.root).__name__} at {where} keeps no rows of its own; "
-            "pass rows to one of its child optimizations with receive() instead",
-            "optimization_takes_no_rows",
+    def _check_takes_rows(self, target: str = _POPULATION_TARGET) -> None:
+        """Refuse when a component of this optimization refuses outside rows."""
+        refusal = _injected_rows_refusal(
+            _optimization_parts(self.tables.tree)[self.position], target
         )
-
-    def _check_takes_rows(self) -> None:
-        """Refuse when a component of this optimization takes no outside rows."""
-        tree = self.tables.tree
-        position = _refuses_injected_rows(_optimization_parts(tree)[self.position])
-        if position is not None:
-            raise _config_error(
-                position,
-                f"{type(tree[position]).__name__} at {position} declares "
-                "population.accepts_injected_rows=False, so "
-                f"the optimization at {self.position} cannot take rows from outside",
-                "optimization_takes_no_rows",
-            )
+        if refusal is not None:
+            raise refusal[1]
 
     def _apply_replace_in_population(self, command: ReplaceInPopulation) -> None:
         """Overwrite rows of this optimization's published population by ID."""
@@ -4169,12 +4130,17 @@ class _Optimization:
             publication.observation = publication.observation._with_finish_reason(
                 publication.finish_reason
             )
+        register_history = self.step_index == 0 and publication.step_index > 0
         if trial is not None:
             self._swap_published(trial)
             self.gen = publication.gen
             self.decision_count = publication.decision_count
             self.step_index = publication.step_index
         self._observation = publication.observation
+        if register_history:
+            entry = self._run._register_history(self)
+            if entry is not None:
+                self._on_failure(lambda entry=entry: self._run._remove_history(entry))
         if publication.finish_reason is not None:
             self._mark_finished(publication.finish_reason)
         self._trial = None
@@ -5037,6 +5003,12 @@ def _replace_row_values(
                 f"{source_values.shape!r} does not match target schema shape "
                 f"{expected_shape!r}"
             )
+        if name in {"f", "g", "cv"}:
+            values[name] = np.asarray(
+                _rows_value(source_values, expected_shape, name),
+                dtype=target_attr.dtype,
+            )
+            continue
         values[name] = np.asarray(source_values, dtype=target_attr.dtype).copy()
     return values
 
@@ -5182,10 +5154,12 @@ def _owned_rows_request(optimization: Any, command: Any) -> Any:
     Raises
     ------
     ValidationError
-        If a controller asks for rows, if the published tree refuses rows for
-        the population, if the problem's space refuses the batch, or if a value
-        of an evaluated-row request is missing, misshaped, not numeric, or not a
-        number, or if constraint values are given for an unconstrained problem.
+        If a controller asks for rows, if the problem's space refuses the
+        batch, or if a value of an evaluated-row request is missing, misshaped,
+        not numeric, or not a number, or if constraint values are given for an
+        unconstrained problem.
+    ConfigurationError
+        If the published tree refuses rows for the target record.
     """
     runtime = optimization._run
     commit = runtime._commit
@@ -5194,7 +5168,6 @@ def _owned_rows_request(optimization: Any, command: Any) -> Any:
             f"{commit.controller_source} cannot add rows: a controller changes "
             "components and parameters only"
         )
-    optimization._check_accepts_own_rows()
     part = _optimization_parts(runtime._tables.tree)[optimization.position]
     refusal = _injected_rows_refusal(part, command.target)
     if refusal is not None:

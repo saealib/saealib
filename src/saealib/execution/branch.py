@@ -160,7 +160,7 @@ def _copy_template(
     tree = build_tree(copied, at=template_position)
     if _driver._prepare_child_comparators(tree, problem):
         tree = build_tree(copied, at=template_position)
-    problems = _driver._position_problems(tree, problem)
+    problems = _driver.position_problems(tree, problem)
     for part in _driver._optimization_parts(tree).values():
         part_problem = problems[part.root]
         enclosing = (
@@ -235,9 +235,7 @@ def _create_branch(
                 "optimization_takes_no_rows",
             )
         rows = _start_rows(population, resolved, template_position)
-    outer_problems = _driver._position_problems(
-        tables.tree, tables.optimization.problem
-    )
+    outer_problems = _driver.position_problems(tables.tree, tables.optimization.problem)
     enclosing = (
         *_driver._enclosing_problems(tables.tree, template_position, outer_problems),
         *tables.enclosing,

@@ -661,7 +661,11 @@ class Optimizer(Component):
         import importlib.util
 
         from saealib.algorithms.base import Algorithm
-        from saealib.defaults.presets import _load_preset_kwargs
+        from saealib.defaults.presets import (
+            _bind_preset_optimizer,
+            _load_preset_kwargs,
+            _read_nested,
+        )
         from saealib.policies.evaluation import EvaluationPlanner
         from saealib.policies.feedback import FeedbackBuilder
         from saealib.problem import Problem
@@ -704,6 +708,13 @@ class Optimizer(Component):
                     f"instance, got {type(component).__name__}"
                 )
             components[name] = component
+        nested = _read_nested(preset) if preset is not None else {}
+        if "optimizer" in nested:
+            return _bind_preset_optimizer(
+                problem,
+                nested["optimizer"],
+                tuple(components),
+            )
         kwargs = _load_preset_kwargs(preset, components=components)
         return cls(problem, **kwargs)
 

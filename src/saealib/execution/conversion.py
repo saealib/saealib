@@ -42,7 +42,7 @@ def _convert_components(value: Any, *, problem: Any = None) -> Any:
         original value.
     """
     memo: dict[int, Any] = {}
-    result, changed = _convert(value, memo, set(), problem, allow_comparator=True)
+    result, changed = _convert(value, memo, set(), problem)
     return result if changed else value
 
 
@@ -65,23 +65,21 @@ def _convert(
     memo: dict[int, Any],
     active: set[int],
     problem: Any,
-    *,
-    allow_comparator: bool,
 ) -> tuple[Any, bool]:
     if _is_component(value):
-        return _convert_component(value, memo, active, problem)
+        return _convert_component(value, memo, active)
     converter = getattr(value, "_for_driver", None)
     if callable(converter):
-        return _convert_old_style(value, converter, memo, active, problem)
-    if allow_comparator and _is_comparator(value):
+        return _convert_old_style(value, converter, memo, active)
+    if problem is not None and _is_comparator(value):
         return _convert_comparator(value, problem)
     value_type = type(value)
     if value_type is dict:
-        return _convert_dict(value, memo, active, problem, allow_comparator)
+        return _convert_dict(value, memo, active, problem)
     if value_type is list:
-        return _convert_list(value, memo, active, problem, allow_comparator)
+        return _convert_list(value, memo, active, problem)
     if value_type is tuple:
-        return _convert_tuple(value, memo, active, problem, allow_comparator)
+        return _convert_tuple(value, memo, active, problem)
     return value, False
 
 
@@ -94,7 +92,7 @@ def _memo_result(value: Any, memo: dict[int, Any]) -> tuple[Any, bool] | None:
 
 
 def _convert_component(
-    value: Any, memo: dict[int, Any], active: set[int], problem: Any
+    value: Any, memo: dict[int, Any], active: set[int]
 ) -> tuple[Any, bool]:
     identity = id(value)
     if identity in active:
@@ -110,9 +108,7 @@ def _convert_component(
         changed = False
         if isinstance(attributes, dict):
             for name, attribute in list(attributes.items()):
-                converted, attribute_changed = _convert(
-                    attribute, memo, active, problem, allow_comparator=False
-                )
+                converted, attribute_changed = _convert(attribute, memo, active, None)
                 if attribute_changed:
                     updates.append((name, converted))
                     changed = True
@@ -137,7 +133,6 @@ def _convert_old_style(
     converter: Any,
     memo: dict[int, Any],
     active: set[int],
-    problem: Any,
 ) -> tuple[Any, bool]:
     identity = id(value)
     if identity in active:
@@ -153,9 +148,7 @@ def _convert_old_style(
         attributes = getattr(value, "__dict__", None)
         if isinstance(attributes, dict):
             for name, attribute in list(attributes.items()):
-                converted, attribute_changed = _convert(
-                    attribute, memo, active, problem, allow_comparator=False
-                )
+                converted, attribute_changed = _convert(attribute, memo, active, None)
                 if attribute_changed:
                     object.__setattr__(copied, name, converted)
         result = copied._for_driver()
@@ -199,7 +192,6 @@ def _convert_dict(
     memo: dict[int, Any],
     active: set[int],
     problem: Any,
-    allow_comparator: bool,
 ) -> tuple[Any, bool]:
     identity = id(value)
     if identity in active:
@@ -216,9 +208,7 @@ def _convert_dict(
     try:
         changed = False
         for key, item in value.items():
-            replacement, item_changed = _convert(
-                item, memo, active, problem, allow_comparator=allow_comparator
-            )
+            replacement, item_changed = _convert(item, memo, active, problem)
             converted[key] = replacement
             changed = changed or item_changed
     finally:
@@ -234,7 +224,6 @@ def _convert_list(
     memo: dict[int, Any],
     active: set[int],
     problem: Any,
-    allow_comparator: bool,
 ) -> tuple[Any, bool]:
     identity = id(value)
     if identity in active:
@@ -248,9 +237,7 @@ def _convert_list(
     try:
         changed = False
         for item in value:
-            replacement, item_changed = _convert(
-                item, memo, active, problem, allow_comparator=allow_comparator
-            )
+            replacement, item_changed = _convert(item, memo, active, problem)
             converted.append(replacement)
             changed = changed or item_changed
     finally:
@@ -266,7 +253,6 @@ def _convert_tuple(
     memo: dict[int, Any],
     active: set[int],
     problem: Any,
-    allow_comparator: bool,
 ) -> tuple[Any, bool]:
     identity = id(value)
     if identity in active:
@@ -279,9 +265,7 @@ def _convert_tuple(
         items: list[Any] = []
         changed = False
         for item in value:
-            replacement, item_changed = _convert(
-                item, memo, active, problem, allow_comparator=allow_comparator
-            )
+            replacement, item_changed = _convert(item, memo, active, problem)
             items.append(replacement)
             changed = changed or item_changed
     finally:

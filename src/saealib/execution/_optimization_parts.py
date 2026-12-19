@@ -67,22 +67,19 @@ def _problem_decided(part: _OptimizationPart) -> bool:
     )
 
 
-def _position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position, Any]:
-    """Return the problem every position of a tree is bound to."""
-    problems: dict[Position, Any] = {}
+def position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position, Any]:
+    """Return the problem every position of *tree* is bound to."""
+    problems_by_position: dict[Position, Any] = {}
     for position in tree:
         parent = tree.parent_of(position)
         if parent is None:
-            problems[position] = root_problem
+            problems_by_position[position] = root_problem
             continue
         explicit = _explicit_problem(tree[position])
-        problems[position] = problems[parent] if explicit is None else explicit
-    return problems
-
-
-def position_problems(tree: ComponentTree, root_problem: Any) -> dict[Position, Any]:
-    """Return the problem every position of *tree* is bound to."""
-    return _position_problems(tree, root_problem)
+        problems_by_position[position] = (
+            problems_by_position[parent] if explicit is None else explicit
+        )
+    return problems_by_position
 
 
 def _prepare_child_comparators(
@@ -93,7 +90,7 @@ def _prepare_child_comparators(
     before: Callable[[Any], None] | None = None,
 ) -> bool:
     """Prepare the comparators of nested optimizers selected in ``tree``."""
-    problems = _position_problems(tree, root_problem)
+    problems = position_problems(tree, root_problem)
     prepared = False
     for position in _optimization_parts(tree):
         if position == tree.root_position:

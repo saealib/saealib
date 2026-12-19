@@ -1109,11 +1109,11 @@ def _fill_defaults(optimizer: Any, problem: Any) -> Any:
     from saealib.component.tree import build_tree
     from saealib.execution._optimization_parts import (
         _optimization_parts,
-        _position_problems,
+        position_problems,
     )
 
     tree = build_tree(optimizer)
-    problems = _position_problems(tree, problem)
+    problems = position_problems(tree, problem)
     parts = _optimization_parts(tree)
     for position in sorted(parts, key=lambda part_position: len(part_position.parts)):
         part = parts[position]

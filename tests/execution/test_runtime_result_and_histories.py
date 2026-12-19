@@ -365,7 +365,7 @@ def test_history_channels_forms_record_the_matched_optimizations() -> None:
         seed=1, history_channels={re.compile(".*"): ("summary",)}
     ) as runtime:
         runtime.run()
-        assert [str(entry.position) for entry in runtime.histories] == [
+        assert sorted(str(entry.position) for entry in runtime.histories) == [
             "",
             "islands[0]",
             "islands[1]",

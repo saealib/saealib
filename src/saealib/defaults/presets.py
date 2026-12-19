@@ -604,6 +604,33 @@ def _load_preset_kwargs(
     return {key: build(value) for key, value in transformed.items()}
 
 
+def _bind_preset_optimizer(
+    problem: Any,
+    spec: Mapping[str, Any],
+    given: tuple[str, ...] = (),
+) -> Any:
+    """Build an optimizer-form preset spec bound to ``problem``.
+
+    Raises :class:`ValidationError` when *given* names any overlapping argument
+    or component variable, or when the preset spec itself passes ``problem``.
+    """
+    if given:
+        names = ", ".join(repr(name) for name in given)
+        raise ValidationError(
+            f"Cannot combine optimizer-form preset with {names}; "
+            "configure them inside 'optimizer.params'."
+        )
+    params = dict(spec.get("params") or {})
+    if "problem" in params:
+        raise ValidationError(
+            "Optimizer-form preset must not specify 'problem' inside "
+            "'optimizer.params'; the entry point supplies it."
+        )
+    bound_spec = dict(spec)
+    bound_spec["params"] = {**params, "problem": problem}
+    return build(bound_spec)
+
+
 def load_preset(
     source: str | Path | Mapping[str, Any],
     *,
@@ -626,7 +653,9 @@ def load_preset(
     Returns
     -------
     dict
-        Keyword arguments for ``Optimizer`` for the components in the preset.
+        Either keyword arguments for ``Optimizer`` for the components in the
+        preset, or ``{"optimizer": root}`` when the preset uses top-level
+        ``optimizer:`` form (with ``root`` built without ``problem``).
 
     Raises
     ------

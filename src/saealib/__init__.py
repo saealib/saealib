@@ -67,6 +67,7 @@ from saealib.execution.initializer import (
     RandomInitializer,
     SobolInitializer,
 )
+from saealib.execution.runtime_public import Runtime
 from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.islands import IslandModel
 from saealib.operators import (
@@ -295,6 +296,7 @@ __all__ = [
     "Result",
     "RunEndEvent",
     "RunStartEvent",
+    "Runtime",
     "SaealibError",
     "SerialEvaluator",
     "SingleObjectiveComparator",

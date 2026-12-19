@@ -15,18 +15,22 @@ name of the construction record described further down.
     argument.
 ``pending``
     The view that holds a change for the run's next commit point.  On a
-    component a run binds, ``component.pending.name = value`` and
+    component a running tree binds, ``component.pending.name = value`` and
     ``del component.pending.name`` change or cancel that name; reading it
-    returns the held change or the current value.  On a component no run binds,
-    the view performs an ordinary attribute operation.
+    returns the held change or the current value.  On a component no running
+    tree binds, reads are ordinary attribute reads and writes and deletes are
+    refused with ``component_unbound``: the message points to direct assignment
+    before a run and, during a run, to ``runtime.optimizer.pending`` for the
+    root or to a positioned ``runtime.request`` for a descendant.
 ``seed``
     The explicit seed an author may set; the class default is ``None``.
 
 A write that reaches a bound component from outside the component's own role
-execution is refused, and the message names the pending form: the change is made
-through the view, and the run applies it at the next commit point.  These hooks
-are bypassed by ``object.__setattr__`` and direct writes into ``__dict__``, and
-by work an overridden ``set_params`` does before ``super()``.
+execution is refused.  For the root the message names the pending view; for a
+descendant it names a positioned ``SetParameter`` or ``ReplaceComponent``
+request.  The run applies the change at the next commit point.  These hooks are
+bypassed by ``object.__setattr__`` and direct writes into ``__dict__``, and by
+work an overridden ``set_params`` does before ``super()``.
 
 The metaclass also records the arguments of a construction.  It snapshots the
 call against the signature of ``__init__`` before ``__init__`` runs, and keeps the

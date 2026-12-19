@@ -91,6 +91,7 @@ from saealib.component.boundary import (
     _assign_ids,
     _RoleHooks,
 )
+from saealib.component.parameters import _RESERVED_PARAMETER_NAMES
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
@@ -251,18 +252,90 @@ def _pending_error(
     """Return the refusal of a bound write outside the pending view."""
     inside = type(component).__name__
     try:
-        tables.tree.position_of(component)
+        position = tables.tree.position_of(component)
     except KeyError:
         return ConfigurationError(
             _outside_tree_message(component), code="component_write_needs_pending"
         )
-    forms = ", ".join(f"{inside}.pending.{_exact_text(name)}" for name in names)
-    if not names:
-        forms = f"{inside}.pending"
-    message = (
-        f"{inside} is bound to a run, so it changes only through its pending "
-        f"view: use {forms}; the run applies the change at the next commit point"
-    )
+    exact = tuple(_exact_text(name) for name in names)
+    position_text = str(position)
+    root = position == Position.root()
+    position_ref = "Position.root()" if root else repr(position_text)
+    pending_forms: list[str] = []
+    replacements: list[str] = []
+    parameters: list[str] = []
+    reserved: list[str] = []
+    for name in exact:
+        if name in _RESERVED_PARAMETER_NAMES:
+            reserved.append(name)
+            continue
+        child = None
+        if name.isidentifier():
+            child_position = position.child_attribute(name)
+            if tables.tree.get(child_position) is not None:
+                child = str(child_position)
+        if child is not None:
+            replacements.append(f"runtime.request(ReplaceComponent({child!r}, ...))")
+        else:
+            parameters.append(
+                f"runtime.request(SetParameter({position_ref}, {name!r}, ...))"
+            )
+        if root:
+            pending_forms.append(f"runtime.optimizer.pending.{name} = ...")
+    hints: list[str] = []
+    if pending_forms:
+        hints.append(f"use {', '.join(pending_forms)} for a pending change")
+    if replacements:
+        hints.append(f"{' or '.join(replacements)} for a component place")
+    if parameters:
+        hints.append(f"{' or '.join(parameters)} for a settable value")
+    if root:
+        if reserved:
+            reserved_names = ", ".join(repr(name) for name in reserved)
+            where = "Position.root()"
+            reserved_note = (
+                f"{inside} at {where} keeps {reserved_names} as a reserved "
+                "attribute, which cannot change during a run; assign it before "
+                "the run"
+            )
+            if hints:
+                message = (
+                    f"{inside} is bound to a run, so it changes only through its "
+                    f"pending view or a request: {' or '.join(hints)}; the run "
+                    f"applies the change at the next commit point. {reserved_note}."
+                )
+            else:
+                message = f"{reserved_note}."
+        elif hints:
+            message = (
+                f"{inside} is bound to a run, so it changes only through its "
+                f"pending view or a request: {' or '.join(hints)}; the run "
+                "applies the change at the next commit point"
+            )
+        else:
+            message = (
+                f"{inside} at Position.root() is bound to a run, so it changes "
+                "only through runtime.optimizer.pending or runtime.request"
+            )
+    else:
+        if hints:
+            message = (
+                f"{inside} at {position_text} is bound to a run, so pending "
+                f"changes go through a request: {' or '.join(hints)}; the run "
+                "applies the change at the next commit point"
+            )
+        elif reserved:
+            reserved_names = ", ".join(repr(name) for name in reserved)
+            message = (
+                f"{inside} at {position_text} keeps {reserved_names} as a "
+                "reserved attribute, which cannot change during a run; assign it "
+                "before the run"
+            )
+        else:
+            message = (
+                f"{inside} at {position_text} is bound to a run, so pending "
+                "changes go through a request"
+            )
     return ConfigurationError(message, code="component_write_needs_pending")
 
 

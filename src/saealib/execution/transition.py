@@ -1,6 +1,6 @@
 """Transitions of a replacement's commit point and the evaluations they ask for.
 
-``ReplaceComponent(position, value, transition=...)`` attaches a
+``ReplaceComponent(position, component, transition=...)`` attaches a
 :class:`Transition` to one structural change.  The commit point applies the
 structure of its records and the values they change, then runs each attached
 transition once, for real, in the order the records arrived.  A transition is a

@@ -342,13 +342,13 @@ _LAZY_EXPORTS: dict[str, str] = {
     # algorithms (less common)
     "PymooAlgorithm": "saealib.algorithms",
     # transitions
-    "AlignColumns": "saealib.transition",
-    "Chain": "saealib.transition",
-    "EvaluateRequest": "saealib.transition",
-    "EvaluationOutcome": "saealib.transition",
-    "Transition": "saealib.transition",
-    "TransitionContext": "saealib.transition",
-    "chain": "saealib.transition",
+    "Chain": "saealib.execution.transition",
+    "EvaluateRequest": "saealib.execution.transition",
+    "EvaluationOutcome": "saealib.execution.transition",
+    "StagedColumns": "saealib.execution.transition",
+    "Transition": "saealib.execution.transition",
+    "TransitionContext": "saealib.execution.transition",
+    "chain": "saealib.execution.transition",
     # context
     "OptimizationState": "saealib.context",
     # controllers
@@ -359,8 +359,8 @@ _LAZY_EXPORTS: dict[str, str] = {
     "StagnationController": "saealib.controllers",
     "ThresholdController": "saealib.controllers",
     # runtime commands
-    "ReplaceComponent": "saealib.core.runtime",
-    "SetParameter": "saealib.core.runtime",
+    "ReplaceComponent": "saealib.execution.commit",
+    "SetParameter": "saealib.execution.commit",
     # comparators (less common)
     "Dominator": "saealib.comparators",
     "EpsilonDominanceComparator": "saealib.comparators",

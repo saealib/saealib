@@ -1,32 +1,32 @@
-"""Decision rules consulted once per step at a component replacement commit point.
+"""Decision rules consulted once per committed step.
 
-A controller returns :class:`~saealib.core.runtime.ReplaceComponent` and
-:class:`~saealib.core.runtime.SetParameter` commands.  The runtime applies them
-at the commit point of the step, so a controller never touches the plan, the
-binding version, or the state counters itself.
+A controller returns :class:`~saealib.execution.commit.ReplaceComponent` and
+:class:`~saealib.execution.commit.SetParameter` commands.  The runtime applies
+them at the commit point of the step, in registration order, so a controller
+never touches the plan, the binding version, or the state counters itself.
+Command positions are the positions of the run's component tree, such as
+``"strategy.algorithm"``.
+
+A controller keeps its own state in its attributes.  ``decide`` is called once
+per committed step, and a retried step does not call it again.  A surrogate
+accuracy reported by a component is read from ``state.surrogate_accuracy``, a
+read-only mapping from the component's position to its last accuracy.
 
 Supported
 ---------
-Registering controllers with :meth:`saealib.Optimizer.add_controller` and
-having each one decide once per step value at the commit point, in
-registration order, for structured and sequential plans run synchronously or
-asynchronously.  A controller replaces a binding slot
-(:class:`~saealib.core.runtime.ReplaceComponent`, including a transition) or
-writes one parameter value (:class:`~saealib.core.runtime.SetParameter`), which
-either leaves the plan and the binding version alone or joins the ordinary
-replacement path.  The declared state keys are seeded, restored when a commit
-point fails, and survive a portable checkpoint, and the accuracy a bound
-surrogate manager reported is available as ``SURROGATES_ACCURACY``.  The
-helpers in this module and :class:`EpsilonSchedule` cover the accuracy
+Registering controllers with ``Runtime.add_controller`` and having each one
+decide once per committed step in registration order for plans run
+synchronously or asynchronously.  A controller replaces a component position
+(:class:`~saealib.execution.commit.ReplaceComponent`, including a transition)
+or writes one parameter value (:class:`~saealib.execution.commit.SetParameter`).
+The helpers in this module and :class:`EpsilonSchedule` cover the accuracy
 threshold, smoothing, stagnation and schedule rules.
 
 Extensible toward
 -----------------
-A policy that continues after a rejected command instead of stopping the run,
-events and History entries for a controller decision, saving controller
-specifications in a preset or a checkpoint, propagating a controller to the
-optimizers of an ``IslandModel`` or an ``Experiment``, and a controller whose
-``decide`` runs while evaluations are still in flight.
+Saving controller state in a checkpoint, events and History entries for a
+controller decision, propagating a controller to inner optimizations, and a
+controller whose ``decide`` runs while evaluations are still in flight.
 
 Out of scope
 ------------
@@ -45,17 +45,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from saealib.core.runtime import ReplaceComponent, RuntimeCommand, SetParameter
-from saealib.core.state import (
-    RUNTIME_STAGNATION,
-    SURROGATES_ACCURACY,
-    SURROGATES_SMOOTHED_ERROR,
-    StateKey,
-)
 from saealib.exceptions import ValidationError
+from saealib.execution.commit import ReplaceComponent, SetParameter
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.observation import OptimizationState
     from saealib.surrogate.accuracy import SurrogateAccuracy
 
 __all__ = [
@@ -71,57 +65,44 @@ _MISSING = object()
 
 
 class Controller(ABC):
-    """One decision rule a run consults at every step boundary.
+    """One decision rule a run consults at every committed step.
 
-    A controller is called once per step value at the commit point, before the
-    binding difference is read, and returns the commands the runtime applies
-    there.  ``decide`` must depend only on the run state and on the state keys
-    the controller declares in :meth:`state_keys`: a run that resumes after a
-    rejected commit decides the same step again, and the runtime puts the
-    declared keys back first.  Randomness therefore belongs to
-    ``state.rng``, not to the controller.
+    A controller is called once per committed step at the commit point, before
+    the binding difference is read, and returns the commands the runtime
+    applies there.  A step that fails and is retried does not call ``decide``
+    again.
 
-    Mutable controller state belongs to the declared state keys only.  An
-    attribute of the controller instance survives a pickle checkpoint but not
-    a portable one, and a controller is never part of the plan.
+    Mutable controller state belongs to the controller instance.  A controller
+    is never part of the plan.
 
     Notes
     -----
     A controller is not a plan node and declares no contract.  Register it
-    with :meth:`saealib.Optimizer.add_controller`.  What the framework supports
-    today, what the seam is meant to allow later, and what a controller cannot
-    do are stated in the module documentation.
+    with ``Runtime.add_controller``.  What the framework supports today, what
+    the seam is meant to allow later, and what a controller cannot do are
+    stated in the module documentation.
     """
 
     @abstractmethod
-    def decide(self, state: OptimizationState) -> Sequence[RuntimeCommand]:
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
         """Return the commands this step applies.
 
         Parameters
         ----------
         state : OptimizationState
-            The running state at the start of the step.
+            The observation published before this step.
 
         Returns
         -------
-        Sequence[RuntimeCommand]
+        Sequence[SetParameter | ReplaceComponent]
             Replacements and parameter writes to apply at this commit point.
         """
 
-    def state_keys(self) -> tuple[StateKey[Any], ...]:
-        """Return the state keys this controller owns.
-
-        Returns
-        -------
-        tuple[StateKey[Any], ...]
-            Keys the runtime seeds with ``None`` when absent, and restores to
-            their previous value when the commit point rejects a command.
-        """
-        return ()
-
 
 def _accuracy_state_value(accuracy: SurrogateAccuracy | None) -> dict[str, Any] | None:
-    """Return the JSON-safe observation a run keeps for an accuracy snapshot."""
+    """Return the JSON-safe observation a state store saves for an accuracy."""
     if accuracy is None:
         return None
     metrics = getattr(accuracy, "metrics", None)
@@ -132,17 +113,13 @@ def _accuracy_state_value(accuracy: SurrogateAccuracy | None) -> dict[str, Any] 
     }
 
 
-def _metric_from_state(
-    state: OptimizationState, key: StateKey[Any], metric: str
-) -> float:
-    """Return one accuracy metric from an observation, or ``nan`` when absent."""
-    try:
-        record = state.get_state(key)
-    except KeyError:
+def _metric_from_accuracy(accuracy: Any, metric: str) -> float:
+    """Return one accuracy metric from a reported accuracy, or ``nan``."""
+    if accuracy is None:
         return math.nan
-    if not isinstance(record, Mapping):
-        return math.nan
-    metrics = record.get("metrics")
+    metrics = getattr(accuracy, "metrics", None)
+    if not isinstance(metrics, Mapping):
+        metrics = accuracy if isinstance(accuracy, Mapping) else None
     if not isinstance(metrics, Mapping):
         return math.nan
     value = metrics.get(metric, _MISSING)
@@ -154,25 +131,21 @@ def _metric_from_state(
         return math.nan
 
 
-def _observed_state(
-    state: OptimizationState, key: StateKey[Any]
-) -> Mapping[str, Any] | None:
-    """Return a controller's own state record, or ``None`` when unset."""
-    try:
-        record = state.get_state(key)
-    except KeyError:
-        return None
-    return record if isinstance(record, Mapping) else None
+def _error_from_metric(value: float, metric: str) -> float:
+    """Map an accuracy metric to an error in ``[0, 1]``."""
+    if metric in ("spearman", "r2"):
+        return 0.5 * (1.0 - float(value))
+    return float(max(0.0, min(1.0, value)))
 
 
 class EpsilonSchedule(Controller):
     """Write the comparator's constraint relaxation from a generation schedule.
 
     The controller returns ``SetParameter("comparator", "eps_cv", schedule(gen))``
-    at every commit point, where ``gen`` is the generation at the start of the
-    step, so the selection of a step that starts at generation ``g`` uses
-    ``schedule(g)``.  A generation-based strategy advances ``gen`` by more than
-    one per step, and the schedule follows that counter.
+    at every commit point, where ``gen`` is the generation in the observation
+    published before the step, so the selection of a step uses ``schedule(gen)``.
+    A generation-based strategy advances ``gen`` by more than one per step, and
+    the schedule follows that counter.
 
     Parameters
     ----------
@@ -185,11 +158,9 @@ class EpsilonSchedule(Controller):
     plan nor the binding version, and a pending asynchronous evaluation does
     not delay it.
 
-    This controller moves the relaxation only.  The violation aggregation stays
-    with the constraint handler, and the inequality/equality formulation of a
-    handler such as ``EpsilonConstraintHandler`` is available separately as
-    ``Problem(cv_aggregator=...)``; moving the schedule alone keeps the
-    handler's aggregation, not its lifecycle.
+    This controller moves the search-side relaxation of the bound comparator
+    only.  The problem's constraint handler and the Pareto archive keep their
+    own thresholds.
     """
 
     def __init__(self, schedule: Callable[[int], float]) -> None:
@@ -197,12 +168,14 @@ class EpsilonSchedule(Controller):
             raise ValidationError("EpsilonSchedule requires a callable schedule")
         self.schedule = schedule
 
-    def decide(self, state: OptimizationState) -> Sequence[RuntimeCommand]:
-        """Return the relaxation this generation's step starts with."""
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
+        """Return the relaxation the step starts with."""
         return (
             SetParameter(
-                slot="comparator",
-                path="eps_cv",
+                position="comparator",
+                name="eps_cv",
                 value=float(self.schedule(state.gen)),
             ),
         )
@@ -213,7 +186,7 @@ class FixedSchedule(Controller):
 
     Parameters
     ----------
-    schedule : Mapping[int, Sequence[RuntimeCommand]]
+    schedule : Mapping[int, Sequence[SetParameter | ReplaceComponent]]
         Commands keyed by the step value (or by the generation when ``key`` is
         ``"gen"``).  A value that has no entry emits nothing.
     key : {"step", "gen"}, optional
@@ -229,7 +202,7 @@ class FixedSchedule(Controller):
 
     def __init__(
         self,
-        schedule: Mapping[int, Sequence[RuntimeCommand]],
+        schedule: Mapping[int, Sequence[SetParameter | ReplaceComponent]],
         key: str = "step",
     ) -> None:
         if key not in {"step", "gen"}:
@@ -237,7 +210,9 @@ class FixedSchedule(Controller):
         self.schedule = dict(schedule)
         self.key = key
 
-    def decide(self, state: OptimizationState) -> Sequence[RuntimeCommand]:
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
         """Return the commands scheduled for the current counter value."""
         index = state.step if self.key == "step" else state.gen
         return tuple(self.schedule.get(index, ()))
@@ -248,37 +223,36 @@ class ThresholdController(Controller):
 
     The levels are ``(lower_bound, component)`` pairs in ascending order: the
     component of the highest bound that does not exceed the metric is written
-    to ``slot``.  A missing or non-finite metric selects the first level, so
-    the first entry is the fallback.  Two entries give a binary switch, three
-    entries give a three-way split.
+    to ``position``.  A missing or non-finite metric selects the first level,
+    so the first entry is the fallback.  Two entries give a binary switch,
+    three entries give a three-way split.
 
     Parameters
     ----------
-    slot : str
-        Binding slot to replace, for example ``"surrogate_manager"`` or
-        ``"strategy"``.
+    position : str
+        Position of the component to replace, for example
+        ``"strategy.surrogate_manager"`` or ``"strategy"``.
     levels : Sequence[tuple[float, object]]
         Ascending ``(lower_bound, component)`` pairs.
     metric : str, optional
-        Metric key inside the accuracy observation. Default: ``"spearman"``.
-    key : StateKey, optional
-        State key holding the accuracy observation. Default:
-        ``SURROGATES_ACCURACY``, the observation a run writes at every
-        generation end while it has controllers.
+        Metric key inside the reported accuracy. Default: ``"spearman"``.
+    source : str, optional
+        Position of the component whose accuracy is read from
+        ``state.surrogate_accuracy``. Default: ``"strategy.surrogate_manager"``.
 
     Notes
     -----
-    The accuracy observation a commit point reads comes from the previous
-    generation's fit, so a threshold never sees the accuracy of the step it
-    affects. Selecting the component that is already bound publishes nothing.
+    The accuracy the observation reports comes from the latest fit before the
+    step, so a threshold never sees the accuracy of the step it affects.
+    Selecting the component that is already bound publishes nothing.
     """
 
     def __init__(
         self,
-        slot: str,
+        position: str,
         levels: Sequence[tuple[float, object]],
         metric: str = "spearman",
-        key: StateKey[Any] = SURROGATES_ACCURACY,
+        source: str = "strategy.surrogate_manager",
     ) -> None:
         if not levels:
             raise ValidationError("ThresholdController levels must not be empty")
@@ -287,20 +261,24 @@ class ThresholdController(Controller):
             raise ValidationError(
                 "ThresholdController levels must be in ascending order"
             )
-        self.slot = slot
+        self.position = position
         self.levels = tuple((float(bound), component) for bound, component in levels)
         self.metric = metric
-        self.key = key
+        self.source = source
 
-    def decide(self, state: OptimizationState) -> Sequence[RuntimeCommand]:
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
         """Return the replacement the current accuracy selects."""
-        value = _metric_from_state(state, self.key, self.metric)
+        value = _metric_from_accuracy(
+            state.surrogate_accuracy.get(self.source), self.metric
+        )
         component = self.levels[0][1]
         if math.isfinite(value):
             for bound, candidate in self.levels:
                 if value >= bound:
                     component = candidate
-        return (ReplaceComponent(slot=self.slot, component=component),)
+        return (ReplaceComponent(position=self.position, component=component),)
 
 
 class SmoothedController(Controller):
@@ -320,10 +298,10 @@ class SmoothedController(Controller):
 
     Parameters
     ----------
-    slot : str, optional
-        Binding slot holding the component to write. Default: ``"strategy"``.
-    path : str, optional
-        Attribute path on that component. Default: ``"gen_ctrl"``.
+    position : str, optional
+        Position of the component holding the parameter. Default: ``"strategy"``.
+    name : str, optional
+        Parameter name on that component. Default: ``"gen_ctrl"``.
     gm_max : int, optional
         Upper bound of the written value. Default: ``5``.
     gm_min : int, optional
@@ -331,33 +309,32 @@ class SmoothedController(Controller):
     update_rate : float, optional
         Smoothing rate in ``(0, 1]``. Default: ``0.5``.
     metric : str, optional
-        Metric key inside the accuracy observation. Default: ``"spearman"``.
+        Metric key inside the reported accuracy. Default: ``"spearman"``.
     initial_error : float, optional
         Smoothed error before the first observation. Default: ``0.5``.
-    key : StateKey, optional
-        State key this controller keeps ``smoothed_error`` under. Default:
-        ``SURROGATES_SMOOTHED_ERROR``.  Two instances of this controller in one
-        run collide on the default key, so pass a distinct ``key`` for each.
+    source : str, optional
+        Position of the component whose accuracy is read from
+        ``state.surrogate_accuracy``. Default: ``"strategy.surrogate_manager"``.
 
     Notes
     -----
-    ``gen_ctrl`` decides the shape of the flow, so a change to it republishes
-    the bindings and, while asynchronous evaluations are pending, defers the
-    commit point until they drain.  A run that changes the value every
-    generation therefore pays one republication and, on asynchronous flows, one
-    drain per change.  The write reaches the plan from the next step.
+    The smoothed error is kept on the controller instance, so two instances do
+    not share their state.  The returned command is a parameter value write:
+    it does not republish the bindings or raise the configuration version, and
+    the new value reaches the next proposal.  A commit point that runs while
+    asynchronous evaluations are in flight follows the trial rules of the run.
     """
 
     def __init__(
         self,
-        slot: str = "strategy",
-        path: str = "gen_ctrl",
+        position: str = "strategy",
+        name: str = "gen_ctrl",
         gm_max: int = 5,
         gm_min: int = 0,
         update_rate: float = 0.5,
         metric: str = "spearman",
         initial_error: float = 0.5,
-        key: StateKey[Any] = SURROGATES_SMOOTHED_ERROR,
+        source: str = "strategy.surrogate_manager",
     ) -> None:
         if not 0 < update_rate <= 1.0:
             raise ValidationError("update_rate must be in (0, 1]")
@@ -365,42 +342,33 @@ class SmoothedController(Controller):
             raise ValidationError("gm_min must be >= 0")
         if gm_max < gm_min:
             raise ValidationError("gm_max must be >= gm_min")
-        self.slot = slot
-        self.path = path
+        self.position = position
+        self.name = name
         self.gm_max = gm_max
         self.gm_min = gm_min
         self.update_rate = update_rate
         self.metric = metric
         self.initial_error = float(initial_error)
-        self.key = key
+        self.source = source
+        self.smoothed_error = float(initial_error)
 
-    def state_keys(self) -> tuple[StateKey[Any], ...]:
-        """Return the state key holding the smoothed error."""
-        return (self.key,)
-
-    def decide(self, state: OptimizationState) -> Sequence[RuntimeCommand]:
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
         """Update the smoothed error and write the mapped parameter value."""
-        record = _observed_state(state, self.key)
-        smoothed = self.initial_error
-        if record is not None and record.get("smoothed_error") is not None:
-            smoothed = float(record["smoothed_error"])
-        value = _metric_from_state(state, SURROGATES_ACCURACY, self.metric)
+        value = _metric_from_accuracy(
+            state.surrogate_accuracy.get(self.source), self.metric
+        )
+        smoothed = self.smoothed_error
         if math.isfinite(value):
             smoothed = (1.0 - self.update_rate) * smoothed + self.update_rate * (
                 _error_from_metric(value, self.metric)
             )
+        self.smoothed_error = smoothed
         written = max(
             self.gm_min, min(self.gm_max, round((1.0 - smoothed) * self.gm_max))
         )
-        state.set_state(self.key, {"smoothed_error": smoothed})
-        return (SetParameter(slot=self.slot, path=self.path, value=written),)
-
-
-def _error_from_metric(value: float, metric: str) -> float:
-    """Map an accuracy metric to an error in ``[0, 1]``."""
-    if metric in ("spearman", "r2"):
-        return 0.5 * (1.0 - float(value))
-    return float(max(0.0, min(1.0, value)))
+        return (SetParameter(position=self.position, name=self.name, value=written),)
 
 
 class StagnationController(Controller):
@@ -410,33 +378,28 @@ class StagnationController(Controller):
     ----------
     patience : int
         Number of steps without improvement before the commands fire.
-    commands : Sequence[RuntimeCommand]
+    commands : Sequence[SetParameter | ReplaceComponent]
         Commands this controller emits. An empty sequence records progress
         without changing anything.
     measure : Callable[[OptimizationState], float]
         Quality of the current state, where a larger value is better.  The
         measure is required because what counts as progress depends on the
         problem.
-    key : StateKey, optional
-        State key this controller keeps ``best`` and
-        ``last_improvement_step`` under. Default: ``RUNTIME_STAGNATION``.  Two
-        instances of this controller in one run collide on the default key, so
-        pass a distinct ``key`` for each.
 
     Notes
     -----
     The first decision records the measure without firing.  After that, a
-    measure above ``best`` moves ``last_improvement_step`` to the current step,
-    and a window of ``patience`` steps without improvement fires the commands
-    and starts a new window.
+    measure above the recorded best moves the last improvement step to the
+    current step, and a window of ``patience`` steps without improvement fires
+    the commands and starts a new window.  The progress record is kept on the
+    controller instance, so two instances do not share their state.
     """
 
     def __init__(
         self,
         patience: int,
-        commands: Sequence[RuntimeCommand],
+        commands: Sequence[SetParameter | ReplaceComponent],
         measure: Callable[[OptimizationState], float],
-        key: StateKey[Any] = RUNTIME_STAGNATION,
     ) -> None:
         if isinstance(patience, bool) or not isinstance(patience, int) or patience < 1:
             raise ValidationError("patience must be a positive integer")
@@ -445,28 +408,24 @@ class StagnationController(Controller):
         self.patience = patience
         self.commands = tuple(commands)
         self.measure = measure
-        self.key = key
+        self.best: float | None = None
+        self.last_improvement_step: int | None = None
 
-    def state_keys(self) -> tuple[StateKey[Any], ...]:
-        """Return the state key holding the progress record."""
-        return (self.key,)
-
-    def decide(self, state: OptimizationState) -> Sequence[RuntimeCommand]:
+    def decide(
+        self, state: OptimizationState
+    ) -> Sequence[SetParameter | ReplaceComponent]:
         """Return the commands when the current window has run out."""
-        record = _observed_state(state, self.key) or {}
-        best = record.get("best")
-        last = record.get("last_improvement_step")
         step = state.step
         value = float(self.measure(state))
-        if best is None or last is None:
-            state.set_state(self.key, {"best": value, "last_improvement_step": step})
+        if self.best is None or self.last_improvement_step is None:
+            self.best = value
+            self.last_improvement_step = step
             return ()
-        if value > float(best):
-            state.set_state(self.key, {"best": value, "last_improvement_step": step})
+        if value > self.best:
+            self.best = value
+            self.last_improvement_step = step
             return ()
-        if step - int(last) >= self.patience:
-            state.set_state(
-                self.key, {"best": float(best), "last_improvement_step": step}
-            )
+        if step - self.last_improvement_step >= self.patience:
+            self.last_improvement_step = step
             return tuple(self.commands)
         return ()

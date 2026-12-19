@@ -21,7 +21,6 @@ from saealib import (
     MutationUniform,
     SequentialSelection,
     Termination,
-    Transition,
     TruncationSelection,
     max_gen,
 )
@@ -61,6 +60,7 @@ from saealib.strategies import (
     PreSelectionStrategy,
     SteadyStateStrategy,
 )
+from saealib.transition import Transition
 
 
 def _sphere(x: Any) -> np.ndarray:

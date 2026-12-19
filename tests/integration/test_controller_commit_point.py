@@ -17,7 +17,6 @@ from saealib import (
     Controller,
     CrossoverBLXAlpha,
     DirectStrategy,
-    EpsilonSchedule,
     GenerationBasedStrategy,
     GenerationStartEvent,
     GlobalSurrogateManager,
@@ -28,10 +27,8 @@ from saealib import (
     MutationUniform,
     PreSelectionStrategy,
     Problem,
-    ReplaceComponent,
     SequentialSelection,
     SerialEvaluator,
-    SetParameter,
     SklearnGPRSurrogate,
     SteadyStateStrategy,
     Termination,
@@ -40,6 +37,7 @@ from saealib import (
 )
 from saealib.controllers import _accuracy_state_value
 from saealib.core.graph_builder import build_component_graph
+from saealib.core.runtime import ReplaceComponent, SetParameter
 from saealib.core.state import SURROGATES_ACCURACY, StateKey
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution.runner import Runner
@@ -48,6 +46,22 @@ from saealib.optimizer import Optimizer
 from saealib.surrogate import ArchiveObjectiveSet
 
 _STEPS = StateKey[object](namespace="user", name="decision_steps", schema_version=1)
+
+
+class _OldEpsilonWriter(Controller):
+    """Write the schedule's relaxation through the old runtime commands."""
+
+    def __init__(self, schedule: Any) -> None:
+        self.schedule = schedule
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        return (
+            SetParameter(
+                slot="comparator",
+                path="eps_cv",
+                value=float(self.schedule(state.gen)),
+            ),
+        )
 
 
 def _sphere(x: Any) -> float:
@@ -611,7 +625,7 @@ def test_a_rejection_names_the_controller_that_produced_the_change() -> None:
 
     optimizer, state, environment, generator = _state_at_step(1)
     optimizer.add_controller(_Rejecting())
-    optimizer.add_controller(EpsilonSchedule(lambda generation: 0.25))
+    optimizer.add_controller(_OldEpsilonWriter(lambda generation: 0.25))
 
     with pytest.raises(ReplacementRejectedError) as error:
         environment._refresh_plan_if_needed(state)

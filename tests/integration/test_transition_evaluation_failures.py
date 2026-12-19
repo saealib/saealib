@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib import EvaluateRequest, PostEvaluationRequestEvent
+from saealib import PostEvaluationRequestEvent
 from saealib.exceptions import EvaluationFatalError
 from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
 from saealib.execution.evaluator import (
@@ -24,7 +24,7 @@ from saealib.execution.evaluator import (
     EvaluationUpdate,
 )
 from saealib.strategies import DirectStrategy as _DirectStrategy
-from saealib.transition import Transition, TransitionContext
+from saealib.transition import EvaluateRequest, Transition, TransitionContext
 from tests.integration.test_transition_evaluation import (
     _commit_point,
     _CountingEvaluator,

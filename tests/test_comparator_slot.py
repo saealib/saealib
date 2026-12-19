@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -36,6 +37,7 @@ from saealib.core.compiler import ContractPath, Severity
 from saealib.core.compiler.contract_diagnostics import (
     _optimizer_configuration_diagnostics,
 )
+from saealib.core.runtime import SetParameter
 from saealib.execution import SerialEvaluator
 from saealib.execution.bindings import resolve_components
 from saealib.optimizer import Optimizer
@@ -44,6 +46,22 @@ from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 _SRC = Path(__file__).parents[1] / "src" / "saealib"
+
+
+class _OldEpsilonSchedule:
+    """Write the schedule's relaxation through the old runtime commands."""
+
+    def __init__(self, schedule: Any) -> None:
+        self.schedule = schedule
+
+    def decide(self, state: Any) -> tuple[Any, ...]:
+        return (
+            SetParameter(
+                slot="comparator",
+                path="eps_cv",
+                value=float(self.schedule(state.gen)),
+            ),
+        )
 
 
 def _problem(n_obj: int = 1, dim: int = 2) -> Problem:
@@ -513,7 +531,6 @@ def test_replacing_the_comparator_during_a_run_updates_the_state(mode: str) -> N
 def test_replacing_the_comparator_follows_the_running_schedule(mode: str) -> None:
     from saealib import (
         EpsilonConstraintHandler,
-        EpsilonSchedule,
         GenerationEndEvent,
         GenerationStartEvent,
     )
@@ -545,7 +562,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(mode: str) -> Non
         optimizer = optimizer.set_evaluator(evaluator).set_async_evaluation_scheduler(
             AsyncEvaluationScheduler(evaluator, max_pending=8)
         )
-    optimizer.add_controller(EpsilonSchedule(schedule))
+    optimizer.add_controller(_OldEpsilonSchedule(schedule))
     thresholds: list[tuple[int, float, float]] = []
 
     def on_start(event) -> None:

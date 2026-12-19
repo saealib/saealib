@@ -17,8 +17,6 @@ import pytest
 from saealib import (
     GA,
     CrossoverBLXAlpha,
-    EvaluateRequest,
-    EvaluationOutcome,
     LHSInitializer,
     MeanPrediction,
     MutationUniform,
@@ -26,8 +24,6 @@ from saealib import (
     PostEvaluationRequestEvent,
     SequentialSelection,
     Termination,
-    Transition,
-    TransitionContext,
     TruncationSelection,
     max_gen,
 )
@@ -48,6 +44,12 @@ from saealib.strategies import DirectStrategy, GenerationBasedStrategy
 from saealib.surrogate.manager import LocalSurrogateManager
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
+from saealib.transition import (
+    EvaluateRequest,
+    EvaluationOutcome,
+    Transition,
+    TransitionContext,
+)
 
 
 def _sphere(x: Any) -> np.ndarray:

@@ -19,6 +19,8 @@ backing slot of a view.  The problem is exposed through :class:`ProblemView`.
 from __future__ import annotations
 
 import numbers
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -79,6 +81,10 @@ class OptimizationState:
         Number of objectives of the problem.
     comparator : Comparator
         Comparison component the optimization ranks with.
+    surrogate_accuracy : Mapping
+        Read-only mapping from the position string of each component that
+        reports a surrogate accuracy to that component's last accuracy, or
+        ``None`` before its first report.
     entropy : int or tuple of int
         Root entropy of the run's stream table, also for an unseeded run.
     seed : int, tuple of int, numpy.ndarray, or None
@@ -113,6 +119,7 @@ class OptimizationState:
         "_resumed",
         "_seed",
         "_step",
+        "_surrogate_accuracy",
     )
 
     _step: int
@@ -123,6 +130,7 @@ class OptimizationState:
     _population: Any
     _archive: Any
     _comparator: Any
+    _surrogate_accuracy: Any
     _pareto_archive: Any
     _position: Position
     _problem: Any
@@ -153,6 +161,7 @@ class OptimizationState:
         data: dict[str, Any],
         position: Any,
         comparator: Any = None,
+        surrogate_accuracy: Mapping[str, Any] | None = None,
     ) -> None:
         direction = _frozen_array(direction)
         setters = (
@@ -175,6 +184,10 @@ class OptimizationState:
             ("_direction", direction),
             ("_n_obj", int(n_obj)),
             ("_comparator", comparator),
+            (
+                "_surrogate_accuracy",
+                MappingProxyType(dict(surrogate_accuracy or {})),
+            ),
             ("_entropy", _immutable_value(entropy)),
             ("_seed", _immutable_value(seed)),
             ("_data", data),
@@ -287,6 +300,11 @@ class OptimizationState:
     def comparator(self) -> Any:
         """Return the comparison component the optimization ranks with."""
         return self._comparator
+
+    @property
+    def surrogate_accuracy(self) -> Mapping[str, Any]:
+        """Return a read-only mapping of positions to reported accuracies."""
+        return self._surrogate_accuracy
 
     @property
     def entropy(self) -> Any:

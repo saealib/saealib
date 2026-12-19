@@ -32,6 +32,7 @@ from saealib.execution.runtime import (
     create_runtime,
     default_runtime_registry,
 )
+from saealib.execution.runtime_public import Runtime
 from saealib.execution.scheduler import AsyncEvaluationScheduler
 
 __all__ = [
@@ -56,6 +57,7 @@ __all__ = [
     "PendingEvaluation",
     "PollResult",
     "RandomInitializer",
+    "Runtime",
     "RuntimeFactory",
     "RuntimeRegistration",
     "RuntimeRegistry",

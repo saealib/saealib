@@ -149,6 +149,7 @@ from saealib.execution.initializer import Initializer as Initializer
 from saealib.execution.initializer import LHSInitializer as LHSInitializer
 from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
+from saealib.execution.runtime_public import Runtime as Runtime
 from saealib.execution.scheduler import (
     AsyncEvaluationScheduler as AsyncEvaluationScheduler,
 )

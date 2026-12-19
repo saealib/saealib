@@ -1,4 +1,11 @@
-"""The ``pending`` view of a bound component."""
+"""The ``pending`` view of a run's component and its refusal outside a run.
+
+A running tree holds changes through the view.  Without a running tree reads are
+ordinary attribute reads, writes and deletes are refused with
+``component_unbound``, and the advice points to direct assignment before a run
+and to the run's pending view for the root or positioned requests for a
+descendant.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +14,7 @@ from test_commit import Breaks, Tuned, _make, _problem
 
 from saealib.component import Component
 from saealib.component.parameters import runtime_parameters
-from saealib.exceptions import ReplacementRejectedError
+from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import SetParameter
 from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import StepStatus
@@ -21,17 +28,25 @@ class SlotName(Component):
         self._component = 1
 
 
-def test_an_unbound_pending_view_performs_ordinary_attribute_operations() -> None:
+def test_an_unbound_pending_write_is_refused_and_names_run_forms() -> None:
     component = Tuned()
-    component.pending.other = 3
-    assert component.other == 3
-    component.pending.other = 4
-    assert component.other == 4
-    del component.pending.other
+    with pytest.raises(ConfigurationError) as written:
+        component.pending.other = 3
+    message = str(written.value)
+    assert written.value.code == "component_unbound"
+    assert "direct" in message
+    assert "runtime.optimizer.pending" in message
+    assert "runtime.request" in message
     assert not hasattr(component, "other")
 
+    component.other = 3
+    with pytest.raises(ConfigurationError) as deleted:
+        del component.pending.other
+    assert deleted.value.code == "component_unbound"
+    assert component.other == 3
 
-def test_a_view_taken_before_binding_follows_the_binding() -> None:
+
+def test_a_view_before_binding_follows_it_and_refuses_writes_after_close() -> None:
     component = Tuned()
     view = component.pending
     runtime = _make(first=component)
@@ -41,7 +56,11 @@ def test_a_view_taken_before_binding_follows_the_binding() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert component.scale == 2.0
         runtime.close()
-        view.scale = 3.0
+        with pytest.raises(ConfigurationError) as refused:
+            view.scale = 3.0
+        assert refused.value.code == "component_unbound"
+        assert component.scale == 2.0
+        component.scale = 3.0
         assert component.scale == 3.0
     finally:
         runtime.close()
@@ -106,13 +125,22 @@ def test_a_pending_write_on_a_fatal_run_raises_the_fatal_error() -> None:
         runtime.close()
 
 
-def test_a_standalone_binding_keeps_ordinary_assignment() -> None:
+def test_a_standalone_binding_refuses_pending_writes_and_keeps_direct_assignment() -> (
+    None
+):
     component = Tuned()
     with _standalone(component, _problem()):
-        component.pending.scale = 4.0
+        with pytest.raises(ConfigurationError) as written:
+            component.pending.scale = 4.0
+        assert written.value.code == "component_unbound"
+        assert component.scale == 1.0
+
+        component.scale = 4.0
         assert component.scale == 4.0
-        del component.pending.scale
-        assert not hasattr(component, "scale")
+        with pytest.raises(ConfigurationError) as deleted:
+            del component.pending.scale
+        assert deleted.value.code == "component_unbound"
+        assert component.scale == 4.0
 
 
 def test_the_view_forwards_every_attribute_name() -> None:

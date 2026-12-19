@@ -1857,7 +1857,7 @@ class _OneShot(Node):
 
 def _replay_twice(shots: dict[int, BaseException]) -> tuple[dict[str, Any], list[Any]]:
     node = _OneShot(n=3, completion="partial_allowed")
-    node.pending.shots = dict(shots)
+    node.shots = dict(shots)
     evaluator = PollEvaluator(delay=0)
     evaluator.default_script = ["partial", "silent", "complete"]
     runtime = _make(node, evaluator, seed=5)
@@ -1918,7 +1918,7 @@ class _Gate(Node):
 
 def _gate_run(holds: dict[int, int], stop_step: int, raise_plan: int | None = None):
     node = _Gate()
-    node.pending.raise_plan = raise_plan
+    node.raise_plan = raise_plan
     evaluator = PollEvaluator(delay=0)
     for request_id, polls in holds.items():
         evaluator.hold[request_id] = polls

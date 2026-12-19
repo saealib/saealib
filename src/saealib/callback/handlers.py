@@ -19,7 +19,9 @@ def logging_generation(event: GenerationStartEvent) -> None:
 
     For single-objective problems, logs the best objective value determined
     by the comparator. For multi-objective problems, logs the size of the
-    first Pareto front and the per-objective value ranges of that front.
+    first Pareto front and the per-objective value ranges of that front.  An
+    optimization with no comparator logs only the generation and its
+    evaluation count.
 
     Parameters
     ----------
@@ -30,6 +32,9 @@ def logging_generation(event: GenerationStartEvent) -> None:
         return
 
     ctx: _EventContext = event.ctx
+    if ctx.comparator is None:
+        logger.info("Generation %d started. fe: %d", ctx.gen, ctx.fe)
+        return
 
     if ctx.n_obj == 1:
         cmp = ctx.comparator

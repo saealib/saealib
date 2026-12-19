@@ -1633,11 +1633,15 @@ def test_a_grouped_handler_receives_both_names_in_one_call() -> None:
         runtime.close()
 
 
-def test_a_closed_run_leaves_a_plain_attribute_write() -> None:
+def test_a_closed_run_refuses_a_pending_write_and_keeps_direct_assignment() -> None:
     runtime = _make()
     tuned = runtime.optimization.root.strategy.first
     runtime.close()
-    tuned.pending.scale = 9.0
+    with pytest.raises(ConfigurationError) as refused:
+        tuned.pending.scale = 9.0
+    assert refused.value.code == "component_unbound"
+    assert tuned.scale == 1.0
+    tuned.scale = 9.0
     assert tuned.scale == 9.0
 
 

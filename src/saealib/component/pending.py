@@ -7,15 +7,19 @@ holds one private reference to its component and nothing else: each operation
 looks the binding up at that moment, so a view taken before binding or after
 close behaves as the component's state then.
 
-On a component no run binds, or a binding without a runtime notifier, the view
-performs an ordinary attribute operation.  The view is internal to the runtime.
+On a component no running tree binds, reads are ordinary attribute reads and
+writes and deletes are refused with ``component_unbound``.  The advice points to
+direct assignment before a run and, during a run, to ``runtime.optimizer.pending``
+for the root or to a positioned ``runtime.request`` for a descendant.  The view
+is internal to the runtime.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NoReturn
 
 from saealib.component.bindings import _binding_of
+from saealib.exceptions import ConfigurationError
 
 __all__: list[str] = []
 
@@ -54,19 +58,29 @@ def _pending_read(component: Any, name: str) -> Any:
     return access.read_pending(component, name)
 
 
+def _refuse_outside_run(component: Any, name: str) -> NoReturn:
+    inside = type(component).__name__
+    raise ConfigurationError(
+        f"{inside} belongs to no running tree, so it has no pending change for "
+        f"{name!r}; before a run, assign {inside}.{name} directly, and during a "
+        "run use runtime.optimizer.pending for the root or "
+        "runtime.request(SetParameter(<position>, ...)/ReplaceComponent("
+        "<position>, ...)) with the position string",
+        code="component_unbound",
+    )
+
+
 def _pending_write(component: Any, name: str, value: Any) -> None:
     """Hold one value or place change for the run's next commit point."""
     access = _pending_access(component)
     if access is None:
-        setattr(component, name, value)
-        return
+        _refuse_outside_run(component, name)
     access.write_pending(component, name, value)
 
 
 def _pending_cancel(component: Any, name: str) -> None:
-    """Cancel the held change of one name, or do nothing."""
+    """Cancel the held change of one name, or refuse it outside a running tree."""
     access = _pending_access(component)
     if access is None:
-        delattr(component, name)
-        return
+        _refuse_outside_run(component, name)
     access.cancel_pending(component, name)

@@ -3164,7 +3164,21 @@ def test_a_restore_setter_holds_the_pending_change() -> None:
 def test_a_restore_outside_a_trial_reports_the_external_write() -> None:
     from saealib.component.bindings import _binding_of, _ExternalWrite
 
-    node = CrossWriter()
+    class DirectWriter(Component):
+        def __init__(self) -> None:
+            self._amount = 1
+            self.target = Recorder()
+
+        @property
+        def amount(self) -> int:
+            return self._amount
+
+        @amount.setter
+        def amount(self, value: int) -> None:
+            self._amount = value
+            self.target.value = value
+
+    node = DirectWriter()
     seen: list[tuple[str, int]] = []
     store = _BindingStore()
 
@@ -6464,7 +6478,7 @@ def _facts(observation: Any) -> dict[str, Any]:
 def test_a_failed_trial_repeats_the_values_of_an_uninterrupted_run() -> None:
     def run(with_retry: bool) -> list[dict[str, Any]]:
         node = Strategy(n=3, generations=3, children=2)
-        node.pending.generator = ArrayHolder()
+        node.generator = ArrayHolder()
         error = RuntimeError("the node refused")
         if with_retry:
             node.fail_apply_on[2] = error
@@ -6812,8 +6826,8 @@ def test_an_empty_proposal_counts_the_generations_it_reports() -> None:
     finally:
         runtime.close()
     node = EmptyAtStep(n=2, generations=0)
-    node.pending.empty_at = 1
-    node.pending.empty_generations = 0
+    node.empty_at = 1
+    node.empty_generations = 0
     runtime = _make(node)
     try:
         assert runtime.step() is StepStatus.ADVANCED

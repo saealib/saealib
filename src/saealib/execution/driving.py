@@ -57,6 +57,7 @@ from saealib.population import Population
 from saealib.termination import Termination
 
 if TYPE_CHECKING:
+    from saealib.execution.runtime_public import Runtime
     from saealib.problem import Problem
 
 _OMITTED: Any = object()
@@ -565,6 +566,113 @@ class Optimizer(Component):
     def observation(self) -> OptimizationState:
         """Return this optimization's last published observation."""
         return _optimizer_runtime(self)._optimization_for_component(self).observation
+
+    def create_runtime(
+        self,
+        *,
+        seed: Any = None,
+        evaluator: Any = None,
+        history_channels: Any = None,
+        on_rejection: str = "continue",
+    ) -> Runtime:
+        """Return a runtime over a copy of this optimizer.
+
+        Parameters
+        ----------
+        seed : int, sequence of int, or None, optional
+            Seed of the run's stream table.
+        evaluator : Evaluator or None, optional
+            Evaluator the run submits to.  ``None`` uses a
+            :class:`~saealib.execution.evaluator.SerialEvaluator`.
+        history_channels : sequence of str or None, optional
+            History channels of the outermost optimization.  ``None`` records
+            ``"summary"``; an empty sequence records nothing.
+        on_rejection : {"continue", "stop"}, optional
+            Whether a refused run-time configuration change warns and keeps
+            the published configuration or stops the run.
+
+        Returns
+        -------
+        Runtime
+            The prepared run; it evaluates nothing until the first step.
+
+        Raises
+        ------
+        ConfigurationError
+            If the outermost optimizer has no problem, a component cannot be
+            copied, or the copied configuration cannot be filled or converted.
+        """
+        from saealib.execution.runtime_public import _create_runtime
+
+        return _create_runtime(
+            self,
+            seed=seed,
+            evaluator=evaluator,
+            history_channels=history_channels,
+            on_rejection=on_rejection,
+        )
+
+    def validate(self, *, evaluator: Any = None) -> list[str]:
+        """Return the error diagnostics of a prepared copy of this optimizer.
+
+        Parameters
+        ----------
+        evaluator : Evaluator or None, optional
+            Evaluator checked with the configuration.  ``None`` uses a
+            :class:`~saealib.execution.evaluator.SerialEvaluator`.
+
+        Returns
+        -------
+        list of str
+            Formatted error diagnostics, empty when the configuration is valid.
+            Configuration failures become error diagnostics with their
+            position instead of exceptions.
+        """
+        from saealib.execution.runtime_public import _inspect_diagnostics
+
+        return [
+            str(diagnostic)
+            for diagnostic in _inspect_diagnostics(self, evaluator)
+            if diagnostic.severity is Severity.ERROR
+        ]
+
+    def diagnose(self, *, evaluator: Any = None) -> tuple[Diagnostic, ...]:
+        """Return every preparation diagnostic of a prepared copy.
+
+        Parameters
+        ----------
+        evaluator : Evaluator or None, optional
+            Evaluator checked with the configuration.  ``None`` uses a
+            :class:`~saealib.execution.evaluator.SerialEvaluator`.
+
+        Returns
+        -------
+        tuple of Diagnostic
+            Diagnostics of every severity.  Configuration failures become
+            error diagnostics with their position instead of exceptions.
+        """
+        from saealib.execution.runtime_public import _inspect_diagnostics
+
+        return _inspect_diagnostics(self, evaluator)
+
+    def describe(self) -> list[dict[str, str | None]]:
+        """Return the component tree rows of a prepared copy.
+
+        Returns
+        -------
+        list of dict
+            Rows with ``position``, ``class``, and ``parent`` for every
+            component, including the filled defaults.
+
+        Raises
+        ------
+        ConfigurationError
+            If the optimizer has no problem or its copy cannot be prepared or
+            placed in a component tree.
+        """
+        from saealib.execution.runtime_public import _describe_optimizer
+
+        return _describe_optimizer(self)
 
     def step_once(self) -> StepStatus:
         """Advance this optimization by one step inside its parent's method."""

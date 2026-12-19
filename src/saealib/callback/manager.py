@@ -7,8 +7,10 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from saealib.callback.events import Event
+from saealib.component.boundary import RoleCallEvent
 
-E = TypeVar("E", bound=Event)
+_CallbackEvent = Event | RoleCallEvent
+E = TypeVar("E", bound=_CallbackEvent)
 
 
 class CallbackManager:
@@ -20,12 +22,14 @@ class CallbackManager:
 
     Attributes
     ----------
-    handlers : defaultdict[type[Event], list[Callable]]
+    handlers : defaultdict[type[Event | RoleCallEvent], list[Callable]]
         Mapping from event class to list of registered handler functions.
     """
 
     def __init__(self) -> None:
-        self.handlers: defaultdict[type[Event], list] = defaultdict(list)
+        self.handlers: defaultdict[type[_CallbackEvent], list[Callable[..., None]]] = (
+            defaultdict(list)
+        )
 
     def register(self, event_type: type[E], func: Callable[[E], None]) -> None:
         """
@@ -40,7 +44,7 @@ class CallbackManager:
         """
         self.handlers[event_type].append(func)
 
-    def dispatch(self, event: Event) -> None:
+    def dispatch(self, event: _CallbackEvent) -> None:
         """
         Invoke all handlers registered for the type of *event*.
 

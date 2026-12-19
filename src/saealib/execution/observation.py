@@ -25,6 +25,7 @@ from typing import Any
 
 import numpy as np
 
+from saealib.comparators._component import _ComparatorComponent
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.population import Population
@@ -80,7 +81,10 @@ class OptimizationState:
     n_obj : int
         Number of objectives of the problem.
     comparator : Comparator
-        Comparison component the optimization ranks with.
+        Comparator the optimization ranks with, as reported by the
+        comparison component it uses.
+    tree : ComponentTree
+        Read-only component tree of the optimization, with run-tree positions.
     surrogate_accuracy : Mapping
         Read-only mapping from the position string of each component that
         reports a surrogate accuracy to that component's last accuracy, or
@@ -124,6 +128,7 @@ class OptimizationState:
         "_seed",
         "_step",
         "_surrogate_accuracy",
+        "_tree",
     )
 
     _step: int
@@ -136,6 +141,7 @@ class OptimizationState:
     _comparator: Any
     _key: Any
     _surrogate_accuracy: Any
+    _tree: Any
     _pareto_archive: Any
     _position: Position
     _problem: Any
@@ -168,6 +174,7 @@ class OptimizationState:
         comparator: Any = None,
         surrogate_accuracy: Mapping[str, Any] | None = None,
         key: Any = None,
+        tree: Any = None,
     ) -> None:
         direction = _frozen_array(direction)
         setters = (
@@ -191,6 +198,7 @@ class OptimizationState:
             ("_n_obj", int(n_obj)),
             ("_comparator", comparator),
             ("_key", key),
+            ("_tree", tree),
             (
                 "_surrogate_accuracy",
                 MappingProxyType(dict(surrogate_accuracy or {})),
@@ -305,8 +313,16 @@ class OptimizationState:
 
     @property
     def comparator(self) -> Any:
-        """Return the comparison component the optimization ranks with."""
-        return self._comparator
+        """Return the Comparator the optimization ranks with."""
+        comparator = self._comparator
+        if isinstance(comparator, _ComparatorComponent):
+            return comparator.comparator
+        return comparator
+
+    @property
+    def tree(self) -> Any:
+        """Return the read-only component tree of the optimization."""
+        return self._tree
 
     @property
     def surrogate_accuracy(self) -> Mapping[str, Any]:

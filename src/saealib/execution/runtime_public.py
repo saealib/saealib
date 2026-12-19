@@ -17,7 +17,7 @@ from saealib.component.tree import _instance_dictionary, _slot_values, build_tre
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._optimization_parts import (
-    _carries_role,
+    _carries_optimization_role,
     _explicit_problem,
     _optimization_parts,
 )
@@ -210,7 +210,7 @@ def _original_optimizations(
     found: dict[int, tuple[Any, Position]] = {}
     for position in _optimization_parts(prepared_tree):
         candidate = _value_at_position(optimizer, position)
-        if candidate is None or not _carries_role(candidate, "optimization"):
+        if candidate is None or not _carries_optimization_role(candidate):
             continue
         found[id(candidate)] = (candidate, position)
     return found

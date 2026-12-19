@@ -49,6 +49,7 @@ from saealib.population.population import (
 )
 from saealib.problem.constraint import EqualityConstraint
 from saealib.problem.problem import Problem
+from saealib.problem.view import ProblemView
 from saealib.space import BoundsService
 from saealib.space.representation import RepresentationSpec
 from saealib.surrogate.training_set import _require_own_for_driver
@@ -256,7 +257,7 @@ class PymooAlgorithm(AskTellAlgorithm):
 
         return Transition.from_function(restore)
 
-    def _replacement_diagnostics(
+    def check_problem(
         self, problem: Problem, population_size: int
     ) -> tuple[Diagnostic, ...]:
         """Check the engine a re-insertion would use before it is published."""
@@ -460,7 +461,7 @@ class PymooAlgorithm(AskTellAlgorithm):
 
 
 def _build_pymoo_problem(
-    problem: Problem, bounds: tuple[np.ndarray, np.ndarray]
+    problem: Problem | ProblemView, bounds: tuple[np.ndarray, np.ndarray]
 ) -> tuple[PymooCoreProblem, np.ndarray, np.ndarray]:
     """Build the pymoo problem and classify its constraint indices."""
     from pymoo.core.problem import Problem as PymooProblem
@@ -784,11 +785,11 @@ class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
         del problem
         return [PopulationAttribute("pymoo_idx", np.int64, (), default=-1)]
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Check the problem, the template copy, and the size before entry."""
-        _driver_bounds(problem)
+        _driver_bounds(cast(Any, problem))
         if _deepcopy_or_none(self.pymoo_algorithm) is None:
             return (
                 _pristine_copy_diagnostic(
@@ -934,7 +935,7 @@ def _engine_population_size(engine: object) -> int | None:
     return None
 
 
-def _population_size(problem: Problem, engine: object) -> int | None:
+def _population_size(problem: Problem | ProblemView, engine: object) -> int | None:
     size = _engine_population_size(engine)
     if size is not None:
         return size
@@ -943,7 +944,7 @@ def _population_size(problem: Problem, engine: object) -> int | None:
 
 def _population_size_diagnostics(
     component: object,
-    problem: Problem,
+    problem: Problem | ProblemView,
     engine: object,
     population_size: int | None,
 ) -> tuple[Diagnostic, ...]:
@@ -979,7 +980,9 @@ def _population_size_diagnostics(
     )
 
 
-def _simulated_population_size(problem: Problem, engine: object) -> int | None:
+def _simulated_population_size(
+    problem: Problem | ProblemView, engine: object
+) -> int | None:
     """Return the first population size of a copied engine, if it can run."""
     try:
         from pymoo.core.termination import NoTermination

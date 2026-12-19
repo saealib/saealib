@@ -113,6 +113,7 @@ from saealib.execution.transition import (
 )
 from saealib.population.population import _same_column_spec
 from saealib.problem.problem import _problem_identity
+from saealib.problem.view import ProblemView
 from saealib.termination import _MaxFe
 
 _VALUE = "value"
@@ -1440,7 +1441,7 @@ class _CommitPoint:
             try:
                 _check_optimization(
                     part,
-                    problem,
+                    self.tables.store.problem_view(problem),
                     enclosing,
                     positions=sorted(positions),
                     population_size=size,
@@ -2519,25 +2520,23 @@ def _diagnostic(position: Position, message: str, code: str) -> Diagnostic:
     )
 
 
-def _component_replacement_diagnostics(
+def _component_problem_diagnostics(
     component: Any,
     position: Position,
-    problem: Any,
+    problem: ProblemView,
     population_size: int | None,
 ) -> tuple[Diagnostic, ...]:
-    """Return the replacement diagnostics of one component at its position.
+    """Return the problem-check diagnostics of one component at its position.
 
     The hook is asked during preparation, before step 0, and when a component
-    enters a running run.  It returns diagnostics, or raises
-    ``ConfigurationError`` or ``ValidationError`` to refuse the problem; the
-    refusal becomes one ERROR diagnostic at ``position`` with the error's
-    message, and its code when it names one.
+    enters a running run.  It receives the read-only ``ProblemView`` of its
+    optimization and returns diagnostics, or raises ``ConfigurationError`` or
+    ``ValidationError`` to refuse the problem; the refusal becomes one ERROR
+    diagnostic at ``position`` with the error's message, and its code when it
+    names one.
     """
-    check = getattr(component, "_replacement_diagnostics", None)
-    if not callable(check):
-        return ()
     try:
-        diagnostics = check(problem, population_size)
+        diagnostics = component.check_problem(problem, population_size)
     except (ConfigurationError, ValidationError) as error:
         code = getattr(error, "code", None) or "component_protocol_mismatch"
         return (_diagnostic(position, str(error), code),)
@@ -2572,7 +2571,7 @@ def _check_optimization(
         component = part.tree[position]
 
         def findings(component: Any = component, position: Position = position) -> Any:
-            return _component_replacement_diagnostics(
+            return _component_problem_diagnostics(
                 component, position, problem, population_size
             )
 

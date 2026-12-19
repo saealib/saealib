@@ -518,11 +518,11 @@ def test_entering_component_in_used_child_gets_child_problem_and_population_size
     from saealib.component.base import Component
     from saealib.execution.commit import ReplaceComponent
 
-    class Probe(Component):
+    class HookRecorder(Component):
         def __init__(self) -> None:
             self.asked: list[tuple[Any, Any]] = []
 
-        def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+        def check_problem(self, problem: Any, population_size: Any) -> Any:
             self.asked.append((problem, population_size))
             return ()
 
@@ -541,15 +541,15 @@ def test_entering_component_in_used_child_gets_child_problem_and_population_size
     )
     root = _Parent(first, second)
     runtime = _runtime_configured(root, _problem(1), ScriptedEvaluator(), seed=13)
-    probe = Probe()
+    recorder = HookRecorder()
     try:
         runtime.step()  # step 0 empty
         runtime.step()  # step 1: children advance one step
         expected_size = len(first.observation.population)
         position = runtime.tree.position_of(first.strategy.target)
-        runtime.request(ReplaceComponent(position, probe))
-        runtime.step()  # step 2 commit point accepts the probe
-        assert probe.asked == [(child_problem, expected_size)]
+        runtime.request(ReplaceComponent(position, recorder))
+        runtime.step()  # step 2 commit point accepts the recorder
+        assert recorder.asked == [(first.observation.problem, expected_size)]
     finally:
         runtime.close()
 

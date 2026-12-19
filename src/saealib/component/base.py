@@ -65,7 +65,7 @@ from collections.abc import Callable
 from functools import cached_property
 from inspect import Signature, getattr_static, signature
 from types import MethodType
-from typing import Any, Final, NoReturn, cast
+from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
 
 from saealib.component.bindings import (
     _APPLYING,
@@ -88,6 +88,10 @@ from saealib.component.roles import (
     _mark_class_created,
 )
 from saealib.exceptions import ConfigurationError
+
+if TYPE_CHECKING:
+    from saealib.diagnostics import Diagnostic
+    from saealib.problem.view import ProblemView
 
 __all__ = ["Component"]
 
@@ -662,6 +666,45 @@ class Component(metaclass=ComponentMeta):
         from saealib.execution.driver import _take_from_component
 
         _take_from_component(self, result)
+
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
+    ) -> tuple[Diagnostic, ...]:
+        """Check the problem this component is used with before it enters.
+
+        The runtime and the preparation check call this method during
+        preparation, before step 0, and when the component enters a running
+        run.  The base returns no diagnostics and accepts every problem.
+
+        Parameters
+        ----------
+        problem : ProblemView
+            Read-only view of the problem the optimization evaluates.  It is
+            the same view the component reads as ``self.problem`` while bound.
+            Outside a run (``validate()`` and ``diagnose()``) the component is
+            not bound, so ``self.problem`` is unavailable; the check receives
+            the preparation view of its problem for that call.
+        population_size : int or None
+            Number of rows of the running population, or ``None`` when the
+            running population size is not known yet.
+
+        Returns
+        -------
+        tuple of Diagnostic
+            Diagnostics to report at the component's position.  An ERROR
+            diagnostic refuses the configuration; WARNING and INFO are
+            reported without refusing.
+
+        Raises
+        ------
+        ConfigurationError
+            To refuse the problem when no diagnostic is needed; the refusal is
+            reported as an ERROR diagnostic at the component's position.
+        ValidationError
+            To refuse the problem in the same way.
+        """
+        del problem, population_size
+        return ()
 
 
 _bind_component_base(Component)

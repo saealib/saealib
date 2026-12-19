@@ -67,6 +67,7 @@ class _RoleEventContext(OptimizationState):
             data=observation.data,
             position=position,
             comparator=comparator,
+            tree=observation.tree,
         )
 
 

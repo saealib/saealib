@@ -10,6 +10,7 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.component.tree import ComponentTree
+from saealib.execution.driving import OPTIMIZATION_ROLE
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,11 @@ def _carries_role(component: Component, name: str) -> bool:
     return any(role.name == name for role in roles_of(type(component)))
 
 
+def _carries_optimization_role(component: Any) -> bool:
+    """Return whether ``component`` carries the optimization role."""
+    return any(role is OPTIMIZATION_ROLE for role in roles_of(type(component)))
+
+
 def _optimization_parts(
     tree: ComponentTree,
 ) -> dict[Position, _OptimizationPart]:
@@ -34,7 +40,7 @@ def _optimization_parts(
     roots.extend(
         position
         for position in tree
-        if position != root_position and _carries_role(tree[position], "optimization")
+        if position != root_position and _carries_optimization_role(tree[position])
     )
     buckets: dict[Position, list[Position]] = {root: [] for root in roots}
     owner: dict[Position, Position] = {}

@@ -1,4 +1,4 @@
-"""The replacement diagnostics and restoration hooks of entering components."""
+"""The problem-check hook and restoration hooks of entering components."""
 
 from __future__ import annotations
 
@@ -21,14 +21,15 @@ from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driving import OptimizationStrategy, Optimizer, StepStatus
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
+from saealib.problem import ProblemView
 
 
-class Probe(Component):
+class HookRecorder(Component):
     """Return prepared diagnostics and record restoration calls."""
 
     def __init__(
         self,
-        name: str = "probe",
+        name: str = "recorder",
         diagnostics: Any = (),
         *,
         state: str = "fresh",
@@ -43,7 +44,7 @@ class Probe(Component):
         self.asked: list[tuple[Any, Any]] = []
         self.restore_calls = 0
 
-    def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+    def check_problem(self, problem: Any, population_size: Any) -> Any:
         self.asked.append((problem, population_size))
         source = self.diagnostics
         if callable(source):
@@ -84,7 +85,7 @@ def _diagnostic(severity: Severity, code: str, message: str) -> Diagnostic:
 
 
 def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -> None:
-    replacement = Probe(
+    replacement = HookRecorder(
         diagnostics=(
             _diagnostic(
                 Severity.ERROR,
@@ -117,11 +118,13 @@ def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -
         assert len(runtime.optimization.published.archive) == archive_rows
         assert list(runtime.optimization.published.population.schema) == columns
         assert runtime.ledger.charged == charged
-        assert replacement.asked == [(runtime.optimization.problem, population_rows)]
+        assert replacement.asked == [
+            (runtime.optimization.observation.problem, population_rows)
+        ]
 
 
 def test_a_hook_refusal_of_a_controller_replacement_names_the_controller() -> None:
-    replacement = Probe(
+    replacement = HookRecorder(
         diagnostics=(
             _diagnostic(
                 Severity.ERROR,
@@ -145,7 +148,7 @@ def test_a_hook_refusal_of_a_controller_replacement_names_the_controller() -> No
 
 
 def test_an_info_hook_diagnostic_is_neither_raised_nor_warned() -> None:
-    replacement = Probe(
+    replacement = HookRecorder(
         diagnostics=(
             _diagnostic(
                 Severity.INFO,
@@ -171,7 +174,7 @@ def test_an_info_hook_diagnostic_is_neither_raised_nor_warned() -> None:
 def test_a_warning_hook_diagnostic_is_reported_and_the_replacement_is_published() -> (
     None
 ):
-    replacement = Probe(
+    replacement = HookRecorder(
         diagnostics=(
             _diagnostic(
                 Severity.WARNING,
@@ -194,7 +197,7 @@ def test_a_warning_hook_diagnostic_is_reported_and_the_replacement_is_published(
 
 
 def test_a_warning_only_initial_hook_is_not_reported_at_construction() -> None:
-    probe = Probe(
+    recorder = HookRecorder(
         "warning",
         (
             _diagnostic(
@@ -206,7 +209,7 @@ def test_a_warning_only_initial_hook_is_not_reported_at_construction() -> None:
     )
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always")
-        with closing(_make(first=probe)) as runtime:
+        with closing(_make(first=recorder)) as runtime:
             assert [
                 str(item.message)
                 for item in seen
@@ -224,33 +227,36 @@ def test_a_warning_only_initial_hook_is_not_reported_at_construction() -> None:
             assert len(found) == 1
             assert found[0].severity is Severity.WARNING
             assert found[0].path == Position.parse("strategy.first")
-            assert probe.asked == [
-                (runtime.optimization.problem, None),
-                (runtime.optimization.problem, None),
-            ]
+            assert len(recorder.asked) == 2
+            assert all(
+                asked_problem is recorder.problem for asked_problem, _ in recorder.asked
+            )
+            assert all(asked_size is None for _, asked_size in recorder.asked)
 
 
 def test_the_hook_receives_the_published_population_row_count() -> None:
-    replacement = Probe()
+    replacement = HookRecorder()
     with closing(_make(first=Box())) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         rows = len(runtime.optimization.published.population)
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
-        assert replacement.asked == [(runtime.optimization.problem, rows)]
+        assert replacement.asked == [(runtime.optimization.observation.problem, rows)]
+        assert replacement.asked[0][0] is replacement.problem
 
 
 def test_a_replacement_before_the_first_step_receives_no_population_size() -> None:
-    replacement = Probe()
+    replacement = HookRecorder()
     with closing(_make(first=Box())) as runtime:
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
-        assert replacement.asked == [(runtime.optimization.problem, None)]
+        assert replacement.asked == [(runtime.optimization.observation.problem, None)]
+        assert replacement.asked[0][0] is replacement.problem
         assert runtime.optimization.root.strategy.second is replacement
 
 
 def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> None:
-    probe = Probe(
+    recorder = HookRecorder(
         diagnostics=(
             _diagnostic(
                 Severity.ERROR,
@@ -260,7 +266,7 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
         )
     )
     problem = _problem()
-    node = Node(first=probe)
+    node = Node(first=recorder)
     evaluator = ScriptedEvaluator()
     with pytest.raises(ConfigurationError) as raised:
         _runtime_configured(
@@ -269,16 +275,20 @@ def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> No
     assert raised.value.code == "pristine_copy_unavailable"
     assert raised.value.diagnostics[0].code == "pristine_copy_unavailable"
     assert raised.value.diagnostics[0].path == Position.parse("strategy.first")
-    assert probe.asked == [(problem, None)]
+    assert len(recorder.asked) == 1
+    asked_problem, asked_size = recorder.asked[0]
+    assert isinstance(asked_problem, ProblemView)
+    assert asked_problem.space is problem.space
+    assert asked_size is None
     assert evaluator.submitted == []
     assert node.calls == 0
-    assert _binding_of(probe) is None
+    assert _binding_of(recorder) is None
 
 
 def test_preparation_reports_hook_diagnostics_with_positions() -> None:
     problem = _problem()
     strategy = OptimizationStrategy()
-    strategy.warning = Probe(
+    strategy.warning = HookRecorder(
         "warning",
         (
             _diagnostic(
@@ -288,7 +298,7 @@ def test_preparation_reports_hook_diagnostics_with_positions() -> None:
             ),
         ),
     )
-    strategy.error = Probe(
+    strategy.error = HookRecorder(
         "error",
         (
             _diagnostic(
@@ -311,18 +321,27 @@ def test_preparation_reports_hook_diagnostics_with_positions() -> None:
     assert found["pymoo_pop_size_mismatch"].severity is Severity.ERROR
     assert found["pymoo_pop_size_mismatch"].path == Position.parse("strategy.error")
     assert found["pymoo_pop_size_mismatch"].message == "hook error"
-    assert strategy.warning.asked == [(problem, None)]
-    assert strategy.error.asked == [(problem, None)]
+    for recorder in (strategy.warning, strategy.error):
+        assert len(recorder.asked) == 1
+        asked_problem, asked_size = recorder.asked[0]
+        assert isinstance(asked_problem, ProblemView)
+        assert asked_problem.space is problem.space
+        assert asked_size is None
+    first_view = strategy.warning.asked[0][0]
+    assert strategy.error.asked[0][0] is first_view
     assert validate_preparation(root, problem) == [
         str(found["pymoo_pop_size_mismatch"])
     ]
+    second_view = strategy.warning.asked[1][0]
+    assert strategy.error.asked[1][0] is second_view
+    assert second_view is not first_view
 
 
 def test_restoration_runs_once_for_the_entering_component_before_value_writes() -> None:
     log: list[str] = []
     seen: list[str] = []
-    initial = Probe("initial", state="used", restore_log=log)
-    candidate = Probe("inserted", state="used", restore_log=log)
+    initial = HookRecorder("initial", state="used", restore_log=log)
+    candidate = HookRecorder("inserted", state="used", restore_log=log)
     watcher = Watcher(lambda: seen.append(candidate.state))
     with closing(_make(first=watcher, second=initial)) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
@@ -342,7 +361,7 @@ def test_restoration_runs_once_for_the_entering_component_before_value_writes() 
 def test_reinserting_the_same_candidate_after_an_abort_restores_the_same_state() -> (
     None
 ):
-    clean_candidate = Probe("inserted", state="used")
+    clean_candidate = HookRecorder("inserted", state="used")
     with closing(_make(first=Box())) as clean:
         assert clean.step() is StepStatus.ADVANCED
         clean.request(ReplaceComponent("strategy.second", clean_candidate))
@@ -354,7 +373,7 @@ def test_reinserting_the_same_candidate_after_an_abort_restores_the_same_state()
         )
 
     log: list[str] = []
-    candidate = Probe("inserted", state="used", seed=-1, restore_log=log)
+    candidate = HookRecorder("inserted", state="used", seed=-1, restore_log=log)
     with closing(_make(first=Box(), on_rejection="stop")) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         original = runtime.optimization.root.strategy.second

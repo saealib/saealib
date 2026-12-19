@@ -48,6 +48,7 @@ import collections.abc
 import types
 from collections import deque
 from collections.abc import Iterable, Iterator, Mapping
+from types import MappingProxyType
 from typing import Any, Final, cast
 
 import numpy as np
@@ -823,11 +824,12 @@ def _tree_error(errors: list[_diagnostics.Diagnostic]) -> ConfigurationError:
 class ComponentTree(Mapping[Position, Component]):
     """The tree inferred from a component and the components it holds.
 
-    The tree is a read-only mapping from the position of every placed component
-    to the component, iterated in canonical position order.  Each placement
-    names the owner position of its component, which is the position of the
-    component that holds it, so the parent of a child inside a container is the
-    component that owns the attribute.
+    The tree is an immutable mapping from the position of every placed
+    component to the component, iterated in canonical position order.  Each
+    placement names the owner position of its component, which is the position
+    of the component that holds it, so the parent of a child inside a container
+    is the component that owns the attribute.  Its attributes and internal
+    tables cannot be assigned, deleted, or changed after construction.
 
     Parameters
     ----------
@@ -865,6 +867,11 @@ class ComponentTree(Mapping[Position, Component]):
     root: Component
     root_position: Position
     diagnostics: tuple[_diagnostics.Diagnostic, ...]
+    _children: Mapping[Position, tuple[Position, ...]]
+    _components: Mapping[Position, Component]
+    _order: tuple[Position, ...]
+    _parents: Mapping[Position, Position | None]
+    _position_by_identity: Mapping[int, Position]
 
     def __init__(
         self,
@@ -887,33 +894,74 @@ class ComponentTree(Mapping[Position, Component]):
             if not _is_component(component):
                 raise ValidationError("A component tree places components")
         ordered = sorted(listed, key=lambda placement: placement[0])
-        self.root = root
+        object.__setattr__(self, "root", root)
         root_placements = [
             position
             for position, owner, component in ordered
             if owner is None and component is root
         ]
-        self.root_position = (
-            root_placements[0] if len(root_placements) == 1 else Position.root()
+        object.__setattr__(
+            self,
+            "root_position",
+            root_placements[0] if len(root_placements) == 1 else Position.root(),
         )
-        self.diagnostics = tuple(
-            sorted(collected, key=lambda diagnostic: cast(Position, diagnostic.path))
+        object.__setattr__(
+            self,
+            "diagnostics",
+            tuple(
+                sorted(
+                    collected,
+                    key=lambda diagnostic: cast(Position, diagnostic.path),
+                )
+            ),
         )
-        self._order = tuple(position for position, _, _ in ordered)
-        self._components = {position: component for position, _, component in ordered}
-        self._parents = {position: owner for position, owner, _ in ordered}
-        self._position_by_identity = {
+        order = tuple(position for position, _, _ in ordered)
+        components = {position: component for position, _, component in ordered}
+        parents = {position: owner for position, owner, _ in ordered}
+        position_by_identity = {
             id(component): position for position, _, component in ordered
         }
+        object.__setattr__(self, "_order", order)
+        object.__setattr__(self, "_components", components)
+        object.__setattr__(self, "_parents", parents)
+        object.__setattr__(self, "_position_by_identity", position_by_identity)
         self._validate(ordered)
-        children: dict[Position, list[Position]] = {
-            position: [] for position in self._order
-        }
-        for position in self._order:
-            owner = self._parents[position]
+        children: dict[Position, list[Position]] = {position: [] for position in order}
+        for position in order:
+            owner = parents[position]
             if owner is not None:
                 children[owner].append(position)
-        self._children = children
+        object.__setattr__(self, "_components", MappingProxyType(dict(components)))
+        object.__setattr__(self, "_parents", MappingProxyType(dict(parents)))
+        object.__setattr__(
+            self,
+            "_position_by_identity",
+            MappingProxyType(dict(position_by_identity)),
+        )
+        object.__setattr__(
+            self,
+            "_children",
+            MappingProxyType(
+                {
+                    position: tuple(position_children)
+                    for position, position_children in children.items()
+                }
+            ),
+        )
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        del value
+        raise AttributeError(f"read-only component tree; cannot set {name!r}")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(f"read-only component tree; cannot delete {name!r}")
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        placements = [
+            (position, self._parents[position], self._components[position])
+            for position in self._order
+        ]
+        return (type(self), (self.root, placements, self.diagnostics))
 
     def _validate(
         self, ordered: list[tuple[Position, Position | None, Component]]

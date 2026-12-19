@@ -549,9 +549,12 @@ def test_cleanup_releases_template_copy_and_leaves_run_streams_and_ledger() -> N
         streams_before = runtime.streams.export_state()
         charged_before = runtime.ledger.charged
         runtime.step()
+        observation = external.pop("observation")
+        assert observation.archive.get_array("x").shape[1] == 2
+        assert observation.tree.root_position == Position.parse("strategy.inner")
+        del observation
         gc.collect()
         assert external["weak"]() is None
-        assert external["observation"].archive.get_array("x").shape[1] == 2
         assert runtime.streams.export_state() == streams_before
         assert runtime.ledger.charged == charged_before
         assert runtime.tree is not None
@@ -2048,7 +2051,7 @@ def test_template_problem_dependent_checks_run_once_at_branch_creation() -> None
     calls: list[Any] = []
 
     class Counting(Strategy):
-        def _replacement_diagnostics(self, problem: Any, population_size: Any) -> Any:
+        def check_problem(self, problem: Any, population_size: Any) -> Any:
             calls.append(problem)
             return ()
 

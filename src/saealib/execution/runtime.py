@@ -116,6 +116,7 @@ from saealib.execution.transition_evaluation import (
 from saealib.identity import PopulationAttribute
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
+from saealib.problem.view import ProblemView
 from saealib.termination import Termination
 from saealib.transition import (
     AlignColumns,
@@ -2182,6 +2183,7 @@ class _OptimizerEnvironment:
         executable: ExecutablePlan | None = None,
     ) -> None:
         self.optimizer = optimizer
+        self._problem_views: dict[int, ProblemView] = {}
         self._publication_deferred = False
         self._pending_recompile = False
         self._last_state: OptimizationState | None = None
@@ -3468,14 +3470,18 @@ class _OptimizerEnvironment:
             population_size = len(state.population)
         except (AttributeError, KeyError, ValidationError):
             return ()
+        view = self._problem_views.get(id(problem))
+        if view is None:
+            view = ProblemView(problem)
+            self._problem_views[id(problem)] = view
         diagnostics: list[Diagnostic] = []
         for slot in slots:
             component = components.get(slot)
-            check = getattr(component, "_replacement_diagnostics", None)
+            check = getattr(component, "check_problem", None)
             if not callable(check):
                 continue
             try:
-                findings = check(problem, population_size)
+                findings = check(view, population_size)
             except Exception:
                 continue
             diagnostics.extend(findings)

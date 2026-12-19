@@ -34,6 +34,8 @@ from saealib.callback import (
 )
 from saealib.checkpoint import CheckpointCallback
 from saealib.comparators import Comparator, NSGA2Comparator, SingleObjectiveComparator
+from saealib.component.boundary import RoleCallEvent
+from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import (
     CheckpointError,
     ConfigurationError,
@@ -219,6 +221,7 @@ __all__ = [
     "CountGenerationStage",
     "Crossover",
     "CrossoverSBX",
+    "Diagnostic",
     "DirectStrategy",
     "DuplicateElimination",
     "EpsilonConstraintHandler",
@@ -294,11 +297,13 @@ __all__ = [
     "ReplacementRejectedError",
     "ReplicateSummary",
     "Result",
+    "RoleCallEvent",
     "RunEndEvent",
     "RunStartEvent",
     "Runtime",
     "SaealibError",
     "SerialEvaluator",
+    "Severity",
     "SingleObjectiveComparator",
     "SobolInitializer",
     "Stage",

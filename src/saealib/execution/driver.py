@@ -89,13 +89,14 @@ from saealib.component.bindings import (
 )
 from saealib.component.boundary import (
     _ACTIVE_INVOCATION,
+    RoleCallEvent,
     _assign_ids,
     _RoleHooks,
 )
 from saealib.component.parameters import _RESERVED_PARAMETER_NAMES
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
-from saealib.component.tree import build_tree
+from saealib.component.tree import ComponentTree, build_tree
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
     BudgetExhaustedError,
@@ -106,6 +107,7 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution._optimization_parts import (
+    _carries_optimization_role,
     _explicit_problem,
     _optimization_parts,
     _OptimizationPart,
@@ -144,7 +146,6 @@ from saealib.execution.component_streams import _bind_tree
 from saealib.execution.continuation import fidelity_continuation
 from saealib.execution.driven_history import record_publication
 from saealib.execution.driving import (
-    OPTIMIZATION_ROLE,
     Optimizer,
     Progress,
     Proposal,
@@ -669,7 +670,7 @@ class _OptimizationTables:
             for position in part.positions
         }
         for root in parts:
-            if isinstance(self.tree[root], Optimizer):
+            if _carries_optimization_role(self.tree[root]):
                 _bind_optimizer_runtime(self.tree[root], self)
         root_position = self.root_position
         for position, optimization in list(self.optimizations.items()):
@@ -678,12 +679,22 @@ class _OptimizationTables:
             if position not in parts or self.tree[position] is not optimization.root:
                 self.optimizations.pop(position, None)
 
+    def _owning_optimization(self, position: Position) -> Any:
+        """Return the optimization whose part holds ``position``."""
+        owner = self.position_owners.get(position)
+        return None if owner is None else self.optimizations.get(owner)
+
     def _route_role_call(self, event: Any) -> None:
         """Send one role call to the optimization owning its position."""
-        owner = self.position_owners.get(event.position)
-        optimization = None if owner is None else self.optimizations.get(owner)
+        optimization = self._owning_optimization(event.position)
         if optimization is not None:
             optimization._on_role_call(event)
+
+    def _route_role_event(self, event: Any) -> None:
+        """Send one role call to the optimization owning its position for callbacks."""
+        optimization = self._owning_optimization(event.position)
+        if optimization is not None:
+            optimization._on_role_event(event)
 
     def _register_problem(self, position: Position, problem: Any) -> None:
         """Register one Problem and its sources with this set's ledger."""
@@ -829,6 +840,10 @@ class _OptimizationTables:
         self.run._register_history(optimization)
         for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
             self.hooks.subscribe(self._route_role_call, role=role)
+        self.hooks.subscribe(
+            self._route_role_event,
+            enabled=lambda: self.run._has_handlers(RoleCallEvent),
+        )
         return optimization
 
     def _close(self) -> None:
@@ -924,7 +939,7 @@ class _Runtime:
         portable_checkpointing: bool = False,
         original_optimizations: dict[int, tuple[Any, Position]] | None = None,
     ) -> None:
-        if not any(role is OPTIMIZATION_ROLE for role in roles_of(type(root))):
+        if not _carries_optimization_role(root):
             raise ConfigurationError(
                 f"a driven run needs a root component with the {_ROLE!r} role, "
                 f"not {type(root).__name__}"
@@ -944,10 +959,12 @@ class _Runtime:
         self.failed_trial_results = failed_trial_results
         self.data: dict[str, Any] = {}
         self.portable_checkpointing = bool(portable_checkpointing)
-        if isinstance(root, Optimizer):
+        if _carries_optimization_role(root):
             if _binding_of(root) is not None:
                 raise _already_bound(root, Position.root())
-            root._prepare_comparator(problem)
+            prepare = getattr(root, "_prepare_comparator", None)
+            if callable(prepare):
+                prepare(problem)
         tree = build_tree(root)
         prepared = _prepare_child_comparators(tree, problem)
         tree = build_tree(root) if prepared else tree
@@ -960,6 +977,11 @@ class _Runtime:
             refusal = _portable_checkpointing_refusal(tree)
             if refusal is not None:
                 raise refusal[1]
+        self.on_rejection = on_rejection
+        self.seed = immutable_seed(seed)
+        self.allocator = IDAllocator()
+        hooks = _RoleHooks(allocator=self.allocator, trace=[] if trace else None)
+        store = _BindingStore(hooks=hooks)
         position_problems = _position_problems(tree, problem)
         root_problem = _explicit_problem(root)
         if root_problem is not None and root_problem is not problem:
@@ -989,18 +1011,17 @@ class _Runtime:
                 if root_position == Position.root()
                 else _enclosing_problems(tree, root_position, position_problems)
             )
-            _check_optimization(part, position_problems[root_position], enclosing)
+            _check_optimization(
+                part,
+                store.problem_view(position_problems[root_position]),
+                enclosing,
+            )
         _check_initial_budgets(tree, position_problems, decided_only=True)
         self._history_channels = _parse_history_channels(tree, history_channels)
         self._histories: list[_HistoryEntry] = []
         self._original_optimizations = (
             {} if original_optimizations is None else original_optimizations
         )
-        self.on_rejection = on_rejection
-        self.seed = immutable_seed(seed)
-        self.allocator = IDAllocator()
-        hooks = _RoleHooks(allocator=self.allocator, trace=[] if trace else None)
-        store = _BindingStore(hooks=hooks)
         streams = _RandomStreams(seed)
         self._problem_counts: Any = weakref.WeakKeyDictionary()
         ledger = _EvaluationLedger(
@@ -1034,6 +1055,7 @@ class _Runtime:
         self._closing = False
         self._records = _RecordStore()
         self.attempt: _Attempt | None = None
+        self._role_events: list[Any] = []
         self._controllers: list[Any] = []
         self._controller_step: int | None = None
         self._commit: _CommitPoint | None = None
@@ -1203,6 +1225,12 @@ class _Runtime:
         finally:
             _PARENT_OPTIMIZATIONS.reset(parent_token)
             _ACTIVE_INVOCATION.reset(token)
+
+    def _dispatch_role_events(self) -> None:
+        """Deliver the role-call events queued by the step that just committed."""
+        events, self._role_events = self._role_events, []
+        for event in events:
+            self._dispatch(event)
 
     def _has_handlers(self, event_type: type) -> bool:
         """Return whether a handler is registered for ``event_type``."""
@@ -1691,6 +1719,7 @@ class _Runtime:
 
     def _undo_attempt(self) -> BaseException | None:
         """Undo the open attempt and return the first restore failure."""
+        self._role_events.clear()
         attempt = self.attempt
         if attempt is None:
             return None
@@ -1715,6 +1744,34 @@ class _Runtime:
     def _on_external_write(self, operation: _ExternalWrite) -> None:
         """Refuse a write outside a role; a change goes through ``pending``."""
         raise _pending_error(operation.component, (operation.name,), self._tables)
+
+
+def _optimization_tree(tree: Any, position: Position) -> Any:
+    """Return the component tree of the optimization rooted at ``position``."""
+    if position == tree.root_position:
+        return tree
+    prefix = position.parts
+    inside = [
+        placed
+        for placed in tree
+        if len(placed.parts) >= len(prefix) and placed.parts[: len(prefix)] == prefix
+    ]
+    placements = [
+        (
+            placed,
+            None if placed == position else tree.parent_of(placed),
+            tree[placed],
+        )
+        for placed in inside
+    ]
+    diagnostics = [
+        diagnostic
+        for diagnostic in tree.diagnostics
+        if isinstance(diagnostic.path, Position)
+        and len(diagnostic.path.parts) >= len(prefix)
+        and diagnostic.path.parts[: len(prefix)] == prefix
+    ]
+    return ComponentTree(tree[position], placements, diagnostics)
 
 
 def _surrogate_accuracy_for(tree: Any, position: Position) -> dict[str, Any]:
@@ -1942,7 +1999,7 @@ class _Optimization:
         problems = _position_problems(tree, self.tables.optimization.problem)
         _check_optimization(
             part,
-            self.problem,
+            self.tables.store.problem_view(self.problem),
             _enclosing_problems(tree, self.position, problems),
         )
         self._problem_checked = True
@@ -2106,6 +2163,10 @@ class _Optimization:
                 self._show_role_event(item)
         else:
             self._show_role_event(translated)
+
+    def _on_role_event(self, event: Any) -> None:
+        """Queue one role call for delivery when its outermost step commits."""
+        self._run._role_events.append(event)
 
     def _show_role_event(self, event: Any) -> None:
         """Publish one translated role event, holding an initial start for its trial."""
@@ -4026,6 +4087,7 @@ class _Optimization:
             publication.plans,
             publication.advances,
         )
+        self._run._dispatch_role_events()
 
     def _show_publication(self, publication: _Publication) -> None:
         """Show a published state and register the undo of that visible swap."""
@@ -4268,6 +4330,7 @@ class _Optimization:
             self._mark_finished(reason)
             self._drop_attempts()
             self._dispatch_run_end()
+            self._run._dispatch_role_events()
             return StepStatus.FINISHED
         if not self._finished:
             self._discard_rows()
@@ -4381,6 +4444,7 @@ class _Optimization:
             position=self.position,
             key=self.key,
             comparator=getattr(self.root, "comparator", None),
+            tree=_optimization_tree(self.tables.tree, self.position),
             surrogate_accuracy=_surrogate_accuracy_for(self.tables.tree, self.position),
         )
         if self.finish_reason is None:

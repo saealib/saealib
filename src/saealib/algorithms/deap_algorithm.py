@@ -36,7 +36,7 @@ from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
 from saealib.operators._deap_rng import seeded_global_numpy_random
 from saealib.population import Population, PopulationAttribute
-from saealib.problem import Problem
+from saealib.problem import Problem, ProblemView
 from saealib.space.representation import RepresentationSpec
 from saealib.surrogate.training_set import _require_own_for_driver
 
@@ -66,7 +66,7 @@ class _DeapIndividual(np.ndarray):
         return copied
 
 
-def _check_problem(problem: Problem) -> None:
+def _check_problem(problem: Problem | ProblemView) -> None:
     if problem.n_constraints:
         raise ConfigurationError(
             "DeapGenerateUpdateAlgorithm supports unconstrained problems only"
@@ -246,7 +246,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
 
         return Transition.from_function(restore)
 
-    def _replacement_diagnostics(
+    def check_problem(
         self, problem: Problem, population_size: int
     ) -> tuple[Diagnostic, ...]:
         """Check that a re-inserted strategy can be rebuilt before publication."""
@@ -375,8 +375,8 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
         self._fitness_class: type | None = None
         self._last_individuals: list[_DeapIndividual] | None = None
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Refuse an unsupported problem or a strategy that cannot be copied."""
         del population_size

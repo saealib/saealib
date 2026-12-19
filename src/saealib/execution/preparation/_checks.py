@@ -26,7 +26,6 @@ from saealib.execution.preparation.components import (
 )
 from saealib.execution.preparation.delivery import _delivery_checks
 from saealib.execution.preparation.provenance import _check_default_component_provenance
-from saealib.execution.preparation.replacement import _replacement_checks
 from saealib.execution.preparation.representation import _check_representation
 from saealib.execution.preparation.requirements import _requirement_checks
 from saealib.execution.preparation.uncertainty import _check_acquisition_uncertainty
@@ -45,5 +44,4 @@ _CHECKS: tuple[_Check, ...] = (
 _PROBLEM_CHECKS: tuple[_ProblemCheck, ...] = (
     _problem_component_checks,
     _check_representation,
-    _replacement_checks,
 )

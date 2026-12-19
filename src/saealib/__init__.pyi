@@ -97,6 +97,7 @@ from saealib.comparators import (
 from saealib.comparators import dda_non_dominated_sort as dda_non_dominated_sort
 from saealib.comparators import non_dominated_sort as non_dominated_sort
 from saealib.comparators import spea2_fitness as spea2_fitness
+from saealib.component.boundary import RoleCallEvent as RoleCallEvent
 
 # context
 from saealib.context import OptimizationState as OptimizationState
@@ -115,6 +116,8 @@ from saealib.decomposition import DecompositionComparator as DecompositionCompar
 from saealib.decomposition import PBIDecomposition as PBIDecomposition
 from saealib.decomposition import TchebycheffDecomposition as TchebycheffDecomposition
 from saealib.decomposition import WeightedSumDecomposition as WeightedSumDecomposition
+from saealib.diagnostics import Diagnostic as Diagnostic
+from saealib.diagnostics import Severity as Severity
 from saealib.exceptions import CheckpointError as CheckpointError
 from saealib.exceptions import ConfigurationError as ConfigurationError
 from saealib.exceptions import EvaluationError as EvaluationError

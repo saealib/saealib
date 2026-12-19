@@ -61,6 +61,7 @@ from saealib.termination import Termination
 if TYPE_CHECKING:
     from saealib.execution.runtime_public import Runtime
     from saealib.problem import Problem
+    from saealib.problem.view import ProblemView
 
 _OMITTED: Any = object()
 
@@ -960,8 +961,8 @@ class Optimizer(Component):
         with _suspended_role_context():
             return _StopPredicate(self.termination).holds(observation)
 
-    def _replacement_diagnostics(
-        self, problem: Problem, population_size: int | None
+    def check_problem(
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
         """Refuse a termination value the run cannot evaluate."""
         del problem, population_size

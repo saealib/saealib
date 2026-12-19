@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,13 +13,13 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from saealib.checkpoint import _checkpoint_unsupported
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
-from saealib.result import _result_from_state
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
-    from saealib.optimizer import Optimizer
+    from saealib.execution.driving import Optimizer
+    from saealib.result import Result
 
 ARCHIVE_FILE = "archive.csv"
 HISTORY_FILE = "history.csv"
@@ -36,8 +36,8 @@ class RunResult:
 
     Attributes
     ----------
-    seed : int or None
-        Seed the trial ran under, or ``None`` when it was left unset.
+    seed : int
+        Seed the trial ran under.
     fe : int
         True function evaluations consumed.
     gen : int
@@ -60,7 +60,7 @@ class RunResult:
         reloading the problem.
     """
 
-    seed: int | None
+    seed: int
     fe: int
     gen: int
     best_f: np.ndarray
@@ -77,6 +77,7 @@ def run_trial(
     seed: int | None = None,
     output_dir: str | Path | None = None,
     labels: Mapping[str, str] | None = None,
+    history_channels: Sequence[str] | None = None,
     checkpoint_interval: int | None = None,
     result_format: str = "csv",
 ) -> RunResult:
@@ -85,17 +86,23 @@ def run_trial(
     Parameters
     ----------
     optimizer : Optimizer
-        Configured optimizer. It is run as given; only *seed* is applied on
-        top, so history channels and every component stay the caller's choice.
+        Configured optimizer. The run uses a copy made by
+        :meth:`Optimizer.create_runtime`, so the optimizer is left unchanged.
     seed : int or None, optional
-        Seed to run under. ``None`` leaves the optimizer's own seed in place.
+        Seed to run under. Required: passing ``None`` or omitting it raises
+        :class:`~saealib.exceptions.ValidationError`.
     output_dir : str, Path, or None, optional
         Directory to write ``archive.csv``, ``history.csv`` and ``meta.json``
         into, created if missing. ``None`` runs the trial without writing.
     labels : Mapping of str to str, optional
         Identifiers to carry on the result and into ``meta.json``.
+    history_channels : sequence of str or None, optional
+        History channels to record for the run, passed to
+        :meth:`Optimizer.create_runtime`. ``None`` records the runtime's
+        default ``"summary"`` channel; an empty sequence records nothing.
     checkpoint_interval : int or None, optional
-        Generations between checkpoints.
+        Refused when not ``None``: saving and resuming a run is not supported
+        by the runtime in this version.
     result_format : str, optional
         Result file format, either ``"csv"`` or ``"hdf5"``.
 
@@ -108,45 +115,41 @@ def run_trial(
     -----
     ``history.csv`` holds the ``summary`` channel alone. The ``front`` and
     ``population`` channels record a variable-length block per generation,
-    which a flat CSV cannot represent, so they stay in memory on the returned
-    state and are not written here.
+    which a flat CSV cannot represent; they are not written to CSV. The HDF5
+    writer records every enabled channel, including those blocks.
     """
-    if checkpoint_interval is not None and output_dir is None:
+    if checkpoint_interval is not None:
+        raise _checkpoint_unsupported("run_trial checkpoint_interval")
+    if seed is None:
         raise ValidationError(
-            "checkpoint_interval requires output_dir so checkpoints have a destination."
+            "run_trial requires a seed; pass seed=<int> so the trial is reproducible."
         )
     if result_format not in {"csv", "hdf5"}:
         raise ValidationError("result_format must be 'csv' or 'hdf5'.")
-    if seed is not None:
-        optimizer.set_seed(seed)
-    effective_seed = optimizer.seed
     labels = dict(labels or {})
 
     started = time.perf_counter()
     directory = None if output_dir is None else Path(output_dir)
-    if checkpoint_interval is None:
-        state = optimizer.run()
-    else:
-        assert directory is not None
-        state = optimizer.run(
-            checkpoint_path=directory / "checkpoint",
-            checkpoint_interval=checkpoint_interval,
-        )
+    with optimizer.create_runtime(
+        seed=seed,
+        history_channels=history_channels,
+    ) as runtime:
+        runtime.run()
+        result = runtime.result()
     wall_time = time.perf_counter() - started
 
-    result = _result_from_state(state)
     if directory is not None:
         _write_result(
             directory,
-            state,
-            seed=effective_seed,
+            result,
+            seed=seed,
             wall_time=wall_time,
             labels=labels,
             result_format=result_format,
         )
 
     return RunResult(
-        seed=effective_seed,
+        seed=seed,
         fe=result.fe,
         gen=result.gen,
         best_f=result.f,
@@ -154,13 +157,13 @@ def run_trial(
         wall_time=wall_time,
         output_dir=directory,
         labels=labels,
-        direction=np.asarray(state.problem.direction, dtype=float).copy(),
+        direction=np.asarray(result.problem.direction, dtype=float).copy(),
     )
 
 
 def _write_result(
     directory: Path,
-    state: OptimizationState,
+    result: Result,
     *,
     seed: int | None,
     wall_time: float,
@@ -169,28 +172,32 @@ def _write_result(
 ) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     if result_format == "csv":
-        _write_archive(directory / ARCHIVE_FILE, state)
-        _write_history(directory / HISTORY_FILE, state)
+        _write_archive(directory / ARCHIVE_FILE, result)
+        _write_history(directory / HISTORY_FILE, result)
     elif result_format == "hdf5":
         from saealib.experiment._hdf5 import write_trial
 
         write_trial(
-            directory / "trial.h5", state, seed=seed, wall_time=wall_time, labels=labels
+            directory / "trial.h5",
+            result,
+            seed=seed,
+            wall_time=wall_time,
+            labels=labels,
         )
     else:
         raise ValidationError("result_format must be 'csv' or 'hdf5'.")
     _write_meta(
         directory / META_FILE,
-        state,
+        result,
         seed=seed,
         wall_time=wall_time,
         labels=labels,
     )
 
 
-def _archive_columns(state: OptimizationState) -> dict[str, np.ndarray]:
+def _archive_columns(result: Result) -> dict[str, np.ndarray]:
     """Return the archive's writable columns, skipping ones it does not hold."""
-    archive = state.archive
+    archive = result.archive
     columns: dict[str, np.ndarray] = {}
     for name in ("id", "x", "f", "g", "cv"):
         try:
@@ -210,9 +217,9 @@ def _expand(name: str, array: np.ndarray) -> list[tuple[str, np.ndarray]]:
     return [(f"{name}{i}", array[:, i]) for i in range(array.shape[1])]
 
 
-def _write_archive(path: Path, state: OptimizationState) -> None:
+def _write_archive(path: Path, result: Result) -> None:
     columns: list[tuple[str, np.ndarray]] = []
-    for name, array in _archive_columns(state).items():
+    for name, array in _archive_columns(result).items():
         columns.extend(_expand(name, array))
     if not columns:
         return
@@ -224,8 +231,8 @@ def _write_archive(path: Path, state: OptimizationState) -> None:
             writer.writerow([column[row] for _, column in columns])
 
 
-def _write_history(path: Path, state: OptimizationState) -> None:
-    history = state.history
+def _write_history(path: Path, result: Result) -> None:
+    history = result.history
     if history is None or not history.is_enabled("summary"):
         return
     channel = history.channel("summary")
@@ -242,18 +249,18 @@ def _write_history(path: Path, state: OptimizationState) -> None:
 
 def _write_meta(
     path: Path,
-    state: OptimizationState,
+    result: Result,
     *,
     seed: int | None,
     wall_time: float,
     labels: Mapping[str, str],
 ) -> None:
-    meta = trial_metadata(state, seed=seed, wall_time=wall_time, labels=labels)
+    meta = trial_metadata(result, seed=seed, wall_time=wall_time, labels=labels)
     path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
 def trial_metadata(
-    state: OptimizationState,
+    result: Result,
     *,
     seed: int | None,
     wall_time: float,
@@ -266,8 +273,8 @@ def trial_metadata(
 
     Parameters
     ----------
-    state : OptimizationState
-        State the trial finished on.
+    result : Result
+        Result the trial finished on.
     seed : int or None
         Seed the trial ran under.
     wall_time : float
@@ -282,18 +289,18 @@ def trial_metadata(
     """
     from saealib import __version__
 
-    history = state.history
+    history = result.history
     return {
         "labels": dict(labels),
         "seed": seed,
-        "fe": int(state.fe),
-        "gen": int(state.gen),
-        "decision_count": int(state.decision_count),
+        "fe": int(result.fe),
+        "gen": int(result.gen),
+        "decision_count": int(result.ctx.decision_count),
         "wall_time": wall_time,
-        "n_obj": int(state.problem.n_obj),
-        "direction": [float(value) for value in np.asarray(state.problem.direction)],
-        "archive_size": len(state.archive),
-        "pareto_size": len(state.pareto_archive),
+        "n_obj": int(result.problem.n_obj),
+        "direction": [float(value) for value in np.asarray(result.problem.direction)],
+        "archive_size": len(result.archive),
+        "pareto_size": len(result.pareto_archive),
         "history_channels": _enabled_channels(history),
         "saealib_version": __version__,
         "finished_at": datetime.now(timezone.utc).isoformat(),

@@ -6,12 +6,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from saealib.algorithms import GA, PSO
 from saealib.experiment import (
     AlgorithmEntry,
     ExperimentConfig,
     ExperimentRunner,
-    resume_trial,
 )
 
 PROBLEM1_SOURCE = """
@@ -185,12 +183,23 @@ def test_experiment_integration(tmp_path: Path) -> None:
 
     opt_ga = seq_config.build_optimizer(ga_trial)
     opt_pso = seq_config.build_optimizer(pso_trial)
-    opt_ga.resolve_defaults()
-    opt_pso.resolve_defaults()
 
-    assert isinstance(opt_ga.algorithm, GA)
-    assert isinstance(opt_pso.algorithm, PSO)
-    assert type(opt_ga.algorithm) is not type(opt_pso.algorithm)
+    ga_algorithm = next(
+        row["class"]
+        for row in opt_ga.describe()
+        if row["position"] == "strategy.algorithm"
+    )
+    pso_algorithm = next(
+        row["class"]
+        for row in opt_pso.describe()
+        if row["position"] == "strategy.algorithm"
+    )
+
+    assert isinstance(ga_algorithm, str)
+    assert isinstance(pso_algorithm, str)
+    assert ".ga." in ga_algorithm
+    assert ".pso." in pso_algorithm
+    assert ga_algorithm != pso_algorithm
 
     seq_results = ExperimentRunner(seq_config).run()
     _assert_experiment_layout_and_contents(seq_config, seq_results, seq_root)
@@ -209,7 +218,7 @@ def test_experiment_integration(tmp_path: Path) -> None:
         assert float(seq_row[6]) == pytest.approx(float(par_row[6]))
 
 
-def test_relative_config_snapshot_can_resume_a_trial(
+def test_relative_config_snapshot_round_trips_after_a_run(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -224,7 +233,6 @@ def test_relative_config_snapshot_can_resume_a_trial(
         seeds=[0],
         output_dir=Path("results"),
         termination={"max_fe": 20},
-        checkpoint_interval=1,
     )
 
     results = ExperimentRunner(config).run()
@@ -233,9 +241,6 @@ def test_relative_config_snapshot_can_resume_a_trial(
     assert len(results) == 1
     assert snapshot.problems == config.problems
     assert snapshot.output_dir == config.output_dir
-    resumed = resume_trial(snapshot, snapshot.trials()[0])
-
-    assert resumed.output_dir == (tmp_path / "results/sphere/default/seed0").resolve()
 
 
 def test_mixed_minimize_maximize_sweep_writes_group_orientations(

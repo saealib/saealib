@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -27,12 +26,6 @@ from saealib.exceptions import (
     StalePlanError,
 )
 from saealib.execution.runner import Runner
-from saealib.experiment import (
-    AlgorithmEntry,
-    ExperimentConfig,
-    ExperimentRunner,
-    resume_trial,
-)
 from saealib.operators import (
     CrossoverBLXAlpha,
     MutationUniform,
@@ -260,41 +253,6 @@ def test_run_from_registers_checkpoints_and_resume_adds_files(tmp_path: Path) ->
     assert len(after) > len(before)
     generations = {int(path.stem.rsplit("_", 1)[1]) for path in after}
     assert generations >= {3, 4}
-
-
-def test_resume_trial_accumulates_prior_wall_time(tmp_path: Path) -> None:
-    problem_path = tmp_path / "sphere.py"
-    problem_path.write_text(
-        "import numpy as np\n"
-        "from saealib import Problem\n"
-        "problem = Problem(func=lambda x: float(np.sum(x**2)), dim=2, "
-        "n_obj=1, direction=np.array([-1.0]), lb=[-2.0, -2.0], "
-        "ub=[2.0, 2.0])\n",
-        encoding="utf-8",
-    )
-    output_dir = tmp_path / "results"
-    initial = ExperimentConfig(
-        problems=(problem_path,),
-        algorithms=(AlgorithmEntry("default"),),
-        seeds=(0,),
-        termination={"max_fe": 20},
-        output_dir=output_dir,
-        checkpoint_interval=1,
-    )
-    trial = initial.trials()[0]
-    ExperimentRunner(initial).run()
-
-    meta_path = output_dir / trial.relative_dir / "meta.json"
-    metadata = json.loads(meta_path.read_text(encoding="utf-8"))
-    metadata["wall_time"] = 100.0
-    meta_path.write_text(json.dumps(metadata), encoding="utf-8")
-
-    resumed_config = replace(initial, termination={"max_fe": 60})
-    result = resume_trial(resumed_config, trial)
-    resumed_metadata = json.loads(meta_path.read_text(encoding="utf-8"))
-
-    assert result.wall_time > 100.0
-    assert resumed_metadata["wall_time"] > 100.0
 
 
 def _sphere(x: object) -> float:

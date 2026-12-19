@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.experiment import (
     AlgorithmEntry,
     ExperimentConfig,
@@ -117,18 +117,37 @@ def test_relative_path_preset_is_absolute_and_round_trips(tmp_path, monkeypatch)
     assert loaded.algorithms == config.algorithms
 
 
-def test_checkpoint_interval_is_loaded_and_round_trips(experiment_dir):
+def test_checkpoint_interval_in_yaml_is_refused(experiment_dir):
     source = experiment_dir / "experiment.yaml"
     source.write_text(
         source.read_text(encoding="utf-8") + "checkpoint_interval: 7\n",
         encoding="utf-8",
     )
 
-    config = ExperimentConfig.from_yaml(source)
-    written = config.to_yaml(experiment_dir / "copy.yaml")
+    with pytest.raises(ConfigurationError) as error:
+        ExperimentConfig.from_yaml(source)
 
-    assert config.checkpoint_interval == 7
-    assert ExperimentConfig.from_yaml(written).checkpoint_interval == 7
+    message = str(error.value)
+    assert "checkpoint_interval" in message
+    assert "saving and resuming a run is not supported" in message
+    assert not (experiment_dir / "results").exists()
+
+
+def test_checkpoint_interval_argument_is_refused(tmp_path):
+    with pytest.raises(ConfigurationError) as error:
+        ExperimentConfig(
+            problems=(tmp_path / "a.py",),
+            algorithms=(AlgorithmEntry("ga"),),
+            seeds=(0,),
+            output_dir=tmp_path / "out",
+            checkpoint_interval=7,
+        )
+
+    message = str(error.value)
+    assert "checkpoint_interval" in message
+    assert "saving and resuming a run is not supported" in message
+    assert not (tmp_path / "out").exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_a_bare_string_algorithm_names_itself_after_its_preset(tmp_path):
@@ -273,16 +292,16 @@ def test_build_termination_combines_conditions_with_or():
         build_termination({})
 
 
-def test_build_optimizer_applies_seed_termination_and_channels(experiment_dir):
+def test_build_optimizer_applies_the_configured_termination(experiment_dir):
     config = ExperimentConfig.from_yaml(experiment_dir / "experiment.yaml")
     trial = TrialSpec(config.problems[0], config.algorithms[0], 4)
 
     optimizer = config.build_optimizer(trial)
 
-    assert optimizer.seed == 4
-    assert tuple(optimizer.history_channels) == ("summary",)
-    state = optimizer.run()
-    assert state.fe == 60
+    with optimizer.create_runtime(seed=4) as runtime:
+        runtime.run()
+        result = runtime.result()
+    assert result.fe == 60
 
 
 def test_trial_labels_and_directory_describe_the_sweep_point(tmp_path):
@@ -296,17 +315,27 @@ def test_trial_labels_and_directory_describe_the_sweep_point(tmp_path):
     assert trial.relative_dir.as_posix() == "zdt1/nsga2/seed7"
 
 
-def test_config_without_termination_leaves_the_problem_files_budget(experiment_dir):
+def test_config_without_termination_leaves_the_problem_files_budget(tmp_path):
+    problem_path = tmp_path / "budgeted.py"
+    problem_path.write_text(
+        PROBLEM_SOURCE
+        + "\nfrom saealib.termination import Termination, max_fe\n"
+        + "termination = Termination(max_fe(20))\n",
+        encoding="utf-8",
+    )
     config = ExperimentConfig(
-        problems=(experiment_dir / "problems" / "sphere.py",),
+        problems=(problem_path,),
         algorithms=(AlgorithmEntry("default"),),
         seeds=(0,),
-        output_dir=experiment_dir / "results",
+        output_dir=tmp_path / "results",
     )
 
     optimizer = config.build_optimizer(
         TrialSpec(config.problems[0], config.algorithms[0], 0)
     )
 
-    assert optimizer.seed == 0
-    assert np.asarray(optimizer.problem.direction).tolist() == [-1.0]
+    with optimizer.create_runtime(seed=0) as runtime:
+        runtime.run()
+        result = runtime.result()
+    assert result.fe == 20
+    assert np.asarray(result.problem.direction).tolist() == [-1.0]

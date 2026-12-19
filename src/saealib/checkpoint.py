@@ -1,4 +1,9 @@
-"""CheckpointCallback: automatic checkpoint saving during optimization."""
+"""Checkpoint callbacks.
+
+``CheckpointCallback`` refuses construction: saving and resuming a run is not
+supported by the runtime in this version.  The implementation used by
+``saealib.optimizer.Optimizer`` lives in the private callback class below.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +12,7 @@ import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 
 if TYPE_CHECKING:
     from saealib.callback import CallbackManager, GenerationEndEvent, RunEndEvent
@@ -15,6 +20,23 @@ if TYPE_CHECKING:
 
 
 class CheckpointCallback:
+    """Checkpoint callback refused by the driven runtime.
+
+    Saving and resuming a run is not supported by the runtime in this version.
+    """
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        raise _checkpoint_unsupported("CheckpointCallback")
+
+
+def _checkpoint_unsupported(entry_point: str) -> ConfigurationError:
+    return ConfigurationError(
+        f"{entry_point}: saving and resuming a run is not supported by the "
+        "runtime in this version."
+    )
+
+
+class _CheckpointCallback:
     """
     Callback that saves checkpoints at regular generation intervals.
 
@@ -26,9 +48,10 @@ class CheckpointCallback:
     - ``'both'``: saves both formats each checkpoint.
 
     Register this callback with :meth:`register`, or pass it implicitly
-    via the ``checkpoint_*`` parameters of :meth:`~saealib.Optimizer.run`
-    and :meth:`~saealib.Optimizer.iterate`.  Only the parameters announce the
-    checkpoint format to the optimizer; a callback registered by hand writes
+    via the ``checkpoint_*`` parameters of
+    :meth:`~saealib.optimizer.Optimizer.run` and
+    :meth:`~saealib.optimizer.Optimizer.iterate`.  Only the parameters announce
+    the checkpoint format to the optimizer; a callback registered by hand writes
     its files but does not make a commit point check whether a replacement
     declares ``state.checkpointable=False``.
 

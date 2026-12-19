@@ -1297,9 +1297,9 @@ class Optimizer:
         format: str,
         delete_on_success: bool,
     ) -> None:
-        from saealib.checkpoint import CheckpointCallback
+        from saealib.checkpoint import _CheckpointCallback
 
-        cb = CheckpointCallback(
+        cb = _CheckpointCallback(
             path=path,
             interval=interval,
             format=format,

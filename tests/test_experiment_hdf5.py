@@ -1,14 +1,19 @@
 import builtins
 import importlib.util
+import json
 
 import numpy as np
 import pytest
 
-from saealib import Problem
+from saealib import Optimizer, Problem
 from saealib.exceptions import ValidationError
-from saealib.experiment import AlgorithmEntry, ExperimentConfig, run_trial
+from saealib.experiment import (
+    AlgorithmEntry,
+    ExperimentConfig,
+    ExperimentRunner,
+    run_trial,
+)
 from saealib.experiment._hdf5 import _require_h5py, read_hdf5_trial, write_trial
-from saealib.optimizer import Optimizer
 from saealib.space import PermutationSpace
 from saealib.termination import Termination, max_fe
 
@@ -42,7 +47,7 @@ def test_experiment_exports_only_stable_public_api():
     assert not hasattr(experiment, "read_trial")
 
 
-def _sphere_optimizer(channels=("summary",), seed=None):
+def _sphere_optimizer():
     problem = Problem(
         func=lambda x: float(np.sum(x**2)),
         dim=3,
@@ -51,11 +56,7 @@ def _sphere_optimizer(channels=("summary",), seed=None):
         lb=[-2.0] * 3,
         ub=[2.0] * 3,
     )
-    return (
-        Optimizer(problem, seed=seed)
-        .set_termination(Termination(max_fe(60)))
-        .set_history(list(channels))
-    )
+    return Optimizer(problem, termination=Termination(max_fe(60)))
 
 
 @requires_h5py
@@ -71,25 +72,61 @@ def test_hdf5_trial_writes_hdf5_and_meta_only(tmp_path):
 
 
 @requires_h5py
-def test_hdf5_trial_records_the_optimizers_own_seed_when_none_is_given(tmp_path):
+def test_hdf5_trial_records_the_seed_passed_to_run_trial(tmp_path):
     out = tmp_path / "run"
 
-    result = run_trial(_sphere_optimizer(seed=5), output_dir=out, result_format="hdf5")
+    result = run_trial(
+        _sphere_optimizer(), seed=5, output_dir=out, result_format="hdf5"
+    )
 
     assert result.seed == 5
     assert read_hdf5_trial(out / "trial.h5")["meta"]["seed"] == 5
 
 
 @requires_h5py
+def test_config_history_channels_reach_hdf5_history_and_meta(tmp_path):
+    problem_path = tmp_path / "sphere.py"
+    problem_path.write_text(
+        "import numpy as np\n"
+        "from saealib import Problem\n"
+        "problem = Problem(func=lambda x: float(np.sum(x**2)), dim=2, "
+        "n_obj=1, direction=np.array([-1.0]), lb=[-1.0, -1.0], "
+        "ub=[1.0, 1.0])\n",
+        encoding="utf-8",
+    )
+    config = ExperimentConfig(
+        problems=(problem_path,),
+        algorithms=(AlgorithmEntry("default"),),
+        seeds=(0,),
+        output_dir=tmp_path / "results",
+        termination={"max_fe": 20},
+        history_channels=("summary", "front"),
+        result_format="hdf5",
+    )
+
+    ExperimentRunner(config).run()
+
+    trial_dir = config.output_dir / config.trials()[0].relative_dir
+    meta = json.loads((trial_dir / "meta.json").read_text(encoding="utf-8"))
+    assert meta["history_channels"] == ["front", "summary"]
+    loaded = read_hdf5_trial(trial_dir / "trial.h5")
+    assert set(loaded["history"]) == {"summary", "front"}
+    assert list(loaded["meta"]["history_channels"]) == ["front", "summary"]
+
+
+@requires_h5py
 def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
     out = tmp_path / "run"
-    optimizer = _sphere_optimizer(channels=("summary", "front", "population"))
-    optimizer.set_seed(3)
-    state = optimizer.run()
-    write_trial(out / "trial.h5", state, seed=3, wall_time=0.0, labels={})
+    optimizer = _sphere_optimizer()
+    with optimizer.create_runtime(
+        seed=3, history_channels=("summary", "front", "population")
+    ) as runtime:
+        runtime.run()
+        result = runtime.result()
+    write_trial(out / "trial.h5", result, seed=3, wall_time=0.0, labels={})
     loaded = read_hdf5_trial(out / "trial.h5")
     for channel, column in (("front", "f"), ("population", "x")):
-        expected_blocks = state.history.blocks(channel, column)
+        expected_blocks = result.history.blocks(channel, column)
         actual_blocks = loaded["history"][channel][column]
         assert len(actual_blocks) == len(expected_blocks)
         for expected, actual in zip(
@@ -102,14 +139,12 @@ def test_hdf5_preserves_variable_length_history_blocks(tmp_path):
 @requires_h5py
 def test_hdf5_omits_x_for_non_dense_space(tmp_path):
     space = PermutationSpace(8)
-    from saealib import Problem
     from saealib.algorithms import GenomeGA
     from saealib.execution.initializer import GenomeInitializer
     from saealib.operators import OrderCrossover, SequentialSelection, SwapMutation
     from saealib.operators.selection import TruncationSelection
-    from saealib.optimizer import Optimizer
     from saealib.strategies import DirectStrategy
-    from saealib.termination import Termination, max_gen
+    from saealib.termination import max_gen
 
     problem = Problem(
         func=lambda x: np.asarray([float(sum(i * v for i, v in enumerate(x)))]),
@@ -118,22 +153,20 @@ def test_hdf5_omits_x_for_non_dense_space(tmp_path):
         direction=np.array([-1.0]),
         space=space,
     )
-    optimizer = (
-        Optimizer(problem, seed=1)
-        .set_algorithm(
-            GenomeGA(
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GenomeGA(
                 OrderCrossover(),
                 SwapMutation(),
                 SequentialSelection(),
                 TruncationSelection(),
             )
-        )
-        .set_strategy(DirectStrategy())
-        .set_initializer(GenomeInitializer(24, 24))
-        .set_termination(Termination(max_gen(3)))
-        .set_history(["summary"])
+        ),
+        initializer=GenomeInitializer(24, 24),
+        termination=Termination(max_gen(3)),
     )
-    run_trial(optimizer, output_dir=tmp_path / "run", result_format="hdf5")
+    run_trial(optimizer, seed=1, output_dir=tmp_path / "run", result_format="hdf5")
     assert "x" not in read_hdf5_trial(tmp_path / "run" / "trial.h5")["archive"]
 
 
@@ -202,9 +235,9 @@ def test_run_trial_rejects_an_unknown_result_format_before_running(tmp_path):
         lb=[-2.0] * 3,
         ub=[2.0] * 3,
     )
-    optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(20)))
+    optimizer = Optimizer(problem, termination=Termination(max_fe(20)))
 
     with pytest.raises(ValidationError, match="result_format"):
-        run_trial(optimizer, output_dir=tmp_path, result_format="parquet")
+        run_trial(optimizer, seed=0, output_dir=tmp_path, result_format="parquet")
 
     assert calls == []

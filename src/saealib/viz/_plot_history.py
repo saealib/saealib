@@ -13,11 +13,9 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
-    from saealib.context import OptimizationState
-
 
 def plot_history(
-    source: Result | OptimizationState,
+    source: Result,
     value: str | Callable[[Mapping[str, Any]], float],
     *,
     x: str = "fe",
@@ -27,8 +25,12 @@ def plot_history(
 ) -> Figure:
     """Plot a scalar series from an optimization history."""
     _require_matplotlib()
-    result = source if isinstance(source, Result) else Result.from_state(source)
-    series = result.history_series(value, x=x, channel=channel, **value_kwargs)
+    if not isinstance(source, Result):
+        raise TypeError(
+            "plot_history accepts only a Result; pass runtime.result() or "
+            "runtime.result(optimizer)."
+        )
+    series = source.history_series(value, x=x, channel=channel, **value_kwargs)
     fig, axes = _resolve_axes(ax)
     axes.plot(series.x, series.y)
     axes.set_xlabel(series.x_name)

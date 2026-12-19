@@ -168,9 +168,11 @@ def test_public_runtime_exposes_only_the_documented_operations() -> None:
             "add_controller",
             "callbacks",
             "close",
+            "histories",
             "iterate",
             "optimizer",
             "request",
+            "result",
             "run",
             "step",
         }
@@ -245,8 +247,8 @@ def test_history_channels_default_to_outermost_summary_and_empty_records_nothing
     with optimizer.create_runtime(seed=1, history_channels=()) as runtime:
         runtime.run()
         history = runtime._runtime.optimization.history
-        assert history is not None
-        assert history.enabled == frozenset()
+        assert history is None
+        assert runtime.histories == ()
 
 
 def test_runtime_optimizer_assignment_names_both_remedies_and_pending_write_works() -> (

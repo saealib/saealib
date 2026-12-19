@@ -51,13 +51,14 @@ from __future__ import annotations
 
 import contextlib
 import enum
+import re
 import signal
 import threading
 import time
 import uuid
 import warnings
 import weakref
-from collections.abc import Generator, Iterator, Sequence
+from collections.abc import Generator, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn, cast
@@ -172,7 +173,7 @@ from saealib.execution.events import (
     role_event_builder,
     role_event_roles,
 )
-from saealib.execution.history import History
+from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS, History
 from saealib.execution.ledger import (
     _COUNT_GIVEN,
     _COUNT_RUN,
@@ -484,6 +485,98 @@ def _check_initial_budgets(
             )
 
 
+@dataclass(frozen=True)
+class _HistoryEntry:
+    """One optimization history of a run, with where it belongs."""
+
+    position: Position
+    step: int | None
+    key: Any
+    history: History
+
+
+_PATTERN_HINT_CHARACTERS = "*+?^$|("
+
+
+def _checked_history_channels(channels: Any) -> tuple[str, ...]:
+    """Return checked channel names, refusing unknown or non-string names."""
+    try:
+        names = tuple(channels)
+    except TypeError as error:
+        raise ValidationError(
+            "history_channels values must be sequences of channel names"
+        ) from error
+    unknown = sorted(
+        {
+            str(name)
+            for name in names
+            if not isinstance(name, str) or name not in SUPPORTED_HISTORY_CHANNELS
+        }
+    )
+    if unknown:
+        raise ValidationError(f"Unknown history channel(s): {', '.join(unknown)}")
+    return names
+
+
+def _parse_history_channels(
+    tree: Any, history_channels: Any
+) -> dict[Position, tuple[str, ...]]:
+    """Return the channel names each optimization position records."""
+    if history_channels is None:
+        return {}
+    if isinstance(history_channels, str):
+        raise ValidationError(
+            "history_channels must be a sequence of channel names or a mapping "
+            "of positions to channel sequences, not a string; pass "
+            "re.compile(...) for a pattern key."
+        )
+    if not isinstance(history_channels, Mapping):
+        names = _checked_history_channels(history_channels)
+        return {Position.root(): names} if names else {}
+    positions = list(_optimization_parts(tree))
+    texts = [str(position) for position in positions]
+    keys = list(history_channels.keys())
+    for key in keys:
+        if not isinstance(key, (str, re.Pattern)):
+            raise ValidationError(
+                "history_channels keys must be a position string or "
+                f"re.compile(...) pattern, not {type(key).__name__}"
+            )
+    selected: dict[Position, tuple[str, ...]] = {}
+    used: set[int] = set()
+    for position, text in zip(positions, texts):
+        for index, key in enumerate(keys):
+            if isinstance(key, str):
+                matches = key == text
+            else:
+                try:
+                    matches = key.fullmatch(text) is not None
+                except TypeError:
+                    matches = False
+            if matches:
+                used.add(index)
+                selected[position] = _checked_history_channels(history_channels[key])
+                break
+    unused = [key for index, key in enumerate(keys) if index not in used]
+    if unused:
+        displayed = [repr(key) for key in unused]
+        hint = ""
+        if any(
+            isinstance(key, str)
+            and any(character in key for character in _PATTERN_HINT_CHARACTERS)
+            for key in unused
+        ):
+            hint = (
+                " String keys are positions, not patterns; pass re.compile(...) "
+                "for a pattern."
+            )
+        raise ValidationError(
+            f"Cannot apply history_channels: no optimization uses key(s) "
+            f"{displayed}. Optimization positions: {texts}.{hint}"
+        )
+    return {position: names for position, names in selected.items() if names}
+
+
 class _OptimizationTables:
     """Tables one optimization lives in.
 
@@ -509,6 +602,8 @@ class _OptimizationTables:
         ledger: _EvaluationLedger,
         problem_scope: str | None = None,
         enclosing: tuple[Any, ...] = (),
+        call_key: Any = None,
+        call_step: int | None = None,
     ) -> None:
         self.run: Any = run
         self.tree: Any = tree
@@ -521,6 +616,8 @@ class _OptimizationTables:
         self.problem_scope = problem_scope
         # Problems around the caller of a short-lived optimization.
         self.enclosing = enclosing
+        self.call_key = call_key
+        self.call_step = call_step
         self.optimization: Any = None
         self.closed = False
         self.problems_checked = False
@@ -529,6 +626,12 @@ class _OptimizationTables:
     def outlives_step(self) -> bool:
         """Return whether this table set outlives the step it was created in."""
         return self is self.run._tables
+
+    def _call_metadata(self) -> tuple[Any, int | None]:
+        """Return the branch call key and outer step for this table's copies."""
+        if self.outlives_step:
+            return None, None
+        return self.call_key, self.call_step
 
     @property
     def root_position(self) -> Position:
@@ -667,6 +770,7 @@ class _OptimizationTables:
         if failure is not None:
             raise failure
         self._register_problem(position, problem)
+        key, history_step = self._call_metadata()
         optimization = _Optimization(
             self.run,
             component,
@@ -674,10 +778,13 @@ class _OptimizationTables:
             problem,
             completion=completion,
             refill=False,
-            history_channels=None,
+            history_channels=self.run._history_channels.get(position, ()),
             tables=self,
+            key=key,
+            history_step=history_step,
         )
         self.optimizations[position] = optimization
+        self.run._register_history(optimization)
         return optimization
 
     def _start(
@@ -704,6 +811,7 @@ class _OptimizationTables:
             on_pending=self.run,
         )
         self._refresh_optimization_positions()
+        key, history_step = self._call_metadata()
         optimization = _Optimization(
             self.run,
             root,
@@ -713,9 +821,12 @@ class _OptimizationTables:
             refill=refill,
             history_channels=history_channels,
             tables=self,
+            key=key,
+            history_step=history_step,
         )
         self.optimization = optimization
         self.optimizations[position] = optimization
+        self.run._register_history(optimization)
         for role in dict.fromkeys((*role_event_roles(), *_translation_roles())):
             self.hooks.subscribe(self._route_role_call, role=role)
         return optimization
@@ -776,9 +887,12 @@ class _Runtime:
         append-only: a rolled-back trial leaves the records it wrote in place.
     callbacks : CallbackManager, optional
         Manager that receives the run's events; a fresh one when omitted.
-    history_channels : sequence of str or None, optional
-        Channels of the optimization's owned history; ``None`` records no
-        history.
+    history_channels : sequence of str, mapping, or None, optional
+        Channels of the optimization's owned history.  A sequence records the
+        outermost optimization only; a mapping maps position strings or
+        ``re.compile(...)`` patterns (matched with ``fullmatch``) to channel
+        sequences, first key wins, and refuses unused keys.  ``None`` and an
+        empty sequence record no history.
     portable_checkpointing : bool, optional
         Whether the run must be able to write a portable checkpoint.  When
         true, a component that declares ``state.checkpointable=False`` is
@@ -806,8 +920,9 @@ class _Runtime:
         on_rejection: str = "continue",
         trace: bool = False,
         callbacks: CallbackManager | None = None,
-        history_channels: Sequence[str] | None = None,
+        history_channels: Any = None,
         portable_checkpointing: bool = False,
+        original_optimizations: dict[int, tuple[Any, Position]] | None = None,
     ) -> None:
         if not any(role is OPTIMIZATION_ROLE for role in roles_of(type(root))):
             raise ConfigurationError(
@@ -876,6 +991,11 @@ class _Runtime:
             )
             _check_optimization(part, position_problems[root_position], enclosing)
         _check_initial_budgets(tree, position_problems, decided_only=True)
+        self._history_channels = _parse_history_channels(tree, history_channels)
+        self._histories: list[_HistoryEntry] = []
+        self._original_optimizations = (
+            {} if original_optimizations is None else original_optimizations
+        )
         self.on_rejection = on_rejection
         self.seed = immutable_seed(seed)
         self.allocator = IDAllocator()
@@ -924,7 +1044,7 @@ class _Runtime:
                 problem,
                 completion=completion,
                 refill=refill,
-                history_channels=history_channels,
+                history_channels=self._history_channels.get(Position.root(), ()),
             )
             if type(on_rejection) is not str or on_rejection not in _ON_REJECTION:
                 raise ValidationError(
@@ -933,6 +1053,29 @@ class _Runtime:
         except BaseException:
             store.close()
             raise
+
+    def _register_history(self, optimization: _Optimization) -> None:
+        """Record one optimization's history entry when it has a history."""
+        if optimization.history is None or optimization._history_entry is not None:
+            return
+        entry = _HistoryEntry(
+            position=optimization.position,
+            step=optimization.history_step,
+            key=optimization.key,
+            history=optimization.history,
+        )
+        optimization._history_entry = entry
+        self._histories.append(entry)
+        tables = optimization.tables
+        if not tables.outlives_step:
+            journal = tables.hooks.journal
+            if journal is not None:
+                journal.record_restore(lambda entry=entry: self._remove_history(entry))
+
+    def _remove_history(self, entry: _HistoryEntry) -> None:
+        """Drop one history entry when its branch creation is rolled back."""
+        with contextlib.suppress(ValueError):
+            self._histories.remove(entry)
 
     @property
     def optimization(self) -> _Optimization:
@@ -1609,16 +1752,22 @@ class _Optimization:
         refill: Any,
         history_channels: Sequence[str] | None = None,
         tables: _OptimizationTables | None = None,
+        key: Any = None,
+        history_step: int | None = None,
     ) -> None:
         self._run = run
         self.tables = run._tables if tables is None else tables
         self.root = root
         self.position = position
         self.problem = problem
+        self.key = key
+        self.history_step = history_step
+        self._history_entry: _HistoryEntry | None = None
         self._advancing = False
         self._branches: list[_OptimizationTables] = []
         self._used_keys: set[tuple[Position, str | int]] = set()
-        self.history = None if history_channels is None else History(history_channels)
+        channels = None if history_channels is None else tuple(history_channels)
+        self.history = None if not channels else History(channels)
         self.refill = refill
         self.completion = completion
         self._facts = problem_facts(problem)
@@ -3537,10 +3686,29 @@ class _Optimization:
         children = self._commit_publication(publication)
         self._dispatch_committed(publication, children)
 
+    def _prepare_history_publication(self, publication: _Publication) -> None:
+        """Capture what a deferred publication records at the outer commit."""
+        if self.history is None:
+            return
+        publication.history_arrivals = tuple(
+            (arrival, self._arrival_plan(arrival))
+            for arrival in self.tables.ledger.rewind()
+            if self._arrival_owner(arrival) is self
+        )
+
     def _defer_publication(self, publication: _Publication) -> None:
         """Show a publication and settle what its consumers do not need."""
         self._show_publication(publication)
+        self._prepare_history_publication(publication)
         if self._run.attempt is None:
+            if self.history is not None:
+                record_publication(
+                    self.history,
+                    publication.observation,
+                    advances=publication.advances,
+                    decision=_publication_history_decision(publication),
+                    arrivals=publication.history_arrivals,
+                )
             if not publication.settled:
                 self._settle_publication(publication)
             publication.trial = None
@@ -3556,10 +3724,12 @@ class _Optimization:
             or publication.cancel
             or publication.release
             or publication.orphans
+            or self.history is not None
         ):
             self._settle_publication(publication)
             publication.trial = None
-            publication.entry = None
+            if self.history is None:
+                publication.entry = None
             publication.settled = True
         needs_dispatch = any(
             self._run._has_handlers(event_type)
@@ -3570,7 +3740,7 @@ class _Optimization:
                 PostEvaluationRequestEvent,
             )
         )
-        if not publication.settled or needs_dispatch:
+        if not publication.settled or needs_dispatch or self.history is not None:
             self._run.open_attempt.publications.append(publication)
 
     def _prepare_publish(
@@ -3795,6 +3965,16 @@ class _Optimization:
                     if not child.settled:
                         child.owner._settle_publication(child)
                 self._settle_publication(publication)
+                for child in children:
+                    child_history = child.owner.history
+                    if child_history is not None:
+                        record_publication(
+                            child_history,
+                            child.observation,
+                            advances=child.advances,
+                            decision=_publication_history_decision(child),
+                            arrivals=child.history_arrivals,
+                        )
                 if history is not None:
                     record_publication(
                         history,
@@ -4199,6 +4379,7 @@ class _Optimization:
             seed=self._run.seed,
             data=self._run.data,
             position=self.position,
+            key=self.key,
             comparator=getattr(self.root, "comparator", None),
             surrogate_accuracy=_surrogate_accuracy_for(self.tables.tree, self.position),
         )
@@ -4387,11 +4568,24 @@ class _Publication:
     owner: Any = None
     generation_start: Any = None
     settled: bool = False
+    history_arrivals: tuple[tuple[Any, Any], ...] = ()
 
     @property
     def advances(self) -> bool:
         """Return whether this publication advances the step."""
         return self.kind is _PublicationKind.ADVANCE
+
+
+def _publication_history_decision(publication: _Publication) -> Any:
+    """Return the plan entry a publication newly counts as a decision."""
+    if (
+        publication.advances
+        and publication.step >= 1
+        and publication.entry is not None
+        and publication.entry.plan.requests
+    ):
+        return publication.entry
+    return None
 
 
 class _CombinedRequestView:

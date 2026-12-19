@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import enum
 import numbers
+import re
 import weakref
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -573,7 +574,9 @@ class Optimizer(Component):
         *,
         seed: Any = None,
         evaluator: Any = None,
-        history_channels: Any = None,
+        history_channels: (
+            Sequence[str] | Mapping[str | re.Pattern[str], Sequence[str]] | None
+        ) = None,
         on_rejection: str = "continue",
     ) -> Runtime:
         """Return a runtime over a copy of this optimizer.
@@ -585,9 +588,15 @@ class Optimizer(Component):
         evaluator : Evaluator or None, optional
             Evaluator the run submits to.  ``None`` uses a
             :class:`~saealib.execution.evaluator.SerialEvaluator`.
-        history_channels : sequence of str or None, optional
-            History channels of the outermost optimization.  ``None`` records
-            ``"summary"``; an empty sequence records nothing.
+        history_channels : sequence of str, mapping, or None, optional
+            History channels to record.  ``None`` records ``"summary"`` for the
+            outermost optimization; an empty sequence records nothing.  A
+            sequence records the outermost optimization only.  A mapping maps
+            optimization position strings (from :meth:`describe`) or
+            ``re.compile(...)`` patterns matched with ``fullmatch`` to channel
+            sequences; the first key in mapping order wins, and an unmatched key
+            is an error listing the optimization positions.  A ``branch`` or
+            ``solve`` copy takes the channels of the key matching its position.
         on_rejection : {"continue", "stop"}, optional
             Whether a refused run-time configuration change warns and keeps
             the published configuration or stops the run.

@@ -15,7 +15,7 @@ import numpy as np
 
 from saealib.exceptions import ValidationError
 from saealib.execution.history import SUPPORTED_HISTORY_CHANNELS
-from saealib.result import Result
+from saealib.result import _result_from_state
 
 if TYPE_CHECKING:
     from saealib.context import OptimizationState
@@ -134,7 +134,7 @@ def run_trial(
         )
     wall_time = time.perf_counter() - started
 
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     if directory is not None:
         _write_result(
             directory,

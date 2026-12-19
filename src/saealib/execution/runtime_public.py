@@ -12,20 +12,25 @@ import numpy as np
 
 from saealib.callback import CallbackManager, GenerationStartEvent, logging_generation
 from saealib.component.config import _CONSTRUCTION_KEY, _ConstructionRecord
-from saealib.component.position import Position
+from saealib.component.position import Attribute, Index, Key, Position
 from saealib.component.tree import _instance_dictionary, _slot_values, build_tree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution._optimization_parts import _explicit_problem
+from saealib.execution._optimization_parts import (
+    _carries_role,
+    _explicit_problem,
+    _optimization_parts,
+)
 from saealib.execution.bindings import _fill_defaults
 from saealib.execution.conversion import _convert_components
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.problem import Problem
+from saealib.result import Result, _result_from_observation
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
-    from saealib.execution.driver import _Runtime
+    from saealib.execution.driver import _HistoryEntry, _Runtime
     from saealib.execution.driving import Optimizer, StepStatus
     from saealib.execution.observation import OptimizationState
 
@@ -93,6 +98,65 @@ class Runtime:
         """Drive the run to its end and return its last observation."""
         return self._runtime.run()
 
+    def result(self, optimizer: Any = None) -> Result:
+        """Return the result of the outermost or another run-long optimization.
+
+        Parameters
+        ----------
+        optimizer : Optimizer or None, optional
+            Another optimization that lives for the whole run, such as an
+            island or one held by a custom component.  It may be the object the
+            run was copied from or one in :attr:`optimizer`.  ``None`` selects
+            the outermost optimization.
+
+        Returns
+        -------
+        Result
+            The optimization's current and final result, with its recorded
+            history when it has one.
+        """
+        if optimizer is None:
+            target = self._runtime.optimization
+        else:
+            target = self._optimization_for_result(optimizer)
+        return _result_from_observation(target.observation, history=target.history)
+
+    @property
+    def histories(self) -> tuple[_HistoryEntry, ...]:
+        """Return the recorded optimization histories of the run.
+
+        Each entry has ``position``, ``step``, ``key``, and ``history``.
+        ``step`` is the outer run step and ``key`` the ``branch`` or ``solve``
+        call key of a short-lived copy; both are ``None`` for an optimization
+        that lives for the whole run.
+        """
+        return tuple(self._runtime._histories)
+
+    def _optimization_for_result(self, optimizer: Any) -> Any:
+        """Resolve one optimizer object to the run's optimization state."""
+        tree = self._runtime.tree
+        parts = _optimization_parts(tree)
+        try:
+            position = tree.position_of(optimizer)
+        except KeyError:
+            position = None
+        if position is not None and position in parts and tree[position] is optimizer:
+            return self._runtime._optimization_for_component(optimizer)
+        if position is None:
+            original = self._runtime._original_optimizations.get(id(optimizer))
+            if original is not None and original[0] is optimizer:
+                original_position = original[1]
+                if original_position in parts:
+                    component = tree[original_position]
+                    return self._runtime._optimization_for_component(component)
+        raise ConfigurationError(
+            "runtime.result(optimizer) needs an optimization of this run that "
+            "lives for the whole run: pass runtime.optimizer, one of its islands "
+            "or component-held optimizations, or the optimizer passed to "
+            "create_runtime; a branch()/solve() copy is not part of the run",
+            code="component_unbound",
+        )
+
     def request(self, command: Any) -> None:
         """Queue one change for the next commit point."""
         self._runtime.request(command)
@@ -113,6 +177,45 @@ class Runtime:
         self._runtime.close()
 
 
+def _value_at_position(root: Any, position: Position) -> Any:
+    """Return the value the original object holds at ``position``, if any."""
+    value = root
+    for segment in position.parts:
+        if type(segment) is Attribute:
+            attributes, _ = _instance_dictionary(value)
+            if attributes is not None and segment.name in attributes:
+                value = attributes[segment.name]
+                continue
+            slots = _slot_values(value)
+            if segment.name not in slots:
+                return None
+            value = slots[segment.name]
+        elif type(segment) is Index:
+            if type(value) not in (list, tuple) or segment.value >= len(value):
+                return None
+            value = value[segment.value]
+        elif type(segment) is Key:
+            if type(value) is not dict or segment.value not in value:
+                return None
+            value = value[segment.value]
+        else:
+            return None
+    return value
+
+
+def _original_optimizations(
+    optimizer: Component, prepared_tree: Any
+) -> dict[int, tuple[Any, Position]]:
+    """Map the user's optimization objects to the run's optimization positions."""
+    found: dict[int, tuple[Any, Position]] = {}
+    for position in _optimization_parts(prepared_tree):
+        candidate = _value_at_position(optimizer, position)
+        if candidate is None or not _carries_role(candidate, "optimization"):
+            continue
+        found[id(candidate)] = (candidate, position)
+    return found
+
+
 def _create_runtime(
     optimizer: Component,
     *,
@@ -131,6 +234,7 @@ def _create_runtime(
     if evaluator is None:
         evaluator = SerialEvaluator()
     copied = _prepared_copy(optimizer, problem, evaluator=evaluator)
+    originals = _original_optimizations(optimizer, build_tree(copied))
     channels = ("summary",) if history_channels is None else history_channels
     callbacks = CallbackManager()
     callbacks.register(GenerationStartEvent, logging_generation)
@@ -145,6 +249,7 @@ def _create_runtime(
             on_rejection=on_rejection,
             callbacks=callbacks,
             history_channels=channels,
+            original_optimizations=originals,
         )
     )
 

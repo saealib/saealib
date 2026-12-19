@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -20,7 +21,7 @@ from saealib.execution.bindings import (
 from saealib.execution.driving import Optimizer
 from saealib.execution.initializer import LHSInitializer
 from saealib.problem import Problem
-from saealib.result import Result, _result_from_observation
+from saealib.result import Result
 from saealib.strategies.gb import GenerationBasedStrategy
 from saealib.strategies.ib import IndividualBasedStrategy
 from saealib.strategies.ps import PreSelectionStrategy
@@ -242,7 +243,9 @@ def _run(
     seed: int | None,
     verbose: bool,
     preset: str | Path | dict | None,
-    history_channels: Sequence[str] | None,
+    history_channels: Sequence[str]
+    | Mapping[str | re.Pattern[str], Sequence[str]]
+    | None,
     evaluator: Any,
     termination: Termination | TerminationCondition | Callable | None,
 ) -> Result:
@@ -370,9 +373,8 @@ def _run(
     ) as runtime:
         if not verbose:
             runtime.callbacks.unregister(GenerationStartEvent, logging_generation)
-        observation = runtime.run()
-        history = runtime._runtime.optimization.history
-    return _result_from_observation(observation, history=history)
+        runtime.run()
+        return runtime.result()
 
 
 # ---------------------------------------------------------------------------
@@ -395,7 +397,9 @@ def minimize(
     max_fe: int | None = None,
     pop_size: int | None = None,
     seed: int | None = None,
-    history_channels: Sequence[str] | None = None,
+    history_channels: Sequence[str]
+    | Mapping[str | re.Pattern[str], Sequence[str]]
+    | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     verbose: bool = True,
@@ -447,10 +451,15 @@ def minimize(
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
-    history_channels : sequence of str or None
+    history_channels : sequence of str, mapping, or None
         Execution history channels to record. ``None`` keeps the default
-        summary history. Include ``"evaluation"`` to record every true
-        evaluation result.
+        summary history for the outermost optimization; ``()`` records nothing.
+        A sequence records the outermost optimization only. A mapping maps
+        optimization position strings (as shown by ``Optimizer.describe()``) or
+        ``re.compile(...)`` patterns matched against the whole position to
+        channel sequences; the first matching key wins, and a key no
+        optimization uses is an error listing the optimization positions.
+        Include ``"evaluation"`` to record every true evaluation result.
     evaluator : Evaluator or None
         Evaluator the run submits to. ``None`` uses a serial evaluator.
     termination : Termination, TerminationCondition, callable, or None
@@ -506,7 +515,9 @@ def maximize(
     max_fe: int | None = None,
     pop_size: int | None = None,
     seed: int | None = None,
-    history_channels: Sequence[str] | None = None,
+    history_channels: Sequence[str]
+    | Mapping[str | re.Pattern[str], Sequence[str]]
+    | None = None,
     evaluator: Any = None,
     termination: Termination | TerminationCondition | Callable | None = _UNSET,  # type: ignore
     verbose: bool = True,
@@ -562,10 +573,15 @@ def maximize(
         population and authoritative archive when given.
     seed : int or None
         Random seed of the run's stream table.
-    history_channels : sequence of str or None
+    history_channels : sequence of str, mapping, or None
         Execution history channels to record. ``None`` keeps the default
-        summary history. Include ``"evaluation"`` to record every true
-        evaluation result.
+        summary history for the outermost optimization; ``()`` records nothing.
+        A sequence records the outermost optimization only. A mapping maps
+        optimization position strings (as shown by ``Optimizer.describe()``) or
+        ``re.compile(...)`` patterns matched against the whole position to
+        channel sequences; the first matching key wins, and a key no
+        optimization uses is an error listing the optimization positions.
+        Include ``"evaluation"`` to record every true evaluation result.
     evaluator : Evaluator or None
         Evaluator the run submits to. ``None`` uses a serial evaluator.
     termination : Termination, TerminationCondition, callable, or None

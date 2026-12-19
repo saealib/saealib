@@ -445,7 +445,7 @@ def test_public_optimizer_names_driven_class_and_keeps_other_names() -> None:
     ):
         assert not hasattr(saealib.Optimizer, name)
     assert saealib.Result is Result
-    assert callable(Result.from_state)
+    assert not hasattr(Result, "from_state")
     assert saealib.IslandModel is IslandModel
     assert hasattr(saealib, "AsyncEvaluationScheduler")
     assert load_preset is nested_load_preset

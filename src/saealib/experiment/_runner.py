@@ -21,7 +21,7 @@ from saealib.experiment._config import (
 from saealib.experiment._progress import ProgressReporter, SilentProgress
 from saealib.experiment._summary import write_aggregate, write_summary
 from saealib.experiment._trial import RunResult, _write_result, run_trial
-from saealib.result import Result
+from saealib.result import _result_from_state
 
 
 def execute_trial(
@@ -126,7 +126,7 @@ def resume_trial(config: ExperimentConfig, trial: TrialSpec) -> RunResult:
         labels=trial.labels,
         result_format=config.result_format,
     )
-    result = Result.from_state(state)
+    result = _result_from_state(state)
     return RunResult(
         seed=trial.seed,
         fe=result.fe,

@@ -1428,7 +1428,7 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
             ),
         )
         for command in commands:
-            with pytest.raises(ValidationError) as raised:
+            with pytest.raises(ConfigurationError) as raised:
                 run.request(command)
             assert str(position) in str(raised.value)
             assert "population.accepts_injected_rows=False" in str(raised.value)

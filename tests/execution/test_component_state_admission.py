@@ -18,7 +18,6 @@ from saealib.core.contracts import AssumptionSet
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
-    ValidationError,
 )
 from saealib.execution.commit import (
     ReplaceComponent,
@@ -155,7 +154,7 @@ def test_population_row_requests_are_refused_at_acceptance() -> None:
         columns = list(published.population.schema)
         charged = runtime.ledger.charged
         for command in (_evaluated("population"), _unevaluated("population")):
-            with pytest.raises(ValidationError, match=r"strategy\.first\.second"):
+            with pytest.raises(ConfigurationError, match=r"strategy\.first\.second"):
                 runtime.request(command)
             assert runtime._rows == []
         assert runtime.configuration_version == version
@@ -196,7 +195,7 @@ def test_a_pending_population_row_refuses_an_incoming_closed_component() -> None
         error = raised.value
         assert error.recoverable is True
         assert [item.code for item in error.diagnostics] == [
-            "component_placement_changed"
+            "optimization_takes_no_rows"
         ]
         assert error.diagnostics[0].path == Position.parse("strategy.second")
         assert "ClosedPopulation" in str(error.__cause__)

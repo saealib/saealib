@@ -95,6 +95,9 @@ from saealib.execution._optimization_parts import (
     _prepare_child_comparators,
     _problem_decided,
 )
+from saealib.execution._optimization_parts import (
+    position_problems as position_problems,
+)
 from saealib.execution.conversion import _convert_components
 from saealib.execution.driven_history import record_commit_point
 from saealib.execution.evaluator import request_origin_kind
@@ -219,6 +222,56 @@ class ReplaceComponent:
                 "a transition must be a Transition, not "
                 f"{type(self.transition).__name__}"
             )
+
+
+@dataclass(frozen=True)
+class ReplaceInPopulation:
+    """Replace rows in a child optimization's population immediately.
+
+    Pass this command to a child optimization's ``request()`` method inside an
+    enclosing optimization's role method.  Unlike :meth:`Runtime.request`,
+    which applies changes at the next commit point, ``ReplaceInPopulation``
+    applies at once inside the issuing optimization's step and is undone if
+    that step fails.
+
+    Attributes
+    ----------
+    ids : array-like of int
+        Candidate IDs in the target optimization's population to overwrite.
+        Each ID must be unique and present in the target population.
+    rows : Population
+        Evaluated rows from a source optimization, in the same order as
+        ``ids``.  The target rows keep their candidate IDs.
+    """
+
+    ids: Any
+    rows: Any
+
+    def __post_init__(self) -> None:
+        from saealib.population import Population
+
+        if not isinstance(self.rows, Population):
+            raise ValidationError(
+                "ReplaceInPopulation rows must be a Population, not "
+                f"{type(self.rows).__name__}"
+            )
+        raw_ids = np.asarray(self.ids)
+        if raw_ids.ndim != 1:
+            raise ValidationError("ReplaceInPopulation ids must be one-dimensional")
+        if len(raw_ids) == 0:
+            ids = np.empty(0, dtype=np.int64)
+        elif raw_ids.dtype.kind not in "iu":
+            raise ValidationError("ReplaceInPopulation ids must contain integer IDs")
+        else:
+            ids = raw_ids.astype(np.int64, copy=True)
+        if len(ids) != len(self.rows):
+            raise ValidationError(
+                f"ReplaceInPopulation received {len(ids)} id(s) for "
+                f"{len(self.rows)} row(s)"
+            )
+        if len(np.unique(ids)) != len(ids):
+            raise ValidationError("ReplaceInPopulation ids must not contain duplicates")
+        object.__setattr__(self, "ids", ids)
 
 
 @dataclass(frozen=True)
@@ -2693,6 +2746,16 @@ def _same_evaluated_problem(left: Any, right: Any) -> bool:
     )
 
 
+def same_evaluated_problem(left: Any, right: Any) -> bool:
+    """Return whether two problems produce the same evaluated row values.
+
+    Checks the objective function, evaluation adapter, constraints, constraint
+    aggregation and handler, direction, kind of space, number of variables, and
+    number of objectives.
+    """
+    return _same_evaluated_problem(left, right)
+
+
 def _check_child_problem(
     part: _OptimizationPart, child_problem: Any, enclosing: tuple[Any, ...]
 ) -> None:
@@ -2789,18 +2852,19 @@ def _portable_checkpointing_refusal(
 
 def _injected_rows_refusal(
     part: _OptimizationPart, target: str
-) -> tuple[Position, ValidationError] | None:
+) -> tuple[Position, ConfigurationError] | None:
     """Return the refusal of population rows by a component of one optimization."""
     if target != _POPULATION_TARGET:
         return None
     position = _refuses_injected_rows(part)
     if position is None:
         return None
-    return position, ValidationError(
-        f"a row request targets population, but "
+    message = (
         f"{type(part.tree[position]).__name__} at {position} declares "
-        "population.accepts_injected_rows=False"
+        "population.accepts_injected_rows=False, so "
+        f"the optimization at {part.root} cannot take rows from outside"
     )
+    return position, _config_error(position, message, "optimization_takes_no_rows")
 
 
 def _refuses_injected_rows(part: _OptimizationPart) -> Position | None:
@@ -2811,6 +2875,19 @@ def _refuses_injected_rows(part: _OptimizationPart) -> Position | None:
         ):
             return position
     return None
+
+
+def refuses_injected_rows(target: Any) -> Position | None:
+    """Return the position of a component refusing injected rows, or ``None``.
+
+    When *target* is an optimization component, checks its own optimization
+    part (stopping at nested optimizations below it).  When *target* is a
+    non-optimization component, checks whether it directly declares
+    ``population.accepts_injected_rows=False``.
+    """
+    tree = build_tree(target)
+    parts = _optimization_parts(tree)
+    return _refuses_injected_rows(parts[tree.root_position])
 
 
 def _seed_of(component: Any) -> Any:

@@ -7,33 +7,34 @@ from typing import Any, ClassVar
 
 import numpy as np
 
+from saealib.component.roles import roles_of
 from saealib.component.tree import build_tree
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ValidationError
-from saealib.execution._optimization_parts import (
-    _carries_optimization_role,
-    _optimization_parts,
-    _position_problems,
-)
 from saealib.execution.commit import (
-    _refuses_injected_rows,
-    _same_evaluated_problem,
+    ReplaceInPopulation,
+    position_problems,
+    refuses_injected_rows,
+    same_evaluated_problem,
 )
 from saealib.execution.driving import (
+    OPTIMIZATION_ROLE,
     Optimizer,
     Proposal,
     StepStatus,
-    _optimizer_runtime,
 )
 from saealib.execution.observation import OptimizationState
-from saealib.population.population import (
-    OBJECTIVE_SOURCE_COLUMN,
-    UNKNOWN_SOURCE_CODE,
-)
+from saealib.problem import Problem
+from saealib.registry import register
 
 __all__ = ["Islands"]
 
 
+def _is_optimization(component: Any) -> bool:
+    return any(role is OPTIMIZATION_ROLE for role in roles_of(type(component)))
+
+
+@register()
 class Islands(Optimizer):
     """Run several optimizations as islands and migrate rows between them.
 
@@ -100,10 +101,11 @@ class Islands(Optimizer):
         migration_size: int = 1,
         *,
         adjacency: Iterable[Iterable[object]] | None = None,
+        problem: Problem | None = None,
     ) -> None:
         islands = tuple(optimizers)
         for index, island in enumerate(islands):
-            if not _carries_optimization_role(island):
+            if not _is_optimization(island):
                 raise ValidationError(
                     f"island {index} must carry the optimization role, not "
                     f"{type(island).__name__}"
@@ -123,13 +125,31 @@ class Islands(Optimizer):
         ):
             raise ValidationError("specify either topology or adjacency, not both")
         topology_value = adjacency if adjacency is not None else topology
-        super().__init__(strategy=None, initializer=None, termination=None)
+        super().__init__(problem, strategy=None, initializer=None, termination=None)
         self.islands = islands
         self.migration_interval = int(migration_interval)
         self.migration_size = int(migration_size)
         self._adjacency = self._validate_topology(topology_value)
+        self.topology: Any = (
+            topology_value
+            if isinstance(topology_value, str)
+            else self._adjacency.tolist()
+        )
         self.migration_events: list[tuple[int, int]] = []
         self._last_migrations: dict[tuple[int, int], int] = {}
+
+    @property
+    def _registry_spec(self) -> dict[str, Any]:
+        """Return a serializable spec holding the islands and migration settings."""
+        return {
+            "type": type(self).__name__,
+            "params": {
+                "optimizers": list(self.islands),
+                "topology": self.topology,
+                "migration_interval": self.migration_interval,
+                "migration_size": self.migration_size,
+            },
+        }
 
     def _validate_topology(
         self, topology: str | Iterable[Iterable[object]]
@@ -236,19 +256,22 @@ class Islands(Optimizer):
         if self.migration_interval <= 0:
             return tuple(diagnostics)
         tree = build_tree(self)
-        parts = _optimization_parts(tree)
-        problems = _position_problems(tree, problem)
+        problems = position_problems(tree, problem)
         edges = [
             (int(source), int(target))
             for source, target in np.argwhere(self._adjacency)
         ]
         for index in sorted({target for _, target in edges}):
-            island_position = tree.position_of(self.islands[index])
-            refusal = _refuses_injected_rows(parts[island_position])
-            if refusal is not None:
-                component = tree[refusal]
+            island = self.islands[index]
+            island_position = tree.position_of(island)
+            inner_refusal = refuses_injected_rows(island)
+            if inner_refusal is not None:
+                refusal_path = type(island_position)(
+                    *island_position.parts, *inner_refusal.parts
+                )
+                component = tree[refusal_path]
                 message = (
-                    f"{type(component).__name__} at {refusal} declares "
+                    f"{type(component).__name__} at {refusal_path} declares "
                     "population.accepts_injected_rows=False, so the optimization "
                     f"at {island_position} cannot take rows from outside"
                 )
@@ -257,7 +280,7 @@ class Islands(Optimizer):
                         severity=Severity.ERROR,
                         code="optimization_takes_no_rows",
                         message=message,
-                        path=refusal,
+                        path=refusal_path,
                     )
                 )
         for source, target in edges:
@@ -265,7 +288,7 @@ class Islands(Optimizer):
             right_position = tree.position_of(self.islands[target])
             left = problems[left_position]
             right = problems[right_position]
-            if _same_evaluated_problem(left, right):
+            if same_evaluated_problem(left, right):
                 continue
             message = (
                 f"migration edge ({source}, {target}) joins islands whose "
@@ -284,10 +307,11 @@ class Islands(Optimizer):
         return tuple(diagnostics)
 
     def _migrate_ready(self) -> None:
-        """Collect every ready edge, then write all migrations."""
+        """Collect every ready edge without overwriting earlier picks, then apply."""
         observations = [island.observation for island in self.islands]
         live = [observation.finish_reason is None for observation in observations]
-        migrations: list[tuple[int, np.ndarray, dict[str, np.ndarray], Any]] = []
+        migrations: list[tuple[int, ReplaceInPopulation]] = []
+        used_ids_by_target: dict[int, set[int]] = {}
         events = list(self.migration_events)
         last = dict(self._last_migrations)
         for source, target in np.argwhere(self._adjacency):
@@ -306,64 +330,41 @@ class Islands(Optimizer):
                 target_population = _copy_population(
                     observations[target_index].population
                 )
+                target_ids = np.asarray(
+                    target_population.get_array("id"), dtype=np.int64
+                )
+                used = used_ids_by_target.setdefault(target_index, set())
+                ranked_target = self.islands[target_index].comparator.sort_population(
+                    target_population
+                )
+                available = np.array(
+                    [idx for idx in ranked_target if int(target_ids[idx]) not in used],
+                    dtype=np.intp,
+                )
                 count = min(
                     self.migration_size,
                     len(source_population),
-                    len(target_population),
+                    len(available),
                 )
                 if count:
                     best = self.islands[source_index].comparator.sort_population(
                         source_population
                     )[:count]
-                    worst = self.islands[target_index].comparator.sort_population(
-                        target_population
-                    )[-count:]
-                    values = _migration_values(
-                        edge, source_population, target_population, best
+                    worst = available[-count:]
+                    rows = source_population.extract(best)
+                    ids = target_ids[worst].copy()
+                    used.update(int(cid) for cid in ids)
+                    migrations.append(
+                        (target_index, ReplaceInPopulation(ids=ids, rows=rows))
                     )
-                    genome = source_population.genomes.take(best)
-                    migrations.append((target_index, worst.copy(), values, genome))
                 last[edge] = generation
                 events.append(edge)
         self._last_migrations = last
         self.migration_events = events
-        for target_index, worst, values, genome in migrations:
-            _state_of(self.islands[target_index])._place_rows(
-                worst, values, genome=genome
-            )
-
-
-def _state_of(island: Any) -> Any:
-    """Return what the run keeps for one island."""
-    return _optimizer_runtime(island)._optimization_for_component(island)
+        for target_index, command in migrations:
+            self.islands[target_index].request(command)
 
 
 def _copy_population(population: Any) -> Any:
     """Return a detached copy of a published population view."""
     return population.extract(np.arange(len(population), dtype=np.intp))
-
-
-def _migration_values(
-    edge: tuple[int, int], source: Any, target: Any, indices: np.ndarray
-) -> dict[str, np.ndarray]:
-    values: dict[str, np.ndarray] = {}
-    for name, target_attr in target.schema.items():
-        if name in {"id", "x"}:
-            continue
-        if name not in source.schema:
-            if name == OBJECTIVE_SOURCE_COLUMN:
-                values[name] = np.full(
-                    (len(indices), *target_attr.shape),
-                    UNKNOWN_SOURCE_CODE,
-                    dtype=target_attr.dtype,
-                )
-            continue
-        source_values = source.get_array(name)[indices]
-        expected_shape = (len(indices), *target_attr.shape)
-        if source_values.shape != expected_shape:
-            raise ValidationError(
-                f"migration {edge}: column {name!r} shape {source_values.shape!r} "
-                f"does not match target schema shape {expected_shape!r}"
-            )
-        values[name] = np.asarray(source_values, dtype=target_attr.dtype).copy()
-    return values

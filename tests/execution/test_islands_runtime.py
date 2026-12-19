@@ -39,9 +39,10 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution.commit import ReplaceComponent
+from saealib.execution.driver import _replace_row_values
 from saealib.execution.driving import Initializer, Optimizer, Proposal, StepStatus
 from saealib.execution.initializer import GenomeInitializer, RandomInitializer
-from saealib.execution.islands import Islands, _migration_values
+from saealib.execution.islands import Islands
 from saealib.execution.preparation import validate_preparation
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import genome_value
@@ -560,7 +561,7 @@ def test_migration_values_columns_follow_source_and_target_schemas() -> None:
         },
         preserve_ids=True,
     )
-    values = _migration_values((0, 1), source, target, np.asarray([1]))
+    values = _replace_row_values(source.extract(np.asarray([1])), target, 1)
     assert "id" not in values
     assert "x" not in values
     assert "extra" not in values
@@ -576,7 +577,7 @@ def test_migration_values_columns_follow_source_and_target_schemas() -> None:
         preserve_ids=True,
     )
     with pytest.raises(ValidationError, match="column 'f' shape"):
-        _migration_values((0, 1), source, bad_target, np.asarray([0]))
+        _replace_row_values(source.extract(np.asarray([0])), bad_target, 1)
 
 
 def test_failed_step_after_migration_retries_to_the_uninterrupted_run() -> None:

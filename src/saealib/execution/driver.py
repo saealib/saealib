@@ -118,6 +118,7 @@ from saealib.execution._optimization_parts import (
 from saealib.execution.commit import (
     _POPULATION_TARGET,
     ReplaceComponent,
+    ReplaceInPopulation,
     SetParameter,
     _accept_command,
     _AppendEvaluatedRows,
@@ -1932,6 +1933,7 @@ class _Optimization:
         """Queue candidate rows for this optimization's next step."""
         _row_target(target)
         self._require_child_call("receive()")
+        self._check_accepts_own_rows()
         if target == _POPULATION_TARGET:
             self._check_takes_rows()
         genomes = _receive_genomes(self, x)
@@ -1941,6 +1943,18 @@ class _Optimization:
         old = self._rows
         self._on_failure(lambda old=old: setattr(self, "_rows", old))
         self._rows = [*old, entry]
+
+    def request(self, command: Any) -> None:
+        """Apply a population edit command to this child optimization at once."""
+        if not isinstance(command, ReplaceInPopulation):
+            raise ValidationError(
+                "Optimizer.request() accepts ReplaceInPopulation, not "
+                f"{type(command).__name__}"
+            )
+        self._require_child_call("request()")
+        self._check_accepts_own_rows()
+        self._check_takes_rows()
+        self._apply_replace_in_population(command)
 
     def _discard_rows(self) -> None:
         """Drop this optimization's queued rows until the open step fails."""
@@ -3683,6 +3697,35 @@ class _Optimization:
             self._receive(trial)
         return taken
 
+    def _has_child_optimizations(self) -> bool:
+        """Return whether this optimization owns any nested optimization."""
+        tree = self.tables.tree
+        parts = _optimization_parts(tree)
+        prefix = self.position.parts
+        for position in parts:
+            if position == self.position:
+                continue
+            if (
+                len(position.parts) > len(prefix)
+                and position.parts[: len(prefix)] == prefix
+            ):
+                return True
+        return False
+
+    def _check_accepts_own_rows(self) -> None:
+        """Refuse row requests on a strategy-less container's own record."""
+        if getattr(self.root, "strategy", None) is not None:
+            return
+        if not self._has_child_optimizations():
+            return
+        where = str(self.position) or "<root>"
+        raise _config_error(
+            self.position,
+            f"{type(self.root).__name__} at {where} keeps no rows of its own; "
+            "pass rows to one of its child optimizations with receive() instead",
+            "optimization_takes_no_rows",
+        )
+
     def _check_takes_rows(self) -> None:
         """Refuse when a component of this optimization takes no outside rows."""
         tree = self.tables.tree
@@ -3696,18 +3739,25 @@ class _Optimization:
                 "optimization_takes_no_rows",
             )
 
-    def _place_rows(
-        self,
-        indices: np.ndarray,
-        values: dict[str, np.ndarray],
-        *,
-        genome: Any = None,
-    ) -> None:
-        """Overwrite rows of this optimization's published population."""
-        self._check_takes_rows()
+    def _apply_replace_in_population(self, command: ReplaceInPopulation) -> None:
+        """Overwrite rows of this optimization's published population by ID."""
         old_published = self._published
         old_observation = self._observation
         population = _copy_collection(old_published.population)
+        ids = np.asarray(command.ids, dtype=np.int64)
+        if len(ids) == 0:
+            return
+        target_ids = np.asarray(population.get_array("id"), dtype=np.int64)
+        id_to_index = {int(cid): idx for idx, cid in enumerate(target_ids)}
+        missing = [int(cid) for cid in ids if int(cid) not in id_to_index]
+        if missing:
+            raise ValidationError(
+                f"ReplaceInPopulation target id(s) not found in population: {missing}"
+            )
+        indices = np.array([id_to_index[int(cid)] for cid in ids], dtype=np.intp)
+        source = command.rows
+        values = _replace_row_values(source, population, len(indices))
+        genome = source.genomes.take(np.arange(len(indices), dtype=np.intp))
         population.update_rows(indices, values, genome=genome)
         self._published = _PublishedCollections(
             population=population,
@@ -4956,6 +5006,41 @@ def _require_plan_rows(plan: EvaluationPlan, candidates: Population, role: str) 
             )
 
 
+def _replace_row_values(
+    source: Population, target: Population, count: int
+) -> dict[str, np.ndarray]:
+    """Align *source* columns to *target* schema for ``ReplaceInPopulation``."""
+    required = [name for name in ("f", "g", "cv") if name in target.schema]
+    missing = [name for name in required if name not in source.schema]
+    if missing:
+        raise ValidationError(
+            "ReplaceInPopulation rows are missing required evaluated column(s): "
+            f"{missing}"
+        )
+    values: dict[str, np.ndarray] = {}
+    for name, target_attr in target.schema.items():
+        if name in {"id", "x"}:
+            continue
+        if name not in source.schema:
+            if name == OBJECTIVE_SOURCE_COLUMN:
+                values[name] = np.full(
+                    (count, *target_attr.shape),
+                    UNKNOWN_SOURCE_CODE,
+                    dtype=target_attr.dtype,
+                )
+            continue
+        source_values = source.get_array(name)
+        expected_shape = (count, *target_attr.shape)
+        if source_values.shape != expected_shape:
+            raise ValidationError(
+                f"ReplaceInPopulation column {name!r} shape "
+                f"{source_values.shape!r} does not match target schema shape "
+                f"{expected_shape!r}"
+            )
+        values[name] = np.asarray(source_values, dtype=target_attr.dtype).copy()
+    return values
+
+
 def _copy_collection(source: Any) -> Any:
     """Return a copy of a state collection with independent row storage.
 
@@ -5109,6 +5194,7 @@ def _owned_rows_request(optimization: Any, command: Any) -> Any:
             f"{commit.controller_source} cannot add rows: a controller changes "
             "components and parameters only"
         )
+    optimization._check_accepts_own_rows()
     part = _optimization_parts(runtime._tables.tree)[optimization.position]
     refusal = _injected_rows_refusal(part, command.target)
     if refusal is not None:

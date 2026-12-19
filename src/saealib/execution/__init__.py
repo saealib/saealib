@@ -1,6 +1,13 @@
 from saealib.core.runtime import PollResult
 from saealib.exceptions import EvaluationError
-from saealib.execution.commit import ReplaceComponent, SetParameter
+from saealib.execution.commit import (
+    ReplaceComponent,
+    ReplaceInPopulation,
+    SetParameter,
+    position_problems,
+    refuses_injected_rows,
+    same_evaluated_problem,
+)
 from saealib.execution.evaluator import (
     AsyncEvaluator,
     EvaluationAdapter,
@@ -26,6 +33,7 @@ from saealib.execution.initializer import (
     RandomInitializer,
     SobolInitializer,
 )
+from saealib.execution.islands import Islands
 from saealib.execution.runtime import (
     RuntimeFactory,
     RuntimeRegistration,
@@ -53,12 +61,14 @@ __all__ = [
     "GenomeInitializer",
     "History",
     "Initializer",
+    "Islands",
     "JoblibEvaluator",
     "LHSInitializer",
     "PendingEvaluation",
     "PollResult",
     "RandomInitializer",
     "ReplaceComponent",
+    "ReplaceInPopulation",
     "Runtime",
     "RuntimeFactory",
     "RuntimeRegistration",
@@ -69,4 +79,7 @@ __all__ = [
     "ThreadPoolEvaluator",
     "create_runtime",
     "default_runtime_registry",
+    "position_problems",
+    "refuses_injected_rows",
+    "same_evaluated_problem",
 ]

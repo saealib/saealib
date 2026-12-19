@@ -1,9 +1,8 @@
-"""Loader for the bundled component-spec presets (see ``presets.yaml``)."""
+"""Loader for component-spec presets and bundled defaults."""
 
 from __future__ import annotations
 
 import functools
-from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -24,11 +23,10 @@ _PRESET_KEYS = {
 
 @functools.lru_cache(maxsize=1)
 def load_defaults() -> dict[str, Any]:
-    """Load and cache the bundled defaults/presets file as a plain dict."""
-    text = (
-        resources.files("saealib.defaults").joinpath("presets.yaml").read_text("utf-8")
-    )
-    return yaml.safe_load(text)
+    """Return the cached bundled defaults mapping."""
+    from saealib.defaults.builtin import bundled_defaults
+
+    return bundled_defaults()
 
 
 def select_preset_name(defaults: dict, problem, algorithm_name: str | None) -> str:

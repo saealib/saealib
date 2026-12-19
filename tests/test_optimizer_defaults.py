@@ -109,8 +109,8 @@ class TestPolicyResolution:
 
 
 class TestPresetPrecedence:
-    """Uses a synthetic 3-tier defaults file so each precedence level yields
-    a distinguishable result, independent of the real presets.yaml content."""
+    """Uses synthetic 3-tier bundled defaults so each precedence level yields
+    a distinguishable result, independent of the real bundled composition."""
 
     @pytest.fixture
     def fake_defaults(self, monkeypatch):
@@ -175,7 +175,7 @@ class TestPresetPrecedence:
 
 class TestSurrogateManagerInjection:
     """surrogate/acquisition are problem-dependent and injected at resolve
-    time; they are intentionally absent from presets.yaml (Unit A)."""
+    time; they are intentionally absent from the bundled composition."""
 
     def test_injects_problem_dim_and_direction(self):
         from saealib.acquisition.mean import MeanPrediction

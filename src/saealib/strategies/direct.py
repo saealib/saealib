@@ -15,7 +15,7 @@ import numpy as np
 
 from saealib.algorithms.base import _require_role
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import OptimizationStrategy, Proposal
+from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
 from saealib.execution.evaluator import EvaluationResult
 from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import EvaluateAll
@@ -33,7 +33,11 @@ from saealib.stages import (
     FeedbackStage,
     TellStage,
 )
-from saealib.strategies.base import TemplateStrategy
+from saealib.strategies.base import (
+    TemplateStrategy,
+    _driver_children,
+    _driver_kwargs,
+)
 
 _OWNER = "a driven Direct strategy"
 _REFILL_ALGORITHM_REFUSAL = (
@@ -86,6 +90,7 @@ class DirectStrategy(TemplateStrategy):
     feedback_builder = TrueOnlyFeedback()
 
     _node_namespace = ""
+    _DRIVER_CHILD_NAMES = ("algorithm", "evaluation_planner", "feedback_builder")
 
     def _default_components(self) -> Mapping[str, object]:
         return {
@@ -93,10 +98,13 @@ class DirectStrategy(TemplateStrategy):
             "feedback_builder": self.feedback_builder,
         }
 
-    def __init__(self, n_offspring: int | None = None) -> None:
+    def __init__(self, n_offspring: int | None = None, **children: Any) -> None:
         if n_offspring is not None and n_offspring < 1:
             raise ValidationError("n_offspring must be positive")
         self.n_offspring = n_offspring
+        self.children = _driver_children(
+            type(self).__name__, self._DRIVER_CHILD_NAMES, children
+        )
         super().__init__(build_direct_template(n_offspring))
         self._generated_ask = self.declaration.find("ask")
 
@@ -115,17 +123,24 @@ class DirectStrategy(TemplateStrategy):
     def _for_driver(
         self,
         *,
-        algorithm: Any,
-        evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        algorithm: Any = _OMITTED,
+        evaluation_planner: Any = _OMITTED,
+        feedback_builder: Any = _OMITTED,
     ) -> _DirectStrategyComponent:
         """Return this strategy's settings as a driven-run strategy component."""
+        values = _driver_kwargs(
+            self.children,
+            {
+                "algorithm": algorithm,
+                "evaluation_planner": evaluation_planner,
+                "feedback_builder": feedback_builder,
+            },
+            _OMITTED,
+        )
         return _direct_component(
             n_offspring=self.n_offspring,
-            algorithm=algorithm,
-            evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
             supports_async_refill=bool(self.supports_async_refill),
+            **values,
         )
 
 
@@ -135,8 +150,8 @@ class SteadyStateStrategy(DirectStrategy):
 
     supports_async_refill: bool = True
 
-    def __init__(self) -> None:
-        super().__init__(n_offspring=1)
+    def __init__(self, **children: Any) -> None:
+        super().__init__(n_offspring=1, **children)
 
     def _restore_missing_declaration(self) -> Pipeline:
         return build_direct_template(1)
@@ -153,17 +168,24 @@ class SteadyStateStrategy(DirectStrategy):
     def _for_driver(
         self,
         *,
-        algorithm: Any,
-        evaluation_planner: Any = None,
-        feedback_builder: Any = None,
+        algorithm: Any = _OMITTED,
+        evaluation_planner: Any = _OMITTED,
+        feedback_builder: Any = _OMITTED,
     ) -> _DirectStrategyComponent:
         """Return one candidate per step with refilling worker slots."""
+        values = _driver_kwargs(
+            self.children,
+            {
+                "algorithm": algorithm,
+                "evaluation_planner": evaluation_planner,
+                "feedback_builder": feedback_builder,
+            },
+            _OMITTED,
+        )
         return _direct_component(
             n_offspring=1,
-            algorithm=algorithm,
-            evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
             supports_async_refill=True,
+            **values,
         )
 
 

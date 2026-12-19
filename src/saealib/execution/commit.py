@@ -95,6 +95,7 @@ from saealib.execution._optimization_parts import (
     _prepare_child_comparators,
     _problem_decided,
 )
+from saealib.execution.conversion import _convert_components
 from saealib.execution.driven_history import record_commit_point
 from saealib.execution.evaluator import request_origin_kind
 from saealib.execution.random_streams import _normalize_seed
@@ -1940,12 +1941,34 @@ def _accept_command(
                 f"{position} is not a position of the run's component tree",
                 _NOT_PLACED,
             )
-        return _value_record(
-            runtime, position, component, command.name, command.value, source
-        )
+        _check_value_target(component, position, command.name)
+        value = _convert_command_value(command.value, position, _REFUSED)
+        return _value_record(runtime, position, component, command.name, value, source)
+    position = command.parsed
+    _check_place_before_conversion(runtime, position, command.value, earlier)
+    value = _convert_command_value(command.value, position, _PLACEMENT)
     return _place_record(
-        runtime, command.parsed, command.value, source, earlier, command.transition
+        runtime,
+        position,
+        value,
+        source,
+        earlier,
+        command.transition,
+        target_checked=True,
     )
+
+
+def _convert_command_value(value: Any, position: Position, code: str) -> Any:
+    """Convert one accepted value, refusing a failed conversion at its position."""
+    try:
+        return _convert_components(value)
+    except Exception as error:
+        raise _config_error(
+            position,
+            f"converting a value for {position} failed: "
+            f"{type(error).__name__}: {error}",
+            code,
+        ) from error
 
 
 def _outside_tree_message(component: Any) -> str:
@@ -1976,27 +1999,20 @@ def _record_pending(
     if name in _RESERVED_PARAMETER_NAMES:
         raise _reserved_error(component, name)
     if name in settable_parameters(type(component)):
-        return _value_record(runtime, position, component, name, value, source)
-    if not name.isidentifier():
+        command: SetParameter | ReplaceComponent = SetParameter(position, name, value)
+    elif not name.isidentifier():
         raise _config_error(
             position,
             f"{name!r} is not a Python identifier, so no position can name it",
             _PLACEMENT,
         )
-    return _place_record(
-        runtime, position.child_attribute(name), value, source, runtime._earlier
-    )
+    else:
+        command = ReplaceComponent(position.child_attribute(name), value)
+    return _accept_command(runtime, command, source, runtime._earlier)
 
 
-def _value_record(
-    runtime: Any,
-    position: Position,
-    component: Any,
-    name: str,
-    value: Any,
-    source: str | None,
-) -> _Record:
-    """Return a value record, or refuse the change it asks for."""
+def _check_value_target(component: Any, position: Position, name: str) -> None:
+    """Refuse a value target that cannot take a change, without converting it."""
     if _binding_of(component) is None:
         raise _config_error(
             position,
@@ -2016,6 +2032,18 @@ def _value_record(
             code=error.code,
             diagnostics=(error,),
         )
+
+
+def _value_record(
+    runtime: Any,
+    position: Position,
+    component: Any,
+    name: str,
+    value: Any,
+    source: str | None,
+) -> _Record:
+    """Return a value record, or refuse the change it asks for."""
+    _check_value_target(component, position, name)
     if _structural(runtime, position, name, value):
         raise _config_error(
             position,
@@ -2041,28 +2069,28 @@ def _place_value_advice(runtime: Any, position: Position) -> str | None:
     return _parameter_advice(type(owner), last.name)
 
 
-def _place_record(
+def _refuse_place_shape(runtime: Any, position: Position) -> NoReturn:
+    message = "a place change needs a component, None, or a built-in container of them"
+    hint = _place_value_advice(runtime, position)
+    if hint is not None:
+        message += f"; {hint}"
+        raise _config_error(
+            position, message, _PLACEMENT, (f"{hint[0].upper()}{hint[1:]}.",)
+        )
+    raise _config_error(position, message, _PLACEMENT)
+
+
+def _place_shape_ok(value: Any) -> bool:
+    if _structural_value_ok(value):
+        return True
+    return not _is_component(value) and callable(getattr(value, "_for_driver", None))
+
+
+def _check_place_position(
     runtime: Any,
     position: Position,
-    value: Any,
-    source: str | None,
     earlier: Callable[[], list[Position]],
-    transition: Any = None,
-) -> _Record:
-    """Return a place record, or refuse the change it asks for."""
-    if not position.parts:
-        raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
-    if not _structural_value_ok(value):
-        message = (
-            "a place change needs a component, None, or a built-in container of them"
-        )
-        hint = _place_value_advice(runtime, position)
-        if hint is not None:
-            message += f"; {hint}"
-            raise _config_error(
-                position, message, _PLACEMENT, (f"{hint[0].upper()}{hint[1:]}.",)
-            )
-        raise _config_error(position, message, _PLACEMENT)
+) -> None:
     failure, _place = _walk(runtime._tables.tree.root, position)
     if failure is not None and not any(
         len(other) <= failure + 1 and position.parts[: len(other)] == other.parts
@@ -2073,6 +2101,40 @@ def _place_record(
             f"{position} is not a place of the current tree",
             _PLACEMENT,
         )
+
+
+def _check_place_before_conversion(
+    runtime: Any,
+    position: Position,
+    value: Any,
+    earlier: Callable[[], list[Position]],
+) -> None:
+    if not position.parts:
+        raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
+    if not _place_shape_ok(value):
+        _refuse_place_shape(runtime, position)
+    _check_place_position(runtime, position, earlier)
+
+
+def _place_record(
+    runtime: Any,
+    position: Position,
+    value: Any,
+    source: str | None,
+    earlier: Callable[[], list[Position]],
+    transition: Any = None,
+    *,
+    target_checked: bool = False,
+) -> _Record:
+    """Return a place record, or refuse the change it asks for."""
+    if not target_checked:
+        if not position.parts:
+            raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
+        if not _structural_value_ok(value):
+            _refuse_place_shape(runtime, position)
+        _check_place_position(runtime, position, earlier)
+    elif not _structural_value_ok(value):
+        _refuse_place_shape(runtime, position)
     return _Record(_PLACE, position, value, source=source, transition=transition)
 
 

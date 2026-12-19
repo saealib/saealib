@@ -9,6 +9,7 @@ import numpy as np
 
 from saealib.component.parameters import updates
 from saealib.exceptions import ValidationError
+from saealib.execution.driving import _OMITTED
 from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import TopKEvaluation, _StrategyTopKPlanner
 from saealib.policies.feedback import TrueOnlyFeedback
@@ -27,7 +28,11 @@ from saealib.stages import (
     SurrogatePredictStage,
     TellStage,
 )
-from saealib.strategies.base import TemplateStrategy
+from saealib.strategies.base import (
+    TemplateStrategy,
+    _driver_children,
+    _driver_kwargs,
+)
 from saealib.strategies.ib import _ScoredStrategyComponent
 from saealib.surrogate.training_set import _require_own_for_driver
 
@@ -73,9 +78,12 @@ class PreSelectionStrategy(TemplateStrategy):
     feedback_builder = TrueOnlyFeedback()
     _node_namespace = ""
 
-    def __init__(self, n_candidates: int, n_select: int) -> None:
+    def __init__(self, n_candidates: int, n_select: int, **children: Any) -> None:
         self.n_candidates = n_candidates
         self.n_select = n_select
+        self.children = _driver_children(
+            type(self).__name__, self._DRIVER_CHILD_NAMES, children
+        )
         super().__init__(build_ps_template(n_candidates))
         self._generated_ask = self.declaration.find("ask")
 
@@ -102,24 +110,31 @@ class PreSelectionStrategy(TemplateStrategy):
     def _for_driver(
         self,
         *,
-        algorithm: Any,
-        surrogate_manager: Any,
-        acquisition: Any,
-        evaluation_planner: Any = None,
-        feedback_builder: Any = None,
-        feature_encoder: Any = None,
+        algorithm: Any = _OMITTED,
+        surrogate_manager: Any = _OMITTED,
+        acquisition: Any = _OMITTED,
+        evaluation_planner: Any = _OMITTED,
+        feedback_builder: Any = _OMITTED,
+        feature_encoder: Any = _OMITTED,
     ) -> _PreSelectionStrategyComponent:
         """Return this strategy's settings as a driven-run strategy component."""
         _require_own_for_driver(self)
+        values = _driver_kwargs(
+            self.children,
+            {
+                "algorithm": algorithm,
+                "surrogate_manager": surrogate_manager,
+                "acquisition": acquisition,
+                "evaluation_planner": evaluation_planner,
+                "feedback_builder": feedback_builder,
+                "feature_encoder": feature_encoder,
+            },
+            _OMITTED,
+        )
         return _PreSelectionStrategyComponent(
             n_candidates=self.n_candidates,
             n_select=self.n_select,
-            algorithm=algorithm,
-            surrogate_manager=surrogate_manager,
-            acquisition=acquisition,
-            evaluation_planner=evaluation_planner,
-            feedback_builder=feedback_builder,
-            feature_encoder=feature_encoder,
+            **values,
         )
 
     def build_template(self) -> Pipeline:

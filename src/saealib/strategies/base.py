@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from saealib._deprecation import _stacklevel_outside_package, warn_deprecated
 from saealib.context import OptimizationState
@@ -20,6 +20,31 @@ from saealib.policies.feedback import FeedbackBuilder, MixedFeedback
 
 if TYPE_CHECKING:
     from saealib.pipeline import PipelineEntry
+
+
+def _driver_children(
+    owner: str, allowed: tuple[str, ...], children: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the provided strategy child arguments, refusing unknown names."""
+    unknown = sorted(set(children) - set(allowed))
+    if unknown:
+        raise TypeError(f"{owner}() got an unexpected keyword argument {unknown[0]!r}")
+    return children
+
+
+def _driver_kwargs(
+    children: Mapping[str, Any],
+    arguments: Mapping[str, Any],
+    omitted: Any,
+) -> dict[str, Any]:
+    """Return keyword arguments from explicit overrides, then stored children."""
+    values: dict[str, Any] = {}
+    for name, value in arguments.items():
+        if value is not omitted:
+            values[name] = value
+        elif name in children:
+            values[name] = children[name]
+    return values
 
 
 class _PipelineRevision:
@@ -96,6 +121,15 @@ class OptimizationStrategy:
     strategy may describe it directly through ``build_pipeline``; the default
     implementation recovers a facade for stage-based graphs.
     """
+
+    _DRIVER_CHILD_NAMES = (
+        "algorithm",
+        "surrogate_manager",
+        "acquisition",
+        "evaluation_planner",
+        "feedback_builder",
+        "feature_encoder",
+    )
 
     # Optimizer.validate() checks this to ensure surrogate_manager is
     # configured.  It is a plain attribute: a strategy may declare it as a

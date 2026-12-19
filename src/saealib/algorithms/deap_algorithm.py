@@ -411,8 +411,9 @@ class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
             if self._working_strategy is not None
             else self.strategy
         )
-        self._working_strategy = copy.deepcopy(source)
-        return self._working_strategy
+        working: _DeapGenerateUpdateLike = copy.deepcopy(source)
+        self._working_strategy = working
+        return working
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the generation-order column this component consumes."""

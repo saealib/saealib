@@ -35,4 +35,4 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-extras
       - name: Run ty
-        run: uv run --with ty==0.0.69 ty check src/saealib tests/
+        run: uv run --with ty==1.5.0 ty check src/saealib tests/

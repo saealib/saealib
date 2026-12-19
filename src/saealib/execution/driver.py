@@ -58,7 +58,7 @@ import time
 import uuid
 import warnings
 import weakref
-from collections.abc import Generator, Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, NoReturn, cast
@@ -1322,7 +1322,7 @@ class _Runtime:
             raise _CloseRequestedError
 
     @contextlib.contextmanager
-    def _guard(self) -> Iterator[None]:
+    def _guard(self) -> Generator[None]:
         """Guard one region of the run: one step.
 
         The reentry check of the caller runs before the guard is entered.  A

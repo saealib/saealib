@@ -40,7 +40,7 @@ class PerObjectiveSurrogate(RegressionSurrogate):
         self.surrogates = surrogates
 
     @property
-    def provides_uncertainty(self) -> bool:
+    def provides_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
         """True only when every constituent surrogate provides uncertainty."""
         return all(s.provides_uncertainty for s in self.surrogates)
 

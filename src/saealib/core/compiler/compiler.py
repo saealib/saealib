@@ -188,7 +188,7 @@ class CompilationRule(Protocol):
 class VerificationRule(CompilationRule, Protocol):
     """A rule that only observes the resolved graph."""
 
-    phase: Literal["verification"]
+    phase: Literal["verification"]  # ty: ignore[incompatible-mutable-override]
 
     def apply(self, context: RuleContext) -> VerificationResult:
         """Collect diagnostics without changing the graph."""
@@ -199,7 +199,7 @@ class VerificationRule(CompilationRule, Protocol):
 class ResolutionRule(CompilationRule, Protocol):
     """A rule that proposes graph changes through claims."""
 
-    phase: Literal["resolution"]
+    phase: Literal["resolution"]  # ty: ignore[incompatible-mutable-override]
 
     def apply(self, context: RuleContext) -> ResolutionResult:
         """Return a claimed graph rewrite."""

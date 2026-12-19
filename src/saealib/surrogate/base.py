@@ -181,7 +181,7 @@ class Surrogate(Component):
             prev(train_x, train_y, ctx)
             fn(train_x, train_y, ctx)
 
-        new.post_fit = _hook  # type: ignore  # hook callable; slot type stricter than inferred function signature
+        new.post_fit = _hook
         return new
 
 
@@ -285,7 +285,7 @@ class PostFitSurrogate(Surrogate):
         _copy_declarations(self, inner)
 
     @property
-    def provides_uncertainty(self) -> bool:
+    def provides_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
         """Return whether the wrapped surrogate provides prediction uncertainty."""
         return self.inner.provides_uncertainty
 

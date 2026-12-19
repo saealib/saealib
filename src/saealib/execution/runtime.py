@@ -1628,7 +1628,7 @@ def _restore_container(current: object, saved: object) -> bool:
         if current.size != saved.size or current.dtype != saved.dtype:
             return False
         try:
-            current.shape = saved.shape
+            current.shape = saved.shape  # ty: ignore[deprecated]
         except (AttributeError, ValueError):
             return False
         current[...] = saved

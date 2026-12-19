@@ -147,7 +147,14 @@ class PymooCrossover(Crossover):
             key = (dim, b"", b"")
 
         if key != self._problem_key:
-            self._problem = PymooProblem(n_var=dim, n_obj=1, xl=lb, xu=ub)
+
+            class _MetadataProblem(PymooProblem):
+                def _evaluate(
+                    self, x: Any, out: Any, *args: Any, **kwargs: Any
+                ) -> None:
+                    pass
+
+            self._problem = _MetadataProblem(n_var=dim, n_obj=1, xl=lb, xu=ub)
             self._problem_key = key
         return self._problem
 

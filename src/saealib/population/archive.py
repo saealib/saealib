@@ -322,7 +322,7 @@ class ArchiveMixin:
         )
         self._legacy_identity = (
             not self._service_configuration_supplied
-            and "x" in self.schema  # ty: ignore[unresolved-attribute]
+            and "x" in self.schema  # ty: ignore[missing-attribute]
             and (genomes is None or legacy_dense)
         )
         if duplicate_policy == "append":
@@ -347,7 +347,7 @@ class ArchiveMixin:
                     "legacy" if self._legacy_identity else "equivalence"
                 )
 
-        if self._legacy_identity and key_attr not in self.schema:  # ty: ignore[unresolved-attribute]
+        if self._legacy_identity and key_attr not in self.schema:  # ty: ignore[missing-attribute]
             raise ValidationError(f"key_attr '{key_attr}' is not defined in attrs")
 
         self._kdtree: cKDTree | None = None
@@ -580,10 +580,10 @@ class ArchiveMixin:
                 raise ValidationError("Archive duplicate detection requires a genome")
             return self._find_equivalence_idx(genome)
 
-        if self._size == 0:  # ty: ignore[unresolved-attribute]
+        if self._size == 0:  # ty: ignore[missing-attribute]
             return None
-        key_attr_arr = self.get_array(self.key_attr)  # ty: ignore[unresolved-attribute]
-        element = np.array(element, dtype=self._schema[self.key_attr].dtype)  # ty: ignore[unresolved-attribute]
+        key_attr_arr = self.get_array(self.key_attr)  # ty: ignore[missing-attribute]
+        element = np.array(element, dtype=self._schema[self.key_attr].dtype)  # ty: ignore[missing-attribute]
         if element.ndim == 0:
             element = element.reshape(1)
         if element.shape != key_attr_arr.shape[1:]:
@@ -693,7 +693,7 @@ class ArchiveMixin:
         Surviving rows retain their relative order. The operation invalidates
         the archive's identity and nearest-neighbor caches.
         """
-        super().delete(index)  # ty: ignore[unresolved-attribute]
+        super().delete(index)  # ty: ignore[missing-attribute]
         self._kdtree = None
         self._invalidate_service_indexes()
 
@@ -711,7 +711,7 @@ class ArchiveMixin:
         The operation invalidates the archive's identity and nearest-neighbor
         caches after copying the source rows.
         """
-        super().extend(other)  # ty: ignore[unresolved-attribute]
+        super().extend(other)  # ty: ignore[missing-attribute]
         self._kdtree = None
         self._invalidate_service_indexes()
 
@@ -733,7 +733,7 @@ class ArchiveMixin:
         Reordering is in place and invalidates caches whose values are
         row-indexed.
         """
-        super().reorder(order)  # ty: ignore[unresolved-attribute]
+        super().reorder(order)  # ty: ignore[missing-attribute]
         self._kdtree = None
         self._invalidate_service_indexes()
 
@@ -755,13 +755,13 @@ class ArchiveMixin:
         Truncation invalidates the archive's identity and nearest-neighbor
         caches.
         """
-        super().truncate(new_size)  # ty: ignore[unresolved-attribute]
+        super().truncate(new_size)  # ty: ignore[missing-attribute]
         self._kdtree = None
         self._invalidate_service_indexes()
 
     def clear(self) -> None:
         """Clear rows and invalidate identity/neighbor caches."""
-        super().clear()  # ty: ignore[unresolved-attribute]
+        super().clear()  # ty: ignore[missing-attribute]
         self._kdtree = None
         self._invalidate_service_indexes()
 
@@ -769,11 +769,11 @@ class ArchiveMixin:
         """Invalidate the kNN cache on every value-only mutation, too."""
         self._kdtree = None
         self._invalidate_service_indexes()
-        super().mod_value()  # ty: ignore[unresolved-attribute]
+        super().mod_value()  # ty: ignore[missing-attribute]
 
     def _reserved_columns(self) -> frozenset[str]:
         """Keep the identity and observation columns of the archive schema."""
-        reserved = set(super()._reserved_columns())  # ty: ignore[unresolved-attribute]
+        reserved = set(super()._reserved_columns())  # ty: ignore[missing-attribute]
         reserved.add(self.key_attr)
         if self.duplicate_policy == "append":
             reserved.update({"id", "request_id"})
@@ -813,7 +813,7 @@ class ArchiveMixin:
         tuple[np.ndarray, np.ndarray]
             Indices and distances of the k-nearest neighbors.
         """
-        if self._size == 0:  # ty: ignore[unresolved-attribute]
+        if self._size == 0:  # ty: ignore[missing-attribute]
             return np.array([]), np.array([])
         create_index = getattr(self._distance_service, "create_index", None)
         query_knn = getattr(self._distance_service, "query_knn", None)
@@ -825,8 +825,8 @@ class ArchiveMixin:
                 )
             return distance_service.query_knn(self._distance_index, x, k)
         self._ensure_kdtree()
-        k = min(k, self._size)  # ty: ignore[unresolved-attribute]
-        dist, idx = self._kdtree.query(x, k=k)  # ty: ignore[unresolved-attribute]
+        k = min(k, self._size)  # ty: ignore[missing-attribute]
+        dist, idx = self._kdtree.query(x, k=k)  # ty: ignore[missing-union-attribute]
         return np.atleast_1d(idx), np.atleast_1d(dist)
 
     def empty_like(self: Any, capacity: int | None = None):
@@ -1161,7 +1161,7 @@ class ParetoMixin:
         f_new, cv_new = self._extract_fv(element, kwargs)
         g_new = self._extract_g(element, kwargs)
 
-        id_val = _extract_id_value(self.schema, element, kwargs)  # ty: ignore[unresolved-attribute]
+        id_val = _extract_id_value(self.schema, element, kwargs)  # ty: ignore[missing-attribute]
         if id_val == -1:
             raise ValidationError(
                 "ParetoArchive.add() requires a real candidate id when the "
@@ -1170,17 +1170,17 @@ class ParetoMixin:
         if (
             id_val is not None
             and id_val != -1
-            and self._size > 0  # ty: ignore[unresolved-attribute]
-            and np.any(self.get_array("id") == id_val)  # ty: ignore[unresolved-attribute]
+            and self._size > 0  # ty: ignore[missing-attribute]
+            and np.any(self.get_array("id") == id_val)  # ty: ignore[missing-attribute]
         ):
             raise ValidationError(f"Duplicate candidate id {id_val}")
 
         # Check whether any existing solution dominates the new one.
-        if self._size > 0:  # ty: ignore[unresolved-attribute]
-            f_arr = self.get_array("f") if "f" in self._schema else None  # ty: ignore[unresolved-attribute]
-            cv_arr = self.get_array("cv") if "cv" in self._schema else None  # ty: ignore[unresolved-attribute]
-            g_arr = self.get_array("g") if "g" in self._schema else None  # ty: ignore[unresolved-attribute]
-            n = self._size  # ty: ignore[unresolved-attribute]
+        if self._size > 0:  # ty: ignore[missing-attribute]
+            f_arr = self.get_array("f") if "f" in self._schema else None  # ty: ignore[missing-attribute]
+            cv_arr = self.get_array("cv") if "cv" in self._schema else None  # ty: ignore[missing-attribute]
+            g_arr = self.get_array("g") if "g" in self._schema else None  # ty: ignore[missing-attribute]
+            n = self._size  # ty: ignore[missing-attribute]
 
             has_nan = (f_new is not None and np.any(np.isnan(f_new))) or (
                 f_arr is not None and np.any(np.isnan(f_arr))
@@ -1258,16 +1258,16 @@ class ParetoMixin:
             # Remove dominated solutions in one pass using delete().
             if np.any(dominated_mask):
                 dominated_indices = np.where(dominated_mask)[0]
-                self.delete(dominated_indices)  # ty: ignore[unresolved-attribute]
+                self.delete(dominated_indices)  # ty: ignore[missing-attribute]
 
         # Append the new solution and return its index.
-        new_idx: int = self._size  # ty: ignore[unresolved-attribute]
-        super()._append_internal(element, preserve_ids=True, **kwargs)  # type: ignore[misc]  # ty: ignore[unresolved-attribute]
+        new_idx: int = self._size  # ty: ignore[missing-attribute]
+        super()._append_internal(element, preserve_ids=True, **kwargs)  # type: ignore[misc]  # ty: ignore[missing-attribute]
         return new_idx
 
     def _reserved_columns(self) -> frozenset[str]:
         """Keep the identity column of the Pareto archive schema."""
-        reserved = set(super()._reserved_columns())  # ty: ignore[unresolved-attribute]
+        reserved = set(super()._reserved_columns())  # ty: ignore[missing-attribute]
         reserved.add(self.key_attr)
         return frozenset(reserved)
 

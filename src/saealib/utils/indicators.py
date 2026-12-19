@@ -12,10 +12,10 @@ def _objective_array(values: np.ndarray, n_obj: int | None = None) -> np.ndarray
     """Convert objective values to a two-dimensional floating-point array."""
     values = np.asarray(values, dtype=float)
     if values.ndim == 1:
-        if values.size == 0 and n_obj is not None:
-            values = values.reshape(0, n_obj)
+        if values.size == 0:
+            values = values.reshape(0, 0 if n_obj is None else n_obj)
         else:
-            values = values.reshape((0, 0) if values.size == 0 else (1, -1))
+            values = values.reshape(1, -1)
     if values.ndim != 2:
         raise ValidationError(
             "objective values must be a one- or two-dimensional array"

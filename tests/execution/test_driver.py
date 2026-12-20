@@ -4666,16 +4666,16 @@ def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
         )
 
 
-def test_a_component_without_the_role_declares_no_columns() -> None:
+def test_a_component_can_declare_columns_without_a_role() -> None:
     class Plain(Component):
         def get_required_attrs(self, problem: Problem) -> list[Any]:
-            raise AssertionError("an unregistered method must not be called")
+            return [PopulationAttribute("score", np.float64, (), default=np.nan)]
 
     node = Strategy()
     node.columns = Plain()
     runtime = _make(node)
     try:
-        assert "score" not in runtime.optimization.published.archive.schema
+        assert "score" in runtime.optimization.published.archive.schema
         assert runtime.step() is StepStatus.ADVANCED
     finally:
         runtime.close()

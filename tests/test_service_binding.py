@@ -15,11 +15,10 @@ from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.context import OptimizationState
-from saealib.execution.initializer import RandomInitializer
 from saealib.operators.crossover import CrossoverSBX
 from saealib.operators.mutation import MutationPolynomial
 from saealib.operators.selection import TournamentSelection, TruncationSelection
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.population import PopulationAttribute
 from saealib.problem import Problem
 
 
@@ -32,23 +31,9 @@ def _state(extra_attrs: list[PopulationAttribute] | None = None) -> Optimization
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
     )
-    provider = MagicMock(seed=7)
-    if extra_attrs:
-        provider.algorithm.population_class = lambda attrs, init_capacity: Population(
-            attrs=list(attrs) + extra_attrs, init_capacity=init_capacity
-        )
-    else:
-        provider.algorithm.population_class = Population
-    provider.algorithm.archive_class = Archive
-    provider.algorithm.create_pareto_archive = lambda attrs, init_capacity, problem: (
-        ParetoArchive(attrs=attrs, init_capacity=init_capacity)
-    )
-    provider.evaluator.evaluate_batch = lambda x_arr, problem: MagicMock(
-        f=np.sum(x_arr**2, axis=1, keepdims=True),
-        g=np.empty((len(x_arr), 0)),
-        cv=np.zeros(len(x_arr)),
-    )
-    return RandomInitializer(4, 4, seed=7).initialize(provider, problem)
+    from _algorithm_boundary import evaluated_state
+
+    return evaluated_state(problem, 4, 7, extra_attrs)
 
 
 def test_registry_is_not_used_by_ga_pso_or_pymoo_bound_paths() -> None:

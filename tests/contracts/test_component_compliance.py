@@ -5,7 +5,7 @@ import inspect
 import pkgutil
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -53,7 +53,6 @@ from saealib.stages import (
     EvaluationPlanStage,
     EvaluationSubmitStage,
     FeedbackStage,
-    InitializationStage,
     PendingEvaluationContextStage,
     SortByScoreStage,
     StageStateViewAdapter,
@@ -140,28 +139,6 @@ class _StageHeldComponent:
         return None
 
 
-class _ProviderWithoutContract:
-    """Provider/problem stand-in without contract(), like the production types."""
-
-    seed = 1
-
-    def __getattr__(self, name: str) -> Any:
-        raise AttributeError(name)
-
-
-def _problem_for_initialization_stage() -> Any:
-    from saealib.problem import Problem
-
-    return Problem(
-        lambda x: float(np.sum(x**2)),
-        1,
-        1,
-        direction=np.array([-1.0]),
-        lb=[0.0],
-        ub=[1.0],
-    )
-
-
 def _operational_stage_instances() -> tuple[Stage, ...]:
     def held() -> Any:
         return _StageHeldComponent()
@@ -186,11 +163,6 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
         FeedbackStage(held()),
         TellStage(held()),
         SurrogateOnlyLoopStage(held(), held(), 0, acquisition=held()),
-        InitializationStage(
-            held(),
-            cast(Any, _ProviderWithoutContract()),
-            _problem_for_initialization_stage(),
-        ),
     )
 
 
@@ -387,30 +359,6 @@ def _recipe_termination() -> Any:
     return Termination(max_fe(100))
 
 
-def _recipe_lhs_initializer() -> Any:
-    from saealib.execution.initializer import LHSInitializer
-
-    return LHSInitializer(1, 1)
-
-
-def _recipe_random_initializer() -> Any:
-    from saealib.execution.initializer import RandomInitializer
-
-    return RandomInitializer(1, 1)
-
-
-def _recipe_genome_initializer() -> Any:
-    from saealib.execution.initializer import GenomeInitializer
-
-    return GenomeInitializer(0, 0)
-
-
-def _recipe_sobol_initializer() -> Any:
-    from saealib.execution.initializer import SobolInitializer
-
-    return SobolInitializer(1, 1)
-
-
 def _recipe_pymoo_algorithm() -> Any:
     from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 
@@ -524,10 +472,6 @@ _RECIPES: dict[str, Callable[[], Any]] = {
         {"type": "RatioEvaluation", "params": {"ratio": 0.5}}
     ),
     _qualified_name(_REGISTRY["Termination"]): _recipe_termination,
-    "saealib.execution.initializer.LHSInitializer": _recipe_lhs_initializer,
-    "saealib.execution.initializer.RandomInitializer": _recipe_random_initializer,
-    "saealib.execution.initializer.GenomeInitializer": _recipe_genome_initializer,
-    "saealib.execution.initializer.SobolInitializer": _recipe_sobol_initializer,
     "saealib.algorithms.pymoo_algorithm.PymooAlgorithm": _recipe_pymoo_algorithm,
     "saealib.stages.StageStateViewAdapter": _recipe_stage_state_view_adapter,
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,

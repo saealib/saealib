@@ -11,7 +11,6 @@ from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
     _AlgorithmComponent,
-    _ColumnDeclarer,
     _driver_bounds,
     algorithm_context,
 )
@@ -483,7 +482,7 @@ class PSO(AskTellAlgorithm):
 
 
 @runtime_parameters("w")
-class _PSOComponent(_AlgorithmComponent, _ColumnDeclarer):
+class _PSOComponent(_AlgorithmComponent):
     """The built-in particle swarm as a driven-run algorithm component.
 
     Holds one configuration's coefficients.  ``ask`` moves every particle from

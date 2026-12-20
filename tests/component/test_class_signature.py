@@ -9,18 +9,11 @@ from inspect import Signature
 from typing import Any
 
 import pytest
-from test_initializers import _make_problem, _MockProvider
 
 from saealib import CrossoverBLXAlpha, LHSInitializer, Termination, registry
 from saealib.component import Component
 from saealib.component.base import ComponentMeta
-from saealib.population import Population
 from saealib.termination import stalled
-
-
-class _DenseViewPopulation(Population, Component):
-    def __init__(self, attrs, init_capacity=100, *, dense_numeric_view=None):
-        super().__init__(attrs, init_capacity, dense_numeric_view=dense_numeric_view)
 
 
 class _KeywordOnlySettings(Component):
@@ -301,18 +294,3 @@ def test_registry_records_constructor_parameters_of_an_explicit_signature() -> N
     assert restored.capacity == 8
     assert restored.n_init_archive == 8
     assert registry.to_spec(pickle.loads(pickle.dumps(initializer))) == spec
-
-
-def test_a_population_component_builds_from_its_constructor_signature() -> None:
-    provider = _MockProvider()
-    algorithm_type = type(provider.algorithm)
-
-    class _WithDenseViewPopulation(algorithm_type):
-        @property
-        def population_class(self):
-            return _DenseViewPopulation
-
-    provider.algorithm.__class__ = _WithDenseViewPopulation
-    state = LHSInitializer(8, 4, seed=2).initialize(provider, _make_problem())
-    assert type(state.population) is _DenseViewPopulation
-    assert state.fe == 8

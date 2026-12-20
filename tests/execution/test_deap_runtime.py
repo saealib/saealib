@@ -615,7 +615,6 @@ def test_column_roles_subclass_and_problem_checks() -> None:
     component = public._for_driver()
     assert [role.name for role in roles_of(type(component))] == [
         "algorithm",
-        "column_declaration",
     ]
     assert not hasattr(component, "contract")
     assert component._fitness_class is None

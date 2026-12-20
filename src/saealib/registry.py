@@ -290,11 +290,6 @@ _BUILTIN_STAGE_FIELDS = {
         "feedback_builder": "_builder",
         "cbmanager": "_cbmanager",
     },
-    "InitializationStage": {
-        "initializer": "_initializer",
-        "provider": "_provider",
-        "problem": "_problem",
-    },
 }
 
 

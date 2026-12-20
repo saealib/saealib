@@ -19,7 +19,6 @@ from saealib.algorithms.base import (
     Algorithm,
     ProposalRequest,
     _AlgorithmComponent,
-    _ColumnDeclarer,
     algorithm_context,
 )
 from saealib.callback import PostAskEvent
@@ -326,7 +325,7 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         )
 
 
-class _DeapComponent(_AlgorithmComponent, _ColumnDeclarer):
+class _DeapComponent(_AlgorithmComponent):
     """The DEAP generate/update adapter as a driven-run algorithm component.
 
     ``ask`` generates, repairs, and returns one batch of the wrapped

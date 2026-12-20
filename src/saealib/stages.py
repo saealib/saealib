@@ -137,9 +137,6 @@ if TYPE_CHECKING:
     from saealib.callback import CallbackManager, Event
     from saealib.context import OptimizationState
     from saealib.execution.evaluator import Evaluator
-    from saealib.execution.initializer import Initializer
-    from saealib.optimizer import ComponentProvider
-    from saealib.problem import Problem
     from saealib.surrogate.manager import SurrogateManager
 
 
@@ -3454,60 +3451,6 @@ class SurrogateOnlyLoopStage(Stage):
                 for stage in self.stages:
                     state = stage.execute(state)
         return state
-
-
-class InitializationStage(Stage):
-    """Wrap an :class:`~saealib.execution.initializer.Initializer` as a Stage.
-
-    Delegates to ``initializer.initialize(provider, problem)`` and returns the
-    resulting :class:`~saealib.context.OptimizationState`.  The *state*
-    argument passed to :meth:`execute` is **ignored** — initialization always
-    produces a fresh state from scratch.
-
-    This stage is intended for use at the head of a user-defined Pipeline when
-    the initializer itself should participate in the pipeline abstraction (e.g.
-    to build custom init-then-optimize flows or to inspect / swap the
-    initialization step via ``Pipeline["initialization"]``).
-
-    Parameters
-    ----------
-    initializer : Initializer
-        The concrete initializer (e.g.
-        :class:`~saealib.execution.initializer.LHSInitializer`).
-    provider : ComponentProvider
-        Component provider forwarded to ``Initializer.initialize()``.
-    problem : Problem
-        The optimization problem.
-    """
-
-    name = "initialization"
-    label = "Initialize population"
-    notation = r"$\mathcal{A}_0,\,P_0 \leftarrow \mathrm{init}(n_{\mathrm{init}})$"
-
-    def contract(self) -> ComponentContract:
-        return _stage_contract(
-            writes=(),
-            components=(("_initializer", self._initializer),),
-        )
-
-    def flow_summary(self) -> StageFlowSummary:
-        """Declare the initializer invocation."""
-        initializer = _flow_call("initializer", "initializer", "_initializer")
-        return StageFlowSummary(calls=(initializer,))
-
-    def __init__(
-        self,
-        initializer: Initializer,
-        provider: ComponentProvider,
-        problem: Problem,
-    ) -> None:
-        super().__init__()
-        self._initializer = initializer
-        self._provider = provider
-        self._problem = problem
-
-    def execute(self, state: OptimizationState) -> OptimizationState:
-        return self._initializer.initialize(self._provider, self._problem)
 
 
 def discover_builtin_stages() -> tuple[type[Stage], ...]:

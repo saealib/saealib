@@ -112,7 +112,6 @@ __all__ = [
     "InequalityConstraint",
     "InitialEvaluationEndEvent",
     "InitialEvaluationStartEvent",
-    "InitializationStage",
     "Initializer",
     "IntegerVariable",
     "InverseDensityAcquisition",
@@ -589,7 +588,6 @@ from saealib.stages import EvaluationCollectStage as EvaluationCollectStage
 from saealib.stages import EvaluationPlanStage as EvaluationPlanStage
 from saealib.stages import EvaluationSubmitStage as EvaluationSubmitStage
 from saealib.stages import FeedbackStage as FeedbackStage
-from saealib.stages import InitializationStage as InitializationStage
 from saealib.stages import SurrogateFitStage as SurrogateFitStage
 from saealib.stages import SurrogateOnlyLoopStage as SurrogateOnlyLoopStage
 from saealib.stages import SurrogatePredictStage as SurrogatePredictStage

@@ -365,67 +365,12 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
     ): _AllowlistEntry(1, "generator state is overwritten right after creation"),
     (
         "execution/initializer.py",
-        "GenomeInitializer.initialize",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1,
-        "fallback creates an unseeded generator when neither seed source is set",
-        runtime_only=True,
-    ),
-    (
-        "execution/initializer.py",
-        "GenomeInitializer.initialize",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "initializer builds the run's generator from the provider or its seed",
-        runtime_only=True,
-    ),
-    (
-        "execution/initializer.py",
-        "LHSInitializer.initialize",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1,
-        "fallback creates an unseeded generator when neither seed source is set",
-        runtime_only=True,
-    ),
-    (
-        "execution/initializer.py",
-        "LHSInitializer.initialize",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "initializer builds the run's generator from the provider or its seed, "
-        "falling back to an unseeded one",
-        runtime_only=True,
-    ),
-    (
-        "execution/initializer.py",
         "_lhs_samples",
         "runtime-creation",
     ): _AllowlistEntry(
         1,
         "the sampler builds its sequence generator from the integer seed drawn "
         "from the position's stream",
-        runtime_only=True,
-    ),
-    (
-        "execution/initializer.py",
-        "RandomInitializer.initialize",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "initializer builds the run's generator from the provider or its seed",
-        runtime_only=True,
-    ),
-    (
-        "execution/initializer.py",
-        "SobolInitializer.initialize",
-        "runtime-creation",
-    ): _AllowlistEntry(
-        1,
-        "initializer builds the run's generator from the provider or its seed",
         runtime_only=True,
     ),
     (

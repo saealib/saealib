@@ -17,7 +17,6 @@ from saealib.algorithms.base import (
     AskTellAlgorithm,
     ProposalRequest,
     _AlgorithmComponent,
-    _ColumnDeclarer,
     _driver_bounds,
     algorithm_context,
 )
@@ -727,7 +726,7 @@ def _mirror_engine_population(
     population._extend_internal(new_pop_data, preserve_ids=True)
 
 
-class _PymooComponent(_AlgorithmComponent, _ColumnDeclarer):
+class _PymooComponent(_AlgorithmComponent):
     """The pymoo adapter as a driven-run algorithm component.
 
     Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.

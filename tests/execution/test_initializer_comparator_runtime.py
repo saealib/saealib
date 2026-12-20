@@ -11,14 +11,6 @@ from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
 import saealib.execution.initializer as initializer_module
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-)
-from saealib.callback import CallbackManager
 from saealib.comparators import (
     NSGA3Comparator,
     SingleObjectiveComparator,
@@ -1184,32 +1176,9 @@ class RecordingEvaluator(SerialEvaluator):
         return super().evaluate_request(request, problem)
 
 
-class PublicProvider:
-    """The provider the public initializer entry reads."""
-
-    seed = None
-
-    def __init__(self, evaluator, comparator) -> None:
-        self.evaluator = evaluator
-        self.comparator = comparator
-        self.algorithm = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.1),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        self.cbmanager = CallbackManager()
-
-    def dispatch(self, event) -> None:
-        self.cbmanager.dispatch(event)
-
-
-def test_fixed_samples_give_the_same_initial_rows_in_both_entries(monkeypatch) -> None:
+def test_fixed_samples_supply_the_initial_rows(monkeypatch) -> None:
     problem = _minimize()
     monkeypatch.setattr(initializer_module, "_uniform_samples", _fixed_samples)
-    public_evaluator = RecordingEvaluator()
-    provider = PublicProvider(public_evaluator, problem.comparator)
-    state = RandomInitializer(6, 3, seed=5).initialize(provider, problem)
 
     driven_evaluator = RecordingEvaluator()
     _, runtime = _run(
@@ -1217,24 +1186,16 @@ def test_fixed_samples_give_the_same_initial_rows_in_both_entries(monkeypatch) -
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert len(public_evaluator.inputs) == 1
         assert len(driven_evaluator.inputs) == 1
-        assert np.array_equal(public_evaluator.inputs[0], driven_evaluator.inputs[0])
-        assert np.array_equal(public_evaluator.inputs[0], FIXED)
+        assert np.array_equal(driven_evaluator.inputs[0], FIXED)
         archive = runtime.optimization.published.archive
         population = runtime.optimization.published.population
-        assert state.fe == runtime.ledger.charged == 6
-        assert len(state.archive) == len(archive) == 6
-        assert len(state.population) == len(population) == 3
-        for column in ("id", "x", "f", "cv"):
-            assert np.array_equal(
-                state.archive.get_array(column)[: len(state.archive)],
-                archive.get_array(column)[: len(archive)],
-            )
-            assert np.array_equal(
-                state.population.get_array(column)[: len(state.population)],
-                population.get_array(column)[: len(population)],
-            )
+        assert runtime.ledger.charged == 6
+        assert len(archive) == 6
+        assert len(population) == 3
+        np.testing.assert_array_equal(
+            archive.x[np.argsort(archive.get_array("id")[: len(archive)])], FIXED
+        )
     finally:
         runtime.close()
 

@@ -76,7 +76,7 @@ from saealib.problem.constraint import (
     InequalityConstraint,
     sum_violation,
 )
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.variables import ContinuousVariable, IntegerVariable
 
 _DIM = 2
@@ -322,7 +322,7 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     assert [(attr.name, attr.dtype, attr.shape, attr.default) for attr in attrs] == [
         ("pymoo_idx", np.int64, (), -1)
     ]
-    assert _direct_component(n_offspring=4, algorithm=public).algorithm is public
+    assert DirectStrategy(n_offspring=4, algorithm=public).algorithm is public
 
     class Derived(PymooAlgorithm):
         pass
@@ -333,7 +333,7 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
         pytest.raises(ConfigurationError, match="BoundsService"),
         _runtime(
             _permutation_problem(),
-            _direct_component(
+            DirectStrategy(
                 n_offspring=4,
                 algorithm=PymooAlgorithm(PymooGA(pop_size=4)),
             ),
@@ -353,7 +353,7 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
     component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=component),
+        DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(3),
         seed=17,
@@ -375,9 +375,9 @@ def test_builtin_pymoo_ga_direct_run_completes_on_sphere() -> None:
 def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> None:
     problem = _problem()
     with pytest.raises(ConfigurationError, match="single pending ask"):
-        SteadyStateStrategy()._for_driver(algorithm=_pymoo(problem))
+        SteadyStateStrategy(algorithm=_pymoo(problem))
     first = _ga(problem)
-    strategy = SteadyStateStrategy()._for_driver(algorithm=first)
+    strategy = SteadyStateStrategy(algorithm=first)
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -429,7 +429,7 @@ def test_builtin_pymoo_nsga2_multiobjective_run_completes() -> None:
     component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=component),
+        DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=13,
@@ -452,7 +452,7 @@ def test_builtin_pymoo_constrained_run_round_trips_g_and_cv() -> None:
     component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=component),
+        DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(1),
         seed=19,
@@ -488,7 +488,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
-        _direct_component(n_offspring=2, algorithm=component),
+        DirectStrategy(n_offspring=2, algorithm=component),
         evaluator,
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
@@ -507,7 +507,7 @@ def test_direct_uses_engine_count_and_refuses_initial_size_mismatch_at_first_ask
     mismatch = _pymoo(problem, mismatch_engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=mismatch),
+        DirectStrategy(n_offspring=4, algorithm=mismatch),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=7,
@@ -701,7 +701,7 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=_pymoo(problem)),
+        DirectStrategy(n_offspring=4, algorithm=_pymoo(problem)),
         evaluator,
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
@@ -777,7 +777,7 @@ def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:
 
 def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> None:
     problem = _problem()
-    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
     with _runtime(
         problem,
         strategy,
@@ -818,7 +818,7 @@ def test_columns_follow_pymoo_replacement_and_reinsertion_rebuilds_engine() -> N
 
 def test_mismatched_replacement_is_rejected_before_publication() -> None:
     problem = _problem()
-    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
     with _runtime(
         problem,
         strategy,
@@ -928,7 +928,7 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
     )
-    strategy = _direct_component(n_offspring=4, algorithm=algorithm)
+    strategy = DirectStrategy(n_offspring=4, algorithm=algorithm)
     with _runtime(
         problem,
         strategy,
@@ -958,7 +958,7 @@ def test_failed_trial_after_tell_and_retry_match_a_clean_run() -> None:
         try:
             with _runtime(
                 problem,
-                _direct_component(n_offspring=4, algorithm=component),
+                DirectStrategy(n_offspring=4, algorithm=component),
                 initializer=FixedRows(_X[:4].tolist()),
                 termination=max_gen(3),
                 seed=5,
@@ -1017,9 +1017,7 @@ def _drive_pymoo_tell_in_later_trial(
     try:
         with _runtime(
             problem,
-            SteadyStateStrategy()._for_driver(
-                algorithm=component, evaluation_planner=SplitPlanner()
-            ),
+            SteadyStateStrategy(algorithm=component, evaluation_planner=SplitPlanner()),
             ScriptedEvaluator(),
             initializer=FixedRows(_X[:4].tolist()),
             termination=max_gen(3),
@@ -1105,7 +1103,7 @@ def test_user_engine_is_unchanged_after_a_driven_run() -> None:
     component = _pymoo(problem, engine)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=component),
+        DirectStrategy(n_offspring=4, algorithm=component),
         initializer=FixedRows(_X[:4].tolist()),
         termination=max_gen(2),
         seed=5,
@@ -1145,7 +1143,7 @@ def test_noncopyable_engine_is_refused_at_construction_with_position() -> None:
         pytest.raises(ConfigurationError) as raised,
         _runtime(
             problem,
-            _direct_component(n_offspring=4, algorithm=component),
+            DirectStrategy(n_offspring=4, algorithm=component),
             evaluator,
             initializer=DrivenRandom(4, 4),
             termination=max_gen(2),
@@ -1170,7 +1168,7 @@ def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
     problem = _problem()
     component = _pymoo(problem, _NonCopyableGA(pop_size=4))
     root = DrivenOptimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=component),
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
@@ -1184,7 +1182,7 @@ def test_noncopyable_engine_is_reported_by_preparation_with_position() -> None:
 
 def test_noncopyable_engine_is_refused_as_replacement_before_publication() -> None:
     problem = _problem()
-    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
     replacement = _pymoo(problem, _NonCopyableGA(pop_size=4))
     with _runtime(
         problem,
@@ -1245,7 +1243,7 @@ def test_unverified_population_size_is_reported_by_preparation_at_engine_positio
     problem = _problem()
     component = _pymoo(problem, _UnverifiableEngine())
     root = DrivenOptimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=component),
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
@@ -1267,14 +1265,14 @@ def test_engine_without_pop_size_is_checked_through_the_simulated_size() -> None
     mismatch = component.check_problem(view, 5)
     assert [item.code for item in mismatch] == ["pymoo_pop_size_mismatch"]
     root = DrivenOptimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=component),
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
     _, diagnostics = preparation_diagnostics(root, problem)
     assert all(item.code != "pymoo_pop_size_unverified" for item in diagnostics)
 
-    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
     with _runtime(
         problem,
         strategy,
@@ -1300,7 +1298,7 @@ def test_initial_mismatch_with_simulated_size_reports_message_and_position() -> 
     component = _pymoo(problem, _SimulatedSizeEngine(2))
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=component),
+        DirectStrategy(n_offspring=4, algorithm=component),
         initializer=FixedRows(_X[:4].tolist()),
         termination=max_gen(2),
         seed=7,
@@ -1324,7 +1322,7 @@ def test_size_simulation_leaves_global_random_states_unchanged() -> None:
     problem = _problem()
     component = _pymoo(problem, _SimulatedSizeEngine(4))
     root = DrivenOptimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=component),
+        strategy=DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
     )
@@ -1346,7 +1344,7 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
     component = _pymoo(problem)
     with _runtime(
         problem,
-        _direct_component(n_offspring=4, algorithm=component),
+        DirectStrategy(n_offspring=4, algorithm=component),
         initializer=DrivenRandom(4, 4),
         termination=max_gen(2),
         seed=7,
@@ -1386,7 +1384,7 @@ def test_pymoo_population_rows_are_refused_at_acceptance() -> None:
 
 def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
     problem = _problem()
-    initial = _direct_component(n_offspring=4, algorithm=_pymoo(problem))
+    initial = DirectStrategy(n_offspring=4, algorithm=_pymoo(problem))
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError) as raised,
@@ -1406,7 +1404,7 @@ def test_pymoo_portable_checkpointing_refuses_initial_and_replacement() -> None:
     assert raised.value.diagnostics[0].path == Position.parse("strategy.algorithm")
     assert evaluator.submitted == []
 
-    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
     replacement = _pymoo(problem)
     with _runtime(
         problem,

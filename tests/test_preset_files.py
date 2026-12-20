@@ -362,7 +362,7 @@ def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
 
     loaded = load_preset(path, fill={"strategy.algorithm.crossover": hooked})
     reloaded = driving.Optimizer(problem, **loaded)
-    built_algorithm = reloaded.strategy.children["algorithm"]
+    built_algorithm = reloaded.strategy.algorithm
     assert isinstance(built_algorithm, GA)
     assert built_algorithm.crossover is hooked
 

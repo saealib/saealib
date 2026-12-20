@@ -58,7 +58,6 @@ from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.initializer import RandomInitializer as DrivenRandom
 from saealib.execution.preparation import _problem_checks, preparation_diagnostics
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.strategies.direct import _direct_component
 from saealib.surrogate import SklearnGPRSurrogate
 
 
@@ -94,7 +93,7 @@ def _algorithm_for_source(kind: str, source: Problem) -> Any:
 
 
 def _run_direct(algorithm: Any, problem: Problem) -> Any:
-    strategy = DirectStrategy(4)._for_driver(algorithm=algorithm)
+    strategy = DirectStrategy(4, algorithm=algorithm)
     root = Optimizer(
         strategy=strategy, initializer=DrivenRandom(4, 4), termination=max_gen(2)
     )
@@ -377,9 +376,9 @@ def test_each_optimization_is_checked_against_the_problem_it_solves() -> None:
 
 def test_an_inner_optimization_is_not_refused_for_the_outer_problem() -> None:
     problem = _sphere_problem(n_obj=2)
-    outer = _direct_component(n_offspring=3, algorithm=_ga(problem))
+    outer = DirectStrategy(n_offspring=3, algorithm=_ga(problem))
     outer.inner = Optimizer(
-        strategy=_direct_component(n_offspring=3, algorithm=PSO()),
+        strategy=DirectStrategy(n_offspring=3, algorithm=PSO()),
         initializer=DrivenRandom(8, 5),
         termination=max_gen(2),
     )
@@ -514,7 +513,7 @@ def test_swarm_rejects_incompatible_bound_problem_before_initial_evaluation() ->
         (_mixed_problem(), "continuous"),
     ):
         algorithm = PSO()
-        strategy = _direct_component(n_offspring=4, algorithm=algorithm)
+        strategy = DirectStrategy(n_offspring=4, algorithm=algorithm)
         root = Optimizer(
             strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
         )
@@ -527,7 +526,7 @@ def test_swarm_rejects_incompatible_bound_problem_before_initial_evaluation() ->
 def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
     problem = _sphere_problem(n_obj=2)
     algorithm = _ga(problem)
-    strategy = _direct_component(n_offspring=4, algorithm=algorithm)
+    strategy = DirectStrategy(n_offspring=4, algorithm=algorithm)
     root = Optimizer(
         strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(3)
     )
@@ -553,7 +552,7 @@ def test_genome_ga_rejects_problem_without_codec_before_initial_evaluation() -> 
     component = _genome_algorithm(_permutation_problem())
     problem = _permutation_problem()
     problem.space.services.register("GenomeCodec", None)
-    strategy = _direct_component(n_offspring=3, algorithm=component)
+    strategy = DirectStrategy(n_offspring=3, algorithm=component)
     root = Optimizer(
         strategy=strategy, initializer=GenomeInitializer(8, 5), termination=max_gen(2)
     )
@@ -566,7 +565,7 @@ def test_genome_ga_rejects_problem_without_codec_before_initial_evaluation() -> 
 def test_genome_ga_rejects_problem_without_codec_when_entering_running_run() -> None:
     problem = _permutation_problem()
     algorithm = _genome_algorithm(problem)
-    strategy = _direct_component(n_offspring=3, algorithm=algorithm)
+    strategy = DirectStrategy(n_offspring=3, algorithm=algorithm)
     root = Optimizer(
         strategy=strategy, initializer=GenomeInitializer(8, 5), termination=max_gen(3)
     )
@@ -600,9 +599,7 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         ]
 
     def root_for(problem: Problem) -> Optimizer:
-        strategy = _direct_component(
-            n_offspring=3, algorithm=_genome_algorithm(problem)
-        )
+        strategy = DirectStrategy(n_offspring=3, algorithm=_genome_algorithm(problem))
         return Optimizer(
             strategy=strategy,
             initializer=GenomeInitializer(8, 5),

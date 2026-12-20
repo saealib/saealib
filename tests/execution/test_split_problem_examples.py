@@ -38,7 +38,7 @@ def _search(size: int, generations: int, problem: Problem | None = None) -> Opti
         TruncationSelection(),
     )
     return Optimizer(
-        strategy=DirectStrategy()._for_driver(algorithm=algorithm),
+        strategy=DirectStrategy(algorithm=algorithm),
         initializer=RandomInitializer(size, size),
         termination=max_gen(generations),
         problem=problem,

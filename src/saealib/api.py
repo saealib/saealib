@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from saealib.algorithms.base import Algorithm
-    from saealib.strategies.base import OptimizationStrategy
+    from saealib.strategies.base import OptimizationStrategy, _DeclarationStrategy
     from saealib.surrogate.base import Surrogate
     from saealib.termination import Termination, TerminationCondition
 
@@ -158,11 +158,11 @@ def _resolve_surrogate(
 
 
 def _resolve_strategy(
-    strategy: str | OptimizationStrategy | None,
+    strategy: str | OptimizationStrategy | _DeclarationStrategy | None,
     pop_size: int,
     preset: dict,
     problem: Problem,
-) -> OptimizationStrategy | None:
+) -> OptimizationStrategy | _DeclarationStrategy | None:
     if not isinstance(strategy, str):
         return strategy
     name = strategy.lower()
@@ -213,6 +213,13 @@ def _with_strategy_children(strategy: Any, updates: Mapping[str, Any]) -> Any:
     if not updates:
         return strategy
     if isinstance(strategy, Component):
+        from saealib.strategies.direct import DirectStrategy
+
+        if isinstance(strategy, DirectStrategy):
+            copied = copy.copy(strategy)
+            for name, value in updates.items():
+                object.__setattr__(copied, name, value)
+            return copied
         raise ValidationError(
             "cannot add children to a driven strategy component; its children are "
             "given when it is built."
@@ -342,21 +349,32 @@ def _run(
                 "surrogate_manager child; pass one of them."
             )
 
+        from saealib.strategies.direct import DirectStrategy
+
         if isinstance(strategy_value, Component) and (
             algorithm_given or surrogate_given
         ):
-            given = " and ".join(
-                name
-                for flag, name in (
-                    (algorithm_given, "algorithm"),
-                    (surrogate_given, "surrogate"),
+            if isinstance(strategy_value, DirectStrategy) and not surrogate_given:
+                pass
+            elif isinstance(strategy_value, DirectStrategy) and surrogate_given:
+                raise ValidationError(
+                    "surrogate cannot be added to DirectStrategy; this strategy "
+                    "evaluates candidates directly without a surrogate and its "
+                    "children are given when it is built."
                 )
-                if flag
-            )
-            raise ValidationError(
-                f"{given} cannot be added to a driven strategy component; its "
-                "children are given when it is built."
-            )
+            else:
+                given = " and ".join(
+                    name
+                    for flag, name in (
+                        (algorithm_given, "algorithm"),
+                        (surrogate_given, "surrogate"),
+                    )
+                    if flag
+                )
+                raise ValidationError(
+                    f"{given} cannot be added to a driven strategy component; its "
+                    "children are given when it is built."
+                )
 
         updates: dict[str, Any] = {}
         if algorithm_given:

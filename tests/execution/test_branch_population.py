@@ -48,7 +48,7 @@ from saealib.policies.feedback import TrueOnlyFeedback
 from saealib.population import PopulationAttribute
 from saealib.problem import Problem
 from saealib.strategies import GenerationBasedStrategy
-from saealib.strategies.direct import DirectStrategy, _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.strategies.ib import _apply_completed_results
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 
@@ -132,7 +132,7 @@ class _EmptyStrategy(OptimizationStrategy):
 
 def _pso_template(initializer: Any = None) -> Optimizer:
     return Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
+        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
         initializer=RandomInitializer(2, 2) if initializer is None else initializer,
         termination=max_gen(2),
     )
@@ -293,7 +293,7 @@ def test_branch_population_accepts_observation_population_without_sharing_rows()
 def test_branch_population_copies_a_permutation_population() -> None:
     problem = _permutation_problem()
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=_genome_algorithm(problem)),
+        strategy=DirectStrategy(n_offspring=2, algorithm=_genome_algorithm(problem)),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
     )
@@ -512,7 +512,7 @@ def test_ordinary_start_takes_declared_columns_from_the_proposal_candidates() ->
             return candidates
 
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
+        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
         initializer=VelocityRows(),
         termination=max_gen(1),
     )
@@ -580,7 +580,7 @@ def test_ordinary_start_keeps_declared_columns_of_rows_it_evaluates() -> None:
             return candidates
 
     root = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
+        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
         initializer=MovingRows(),
         termination=max_gen(1),
     )
@@ -620,7 +620,7 @@ def test_ordinary_start_keeps_defaults_for_archive_rows_absent_from_candidates()
             return candidates
 
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
+        strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
         initializer=ExtraArchiveRow(),
         termination=max_gen(1),
     )
@@ -739,7 +739,7 @@ def test_rows_received_before_the_first_step_leave_the_start_rows_in_place(
 
 def test_a_child_without_an_initializer_starts_from_the_rows_it_received() -> None:
     child = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=_deterministic_ga()),
+        strategy=DirectStrategy(n_offspring=2, algorithm=_deterministic_ga()),
         initializer=None,
         termination=max_gen(2),
         problem=_inner_problem(),
@@ -778,7 +778,7 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit() -> None:
         RBFSurrogate,
     )
 
-    algorithm = _direct_component(n_offspring=2, algorithm=PSO()).algorithm
+    algorithm = DirectStrategy(n_offspring=2, algorithm=PSO()).algorithm
     surrogate_strategy = GenerationBasedStrategy(1)._for_driver(
         algorithm=algorithm,
         surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
@@ -1210,7 +1210,7 @@ def test_generation_based_flow_matches_the_built_in_strategy(
             ),
         )
     inner = Optimizer(
-        strategy=DirectStrategy()._for_driver(algorithm=_algorithm(kind)),
+        strategy=DirectStrategy(algorithm=_algorithm(kind)),
         initializer=None,
         termination=max_gen(generations),
     )

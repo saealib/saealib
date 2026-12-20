@@ -14,7 +14,7 @@ from saealib.execution.bindings import (
     _feature_encoder_default,
     _feature_encoder_default_diagnostic,
 )
-from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
+from saealib.execution.driving import _OMITTED, Proposal
 from saealib.execution.evaluator import EvaluationResult
 from saealib.policies.evaluation import (
     RatioEvaluation,
@@ -25,11 +25,12 @@ from saealib.policies.feedback import MixedFeedback
 from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.strategies.base import (
-    OptimizationStrategy as DeclarationStrategy,
-)
-from saealib.strategies.base import (
+    OptimizationStrategy,
     _driver_children,
     _driver_kwargs,
+)
+from saealib.strategies.base import (
+    _DeclarationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.direct import (
     _offspring_for_feedback,

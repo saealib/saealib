@@ -51,7 +51,7 @@ from saealib.population.population import (
     UNKNOWN_SOURCE_CODE,
 )
 from saealib.space import PermutationSpace, SequenceSpace
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -400,7 +400,7 @@ def test_islands_same_seed_repeats_rows_and_migration_events(
     def make_root() -> Islands:
         islands = [
             Optimizer(
-                strategy=_direct_component(n_offspring=3, algorithm=PSO()),
+                strategy=DirectStrategy(n_offspring=3, algorithm=PSO()),
                 initializer=RandomInitializer(4, 3),
                 termination=max_gen(2),
                 problem=base.derive(),
@@ -469,7 +469,7 @@ def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
 
     def pso_island(rows: Any) -> Optimizer:
         return Optimizer(
-            strategy=_direct_component(n_offspring=2, algorithm=PSO()),
+            strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
             initializer=FixedInitializer(rows),
             termination=max_gen(1),
             problem=base.derive(),
@@ -867,7 +867,7 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
     base = _problem()
     algorithm = PymooAlgorithm(GA(pop_size=2))
     pymoo_island = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=algorithm),
+        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(1),
         problem=base.derive(),
@@ -1101,7 +1101,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
                 TruncationSelection(),
             )
             return Optimizer(
-                strategy=_direct_component(algorithm=algorithm, n_offspring=2),
+                strategy=DirectStrategy(algorithm=algorithm, n_offspring=2),
                 initializer=GenomeInitializer(4, 4),
                 termination=max_gen(2),
                 problem=problem.derive(),
@@ -1133,7 +1133,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
                 TruncationSelection(),
             )
             return Optimizer(
-                strategy=_direct_component(algorithm=algorithm, n_offspring=2),
+                strategy=DirectStrategy(algorithm=algorithm, n_offspring=2),
                 initializer=GenomeInitializer(4, 4),
                 termination=max_gen(2),
                 problem=problem.derive(),
@@ -1210,7 +1210,7 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
             return parents.take(swapped.reshape(-1))
 
     permutation_island = Optimizer(
-        strategy=_direct_component(
+        strategy=DirectStrategy(
             algorithm=GenomeGA(
                 OrderCrossover(),
                 SwapMutation(),
@@ -1224,7 +1224,7 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
         problem=permutation.derive(),
     )
     sequence_island = Optimizer(
-        strategy=_direct_component(
+        strategy=DirectStrategy(
             algorithm=GenomeGA(
                 SequenceCrossover(),
                 SequenceMutation(alphabet=(0, 1), min_length=2, max_length=2),

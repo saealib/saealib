@@ -272,7 +272,8 @@ def test_direct_runs_each_planner_to_termination() -> None:
     )
     for planner, expected_fe in cases:
         evaluator = _FidelityOffsetEvaluator()
-        strategy = DirectStrategy(2)._for_driver(
+        strategy = DirectStrategy(
+            2,
             algorithm=_ga(problem),
             evaluation_planner=planner,
         )
@@ -396,7 +397,7 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
 ) -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    strategy = SteadyStateStrategy()._for_driver(
+    strategy = SteadyStateStrategy(
         algorithm=_recording_ga(problem),
         evaluation_planner=planner,
     )
@@ -524,7 +525,8 @@ def _direct_promotion_runtime(
     on_failure: str | None = None,
 ):
     planner = FidelityPromotion(0, 1, promotion_count=1) if planner is None else planner
-    strategy = DirectStrategy(n_offspring)._for_driver(
+    strategy = DirectStrategy(
+        n_offspring,
         algorithm=_ga(problem),
         evaluation_planner=planner,
     )
@@ -793,7 +795,8 @@ def test_malformed_promotion_and_over_limit_plans_are_refused_with_no_charge(
 ) -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=_ContractPlanner(build),
     )
@@ -819,7 +822,8 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
 ):
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=_ContractPlanner(
             lambda ids: LedgerEvaluationPlan(
@@ -848,7 +852,7 @@ def test_multi_request_plan_with_replicate_is_refused_by_driver_before_issuing()
 
 def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
     problem = _problem()
-    public_holder = SteadyStateStrategy()._for_driver(
+    public_holder = SteadyStateStrategy(
         algorithm=_recording_ga(problem),
         evaluation_planner=_PromotionHolder(FidelityPromotion(0, 1, promotion_count=1)),
     )
@@ -857,7 +861,7 @@ def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
         _runtime(problem, public_holder, ScriptedEvaluator(), max_pending=2),
     ):
         pass
-    driven = SteadyStateStrategy()._for_driver(
+    driven = SteadyStateStrategy(
         algorithm=_recording_ga(problem),
         evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
     )
@@ -879,7 +883,8 @@ def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
 def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
     problem = _problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=RepeatedEvaluation(3),
     )
@@ -927,7 +932,8 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
         )
 
     sync_evaluator = _RequestOffsetEvaluator()
-    sync_strategy = DirectStrategy(2)._for_driver(
+    sync_strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=RepeatedEvaluation(3),
     )
@@ -962,7 +968,8 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
 def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
     problem = _problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=RepeatedEvaluation(2),
     )
@@ -1050,7 +1057,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
     problem = _problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=planner,
     )
@@ -1079,7 +1087,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
         problem = _problem()
         evaluator = ScriptedEvaluator()
         planner = RepeatedEvaluation(2)
-        strategy = DirectStrategy(2)._for_driver(
+        strategy = DirectStrategy(
+            2,
             algorithm=_ga(problem),
             evaluation_planner=planner,
         )
@@ -1105,7 +1114,8 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
     problem = _problem()
     evaluator = ScriptedEvaluator()
     planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=planner,
     )
@@ -1134,7 +1144,8 @@ def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
     problem = _problem()
     evaluator = _HeldEvaluator()
     planner = RepeatedEvaluation(2)
-    strategy = DirectStrategy(2)._for_driver(
+    strategy = DirectStrategy(
+        2,
         algorithm=_ga(problem),
         evaluation_planner=planner,
     )
@@ -1216,7 +1227,5 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         FidelityEvaluation(2),
         FidelityPromotion(0, 1),
     ):
-        DirectStrategy(2)._for_driver(
-            algorithm=_ga(problem), evaluation_planner=planner
-        )
+        DirectStrategy(2, algorithm=_ga(problem), evaluation_planner=planner)
         _ib(problem, evaluation_planner=planner)

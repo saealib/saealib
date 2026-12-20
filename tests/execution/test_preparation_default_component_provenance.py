@@ -29,7 +29,7 @@ from saealib.policies.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 
 
 def _binding_diagnostics(root: Optimizer, problem: Any) -> list[Any]:
@@ -39,7 +39,7 @@ def _binding_diagnostics(root: Optimizer, problem: Any) -> list[Any]:
 
 def _explicit_strategy(kind: str, problem: Any) -> Any:
     if kind == "direct":
-        return _direct_component(
+        return DirectStrategy(
             n_offspring=3,
             algorithm=_ga(problem),
             evaluation_planner=EvaluateAll(),
@@ -204,7 +204,7 @@ def test_removed_or_replaced_default_child_has_no_binding_diagnostic(
     replacement: Any,
 ) -> None:
     problem = _problem()
-    strategy = _direct_component(n_offspring=3, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=3, algorithm=_ga(problem))
     root = _root(strategy)
     strategy.feedback_builder = replacement
 

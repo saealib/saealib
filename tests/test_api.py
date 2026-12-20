@@ -368,7 +368,7 @@ class TestResolvedConfiguration:
         import saealib.registry as registry
         from saealib.algorithms.base import Algorithm
         from saealib.registry import register
-        from saealib.strategies.base import OptimizationStrategy
+        from saealib.strategies.base import _DeclarationStrategy
 
         previous = {
             name: registry._REGISTRY[name] for name in ("GA", "GenerationBasedStrategy")
@@ -388,7 +388,7 @@ class TestResolvedConfiguration:
                     raise NotImplementedError
 
             @register("GenerationBasedStrategy")
-            class _DimensionAwareStrategy(OptimizationStrategy):
+            class _DimensionAwareStrategy(_DeclarationStrategy):
                 def __init__(self, dim: int, direction: np.ndarray) -> None:
                     self.dim = dim
                     self.direction = direction

@@ -1498,7 +1498,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             run.optimization.root.strategy is replacement_ps
             and run.optimization.gen == 8
         )
-        replacement_direct = DirectStrategy()._for_driver(algorithm=_ga(problem))
+        replacement_direct = DirectStrategy(algorithm=_ga(problem))
         run.request(
             ReplaceComponent(run.tree.position_of(replacement_ps), replacement_direct)
         )

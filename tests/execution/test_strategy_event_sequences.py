@@ -67,7 +67,8 @@ _EVENT_TYPES = (
 
 def _driven_plain(strategy: Any, problem: Any, algorithm: Any) -> Any:
     del problem
-    return strategy._for_driver(algorithm=algorithm)
+    strategy.algorithm = algorithm
+    return strategy
 
 
 def _driven_generation(strategy: Any, problem: Any, algorithm: Any) -> Any:

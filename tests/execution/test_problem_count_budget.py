@@ -35,7 +35,7 @@ from saealib.execution.observation import OptimizationState
 from saealib.problem import InequalityConstraint, Problem
 from saealib.space import SearchSpace, ServiceRegistry
 from saealib.space.representation import RepresentationSpec
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
@@ -734,7 +734,7 @@ def test_optimization_state_requires_remaining_fe() -> None:
 def test_role_event_context_reports_remaining_fe() -> None:
     problem = _problem().derive(hard_max_fe=6)
     root = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=_ga(problem)),
+        strategy=DirectStrategy(n_offspring=2, algorithm=_ga(problem)),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(3),
     )
@@ -760,7 +760,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     problem = source.derive(hard_max_fe=10)
     evaluator = SerialEvaluator()
     root = Optimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=_ga(problem)),
+        strategy=DirectStrategy(n_offspring=4, algorithm=_ga(problem)),
         initializer=RandomInitializer(4, 4),
         termination=max_gen(99),
     )
@@ -778,7 +778,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
     unbounded = _problem()
     budgeted = unbounded.derive(hard_max_fe=10)
     root = Optimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=_ga(budgeted)),
+        strategy=DirectStrategy(n_offspring=4, algorithm=_ga(budgeted)),
         initializer=RandomInitializer(4, 4),
         termination=max_gen(99),
     )
@@ -794,7 +794,7 @@ def test_runtime_uses_the_smallest_budget_in_the_chain_and_keeps_max_fe() -> Non
 
     capped_problem = _problem()
     root = Optimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=_ga(capped_problem)),
+        strategy=DirectStrategy(n_offspring=4, algorithm=_ga(capped_problem)),
         initializer=RandomInitializer(4, 4),
         termination=max_fe(10),
     )

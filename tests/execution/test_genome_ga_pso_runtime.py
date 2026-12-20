@@ -51,7 +51,7 @@ from saealib.problem.constraint import (
 )
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable, IntegerVariable
 
@@ -228,7 +228,7 @@ def _swarm(problem: Problem, cls: type = PSO, **options: Any) -> Any:
 
 
 def _strategy(algorithm: Any, n_offspring: int | None = 3, **options: Any) -> Any:
-    return _direct_component(n_offspring=n_offspring, algorithm=algorithm, **options)
+    return DirectStrategy(n_offspring=n_offspring, algorithm=algorithm, **options)
 
 
 def _runtime(

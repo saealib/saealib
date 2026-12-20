@@ -21,7 +21,7 @@ from saealib.policies.evaluation import (
     FidelityPromotion,
     RepeatedEvaluation,
 )
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import PostFitSurrogate, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -101,7 +101,7 @@ def _rooted(
     completion: str = "complete_batch",
     planner: Any = None,
 ) -> Any:
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=3,
         algorithm=algorithm,
         evaluation_planner=planner,
@@ -157,7 +157,7 @@ def test_missing_runtime_capability_error_and_valid_root_has_none() -> None:
 
 def test_component_offer_does_not_satisfy_runtime_delivery() -> None:
     problem = _problem()
-    strategy = _direct_component(n_offspring=3, algorithm=_RequiringRuntimeCapability())
+    strategy = DirectStrategy(n_offspring=3, algorithm=_RequiringRuntimeCapability())
     strategy.extra = _OfferingComponent()
     root = _root(strategy)
     diagnostic = _single(root, problem, "missing_runtime_capability")
@@ -271,7 +271,7 @@ def test_complete_batch_consumer_warns_when_delivery_is_unreadable() -> None:
 
 def test_wrapped_complete_batch_declaration_reports_once_at_wrapper() -> None:
     problem = _problem()
-    strategy = _direct_component(n_offspring=3, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=3, algorithm=_ga(problem))
     strategy.completion = "partial_allowed"
     strategy.extra = PostFitSurrogate(_CompleteBatchSurrogate(GaussianKernel()))
     root = _root(strategy)

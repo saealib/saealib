@@ -35,7 +35,7 @@ from saealib.execution.driving import Optimizer, Proposal, StepStatus
 from saealib.execution.evaluator import ORIGIN_KIND_APPENDED_ROWS
 from saealib.execution.initializer import GenomeInitializer
 from saealib.population.genome import DenseVectorBatch
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import GlobalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -916,7 +916,7 @@ def test_a_retry_that_requests_other_rows_respects_the_hard_budget() -> None:
 
 def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> None:
     problem = _problem(2)
-    strategy = _direct_component(n_offspring=4, algorithm=_ga(problem))
+    strategy = DirectStrategy(n_offspring=4, algorithm=_ga(problem))
     child = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(4, 4),
@@ -946,7 +946,7 @@ def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> Non
     base = PSO()
     algorithm = type(base)(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
     child = Optimizer(
-        strategy=_direct_component(n_offspring=4, algorithm=algorithm),
+        strategy=DirectStrategy(n_offspring=4, algorithm=algorithm),
         initializer=RandomInitializer(4, 4),
         termination=max_gen(3),
         problem=problem,
@@ -1016,7 +1016,7 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
 
 def test_steady_state_receiver_takes_the_received_row_without_refilling() -> None:
     problem = _problem(2)
-    strategy = SteadyStateStrategy()._for_driver(algorithm=_ga(problem))
+    strategy = SteadyStateStrategy(algorithm=_ga(problem))
     child = Optimizer(
         strategy=strategy,
         initializer=RandomInitializer(4, 4),
@@ -1076,9 +1076,7 @@ def test_a_received_row_is_reported_before_the_results_of_the_step() -> None:
 def test_a_permutation_receiver_breeds_from_a_population_of_odd_size() -> None:
     problem = _permutation_problem()
     child = Optimizer(
-        strategy=_direct_component(
-            n_offspring=None, algorithm=_genome_algorithm(problem)
-        ),
+        strategy=DirectStrategy(n_offspring=None, algorithm=_genome_algorithm(problem)),
         initializer=GenomeInitializer(4, 4),
         termination=max_gen(3),
         problem=problem,

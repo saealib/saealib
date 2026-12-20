@@ -33,7 +33,7 @@ from saealib.execution.initializer import (
     SobolInitializer,
 )
 from saealib.execution.islands import Islands
-from saealib.execution.runtime_public import Runtime
+from saealib.execution.runtime import Runtime
 
 __all__ = [
     "AsyncEvaluator",

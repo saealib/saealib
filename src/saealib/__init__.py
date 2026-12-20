@@ -317,7 +317,17 @@ __all__ = [
     "TruncationSelection",
     "ValidationError",
     "Variable",
+    "acquisition",
     "aggregate_replicates",
+    "algorithms",
+    "benchmarks",
+    "callback",
+    "comparators",
+    "component",
+    "controllers",
+    "decomposition",
+    "execution",
+    "experiment",
     "f_target",
     "hypervolume",
     "hypervolume_contributions",
@@ -326,8 +336,16 @@ __all__ = [
     "max_steps",
     "maximize",
     "minimize",
+    "population",
+    "problem",
     "register",
+    "registry",
+    "space",
     "stalled",
+    "strategies",
+    "surrogate",
+    "variables",
+    "viz",
 ]
 
 
@@ -513,8 +531,39 @@ _LAZY_EXPORTS: dict[str, str] = {
     "uniform_weight_vectors": "saealib.utils.weight_vectors",
 }
 
+__all__.extend(name for name in _LAZY_EXPORTS if name not in __all__)
+
+_SUBPACKAGES = frozenset(
+    {
+        "acquisition",
+        "algorithms",
+        "benchmarks",
+        "callback",
+        "comparators",
+        "component",
+        "controllers",
+        "execution",
+        "experiment",
+        "population",
+        "problem",
+        "space",
+        "strategies",
+        "surrogate",
+        "decomposition",
+        "registry",
+        "variables",
+        "viz",
+    }
+)
+
 
 def __getattr__(name: str) -> object:
+    if name in _SUBPACKAGES:
+        import importlib
+
+        module = importlib.import_module(f"saealib.{name}")
+        globals()[name] = module
+        return module
     if name in _LAZY_EXPORTS:
         import importlib
 
@@ -526,4 +575,4 @@ def __getattr__(name: str) -> object:
 
 
 def __dir__() -> list[str]:
-    return sorted(__all__ + list(_LAZY_EXPORTS))
+    return sorted(__all__)

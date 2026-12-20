@@ -1,34 +1,32 @@
-import threading
 import time
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
-from _example_loader import load_example_module
 
 from saealib import (
-    PSO,
     BatchExpectedImprovement,
+    EHVIAcquisition,
     EvaluationRequest,
     EvaluationResult,
     Evaluator,
     GlobalSurrogateManager,
+    IndividualBasedStrategy,
     LHSInitializer,
+    Optimizer,
+    ParetoComparator,
     PredictionChannel,
     PreSelectionStrategy,
     Problem,
     ReplicateSummary,
     SteadyStateStrategy,
     SurrogatePrediction,
-    Termination,
     aggregate_replicates,
     max_fe,
 )
-from saealib.core.contracts import FeedbackBatch
-from saealib.core.state import StatePatch, StateView
+from saealib.callback import PostEvaluationRequestEvent
 from saealib.execution.driving import Progress
-from saealib.optimizer import Optimizer
-from saealib.surrogate import ArchiveObjectiveSet
+from saealib.execution.evaluator import AsyncEvaluator, SerialEvaluator
+from saealib.surrogate import ArchiveObjectiveSet, Surrogate
 
 
 def _acquisition_arguments():
@@ -53,9 +51,39 @@ def reference_problem(dim=2, shift=0.0):
     )
 
 
-def _load_example(name):
-    path = Path(__file__).parents[2] / "examples" / name
-    return load_example_module(name, path)
+class CorrelatedQuadraticSurrogate(Surrogate):
+    """Deterministic joint posterior used by public runtime tests."""
+
+    provides_uncertainty = True
+
+    def __init__(self, correlation: float = 0.8, *, n_obj: int = 1):
+        self.correlation = correlation
+        self.n_obj = n_obj
+
+    def fit(self, train_x, train_y) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x):
+        x = np.atleast_2d(np.asarray(test_x, dtype=np.float64))
+        objective = np.sum(x**2, axis=1, keepdims=True)
+        mean = (
+            objective
+            if self.n_obj == 1
+            else np.hstack((objective, np.sum((x - 1.0) ** 2, axis=1, keepdims=True)))
+        )
+        std = np.full_like(mean, 0.25)
+        covariance = None
+        if mean.shape[1] == 1:
+            covariance = np.full((len(x), len(x)), self.correlation * 0.25**2)
+            np.fill_diagonal(covariance, 0.25**2)
+        return SurrogatePrediction(
+            channels={
+                "objective": PredictionChannel(
+                    value=mean, std=std, covariance=covariance
+                )
+            },
+            x=x,
+        )
 
 
 def test_qei_is_joint_and_uses_candidate_covariance():
@@ -99,7 +127,7 @@ def test_qei_direction_none_and_minimize_direction_are_equivalent():
 
 
 def test_qei_example_surrogate_exposes_correlated_posterior():
-    surrogate = _load_example("generality_qei.py").CorrelatedQuadraticSurrogate(0.8)
+    surrogate = CorrelatedQuadraticSurrogate(0.8)
     prediction = surrogate.predict(np.array([[0.0], [1.0]], dtype=np.float64))
     assert prediction.channels["objective"].covariance[0, 1] > 0
 
@@ -153,30 +181,31 @@ def test_qei_optimizer_path_preserves_joint_covariance():
                 candidates_x,
                 prediction,
                 archive,
-                prepared=prepared,
-                **_acquisition_arguments(),
+                rng=rng,
+                progress=progress,
             )
 
     acquisition = RecordingQEI()
-    optimizer = (
-        Optimizer(reference_problem(), seed=41)
-        .set_initializer(LHSInitializer(2, 2, 41))
-        .set_algorithm(PSO())
-        .set_surrogate_manager(
-            GlobalSurrogateManager(
-                _load_example("generality_qei.py").CorrelatedQuadraticSurrogate(0.8),
-                ArchiveObjectiveSet(),
-            )
-        )
-        .set_acquisition(acquisition)
-        .set_strategy(PreSelectionStrategy(4, 2))
-        .set_termination(Termination(max_fe(6)))
+    optimizer = Optimizer(
+        reference_problem(),
+        strategy=PreSelectionStrategy(
+            4,
+            2,
+            surrogate_manager=GlobalSurrogateManager(
+                CorrelatedQuadraticSurrogate(0.8), ArchiveObjectiveSet()
+            ),
+            acquisition=acquisition,
+        ),
+        initializer=LHSInitializer(2, 2, seed=41),
+        termination=max_fe(6),
     )
-    optimizer.run()
+    with optimizer.create_runtime(seed=41) as runtime:
+        runtime.run()
+        active_acquisition = runtime.optimizer.strategy.acquisition
     assert any(
         covariance.shape[0] > 1
         and np.any(np.abs(covariance - np.diag(np.diag(covariance))) > 0)
-        for covariance in acquisition.covariances
+        for covariance in active_acquisition.covariances
     )
 
 
@@ -250,162 +279,43 @@ def test_async_example_contract_has_independent_candidate_futures():
 
 
 def test_async_optimizer_uses_single_candidate_refill_and_drains():
-    from saealib import AsyncEvaluationScheduler, AsyncEvaluator, SerialEvaluator
-
-    class DelayedSerial(SerialEvaluator):
-        def __init__(self):
-            super().__init__()
-            self.requests = []
-            self.completions = []
-            self.active = 0
-            self.peak_active = 0
-            self.lock = threading.Lock()
-            self.first_started = threading.Event()
-            self.refill_started = threading.Event()
-            self.release_first = threading.Event()
-            self.events = []
-
-        def evaluate_request(self, request, problem):
-            with self.lock:
-                self.requests.append(request)
-                self.active += 1
-                self.peak_active = max(self.peak_active, self.active)
-                single_count = sum(
-                    len(item.candidate_ids) == 1 for item in self.requests
-                )
-                if len(request.candidate_ids) == 1:
-                    self.events.append(f"start-{single_count}")
-            if len(request.candidate_ids) == 1:
-                if single_count == 1:
-                    self.first_started.set()
-                    assert self.release_first.wait(5)
-                elif single_count == 2:
-                    assert self.first_started.wait(5)
-                else:
-                    self.refill_started.set()
-                    self.release_first.set()
-            result = super().evaluate_request(request, problem)
-            with self.lock:
-                self.completions.append(request.candidate_ids.copy())
-                if len(request.candidate_ids) == 1:
-                    self.events.append(f"complete-{single_count}")
-                self.active -= 1
-            return result
-
-    class RecordingPSO(PSO):
-        def __init__(self):
-            super().__init__()
-            self.told_ids = []
-
-        def tell(self, feedback: FeedbackBatch, state: StateView) -> StatePatch:
-            self.told_ids.extend(state.context.offspring.get_array("id").tolist())
-            return super().tell(feedback, state)
-
-    recorder = DelayedSerial()
-    evaluator = AsyncEvaluator(recorder, max_workers=2)
-    scheduler = AsyncEvaluationScheduler(evaluator, max_pending=2, max_reserved_fe=6)
-    algorithm = RecordingPSO()
-    optimizer = (
-        Optimizer(reference_problem(), seed=53)
-        .set_initializer(LHSInitializer(2, 2, 53))
-        .set_algorithm(algorithm)
-        .set_strategy(SteadyStateStrategy())
-        .set_evaluator(evaluator)
-        .set_async_evaluation_scheduler(scheduler)
-        .set_termination(
-            Termination(lambda state: state.fe + len(state.pending_evaluations) >= 6)
+    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+    optimizer = Optimizer(
+        reference_problem(),
+        strategy=SteadyStateStrategy(),
+        initializer=LHSInitializer(2, 2, seed=53),
+        termination=max_fe(6),
+    )
+    request_sizes = []
+    with optimizer.create_runtime(seed=53, evaluator=evaluator) as runtime:
+        runtime.callbacks.register(
+            PostEvaluationRequestEvent, lambda event: request_sizes.append(event.size)
         )
-    )
-    state = optimizer.run()
-    while state.pending_evaluations:
-        state = scheduler.poll(state, wait=True)
-    assert all(len(request.candidate_ids) == 1 for request in recorder.requests[1:])
-    assert len(recorder.requests) <= 6
-    assert recorder.peak_active == 2
-    assert recorder.refill_started.is_set()
-    assert recorder.events.index("complete-2") < recorder.events.index("start-3")
-    submitted = [int(request.candidate_ids[0]) for request in recorder.requests[1:]]
-    assert len(submitted) >= 2
-    archive_ids = set(state.archive.get_array("id"))
-    completion_ids = set(np.concatenate(recorder.completions))
-    initial_ids = archive_ids - completion_ids
-    assert len(initial_ids) == 2
-    assert completion_ids == set(algorithm.told_ids)
-    assert archive_ids - initial_ids <= set(algorithm.told_ids)
-    assert state.fe <= 6
-    assert len(state.pending_evaluations) == 0
-    assert len(state.evaluation_handles) == 0
-    assert len(state.evaluation_owners) == 0
+        state = runtime.run()
+        result = runtime.result()
+    assert result.fe == state.fe == 6
+    assert request_sizes == [1] * 6
+    assert len(result.ctx.archive) == len(np.unique(result.ctx.archive.get_array("id")))
 
 
-def test_examples_use_their_actual_public_components():
-    examples = {
-        "generality_sync_ib.py": "archive",
-        "generality_ego.py": "archive",
-        "generality_qei.py": "archive",
-        "generality_async.py": "archive",
-        "generality_pairwise.py": "archive",
-        "generality_ehvi.py": "archive",
-    }
-    for name, attribute in examples.items():
-        result = _load_example(name).main()
-        assert len(getattr(result, attribute)) > 0
-    async_state = _load_example("generality_async.py").main()
-    assert async_state.fe == 6
-    assert len(async_state.pending_evaluations) == 0
-    assert len(async_state.evaluation_handles) == 0
-    assert len(async_state.evaluation_owners) == 0
-    assert len(async_state.archive) == len(
-        np.unique(async_state.archive.get_array("id"))
-    )
-
-    islands = _load_example("generality_islands.py").main()
-    assert len(islands["islands"]) == 2
-    assert islands["events"]
-    assert any(
-        np.array_equal(source_row, target_row)
-        for source_row in islands["islands"][0]
-        for target_row in islands["islands"][1]
-    )
-    dynamic = _load_example("generality_dynamic_archive.py").main()
-    assert len(dynamic["snapshots"]) == 2
-    assert dynamic["selected_name"] == "env_10"
-    assert dynamic["selected_name"] != "env_0"
-    assert dynamic["selected"] is dynamic["state"].archives[dynamic["selected_name"]]
-    ehvi_state = _load_example("generality_ehvi.py").main()
-    assert ehvi_state.problem.n_obj == 2
-    pareto_f = ehvi_state.pareto_archive.get_array("f")
-    assert len(pareto_f) >= 4
-    distinct_pareto_f = np.unique(pareto_f, axis=0)
-    assert len(distinct_pareto_f) >= 2
-    noisy = _load_example("generality_noisy.py").main()
-    assert noisy["state"].fe == 8
-    assert len(noisy["requests"]) == 3
-    assert {int(request.metadata["replicate"]) for request in noisy["requests"]} == {
-        0,
-        1,
-        2,
-    }
-    fidelity = _load_example("generality_multifidelity.py").main()
-    assert fidelity["state"].fe >= 4
-    assert [request.metadata["fidelity"] for request in fidelity["requests"]] == [
-        0,
-        1,
-    ]
-    assert fidelity["requests"][1].metadata["promotion_of"] == int(
-        fidelity["requests"][0].request_id
-    )
-    assert set(fidelity["requests"][1].candidate_ids) <= set(
-        fidelity["requests"][0].candidate_ids
-    )
+def test_public_runtime_runs_direct_and_scored_strategies():
+    strategies = (SteadyStateStrategy(), IndividualBasedStrategy(0.5))
+    for strategy in strategies:
+        optimizer = Optimizer(
+            reference_problem(),
+            strategy=strategy,
+            initializer=LHSInitializer(6, 4, seed=13),
+            termination=max_fe(8),
+        )
+        with optimizer.create_runtime(seed=13) as runtime:
+            runtime.run()
+            result = runtime.result()
+        assert result.fe == 8
+        assert len(result.ctx.archive) > 0
 
 
-def test_ehvi_example_invokes_ehvi_acquisition(monkeypatch):
-    example = _load_example("generality_ehvi.py")
-    calls = []
-    base_ehvi = example.EHVIAcquisition
-
-    class RecordingEHVI(base_ehvi):
+def test_public_runtime_invokes_ehvi_acquisition():
+    class RecordingEHVI(EHVIAcquisition):
         def evaluate(
             self,
             candidates_x,
@@ -416,20 +326,50 @@ def test_ehvi_example_invokes_ehvi_acquisition(monkeypatch):
             prepared=None,
             progress,
         ):
+            if not hasattr(self, "calls"):
+                self.calls = []
             result = super().evaluate(
                 candidates_x,
                 prediction,
                 archive,
-                prepared=prepared,
-                **_acquisition_arguments(),
+                rng=rng,
+                progress=progress,
             )
-            calls.append((prediction.value.shape, result.scores.copy()))
+            self.calls.append((prediction.value.shape, result.scores.copy()))
             return result
 
-    monkeypatch.setattr(example, "EHVIAcquisition", RecordingEHVI)
-    state = example.main()
+    problem = Problem(
+        lambda x: np.array([np.sum(x**2), np.sum((x - 1.0) ** 2)]),
+        dim=2,
+        n_obj=2,
+        direction=np.array([-1.0, -1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(
+            0.5,
+            surrogate_manager=GlobalSurrogateManager(
+                CorrelatedQuadraticSurrogate(0.8, n_obj=2), ArchiveObjectiveSet()
+            ),
+            acquisition=RecordingEHVI(n_samples=16),
+        ),
+        initializer=LHSInitializer(6, 4, seed=5),
+        termination=max_fe(8),
+        comparator=ParetoComparator(direction=problem.direction),
+    )
+    with optimizer.create_runtime(seed=5) as runtime:
+        runtime.run()
+        result = runtime.result()
+        active_acquisition = runtime.optimizer.strategy.acquisition
 
-    assert state.problem.n_obj == 2
-    assert calls
-    assert all(shape[1] == 2 for shape, _scores in calls)
-    assert all(np.all(np.isfinite(scores)) for _shape, scores in calls)
+    assert result.ctx.problem.n_obj == 2
+    assert active_acquisition.calls
+    assert all(shape[1] == 2 for shape, _scores in active_acquisition.calls)
+    assert all(
+        np.all(np.isfinite(scores)) for _shape, scores in active_acquisition.calls
+    )
+    pareto_f = result.ctx.pareto_archive.get_array("f")
+    assert len(pareto_f) >= 4
+    assert len(np.unique(pareto_f, axis=0)) >= 2

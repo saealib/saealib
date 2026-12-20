@@ -1112,7 +1112,10 @@ class _CommitPoint:
                     group = [record.component, [], []]
                     self.value_groups[id(record.component)] = group
                 group[1].append(record)
-                if not _unchanged(record.value, prior):
+                if not _unchanged(record.value, prior) or (
+                    getattr(record.component, "_framework_default_comparator", False)
+                    is True
+                ):
                     group[2].append(record)
         self.places = [r for r in self.taken if r.kind is _PLACE]
         if self.places:
@@ -1188,7 +1191,7 @@ class _CommitPoint:
                     position,
                     f"{position} enters the tree with a component another run binds",
                 )
-        from saealib.comparators._component import _FRAMEWORK_DEFAULT_MARK
+        from saealib.comparators.comparators import _FRAMEWORK_DEFAULT_MARK
 
         cleared: set[int] = set()
         for position in sorted(self.entering):
@@ -1278,7 +1281,9 @@ class _CommitPoint:
                 target[1].append(record)
                 prior = _raw_value(component, _record_name(record))
                 priors[record.key()] = prior
-                if not _unchanged(record.value, prior):
+                if not _unchanged(record.value, prior) or (
+                    getattr(component, "_framework_default_comparator", False) is True
+                ):
                     target[2].append(record)
         self.value_groups = resolved
         self.priors = priors

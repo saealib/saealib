@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from saealib.comparators._component import _is_framework_default_comparator
+from saealib.comparators.comparators import _is_framework_default_comparator
 from saealib.component.base import Component
 from saealib.component.tree import _instance_dictionary
 from saealib.diagnostics import Diagnostic, Severity

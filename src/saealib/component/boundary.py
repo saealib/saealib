@@ -67,11 +67,11 @@ from saealib.component.roles import (
 )
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.identity import IDAllocator
-from saealib.population import Population
 
 if TYPE_CHECKING:
     from saealib.component.base import Component
     from saealib.component.bindings import _Binding
+    from saealib.population import Population
 
 _BEFORE: Final = "before"
 _AFTER: Final = "after"
@@ -668,6 +668,8 @@ def _facts(value: Any) -> Any:
     """Return a compact description of one value for the run trace."""
     if isinstance(value, np.ndarray):
         return ("array", value.shape, str(value.dtype))
+    from saealib.population import Population
+
     if isinstance(value, Population):
         return ("population", len(value))
     return None
@@ -709,6 +711,8 @@ def _assign_output_ids(
 
 def _populations(values: Any) -> list[Population]:
     """Return the populations of one call that have an ID column."""
+    from saealib.population import Population
+
     return [
         value
         for value in values

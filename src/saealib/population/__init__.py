@@ -1,10 +1,5 @@
+# ruff: noqa: I001
 from saealib.identity import PopulationAttribute
-from saealib.population.archive import (
-    Archive,
-    ArchiveMixin,
-    ParetoArchive,
-    ParetoMixin,
-)
 from saealib.population.genome import (
     DenseVectorBatch,
     GenomeBatch,
@@ -19,6 +14,12 @@ from saealib.population.population import (
     Population,
     bind_property,
     bind_property_array,
+)
+from saealib.population.archive import (
+    Archive,
+    ArchiveMixin,
+    ParetoArchive,
+    ParetoMixin,
 )
 
 __all__ = [

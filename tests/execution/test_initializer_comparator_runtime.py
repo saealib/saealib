@@ -16,7 +16,6 @@ from saealib.comparators import (
     SingleObjectiveComparator,
     SPEA2Comparator,
 )
-from saealib.comparators._component import _comparator_component
 from saealib.component.bindings import _BindingStore
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
@@ -691,7 +690,6 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
             position = str(Position.parse("comparator"))
             bound = runtime.optimization.root.comparator
             assert bound.seed == 0
-            assert bound.comparator.seed == 0
             before = runtime.streams.export_state()
             initial = bound.rng.bit_generator.state
             assert runtime.step() is StepStatus.ADVANCED
@@ -708,10 +706,10 @@ def test_an_explicit_comparator_seed_ranks_the_niche_tie_from_its_position() -> 
             }
             bound_states.append(_stream_state(before, position))
             order = _ids_of(runtime.optimization.published.archive)
-            probe = NSGA3Comparator(reference_points, direction=direction)
+            probe = NSGA3Comparator(reference_points, direction=direction, seed=0)
             generator = np.random.default_rng()
             generator.bit_generator.state = initial
-            probe.rng = generator
+            probe._rng = generator
             intake = runtime.optimization.published.archive.extract(
                 np.argsort(_ids_of(runtime.optimization.published.archive))
             )
@@ -790,8 +788,7 @@ def test_a_tolerance_change_before_step_zero_flips_the_adopted_order() -> None:
 
 def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
     problem = _minimize()
-    comparator = SingleObjectiveComparator(direction=-1.0)
-    component = _comparator_component(comparator, problem)
+    component = SingleObjectiveComparator(direction=-1.0)
     store = _BindingStore()
     store.bind(
         component,
@@ -822,11 +819,10 @@ def test_a_one_sided_tolerance_write_keeps_the_other_tolerance() -> None:
 
 def test_a_nsga3_ranking_reuses_its_cache_and_follows_a_tolerance_change() -> None:
     problem = _minimize(2)
-    public = NSGA3Comparator(
+    component = NSGA3Comparator(
         np.array([[1.0, 0.0], [0.0, 1.0]]),
         direction=np.array([-1.0, -1.0]),
     )
-    component = _comparator_component(public, problem)
     store = _BindingStore()
     store.bind(
         component,
@@ -900,8 +896,10 @@ def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> No
         np.array([[1.0, 0.0], [0.0, 1.0]]),
         direction=np.array([-1.0, -1.0]),
     )
-    first = _comparator_component(public, problem)
-    second = _comparator_component(public, problem)
+    from copy import copy
+
+    first = copy(public)
+    second = copy(public)
     first_rng = np.random.default_rng(3)
     second_rng = np.random.default_rng(3)
     stores = (_BindingStore(), _BindingStore())
@@ -927,8 +925,12 @@ def test_a_nsga3_ranking_keys_its_order_by_the_generator_of_its_position() -> No
         )
         same = Population(_attributes(problem), 4, space=problem.space)
         same.extend({"f": np.array([[0.0, 1.0], [1.0, 0.0]]), "cv": np.zeros(2)})
-        public.rng = np.random.default_rng(3)
-        assert public.sort_population(same).tolist() == first_order.tolist()
+        seeded = NSGA3Comparator(
+            np.array([[1.0, 0.0], [0.0, 1.0]]),
+            direction=np.array([-1.0, -1.0]),
+            seed=3,
+        )
+        assert seeded.sort_population(same).tolist() == first_order.tolist()
     finally:
         for store in stores:
             store.close()
@@ -1078,7 +1080,7 @@ def test_an_explicit_comparator_enters_the_run_as_its_own_copy(
         else:
             assert comparator.direction.tolist() == [direction]
         component = runtime.optimization.root.comparator
-        settings = component.comparator
+        settings = component
         assert settings is not comparator
         assert settings.direction.tolist() == [1.0 if direction is not None else -1.0]
         comparator.direction = np.array([-1.0])

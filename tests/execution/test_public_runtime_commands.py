@@ -197,7 +197,7 @@ def test_a_refused_controller_command_warns_and_keeps_the_published_configuratio
 def test_a_public_comparator_enters_as_an_explicit_comparator_component(
     path: str,
 ) -> None:
-    from saealib.comparators._component import _is_framework_default_comparator
+    from saealib.comparators.comparators import _is_framework_default_comparator
 
     runtime = _optimizer().create_runtime(seed=1)
     replacement = SingleObjectiveComparator(direction=1.0)
@@ -210,8 +210,8 @@ def test_a_public_comparator_enters_as_an_explicit_comparator_component(
         assert runtime.step().name == "ADVANCED"
         component = runtime.optimizer.comparator
         assert not _is_framework_default_comparator(component)
-        assert type(component.comparator) is SingleObjectiveComparator
-        assert component.comparator.direction.tolist() == [1.0]
+        assert type(component) is SingleObjectiveComparator
+        assert component.direction.tolist() == [1.0]
     finally:
         runtime.close()
 

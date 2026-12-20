@@ -28,16 +28,11 @@ import weakref
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
 from saealib.comparators import Comparator
-from saealib.comparators._component import (
-    _comparator_component,
-    _is_framework_default_comparator,
-    _mark_framework_default_comparator,
-)
 from saealib.component.base import Component, _suspended_role_context
 from saealib.component.position import Position
 from saealib.component.roles import (
@@ -51,7 +46,6 @@ from saealib.component.tree import _instance_dictionary, _slot_values
 from saealib.diagnostics import Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.archive_rows import _STANDARD_COLUMNS, append_archive_rows
-from saealib.execution.bindings import _default_comparator
 from saealib.execution.ledger import EvaluationPlan
 from saealib.execution.observation import OptimizationState, _StopPredicate
 from saealib.policies.evaluation import FidelityPromotion
@@ -449,8 +443,7 @@ class Optimizer(Component):
         self.termination = _termination_slot_value(termination)
         self._omitted_components = omitted
         self._pending_strategy_children = pending_children
-        self.comparator: Any = None
-        self._requested_comparator: Comparator | None = comparator
+        self.comparator: Any = comparator
         self._requested_problem = problem
 
     @property
@@ -764,46 +757,6 @@ class Optimizer(Component):
         """
         runtime = _optimizer_runtime(self)
         runtime._optimization_for_component(self).request(command)
-
-    def _prepare_comparator(self, problem: Problem) -> None:
-        """Place the comparison component this run ranks its archive with.
-
-        The runtime calls this before it builds the component tree, so the
-        component joins the run's columns and streams.  An explicit comparator
-        given at construction or by a run-time replacement keeps its published
-        component and current parameters; it enters the run as a copy when the
-        construction request is first prepared.  A comparator chosen by the
-        framework from the problem is chosen again for another problem, keeps
-        its provenance report, and carries over the settable parameters written
-        to it by a run.  The slot becomes a required child wherever a comparator
-        is placed.
-        """
-        published = self.comparator
-        if published is not None:
-            if _is_framework_default_comparator(published):
-                written = _written_comparator_parameters(published)
-                selected = cast(Comparator, _default_comparator(problem))
-                component = _comparator_component(selected, problem)
-                if written:
-                    component.set_params(**written)
-                _mark_framework_default_comparator(component)
-                self.comparator = component
-                _set_comparator_default_provenance(self, problem, selected)
-        else:
-            requested = self._requested_comparator
-            if requested is not None:
-                self.comparator = _comparator_component(requested, problem)
-            elif self.strategy is None:
-                self.comparator = None
-                return
-            else:
-                selected = cast(Comparator, _default_comparator(problem))
-                component = _comparator_component(selected, problem)
-                _mark_framework_default_comparator(component)
-                self.comparator = component
-                _set_comparator_default_provenance(self, problem, selected)
-        if getattr(self, "comparator", None) is not None:
-            _declare_required_comparator(self)
 
     def initialize(
         self,

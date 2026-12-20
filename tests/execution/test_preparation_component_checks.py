@@ -118,7 +118,9 @@ def _root_with_comparator(
         termination=max_gen(2),
         comparator=comparator,
     )
-    root._prepare_comparator(problem)
+    from saealib.execution.bindings import _ensure_comparator
+
+    _ensure_comparator(root, problem)
     return root
 
 

@@ -221,7 +221,7 @@ def test_every_selection_uses_the_schedule_of_its_generation(
     runtime.add_controller(EpsilonSchedule(_SCHEDULE))
     try:
         runtime.run()
-        sorts = list(runtime.optimizer.comparator.comparator.selections)
+        sorts = list(runtime.optimizer.comparator.selections)
     finally:
         runtime.close()
 
@@ -273,7 +273,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(
         final = runtime.run()
         comparator = runtime.optimizer.comparator
         epsilon = float(comparator.eps_cv)
-        settings = type(comparator.comparator)
+        settings = type(comparator)
     finally:
         runtime.close()
         if evaluator is not None:

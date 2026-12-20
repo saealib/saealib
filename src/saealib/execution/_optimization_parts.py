@@ -98,11 +98,12 @@ def _prepare_child_comparators(
         component = tree[position]
         if entering is not None and id(component) not in entering:
             continue
-        prepare = getattr(component, "_prepare_comparator", None)
-        if not callable(prepare):
+        from saealib.execution.bindings import _ensure_comparator
+
+        if not hasattr(component, "comparator"):
             continue
         if before is not None:
             before(component)
-        prepare(problems[position])
+        _ensure_comparator(component, problems[position])
         prepared = True
     return prepared

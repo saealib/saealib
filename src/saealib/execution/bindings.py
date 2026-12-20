@@ -309,12 +309,52 @@ def _origin_record(
     return (name, origin.source, origin.reason, id(value))
 
 
-def _prepare_comparator(component: object, problem: object) -> None:
-    if getattr(component, "comparator", None) is not None:
+def _ensure_comparator(component: Any, problem: Any) -> None:
+    """Ensure an optimizer component carries a problem-ready Comparator."""
+    from saealib.comparators.comparators import (
+        _is_framework_default_comparator,
+        _mark_framework_default_comparator,
+    )
+    from saealib.component.bindings import _binding_of
+    from saealib.execution.driving import (
+        _declare_required_comparator,
+        _set_comparator_default_provenance,
+        _written_comparator_parameters,
+    )
+
+    if not hasattr(component, "comparator"):
         return
-    prepare = getattr(component, "_prepare_comparator", None)
-    if callable(prepare):
-        prepare(problem)
+
+    def _with_direction(comparator: Any) -> Any:
+        copied = copy(comparator)
+        if getattr(copied, "direction", None) is None:
+            direction = getattr(problem, "direction", None)
+            if direction is not None:
+                object.__setattr__(copied, "direction", direction)
+        return copied
+
+    published = getattr(component, "comparator", None)
+    if published is None:
+        if getattr(component, "strategy", None) is None:
+            return
+        selected = _default_comparator(problem)
+        placed = _with_direction(selected)
+        _mark_framework_default_comparator(placed)
+        component.comparator = placed
+        _set_comparator_default_provenance(component, problem, selected)
+    elif _is_framework_default_comparator(published):
+        written = _written_comparator_parameters(published)
+        selected = _default_comparator(problem)
+        placed = _with_direction(selected)
+        if written:
+            placed.set_params(**written)
+        _mark_framework_default_comparator(placed)
+        component.comparator = placed
+        _set_comparator_default_provenance(component, problem, selected)
+    elif _binding_of(published) is None:
+        component.comparator = _with_direction(published)
+    if getattr(component, "comparator", None) is not None:
+        _declare_required_comparator(component)
 
 
 def _strategy_child_slots(strategy: object) -> dict[str, object]:
@@ -472,7 +512,7 @@ def _fill_optimization_defaults(
         return composition
 
     if strategy_omitted:
-        _prepare_comparator(component, problem)
+        _ensure_comparator(component, problem)
         resolved = compose(None, _strategy_slots({}, component))
         selected = _selected(resolved, "strategy")
         if selected is not None:
@@ -518,9 +558,9 @@ def _fill_optimization_defaults(
             _merge_records(component, (record,) if record is not None else ())
             component.strategy = copied
             strategy = copied
-        _prepare_comparator(component, problem)
+        _ensure_comparator(component, problem)
     elif strategy is not None:
-        _prepare_comparator(component, problem)
+        _ensure_comparator(component, problem)
         if pending:
             strategy, remaining = _place_strategy_children(
                 strategy, pending, problem=problem
@@ -580,7 +620,7 @@ def _fill_optimization_defaults(
     )
     if missing_init or missing_term:
         if composition is None:
-            _prepare_comparator(component, problem)
+            _ensure_comparator(component, problem)
             slots = _strategy_slots(_strategy_child_slots(strategy), component)
             resolved = compose(strategy, slots)
         else:

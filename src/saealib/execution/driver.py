@@ -948,9 +948,9 @@ class _Runtime:
         if _carries_optimization_role(root):
             if _binding_of(root) is not None:
                 raise _already_bound(root, Position.root())
-            prepare = getattr(root, "_prepare_comparator", None)
-            if callable(prepare):
-                prepare(problem)
+            from saealib.execution.bindings import _ensure_comparator
+
+            _ensure_comparator(root, problem)
         tree = build_tree(root)
         prepared = _prepare_child_comparators(tree, problem)
         tree = build_tree(root) if prepared else tree

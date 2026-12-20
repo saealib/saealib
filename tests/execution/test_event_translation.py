@@ -134,7 +134,7 @@ def test_root_comparator_rank_emits_initial_end_only_at_step_zero() -> None:
         (event,) = ends
         assert event.ctx.step == 0
         assert event.archive is event.ctx.archive
-        assert event.ctx.comparator is runtime.optimization.root.comparator.comparator
+        assert event.ctx.comparator is runtime.optimization.root.comparator
         ranks = [
             record
             for record in runtime.hooks.trace or []
@@ -168,7 +168,7 @@ def test_initial_evaluation_context_is_a_read_only_pre_rank_snapshot() -> None:
         assert event.ctx.step == 0
         assert event.ctx.gen == 0
         assert event.ctx.fe == 6
-        assert event.ctx.comparator is runtime.optimization.root.comparator.comparator
+        assert event.ctx.comparator is runtime.optimization.root.comparator
         assert event.archive.get_array("id").flags.writeable is False
         with pytest.raises(AttributeError):
             event.archive.delete([0])
@@ -247,9 +247,7 @@ def test_surrogate_and_acquisition_events_carry_expected_fields() -> None:
             assert event.ctx.fe == 8
             assert len(event.ctx.population) == 5
             assert len(event.ctx.archive) == 8
-            assert (
-                event.ctx.comparator is runtime.optimization.root.comparator.comparator
-            )
+            assert event.ctx.comparator is runtime.optimization.root.comparator
 
 
 def test_nested_acquisition_calls_emit_one_translated_event() -> None:
@@ -622,9 +620,7 @@ def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
         for event in events:
             assert event.ctx.step == 0
             assert event.ctx.gen == 1
-            assert (
-                event.ctx.comparator is runtime.optimization.root.comparator.comparator
-            )
+            assert event.ctx.comparator is runtime.optimization.root.comparator
             _assert_unwritable_chain(event.candidates)
 
 

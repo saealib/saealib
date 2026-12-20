@@ -721,7 +721,9 @@ def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
     assert not calls
 
 
-def test_mixed_batch_override_delegates_hooks_to_archived_rows():
+def test_mixed_batch_override_delegates_hooks_to_archived_rows(
+    checked_runtime,
+):
     from saealib import LHSInitializer, Optimizer, max_gen
 
     class Delegating(MutationIntegerUniform):
@@ -745,7 +747,7 @@ def test_mixed_batch_override_delegates_hooks_to_archived_rows():
         initializer=LHSInitializer(10, 5),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=7) as runtime:
+    with checked_runtime(optimizer, seed=7) as runtime:
         archive = runtime.run().archive
         offspring = archive.get_array("x")[10:]
         assert len(offspring) > 0

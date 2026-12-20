@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import EmptyPlan, ReversedDelivery
 from test_driver import ScriptedEvaluator
 from test_genome_ga_pso_runtime import _swarm
@@ -765,6 +766,7 @@ def test_explicit_planner_refusals_before_issuing() -> None:
         assert run.ledger.charged == 8 and len(evaluator.submitted) == submitted
 
 
+@allows_skipped_evaluation
 def test_partial_and_full_failure_with_true_only_feedback() -> None:
     problem = _problem()
     algorithm = _ga(problem, cls=_RecordingGA)
@@ -832,6 +834,7 @@ def test_partial_and_full_failure_with_true_only_feedback() -> None:
 
 
 @pytest.mark.parametrize("mode", ["partial", "full"])
+@allows_skipped_evaluation
 def test_mixed_feedback_falls_back_to_predictions_by_id(mode: str) -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()
@@ -1129,6 +1132,7 @@ def test_waiting_step_applies_queued_count_and_manager_changes() -> None:
         assert replacement_manager.ends == [(2, 12)]
 
 
+@allows_skipped_evaluation
 def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()

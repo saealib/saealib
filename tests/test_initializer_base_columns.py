@@ -36,7 +36,9 @@ def _problem(*, genome: bool = False) -> Problem:
     )
 
 
-def _run(initializer, algorithm=None, *, genome: bool = False) -> OptimizationState:
+def _run(
+    checked_runtime, initializer, algorithm=None, *, genome: bool = False
+) -> OptimizationState:
     problem = _problem(genome=genome)
     if algorithm is None:
         algorithm = GA(
@@ -52,12 +54,14 @@ def _run(initializer, algorithm=None, *, genome: bool = False) -> OptimizationSt
         initializer=initializer,
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=1) as runtime:
+    with checked_runtime(optimizer, seed=1) as runtime:
         return runtime.run()
 
 
-def test_numeric_initializer_exposes_required_population_columns() -> None:
-    state = _run(RandomInitializer(4, 4))
+def test_numeric_initializer_exposes_required_population_columns(
+    checked_runtime,
+) -> None:
+    state = _run(checked_runtime, RandomInitializer(4, 4))
 
     assert set(state.population.schema) == {
         "f",
@@ -69,22 +73,26 @@ def test_numeric_initializer_exposes_required_population_columns() -> None:
     }
 
 
-def test_pso_declared_columns_are_in_the_population_schema() -> None:
-    state = _run(RandomInitializer(4, 4), PSO())
+def test_pso_declared_columns_are_in_the_population_schema(
+    checked_runtime,
+) -> None:
+    state = _run(checked_runtime, RandomInitializer(4, 4), PSO())
 
     assert {"velocity", "pbest_x", "pbest_f", "pbest_cv"} <= set(
         state.population.schema
     )
 
 
-def test_genome_initializer_uses_genome_storage() -> None:
+def test_genome_initializer_uses_genome_storage(
+    checked_runtime,
+) -> None:
     algorithm = GenomeGA(
         OrderCrossover(),
         SwapMutation(),
         SequentialSelection(),
         TruncationSelection(),
     )
-    state = _run(GenomeInitializer(4, 4), algorithm, genome=True)
+    state = _run(checked_runtime, GenomeInitializer(4, 4), algorithm, genome=True)
 
     assert "x" not in state.population.schema
     assert {"f", "g", "cv", "id", "objective_source"} <= set(state.population.schema)

@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.invariants import assert_published
 from pymoo.algorithms.soo.nonconvex.ga import GA
 from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 
@@ -200,6 +201,7 @@ def _island(
 
 def _snapshot(island: Optimizer) -> tuple[Any, ...]:
     observation = island.observation
+    assert_published(observation)
     population = observation.population
     return (
         observation.step,
@@ -390,7 +392,9 @@ def test_migration_size_larger_than_population_clamps_to_available_rows() -> Non
     np.testing.assert_array_equal(observations[1][5], [[3.0, 0.0], [0.0, 0.0]])
 
 
-def test_islands_same_seed_repeats_rows_and_migration_events() -> None:
+def test_islands_same_seed_repeats_rows_and_migration_events(
+    checked_runtime,
+) -> None:
     base = _problem()
 
     def make_root() -> Islands:
@@ -415,7 +419,7 @@ def test_islands_same_seed_repeats_rows_and_migration_events() -> None:
 
     def run(seed: int):
         root = make_root()
-        with root.create_runtime(seed=seed) as runtime:
+        with checked_runtime(root, seed=seed) as runtime:
             runtime.run()
             rows = [
                 (
@@ -485,6 +489,7 @@ def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
     try:
         runtime.run()
+        assert_published(root.islands[1].observation)
         target = root.islands[1].observation.population
     finally:
         runtime.close()
@@ -509,6 +514,7 @@ def test_islands_end_at_different_times_and_finished_island_skips_later_edges() 
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
     try:
         runtime.run()
+        assert_published(root.observation)
         assert root.observation.finish_reason == "children_finished"
         assert all(island.observation.finish_reason is not None for island in islands)
         assert len(root.observation.population) == 0

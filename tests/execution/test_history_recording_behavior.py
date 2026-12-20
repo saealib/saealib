@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.invariants import assert_same_publication
 
 from saealib import (
     GA,
@@ -79,11 +80,14 @@ def _root(problem: Problem) -> Optimizer:
 
 
 def _run(
-    problem: Problem, channels: tuple[str, ...], evaluator: Evaluator | None = None
+    checked_runtime,
+    problem: Problem,
+    channels: tuple[str, ...],
+    evaluator: Evaluator | None = None,
 ):
     root = _root(problem)
-    with root.create_runtime(
-        seed=17, evaluator=evaluator, history_channels=channels
+    with checked_runtime(
+        root, seed=17, evaluator=evaluator, history_channels=channels
     ) as runtime:
         runtime.run()
         result = runtime.result()
@@ -91,9 +95,11 @@ def _run(
     return result, history
 
 
-def test_evaluation_history_keeps_evaluator_cost_and_noise_rows() -> None:
+def test_evaluation_history_keeps_evaluator_cost_and_noise_rows(
+    checked_runtime,
+) -> None:
     evaluator = _MetadataEvaluator()
-    _result, history = _run(_problem(), ("evaluation",), evaluator)
+    _result, history = _run(checked_runtime, _problem(), ("evaluation",), evaluator)
 
     assert history is not None
     costs = np.concatenate(history.blocks("evaluation", "cost"), axis=0)
@@ -102,9 +108,11 @@ def test_evaluation_history_keeps_evaluator_cost_and_noise_rows() -> None:
     np.testing.assert_array_equal(noise, np.concatenate(evaluator.noises))
 
 
-def test_evaluation_history_without_noise_records_nan_rows() -> None:
+def test_evaluation_history_without_noise_records_nan_rows(
+    checked_runtime,
+) -> None:
     _result, history = _run(
-        _problem(), ("evaluation",), _MetadataEvaluator(noise=False)
+        checked_runtime, _problem(), ("evaluation",), _MetadataEvaluator(noise=False)
     )
 
     assert history is not None
@@ -113,8 +121,10 @@ def test_evaluation_history_without_noise_records_nan_rows() -> None:
     assert all(np.isnan(block).all() for block in blocks)
 
 
-def test_summary_feasibility_matches_the_final_population() -> None:
-    result, history = _run(_problem(constraints=True), ("summary",))
+def test_summary_feasibility_matches_the_final_population(
+    checked_runtime,
+) -> None:
+    result, history = _run(checked_runtime, _problem(constraints=True), ("summary",))
 
     assert history is not None
     summary = history.channel("summary")
@@ -123,14 +133,16 @@ def test_summary_feasibility_matches_the_final_population() -> None:
     assert summary["min_cv"][-1] == pytest.approx(float(np.min(cv)))
 
 
-def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics() -> None:
+def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics(
+    checked_runtime,
+) -> None:
     schedule = linear_epsilon_schedule(eps0=0.5, n_gen=3)
     problem = _problem(constraints=True)
     root = _root(problem)
     snapshots: dict[
         int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]
     ] = {}
-    with root.create_runtime(seed=17, history_channels=("summary",)) as runtime:
+    with checked_runtime(root, seed=17, history_channels=("summary",)) as runtime:
         runtime.add_controller(EpsilonSchedule(schedule))
 
         def record(event: Any) -> None:
@@ -185,13 +197,16 @@ def test_epsilon_summary_reports_strict_feasibility_and_relaxed_diagnostics() ->
     assert relaxed_infeasible
 
 
-def test_history_recording_does_not_change_the_run_trajectory() -> None:
+def test_history_recording_does_not_change_the_run_trajectory(
+    checked_runtime,
+) -> None:
     problem = _problem()
-    recorded, history = _run(problem, ("summary", "front", "population"))
-    unrecorded, _ = _run(problem, ())
+    recorded, history = _run(
+        checked_runtime, problem, ("summary", "front", "population")
+    )
+    unrecorded, _ = _run(checked_runtime, problem, ())
 
-    np.testing.assert_array_equal(recorded.ctx.archive.x, unrecorded.ctx.archive.x)
-    np.testing.assert_array_equal(recorded.ctx.archive.f, unrecorded.ctx.archive.f)
+    assert_same_publication(recorded.ctx, unrecorded.ctx)
     assert history is not None
     summary = history.channel("summary")
     assert len(summary["gen"]) > 1

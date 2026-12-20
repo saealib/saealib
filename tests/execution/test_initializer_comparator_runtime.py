@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
 import saealib.execution.initializer as initializer_module
@@ -538,6 +539,7 @@ def test_only_the_issued_rows_are_billed_and_every_valid_row_is_adopted() -> Non
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_failed_evaluation_leaves_the_archive_empty_and_ranks_nothing() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]

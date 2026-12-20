@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.warnings import allows_skipped_evaluation
 from test_driver import (
     ScoreColumns,
     ScriptedEvaluator,
@@ -543,6 +544,7 @@ def test_request_events_follow_delivery_order_of_split_requests() -> None:
     assert plans == []
 
 
+@allows_skipped_evaluation
 def test_a_plan_reports_its_first_request_and_combined_status() -> None:
     evaluator = ScriptedEvaluator()
     runtime = _make(
@@ -585,6 +587,7 @@ class _NoRowsFailure(ScriptedEvaluator):
         ]
 
 
+@allows_skipped_evaluation
 def test_an_empty_failed_block_reports_no_result_rows() -> None:
     evaluator = _NoRowsFailure()
     evaluator.default_script = [("fail", 0)]
@@ -601,6 +604,7 @@ def test_an_empty_failed_block_reports_no_result_rows() -> None:
     assert len(runtime.optimization.published.archive) == 0
 
 
+@allows_skipped_evaluation
 def test_a_failed_block_without_results_reports_no_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]
@@ -1990,6 +1994,7 @@ def test_borrow_array_object_dtype_returns_an_independent_copy() -> None:
     assert value[0] == "a"
 
 
+@allows_skipped_evaluation
 def test_a_timeout_after_a_partial_result_reports_only_result_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("partial", 1), ("silent", 0), ("silent", 0)]
@@ -2621,6 +2626,7 @@ def test_a_request_handler_registers_a_handler_for_delivered_values() -> None:
     assert np.isfinite(columns["f"]).all()
 
 
+@allows_skipped_evaluation
 def test_a_plan_event_keeps_unset_objectives_of_unreached_rows() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script[4] = [("fail", 0)]
@@ -2709,6 +2715,7 @@ def test_a_request_handler_registers_a_refilling_plan_handler() -> None:
     _assert_refilling_delivered(node, runtime, 2)
 
 
+@allows_skipped_evaluation
 def test_a_refilling_plan_event_keeps_unset_objectives_of_unreached_rows() -> None:
     evaluator = PollEvaluator()
     # the second row of the first refilling plan's request split

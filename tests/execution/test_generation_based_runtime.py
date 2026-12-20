@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import EmptyPlan, ReversedDelivery, TwoCandidates
 from test_driver import ScriptedEvaluator
 from test_genome_ga_pso_runtime import _swarm
@@ -652,6 +653,7 @@ def test_waiting_reuses_inner_loop_and_defers_queued_gen_ctrl() -> None:
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
 @pytest.mark.parametrize("mode", ["partial", "full"])
+@allows_skipped_evaluation
 def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) -> None:
     problem = _problem()
     algorithm = (
@@ -689,6 +691,7 @@ def test_partial_and_full_failure_with_true_only_feedback(kind: str, mode: str) 
             assert all(source == _SURROGATE for source in _sources(obs.population))
 
 
+@allows_skipped_evaluation
 def test_partial_failure_worst_fallback_no_feedback_and_empty_plan() -> None:
     class _RecordingFallback(ComparatorWorstFallback):
         def __init__(self) -> None:
@@ -1098,6 +1101,7 @@ def test_non_final_delivery_and_comparator_guards() -> None:
         strategy.apply_results(results, None, None, progress=progress, comparator=None)
 
 
+@allows_skipped_evaluation
 def test_empty_population_and_empty_candidates_end_with_empty_proposal() -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()

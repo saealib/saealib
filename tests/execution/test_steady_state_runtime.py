@@ -8,6 +8,8 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.invariants import assert_published
+from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
 from saealib import (
@@ -612,6 +614,7 @@ def test_a_driven_steady_state_refill_progresses_and_finishes(
             if status is StepStatus.ADVANCED:
                 archive_sizes.append(len(runtime.optimization.observation.archive))
         final = runtime.optimization.observation
+        assert_published(final)
         assert final.gen == 4
         assert final.fe >= initial_archive_size
         assert len(final.archive) > initial_archive_size
@@ -1118,6 +1121,7 @@ def test_a_tell_failure_in_a_trial_that_delivered_two_plans_is_retried_unchanged
         reference_runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -> None:
     problem = _sphere_problem()
     evaluator = _HeldEvaluator(delay=1)

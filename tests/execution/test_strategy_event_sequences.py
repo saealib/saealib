@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.invariants import assert_published
 from test_driver import ScriptedEvaluator
 from test_individual_based_runtime import _drive, _ga, _problem
 
@@ -105,6 +106,7 @@ def _driven_events(
     events = _record(runtime.callbacks)
     with closing(runtime):
         _drive(runtime)
+        assert_published(runtime.optimization.observation)
     return events
 
 

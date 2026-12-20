@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.invariants import assert_published
+from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import EmptyPlan, FixedRows, ReversedDelivery
 from test_driver import ScriptedEvaluator
 from test_steady_state_runtime import (
@@ -905,6 +907,7 @@ def test_mixed_feedback_tells_evaluated_candidates_and_keeps_predictions() -> No
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
         observation = run.optimization.observation
+        assert_published(run.optimization.observation)
 
     assert len(feedback.calls) == 1
     all_ids, evaluated_indices = feedback.calls[0]
@@ -966,6 +969,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
 
 
 @pytest.mark.parametrize("kind", ["ga", "pso"])
+@allows_skipped_evaluation
 def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
     for mode in ("partial", "full"):
         problem = _problem()
@@ -1219,6 +1223,7 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
     assert algorithm.tells == [] and manager.ends == []
 
 
+@allows_skipped_evaluation
 def test_empty_population_empty_candidates_and_empty_plan_counts() -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()

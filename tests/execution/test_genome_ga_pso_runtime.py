@@ -20,7 +20,7 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import TRUE
-from saealib.algorithms.base import _AlgorithmComponent, algorithm_context
+from saealib.algorithms.base import _AlgorithmComponent
 from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
 from saealib.algorithms.pso import PSO, _particle_columns, _PSOComponent
 from saealib.component.base import Component
@@ -34,8 +34,6 @@ from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
 from saealib.operators import OrderCrossover, SequenceMutation, SwapMutation
-from saealib.operators._rng import _operator_rng
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import _EvaluationPlannerComponent
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -52,7 +50,7 @@ from saealib.problem.constraint import (
 )
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategies.direct import DirectStrategy, _direct_component
+from saealib.strategies.direct import _direct_component
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable, IntegerVariable
 
@@ -1875,211 +1873,3 @@ def test_the_true_objective_source_reaches_the_population_and_the_archive() -> N
 
 
 # ------------------------------------------------------- replaying the draws
-
-
-class _RecordingCrossover(OrderCrossover):
-    """Record the generator state on both sides of every crossover call."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.entries: list[Any] = []
-        self.exits: list[Any] = []
-
-    def crossover_batch(self, parents_batch, bounds=None, rng=None):
-        generator = _operator_rng(self, rng)
-        self.entries.append(copy.deepcopy(generator.bit_generator.state))
-        offspring = super().crossover_batch(parents_batch, bounds, rng)
-        self.exits.append(copy.deepcopy(generator.bit_generator.state))
-        return offspring
-
-
-class _RecordingMutation(SwapMutation):
-    """Record the generator state on both sides of every mutation call."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.entries: list[Any] = []
-        self.exits: list[Any] = []
-
-    def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
-        generator = _operator_rng(self, rng)
-        self.entries.append(copy.deepcopy(generator.bit_generator.state))
-        offspring = super().mutate_batch(candidates_batch, mutate_range, rng)
-        self.exits.append(copy.deepcopy(generator.bit_generator.state))
-        return offspring
-
-
-class _RecordingPublicSwarm(PSO):
-    """Record the generator state on both sides of every ask of the public PSO."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.entries: list[Any] = []
-        self.exits: list[Any] = []
-
-    def ask(self, request, state):
-        generator = algorithm_context(state).rng
-        self.entries.append(copy.deepcopy(generator.bit_generator.state))
-        batch = super().ask(request, state)
-        self.exits.append(copy.deepcopy(generator.bit_generator.state))
-        return batch
-
-
-def _submitted(evaluator: Any) -> list[dict[str, Any]]:
-    """Return the ids and payload rows of the last submitted request."""
-    request = evaluator.submitted[-1]
-    return [
-        {
-            "ids": np.asarray(request.candidate_ids, dtype=np.int64).tolist(),
-            "genomes": _genome_rows(request.payload),
-        }
-    ]
-
-
-def _genome_record(
-    population: Any, archive: Any, requests: list[Any]
-) -> dict[str, Any]:
-    return {
-        "population": _rows(population, "id", "f"),
-        "archive": _rows(archive, "id", "f"),
-        "population_genomes": _genome_rows(population.genomes),
-        "archive_genomes": _genome_rows(archive.genomes),
-        "requests": requests,
-    }
-
-
-def _swarm_record(population: Any, archive: Any, requests: list[Any]) -> dict[str, Any]:
-    return {
-        "population": _rows(
-            population,
-            "id",
-            "x",
-            "f",
-            "velocity",
-            "pbest_x",
-            "pbest_f",
-            "pbest_cv",
-        ),
-        "archive": _rows(archive, "x", "f"),
-        "requests": requests,
-    }
-
-
-def test_a_replayed_permutation_run_matches_the_public_genome_algorithm() -> None:
-    problem = _permutation_problem()
-    public_crossover, public_mutation = _RecordingCrossover(), _RecordingMutation()
-    public_evaluator = ScriptedEvaluator()
-    optimizer = (
-        PublicOptimizer(problem)
-        .set_initializer(GenomeInitializer(8, 5, seed=5))
-        .set_algorithm(
-            GenomeGA(
-                public_crossover,
-                public_mutation,
-                SequentialSelection(),
-                TruncationSelection(),
-            )
-        )
-        .set_strategy(DirectStrategy(3))
-        .set_evaluator(public_evaluator)
-        .set_termination(max_gen(2))
-    )
-    public: list[dict[str, Any]] = []
-    iterator = optimizer.iterate()
-    for _ in range(3):
-        state = next(iterator)
-        records = [] if state.step == 0 else _submitted(public_evaluator)
-        public.append(_genome_record(state.population, state.archive, records))
-
-    driven_crossover, driven_mutation = _RecordingCrossover(), _RecordingMutation()
-    algorithm = GenomeGA(
-        driven_crossover,
-        driven_mutation,
-        SequentialSelection(),
-        TruncationSelection(),
-    )._for_driver()
-    driven_evaluator = ScriptedEvaluator()
-    runtime = _runtime(
-        problem,
-        driven_evaluator,
-        _strategy(algorithm),
-        initializer=GenomeInitializer(8, 5, seed=5),
-    )
-    try:
-        driven: list[dict[str, Any]] = []
-        for step in range(3):
-            if step:
-                _replay(runtime, "crossover", public_crossover.entries[step - 1])
-                _replay(runtime, "mutation", public_mutation.entries[step - 1])
-            assert runtime.step() is StepStatus.ADVANCED
-            records = [] if step == 0 else _submitted(driven_evaluator)
-            driven.append(
-                _genome_record(
-                    runtime.optimization.published.population,
-                    runtime.optimization.published.archive,
-                    records,
-                )
-            )
-        assert driven_crossover.entries == public_crossover.entries
-        assert driven_crossover.exits == public_crossover.exits
-        assert driven_mutation.entries == public_mutation.entries
-        assert driven_mutation.exits == public_mutation.exits
-        assert driven == public
-    finally:
-        runtime.close()
-
-
-def _replay(runtime: _Runtime, operator: str, state: Any) -> None:
-    """Make the position of one driven operator continue from ``state``."""
-    position = Position.parse(f"strategy.algorithm.{operator}")
-    runtime.streams.stream(position).bit_generator.state = copy.deepcopy(state)
-
-
-def test_a_replayed_swarm_run_matches_the_public_particle_swarm() -> None:
-    problem = _sphere_problem()
-    public_swarm = _RecordingPublicSwarm()
-    public_evaluator = ScriptedEvaluator()
-    optimizer = (
-        PublicOptimizer(problem)
-        .set_initializer(RandomInitializer(8, 5, seed=5))
-        .set_algorithm(public_swarm)
-        .set_strategy(DirectStrategy(5))
-        .set_evaluator(public_evaluator)
-        .set_termination(max_gen(2))
-    )
-    public: list[dict[str, Any]] = []
-    iterator = optimizer.iterate()
-    for _ in range(3):
-        state = next(iterator)
-        records = [] if state.step == 0 else _submitted(public_evaluator)
-        public.append(_swarm_record(state.population, state.archive, records))
-
-    driven_swarm = _swarm(problem, cls=_RecordingSwarm)
-    driven_evaluator = ScriptedEvaluator()
-    runtime = _runtime(
-        problem,
-        driven_evaluator,
-        _strategy(driven_swarm),
-        initializer=RandomInitializer(8, 5, seed=5),
-    )
-    try:
-        driven: list[dict[str, Any]] = []
-        for step in range(3):
-            if step:
-                runtime.streams.stream(
-                    Position.parse("strategy.algorithm")
-                ).bit_generator.state = copy.deepcopy(public_swarm.entries[step - 1])
-            assert runtime.step() is StepStatus.ADVANCED
-            records = [] if step == 0 else _submitted(driven_evaluator)
-            driven.append(
-                _swarm_record(
-                    runtime.optimization.published.population,
-                    runtime.optimization.published.archive,
-                    records,
-                )
-            )
-        assert driven_swarm.entries == public_swarm.entries
-        assert driven_swarm.exits == public_swarm.exits
-        assert driven == public
-    finally:
-        runtime.close()

@@ -31,7 +31,6 @@ from saealib.defaults.presets import load_preset, save_preset
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
 from saealib.execution.driving import OptimizationStrategy
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.registry import register, to_spec
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import max_gen
@@ -543,10 +542,6 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
     assert isinstance(optimizer.strategy.children["algorithm"], GA)
     assert isinstance(optimizer.termination, Termination)
     assert optimizer.validate() == []
-
-    # The public problem-file loader keeps its own variable handling.
-    public = PublicOptimizer.from_problem_file(with_seed)
-    assert public.seed == 42
 
 
 def test_problem_file_refuses_a_variable_of_the_wrong_role(tmp_path: Path) -> None:

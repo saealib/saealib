@@ -18,7 +18,6 @@ from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
 from saealib.comparators import SingleObjectiveComparator  # noqa: E402
 from saealib.context import OptimizationState  # noqa: E402
 from saealib.exceptions import ConfigurationError  # noqa: E402
-from saealib.optimizer import Optimizer  # noqa: E402
 from saealib.population import (  # noqa: E402
     Archive,
     ParetoArchive,
@@ -197,12 +196,3 @@ def test_the_deap_fitness_type_is_created_on_the_ask_path():
     assert algo._fitness_class is None
     algorithm_ask(algo, state, _Provider())
     assert algo._fitness_class is not None
-
-
-def test_an_unsupported_deap_problem_is_refused_at_run_initialization():
-    problem = _constrained_problem()
-    optimizer = Optimizer(problem, seed=1).set_algorithm(
-        DeapGenerateUpdateAlgorithm(cma.Strategy([0.0] * problem.dim, 1.0, lambda_=6))
-    )
-    with pytest.raises(ConfigurationError, match="unconstrained"):
-        optimizer.run()

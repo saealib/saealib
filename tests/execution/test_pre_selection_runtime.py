@@ -7,19 +7,17 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_direct_runtime import EmptyPlan, FixedRows, ReversedDelivery
+from test_direct_runtime import EmptyPlan, ReversedDelivery
 from test_driver import ScriptedEvaluator
 from test_genome_ga_pso_runtime import _swarm
 from test_individual_based_runtime import (
     _SURROGATE,
     _TRUE,
-    _X,
     _drive,
     _EmptyGA,
     _encoder_diagnostics,
     _FaultyGlobalManager,
     _FaultyRBF,
-    _fixed,
     _ga,
     _genome_algorithm,
     _ib,
@@ -42,9 +40,7 @@ from test_individual_based_runtime import (
 from test_steady_state_runtime import (
     _ContractPlanner,
     _HeldEvaluator,
-    _MeanCrossover,
     _RecordingGA,
-    _ShiftMutation,
     _UnknownCandidateFeedback,
 )
 from test_surrogate_manager_runtime import RecordingComparison
@@ -55,10 +51,8 @@ from saealib import (
     CrossoverBLXAlpha,
     MutationUniform,
     PreSelectionStrategy,
-    RandomInitializer,
     SequentialSelection,
     SerialEvaluator,
-    Termination,
     TopKEvaluation,
     TruncationSelection,
     max_gen,
@@ -94,7 +88,6 @@ from saealib.execution.initializer import (
 )
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     EvaluateAll,
     _StrategyTopKPlanner,
@@ -532,68 +525,6 @@ def test_pso_tell_rules_and_candidate_pool_cap() -> None:
             assert all(
                 source == _TRUE
                 for source in _sources(run.optimization.observation.archive)
-            )
-
-
-def test_public_and_driven_pre_selection_match_on_fixed_inputs(monkeypatch) -> None:
-    problem = _problem()
-    evaluator_public = ScriptedEvaluator()
-    _fixed(monkeypatch)
-    public = (
-        PublicOptimizer(problem, seed=11)
-        .set_initializer(RandomInitializer(8, 5, seed=11))
-        .set_algorithm(
-            GA(
-                _MeanCrossover(),
-                _ShiftMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
-            )
-        )
-        .set_strategy(PreSelectionStrategy(10, 3))
-        .set_surrogate_manager(GlobalSurrogateManager(RBFSurrogate(GaussianKernel())))
-        .set_acquisition(MeanPrediction())
-        .set_evaluator(evaluator_public)
-        .set_termination(Termination(max_gen(2)))
-    )
-    public_state = public.run()
-    evaluator_driven = ScriptedEvaluator()
-    strategy = _ps(
-        problem,
-        algorithm=_ga(problem, deterministic=True),
-        n_candidates=10,
-        n_select=3,
-    )
-    initializer = FixedRows(_X.tolist())
-    initializer.n_init_population = 5
-    with _runtime(
-        problem,
-        strategy,
-        evaluator_driven,
-        initializer=initializer,
-        termination=max_gen(2),
-        seed=11,
-    ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.optimization.observation
-        assert [r.candidate_ids.tolist() for r in evaluator_public.submitted] == [
-            r.candidate_ids.tolist() for r in evaluator_driven.submitted[1:]
-        ]
-        assert (obs.gen, obs.fe, obs.decision_count) == (
-            public_state.gen,
-            public_state.fe,
-            public_state.decision_count,
-        )
-        _same(
-            obs.population,
-            public_state.population,
-            ("x", "f", "g", "cv", "objective_source"),
-        )
-        for name in ("archive", "pareto_archive"):
-            _same(
-                getattr(obs, name),
-                getattr(public_state, name),
-                ("x", "f", "g", "cv", "objective_source"),
             )
 
 

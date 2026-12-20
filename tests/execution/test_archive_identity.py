@@ -10,20 +10,12 @@ import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
-from test_genome_ga_pso_runtime import _PairSwapCrossover
 from test_initializer_comparator_runtime import RecordingStrategy
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
     GenomeGA,
-    MutationUniform,
     Problem,
-    RandomInitializer,
-    SequenceMutation,
     SequentialSelection,
-    Termination,
     TruncationSelection,
     max_gen,
 )
@@ -36,17 +28,13 @@ from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.initializer import (
     RandomInitializer as DrivenRandomInitializer,
 )
-from saealib.operators import OrderCrossover, SwapMutation
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.population.genome import (
     DenseVectorBatch,
     ObjectBatch,
-    PermutationBatch,
-    VariableLengthBatch,
 )
-from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
+from saealib.space import ObjectSpace, VectorSpace
 from saealib.space.space import RepresentationSpec, ValidationResult
 from saealib.strategies.direct import _direct_component
 
@@ -56,28 +44,6 @@ def _vector_problem(atol: float, rtol: float = 0.0) -> Problem:
     return Problem(
         func=lambda x: np.asarray([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
         dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        space=space,
-    )
-
-
-def _permutation_problem() -> Problem:
-    space = PermutationSpace(4)
-    return Problem(
-        func=lambda g: np.asarray([float(np.sum(np.asarray(g, dtype=float)))]),
-        dim=space.dim,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        space=space,
-    )
-
-
-def _sequence_problem() -> Problem:
-    space = SequenceSpace(tuple(range(8)), 2, 6)
-    return Problem(
-        func=lambda g: np.asarray([float(sum(g))]),
-        dim=space.dim,
         n_obj=1,
         direction=np.array([-1.0]),
         space=space,
@@ -221,82 +187,6 @@ def _object_problem() -> Problem:
     return problem
 
 
-def _public_archive(kind: str, problem: Problem) -> Any:
-    if kind == "vector":
-        algorithm: Any = GA(
-            CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-            MutationUniform(prob_var=0.5),
-            SequentialSelection(),
-            TruncationSelection(),
-        )
-        initializer: Any = RandomInitializer(4, 2, seed=5)
-    elif kind == "permutation":
-        algorithm = GenomeGA(
-            OrderCrossover(),
-            SwapMutation(),
-            SequentialSelection(),
-            TruncationSelection(),
-        )
-        initializer = GenomeInitializer(4, 2, seed=5)
-    elif kind == "sequence":
-        algorithm = GenomeGA(
-            _PairSwapCrossover(),
-            SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
-            SequentialSelection(),
-            TruncationSelection(),
-        )
-        initializer = GenomeInitializer(4, 2, seed=5)
-    else:
-        algorithm = GenomeGA(
-            _ObjectCrossover(),
-            _ObjectMutation(),
-            SequentialSelection(),
-            TruncationSelection(),
-        )
-        initializer = GenomeInitializer(4, 2, seed=5)
-    optimizer = (
-        PublicOptimizer(problem, seed=5)
-        .set_algorithm(algorithm)
-        .set_initializer(initializer)
-        .set_strategy(DirectStrategy())
-        .set_termination(Termination(max_gen(0)))
-    )
-    return optimizer.run().archive
-
-
-def _driven_archive(kind: str, problem: Problem) -> Any:
-    if kind == "object":
-        algorithm = GenomeGA(
-            _ObjectCrossover(),
-            _ObjectMutation(),
-            SequentialSelection(),
-            TruncationSelection(),
-        )._for_driver()
-        strategy = _direct_component(n_offspring=2, algorithm=algorithm)
-        root = DrivenOptimizer(
-            strategy=strategy,
-            initializer=GenomeInitializer(4, 2, seed=5),
-            termination=max_gen(0),
-        )
-    else:
-        initializer: Any = (
-            DrivenRandomInitializer(4, 2, seed=5)
-            if kind == "vector"
-            else GenomeInitializer(4, 2, seed=5)
-        )
-        root = DrivenOptimizer(
-            strategy=RecordingStrategy(),
-            initializer=initializer,
-            termination=max_gen(0),
-        )
-    runtime = _runtime_configured(root, problem, ScriptedEvaluator(), seed=5)
-    try:
-        assert runtime.step() is not StepStatus.WAITING
-        return _copy_collection(runtime.optimization.published.archive)
-    finally:
-        runtime.close()
-
-
 def _identity_settings(archive: Any) -> dict[str, Any]:
     return {
         "mode": getattr(archive, "_identity_mode", None),
@@ -325,103 +215,6 @@ def _kept_rows(archive: Any, genomes: list[Any]) -> tuple[int, list[float], list
         np.asarray(copied.get_array("f")[:size], dtype=float).reshape(-1).tolist(),
         np.asarray(copied.get_array("id")[:size], dtype=np.int64).tolist(),
     )
-
-
-def _identity_case(
-    kind: str,
-) -> tuple[Problem, dict[str, Any], list[Any], tuple[Any, ...]]:
-    if kind == "vector_exact":
-        first = DenseVectorBatch([[1.0, 1.0]])
-        near = DenseVectorBatch([[1.0 + 1e-9, 1.0]])
-        return (
-            _vector_problem(0.0, 0.0),
-            {
-                "mode": "fingerprint",
-                "atol": 0.0,
-                "rtol": 0.0,
-                "key_attr": "x",
-                "duplicate_policy": "keep_first",
-            },
-            [first, near, first],
-            (2, [1.0, 2.0], [100, 101]),
-        )
-    if kind == "vector_tolerance":
-        first = DenseVectorBatch([[1.0, 1.0]])
-        near = DenseVectorBatch([[1.0 + 1e-9, 1.0]])
-        return (
-            _vector_problem(1e-5, 1e-3),
-            {
-                "mode": "equivalence",
-                "atol": 1e-5,
-                "rtol": 1e-3,
-                "key_attr": "x",
-                "duplicate_policy": "keep_first",
-            },
-            [first, near, first],
-            (1, [1.0], [100]),
-        )
-    if kind == "permutation":
-        first = PermutationBatch([[0, 1, 2, 3]])
-        other = PermutationBatch([[0, 1, 3, 2]])
-        return (
-            _permutation_problem(),
-            {
-                "mode": "fingerprint",
-                "atol": 0.0,
-                "rtol": 0.0,
-                "key_attr": "x",
-                "duplicate_policy": "keep_first",
-            },
-            [first, first, other],
-            (2, [1.0, 3.0], [100, 102]),
-        )
-    if kind == "sequence":
-        first = VariableLengthBatch([(0, 1)])
-        other = VariableLengthBatch([(1, 0)])
-        return (
-            _sequence_problem(),
-            {
-                "mode": "fingerprint",
-                "atol": 0.0,
-                "rtol": 0.0,
-                "key_attr": "x",
-                "duplicate_policy": "keep_first",
-            },
-            [first, first, other],
-            (2, [1.0, 3.0], [100, 102]),
-        )
-    first = ObjectBatch(["a"])
-    other = ObjectBatch(["b"])
-    return (
-        _object_problem(),
-        {
-            "mode": "fingerprint",
-            "atol": 0.0,
-            "rtol": 0.0,
-            "key_attr": "x",
-            "duplicate_policy": "keep_first",
-        },
-        [first, first, other],
-        (2, [1.0, 3.0], [100, 102]),
-    )
-
-
-@pytest.mark.parametrize(
-    "kind",
-    ["vector_exact", "vector_tolerance", "permutation", "sequence", "object"],
-)
-def test_driven_archive_identity_matches_public_optimizer_on_each_space(
-    kind: str,
-) -> None:
-    problem, expected_settings, genomes, expected_rows = _identity_case(kind)
-    public_kind = "vector" if kind.startswith("vector") else kind
-    public_archive = _public_archive(public_kind, problem)
-    driven_archive = _driven_archive(public_kind, problem)
-
-    assert _identity_settings(public_archive) == expected_settings
-    assert _identity_settings(driven_archive) == expected_settings
-    assert _kept_rows(public_archive, genomes) == expected_rows
-    assert _kept_rows(driven_archive, genomes) == expected_rows
 
 
 def test_copied_or_replaced_driven_archive_keeps_identity_settings() -> None:
@@ -482,22 +275,6 @@ def test_copied_or_replaced_driven_archive_keeps_identity_settings() -> None:
 
 
 def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> None:
-    public_state = (
-        PublicOptimizer(_object_problem(), seed=5)
-        .set_algorithm(
-            GenomeGA(
-                _ObjectCrossover(),
-                _ObjectMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
-            )
-        )
-        .set_initializer(GenomeInitializer(8, 8, seed=5))
-        .set_strategy(DirectStrategy())
-        .set_termination(Termination(max_gen(1)))
-        .run()
-    )
-
     driven_problem = _object_problem()
     driven_algorithm = GenomeGA(
         _ObjectCrossover(),
@@ -505,10 +282,9 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
         SequentialSelection(),
         TruncationSelection(),
     )._for_driver()
-    driven_strategy = _direct_component(n_offspring=2, algorithm=driven_algorithm)
     runtime = _runtime_configured(
         DrivenOptimizer(
-            strategy=driven_strategy,
+            strategy=_direct_component(n_offspring=2, algorithm=driven_algorithm),
             initializer=GenomeInitializer(8, 8, seed=5),
             termination=max_gen(1),
         ),
@@ -517,23 +293,14 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
         seed=5,
     )
     try:
-        charged = 0
         for _ in range(20):
             status = runtime.step()
-            if status is StepStatus.WAITING:
-                continue
-            charged = runtime.ledger.charged
             if status is StepStatus.FINISHED:
                 break
         assert status is StepStatus.FINISHED
-        driven_items = runtime.optimization.published.archive.genomes.items
-        public_items = public_state.archive.genomes.items
-        assert driven_items == tuple("abcdefgh")
-        assert public_items == driven_items
-        assert len(driven_items) == len(set(driven_items))
-        assert len(public_items) == len(set(public_items))
-        assert set(driven_items) == set(public_items)
-        assert charged > len(driven_items)
+        items = runtime.optimization.published.archive.genomes.items
+        assert items == tuple("abcdefgh")
+        assert len(items) == len(set(items))
     finally:
         runtime.close()
 

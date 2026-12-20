@@ -9,7 +9,6 @@ import numpy as np
 from saealib import (
     GA,
     CrossoverBLXAlpha,
-    LHSInitializer,
     MutationUniform,
     SequentialSelection,
     Termination,
@@ -20,7 +19,6 @@ from saealib.callback import CallbackManager
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
 from saealib.execution.evaluator import SerialEvaluator
-from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
@@ -168,21 +166,6 @@ class TestDirectStrategy:
 # ---------------------------------------------------------------------------
 # Integration: minimize without surrogate manager
 # ---------------------------------------------------------------------------
-
-
-def test_minimize_without_surrogate_manager():
-    problem = _make_problem()
-    ctx = (
-        Optimizer(problem)
-        .set_initializer(LHSInitializer(n_init_archive=10, n_init_population=8, seed=0))
-        .set_algorithm(_make_ga())
-        .set_strategy(DirectStrategy())
-        .set_termination(Termination(max_gen(5)))
-        .run()
-    )
-    assert ctx is not None
-    assert ctx.gen == 5
-    assert ctx.fe > 0
 
 
 def test_importable_from_top_level():

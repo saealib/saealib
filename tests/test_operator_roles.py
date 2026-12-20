@@ -14,7 +14,6 @@ import pickle
 import numpy as np
 import pytest
 
-from saealib import GA
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component.bindings import _binding_of, _BindingStore
 from saealib.component.parameters import settable_parameters
@@ -199,48 +198,6 @@ def test_a_renamed_role_parameter_is_refused() -> None:
 
     assert refused.value.code == "role_signature_mismatch"
     assert "Renamed.crossover_batch" in str(refused.value)
-
-
-def _problem():
-    from saealib import Problem
-
-    return Problem(
-        func=lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        dim=2,
-        n_obj=1,
-        direction=[-1],
-        lb=[-1.0, -1.0],
-        ub=[1.0, 1.0],
-    )
-
-
-def test_one_operator_instance_at_two_positions_of_one_configuration_runs() -> None:
-    from saealib import DirectStrategy, LHSInitializer, Termination, max_gen
-    from saealib.optimizer import Optimizer
-
-    crossover = CrossoverSBX(prob=0.9, eta=20.0)
-    mutation = MutationUniform(prob=0.8, prob_var=0.3)
-    algorithm = GA(
-        crossover,
-        mutation,
-        SequentialSelection(),
-        TruncationSelection(),
-        integer_crossover=crossover,
-        integer_mutation=mutation,
-    )
-    optimizer = (
-        Optimizer(_problem(), seed=3)
-        .set_algorithm(algorithm)
-        .set_initializer(LHSInitializer(n_init_population=6, n_init_archive=8))
-        .set_strategy(DirectStrategy())
-        .set_termination(Termination(max_gen(2)))
-    )
-    state = optimizer.run()
-    assert state.gen >= 1
-    assert optimizer.algorithm.integer_crossover is crossover
-    assert optimizer.algorithm.integer_mutation is mutation
-    assert _binding_of(crossover) is None
-    assert _binding_of(mutation) is None
 
 
 def _spec_or_error(operator):

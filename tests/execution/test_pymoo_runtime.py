@@ -21,7 +21,6 @@ from test_individual_based_runtime import (
     _TRUE,
     _X,
     _drive,
-    _fixed,
     _ga,
     _ids,
     _manager,
@@ -36,13 +35,10 @@ from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
-    DirectStrategy,
     PreSelectionStrategy,
-    RandomInitializer,
     SequentialSelection,
     SerialEvaluator,
     SteadyStateStrategy,
-    Termination,
     TruncationSelection,
     max_gen,
 )
@@ -71,7 +67,6 @@ from saealib.execution.initializer import RandomInitializer as DrivenRandom
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.execution.random_streams import _derive_stream
 from saealib.operators import PymooCrossover, PymooMutation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.feedback import MixedFeedback
 from saealib.population import Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
@@ -765,54 +760,6 @@ def test_hard_budget_is_refused_or_partial_told_before_overspending() -> None:
         with pytest.raises(ConfigurationError, match="received 1 of 4"):
             run.step()
         assert (run.ledger.charged, len(evaluator.submitted)) == (5, 2)
-
-
-def test_driven_pymoo_matches_public_optimizer_on_fixed_inputs(monkeypatch) -> None:
-    problem = _problem()
-    _fixed(monkeypatch)
-    public_evaluator = ScriptedEvaluator()
-    public = (
-        PublicOptimizer(problem, seed=11)
-        .set_initializer(RandomInitializer(4, 4, seed=11))
-        .set_algorithm(PymooAlgorithm(_FixedSeedGA(pop_size=4)))
-        .set_strategy(DirectStrategy())
-        .set_evaluator(public_evaluator)
-        .set_termination(Termination(max_gen(2)))
-    )
-    public_state = public.run()
-    evaluator = ScriptedEvaluator()
-    with _runtime(
-        problem,
-        _direct_component(
-            n_offspring=4,
-            algorithm=_pymoo(problem, _FixedSeedGA(pop_size=4)),
-        ),
-        evaluator,
-        initializer=FixedRows(_X[:4].tolist()),
-        termination=max_gen(2),
-        seed=11,
-    ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.optimization.observation
-        assert (obs.gen, obs.fe, obs.decision_count) == (
-            public_state.gen,
-            public_state.fe,
-            public_state.decision_count,
-        )
-        assert [
-            request.candidate_ids.tolist() for request in evaluator.submitted[1:]
-        ] == [request.candidate_ids.tolist() for request in public_evaluator.submitted]
-        _same(
-            obs.population,
-            public_state.population,
-            ("x", "f", "g", "cv", "id"),
-        )
-        for name in ("archive", "pareto_archive"):
-            _same(
-                getattr(obs, name),
-                getattr(public_state, name),
-                ("x", "f", "g", "cv", "id"),
-            )
 
 
 def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:

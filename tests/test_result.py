@@ -7,28 +7,22 @@ import pytest
 
 from saealib import (
     DirectStrategy,
+    GenomeGA,
     GenomeInitializer,
     LHSInitializer,
+    Optimizer,
     Problem,
-    Termination,
-    max_fe,
+    SequentialSelection,
+    TruncationSelection,
     max_gen,
     maximize,
     minimize,
 )
-from saealib.algorithms import GenomeGA
-from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
 from saealib.execution.observation import OptimizationState as DrivenObservation
-from saealib.operators import (
-    OrderCrossover,
-    SequentialSelection,
-    SwapMutation,
-    TruncationSelection,
-)
-from saealib.optimizer import Optimizer
-from saealib.result import _result_from_state
-from saealib.space import PermutationSpace
+from saealib.operators import OrderCrossover, SwapMutation
+from saealib.result import _result_from_observation
+from saealib.space import PermutationSpace, VectorSpace
 
 
 class _Archive:
@@ -88,30 +82,6 @@ def _state(f, cv, direction, pareto=None, g=None, constraints=None):
     )
 
 
-def test_old_optimizer_state_result_matches_minimize_and_maximize():
-    for direction in (-1.0, 1.0):
-        problem = Problem(
-            func=lambda x: np.sum(np.asarray(x) ** 2),
-            dim=2,
-            n_obj=1,
-            direction=np.array([direction]),
-            lb=[-1, -1],
-            ub=[1, 1],
-        )
-        state = (
-            Optimizer(problem, seed=0)
-            .set_initializer(LHSInitializer(10, 4))
-            .set_termination(Termination(max_fe(12)))
-            .run()
-        )
-        result = _result_from_state(state)
-        rebuilt = _result_from_state(result.ctx)
-        np.testing.assert_array_equal(rebuilt.x, result.x)
-        np.testing.assert_array_equal(rebuilt.f, result.f)
-        assert rebuilt.fe == result.fe
-        assert rebuilt.gen == result.gen
-
-
 def test_minimize_and_maximize_results_match_driven_observation():
     kwargs = {
         "dim": 2,
@@ -134,9 +104,9 @@ def test_minimize_and_maximize_results_match_driven_observation():
 
 def test_single_objective_min_and_max():
     state = _state([[4], [1], [2]], [0, 0, 0], [-1])
-    assert _result_from_state(state).f[0] == 1
+    assert _result_from_observation(state).f[0] == 1
     state = _state([[4], [1], [2]], [0, 0, 0], [1])
-    assert _result_from_state(state).f[0] == 4
+    assert _result_from_observation(state).f[0] == 4
 
 
 def test_multi_objective_front_is_recomputed_from_main_archive():
@@ -146,7 +116,7 @@ def test_multi_objective_front_is_recomputed_from_main_archive():
         [-1, -1],
         pareto=([[3, 3]], [[2, 2]]),
     )
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     np.testing.assert_array_equal(result.f, [[1, 9], [9, 1]])
     front_x, front_f = result.front()
     np.testing.assert_array_equal(front_f, [[1, 9], [9, 1]])
@@ -155,7 +125,7 @@ def test_multi_objective_front_is_recomputed_from_main_archive():
 
 def test_multi_objective_best_uses_the_first_row_of_the_default_front():
     state = _state([[1, 9], [9, 1]], [0, 0], [-1, -1])
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     x, f = result.best()
     np.testing.assert_array_equal(f, [1, 9])
     np.testing.assert_array_equal(x, [0, 1])
@@ -169,7 +139,7 @@ def test_front_uses_the_criterion_sorter_like_best():
         return ranks, [[int(index)] for index in ranks]
 
     state = _state([[0, 0], [1, 1], [2, 2]], [0, 0, 0], [-1, -1])
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     criterion = ParetoComparator(
         direction=np.array([-1.0, -1.0]), sorter=inverted_sorter
     )
@@ -193,7 +163,7 @@ def test_multi_objective_front_ignores_an_epsilon_relaxed_pareto_archive():
         g=[[-0.1], [0.1]],
         constraints=[constraint],
     )
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     np.testing.assert_array_equal(result.f, [[1, 9]])
     np.testing.assert_array_equal(result.pareto_archive.get_array("f"), [[2, 2]])
 
@@ -204,7 +174,7 @@ def test_multi_objective_without_feasible_rows_uses_the_minimum_cv_front():
         [0.5, 0.2, 0.3, 0.2],
         [-1, -1],
     )
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     np.testing.assert_array_equal(result.f, [[9, 1], [4, 4]])
 
 
@@ -216,7 +186,7 @@ def test_front_accepts_a_custom_criterion():
         [0, 0, 0.4],
         [-1, -1],
     )
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
 
     _, relaxed = result.front(
         ParetoComparator(direction=np.array([-1.0, -1.0]), eps_cv=0.5)
@@ -228,21 +198,21 @@ def test_front_accepts_a_custom_criterion():
 
 
 def test_invalid_criterion_is_rejected():
-    result = _result_from_state(_state([[1]], [0], [-1]))
+    result = _result_from_observation(_state([[1]], [0], [-1]))
     with pytest.raises(ValidationError, match="Comparator"):
         result.best(object())  # ty: ignore[invalid-argument-type]
 
 
 def test_multi_objective_empty_pareto_archive_uses_first_front():
     state = _state([[1, 9], [9, 1], [8, 10]], [0, 0, 0], [-1, -1])
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     np.testing.assert_array_equal(result.f, [[1, 9], [9, 1]])
 
 
 def test_single_objective_without_feasible_rows_keeps_the_first_minimum_cv_row():
     state = _state([[100], [1]], [0.2, 0.2], [-1])
 
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
 
     np.testing.assert_array_equal(result.f, [100])
     np.testing.assert_array_equal(result.best()[1], [100])
@@ -252,7 +222,7 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
     from saealib.comparators import SingleObjectiveComparator, WeightedSumComparator
 
     state = _state([[100], [1]], [0.2, 0.2], [-1])
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     np.testing.assert_array_equal(result.best()[1], [100])
 
     for criterion in (
@@ -267,9 +237,9 @@ def test_explicit_single_objective_criterion_ranks_all_minimum_cv_rows():
 
 def test_feasibility_is_prioritized_and_impossible_uses_min_cv():
     state = _state([[100], [1], [2]], [0.1, 0, 0], [-1])
-    assert _result_from_state(state).f[0] == 1
+    assert _result_from_observation(state).f[0] == 1
     state = _state([[100], [1], [2]], [0.5, 0.2, 0.3], [-1])
-    assert _result_from_state(state).f[0] == 1
+    assert _result_from_observation(state).f[0] == 1
 
 
 def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
@@ -283,112 +253,17 @@ def test_equality_tolerance_decides_feasibility_for_the_default_criterion():
         g=[[5e-5], [1e-3]],
         constraints=[constraint],
     )
-    assert _result_from_state(state).f[0] == 1
+    assert _result_from_observation(state).f[0] == 1
 
 
 def test_empty_archive_raises_validation_error():
     with pytest.raises(ValidationError):
-        _result_from_state(_state([], [], [-1]))
+        _result_from_observation(_state([], [], [-1]))
 
 
-def test_optimizer_run_state_can_build_result():
-    problem = Problem(
-        func=lambda x: np.array([np.sum(np.asarray(x) ** 2)]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-1, -1],
-        ub=[1, 1],
-    )
-    state = (
-        Optimizer(problem, seed=0)
-        .set_initializer(LHSInitializer(8, 4))
-        .set_termination(Termination(max_fe(12)))
-        .run()
-    )
-    result = _result_from_state(state)
-    assert result.ctx is state
-    assert isinstance(state, OptimizationState)
-    assert isinstance(result.x, np.ndarray)
-
-
-def _permutation_state(n_obj: int) -> OptimizationState:
-    space = PermutationSpace(8)
-    problem = Problem(
-        func=lambda x: np.asarray(
-            [
-                float(sum(i * v for i, v in enumerate(x))),
-                float(sum((7 - i) * v for i, v in enumerate(x))),
-            ][:n_obj]
-        ),
-        dim=space.dim,
-        n_obj=n_obj,
-        direction=np.full(n_obj, -1.0),
-        space=space,
-    )
-    ga = GenomeGA(
-        OrderCrossover(),
-        SwapMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-    opt = (
-        Optimizer(problem, seed=1)
-        .set_algorithm(ga)
-        .set_strategy(DirectStrategy())
-        .set_initializer(GenomeInitializer(24, 24))
-        .set_termination(Termination(max_gen(3)))
-        .set_history(["summary", "front", "population"])
-    )
-    return opt.run()
-
-
-def test_non_dense_single_objective_result_has_no_x():
-    result = _result_from_state(_permutation_state(1))
-
-    assert result.x is None
-    assert isinstance(result.f, np.ndarray)
-
-
-def test_non_dense_multi_objective_result_has_no_x():
-    result = _result_from_state(_permutation_state(2))
-
-    assert result.x is None
-    assert result.f.ndim == 2
-
-
-def test_iterate_result_copies_are_stable_after_continuing():
-    problem = Problem(
-        func=lambda x: np.array([np.sum(np.asarray(x) ** 2)]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-1, -1],
-        ub=[1, 1],
-    )
-    iterator = (
-        Optimizer(problem, seed=0)
-        .set_initializer(LHSInitializer(8, 4))
-        .set_termination(Termination(max_gen(2)))
-        .iterate()
-    )
-    try:
-        state = next(iterator)
-        result = _result_from_state(state)
-        assert result.x is not None
-        x_before = result.x.copy()
-        f_before = result.f.copy()
-        next(iterator)
-    finally:
-        iterator.close()
-
-    np.testing.assert_array_equal(result.x, x_before)
-    np.testing.assert_array_equal(result.f, f_before)
-
-
-def test_old_state_result_copies_arrays_and_normalizes_counters():
+def test_result_copies_arrays_and_normalizes_counters():
     state = _state([[1]], [0], [-1])
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     assert result.x is not None
     state.archive._arrays["x"][0, 0] = 99
     state.archive._arrays["f"][0, 0] = 99
@@ -400,37 +275,72 @@ def test_old_state_result_copies_arrays_and_normalizes_counters():
 
 def test_state_properties_delegate_by_identity():
     state = _state([[1]], [0], [-1])
-    result = _result_from_state(state)
+    result = _result_from_observation(state)
     assert result.problem is state.problem
     assert result.archive is state.archive
     assert result.pareto_archive is state.pareto_archive
     assert result.population is state.population
 
 
-def test_epsilon_relaxed_run_can_differ_from_the_pareto_archive():
-    from saealib import (
-        EpsilonConstraintHandler,
-        InequalityConstraint,
-        linear_epsilon_schedule,
+@pytest.mark.parametrize("n_obj", (1, 2))
+def test_public_runtime_result_has_no_x_for_non_dense_spaces(n_obj):
+    space = PermutationSpace(5)
+    bounds = VectorSpace(dim=5, lb=[0.0] * 5, ub=[4.0] * 5).services.require(
+        "BoundsService"
     )
-
+    space.services.register("BoundsService", bounds)
     problem = Problem(
-        func=lambda x: np.array([x[0] ** 2 + x[1], (x[0] - 1) ** 2 + (x[1] - 1) ** 2]),
-        dim=2,
-        n_obj=2,
-        direction=np.array([-1.0, -1.0]),
-        lb=[0.0, 0.0],
-        ub=[2.0, 2.0],
-        constraints=[InequalityConstraint(lambda x: 0.6 - x[0])],
-        handler=EpsilonConstraintHandler(linear_epsilon_schedule(eps0=0.5, n_gen=8)),
+        func=lambda x: np.asarray(
+            [float(np.dot(np.arange(5), x)), float(np.dot(np.arange(5)[::-1], x))][
+                :n_obj
+            ]
+        ),
+        dim=space.dim,
+        n_obj=n_obj,
+        direction=np.full(n_obj, -1.0),
+        space=space,
     )
-    state = (
-        Optimizer(problem, seed=0)
-        .set_initializer(LHSInitializer(12, 8, seed=0))
-        .set_termination(Termination(max_gen(8)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GenomeGA(
+                OrderCrossover(),
+                SwapMutation(),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        ),
+        initializer=GenomeInitializer(8, 8),
+        termination=max_gen(1),
     )
-    result = _result_from_state(state)
+    with optimizer.create_runtime(seed=2) as runtime:
+        runtime.run()
+        result = runtime.result()
 
-    assert result.f.shape == (8, 2)
-    assert state.pareto_archive.get_array("f").shape == (10, 2)
+    assert result.x is None
+    assert result.f.ndim == (1 if n_obj == 1 else 2)
+
+
+def test_public_runtime_result_stays_stable_after_continuing():
+    problem = Problem(
+        func=lambda x: np.asarray([np.sum(np.asarray(x) ** 2)]),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-1.0, -1.0],
+        ub=[1.0, 1.0],
+    )
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(4, 4),
+        termination=max_gen(2),
+    )
+    with optimizer.create_runtime(seed=3) as runtime:
+        runtime.step()
+        held = runtime.result()
+        x_before = held.x.copy()
+        f_before = held.f.copy()
+        runtime.run()
+
+    np.testing.assert_array_equal(held.x, x_before)
+    np.testing.assert_array_equal(held.f, f_before)

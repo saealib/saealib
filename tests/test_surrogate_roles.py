@@ -402,66 +402,6 @@ def test_an_epsilon_handler_is_refused_by_the_registry() -> None:
         to_spec(handler)
 
 
-def _two_objective_problem():
-    from saealib import Problem
-
-    return Problem(
-        func=lambda x: np.array(
-            [
-                float(np.sum(np.asarray(x) ** 2)),
-                float(np.sum((np.asarray(x) - 0.3) ** 2)),
-            ]
-        ),
-        dim=2,
-        n_obj=2,
-        direction=[-1, -1],
-        lb=[-2.0, -2.0],
-        ub=[2.0, 2.0],
-    )
-
-
-def test_one_surrogate_instance_at_two_positions_of_one_configuration_runs() -> None:
-    from saealib import (
-        GA,
-        RandomInitializer,
-        Termination,
-        TournamentSelection,
-        TruncationSelection,
-        max_gen,
-    )
-    from saealib.acquisition import MeanPrediction
-    from saealib.operators import CrossoverSBX, MutationUniform
-    from saealib.optimizer import Optimizer
-    from saealib.strategies import PreSelectionStrategy
-    from saealib.surrogate.manager import GlobalSurrogateManager
-
-    shared = RBFSurrogate(GaussianKernel())
-    model = PerObjectiveSurrogate([shared, shared])
-    optimizer = (
-        Optimizer(_two_objective_problem(), seed=5)
-        .set_algorithm(
-            GA(
-                CrossoverSBX(0.9, eta=20.0),
-                MutationUniform(0.8, prob_var=0.3),
-                TournamentSelection(2),
-                TruncationSelection(),
-            )
-        )
-        .set_initializer(RandomInitializer(8, 6))
-        .set_surrogate_manager(GlobalSurrogateManager(model))
-        .set_acquisition(MeanPrediction())
-        .set_strategy(PreSelectionStrategy(8, 2))
-        .set_termination(Termination(max_gen(2)))
-    )
-    state = optimizer.run()
-    assert state.gen >= 1
-    assert optimizer.surrogate_manager.surrogate is model
-    assert model.surrogates[0] is shared
-    assert model.surrogates[1] is shared
-    assert _binding_of(shared) is None
-    assert shared.predict(TEST).value.shape == (2, 1)
-
-
 def test_a_plain_assignment_to_an_unbound_surrogate_and_handler_takes_effect() -> None:
     surrogate = RBFSurrogate(GaussianKernel())
     surrogate.fit(X, Y)

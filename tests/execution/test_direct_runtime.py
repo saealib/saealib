@@ -22,13 +22,11 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import IMPUTED, TRUE
-from saealib.algorithms.base import ProposalRequest, _AlgorithmComponent
+from saealib.algorithms.base import _AlgorithmComponent
 from saealib.algorithms.ga import _GAComponent
-from saealib.callback import CallbackManager, PostAskEvent
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
-from saealib.core.state import PROPOSALS_CURRENT, StateStore
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driver import _Runtime
@@ -48,7 +46,6 @@ from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
 from saealib.operators.dedup import DuplicateElimination
 from saealib.operators.mutation import Mutation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     EvaluateAll,
     TopKEvaluation,
@@ -68,7 +65,6 @@ from saealib.problem.constraint import (
 )
 from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
 from saealib.strategies.direct import (
-    DirectStrategy,
     _direct_component,
     _DirectStrategyComponent,
 )
@@ -685,8 +681,6 @@ def _role_calls(runtime: _Runtime, role: str) -> list[str]:
     ]
 
 
-# ------------------------------------------------- the public Direct path
-
 FIXED = np.array(
     [
         [-4.0, -3.0],
@@ -699,11 +693,6 @@ FIXED = np.array(
         [4.0, -4.0],
     ]
 )
-
-
-def _fixed_samples(problem: Problem, rng: Any, count: int) -> np.ndarray:
-    del problem, rng
-    return FIXED[:count].copy()
 
 
 class Recorder(ScriptedEvaluator):
@@ -727,44 +716,6 @@ class Recorder(ScriptedEvaluator):
             }
         )
         return super().submit(request, problem)
-
-
-class RecordingBuilder(TrueOnlyFeedback):
-    """Record the successful rows and the parent population of each delivery."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.calls: list[dict[str, Any]] = []
-
-    def build(
-        self,
-        candidates,
-        prediction,
-        evaluation,
-        evaluated_indices,
-        problem=None,
-        *,
-        population,
-        comparator,
-    ):
-        self.calls.append(
-            {
-                "ids": np.asarray(evaluated_indices, dtype=np.int64).tolist(),
-                "values": None
-                if evaluation is None
-                else np.asarray(evaluation.f).round(12).tolist(),
-                "parents": np.asarray(population.get_array("x")).round(12).tolist(),
-            }
-        )
-        return super().build(
-            candidates,
-            prediction,
-            evaluation,
-            evaluated_indices,
-            problem,
-            population=population,
-            comparator=comparator,
-        )
 
 
 class CopyCrossover(Crossover):
@@ -811,26 +762,6 @@ def _ga_for(
     )
 
 
-def _public_optimizer(
-    problem: Problem,
-    evaluator: SerialEvaluator,
-    builder: TrueOnlyFeedback,
-    *,
-    crossover: Crossover | None = None,
-    mutation: Mutation | None = None,
-) -> Any:
-    strategy = DirectStrategy(3)
-    strategy.feedback_builder = builder
-    return (
-        PublicOptimizer(problem)
-        .set_initializer(RandomInitializer(8, 5, seed=5))
-        .set_algorithm(_ga_for(crossover=crossover, mutation=mutation))
-        .set_strategy(strategy)
-        .set_evaluator(evaluator)
-        .set_termination(max_gen(2))
-    )
-
-
 def _driven_strategy(
     problem: Problem,
     *,
@@ -864,153 +795,8 @@ def _driven_runtime(
     return _runtime_configured(root, problem, evaluator, seed=5, **options)
 
 
-def _step_record(
-    step: int,
-    gen: int,
-    decision_count: int,
-    fe: int,
-    population: Any,
-    archive: Any,
-    pareto: Any,
-    requests: list[dict[str, Any]],
-    calls: list[dict[str, Any]],
-) -> dict[str, Any]:
-    request_ids = [
-        int(value)
-        for request in requests
-        if request["ids"] is not None
-        for value in request["ids"]
-    ]
-    return {
-        "step": step,
-        "gen": gen,
-        "decision_count": decision_count,
-        "fe": fe,
-        "population": _rows(population, "x", "f", "g", "cv"),
-        "archive": _rows(archive, "x", "f", "g", "cv"),
-        "pareto": _rows(pareto, "x", "f", "g", "cv"),
-        "request_x": [request["x"] for request in requests],
-        "request_rows": [
-            None if request["ids"] is None else len(request["ids"])
-            for request in requests
-        ],
-        "feedback": [
-            {
-                "positions": [request_ids.index(int(value)) for value in call["ids"]],
-                "values": call["values"],
-                "parents": call["parents"],
-            }
-            for call in calls
-        ],
-    }
-
-
-def test_a_fixed_input_direct_run_matches_the_public_direct_run(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "saealib.execution.initializer._uniform_samples", _fixed_samples
-    )
+def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
     problem = _problem()
-    public_evaluator, public_builder = Recorder(), RecordingBuilder()
-    optimizer = _public_optimizer(problem, public_evaluator, public_builder)
-    iterator = optimizer.iterate()
-    public: list[dict[str, Any]] = []
-    proposals: list[tuple[int, int]] = []
-    seen_requests = seen_calls = 0
-    for _ in range(3):
-        state = next(iterator)
-        if state.step == 0:
-            requests = [{"ids": None, "x": public_evaluator.batches[0]}]
-        else:
-            requests = public_evaluator.requests[seen_requests:]
-            assert len(requests) == 1
-            assert requests[0]["ids"] == _ids(state.offspring)
-            proposals.append(
-                (int(state.get_state(PROPOSALS_CURRENT)), requests[0]["id"])
-            )
-        seen_requests = len(public_evaluator.requests)
-        calls = public_builder.calls[seen_calls:]
-        seen_calls = len(public_builder.calls)
-        public.append(
-            _step_record(
-                state.step,
-                state.gen,
-                state.decision_count,
-                state.fe,
-                state.population,
-                state.archive,
-                state.pareto_archive,
-                requests,
-                calls,
-            )
-        )
-
-    driven_evaluator, driven_builder = Recorder(), RecordingBuilder()
-    runtime = _driven_runtime(
-        problem,
-        driven_evaluator,
-        _driven_strategy(problem, feedback_builder=driven_builder),
-    )
-    try:
-        driven: list[dict[str, Any]] = []
-        seen_requests = seen_calls = 0
-        for _ in range(3):
-            assert runtime.step() is StepStatus.ADVANCED
-            if runtime.optimization.observation.step == 0:
-                requests = [{"ids": None, "x": driven_evaluator.requests[0]["x"]}]
-            else:
-                requests = driven_evaluator.requests[seen_requests:]
-            seen_requests = len(driven_evaluator.requests)
-            calls = driven_builder.calls[seen_calls:]
-            seen_calls = len(driven_builder.calls)
-            driven.append(
-                _step_record(
-                    runtime.optimization.observation.step,
-                    runtime.optimization.gen,
-                    runtime.optimization.decision_count,
-                    runtime.ledger.charged,
-                    runtime.optimization.published.population,
-                    runtime.optimization.published.archive,
-                    runtime.optimization.published.pareto_archive,
-                    requests,
-                    calls,
-                )
-            )
-        assert public == driven
-        assert [record["request_rows"] for record in driven] == [[None], [3], [3]]
-        assert [request["ids"] for request in driven_evaluator.requests] == [
-            [0, 1, 2, 3, 4, 5, 6, 7],
-            [8, 9, 10],
-            [11, 12, 13],
-        ]
-        assert [proposal for proposal, _ in proposals] == sorted(
-            {proposal for proposal, _ in proposals}
-        )
-        assert [request for _, request in proposals] == sorted(
-            {request for _, request in proposals}
-        )
-        driven_ids = [request["id"] for request in driven_evaluator.requests]
-        assert driven_ids == sorted(set(driven_ids))
-    finally:
-        runtime.close()
-
-
-def test_each_path_keys_its_pareto_archive_as_its_own_collections_do(
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        "saealib.execution.initializer._uniform_samples", _fixed_samples
-    )
-    problem = _problem()
-    optimizer = _public_optimizer(
-        problem,
-        Recorder(),
-        RecordingBuilder(),
-        crossover=CopyCrossover(),
-        mutation=NoMutation(),
-    )
-    public = list(optimizer.iterate())[-1]
-    assert public.pareto_archive.key_attr == "x"
-    assert len(public.archive) == 8
     runtime = _driven_runtime(
         problem,
         Recorder(),
@@ -2159,196 +1945,6 @@ def test_a_structural_change_after_a_failed_trial_lands_after_the_retry() -> Non
 
 
 # ---------------------------------------------------------- random streams
-
-
-@pytest.mark.parametrize("stage", ["crossover", "mutation"])
-@pytest.mark.parametrize("mode", ["values", "exception"])
-def test_a_sequential_hook_replacing_the_same_operator_reaches_the_rest(
-    stage: str, mode: str
-) -> None:
-    calls: list[str] = []
-    asks: list[list[float]] = []
-
-    def replacement(values, parents_or_bounds, rng, ctx):
-        del parents_or_bounds, ctx
-        calls.append("replacement")
-        if mode == "exception":
-            raise ValueError("replacement post hook was called")
-        return np.full_like(values, 1.0) + 0.01 * rng.random()
-
-    def replace(values, parents_or_bounds, rng, ctx):
-        del parents_or_bounds, rng, ctx
-        calls.append("initial")
-        if stage == "crossover":
-            ga.crossover = CrossoverBLXAlpha(prob=0.0, alpha=0.4).with_post(replacement)
-        else:
-            ga.mutation = MutationUniform(prob=0.0).with_post(replacement)
-        return np.full_like(values, -2.0)
-
-    crossover = CrossoverBLXAlpha(prob=0.0, alpha=0.4)
-    mutation = MutationUniform(prob=0.0)
-    if stage == "crossover":
-        crossover = crossover.with_post(replace)
-    else:
-        mutation = mutation.with_post(replace)
-    ga = GA(
-        crossover=crossover,
-        mutation=mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-        variation_execution="sequential",
-    )
-    problem = _problem()
-    optimizer = (
-        PublicOptimizer(problem, seed=31)
-        .set_initializer(RandomInitializer(8, 5, seed=5))
-        .set_algorithm(ga)
-        .set_strategy(DirectStrategy(3))
-        .set_termination(max_gen(1))
-    )
-    manager = CallbackManager()
-    manager.register(
-        PostAskEvent, lambda event: asks.append(event.candidates[:, 0].tolist())
-    )
-    optimizer.cbmanager = manager
-    states = optimizer.iterate()
-    next(states)
-    if mode == "exception":
-        with pytest.raises(ValueError, match="replacement post hook was called"):
-            next(states)
-        assert calls == ["initial", "replacement"]
-        return
-    next(states)
-    assert calls[0] == "initial"
-    assert calls.count("initial") == 1
-    assert set(calls[1:]) == {"replacement"}
-    first = asks[0]
-    assert len(first) == 4
-    if stage == "crossover":
-        assert first[0] == first[1] == -2.0
-        assert all(value != -2.0 for value in first[2:])
-    else:
-        assert first[0] == -2.0
-        assert all(value != -2.0 for value in first[1:])
-
-
-def _generator_hook(mode: str, draws: list[dict[str, Any]], replacement: Any) -> Any:
-    """Return the post hook that replaces the generator on its first call."""
-
-    def hook(values, parents_or_bounds, rng, ctx):
-        del parents_or_bounds
-        if mode == "exception" and rng is replacement:
-            raise ValueError("the replacement generator reached the hook")
-        draw = rng.random()
-        if not draws:
-            ctx.rng = replacement
-        draws.append(
-            {
-                "hook_uses_replacement": rng is replacement,
-                "ctx_uses_replacement": ctx.rng is replacement,
-                "draw": draw,
-            }
-        )
-        return np.full_like(values, draw)
-
-    return hook
-
-
-def _generator_ga(stage: str, hook: Any) -> GA:
-    """Return a sequential GA whose crossover or mutation post hook is ``hook``."""
-    crossover = CrossoverBLXAlpha(prob=0.0, alpha=0.4)
-    mutation = MutationUniform(prob=0.0)
-    if stage == "crossover":
-        crossover = crossover.with_post(hook)
-    else:
-        mutation = mutation.with_post(hook)
-    return GA(
-        crossover=crossover,
-        mutation=mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-        variation_execution="sequential",
-    )
-
-
-@pytest.mark.parametrize("stage", ["crossover", "mutation"])
-def test_an_iterate_hook_that_replaces_the_generator_reaches_the_rest(
-    stage: str,
-) -> None:
-    problem = _problem()
-    draws: list[dict[str, Any]] = []
-    replacement = np.random.default_rng(809)
-    ga = _generator_ga(stage, _generator_hook("exception", draws, replacement))
-    optimizer = (
-        PublicOptimizer(problem, seed=31)
-        .set_initializer(RandomInitializer(8, 5, seed=5))
-        .set_algorithm(ga)
-        .set_strategy(DirectStrategy(3))
-        .set_termination(max_gen(1))
-    )
-    states = optimizer.iterate()
-    next(states)
-    with pytest.raises(ValueError, match="the replacement generator reached the hook"):
-        next(states)
-    assert len(draws) == 1
-    assert draws[0]["hook_uses_replacement"] is False
-    assert draws[0]["ctx_uses_replacement"] is True
-
-
-@pytest.mark.parametrize("stage", ["crossover", "mutation"])
-@pytest.mark.parametrize("mode", ["values", "exception"])
-def test_a_public_ask_hook_that_replaces_the_generator_reaches_the_rest(
-    stage: str, mode: str
-) -> None:
-    problem = _problem()
-    draws: list[dict[str, Any]] = []
-    asks: list[list[list[float]]] = []
-    replacement = np.random.default_rng(809)
-    ga = _generator_ga(stage, _generator_hook(mode, draws, replacement))
-    optimizer = (
-        PublicOptimizer(problem, seed=31)
-        .set_initializer(RandomInitializer(8, 5, seed=5))
-        .set_algorithm(ga)
-        .set_strategy(DirectStrategy(3))
-        .set_termination(max_gen(1))
-    )
-    iterator = optimizer.iterate()
-    initial = next(iterator)
-
-    def dispatch(event: Any) -> None:
-        if isinstance(event, PostAskEvent):
-            asks.append(event.candidates.tolist())
-
-    state = StateStore().view((), context=initial, dispatch=dispatch)
-    if mode == "exception":
-        with pytest.raises(
-            ValueError, match="the replacement generator reached the hook"
-        ):
-            ga.ask(ProposalRequest(n_offspring=3), state)
-        assert len(draws) == 1
-        assert draws[0]["hook_uses_replacement"] is False
-        iterator.close()
-        return
-    proposal = ga.ask(ProposalRequest(n_offspring=3), state)
-    assert draws[0]["hook_uses_replacement"] is False
-    assert all(entry["hook_uses_replacement"] for entry in draws[1:])
-    rows = proposal.candidates.get_array("x").tolist()
-    assert len(asks) == 1
-    assert len(asks[0]) == 4
-    check = np.random.default_rng(809)
-    check.random()
-    if stage == "crossover":
-        assert asks[0][0] == asks[0][1] == [draws[0]["draw"]] * 2
-        assert asks[0][2] == asks[0][3] == [draws[1]["draw"]] * 2
-        assert draws[1]["draw"] == check.random()
-    else:
-        for row, entry in zip(asks[0], draws):
-            assert row == [entry["draw"]] * 2
-        for entry in draws[1:]:
-            assert entry["draw"] == check.random()
-            check.random()
-    assert rows == asks[0][:3]
-    iterator.close()
 
 
 class DrawingCrossover(Crossover):

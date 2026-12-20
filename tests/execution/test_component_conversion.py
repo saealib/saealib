@@ -10,7 +10,6 @@ import pytest
 from saealib import (
     GA,
     CrossoverBLXAlpha,
-    DirectStrategy,
     IndividualBasedStrategy,
     LocalSurrogateManager,
     MeanPrediction,
@@ -31,8 +30,6 @@ from saealib.execution.driver import _Runtime
 from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import RandomInitializer
-from saealib.optimizer import Optimizer as PublicOptimizer
-from saealib.registry import to_spec
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
@@ -132,28 +129,6 @@ def test_replacing_with_a_driven_component_keeps_its_identity() -> None:
         assert cast(Any, runtime.optimization.root.strategy).algorithm is driven
     finally:
         runtime.close()
-
-
-def test_strategy_child_arguments_convert_like_the_for_driver_route() -> None:
-    problem = _problem()
-    algorithm = _ga()
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
-    acquisition = MeanPrediction()
-    configured = IndividualBasedStrategy(
-        0.1,
-        algorithm=algorithm,
-        surrogate_manager=manager,
-        acquisition=acquisition,
-    )
-    optimizer = driving.Optimizer(problem, strategy=configured)
-    _fill_defaults(optimizer, problem)
-    converted = _convert_components(optimizer)
-    expected = IndividualBasedStrategy(0.1)._for_driver(
-        algorithm=algorithm._for_driver(),
-        surrogate_manager=manager._for_driver(),
-        acquisition=acquisition,
-    )
-    assert to_spec(converted.strategy) == to_spec(expected)
 
 
 def test_containers_and_driven_component_attributes_are_converted() -> None:
@@ -291,26 +266,3 @@ def test_invalid_position_is_refused_before_conversion() -> None:
         assert _Broken.calls == 0
     finally:
         runtime.close()
-
-
-def test_public_optimizer_refuses_a_strategy_given_child_arguments() -> None:
-    problem = _problem()
-    strategy = IndividualBasedStrategy(0.1, algorithm=_ga())
-    optimizer = PublicOptimizer(problem).set_strategy(strategy)
-    with pytest.raises(ConfigurationError, match="algorithm"):
-        optimizer.resolve_defaults()
-    with pytest.raises(ConfigurationError, match="algorithm"):
-        optimizer.validate()
-    with pytest.raises(ConfigurationError, match="algorithm"):
-        PublicOptimizer(problem).set_strategy(
-            DirectStrategy(algorithm=_ga())
-        ).resolve_defaults()
-    with pytest.raises(ConfigurationError, match="algorithm"):
-        PublicOptimizer(problem).set_preset(
-            {
-                "strategy": {
-                    "type": "IndividualBasedStrategy",
-                    "params": {"algorithm": {"type": "PSO"}},
-                }
-            }
-        ).resolve_defaults()

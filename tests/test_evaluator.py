@@ -26,7 +26,6 @@ from saealib.execution.evaluator import (
     JoblibEvaluator,
     PendingEvaluation,
 )
-from saealib.optimizer import Optimizer
 from saealib.problem import InequalityConstraint, Problem
 
 
@@ -345,15 +344,3 @@ class TestJoblibEvaluator:
         import saealib
 
         assert saealib.JoblibEvaluator is JoblibEvaluator
-
-
-class TestOptimizerWiring:
-    def test_default_evaluator_is_serial(self):
-        opt = Optimizer(_sphere_problem())
-        assert isinstance(opt.evaluator, SerialEvaluator)
-
-    def test_set_evaluator_chains(self):
-        opt = Optimizer(_sphere_problem())
-        ev = SerialEvaluator()
-        assert opt.set_evaluator(ev) is opt
-        assert opt.evaluator is ev

@@ -31,7 +31,7 @@ from saealib import (
     max_gen,
 )
 from saealib.callback import ConfigurationCommittedEvent
-from saealib.exceptions import ReplacementRejectedError, ValidationError
+from saealib.exceptions import ReplacementRejectedError
 
 
 def _problem() -> Problem:
@@ -139,18 +139,6 @@ def test_a_public_transition_runs_on_a_mid_run_replacement_and_retune() -> None:
     assert [position for position, _ in transition.contexts] == ["strategy"]
     assert any(str(position) == "strategy" for position in committed)
     assert final.comparator.eps_cv == pytest.approx(0.33)
-
-
-def test_an_old_transition_class_is_refused_by_the_public_command() -> None:
-    from saealib.transition import Transition as OldTransition
-
-    class Old(OldTransition):
-        def apply(self, tctx: Any) -> Any:
-            del tctx
-            return iter(())
-
-    with pytest.raises(ValidationError):
-        ReplaceComponent("strategy", "value", transition=Old())
 
 
 class _Refusing(Controller):

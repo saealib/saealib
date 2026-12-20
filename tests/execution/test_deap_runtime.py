@@ -20,24 +20,19 @@ from test_genome_ga_pso_runtime import _ContractFeedback, _slice_feedback
 from test_individual_based_runtime import (
     _X,
     _drive,
-    _fixed,
     _ga,
     _ids,
     _problem,
     _runtime,
-    _same,
 )
 from test_pre_selection_runtime import _ps
 from test_steady_state_runtime import _settle
 
 from saealib import (
     GA,
-    DirectStrategy,
-    RandomInitializer,
     SequentialSelection,
     SerialEvaluator,
     SteadyStateStrategy,
-    Termination,
     TruncationSelection,
     max_gen,
 )
@@ -69,7 +64,6 @@ from saealib.execution.preparation import (
 from saealib.execution.random_streams import _derive_stream
 from saealib.operators import DeapCrossover, DeapMutation
 from saealib.operators._deap_rng import seeded_global_numpy_random
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies.direct import _direct_component
@@ -101,18 +95,6 @@ class _RecordingCma(cma.Strategy):
             ]
         )
         super().update(population)
-
-
-class _FixedCma(cma.Strategy):
-    """Generate from a fixed numpy global state on every call."""
-
-    def generate(self, ind_init: Any) -> Any:
-        saved = np.random.get_state()  # noqa: NPY002
-        np.random.seed(777)  # noqa: NPY002
-        try:
-            return super().generate(ind_init)
-        finally:
-            np.random.set_state(saved)  # noqa: NPY002
 
 
 class _SeedCma(cma.Strategy):
@@ -433,49 +415,6 @@ def test_hard_budget_refuses_direct_before_issuing_and_caps_pre_selection() -> N
         assert [
             len(request.candidate_ids) for request in refused_evaluator.submitted
         ] == [4, 2]
-
-
-def test_driven_deap_matches_public_run_on_fixed_inputs(monkeypatch: Any) -> None:
-    problem = _problem()
-    public_evaluator = ScriptedEvaluator()
-    _fixed(monkeypatch)
-    public = (
-        PublicOptimizer(problem, seed=11)
-        .set_initializer(RandomInitializer(4, 4, seed=11))
-        .set_algorithm(
-            DeapGenerateUpdateAlgorithm(_FixedCma([0.3, 0.3], 1.0, lambda_=4))
-        )
-        .set_strategy(DirectStrategy())
-        .set_evaluator(public_evaluator)
-        .set_termination(Termination(max_gen(2)))
-    )
-    public_state = public.run()
-    driven_evaluator = ScriptedEvaluator()
-    algorithm = DeapGenerateUpdateAlgorithm(
-        _FixedCma([0.3, 0.3], 1.0, lambda_=4)
-    )._for_driver()
-    with _runtime(
-        problem,
-        _direct_component(n_offspring=4, algorithm=algorithm),
-        driven_evaluator,
-        initializer=FixedRows(_X[:4].tolist()),
-        termination=max_gen(2),
-        seed=11,
-    ) as run:
-        assert _drive(run)[-1] is StepStatus.FINISHED
-        observation = run.optimization.observation
-        assert (observation.gen, observation.fe, run.optimization.decision_count) == (
-            public_state.gen,
-            public_state.fe,
-            public_state.decision_count,
-        )
-        assert [r.candidate_ids.tolist() for r in driven_evaluator.submitted[1:]] == [
-            r.candidate_ids.tolist() for r in public_evaluator.submitted
-        ]
-        columns = ("x", "f", "g", "cv", "objective_source", "deap_idx")
-        _same(observation.population, public_state.population, columns)
-        for name in ("archive", "pareto_archive"):
-            _same(getattr(observation, name), getattr(public_state, name), columns)
 
 
 def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> None:

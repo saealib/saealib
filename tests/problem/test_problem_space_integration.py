@@ -15,11 +15,10 @@ from saealib.algorithms.base import ProposalRequest
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
 from saealib.context import OptimizationState
-from saealib.execution.initializer import RandomInitializer
 from saealib.operators.crossover import CrossoverSBX
 from saealib.operators.mutation import MutationPolynomial
 from saealib.operators.selection import TournamentSelection, TruncationSelection
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.population import PopulationAttribute
 from saealib.problem.problem import Problem
 from saealib.space import BoundsService, VectorSpace
 
@@ -56,30 +55,9 @@ def _setup_state(
     extra_attrs: list[PopulationAttribute] | None = None,
 ) -> OptimizationState:
     """Helper to construct an OptimizationState with initialized population."""
-    init = RandomInitializer(
-        n_init_archive=popsize, n_init_population=popsize, seed=seed
-    )
-    provider = MagicMock()
-    provider.seed = seed
+    from _algorithm_boundary import evaluated_state
 
-    if extra_attrs:
-        provider.algorithm.population_class = lambda attrs, init_capacity: Population(
-            attrs=list(attrs) + list(extra_attrs), init_capacity=init_capacity
-        )
-    else:
-        provider.algorithm.population_class = Population
-
-    provider.algorithm.archive_class = Archive
-    provider.algorithm.create_pareto_archive = lambda attrs, init_capacity, problem: (
-        ParetoArchive(attrs=attrs, init_capacity=init_capacity)
-    )
-    provider.evaluator.evaluate_batch = lambda x_arr, p: MagicMock(
-        f=np.array([[dummy_func(row)] for row in x_arr]),
-        g=np.empty((len(x_arr), 0)),
-        cv=np.zeros(len(x_arr)),
-    )
-    ctx = init.initialize(provider, prob)
-    return ctx
+    return evaluated_state(prob, popsize, seed, extra_attrs)
 
 
 # ---------------------------------------------------------------------------

@@ -48,7 +48,6 @@ from saealib.stages import (
     EvaluationPlanStage,
     EvaluationSubmitStage,
     FeedbackStage,
-    InitializationStage,
     PendingEvaluationContextStage,
     SortByScoreStage,
     SurrogateFitStage,
@@ -95,7 +94,6 @@ OPERATIONAL_STAGES = (
     FeedbackStage,
     TellStage,
     SurrogateOnlyLoopStage,
-    InitializationStage,
 )
 
 
@@ -123,7 +121,6 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
         FeedbackStage(held()),
         TellStage(held()),
         SurrogateOnlyLoopStage(held(), held(), 0, acquisition=held()),
-        InitializationStage(held(), held(), held()),
     )
 
 
@@ -342,7 +339,6 @@ def test_all_operational_stages_have_exact_direct_state_contracts() -> None:
             set(),
         ),
         SurrogateOnlyLoopStage: ({ARCHIVES_MAIN}, set()),
-        InitializationStage: (set(), set()),
     }
     for stage in OPERATIONAL_STAGE_INSTANCES:
         stage_type = type(stage)

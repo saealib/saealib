@@ -20,6 +20,7 @@ from saealib.execution.driving import Optimizer
 from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.execution.observation import OptimizationState
 from saealib.operators import OrderCrossover, SwapMutation
+from saealib.population import PopulationAttribute
 from saealib.space import PermutationSpace
 
 
@@ -73,6 +74,17 @@ def test_numeric_initializer_exposes_required_population_columns(
     }
 
 
+def test_user_initializer_declares_columns_through_the_general_hook(
+    checked_runtime,
+) -> None:
+    class UserInitializer(RandomInitializer):
+        def get_required_attrs(self, problem):
+            return [PopulationAttribute("user_marker", np.float64, (), default=0.0)]
+
+    state = _run(checked_runtime, UserInitializer(4, 4))
+    assert "user_marker" in state.population.schema
+
+
 def test_pso_declared_columns_are_in_the_population_schema(
     checked_runtime,
 ) -> None:
@@ -96,3 +108,25 @@ def test_genome_initializer_uses_genome_storage(
 
     assert "x" not in state.population.schema
     assert {"f", "g", "cv", "id", "objective_source"} <= set(state.population.schema)
+
+
+def test_public_initializer_supplies_the_initial_rows(checked_runtime):
+    from saealib import Initializer
+    from saealib.execution import Initializer as ExecutionInitializer
+
+    assert Initializer is ExecutionInitializer
+
+    class FixedRows(Initializer):
+        n_init_population = 4
+        n_init_archive = 4
+
+        def initial_candidates(self, population, archive, *, progress, limit):
+            rows = population.empty_like(capacity=4)
+            rows.extend({"x": np.arange(8).reshape(4, 2) / 8})
+            return rows
+
+    state = _run(checked_runtime, FixedRows())
+    np.testing.assert_array_equal(
+        state.archive.x[np.argsort(state.archive.id)[:4]],
+        np.arange(8).reshape(4, 2) / 8,
+    )

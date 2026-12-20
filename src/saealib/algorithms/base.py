@@ -307,35 +307,6 @@ class _AlgorithmComponent(Component):
         raise NotImplementedError
 
 
-class _ColumnDeclarer(Component):
-    """Declare the columns a driven run's collections carry.
-
-    A component that keeps state in the population columns declares them here;
-    the run walks the positions of its tree, calls ``get_required_attrs`` of
-    every role that offers it, and builds the schemas of its collections from
-    the result before it initializes anything.
-    """
-
-    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Return the columns this component declares for ``problem``."""
-        raise NotImplementedError
-
-
-register_role(
-    _ColumnDeclarer,
-    Role(
-        name="column_declaration",
-        methods=(
-            RoleMethod(
-                name="get_required_attrs",
-                parameters=(ParameterSpec("problem"),),
-                returns="the columns the component declares",
-            ),
-        ),
-    ),
-)
-
-
 register_role(
     _AlgorithmComponent,
     Role(

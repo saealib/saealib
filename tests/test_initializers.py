@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pickle
-from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -14,27 +13,17 @@ from saealib import (
     LHSInitializer,
     MutationUniform,
     SequentialSelection,
-    Termination,
     TruncationSelection,
     max_gen,
     registry,
 )
-from saealib.comparators import Comparator, SPEA2Comparator
-from saealib.component.base import Component
-from saealib.component.roles import roles_of
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.exceptions import ValidationError
 from saealib.execution.initializer import (
     GenomeInitializer,
-    Initializer,
     RandomInitializer,
     SobolInitializer,
 )
-from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem
-from saealib.strategies.base import OptimizationStrategy
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate import SurrogateManager
 
 DIM = 3
 N_ARCHIVE = 8
@@ -53,124 +42,6 @@ def _make_problem() -> Problem:
         lb=LB,
         ub=UB,
     )
-
-
-class _MockSurrogateManager:
-    def fit(self, archive, *, ctx):
-        pass
-
-
-class _RequiredAttrsComparator(Comparator):
-    def __init__(self, required_attrs: list[PopulationAttribute]):
-        super().__init__(weights=np.empty(0), eps_cv=1e-6, eps_obj=1e-6)
-        self.required_attrs = required_attrs
-
-    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        return list(self.required_attrs)
-
-    def sort_population(self, population: Population) -> np.ndarray:
-        return np.arange(len(population))
-
-    def compare_population(self, population: Population, idx_a: int, idx_b: int) -> int:
-        return 0
-
-    def compare(self, fa: np.ndarray, cv_a: float, fb: np.ndarray, cv_b: float) -> int:
-        return 0
-
-
-class _RequiredAttrsGA(GA):
-    def __init__(self, required_attrs: list[PopulationAttribute]):
-        super().__init__(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.1),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        self.required_attrs = required_attrs
-
-    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        return list(self.required_attrs)
-
-
-class _MockProvider:
-    seed: int | None = None
-    strategy: OptimizationStrategy = DirectStrategy()
-    termination: Termination = Termination(max_gen(100_000))
-
-    def __init__(self, comparator: Comparator | None = None):
-        from saealib.callback import CallbackManager
-
-        self.comparator = comparator
-        self.algorithm = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.1),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        self.surrogate_manager: SurrogateManager = _MockSurrogateManager()  # type: ignore
-        self.evaluator = SerialEvaluator()
-        self.cbmanager = CallbackManager()
-
-    def dispatch(self, event):
-        self.cbmanager.dispatch(event)
-
-
-@pytest.fixture
-def problem():
-    return _make_problem()
-
-
-@pytest.fixture
-def provider():
-    return _MockProvider()
-
-
-def _make_required_attrs_provider(
-    required_attrs: list[PopulationAttribute],
-    comparator: Comparator | None = None,
-) -> _MockProvider:
-    provider = _MockProvider(comparator)
-    provider.algorithm = _RequiredAttrsGA(required_attrs)
-    return provider
-
-
-# ---------------------------------------------------------------------------
-# Shared behaviour: all initializers must satisfy these properties
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "initializer",
-    [
-        RandomInitializer(N_ARCHIVE, N_POP, seed=0),
-        SobolInitializer(N_ARCHIVE, N_POP, seed=0),
-        LHSInitializer(N_ARCHIVE, N_POP, seed=0),
-    ],
-    ids=["random", "sobol", "lhs"],
-)
-class TestInitializerContract:
-    def test_archive_size(self, initializer, problem, provider):
-        ctx = initializer.initialize(provider, problem)
-        assert len(ctx.archive) == N_ARCHIVE
-
-    def test_population_size(self, initializer, problem, provider):
-        ctx = initializer.initialize(provider, problem)
-        assert len(ctx.population) == N_POP
-
-    def test_fe_equals_n_archive(self, initializer, problem, provider):
-        ctx = initializer.initialize(provider, problem)
-        assert ctx.fe == N_ARCHIVE
-
-    def test_archive_x_within_bounds(self, initializer, problem, provider):
-        ctx = initializer.initialize(provider, problem)
-        x = ctx.archive.get_array("x")
-        lb = np.array(LB)
-        ub = np.array(UB)
-        assert np.all(x >= lb - 1e-9)
-        assert np.all(x <= ub + 1e-9)
-
-    def test_is_initializer_subclass(self, initializer, problem, provider):
-        assert isinstance(initializer, Initializer)
 
 
 @pytest.mark.parametrize(
@@ -227,169 +98,6 @@ def test_sobol_initializer_importable_from_execution():
 # ---------------------------------------------------------------------------
 
 
-def test_random_initializer_same_seed_reproducible(problem, provider):
-    ctx1 = RandomInitializer(N_ARCHIVE, N_POP, seed=42).initialize(
-        cast(Any, provider), problem
-    )
-    provider2 = _MockProvider()
-    ctx2 = RandomInitializer(N_ARCHIVE, N_POP, seed=42).initialize(
-        cast(Any, provider2), problem
-    )
-    np.testing.assert_array_equal(
-        ctx1.archive.get_array("x"), ctx2.archive.get_array("x")
-    )
-
-
-def test_sobol_initializer_same_seed_reproducible(problem, provider):
-    ctx1 = SobolInitializer(N_ARCHIVE, N_POP, seed=42).initialize(
-        cast(Any, provider), problem
-    )
-    provider2 = _MockProvider()
-    ctx2 = SobolInitializer(N_ARCHIVE, N_POP, seed=42).initialize(
-        cast(Any, provider2), problem
-    )
-    np.testing.assert_array_equal(
-        ctx1.archive.get_array("x"), ctx2.archive.get_array("x")
-    )
-
-
-def test_comparator_required_attrs_are_added_to_population_and_archive():
-    marker = PopulationAttribute("marker", np.float64, (), default=np.nan)
-    problem = _make_problem()
-    provider = _make_required_attrs_provider([], _RequiredAttrsComparator([marker]))
-
-    ctx = LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-        cast(Any, provider), problem
-    )
-
-    assert "marker" in ctx.population.schema
-    assert "marker" in ctx.archive.schema
-
-
-def test_genome_initializer_merges_comparator_required_attrs():
-    marker = PopulationAttribute("marker", np.float64, (), default=np.nan)
-    problem = _make_problem()
-    provider = _make_required_attrs_provider([], _RequiredAttrsComparator([marker]))
-
-    attrs = GenomeInitializer(N_ARCHIVE, N_POP, seed=0)._create_attrs(
-        problem, cast(Any, provider)
-    )
-
-    assert [attr.name for attr in attrs].count("marker") == 1
-
-
-def test_genome_initializer_resolves_dense_numeric_view_on_pareto_archive(
-    problem, provider
-):
-    ctx = GenomeInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-        cast(Any, provider), problem
-    )
-
-    assert ctx.pareto_archive._dense_numeric_view is (
-        problem.space.services.get("DenseNumericView")
-    )
-
-
-def test_compatible_algorithm_and_comparator_attrs_are_deduplicated():
-    algorithm_attr = PopulationAttribute("marker", np.float64, (), default=np.nan)
-    comparator_attr = PopulationAttribute("marker", float, (), default=np.nan)
-    problem = _make_problem()
-    provider = _make_required_attrs_provider(
-        [algorithm_attr], _RequiredAttrsComparator([comparator_attr])
-    )
-
-    ctx = LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-        cast(Any, provider), problem
-    )
-
-    assert sum(attr.name == "marker" for attr in ctx.population.attrs) == 1
-    assert sum(attr.name == "marker" for attr in ctx.archive.attrs) == 1
-
-
-def test_conflicting_algorithm_and_comparator_attrs_raise_configuration_error():
-    algorithm_attr = PopulationAttribute("marker", np.float64, (), default=np.nan)
-    comparator_attr = PopulationAttribute("marker", np.int64, (), default=0)
-    problem = _make_problem()
-    provider = _make_required_attrs_provider(
-        [algorithm_attr], _RequiredAttrsComparator([comparator_attr])
-    )
-
-    with pytest.raises(ConfigurationError, match="marker"):
-        LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-            cast(Any, provider), problem
-        )
-
-
-def test_conflicting_default_raises_configuration_error():
-    algorithm_attr = PopulationAttribute("marker", np.float64, (), default=np.nan)
-    comparator_attr = PopulationAttribute("marker", np.float64, (), default=0.0)
-    problem = _make_problem()
-    provider = _make_required_attrs_provider(
-        [algorithm_attr], _RequiredAttrsComparator([comparator_attr])
-    )
-
-    with pytest.raises(ConfigurationError, match="marker"):
-        LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-            cast(Any, provider), problem
-        )
-
-
-def test_builtin_comparator_keeps_the_default_initializer_schema():
-    ctx = LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-        cast(Any, _MockProvider()), _make_problem()
-    )
-    expected = ["x", "f", "g", "cv", "id", "objective_source"]
-
-    assert [attr.name for attr in ctx.population.attrs] == expected
-    assert [attr.name for attr in ctx.archive.attrs] == expected
-
-
-def test_lhs_initializer_populates_spea2_fitness_before_return():
-    direction = np.array([-1.0, -1.0])
-    problem = Problem(
-        func=lambda x: np.array([np.sum(x**2), np.sum((x - 1.0) ** 2)]),
-        dim=DIM,
-        n_obj=2,
-        direction=direction,
-        lb=LB,
-        ub=UB,
-    )
-    provider = _MockProvider(SPEA2Comparator(direction=direction))
-    ctx = LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-        cast(Any, provider), problem
-    )
-
-    assert np.all(np.isfinite(ctx.population.get_array("spea2_fitness")))
-
-
-def test_spea2_fitness_is_nan_on_new_population_rows_until_prepared():
-    comparator = SPEA2Comparator()
-    problem = _make_problem()
-    ctx = LHSInitializer(N_ARCHIVE, N_POP, seed=0).initialize(
-        cast(Any, _MockProvider(comparator)), problem
-    )
-
-    ctx.population.append(x=np.zeros(DIM), f=np.array([1.0]), cv=0.0)
-    assert np.isnan(ctx.population.get_array("spea2_fitness")[-1])
-
-    comparator.prepare_population(ctx.population)
-    assert np.all(np.isfinite(ctx.population.get_array("spea2_fitness")))
-
-
-def test_a_class_derived_from_the_public_base_initializes_through_the_provider(
-    problem, provider
-):
-    class Fixed(Initializer):
-        def initialize(self, provider, problem):
-            return "prepared"
-
-    fixed = Fixed()
-
-    assert not isinstance(fixed, Component)
-    assert roles_of(type(fixed)) == ()
-    assert fixed.initialize(cast(Any, provider), problem) == "prepared"
-
-
 @pytest.mark.parametrize(
     "initializer",
     [
@@ -422,15 +130,53 @@ def test_a_builtin_initializer_round_trips_through_a_spec_and_a_pickle(initializ
     )
 
 
-def test_a_public_initializer_subclass_keeps_its_own_helper_method_names(
-    problem, provider
-):
-    class UserSampler(RandomInitializer):
-        def _sample(self, lower, upper):
-            return (lower + upper) / 2.0
+@pytest.mark.parametrize(
+    "initializer_type", [RandomInitializer, SobolInitializer, LHSInitializer]
+)
+def test_driven_initializer_sizes_and_bounds(checked_runtime, initializer_type):
+    from saealib.execution.driving import Optimizer
+    from saealib.strategies import IndividualBasedStrategy
 
-    ctx = UserSampler(N_ARCHIVE, N_POP, seed=0).initialize(cast(Any, provider), problem)
+    algorithm = GA(
+        CrossoverBLXAlpha(0.9, 0.4),
+        MutationUniform(0.1),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+    optimizer = Optimizer(
+        _make_problem(),
+        strategy=IndividualBasedStrategy(0.1, algorithm=algorithm),
+        initializer=initializer_type(N_ARCHIVE, N_POP, seed=0),
+        termination=max_gen(0),
+    )
+    with checked_runtime(optimizer, seed=0) as runtime:
+        state = runtime.run()
+    assert len(state.archive) == N_ARCHIVE
+    assert len(state.population) == N_POP
+    assert state.fe == N_ARCHIVE
+    values = state.archive.get_array("x")
+    assert np.all(values >= np.asarray(LB) - 1e-9)
+    assert np.all(values <= np.asarray(UB) + 1e-9)
 
-    assert len(ctx.archive) == N_ARCHIVE
-    assert len(ctx.population) == N_POP
-    assert ctx.fe == N_ARCHIVE
+
+def test_driven_initializer_seed_reproducibility(checked_runtime):
+    from saealib.execution.driving import Optimizer
+    from saealib.strategies import IndividualBasedStrategy
+
+    def run_once():
+        algorithm = GA(
+            CrossoverBLXAlpha(0.9, 0.4),
+            MutationUniform(0.1),
+            SequentialSelection(),
+            TruncationSelection(),
+        )
+        optimizer = Optimizer(
+            _make_problem(),
+            strategy=IndividualBasedStrategy(0.1, algorithm=algorithm),
+            initializer=RandomInitializer(N_ARCHIVE, N_POP, seed=0),
+            termination=max_gen(0),
+        )
+        with checked_runtime(optimizer, seed=0) as runtime:
+            return runtime.run().archive.get_array("x")
+
+    np.testing.assert_array_equal(run_once(), run_once())

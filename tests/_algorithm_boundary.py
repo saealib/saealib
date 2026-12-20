@@ -53,3 +53,40 @@ def tell(
         cast(FeedbackBatch, object()),
         view(algorithm, state, provider),
     )
+
+
+def evaluated_state(problem, size, seed, extra_attrs=None):
+    import numpy as np
+
+    from saealib.population import (
+        Archive,
+        ParetoArchive,
+        Population,
+        PopulationAttribute,
+    )
+
+    attrs = [
+        PopulationAttribute("x", float, (problem.dim,)),
+        PopulationAttribute("f", float, (problem.n_obj,)),
+        PopulationAttribute("g", float, (0,)),
+        PopulationAttribute("cv", float, ()),
+        PopulationAttribute("id", np.int64, (), default=-1),
+    ]
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(problem.lb, problem.ub, size=(size, problem.dim))
+    population = Population(attrs + list(extra_attrs or []), init_capacity=size)
+    population.extend(
+        dict(
+            x=x,
+            f=np.sum(x**2, axis=1, keepdims=True),
+            g=np.empty((size, 0)),
+            cv=np.zeros(size),
+        )
+    )
+    return OptimizationState(
+        problem=problem,
+        population=population,
+        archive=Archive(attrs, init_capacity=size),
+        pareto_archive=ParetoArchive(attrs, init_capacity=size),
+        rng=rng,
+    )

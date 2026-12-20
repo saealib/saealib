@@ -34,7 +34,7 @@ from test_individual_based_runtime import (
 from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
 from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.base import _AlgorithmComponent, _ColumnDeclarer
+from saealib.algorithms.base import _AlgorithmComponent
 from saealib.algorithms.genome_ga import _GenomeGAComponent
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -60,7 +60,7 @@ _SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
 
 
 @runtime_parameters("F", "CR")
-class _PlainDE(_AlgorithmComponent, _ColumnDeclarer):
+class _PlainDE(_AlgorithmComponent):
     """Differential evolution that carries each trial's target in a column."""
 
     def __init__(self, *, bounds: Any, f: float = 0.5, cr: float = 0.9) -> None:

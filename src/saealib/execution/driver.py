@@ -5391,53 +5391,52 @@ def _columns(
     first: dict[str, Position] = {}
     for position in part.positions:
         component: Any = part.tree[position]
-        for role in roles_of(type(component)):
-            if role.method("get_required_attrs") is None:
-                continue
-            names: list[str] = []
-            with _declaration_at(position):
-                declared_value = _invoke(
+        if not callable(getattr(component, "get_required_attrs", None)):
+            continue
+        names: list[str] = []
+        with _declaration_at(position):
+            declared_value = _invoke(
+                call,
+                position,
+                lambda component=component: component.get_required_attrs(problem),
+            )
+            iterator = _invoke(call, position, lambda: iter(declared_value))
+            while True:
+                attribute = _invoke(
+                    call, position, lambda: next(iterator, _ITERATION_END)
+                )
+                if attribute is _ITERATION_END:
+                    break
+                name = attribute.name
+                names.append(name)
+                first.setdefault(name, position)
+                existing = by_name.get(name)
+                if existing is None:
+                    attributes.append(attribute)
+                    by_name[name] = attribute
+                    continue
+                same = _invoke(
                     call,
                     position,
-                    lambda component=component: component.get_required_attrs(problem),
+                    lambda existing=existing, attribute=attribute: (
+                        _same_column_spec(existing, attribute)
+                    ),
                 )
-                iterator = _invoke(call, position, lambda: iter(declared_value))
-                while True:
-                    attribute = _invoke(
-                        call, position, lambda: next(iterator, _ITERATION_END)
-                    )
-                    if attribute is _ITERATION_END:
-                        break
-                    name = attribute.name
-                    names.append(name)
-                    first.setdefault(name, position)
-                    existing = by_name.get(name)
-                    if existing is None:
-                        attributes.append(attribute)
-                        by_name[name] = attribute
-                        continue
-                    same = _invoke(
-                        call,
-                        position,
-                        lambda existing=existing, attribute=attribute: (
-                            _same_column_spec(existing, attribute)
-                        ),
-                    )
-                    if same:
-                        continue
+                if same:
+                    continue
 
-                    def conflict(
-                        name: str = name,
-                        existing: Any = existing,
-                        attribute: Any = attribute,
-                    ) -> NoReturn:
-                        raise ConfigurationError(
-                            "conflicting column declarations for "
-                            f"{name!r} at {position}: {existing} vs {attribute}"
-                        )
+                def conflict(
+                    name: str = name,
+                    existing: Any = existing,
+                    attribute: Any = attribute,
+                ) -> NoReturn:
+                    raise ConfigurationError(
+                        "conflicting column declarations for "
+                        f"{name!r} at {position}: {existing} vs {attribute}"
+                    )
 
-                    _invoke(call, position, conflict)
-            declared[position] = frozenset(names)
+                _invoke(call, position, conflict)
+        declared[position] = frozenset(names)
     return attributes, declared, first
 
 

@@ -316,7 +316,6 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     assert not hasattr(component, "bounds")
     assert {role.name for role in roles_of(type(component))} == {
         "algorithm",
-        "column_declaration",
     }
     assert not hasattr(component, "contract")
     attrs = component.get_required_attrs(problem)

@@ -155,7 +155,7 @@ from saealib.execution.islands import Islands as Islands
 
 # context
 from saealib.execution.observation import OptimizationState as OptimizationState
-from saealib.execution.runtime_public import Runtime as Runtime
+from saealib.execution.runtime import Runtime as Runtime
 from saealib.execution.transition import Chain as Chain
 from saealib.execution.transition import EvaluateRequest as EvaluateRequest
 from saealib.execution.transition import EvaluationOutcome as EvaluationOutcome

@@ -29,7 +29,7 @@ from saealib.execution.initializer import LHSInitializer as LHSInitializer
 from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
 from saealib.execution.islands import Islands as Islands
-from saealib.execution.runtime_public import Runtime as Runtime
+from saealib.execution.runtime import Runtime as Runtime
 
 __all__: list[str] = [
     "AsyncEvaluator",

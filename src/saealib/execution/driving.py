@@ -60,7 +60,7 @@ from saealib.registry import register
 from saealib.termination import Termination
 
 if TYPE_CHECKING:
-    from saealib.execution.runtime_public import Runtime
+    from saealib.execution.runtime import Runtime
     from saealib.problem import Problem
     from saealib.problem.view import ProblemView
 
@@ -615,7 +615,7 @@ class Optimizer(Component):
             If the outermost optimizer has no problem, a component cannot be
             copied, or the copied configuration cannot be filled or converted.
         """
-        from saealib.execution.runtime_public import _create_runtime
+        from saealib.execution.runtime import _create_runtime
 
         return _create_runtime(
             self,
@@ -751,7 +751,7 @@ class Optimizer(Component):
             Configuration failures become error diagnostics with their
             position instead of exceptions.
         """
-        from saealib.execution.runtime_public import _inspect_diagnostics
+        from saealib.execution.runtime import _inspect_diagnostics
 
         return [
             str(diagnostic)
@@ -774,7 +774,7 @@ class Optimizer(Component):
             Diagnostics of every severity.  Configuration failures become
             error diagnostics with their position instead of exceptions.
         """
-        from saealib.execution.runtime_public import _inspect_diagnostics
+        from saealib.execution.runtime import _inspect_diagnostics
 
         return _inspect_diagnostics(self, evaluator)
 
@@ -793,7 +793,7 @@ class Optimizer(Component):
             If the optimizer has no problem or its copy cannot be prepared or
             placed in a component tree.
         """
-        from saealib.execution.runtime_public import _describe_optimizer
+        from saealib.execution.runtime import _describe_optimizer
 
         return _describe_optimizer(self)
 
@@ -840,7 +840,7 @@ class Optimizer(Component):
 
         Call this where ``step_once()`` may be called: inside the enclosing
         optimization's ``initialize``, ``propose``, or ``apply_results``.
-        Unlike :meth:`saealib.execution.runtime_public.Runtime.request`, which
+        Unlike :meth:`saealib.execution.runtime.Runtime.request`, which
         queues a change for the next commit point, this method applies
         :class:`~saealib.execution.commit.ReplaceInPopulation` at once inside
         the issuing optimization's step and undoes it if that step fails.

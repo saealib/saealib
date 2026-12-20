@@ -4,34 +4,15 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
 from saealib.algorithms.base import (
-    AskTellAlgorithm,
-    ProposalRequest,
-    _AlgorithmComponent,
+    Algorithm,
     _driver_bounds,
-    algorithm_context,
-    algorithm_state,
 )
-from saealib.callback import PostAskEvent, PostCrossoverEvent, PostMutationEvent
-from saealib.core.contracts import (
-    ComponentContract,
-    FeedbackBatch,
-    FeedbackRequirement,
-    PartSpec,
-    ProposalBatch,
-    ProposalRelations,
-)
-from saealib.core.state import (
-    POPULATIONS_MAIN,
-    ExecutionContext,
-    StatePatch,
-    StateView,
-)
+from saealib.callback import PostCrossoverEvent, PostMutationEvent
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
 from saealib.operators._rng import _operator_rng
@@ -50,7 +31,6 @@ from saealib.population import Archive, Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem, ProblemView
 from saealib.registry import register
-from saealib.space import BoundsService
 from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:
@@ -553,7 +533,7 @@ def _select_survivors(
 
 
 @register()
-class GA(AskTellAlgorithm):
+class GA(Algorithm):
     """
     Genetic Algorithm class.
 
@@ -691,325 +671,7 @@ class GA(AskTellAlgorithm):
             self.crossover, self.integer_crossover, self.categorical_crossover
         )
 
-    def contract(self) -> ComponentContract:
-        """Return the genetic-algorithm contract."""
-        return replace(
-            super().contract(),
-            parts=(
-                PartSpec(name="crossover", contract=self.crossover.contract()),
-                PartSpec(name="mutation", contract=self.mutation.contract()),
-                PartSpec(
-                    name="parent_selection", contract=self.parent_selection.contract()
-                ),
-                PartSpec(
-                    name="survivor_selection",
-                    contract=self.survivor_selection.contract(),
-                ),
-                PartSpec(
-                    name="integer_crossover",
-                    contract=self.integer_crossover.contract(),
-                ),
-                PartSpec(
-                    name="integer_mutation", contract=self.integer_mutation.contract()
-                ),
-                PartSpec(
-                    name="categorical_crossover",
-                    contract=self.categorical_crossover.contract(),
-                ),
-                PartSpec(
-                    name="categorical_mutation",
-                    contract=self.categorical_mutation.contract(),
-                ),
-            ),
-        )
-
-    @property
-    def ask_notation(self) -> list[str]:
-        """LaTeX notation lines for GA.ask(): select → crossover → mutate."""
-        return [
-            r"$I_m \leftarrow \mathrm{select}(P,\, n_{pair})$",
-            r"$\mathcal{Q} \leftarrow \mathrm{crossover}(P[I_m])$",
-            r"$\mathcal{Q} \leftarrow \mathrm{mutate}(\mathcal{Q})$",
-        ]
-
-    @property
-    def tell_notation(self) -> list[str]:
-        r"""LaTeX notation lines for GA.tell(): $(\mu + \lambda)$ survivor selection."""
-        return [
-            r"$P \leftarrow \mathrm{select}_{(\mu+\lambda)}"
-            r"(P \cup \mathcal{Q},\, \mu)$",
-        ]
-
-    def ask(
-        self,
-        request: ProposalRequest,
-        state: StateView,
-    ) -> ProposalBatch:
-        """
-        Generate offspring via crossover and mutation.
-
-        Parameters
-        ----------
-        request : ProposalRequest
-            Request-specific offspring count.
-        state : StateView
-            Read-only algorithm state view.
-
-        Returns
-        -------
-        ProposalBatch
-        """
-        ctx = algorithm_context(state)
-        selection_ctx = algorithm_state(ctx)
-        n_offspring = request.n_offspring
-        # Re-validate per-type crossover consistency here because operators may be
-        # replaced or mutated after __init__, bypassing constructor checks.
-        if ctx.problem.integer_mask.any() or ctx.problem.categorical_mask.any():
-            _require_typed_crossover(
-                self.crossover, self.integer_crossover, self.categorical_crossover
-            )
-
-        mixed = bool(
-            ctx.problem.integer_mask.any() or ctx.problem.categorical_mask.any()
-        )
-
-        pop = ctx.population.get_array("x")
-        popsize = len(pop)
-        target = n_offspring if n_offspring is not None else popsize
-        bounds_srv = cast(BoundsService, ctx.compiled_service("BoundsService"))
-        lb, ub = bounds_srv.bounds
-        n_children = self.crossover.n_children
-        n_pair = math.ceil(target / n_children)
-        parent_idx_m = (
-            self.parent_selection.select(
-                ctx.population,
-                n_pair=n_pair,
-                n_parents=self.crossover.n_parents,
-                rng=ctx.rng,
-                comparator=selection_ctx.comparator,
-            )
-            % popsize
-        )
-        handler = ctx.problem.handler
-        constraints = ctx.problem.constraints
-
-        parents_batch = pop[parent_idx_m]
-        cand = _variation(
-            parents_batch,
-            crossover=lambda parents: self._crossover_pairs(
-                ctx, parents, lb, ub, mixed
-            ),
-            mutation=lambda cand: self._mutate_candidates(ctx, cand, lb, ub, mixed),
-            repair=lambda cand: self._repair_batch(
-                ctx, cand, handler, constraints, lb, ub
-            ),
-            emit=lambda kind, rows: state.dispatch(kind(ctx=ctx, candidates=rows)),
-        )
-
-        if self.duplicate_elimination is not None:
-            pop_x = ctx.population.get_array("x")
-            de = self.duplicate_elimination
-            _regenerate_duplicates(
-                cand,
-                target,
-                pop_x,
-                de,
-                lambda count: self._make_offspring(
-                    ctx, count, pop, popsize, lb, ub, handler, constraints
-                ),
-            )
-
-        state.dispatch(PostAskEvent(ctx=ctx, candidates=cand))
-
-        cand_pop = ctx.population.empty_like(capacity=target)
-        cand_pop.extend({"x": cand[:target]})
-        return ProposalBatch.from_allocator(
-            ctx.proposal_id_allocator,
-            candidates=cand_pop,
-            relations=ProposalRelations(row_count=len(cand_pop)),
-            requirements=FeedbackRequirement(quantities=()),
-        )
-
-    def _crossover_pairs(
-        self,
-        ctx: ExecutionContext,
-        parents_batch: np.ndarray,
-        lb: np.ndarray,
-        ub: np.ndarray,
-        mixed: bool,
-    ) -> np.ndarray:
-        """Return post-crossover offspring for a batch of parent groups."""
-        return _crossover_pairs(
-            ctx.problem,
-            parents_batch,
-            (lb, ub),
-            mixed=mixed,
-            variation_execution=self.variation_execution,
-            crossover=lambda: self.crossover,
-            integer_crossover=lambda: self.integer_crossover,
-            categorical_crossover=lambda: self.categorical_crossover,
-            gate_rng=lambda: ctx.rng,
-            operator_rng=lambda: ctx.rng,
-            context=ctx,
-        )
-
-    def _mutate_candidates(
-        self,
-        ctx: ExecutionContext,
-        cand: np.ndarray,
-        lb: np.ndarray,
-        ub: np.ndarray,
-        mixed: bool,
-    ) -> np.ndarray:
-        """Return post-mutation offspring for a batch of candidates."""
-        return _mutate_candidates(
-            ctx.problem,
-            cand,
-            (lb, ub),
-            mixed=mixed,
-            variation_execution=self.variation_execution,
-            mutation=lambda: self.mutation,
-            integer_mutation=lambda: self.integer_mutation,
-            categorical_mutation=lambda: self.categorical_mutation,
-            operator_rng=lambda: ctx.rng,
-            context=ctx,
-        )
-
-    def _repair_batch(
-        self,
-        ctx: ExecutionContext,
-        cand: np.ndarray,
-        handler: Any,
-        constraints: Any,
-        lb: np.ndarray,
-        ub: np.ndarray,
-    ) -> np.ndarray:
-        """Repair ``cand`` through ``handler``, then through the problem."""
-        return _repair(ctx.problem, cand, (lb, ub), handler, constraints)
-
-    def _make_offspring(
-        self,
-        ctx: ExecutionContext,
-        n_target: int,
-        pop: np.ndarray,
-        popsize: int,
-        lb: np.ndarray,
-        ub: np.ndarray,
-        handler: Any,
-        constraints: Any,
-    ) -> np.ndarray:
-        """Generate ``n_target`` offspring without dispatching events."""
-        mixed = bool(
-            ctx.problem.integer_mask.any() or ctx.problem.categorical_mask.any()
-        )
-        n_children = self.crossover.n_children
-        n_pair = math.ceil(n_target / n_children)
-        parent_idx = (
-            self.parent_selection.select(
-                ctx.population,
-                n_pair=n_pair,
-                n_parents=self.crossover.n_parents,
-                rng=ctx.rng,
-                comparator=algorithm_state(ctx).comparator,
-            )
-            % popsize
-        )
-        return _variation(
-            pop[parent_idx],
-            crossover=lambda parents: self._crossover_pairs(
-                ctx, parents, lb, ub, mixed
-            ),
-            mutation=lambda cand: self._mutate_candidates(ctx, cand, lb, ub, mixed),
-            repair=lambda cand: self._repair_batch(
-                ctx, cand, handler, constraints, lb, ub
-            ),
-        )
-
-    def tell(
-        self,
-        feedback: FeedbackBatch,
-        state: StateView,
-    ) -> StatePatch:
-        """
-        Update the population using (μ+λ) survivor selection.
-
-        Parameters
-        ----------
-        feedback : FeedbackBatch
-            Feedback delivered for the current proposal.
-        state : StateView
-            Read-only algorithm state view.
-        """
-        del feedback
-        ctx = algorithm_context(state)
-        offspring = ctx.offspring
-        if offspring is None:
-            raise ConfigurationError("GA.tell() requires an offspring population")
-        population = ctx.population
-        survivor_state = algorithm_state(ctx)
-        _select_survivors(
-            population,
-            offspring,
-            self.survivor_selection,
-            rng=survivor_state.rng,
-            comparator=survivor_state.comparator,
-        )
-        return StatePatch(writes={POPULATIONS_MAIN: population})
-
-    def _for_driver(self) -> _GAComponent:
-        """Return this algorithm's settings as a driven-run algorithm component."""
-        return _GAComponent(
-            crossover=self.crossover,
-            mutation=self.mutation,
-            parent_selection=self.parent_selection,
-            survivor_selection=self.survivor_selection,
-            integer_crossover=self.integer_crossover,
-            integer_mutation=self.integer_mutation,
-            categorical_crossover=self.categorical_crossover,
-            categorical_mutation=self.categorical_mutation,
-            duplicate_elimination=self.duplicate_elimination,
-            variation_execution=self.variation_execution,
-        )
-
-
-class _GAComponent(_AlgorithmComponent):
-    """The built-in genetic algorithm as a driven-run algorithm component.
-
-    Holds one GA configuration's operators, each at one attribute.  The
-    crossover gate draws from this component's position stream and every
-    operator and selection from the stream bound to its own position.
-    """
-
     _representation_requirement = RepresentationSpec(kind="vector")
-
-    def __init__(
-        self,
-        *,
-        crossover: Crossover,
-        mutation: Mutation,
-        parent_selection: ParentSelection,
-        survivor_selection: SurvivorSelection,
-        integer_crossover: Crossover,
-        integer_mutation: Mutation,
-        categorical_crossover: Crossover,
-        categorical_mutation: Mutation,
-        duplicate_elimination: DuplicateElimination | None = None,
-        variation_execution: (
-            Literal["batch", "sequential"] | dict[str, Literal["batch", "sequential"]]
-        ) = "batch",
-    ) -> None:
-        self.crossover = crossover
-        self.mutation = mutation
-        self.parent_selection = parent_selection
-        self.survivor_selection = survivor_selection
-        self.integer_crossover = integer_crossover
-        self.integer_mutation = integer_mutation
-        self.categorical_crossover = categorical_crossover
-        self.categorical_mutation = categorical_mutation
-        self.duplicate_elimination = duplicate_elimination
-        self.variation_execution = variation_execution
-        _resolve_variation_execution(self.variation_execution, "crossover")
-        _require_typed_crossover(crossover, integer_crossover, categorical_crossover)
 
     def check_problem(
         self, problem: ProblemView, population_size: int | None

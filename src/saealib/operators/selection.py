@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -16,21 +15,9 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
-    StateContract,
-)
-from saealib.core.state import RUNTIME_RNG
 from saealib.operators._rng import _operator_rng
 from saealib.population import Population
 from saealib.registry import register
-from saealib.space.representation import Var
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
@@ -38,35 +25,6 @@ if TYPE_CHECKING:
 
 class ParentSelection(Component):
     """Base class for parent selection operators."""
-
-    def contract(self) -> ComponentContract:
-        """Return the parent-selection contract."""
-        parents = DataSpec(
-            kind="Ordering",
-            bindings={"parent_count": Var(name="P")},
-        )
-        return ComponentContract(
-            ports={
-                "parent_selection": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="population",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="parents",
-                            direction=PortDirection.OUTPUT,
-                            data=parents,
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
 
     @abstractmethod
     def select(
@@ -143,27 +101,6 @@ class TournamentSelection(ParentSelection):
     def __init__(self, tournament_size: int):
         super().__init__()
         self.tournament_size = tournament_size
-
-    def contract(self) -> ComponentContract:
-        """Return the tournament-selection contract."""
-        base = super().contract()
-        role = base.ports["parent_selection"]
-        return replace(
-            base,
-            ports={
-                "parent_selection": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            required_services=(
-                                ServiceRequirement(name="ComparisonService"),
-                            ),
-                        ),
-                    ),
-                )
-            },
-        )
 
     def select(
         self,
@@ -282,27 +219,6 @@ class LinearRankSelection(ParentSelection):
     def __init__(self):
         super().__init__()
 
-    def contract(self) -> ComponentContract:
-        """Return the linear-rank-selection contract."""
-        base = super().contract()
-        role = base.ports["parent_selection"]
-        return replace(
-            base,
-            ports={
-                "parent_selection": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            required_services=(
-                                ServiceRequirement(name="ComparisonService"),
-                            ),
-                        ),
-                    ),
-                )
-            },
-        )
-
     def select(
         self,
         population: Population,
@@ -347,31 +263,6 @@ class LinearRankSelection(ParentSelection):
 
 class SurvivorSelection(Component):
     """Base class for survivor selection operators."""
-
-    def contract(self) -> ComponentContract:
-        """Return the survivor-selection contract."""
-        return ComponentContract(
-            ports={
-                "survivor_selection": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="pool",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="survivors",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(kind="Ordering"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
 
     @abstractmethod
     def select(
@@ -455,33 +346,6 @@ class TruncationSelection(SurvivorSelection):
             boundary, by default False.
         """
         self.randomize_ties = randomize_ties
-
-    def contract(self) -> ComponentContract:
-        """Return the truncation-selection contract."""
-        base = super().contract()
-        role = base.ports["survivor_selection"]
-        state = (
-            StateContract(reads=(RUNTIME_RNG,), writes=(RUNTIME_RNG,))
-            if self.randomize_ties
-            else StateContract()
-        )
-        return replace(
-            base,
-            state=state,
-            ports={
-                "survivor_selection": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            required_services=(
-                                ServiceRequirement(name="ComparisonService"),
-                            ),
-                        ),
-                    ),
-                )
-            },
-        )
 
     def select(
         self,

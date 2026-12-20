@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -18,21 +17,10 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
-)
 from saealib.operators._rng import _operator_rng
 from saealib.registry import register
 from saealib.space.representation import (
-    Fixed,
     RepresentationSpec,
-    Var,
 )
 from saealib.wrappers import (
     _checked_hook_result,
@@ -63,42 +51,6 @@ class Mutation(Component):
 
     prob: float = 1.0
     prob_var: float | None = None
-
-    def contract(self) -> ComponentContract:
-        """Return the mutation contract; mutate_range is required for every mutation."""
-        representation = Var(name="R")
-        candidate_count = Var(name="N")
-        data = DataSpec(
-            kind="GenomeBatch",
-            bindings={
-                "representation": representation,
-                "candidate_count": candidate_count,
-            },
-        )
-        bounds = (ServiceRequirement(name="BoundsService"),)
-        return ComponentContract(
-            ports={
-                "mutation": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="candidates",
-                            direction=PortDirection.INPUT,
-                            data=data,
-                            cardinality=MANY,
-                            required_services=bounds,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="mutants",
-                            direction=PortDirection.OUTPUT,
-                            data=data,
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
 
     def mutate(
         self,
@@ -340,37 +292,6 @@ class MutationUniform(Mutation):
         self.prob = prob
         self.prob_var = prob_var
 
-    def contract(self) -> ComponentContract:
-        """Return the real-valued uniform mutation contract."""
-        base = super().contract()
-        role = base.ports["mutation"]
-        input_data = role.inputs[0].data
-        output_data = role.outputs[0].data
-        input_bindings = dict(input_data.bindings)
-        output_bindings = dict(output_data.bindings)
-        input_bindings["representation"] = Fixed(value="real")
-        output_bindings["representation"] = Fixed(value="real")
-        return replace(
-            base,
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(input_data, bindings=input_bindings),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(output_data, bindings=output_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
-
     def mutate_batch(
         self,
         candidates_batch: np.ndarray,
@@ -507,37 +428,6 @@ class MutationPolynomial(Mutation):
         self.prob = prob
         self.eta = eta
         self.prob_var = prob_var
-
-    def contract(self) -> ComponentContract:
-        """Return the real-valued polynomial mutation contract."""
-        base = super().contract()
-        role = base.ports["mutation"]
-        input_data = role.inputs[0].data
-        output_data = role.outputs[0].data
-        input_bindings = dict(input_data.bindings)
-        output_bindings = dict(output_data.bindings)
-        input_bindings["representation"] = Fixed(value="real")
-        output_bindings["representation"] = Fixed(value="real")
-        return replace(
-            base,
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(input_data, bindings=input_bindings),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(output_data, bindings=output_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
 
     def mutate_batch(
         self,
@@ -681,38 +571,6 @@ class MutationGaussian(Mutation):
         self.prob = prob
         self.sigma = sigma
         self.prob_var = prob_var
-
-    def contract(self) -> ComponentContract:
-        """Return the real-valued Gaussian mutation contract."""
-        base = super().contract()
-        role = base.ports["mutation"]
-        input_data = role.inputs[0].data
-        output_data = role.outputs[0].data
-        input_bindings = dict(input_data.bindings)
-        output_bindings = dict(output_data.bindings)
-        input_bindings["representation"] = Fixed(value="real")
-        output_bindings["representation"] = Fixed(value="real")
-        return replace(
-            base,
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(input_data, bindings=input_bindings),
-                            required_services=(),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(output_data, bindings=output_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
 
     def mutate_batch(
         self,
@@ -918,37 +776,6 @@ class MutationIntegerUniform(_MutationDiscreteUniform):
         """
         super().__init__(prob, prob_var=prob_var)
 
-    def contract(self) -> ComponentContract:
-        """Return the integer mutation contract."""
-        base = super().contract()
-        role = base.ports["mutation"]
-        input_data = role.inputs[0].data
-        output_data = role.outputs[0].data
-        input_bindings = dict(input_data.bindings)
-        output_bindings = dict(output_data.bindings)
-        input_bindings["representation"] = Fixed(value="integer")
-        output_bindings["representation"] = Fixed(value="integer")
-        return replace(
-            base,
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(input_data, bindings=input_bindings),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(output_data, bindings=output_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
-
 
 class MutationCategorical(_MutationDiscreteUniform):
     """
@@ -981,37 +808,6 @@ class MutationCategorical(_MutationDiscreteUniform):
             Per-variable mutation probability. ``None`` uses ``min(0.5, 1/dim)``.
         """
         super().__init__(prob, prob_var=prob_var)
-
-    def contract(self) -> ComponentContract:
-        """Return the categorical mutation contract."""
-        base = super().contract()
-        role = base.ports["mutation"]
-        input_data = role.inputs[0].data
-        output_data = role.outputs[0].data
-        input_bindings = dict(input_data.bindings)
-        output_bindings = dict(output_data.bindings)
-        input_bindings["representation"] = Fixed(value="categorical")
-        output_bindings["representation"] = Fixed(value="categorical")
-        return replace(
-            base,
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(input_data, bindings=input_bindings),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(output_data, bindings=output_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
 
 
 class PostMutation(Mutation):
@@ -1053,10 +849,6 @@ class PostMutation(Mutation):
     def prob_var(self) -> float | None:  # ty: ignore[incompatible-property-override]
         """Return the per-variable mutation probability of the wrapped mutation."""
         return self.inner.prob_var
-
-    def contract(self) -> ComponentContract:
-        """Return the wrapped mutation's contract."""
-        return self.inner.contract()
 
     def mutate_batch(
         self,

@@ -1,9 +1,5 @@
 from saealib.algorithms.base import (
     Algorithm,
-    AskTellAlgorithm,
-    FeedbackConsumer,
-    ProposalRequest,
-    Proposer,
 )
 from saealib.algorithms.deap_algorithm import DeapGenerateUpdateAlgorithm
 from saealib.algorithms.ga import GA
@@ -15,11 +11,7 @@ __all__ = [
     "GA",
     "PSO",
     "Algorithm",
-    "AskTellAlgorithm",
     "DeapGenerateUpdateAlgorithm",
-    "FeedbackConsumer",
     "GenomeGA",
-    "ProposalRequest",
-    "Proposer",
     "PymooAlgorithm",
 ]

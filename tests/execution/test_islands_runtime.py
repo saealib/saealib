@@ -400,9 +400,7 @@ def test_islands_same_seed_repeats_rows_and_migration_events(
     def make_root() -> Islands:
         islands = [
             Optimizer(
-                strategy=_direct_component(
-                    n_offspring=3, algorithm=PSO()._for_driver()
-                ),
+                strategy=_direct_component(n_offspring=3, algorithm=PSO()),
                 initializer=RandomInitializer(4, 3),
                 termination=max_gen(2),
                 problem=base.derive(),
@@ -471,7 +469,7 @@ def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
 
     def pso_island(rows: Any) -> Optimizer:
         return Optimizer(
-            strategy=_direct_component(n_offspring=2, algorithm=PSO()._for_driver()),
+            strategy=_direct_component(n_offspring=2, algorithm=PSO()),
             initializer=FixedInitializer(rows),
             termination=max_gen(1),
             problem=base.derive(),
@@ -867,7 +865,7 @@ def test_islands_refuse_migration_when_own_component_declares_no_injected_rows()
 
 def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
     base = _problem()
-    algorithm = PymooAlgorithm(GA(pop_size=2))._for_driver()
+    algorithm = PymooAlgorithm(GA(pop_size=2))
     pymoo_island = Optimizer(
         strategy=_direct_component(n_offspring=2, algorithm=algorithm),
         initializer=RandomInitializer(2, 2),
@@ -1101,7 +1099,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
                 SwapMutation(),
                 SequentialSelection(),
                 TruncationSelection(),
-            )._for_driver()
+            )
             return Optimizer(
                 strategy=_direct_component(algorithm=algorithm, n_offspring=2),
                 initializer=GenomeInitializer(4, 4),
@@ -1133,7 +1131,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
                 SequenceMutation(alphabet=(0, 1, 2, 3), min_length=2, max_length=4),
                 SequentialSelection(),
                 TruncationSelection(),
-            )._for_driver()
+            )
             return Optimizer(
                 strategy=_direct_component(algorithm=algorithm, n_offspring=2),
                 initializer=GenomeInitializer(4, 4),
@@ -1218,7 +1216,7 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
                 SwapMutation(),
                 SequentialSelection(),
                 TruncationSelection(),
-            )._for_driver(),
+            ),
             n_offspring=2,
         ),
         initializer=GenomeInitializer(2, 2),
@@ -1232,7 +1230,7 @@ def test_islands_refuse_same_function_with_different_space_kinds() -> None:
                 SequenceMutation(alphabet=(0, 1), min_length=2, max_length=2),
                 SequentialSelection(),
                 TruncationSelection(),
-            )._for_driver(),
+            ),
             n_offspring=2,
         ),
         initializer=GenomeInitializer(2, 2),

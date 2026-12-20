@@ -47,14 +47,9 @@ from test_steady_state_runtime import (
 from test_surrogate_manager_runtime import RecordingComparison
 
 from saealib import (
-    GA,
     PSO,
-    CrossoverBLXAlpha,
-    MutationUniform,
     PreSelectionStrategy,
-    SequentialSelection,
     SerialEvaluator,
-    TruncationSelection,
     max_gen,
 )
 from saealib.acquisition import (
@@ -68,7 +63,6 @@ from saealib.acquisition import (
     WinRateAcquisition,
     gp_ucb_beta_schedule,
 )
-from saealib.algorithms.pso import _PSOComponent
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
@@ -147,7 +141,7 @@ class _RecordingCORS(CORSDistance):
         return reference
 
 
-class _RecordingSwarm(_PSOComponent):
+class _RecordingSwarm(PSO):
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
         self.tells = 0
@@ -249,12 +243,7 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
         build(planner=object())
     with pytest.raises(ConfigurationError, match="algorithm"):
         PreSelectionStrategy(10, 3)._for_driver(
-            algorithm=GA(
-                CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-                MutationUniform(prob_var=0.5),
-                SequentialSelection(),
-                TruncationSelection(),
-            ),
+            algorithm=object(),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         )
@@ -604,7 +593,7 @@ def test_split_reversed_and_streaming_partial_match_sync(kind: str) -> None:
     observations = []
     for mode in ("sync", "reversed", "partial"):
         problem = _problem()
-        algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
+        algorithm = _ga(problem) if kind == "ga" else PSO()
         evaluator = {
             "sync": SerialEvaluator(),
             "reversed": ReversedDelivery(),
@@ -655,7 +644,7 @@ def test_hard_budget_keeps_candidate_pool_for_default_planner(kind: str) -> None
     problem = _problem()
     log: list[np.ndarray] = []
     surrogate = _FaultyRBF(GaussianKernel(), log=log)
-    algorithm = _ga(problem, cls=_RecordingGA) if kind == "ga" else PSO()._for_driver()
+    algorithm = _ga(problem, cls=_RecordingGA) if kind == "ga" else PSO()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,

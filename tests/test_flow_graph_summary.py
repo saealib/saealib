@@ -11,7 +11,7 @@ from saealib.stages import (
 
 def test_builtin_stages_declare_known_or_state_only_flow() -> None:
     stages = _builtin_stage_instances_for_contracts()
-    assert len(stages) == len(discover_builtin_stages()) == 10
+    assert len(stages) == len(discover_builtin_stages()) == 8
     assert all(isinstance(stage.flow_summary(), StageFlowSummary) for stage in stages)
     for stage in stages:
         summary = stage.flow_summary()

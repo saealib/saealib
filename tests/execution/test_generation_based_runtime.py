@@ -50,16 +50,11 @@ from test_steady_state_runtime import (
 from test_surrogate_manager_runtime import RecordingComparison
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
     DirectStrategy,
     GenerationBasedStrategy,
-    MutationUniform,
     PreSelectionStrategy,
     RandomInitializer,
-    SequentialSelection,
     SerialEvaluator,
-    TruncationSelection,
     max_gen,
 )
 from saealib.acquisition import (
@@ -1576,12 +1571,7 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
     with pytest.raises(ConfigurationError, match="algorithm") as refused:
         _gb(
             problem,
-            algorithm=GA(
-                CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-                MutationUniform(prob_var=0.5),
-                SequentialSelection(),
-                TruncationSelection(),
-            ),
+            algorithm=object(),
         )
     assert "GenerationBasedStrategy" in str(refused.value)
     for planner in (EvaluateAll(), RatioEvaluation(0.4), TopKEvaluation(2)):

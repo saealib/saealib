@@ -49,8 +49,6 @@ from saealib.acquisition import (
     WinRateAcquisition,
     gp_ucb_beta_schedule,
 )
-from saealib.algorithms.ga import _GAComponent
-from saealib.algorithms.pso import _PSOComponent
 from saealib.component.position import Position
 from saealib.diagnostics import Severity
 from saealib.exceptions import (
@@ -222,7 +220,7 @@ def _missing_encoder_problem() -> Problem:
     )
 
 
-class _EmptyGA(_GAComponent):
+class _EmptyGA(GA):
     def ask(self, population, archive, *, n_offspring, comparator):
         del archive, n_offspring, comparator
         return population.empty_like(capacity=0)
@@ -362,7 +360,7 @@ class _PartialEvaluator(ScriptedEvaluator):
 def _ga(
     problem: Problem,
     *,
-    cls: type = _GAComponent,
+    cls: type = GA,
     deterministic: bool = False,
     **options: Any,
 ) -> Any:
@@ -370,23 +368,21 @@ def _ga(
         _MeanCrossover() if deterministic else CrossoverBLXAlpha(prob=1.0, alpha=0.4)
     )
     mutation = _ShiftMutation() if deterministic else MutationUniform(prob_var=0.5)
-    base = GA(
-        crossover, mutation, SequentialSelection(), TruncationSelection()
-    )._for_driver()
+    base = GA(crossover, mutation, SequentialSelection(), TruncationSelection())
     values = {name: getattr(base, name) for name in _FIELDS}
-    return base if cls is _GAComponent and not options else cls(**values, **options)
+    return base if cls is GA and not options else cls(**values, **options)
 
 
 def _genome_algorithm(problem: Problem) -> Any:
     return GenomeGA(
         OrderCrossover(), SwapMutation(), TournamentSelection(2), TruncationSelection()
-    )._for_driver()
+    )
 
 
 def _short_pso(problem: Problem) -> Any:
-    base = PSO()._for_driver()
+    base = PSO()
 
-    class ShortSwarm(_PSOComponent):
+    class ShortSwarm(PSO):
         _requires_full_population = True
 
         def ask(self, population, archive, *, n_offspring, comparator):
@@ -658,7 +654,7 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
     problem = _problem()
     with _runtime(
         problem,
-        _ib(problem, algorithm=PSO()._for_driver()),
+        _ib(problem, algorithm=PSO()),
         termination=max_gen(1),
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
@@ -673,7 +669,7 @@ def test_pso_mixed_tells_all_and_true_only_skips_tell() -> None:
         problem,
         _ib(
             problem,
-            algorithm=PSO()._for_driver(),
+            algorithm=PSO(),
             manager=manager,
             feedback_builder=TrueOnlyFeedback(),
         ),
@@ -798,12 +794,7 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     with pytest.raises(ConfigurationError, match="algorithm"):
         _ib(
             problem,
-            algorithm=GA(
-                CrossoverBLXAlpha(prob=1.0, alpha=0.4),
-                MutationUniform(prob_var=0.5),
-                SequentialSelection(),
-                TruncationSelection(),
-            ),
+            algorithm=object(),
         )
     with pytest.raises(ConfigurationError, match="acquisition"):
         _ib(problem, acquisition=object())
@@ -930,7 +921,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
         observations = []
         for mode in ("sync", "reversed", "partial"):
             problem = _problem()
-            algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
+            algorithm = _ga(problem) if kind == "ga" else PSO()
             evaluator = {
                 "sync": SerialEvaluator(),
                 "reversed": ReversedDelivery(),
@@ -966,7 +957,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
 def test_failed_true_rows_fall_back_to_predictions_by_id(kind: str) -> None:
     for mode in ("partial", "full"):
         problem = _problem()
-        algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
+        algorithm = _ga(problem) if kind == "ga" else PSO()
         evaluator = ScriptedEvaluator()
         evaluator.script[2] = (
             [("partial", 1), ("fail", 0)] if mode == "partial" else [("fail", 0)]
@@ -1024,7 +1015,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         problem,
         _ib(
             problem,
-            algorithm=PSO()._for_driver(),
+            algorithm=PSO(),
             manager=_manager(_NaNRegression()),
             feedback_builder=ComparatorWorstFallback(MixedFeedback()),
         ),
@@ -1068,7 +1059,7 @@ def test_default_ratio_planner_caps_true_evaluations_to_remaining_budget(
 ) -> None:
     problem = _problem()
     feedback = _RecordingFeedback()
-    algorithm = _ga(problem) if kind == "ga" else PSO()._for_driver()
+    algorithm = _ga(problem) if kind == "ga" else PSO()
     evaluator = ScriptedEvaluator()
     with _runtime(
         problem,
@@ -1434,7 +1425,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
 
 def test_pso_parameter_and_runtime_acquisition_replacement() -> None:
     problem = _problem()
-    algorithm = PSO()._for_driver()
+    algorithm = PSO()
     with _runtime(
         problem, _ib(problem, algorithm=algorithm), termination=max_gen(3), seed=73
     ) as run:

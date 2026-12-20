@@ -66,12 +66,6 @@ def test_adapters_run_and_preserve_bounds():
     assert np.all((mutants >= -1) & (mutants <= 1))
 
 
-def test_adapters_do_not_require_runtime_bounds_service():
-    crossover, mutation = _operators(3)
-    assert crossover.contract().ports["crossover"].inputs[0].required_services == ()
-    assert mutation.contract().ports["mutation"].inputs[0].required_services == ()
-
-
 def test_same_seed_reproduces_and_different_seed_changes_result():
     crossover, mutation = _operators(6)
     parents = np.random.default_rng(4).uniform(-1, 1, size=(3, 2, 6))

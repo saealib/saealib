@@ -281,7 +281,7 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
         _ObjectMutation(),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver()
+    )
     runtime = _runtime_configured(
         DrivenOptimizer(
             strategy=_direct_component(n_offspring=2, algorithm=driven_algorithm),

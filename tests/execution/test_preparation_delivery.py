@@ -9,7 +9,7 @@ from test_individual_based_runtime import _ga, _problem
 from test_preparation_component_checks import _diagnostics_for, _strategy
 from test_preparation_diagnostics import _root
 
-from saealib.algorithms.base import _AlgorithmComponent
+from saealib.algorithms.base import Algorithm
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.component.base import Component
 from saealib.component.position import Position
@@ -36,11 +36,11 @@ _STRATEGY = Position.parse("strategy")
 _ALGORITHM = Position.parse("strategy.algorithm")
 
 
-class _RequiringRuntimeCapability(_AlgorithmComponent):
+class _RequiringRuntimeCapability(Algorithm):
     _required_runtime_capabilities = ("partial_feedback",)
 
 
-class _CompleteBatchAlgorithm(_AlgorithmComponent):
+class _CompleteBatchAlgorithm(Algorithm):
     _requires_complete_batch = True
 
 
@@ -48,13 +48,13 @@ class _CompleteBatchSurrogate(RBFSurrogate):
     _requires_complete_batch = True
 
 
-class _UnreadableCompleteBatch(_AlgorithmComponent):
+class _UnreadableCompleteBatch(Algorithm):
     @property
     def _requires_complete_batch(self):
         raise RuntimeError("requirement lookup failed")
 
 
-class _NonBooleanCompleteBatch(_AlgorithmComponent):
+class _NonBooleanCompleteBatch(Algorithm):
     _requires_complete_batch = "yes"
 
 
@@ -113,9 +113,7 @@ def _rooted(
 def _pymoo(problem: Any, *, allow_partial_tell: bool = False) -> Any:
     from pymoo.algorithms.soo.nonconvex.ga import GA
 
-    return PymooAlgorithm(
-        GA(pop_size=4), allow_partial_tell=allow_partial_tell
-    )._for_driver()
+    return PymooAlgorithm(GA(pop_size=4), allow_partial_tell=allow_partial_tell)
 
 
 def _single(root: Any, problem: Any, code: str) -> Any:
@@ -246,7 +244,7 @@ def test_incompatible_feedback_lifecycle_error_and_valid_roots_have_none() -> No
     ids=("unreadable", "non-boolean"),
 )
 def test_malformed_feedback_lifecycle_declaration_is_a_warning(
-    consumer: type[_AlgorithmComponent], fragment: str
+    consumer: type[Algorithm], fragment: str
 ) -> None:
     problem = _problem()
     root = _rooted(consumer(), completion="partial_allowed")

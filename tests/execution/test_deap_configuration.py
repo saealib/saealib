@@ -31,9 +31,7 @@ def _problem() -> Problem:
 
 
 def _strategy(centroid: list[float], sigma: float) -> Any:
-    return DeapGenerateUpdateAlgorithm(
-        cma.Strategy(centroid, sigma, lambda_=4)
-    )._for_driver()
+    return DeapGenerateUpdateAlgorithm(cma.Strategy(centroid, sigma, lambda_=4))
 
 
 class _Holder(Component):

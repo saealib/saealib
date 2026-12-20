@@ -56,7 +56,7 @@ def _inner(
         MutationUniform(prob_var=0.5),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver()
+    )
     return Optimizer(
         strategy=_direct_component(n_offspring=n_offspring, algorithm=algorithm),
         initializer=RandomInitializer(n_offspring, n_offspring),

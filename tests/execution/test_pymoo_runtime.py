@@ -43,7 +43,7 @@ from saealib import (
     max_gen,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm, _PymooComponent
+from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.diagnostics import Severity
@@ -141,9 +141,9 @@ def _pymoo(
     engine: Any = None,
     *,
     allow_partial_tell: bool = False,
-) -> _PymooComponent:
+) -> PymooAlgorithm:
     engine = PymooGA(pop_size=4) if engine is None else engine
-    return PymooAlgorithm(engine, allow_partial_tell=allow_partial_tell)._for_driver()
+    return PymooAlgorithm(engine, allow_partial_tell=allow_partial_tell)
 
 
 def _ps(
@@ -287,7 +287,7 @@ class _StoringFailTellGA(_FailTellGA):
         return super().tell(*args, **kwargs)
 
 
-class _RefillablePymooComponent(_PymooComponent):
+class _RefillablePymooComponent(PymooAlgorithm):
     """Let a refill run tell a published ask in a later trial."""
 
     _allows_concurrent_asks = True
@@ -308,8 +308,8 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     problem = _problem()
     engine = PymooGA(pop_size=4)
     public = PymooAlgorithm(engine, allow_partial_tell=True)
-    component = public._for_driver()
-    assert isinstance(component, _PymooComponent)
+    component = public
+    assert isinstance(component, PymooAlgorithm)
     assert component.pymoo_algorithm is engine
     assert component._working_engine is None
     assert component.allow_partial_tell is True
@@ -322,15 +322,12 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
     assert [(attr.name, attr.dtype, attr.shape, attr.default) for attr in attrs] == [
         ("pymoo_idx", np.int64, (), -1)
     ]
-    assert roles_of(PymooAlgorithm) == ()
-    with pytest.raises(ConfigurationError, match="does not carry that role"):
-        _direct_component(n_offspring=4, algorithm=public)
+    assert _direct_component(n_offspring=4, algorithm=public).algorithm is public
 
     class Derived(PymooAlgorithm):
         pass
 
-    with pytest.raises(ConfigurationError, match="_for_driver"):
-        Derived(PymooGA(pop_size=4))._for_driver()
+    assert isinstance(Derived(PymooGA(pop_size=4)), Derived)
     evaluator = ScriptedEvaluator()
     with (
         pytest.raises(ConfigurationError, match="BoundsService"),
@@ -338,7 +335,7 @@ def test_component_assembly_roles_subclass_refusal_and_column_declaration() -> N
             _permutation_problem(),
             _direct_component(
                 n_offspring=4,
-                algorithm=PymooAlgorithm(PymooGA(pop_size=4))._for_driver(),
+                algorithm=PymooAlgorithm(PymooGA(pop_size=4)),
             ),
             evaluator,
             initializer=DrivenRandom(4, 4),
@@ -930,7 +927,7 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         mutation=mutation,
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
-    )._for_driver()
+    )
     strategy = _direct_component(n_offspring=4, algorithm=algorithm)
     with _runtime(
         problem,
@@ -1011,7 +1008,7 @@ def _drive_pymoo_tell_in_later_trial(
     failing: bool,
 ) -> tuple[tuple[int, int, int, int], dict[str, np.ndarray]]:
     problem = _problem()
-    public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))._for_driver()
+    public = PymooAlgorithm(_StoringFailTellGA(pop_size=4))
     component = _RefillablePymooComponent(
         pymoo_algorithm=public.pymoo_algorithm,
         allow_partial_tell=public.allow_partial_tell,

@@ -20,9 +20,8 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import TRUE
-from saealib.algorithms.ga import _GAComponent
-from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
-from saealib.algorithms.pso import PSO, _PSOComponent
+from saealib.algorithms.genome_ga import GenomeGA
+from saealib.algorithms.pso import PSO
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
@@ -125,7 +124,7 @@ def _recording_ga(
     problem: Problem, *, fail_ask_at: Any = (), fail_tell_at: Any = ()
 ) -> _RecordingGA:
     """Return a recording driven algorithm of the standard settings."""
-    settings = _ga()._for_driver()
+    settings = _ga()
     return _RecordingGA(
         **{name: getattr(settings, name) for name in _GA_FIELDS},
         fail_ask_at=fail_ask_at,
@@ -133,7 +132,7 @@ def _recording_ga(
     )
 
 
-class _RecordingGA(_GAComponent):
+class _RecordingGA(GA):
     """Record the asks and tells of a driven algorithm and fail on request.
 
     Both records are lists and a failure is queued by the ordinal of the call:
@@ -170,7 +169,7 @@ class _RecordingGA(_GAComponent):
             raise RuntimeError("the feedback was refused")
 
 
-class _WholePopulationGA(_GAComponent):
+class _WholePopulationGA(GA):
     """Declare that one proposal updates every row of the working population."""
 
     _requires_full_population = True
@@ -182,7 +181,7 @@ class _RefillingDirect(DirectStrategy):
     supports_async_refill = True
 
 
-class _CountingSwarm(_PSOComponent):
+class _CountingSwarm(PSO):
     """Record the asks of a driven swarm."""
 
     def __init__(self, **options: Any) -> None:
@@ -197,7 +196,7 @@ class _CountingSwarm(_PSOComponent):
 
 
 def _swarm(problem: Problem) -> _CountingSwarm:
-    component = PSO()._for_driver()
+    component = PSO()
     return _CountingSwarm(
         w=component.w,
         c1=component.c1,
@@ -206,10 +205,10 @@ def _swarm(problem: Problem) -> _CountingSwarm:
     )
 
 
-def _genome_component(problem: Problem) -> _GenomeGAComponent:
+def _genome_component(problem: Problem) -> GenomeGA:
     return GenomeGA(
         OrderCrossover(), SwapMutation(), SequentialSelection(), TruncationSelection()
-    )._for_driver()
+    )
 
 
 class _MeanCrossover(Crossover):
@@ -596,9 +595,7 @@ def test_a_driven_steady_state_refill_progresses_and_finishes(
         problem,
         evaluator,
         SteadyStateStrategy()._for_driver(
-            algorithm=_ga(
-                crossover=_MeanCrossover(), mutation=_ShiftMutation()
-            )._for_driver()
+            algorithm=_ga(crossover=_MeanCrossover(), mutation=_ShiftMutation())
         ),
         termination=max_gen(4),
         max_pending=max_pending,
@@ -729,16 +726,14 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
 
 def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
     with pytest.raises(ConfigurationError, match="updates every row"):
-        SteadyStateStrategy()._for_driver(algorithm=PSO()._for_driver())
+        SteadyStateStrategy()._for_driver(algorithm=PSO())
     with pytest.raises(ConfigurationError, match="updates every row"):
         _direct_component(
             n_offspring=1,
-            algorithm=PSO()._for_driver(),
+            algorithm=PSO(),
             supports_async_refill=True,
         )
-    whole = _WholePopulationGA(
-        **{name: getattr(_ga()._for_driver(), name) for name in _GA_FIELDS}
-    )
+    whole = _WholePopulationGA(**{name: getattr(_ga(), name) for name in _GA_FIELDS})
     with pytest.raises(ConfigurationError, match="updates every row"):
         _direct_component(n_offspring=1, algorithm=whole, supports_async_refill=True)
     with pytest.raises(ConfigurationError, match="updates every row"):
@@ -755,7 +750,7 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
     runtime = _runtime(
         _sphere_problem(),
         SerialEvaluator(),
-        DirectStrategy(1)._for_driver(algorithm=PSO()._for_driver()),
+        DirectStrategy(1)._for_driver(algorithm=PSO()),
     )
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED

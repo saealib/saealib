@@ -36,7 +36,7 @@ def _search(size: int, generations: int, problem: Problem | None = None) -> Opti
         MutationUniform(prob_var=0.3),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver()
+    )
     return Optimizer(
         strategy=DirectStrategy()._for_driver(algorithm=algorithm),
         initializer=RandomInitializer(size, size),

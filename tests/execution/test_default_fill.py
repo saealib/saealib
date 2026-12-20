@@ -115,7 +115,7 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
 
     strategy = optimizer.strategy
     assert isinstance(strategy, _IndividualBasedStrategyComponent)
-    assert type(strategy.algorithm).__name__ == "_GAComponent"
+    assert type(strategy.algorithm).__name__ == "GA"
     assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
     assert type(strategy.acquisition).__name__ == "MeanPrediction"
     assert type(strategy.evaluation_planner).__name__ == "RatioEvaluation"
@@ -132,23 +132,23 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     (
         (
             lambda: IndividualBasedStrategy(0.1),
-            "_GAComponent",
+            "GA",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
         (
             lambda: GenerationBasedStrategy(5),
-            "_GAComponent",
+            "GA",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
-        (DirectStrategy, "_GAComponent", {"algorithm"}),
+        (DirectStrategy, "GA", {"algorithm"}),
         (
             lambda: PreSelectionStrategy(8, 2),
-            "_GAComponent",
+            "GA",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
         (
             lambda: IndividualBasedStrategy(0.1, algorithm=PSO()),
-            "_PSOComponent",
+            "PSO",
             {"surrogate_manager", "acquisition"},
         ),
     ),

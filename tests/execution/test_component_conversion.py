@@ -20,7 +20,6 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
-from saealib.algorithms.ga import _GAComponent
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
 from saealib.execution.bindings import _fill_defaults
@@ -112,7 +111,7 @@ def test_replacing_the_algorithm_with_an_old_style_operation_runs_it(
         _apply_replacement(runtime, path, selection)
         assert runtime.step() is StepStatus.ADVANCED
         algorithm = cast(Any, runtime.optimization.root.strategy).algorithm
-        assert isinstance(algorithm, _GAComponent)
+        assert isinstance(algorithm, GA)
         assert selection.calls > 0
     finally:
         runtime.close()
@@ -123,7 +122,7 @@ def test_replacing_with_a_driven_component_keeps_its_identity() -> None:
     runtime = _runtime(problem)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        driven = _ga()._for_driver()
+        driven = _ga()
         runtime.request(ReplaceComponent("strategy.algorithm", driven))
         assert runtime.step() is StepStatus.ADVANCED
         assert cast(Any, runtime.optimization.root.strategy).algorithm is driven
@@ -133,11 +132,11 @@ def test_replacing_with_a_driven_component_keeps_its_identity() -> None:
 
 def test_containers_and_driven_component_attributes_are_converted() -> None:
     old_operation = _ga()
-    driven = old_operation._for_driver()
+    driven = old_operation
     converted = _convert_components(
         {"operation": [old_operation], "driven": (driven,), "plain": 3}
     )
-    assert isinstance(converted["operation"][0], _GAComponent)
+    assert isinstance(converted["operation"][0], GA)
     assert converted["driven"][0] is driven
     assert converted["plain"] == 3
 
@@ -149,16 +148,16 @@ def test_containers_and_driven_component_attributes_are_converted() -> None:
     old_algorithm = _ga()
     strategy.algorithm = old_algorithm
     converted_strategy = _convert_components(strategy)
-    assert converted_strategy is not strategy
+    assert converted_strategy is strategy
     assert strategy.algorithm is old_algorithm
-    assert isinstance(converted_strategy.algorithm, _GAComponent)
+    assert isinstance(converted_strategy.algorithm, GA)
 
 
 def test_conversion_preserves_shared_objects_and_cycles() -> None:
     shared = _ga()
     pair = _convert_components([shared, shared])
     assert pair[0] is pair[1]
-    assert isinstance(pair[0], _GAComponent)
+    assert isinstance(pair[0], GA)
     mapped = _convert_components({"first": shared, "second": shared})
     assert mapped["first"] is mapped["second"]
 
@@ -185,8 +184,8 @@ def test_conversion_preserves_shared_objects_and_cycles() -> None:
     cycle.append(_ga())
     cycle.append(cycle)
     converted_cycle = _convert_components(cycle)
-    assert converted_cycle is not cycle
-    assert isinstance(converted_cycle[0], _GAComponent)
+    assert converted_cycle is cycle
+    assert isinstance(converted_cycle[0], GA)
     assert converted_cycle[1] is converted_cycle
 
 
@@ -197,7 +196,7 @@ def test_rejected_request_leaves_a_driven_component_unchanged() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         root_strategy = cast(Any, runtime.optimization.root.strategy)
         caller = IndividualBasedStrategy(0.1)._for_driver(
-            algorithm=_ga()._for_driver(),
+            algorithm=_ga(),
             surrogate_manager=root_strategy.surrogate_manager,
             acquisition=root_strategy.acquisition,
         )
@@ -207,7 +206,7 @@ def test_rejected_request_leaves_a_driven_component_unchanged() -> None:
             runtime.request(ReplaceComponent("strategy.nope", caller))
         assert caller.algorithm is old_algorithm
 
-        target = _ga()._for_driver()
+        target = _ga()
         with pytest.raises(ConfigurationError):
             runtime.request(SetParameter("strategy.nope", "algorithm", target))
         assert caller.algorithm is old_algorithm

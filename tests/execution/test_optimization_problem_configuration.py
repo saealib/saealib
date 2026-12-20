@@ -156,7 +156,7 @@ def test_preparation_checks_an_explicit_child_problem() -> None:
 def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
     root_problem = _sphere_problem(n_obj=2)
     child_problem = _sphere_problem(n_obj=1)
-    strategy = _direct_component(n_offspring=3, algorithm=PSO()._for_driver())
+    strategy = _direct_component(n_offspring=3, algorithm=PSO())
     inner = Optimizer(
         strategy=strategy,
         initializer=None,
@@ -172,7 +172,7 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
 
     bad_problem = _sphere_problem(n_obj=2)
     bad_inner = Optimizer(
-        strategy=_direct_component(n_offspring=3, algorithm=PSO()._for_driver()),
+        strategy=_direct_component(n_offspring=3, algorithm=PSO()),
         initializer=None,
         termination=max_gen(1),
         problem=bad_problem,
@@ -267,7 +267,7 @@ def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem(
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        replacement = PSO()._for_driver()
+        replacement = PSO()
         runtime.request(
             ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
         )
@@ -301,9 +301,7 @@ def test_entering_incompatible_child_component_is_refused_with_child_problem() -
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        runtime.request(
-            ReplaceComponent(runtime.tree.position_of(algorithm), PSO()._for_driver())
-        )
+        runtime.request(ReplaceComponent(runtime.tree.position_of(algorithm), PSO()))
         with pytest.raises(ReplacementRejectedError, match="one objective"):
             for _ in range(20):
                 if runtime.step() is not StepStatus.WAITING:
@@ -330,7 +328,7 @@ def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        replacement = PSO()._for_driver()
+        replacement = PSO()
         runtime.request(
             ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
         )

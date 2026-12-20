@@ -9,11 +9,9 @@ from unittest.mock import MagicMock
 
 import numpy as np
 from _algorithm_boundary import ask as algorithm_ask
-from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.context import OptimizationState
 from saealib.operators.crossover import CrossoverSBX
 from saealib.operators.mutation import MutationPolynomial
@@ -36,7 +34,7 @@ def _state(extra_attrs: list[PopulationAttribute] | None = None) -> Optimization
     return evaluated_state(problem, 4, 7, extra_attrs)
 
 
-def test_registry_is_not_used_by_ga_pso_or_pymoo_bound_paths() -> None:
+def test_algorithms_resolve_bounds_once_per_ask() -> None:
     state = _state(
         [
             PopulationAttribute("velocity", float, (2,), default=0.0),
@@ -62,7 +60,7 @@ def test_registry_is_not_used_by_ga_pso_or_pymoo_bound_paths() -> None:
         state,
         cast(Any, SimpleNamespace(dispatch=lambda event: None)),
     )
-    assert not require.called
+    require.assert_any_call("BoundsService")
 
     require.reset_mock()
     algorithm_ask(
@@ -70,14 +68,15 @@ def test_registry_is_not_used_by_ga_pso_or_pymoo_bound_paths() -> None:
         state,
         cast(Any, SimpleNamespace(dispatch=lambda event: None)),
     )
-    assert not require.called
+    require.assert_any_call("BoundsService")
 
     state = _state()
     registry = state.problem.space.services
     require = MagicMock(side_effect=registry.require)
     registry.require = require  # type: ignore[assignment]
-    algorithm = PymooAlgorithm(PymooGA(pop_size=4))
-    algorithm._build_pymoo_problem(state)
+    from saealib.algorithms.pymoo_algorithm import _build_pymoo_problem
+
+    _build_pymoo_problem(state.problem, (state.problem.lb, state.problem.ub))
     assert not require.called
 
 

@@ -19,10 +19,7 @@ from saealib.core.state import (
     EVALUATIONS_PLAN_STATE,
     FEEDBACK_RESULT,
     POPULATIONS_MAIN,
-    PROPOSALS_CURRENT,
-    PROPOSALS_ID_ALLOCATOR,
     PROPOSALS_OFFSPRING,
-    RUNTIME_CANDIDATE_ID_ALLOCATOR,
     RUNTIME_DECISION_COUNT,
     RUNTIME_GENERATION,
     RUNTIME_RNG,
@@ -34,12 +31,10 @@ from saealib.pipeline import Stage
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
-    AskStage,
     CountGenerationStage,
     FeedbackStage,
     PendingEvaluationContextStage,
     SortByScoreStage,
-    TellStage,
     TopKSelectionStage,
     TrueEvaluationStage,
 )
@@ -62,7 +57,6 @@ class _ContractComponent:
 
 OPERATIONAL_STAGES = (
     CountGenerationStage,
-    AskStage,
     PendingEvaluationContextStage,
     AcquisitionStage,
     TopKSelectionStage,
@@ -70,7 +64,6 @@ OPERATIONAL_STAGES = (
     TrueEvaluationStage,
     ArchiveUpdateStage,
     FeedbackStage,
-    TellStage,
 )
 
 
@@ -80,7 +73,6 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
 
     return (
         CountGenerationStage(),
-        AskStage(held()),
         PendingEvaluationContextStage(held()),
         AcquisitionStage(held()),
         TopKSelectionStage(k=1),
@@ -88,7 +80,6 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
         TrueEvaluationStage(held()),
         ArchiveUpdateStage(),
         FeedbackStage(held()),
-        TellStage(held()),
     )
 
 
@@ -101,21 +92,6 @@ def test_all_operational_stages_have_exact_direct_state_contracts() -> None:
         CountGenerationStage: (
             {RUNTIME_GENERATION, EVALUATIONS_PENDING},
             {RUNTIME_GENERATION},
-        ),
-        AskStage: (
-            {
-                PROPOSALS_OFFSPRING,
-                PROPOSALS_ID_ALLOCATOR,
-                EVALUATIONS_PLAN,
-                EVALUATIONS_PLAN_STATE,
-                RUNTIME_CANDIDATE_ID_ALLOCATOR,
-            },
-            {
-                PROPOSALS_OFFSPRING,
-                PROPOSALS_CURRENT,
-                RUNTIME_CANDIDATE_ID_ALLOCATOR,
-                EVALUATED_OFFSPRING,
-            },
         ),
         PendingEvaluationContextStage: (set(), set()),
         AcquisitionStage: (
@@ -162,18 +138,6 @@ def test_all_operational_stages_have_exact_direct_state_contracts() -> None:
             },
             {PROPOSALS_OFFSPRING, FEEDBACK_RESULT},
         ),
-        TellStage: (
-            {
-                PROPOSALS_OFFSPRING,
-                PROPOSALS_CURRENT,
-                FEEDBACK_RESULT,
-                EVALUATED_OFFSPRING,
-                EVALUATIONS_PLAN,
-                EVALUATIONS_PLAN_STATE,
-                EVALUATION_UPDATES,
-            },
-            set(),
-        ),
     }
     for stage in OPERATIONAL_STAGE_INSTANCES:
         stage_type = type(stage)
@@ -207,11 +171,13 @@ def test_transient_contract_keys_are_boundary_vocabulary_only() -> None:
 
 def test_held_component_contract_is_a_part_not_the_stage_state_contract() -> None:
     stage = next(
-        stage for stage in OPERATIONAL_STAGE_INSTANCES if isinstance(stage, AskStage)
+        stage
+        for stage in OPERATIONAL_STAGE_INSTANCES
+        if isinstance(stage, TrueEvaluationStage)
     )
     ask = stage.contract()
     assert ask.parts
-    assert ask.parts[0].name == "_algorithm"
+    assert ask.parts[0].name == "_evaluator"
     assert getattr(stage, ask.parts[0].name) is not None
     assert PROPOSALS_OFFSPRING in ask.state.writes
     assert ask.parts[0].contract.state != ask.state

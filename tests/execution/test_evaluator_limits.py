@@ -96,7 +96,7 @@ def _direct_root(n: int = 2, *, archive: int | None = None) -> Any:
         mutation=_ga_operators()[1],
         parent_selection=_ga_operators()[2],
         survivor_selection=_ga_operators()[3],
-    )._for_driver()
+    )
     return Optimizer(
         strategy=DirectStrategy(n)._for_driver(algorithm=algorithm),
         initializer=LHSInitializer(size, n, seed=7),
@@ -913,7 +913,7 @@ def test_islands_refuse_an_algorithm_that_takes_no_rows_under_migration() -> Non
             mutation=_ga_operators()[1],
             parent_selection=_ga_operators()[2],
             survivor_selection=_ga_operators()[3],
-        )._for_driver()
+        )
         return _island(
             problem,
             rows,
@@ -1031,7 +1031,7 @@ def _limited_run_setup(
         mutation=operators[1],
         parent_selection=operators[2],
         survivor_selection=operators[3],
-    )._for_driver()
+    )
     strategy = (
         DirectStrategy(8) if kind == "batch" else SteadyStateStrategy()
     )._for_driver(algorithm=algorithm)

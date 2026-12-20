@@ -966,6 +966,7 @@ class _Runtime:
         self.on_rejection = on_rejection
         self.seed = immutable_seed(seed)
         self.allocator = IDAllocator()
+        self._run_token = object()
         hooks = _RoleHooks(allocator=self.allocator, trace=[] if trace else None)
         store = _BindingStore(hooks=hooks)
         problems_by_position = position_problems(tree, problem)
@@ -1818,7 +1819,7 @@ class _Optimization:
         attributes, declared, _first = _columns(problem, root_part)
         self._declared_names: dict[Position, frozenset[str]] = declared
         population, archive, pareto_archive = _empty_collections(
-            problem, attributes, self.tables.stream(position)
+            problem, attributes, self.tables.stream(position), self._run._run_token
         )
         self._published = _PublishedCollections(
             population=population,
@@ -5003,6 +5004,7 @@ def _copy_collection(source: Any) -> Any:
             dense=getattr(source, "_dense_numeric_view", None),
             stored_options=source,
         )
+        copied._run_token = source._run_token
     else:
         copied = source.empty_like(capacity=capacity)
     copied._extend_internal(source, preserve_ids=True)
@@ -5239,7 +5241,7 @@ def _append_evaluated_rows(optimization: Any, trial: Any, requests: list[Any]) -
 
 
 def _empty_collections(
-    problem: Any, attributes: list[PopulationAttribute], rng: Any
+    problem: Any, attributes: list[PopulationAttribute], rng: Any, run_token: object
 ) -> tuple[Population, Archive, ParetoArchive]:
     """Create the empty collections a run starts from."""
     genomes = problem.space.sample(0, rng)
@@ -5265,6 +5267,9 @@ def _empty_collections(
         genomes=genomes.take([]),
         dense=dense,
     )
+    population._run_token = run_token
+    archive._run_token = run_token
+    pareto_archive._run_token = run_token
     return population, archive, pareto_archive
 
 

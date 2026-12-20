@@ -127,6 +127,7 @@ class Population(Generic[T_Individual]):
         if genomes is not None:
             init_capacity = max(init_capacity, len(genomes))
         self._capacity = init_capacity
+        self._run_token: object | None = None
         self.space = space
         self._size = 0
         self._structure_version = 0
@@ -450,8 +451,8 @@ class Population(Generic[T_Individual]):
         Raises
         ------
         ValidationError
-            If the source supplies assigned candidate IDs through this public
-            method, or omits genomes required by a custom representation.
+            If assigned IDs are duplicated or do not belong to evaluated rows
+            from the same run, or a custom representation lacks genomes.
 
         Notes
         -----
@@ -459,7 +460,17 @@ class Population(Generic[T_Individual]):
         as needed, and cached values and structure-dependent views are
         invalidated.
         """
-        self._extend_internal(other, preserve_ids=False)
+        preserve_ids = (
+            isinstance(other, Population)
+            and self._run_token is not None
+            and other._run_token is self._run_token
+        )
+        if preserve_ids:
+            sources = other.get_array(OBJECTIVE_SOURCE_COLUMN)[: len(other)]
+            preserve_ids = not np.any(
+                (other.id != -1) & (sources == UNKNOWN_SOURCE_CODE)
+            )
+        self._extend_internal(other, preserve_ids=preserve_ids)
 
     def _validate_incoming_ids(
         self,
@@ -885,13 +896,15 @@ class Population(Generic[T_Individual]):
             if self._legacy_scalar_x or isinstance(self._genome_batch, DenseVectorBatch)
             else self.genomes.take([])
         )
-        return self.__class__(
+        result = self.__class__(
             self.attrs,
             capacity,
             genomes=genome_template,
             space=self.space,
             dense_numeric_view=self._dense_numeric_view,
         )
+        result._run_token = self._run_token
+        return result
 
     @overload
     def get(self, key: str) -> np.ndarray | None: ...

@@ -868,7 +868,9 @@ class ArchiveMixin:
             kwargs["atol"] = self._atol_override
         if self._rtol_override is not None:
             kwargs["rtol"] = self._rtol_override
-        return self.__class__(self.attrs, capacity, **kwargs)
+        result = self.__class__(self.attrs, capacity, **kwargs)
+        result._run_token = self._run_token
+        return result
 
 
 class Archive(ArchiveMixin, Population):

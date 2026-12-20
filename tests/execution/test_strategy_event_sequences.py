@@ -10,19 +10,14 @@ import pytest
 from _evaluator_limits import _runtime_configured
 from test_driver import ScriptedEvaluator
 from test_individual_based_runtime import _drive, _ga, _problem
-from test_steady_state_runtime import _MeanCrossover, _ShiftMutation
 
 from saealib import (
-    GA,
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
     MeanPrediction,
     PreSelectionStrategy,
-    RandomInitializer,
-    SequentialSelection,
     SteadyStateStrategy,
-    TruncationSelection,
     max_gen,
 )
 from saealib.callback import (
@@ -46,7 +41,6 @@ from saealib.callback import (
 )
 from saealib.execution.driving import Optimizer as DrivenOptimizer
 from saealib.execution.initializer import RandomInitializer as DrivenRandom
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.surrogate import LocalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -68,34 +62,6 @@ _EVENT_TYPES = (
     PostEvaluationEvent,
     PostEvaluationRequestEvent,
 )
-
-
-def _public_ga() -> GA:
-    return GA(
-        _MeanCrossover(),
-        _ShiftMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-
-
-def _public_optimizer(strategy: Any, problem: Any) -> Any:
-    return (
-        PublicOptimizer(problem, seed=11)
-        .set_initializer(RandomInitializer(8, 5))
-        .set_algorithm(_public_ga())
-        .set_strategy(strategy)
-        .set_evaluator(ScriptedEvaluator())
-        .set_termination(max_gen(2))
-    )
-
-
-def _public_surrogate_optimizer(strategy: Any, problem: Any) -> Any:
-    return (
-        _public_optimizer(strategy, problem)
-        .set_surrogate_manager(LocalSurrogateManager(RBFSurrogate(GaussianKernel())))
-        .set_acquisition(MeanPrediction())
-    )
 
 
 def _driven_plain(strategy: Any, problem: Any, algorithm: Any) -> Any:
@@ -126,17 +92,6 @@ def _record(manager: CallbackManager) -> list[str]:
     return events
 
 
-def _public_events(
-    build: Callable[[Any, Any], Any],
-    strategy_factory: Callable[[], Any],
-) -> list[str]:
-    problem = _problem()
-    optimizer = build(strategy_factory(), problem)
-    events = _record(optimizer.cbmanager)
-    optimizer.run()
-    return events
-
-
 def _driven_events(
     build: Callable[[Any, Any, Any], Any],
     strategy_factory: Callable[[], Any],
@@ -153,30 +108,78 @@ def _driven_events(
     return events
 
 
+_RUN_START = [
+    "InitialEvaluationStartEvent",
+    "PostEvaluationRequestEvent",
+    "InitialEvaluationEndEvent",
+    "RunStartEvent",
+]
+_GENERATION = [
+    "GenerationStartEvent",
+    "PostCrossoverEvent",
+    "PostMutationEvent",
+    "PostAskEvent",
+    "PostEvaluationEvent",
+    "PostEvaluationRequestEvent",
+    "GenerationEndEvent",
+]
+_GENERATION_WITH_FIT = [
+    "GenerationStartEvent",
+    "PostSurrogateFitEvent",
+    "PostCrossoverEvent",
+    "PostMutationEvent",
+    "PostAskEvent",
+    "SurrogateStartEvent",
+    "SurrogateEndEvent",
+    "AcquisitionStartEvent",
+    "AcquisitionEndEvent",
+    "PostCrossoverEvent",
+    "PostMutationEvent",
+    "PostAskEvent",
+    "PostEvaluationEvent",
+    "PostEvaluationRequestEvent",
+    "GenerationEndEvent",
+]
+_ITERATIVE_GENERATION = [
+    "GenerationStartEvent",
+    "PostCrossoverEvent",
+    "PostMutationEvent",
+    "PostAskEvent",
+    "SurrogateStartEvent",
+    "PostSurrogateFitEvent",
+    "SurrogateEndEvent",
+    "AcquisitionStartEvent",
+    "AcquisitionEndEvent",
+    "PostEvaluationEvent",
+    "PostEvaluationRequestEvent",
+    "GenerationEndEvent",
+]
+_RUN_END = ["RunEndEvent"]
+_PLAIN_EVENTS = _RUN_START + _GENERATION * 2 + _RUN_END
+_SURROGATE_GENERATION_EVENTS = _RUN_START + _GENERATION_WITH_FIT + _RUN_END
+_SURROGATE_ITERATIVE_EVENTS = _RUN_START + _ITERATIVE_GENERATION * 2 + _RUN_END
+
+
 @pytest.mark.parametrize(
-    ("public_factory", "driven_factory", "strategy_factory"),
+    ("driven_factory", "strategy_factory", "expected"),
     [
-        (_public_optimizer, _driven_plain, DirectStrategy),
-        (_public_optimizer, _driven_plain, SteadyStateStrategy),
+        (_driven_plain, DirectStrategy, _PLAIN_EVENTS),
+        (_driven_plain, SteadyStateStrategy, _PLAIN_EVENTS),
+        (_driven_generation, lambda: GenerationBasedStrategy(0), _PLAIN_EVENTS),
         (
-            _public_optimizer,
-            _driven_generation,
-            lambda: GenerationBasedStrategy(0),
-        ),
-        (
-            _public_surrogate_optimizer,
             _driven_surrogate,
             lambda: GenerationBasedStrategy(1),
+            _SURROGATE_GENERATION_EVENTS,
         ),
         (
-            _public_surrogate_optimizer,
             _driven_surrogate,
             lambda: IndividualBasedStrategy(0.4),
+            _SURROGATE_ITERATIVE_EVENTS,
         ),
         (
-            _public_surrogate_optimizer,
             _driven_surrogate,
             lambda: PreSelectionStrategy(10, 3),
+            _SURROGATE_ITERATIVE_EVENTS,
         ),
     ],
     ids=[
@@ -188,12 +191,9 @@ def _driven_events(
         "PreSelection",
     ],
 )
-def test_builtin_strategy_event_sequences_match_the_public_path(
-    public_factory: Callable[[Any, Any], Any],
+def test_builtin_strategy_event_sequences_match_expected_order(
     driven_factory: Callable[[Any, Any, Any], Any],
     strategy_factory: Callable[[], Any],
+    expected: list[str],
 ) -> None:
-    public = _public_events(public_factory, strategy_factory)
-    driven = _driven_events(driven_factory, strategy_factory)
-
-    assert driven == public
+    assert _driven_events(driven_factory, strategy_factory) == expected

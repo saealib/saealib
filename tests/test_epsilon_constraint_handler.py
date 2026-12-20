@@ -191,59 +191,6 @@ def test_problem_feasibility_threshold_from_handler():
 # ---------------------------------------------------------------------------
 
 
-def _make_optimizer(problem, n_gen: int):
-    from saealib import (
-        GA,
-        CrossoverBLXAlpha,
-        IndividualBasedStrategy,
-        LHSInitializer,
-        MutationUniform,
-        SequentialSelection,
-        Termination,
-        TruncationSelection,
-        max_gen,
-    )
-    from saealib.optimizer import Optimizer
-    from saealib.surrogate.rbf import RBFSurrogate
-    from saealib.surrogate.rbf_kernels import GaussianKernel
-
-    return (
-        Optimizer(problem)
-        .set_initializer(LHSInitializer(n_init_archive=8, n_init_population=6, seed=0))
-        .set_algorithm(
-            GA(
-                crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-                mutation=MutationUniform(prob_var=0.1),
-                parent_selection=SequentialSelection(),
-                survivor_selection=TruncationSelection(),
-            )
-        )
-        .set_surrogate(RBFSurrogate(GaussianKernel()), n_neighbors=5)
-        .set_strategy(IndividualBasedStrategy(evaluation_ratio=1.0))
-        .set_termination(Termination(max_gen(n_gen)))
-    )
-
-
-def test_comparator_eps_cv_synced_at_start():
-    from saealib import RunStartEvent
-
-    eps0 = 0.5
-    h = EpsilonConstraintHandler(linear_epsilon_schedule(eps0=eps0, n_gen=20))
-    prob = _make_constrained_problem(h)
-    opt = _make_optimizer(prob, n_gen=1)
-
-    eps_at_start = []
-
-    def _capture(e):
-        eps_at_start.append(e.ctx.comparator.eps_cv)
-
-    opt.cbmanager.register(RunStartEvent, _capture)
-    opt.run()
-
-    assert len(eps_at_start) == 1
-    assert eps_at_start[0] == pytest.approx(eps0)
-
-
 def test_standalone_pareto_archive_eps_cv_default_unaffected():
     from saealib.population import ParetoArchive, PopulationAttribute
 

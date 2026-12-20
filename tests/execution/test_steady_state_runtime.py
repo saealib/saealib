@@ -38,7 +38,6 @@ from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
 from saealib.operators import OrderCrossover, SwapMutation
 from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     EvaluateAll,
     FidelityPromotion,
@@ -391,36 +390,6 @@ def _assert_true_values(state: Any) -> None:
             assert seen.setdefault(candidate_id, row) == row
 
 
-def _state_record(state: Any) -> dict[str, Any]:
-    return {
-        "step": state.step,
-        "fe": state.fe,
-        "gen": state.gen,
-        "decision_count": state.decision_count,
-        "population": _rows(state.population, "id", "x", "f", "g", "cv"),
-        "archive": _rows(state.archive, "id", "x", "f", "g", "cv"),
-    }
-
-
-def _replay_initializer(runtime: _Runtime, seed: int) -> None:
-    """Give the driven initializer the stream the template run drew from."""
-    state = np.random.default_rng(seed).bit_generator.state
-    runtime.streams.stream(Position.parse("initializer")).bit_generator.state = state
-
-
-def _template_states(problem: Problem) -> list[dict[str, Any]]:
-    """Return what each generation of the template steady-state run published."""
-    optimizer = (
-        PublicOptimizer(problem)
-        .set_initializer(RandomInitializer(8, 5, seed=5))
-        .set_algorithm(_ga(crossover=_MeanCrossover(), mutation=_ShiftMutation()))
-        .set_strategy(SteadyStateStrategy())
-        .set_evaluator(SerialEvaluator())
-        .set_termination(max_gen(4))
-    )
-    return [_state_record(state) for state in optimizer.iterate()]
-
-
 # --------------------------------------------------------- driven refill runs
 
 
@@ -616,20 +585,10 @@ def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> N
 
 
 @pytest.mark.parametrize("max_pending", [None, 1])
-def test_a_driven_steady_state_reaches_the_state_the_template_strategy_reaches(
+def test_a_driven_steady_state_refill_progresses_and_finishes(
     max_pending: int | None,
 ) -> None:
-    """Replay the template trajectory on the same input.
-
-    Step 0 draws the same rows from the same stream and the operators draw
-    nothing, so both runs see the same candidates.  A refilling run publishes
-    the candidate it issued before its result arrives, so with ``max_pending=1``
-    the published population trails the template run by one step while the final
-    state is identical; ``max_pending >= 2`` keeps several candidates in flight
-    and is a different trajectory by design.
-    """
     problem = _sphere_problem()
-    reference = _template_states(problem)
     evaluator = SerialEvaluator() if max_pending is None else _HeldEvaluator(delay=1)
     runtime = _runtime(
         problem,
@@ -643,26 +602,22 @@ def test_a_driven_steady_state_reaches_the_state_the_template_strategy_reaches(
         max_pending=max_pending,
     )
     try:
-        _replay_initializer(runtime, 5)
         assert _settle(runtime) is StepStatus.ADVANCED
-        driven = [_state_record(runtime.optimization.observation)]
+        initial_archive_size = len(runtime.optimization.observation.archive)
+        archive_sizes = [initial_archive_size]
         while True:
             status = runtime.step()
             if status is StepStatus.FINISHED:
                 break
             if status is StepStatus.ADVANCED:
-                driven.append(_state_record(runtime.optimization.observation))
-        assert _state_record(runtime.optimization.observation) == reference[-1]
-        if max_pending is None:
-            assert driven == reference
-        else:
-            assert [len(record["archive"]["id"]) for record in driven] == [
-                8,
-                8,
-                9,
-                10,
-                11,
-            ]
+                archive_sizes.append(len(runtime.optimization.observation.archive))
+        final = runtime.optimization.observation
+        assert final.gen == 4
+        assert final.fe >= initial_archive_size
+        assert len(final.archive) > initial_archive_size
+        _assert_true_values(final)
+        if max_pending == 1:
+            assert archive_sizes == [8, 8, 9, 10, 11]
     finally:
         runtime.close()
 

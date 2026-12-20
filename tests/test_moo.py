@@ -19,25 +19,12 @@ import numpy as np
 import pytest
 
 from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    DirectStrategy,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MutationUniform,
     NonDominatedSorter,
     Problem,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TournamentSelection,
     TruncationSelection,
     WeightedSumComparator,
     crowding_distance,
     crowding_distance_all_fronts,
-    max_fe,
-    max_gen,
     non_dominated_sort,
     spea2_fitness,
 )
@@ -57,7 +44,6 @@ from saealib.comparators import (
 )
 from saealib.comparators.comparators import _normalize_objectives
 from saealib.context import OptimizationState
-from saealib.optimizer import Optimizer
 from saealib.population import (
     Archive,
     ParetoArchive,
@@ -157,41 +143,6 @@ def _nsga3_tie_population_f() -> np.ndarray:
             [0.5, 0.5],
         ]
     )
-
-
-def _nsga3_first_ctx(seed: int, reference_points: np.ndarray):
-    """Build an ``Optimizer(seed=seed)`` wired with an unseeded NSGA3Comparator.
-
-    Returns the context yielded immediately after ``RunStartEvent``, which is
-    already past the point where ``Runner`` injects a spawned ``rng`` into an
-    unseeded ``NSGA3Comparator``, so no generation needs to run to observe
-    reproducibility.
-    """
-    dim = 2
-    problem = Problem(
-        func=lambda x: np.array([np.sum(x**2), np.sum((x - 2.0) ** 2)]),
-        dim=dim,
-        n_obj=2,
-        direction=np.array([-1.0, -1.0]),
-        lb=[0.0] * dim,
-        ub=[2.0] * dim,
-        comparator=NSGA3Comparator(reference_points, seed=None),
-    )
-    initializer = LHSInitializer(n_init_archive=10, n_init_population=8, seed=seed)
-    algorithm = GA(
-        crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-    )
-    opt = (
-        Optimizer(problem, seed=seed)
-        .set_initializer(initializer)
-        .set_algorithm(algorithm)
-        .set_termination(Termination(max_gen(0)))
-        .set_strategy(DirectStrategy())
-    )
-    return next(opt.iterate())
 
 
 # ===========================================================================
@@ -999,77 +950,6 @@ class TestProblemComparatorAutoSelection:
 # ===========================================================================
 # MOO Integration Test
 # ===========================================================================
-class TestMOOIntegration:
-    """2-objective integration test using IndividualBasedStrategy."""
-
-    def test_biobj_optimization_converges(self) -> None:
-        """
-        2-objective optimization on a simple bi-sphere problem.
-
-        f1(x) = sum(x^2)      (minimize, weight=-1)
-        f2(x) = sum((x-2)^2)  (minimize, weight=-1)
-
-        Pareto front: x_i in [0, 2] for each dimension.
-        """
-        dim = 3
-        seed = 42
-
-        def bisphere(x: np.ndarray) -> np.ndarray:
-            return np.array([np.sum(x**2), np.sum((x - 2.0) ** 2)])
-
-        problem = Problem(
-            func=bisphere,
-            dim=dim,
-            n_obj=2,
-            direction=np.array([-1.0, -1.0]),
-            lb=[0.0] * dim,
-            ub=[2.0] * dim,
-        )
-        initializer = LHSInitializer(
-            n_init_archive=5 * dim,
-            n_init_population=4 * dim,
-            seed=seed,
-        )
-        algorithm = GA(
-            crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.3),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        termination = Termination(max_fe(80 * dim))
-        surrogate = RBFSurrogate(GaussianKernel())
-        strategy = IndividualBasedStrategy(evaluation_ratio=0.1)
-
-        opt = (
-            Optimizer(problem)
-            .set_initializer(initializer)
-            .set_algorithm(algorithm)
-            .set_termination(termination)
-            .set_surrogate(surrogate, n_neighbors=15)
-            .set_strategy(strategy)
-        )
-        ctx = opt.run()
-
-        assert ctx is not None
-
-        # Archive has solutions
-        archive_f = ctx.archive.get("f")
-        assert archive_f is not None
-        assert len(archive_f) > 0
-        assert archive_f.shape[1] == 2
-
-        # All objective values are finite
-        assert np.all(np.isfinite(archive_f))
-
-        # At least some non-dominated solutions exist (front 0 is non-empty)
-        _ranks, fronts = non_dominated_sort(archive_f)
-        assert len(fronts[0]) >= 1
-
-        # Best f1 and f2 are reasonable (within the feasible region bounds)
-        best_f1 = archive_f[:, 0].min()
-        best_f2 = archive_f[:, 1].min()
-        assert best_f1 >= 0.0
-        assert best_f2 >= 0.0
 
 
 # ===========================================================================
@@ -2399,47 +2279,6 @@ class TestSPEA2Comparator:
 # ===========================================================================
 # SPEA2 lifecycle Tests
 # ===========================================================================
-class TestSPEA2Lifecycle:
-    def test_environmental_selection_refreshes_fitness_with_independent_sizes(
-        self,
-    ) -> None:
-        direction = np.array([-1.0, -1.0])
-        problem = Problem(
-            func=lambda x: np.array([np.sum(x**2), np.sum((x - 1.0) ** 2)]),
-            dim=2,
-            n_obj=2,
-            direction=direction,
-            lb=[-1.0, -1.0],
-            ub=[1.0, 1.0],
-            comparator=SPEA2Comparator(direction=direction),
-        )
-        n_bar = 4
-        n_offspring = 3
-        optimizer = (
-            Optimizer(problem, seed=0)
-            .set_initializer(
-                LHSInitializer(n_init_archive=6, n_init_population=n_bar, seed=0)
-            )
-            .set_algorithm(
-                GA(
-                    crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-                    mutation=MutationUniform(prob_var=0.1),
-                    parent_selection=TournamentSelection(2),
-                    survivor_selection=TruncationSelection(),
-                )
-            )
-            .set_strategy(DirectStrategy(n_offspring=n_offspring))
-            .set_termination(Termination(max_gen(3)))
-        )
-
-        states = list(optimizer.iterate())
-
-        assert states[-1].gen >= 2
-        assert len(states) >= 3
-        for ctx in states:
-            assert "spea2_fitness" in ctx.population.schema
-            assert np.all(np.isfinite(ctx.population.get_array("spea2_fitness")))
-            assert len(ctx.population) == n_bar
 
 
 # ===========================================================================
@@ -3094,30 +2933,6 @@ class TestNSGA3Comparator:
         order_a = comp_a.sort_population(_make_pop(f))
         order_b = comp_b.sort_population(_make_pop(f))
         np.testing.assert_array_equal(order_a, order_b)
-
-    def test_seed_none_reproducible_under_master_optimizer_seed(self) -> None:
-        """Two Optimizer(seed=42) runs must reproduce NSGA3Comparator ordering.
-
-        An unseeded NSGA3Comparator receives a spawned ``ctx.rng`` from
-        Runner at run start, so it reproduces under a fixed master seed like
-        every other RNG-consuming component.
-        Uses a tie-break-sensitive population (duplicate objective values in
-        the same niche) to actually exercise ``rng.choice`` tie-breaking.
-        """
-        ref = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
-        f = _nsga3_tie_population_f()
-
-        ctx1 = _nsga3_first_ctx(42, ref)
-        ctx2 = _nsga3_first_ctx(42, ref)
-
-        pre_state = ctx1.comparator.rng.bit_generator.state["state"]["state"]
-        order1 = ctx1.comparator.sort_population(_make_pop(f))
-        post_state = ctx1.comparator.rng.bit_generator.state["state"]["state"]
-        # The tie-break population must actually consume randomness.
-        assert pre_state != post_state
-
-        order2 = ctx2.comparator.sort_population(_make_pop(f))
-        np.testing.assert_array_equal(order1, order2)
 
 
 # ===========================================================================

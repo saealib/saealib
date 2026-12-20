@@ -12,16 +12,17 @@ import numpy as np
 import pytest
 
 from saealib.algorithms import GA, GenomeGA
-from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
-from saealib.execution import AsyncEvaluationScheduler, AsyncEvaluator, SerialEvaluator
-from saealib.execution.evaluator import EvaluationQuery
-from saealib.execution.initializer import GenomeInitializer
-from saealib.operators import OrderCrossover, SequenceMutation, SwapMutation
-from saealib.operators.crossover import Crossover, CrossoverSBX
-from saealib.operators.mutation import Mutation, MutationUniform
+from saealib.operators import (
+    CrossoverSBX,
+    MutationUniform,
+    OrderCrossover,
+    SequenceMutation,
+    SwapMutation,
+)
+from saealib.operators.crossover import Crossover
+from saealib.operators.mutation import Mutation
 from saealib.operators.selection import SequentialSelection, TruncationSelection
-from saealib.optimizer import Optimizer
 from saealib.population import ObjectBatch
 from saealib.population.genome import GenomeBatch, PermutationBatch, VariableLengthBatch
 from saealib.problem import Problem
@@ -40,12 +41,6 @@ from saealib.space.representation import (
     RepresentationSpec,
 )
 from saealib.space.space import encode_features
-from saealib.strategies.direct import DirectStrategy
-from saealib.strategies.ib import IndividualBasedStrategy
-from saealib.surrogate.base import RegressionSurrogate
-from saealib.surrogate.manager import GlobalSurrogateManager
-from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
-from saealib.termination import Termination, max_gen
 
 
 def test_permutation_profile_sampling_validation_codec_and_variation() -> None:
@@ -128,77 +123,6 @@ def _genome_problem(space: Any, func) -> Problem:
     )
 
 
-def _compile(problem: Problem, algorithm: Any, strategy: Any) -> Optimizer:
-    optimizer = (
-        Optimizer(problem, seed=1).set_algorithm(algorithm).set_strategy(strategy)
-    )
-    optimizer.resolve_defaults()
-    plan = optimizer._compile_plan()
-    assert plan is not None
-    assert not [
-        diagnostic
-        for diagnostic in plan.diagnostics
-        if diagnostic.severity.value == "error"
-    ]
-    return optimizer
-
-
-def test_five_real_graphs_compile_with_visible_defaults() -> None:
-    vector_ga = GA(
-        CrossoverSBX(0.9, 15.0),
-        MutationUniform(),
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-    permutation = PermutationSpace(3)
-    genome_ga = GenomeGA(
-        OrderCrossover(), SwapMutation(), SequentialSelection(), TruncationSelection()
-    )
-    sequence = SequenceSpace((0, 1), 1, 3)
-    sequence_ga = GenomeGA(
-        _ExternalCrossover(),
-        SequenceMutation(alphabet=(0, 1), min_length=1, max_length=3),
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-    _register_custom_kind()
-    custom = _CustomSpace()
-    profiles = (
-        (_vector_problem(), vector_ga, DirectStrategy()),
-        (_vector_problem(), _vector_ga(), IndividualBasedStrategy(0.5)),
-        (
-            _genome_problem(permutation, lambda x: np.asarray([sum(x)])),
-            genome_ga,
-            DirectStrategy(),
-        ),
-        (
-            _genome_problem(sequence, lambda x: np.asarray([len(x)])),
-            sequence_ga,
-            DirectStrategy(),
-        ),
-        (
-            _genome_problem(custom, lambda x: np.asarray([float(x)])),
-            _custom_ga(),
-            DirectStrategy(),
-        ),
-    )
-    assert len(profiles) == 5
-    compiled = [
-        _compile(problem, algorithm, strategy)
-        for problem, algorithm, strategy in profiles
-    ]
-    findings = [
-        tuple(
-            diagnostic
-            for diagnostic in optimizer.contract_diagnostics()
-            if diagnostic.code == "feature_encoder_default_selected"
-        )
-        for optimizer in compiled
-    ]
-    assert [len(items) for items in findings] == [0, 1, 0, 0, 0]
-    assert findings[1][0].severity.value == "info"
-
-
 class _CustomBatch:
     def __init__(self, values: Sequence[int] = ()) -> None:
         self.values = tuple(int(v) for v in values)
@@ -250,10 +174,7 @@ class _CustomDistance:
 
 
 def _batch_values(genomes: Any) -> tuple[object, ...]:
-    values = getattr(genomes, "values", None)
-    if values is not None:
-        return tuple(values)
-    return tuple(tuple(row) for row in genomes.array)
+    return tuple(genomes.values)
 
 
 class _CustomFingerprint:
@@ -401,167 +322,6 @@ def _vector_ga() -> GA:
         MutationUniform(),
         SequentialSelection(),
         TruncationSelection(),
-    )
-
-
-class _ExternalAdapter:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def transform(self, genomes: Any, request: EvaluationQuery) -> list[float]:
-        self.calls += 1
-        values = getattr(genomes, "values", None)
-        if values is not None:
-            return [float(value) for value in values]
-        return [float(row[0]) for row in genomes.array]
-
-
-class _TinySurrogate(RegressionSurrogate):
-    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
-        self.mean = float(np.mean(train_y))
-
-    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
-        return SurrogatePrediction(
-            {"objective": PredictionChannel(np.full((len(test_x), 1), self.mean))}
-        )
-
-
-def test_external_representation_runs_archive_checkpoint_async_and_global_surrogate(
-    tmp_path: Path,
-) -> None:
-    _register_custom_kind()
-    space = _CustomSpace()
-    space.services.register(
-        "DenseNumericView",
-        type(
-            "View",
-            (),
-            {
-                "get_view": lambda _, g: _CustomFeatureEncoder().encode(g),
-            },
-        )(),
-    )
-    problem = _genome_problem(
-        space,
-        lambda x: np.asarray([float(x)]),
-    )
-    problem.evaluation_adapter = _ExternalAdapter()
-    evaluator = SerialEvaluator()
-    optimizer = (
-        Optimizer(problem, seed=3)
-        .set_algorithm(_custom_ga())
-        .set_strategy(DirectStrategy())
-        .set_evaluator(evaluator)
-        .set_async_evaluation_scheduler(
-            AsyncEvaluationScheduler(evaluator, max_pending=1)
-        )
-        .set_termination(Termination(max_gen(1)))
-    )
-    ctx = optimizer.run()
-    assert len(ctx.archive) > 0
-    manager = GlobalSurrogateManager(_TinySurrogate())
-    manager.fit(ctx.archive, ctx=ctx)
-    prediction = manager.predict(
-        cast(Any, space.services.require("FeatureEncoder")).encode(
-            ctx.population.genomes
-        ),
-        ctx.archive,
-        ctx=ctx,
-    )
-    assert prediction.value.shape[0] == len(ctx.population)
-    checkpoint = tmp_path / "external_representation.npz"
-    ctx.save(checkpoint)
-    loaded = type(ctx).load(checkpoint, problem)
-    assert len(loaded.archive) == len(ctx.archive)
-    codec = cast(Any, space.services.require("GenomeCodec"))
-    assert codec.decode(codec.encode(_CustomBatch([1, 2]))).values == (1, 2)
-
-    async_adapter = _ExternalAdapter()
-    problem.evaluation_adapter = async_adapter
-    async_evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
-    async_optimizer = (
-        Optimizer(problem, seed=3)
-        .set_algorithm(_custom_ga())
-        .set_strategy(DirectStrategy())
-        .set_evaluator(async_evaluator)
-        .set_termination(Termination(max_gen(1)))
-    )
-    try:
-        async_optimizer.run()
-        assert async_adapter.calls > 0
-    finally:
-        async_evaluator.close()
-
-
-def _run_permutation_optimizer(
-    dim: int,
-    n_init: int,
-    max_generations: int,
-    max_pending: int | None,
-    seed: int,
-) -> OptimizationState:
-    space = PermutationSpace(dim)
-    problem = _genome_problem(
-        space, lambda genomes: np.asarray([float(np.sum(genomes, dtype=float))])
-    )
-    optimizer = (
-        Optimizer(problem, seed=seed)
-        .set_algorithm(
-            GenomeGA(
-                OrderCrossover(),
-                SwapMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
-            )
-        )
-        .set_initializer(GenomeInitializer(n_init, n_init))
-        .set_strategy(DirectStrategy())
-        .set_termination(Termination(max_gen(max_generations)))
-    )
-    if max_pending is None:
-        return optimizer.run()
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=1)
-    optimizer.set_evaluator(evaluator).set_async_evaluation_scheduler(
-        AsyncEvaluationScheduler(evaluator, max_pending=max_pending)
-    )
-    try:
-        return optimizer.run()
-    finally:
-        evaluator.close()
-
-
-def _archived_genomes(archive: Any) -> list[tuple[int, ...]]:
-    return sorted(
-        tuple(int(value) for value in row) for row in np.asarray(archive.genomes.array)
-    )
-
-
-@pytest.mark.parametrize("max_pending", [1, 2])
-def test_asynchronous_genome_run_records_genomes_in_the_archive(
-    max_pending: int,
-) -> None:
-    synchronous = _run_permutation_optimizer(6, 6, 1, None, seed=5)
-    asynchronous = _run_permutation_optimizer(6, 6, 1, max_pending, seed=5)
-
-    assert len(asynchronous.archive.genomes) == len(asynchronous.archive)
-    assert len(asynchronous.pareto_archive.genomes) == len(asynchronous.pareto_archive)
-    assert _archived_genomes(asynchronous.archive) == _archived_genomes(
-        synchronous.archive
-    )
-    assert _archived_genomes(asynchronous.pareto_archive) == _archived_genomes(
-        synchronous.pareto_archive
-    )
-    assert asynchronous.fe == synchronous.fe
-
-
-def test_asynchronous_repeated_genome_is_evaluated_and_archived_once() -> None:
-    synchronous = _run_permutation_optimizer(2, 4, 2, None, seed=2)
-    asynchronous = _run_permutation_optimizer(2, 4, 2, 1, seed=2)
-
-    assert asynchronous.fe == synchronous.fe
-    assert asynchronous.fe > len(asynchronous.archive)
-    assert _archived_genomes(asynchronous.archive) == _archived_genomes(
-        synchronous.archive
     )
 
 

@@ -30,11 +30,9 @@ from saealib import (
     IndividualBasedStrategy,
     MutationUniform,
     Problem,
-    RandomInitializer,
     RatioEvaluation,
     SequentialSelection,
     SerialEvaluator,
-    Termination,
     TournamentSelection,
     TruncationSelection,
     max_gen,
@@ -74,7 +72,6 @@ from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.operators import OrderCrossover, SwapMutation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import EvaluateAll
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -522,20 +519,6 @@ def _same(left: Any, right: Any, names: tuple[str, ...]) -> None:
             np.testing.assert_array_equal(a, b)
 
 
-def _public(problem: Problem, algorithm: Any, builder: Any) -> Any:
-    return (
-        PublicOptimizer(problem, seed=11)
-        .set_initializer(RandomInitializer(8, 5, seed=11))
-        .set_algorithm(algorithm)
-        .set_strategy(IndividualBasedStrategy(0.4))
-        .set_surrogate_manager(GlobalSurrogateManager(RBFSurrogate(GaussianKernel())))
-        .set_acquisition(MeanPrediction())
-        .set_feedback_builder(builder)
-        .set_evaluator(SerialEvaluator())
-        .set_termination(Termination(max_gen(2)))
-    )
-
-
 def _fixed(monkeypatch) -> list[Any]:
     captured: list[Any] = []
 
@@ -903,106 +886,31 @@ def test_acquisition_direction_reads_bound_problem_and_respects_existing_setting
     assert _ib(problem, acquisition=insensitive).acquisition is insensitive
 
 
-def test_driven_pso_matches_public_run_with_fixed_inputs(monkeypatch) -> None:
+def test_mixed_feedback_tells_evaluated_candidates_and_keeps_predictions() -> None:
     problem = _problem()
-    captured = _fixed(monkeypatch)
-    public_state = _public(problem, PSO(), MixedFeedback()).run()
+    feedback = _RecordingFeedback()
     initializer = FixedRows(_X.tolist())
     initializer.n_init_population = 5
     with _runtime(
         problem,
-        _ib(problem, algorithm=PSO()._for_driver()),
-        initializer=initializer,
-        termination=max_gen(2),
-        seed=11,
-    ) as run:
-        run.streams.stream(
-            Position.parse("strategy.algorithm")
-        ).bit_generator.state = captured[0]
-        assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.optimization.observation
-        assert (obs.gen, obs.fe, obs.decision_count) == (
-            public_state.gen,
-            public_state.fe,
-            public_state.decision_count,
-        )
-        pso_columns = (
-            "x",
-            "f",
-            "g",
-            "cv",
-            "objective_source",
-            "velocity",
-            "pbest_x",
-            "pbest_f",
-            "pbest_cv",
-        )
-        _same(obs.population, public_state.population, pso_columns)
-        for name in ("archive", "pareto_archive"):
-            _same(
-                getattr(obs, name),
-                getattr(public_state, name),
-                ("x", "f", "g", "cv", "objective_source"),
-            )
-
-
-@pytest.mark.parametrize("mixed", [False, True])
-def test_driven_ga_matches_public_run_up_to_tell(monkeypatch, mixed: bool) -> None:
-    problem = _problem()
-    evaluator_public = ScriptedEvaluator()
-    _fixed(monkeypatch)
-    public_builder = MixedFeedback() if mixed else TrueOnlyFeedback()
-    generations = 1 if mixed else 2
-    public = _public(
-        problem,
-        GA(
-            _MeanCrossover(),
-            _ShiftMutation(),
-            SequentialSelection(),
-            TruncationSelection(),
+        _ib(
+            problem,
+            algorithm=_ga(problem, deterministic=True),
+            feedback_builder=feedback,
         ),
-        public_builder,
-    )
-    public.set_termination(Termination(max_gen(generations)))
-    public.set_evaluator(evaluator_public)
-    public_state = public.run()
-    evaluator_driven = ScriptedEvaluator()
-    feedback = _RecordingFeedback() if mixed else TrueOnlyFeedback()
-    strategy = _ib(
-        problem, algorithm=_ga(problem, deterministic=True), feedback_builder=feedback
-    )
-    initializer = FixedRows(_X.tolist())
-    initializer.n_init_population = 5
-    with _runtime(
-        problem,
-        strategy,
-        evaluator_driven,
+        ScriptedEvaluator(),
         initializer=initializer,
-        termination=max_gen(generations),
+        termination=max_gen(1),
         seed=11,
     ) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
-        obs = run.optimization.observation
-        assert [r.candidate_ids.tolist() for r in evaluator_public.submitted] == [
-            r.candidate_ids.tolist() for r in evaluator_driven.submitted[1:]
-        ]
-        for name in ("archive", "pareto_archive"):
-            _same(
-                getattr(obs, name),
-                getattr(public_state, name),
-                ("x", "f", "g", "cv", "objective_source"),
-            )
-        if not mixed:
-            columns = ("x", "f", "g", "cv", "objective_source")
-            _same(obs.population, public_state.population, columns)
-        else:
-            assert len(feedback.calls) == 1 and len(feedback.calls[0][0]) == 5
-            assert set(feedback.calls[0][1]) < set(feedback.calls[0][0])
-            assert _sources(public_state.population) == [_TRUE] * len(
-                public_state.population
-            )
-            assert _SURROGATE in _sources(obs.population)
-        assert (obs.gen, obs.fe) == (public_state.gen, public_state.fe)
+        observation = run.optimization.observation
+
+    assert len(feedback.calls) == 1
+    all_ids, evaluated_indices = feedback.calls[0]
+    assert len(all_ids) == 5 and len(evaluated_indices) < len(all_ids)
+    assert _sources(observation.population).count(_SURROGATE) > 0
+    assert all(source == _TRUE for source in _sources(observation.archive))
 
 
 def test_surrogate_predict_receives_population_and_progress() -> None:

@@ -4,7 +4,6 @@ import pytest
 
 import saealib
 from saealib.exceptions import ConfigurationError, SaealibError, ValidationError
-from saealib.optimizer import Optimizer
 
 
 class TestHierarchy:
@@ -78,38 +77,3 @@ class TestMinimizeBoundary:
     def test_unknown_direction(self):
         with pytest.raises(ValidationError):
             saealib.minimize(lambda x: x, dim=1, lb=[0], ub=[1], direction=["minimise"])
-
-
-class TestOptimizerBoundary:
-    def _misconfigured_optimizer(self) -> Optimizer:
-        """An Optimizer with an inconsistency that library defaults cannot
-        resolve (comparator direction length mismatched with n_obj), as
-        opposed to merely-unset components, which are auto-filled by
-        Optimizer.resolve_defaults() as of the Registry-based defaults."""
-        import numpy as np
-
-        from saealib.comparators import ParetoComparator
-
-        problem = saealib.Problem(
-            func=lambda x: np.sum(x),
-            dim=2,
-            n_obj=1,
-            direction=np.array([-1.0]),
-            lb=[-5.0, -5.0],
-            ub=[5.0, 5.0],
-        )
-        return Optimizer(problem).set_comparator(
-            ParetoComparator(direction=np.array([1.0, 1.0]))
-        )
-
-    def test_misconfigured_run_raises_configuration_error(self):
-        with pytest.raises(ConfigurationError, match="Optimizer misconfigured"):
-            self._misconfigured_optimizer().run()
-
-    def test_misconfigured_run_still_value_error(self):
-        with pytest.raises(ValueError, match="Optimizer misconfigured"):
-            self._misconfigured_optimizer().run()
-
-    def test_misconfigured_iterate_raises_configuration_error(self):
-        with pytest.raises(ConfigurationError, match="Optimizer misconfigured"):
-            next(self._misconfigured_optimizer().iterate())

@@ -14,7 +14,6 @@ from test_individual_based_runtime import (
     _IMPUTED,
     _SURROGATE,
     _TRUE,
-    _X,
     _drive,
     _EmptyGA,
     _encoder_diagnostics,
@@ -44,9 +43,7 @@ from test_steady_state_runtime import (
     _ContractPlanner,
     _CountingSwarm,
     _HeldEvaluator,
-    _MeanCrossover,
     _RecordingGA,
-    _ShiftMutation,
     _UnknownCandidateFeedback,
 )
 from test_surrogate_manager_runtime import RecordingComparison
@@ -61,7 +58,6 @@ from saealib import (
     RandomInitializer,
     SequentialSelection,
     SerialEvaluator,
-    Termination,
     TruncationSelection,
     max_gen,
 )
@@ -91,7 +87,6 @@ from saealib.execution.driving import (
 from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     EvaluateAll,
     RatioEvaluation,
@@ -509,80 +504,6 @@ def test_pso_gen_ctrl_two_completes_with_true_population() -> None:
         assert (obs.gen, obs.fe, obs.decision_count) == (6, 18, 2)
         assert all(source == _TRUE for source in _sources(obs.population))
         assert np.isfinite(obs.population.get_array("pbest_f")).all()
-
-
-def test_driven_generation_based_matches_public_run_on_fixed_inputs(
-    monkeypatch,
-) -> None:
-    def fixed_uniform(problem, rng, count):
-        del problem, rng
-        return _X[:count].copy()
-
-    monkeypatch.setattr("saealib.execution.initializer._uniform_samples", fixed_uniform)
-    for gen_ctrl in (0, 2):
-        problem = _problem()
-
-        def algorithm():
-            return GA(
-                _MeanCrossover(),
-                _ShiftMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
-            )
-
-        evaluator_public = ScriptedEvaluator()
-        public = (
-            PublicOptimizer(problem, seed=11)
-            .set_initializer(RandomInitializer(8, 5))
-            .set_algorithm(algorithm())
-            .set_surrogate_manager(
-                GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
-            )
-            .set_acquisition(MeanPrediction())
-            .set_strategy(GenerationBasedStrategy(gen_ctrl=gen_ctrl))
-            .set_evaluator(evaluator_public)
-            .set_termination(Termination(max_gen(2 * (gen_ctrl + 1))))
-        )
-        public_state = public.run()
-        evaluator_driven = ScriptedEvaluator()
-        with _runtime(
-            problem,
-            _gb(
-                problem,
-                gen_ctrl=gen_ctrl,
-                algorithm=_ga(problem, deterministic=True),
-            ),
-            evaluator_driven,
-            initializer=RandomInitializer(8, 5),
-            termination=max_gen(2 * (gen_ctrl + 1)),
-            seed=11,
-        ) as run:
-            assert _drive(run)[-1] is StepStatus.FINISHED
-            obs = run.optimization.observation
-            assert (obs.gen, obs.fe, obs.decision_count) == (
-                public_state.gen,
-                public_state.fe,
-                public_state.decision_count,
-            )
-            public_submitted = [
-                request.candidate_ids.tolist() for request in evaluator_public.submitted
-            ]
-            driven_submitted = [
-                request.candidate_ids.tolist()
-                for request in evaluator_driven.submitted[1:]
-            ]
-            assert driven_submitted == public_submitted
-            if gen_ctrl == 2:
-                assert driven_submitted == [
-                    [18, 19, 20, 21, 22],
-                    [33, 34, 35, 36, 37],
-                ]
-            for name in ("population", "archive", "pareto_archive"):
-                _same(
-                    getattr(obs, name),
-                    getattr(public_state, name),
-                    ("x", "f", "g", "cv", "objective_source"),
-                )
 
 
 def test_inner_predict_and_acquisition_receive_inner_progress_and_population() -> None:

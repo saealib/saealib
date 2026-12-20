@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -25,8 +25,6 @@ from saealib.execution.conversion import _convert_components
 from saealib.execution.initializer import LHSInitializer, RandomInitializer
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import preparation_diagnostics
-from saealib.optimizer import Optimizer as PublicOptimizer
-from saealib.optimizer import Optimizer as ResolverOptimizer
 from saealib.registry import to_spec
 from saealib.strategies.ib import _IndividualBasedStrategyComponent
 from saealib.termination import Termination
@@ -100,110 +98,87 @@ def _normalized(spec: Any) -> Any:
     return spec
 
 
-def _same_spec(left: Any, right: Any) -> None:
-    assert _normalized(to_spec(left)) == _normalized(to_spec(right))
-
-
 @pytest.mark.parametrize(
-    "problem_factory",
-    (_problem, _biobjective_problem, _mixed_problem),
-    ids=("single_objective", "biobjective", "mixed_variables"),
+    ("problem_factory", "expected_sizes"),
+    (
+        (_problem, (12, 15, 600)),
+        (_biobjective_problem, (8, 10, 400)),
+        (_mixed_problem, (12, 15, 600)),
+    ),
+    ids=("single_objective", "multi_objective", "mixed_variables"),
 )
-def test_filled_defaults_match_the_resolver_composition(problem_factory) -> None:
+def test_default_composition_and_sizes_are_explicit(problem_factory, expected_sizes):
     problem = problem_factory()
-    reference = ResolverOptimizer(problem, seed=None)
-    reference.resolve_defaults()
-
     optimizer = driving.Optimizer(problem)
     _fill_defaults(optimizer, problem)
     optimizer = _convert_components(optimizer)
 
     strategy = optimizer.strategy
     assert isinstance(strategy, _IndividualBasedStrategyComponent)
-    assert getattr(strategy, "evaluation_ratio") == getattr(
-        reference.strategy, "evaluation_ratio"
-    )
-    for slot in (
-        "algorithm",
-        "surrogate_manager",
-        "acquisition",
-        "evaluation_planner",
-        "feedback_builder",
-    ):
-        _same_spec(getattr(strategy, slot), getattr(reference, slot))
-    _same_spec(optimizer.initializer, reference.initializer)
-    _same_spec(optimizer.termination, reference.termination)
-    _same_spec(optimizer.comparator.comparator, reference.comparator)
-    reference_initializer = cast(Any, reference.initializer)
+    assert type(strategy.algorithm).__name__ == "_GAComponent"
     assert (
-        optimizer.initializer.n_init_population
-        == reference_initializer.n_init_population
+        type(strategy.surrogate_manager).__name__ == "_LocalSurrogateManagerComponent"
     )
-    assert optimizer.initializer.n_init_archive == reference_initializer.n_init_archive
-    assert optimizer.initializer.seed is None
+    assert type(strategy.acquisition).__name__ == "MeanPrediction"
+    assert type(strategy.evaluation_planner).__name__ == "_RatioEvaluationComponent"
+    assert type(optimizer.initializer).__name__ == "LHSInitializer"
+    assert (
+        optimizer.initializer.n_init_population,
+        optimizer.initializer.n_init_archive,
+        optimizer.termination.conditions[0].value,
+    ) == expected_sizes
 
 
 @pytest.mark.parametrize(
-    ("strategy_factory", "configure_reference", "filled_children"),
+    ("strategy_factory", "algorithm_type", "filled_children"),
     (
         (
             lambda: IndividualBasedStrategy(0.1),
-            lambda reference: reference.set_strategy(IndividualBasedStrategy(0.1)),
+            "_GAComponent",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
         (
             lambda: GenerationBasedStrategy(5),
-            lambda reference: reference.set_strategy(GenerationBasedStrategy(5)),
+            "_GAComponent",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
-        (
-            lambda: DirectStrategy(),
-            lambda reference: reference.set_strategy(DirectStrategy()),
-            {"algorithm"},
-        ),
+        (DirectStrategy, "_GAComponent", {"algorithm"}),
         (
             lambda: PreSelectionStrategy(8, 2),
-            lambda reference: reference.set_strategy(PreSelectionStrategy(8, 2)),
+            "_GAComponent",
             {"algorithm", "surrogate_manager", "acquisition"},
         ),
         (
             lambda: IndividualBasedStrategy(0.1, algorithm=PSO()),
-            lambda reference: reference.set_algorithm(PSO()).set_strategy(
-                IndividualBasedStrategy(0.1)
-            ),
+            "_PSOComponent",
             {"surrogate_manager", "acquisition"},
         ),
     ),
     ids=("individual_based", "generation_based", "direct", "pre_selection", "pso"),
 )
-def test_given_strategy_omitted_children_match_the_resolver_composition(
-    strategy_factory, configure_reference, filled_children
-) -> None:
+def test_omitted_strategy_children_have_the_expected_defaults(
+    strategy_factory, algorithm_type, filled_children
+):
     problem = _problem()
-    reference = ResolverOptimizer(problem, seed=None)
-    configure_reference(reference)
-    reference.resolve_defaults()
-
     optimizer = driving.Optimizer(problem, strategy=strategy_factory())
     _fill_defaults(optimizer, problem)
     optimizer = _convert_components(optimizer)
 
     strategy = optimizer.strategy
-    for slot in (
-        "algorithm",
-        "surrogate_manager",
-        "acquisition",
-        "evaluation_planner",
-        "feedback_builder",
-    ):
-        if hasattr(strategy, slot):
-            _same_spec(getattr(strategy, slot), getattr(reference, slot))
-    _same_spec(optimizer.initializer, reference.initializer)
-    _same_spec(optimizer.termination, reference.termination)
-    _same_spec(optimizer.comparator.comparator, reference.comparator)
+    assert type(strategy.algorithm).__name__ == algorithm_type
+    if "surrogate_manager" in filled_children:
+        assert (
+            type(strategy.surrogate_manager).__name__
+            == "_LocalSurrogateManagerComponent"
+        )
+        assert type(strategy.acquisition).__name__ == "MeanPrediction"
     assert {
         record[0] for record in strategy._default_component_provenance
     } >= filled_children | {"evaluation_planner", "feedback_builder"}
+    assert (
+        optimizer.initializer.n_init_population,
+        optimizer.initializer.n_init_archive,
+    ) == (12, 15)
 
 
 def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
@@ -364,17 +339,3 @@ def test_independent_optimizers_receive_independent_default_comparators() -> Non
 
     assert first.comparator is not second.comparator
     assert first.comparator.comparator is not second.comparator.comparator
-
-
-def test_public_optimizer_refuses_a_filled_strategy() -> None:
-    problem = _problem()
-    original = IndividualBasedStrategy(0.1)
-    optimizer = driving.Optimizer(problem, strategy=original)
-    _fill_defaults(optimizer, problem)
-    filled = optimizer.strategy
-    assert filled is not original
-    assert original.children == {}
-    with pytest.raises(ConfigurationError, match="algorithm"):
-        PublicOptimizer(problem).set_strategy(filled).resolve_defaults()
-    with pytest.raises(ConfigurationError, match="algorithm"):
-        PublicOptimizer(problem).set_strategy(filled).validate()

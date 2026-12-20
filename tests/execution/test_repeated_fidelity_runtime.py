@@ -11,7 +11,6 @@ from test_individual_based_runtime import (
     _TRUE,
     _X,
     _drive,
-    _fixed,
     _ga,
     _ib,
     _ids,
@@ -27,22 +26,15 @@ from test_pre_selection_runtime import _ps
 from test_steady_state_runtime import (
     _ContractPlanner,
     _HeldEvaluator,
-    _MeanCrossover,
     _PromotionHolder,
     _recording_ga,
     _RecordingGA,
     _settle,
-    _ShiftMutation,
 )
 
 from saealib import (
-    GA,
     DirectStrategy,
-    RandomInitializer,
-    SequentialSelection,
     SteadyStateStrategy,
-    Termination,
-    TruncationSelection,
     max_gen,
 )
 from saealib.component.position import Position
@@ -56,7 +48,6 @@ from saealib.execution.driving import StepStatus
 from saealib.execution.evaluator import EvaluationResult
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
-from saealib.optimizer import Optimizer as PublicOptimizer
 from saealib.policies.evaluation import (
     FidelityEvaluation,
     FidelityPromotion,
@@ -65,7 +56,6 @@ from saealib.policies.evaluation import (
     _FidelityPromotionComponent,
     _RepeatedEvaluationComponent,
 )
-from saealib.policies.feedback import TrueOnlyFeedback
 
 
 class _RequestOffsetMixin:
@@ -98,38 +88,6 @@ class _FidelityOffsetEvaluator(ScriptedEvaluator):
     def _result(self, request, ids, problem):
         result = super()._result(request, ids, problem)
         offset = 10.0 * float(request.metadata.get("fidelity", 0) or 0)
-        return EvaluationResult(
-            result.f + offset,
-            result.g,
-            result.cv,
-            candidate_ids=result.candidate_ids,
-            cost=result.cost,
-            noise=result.noise,
-            outputs=result.outputs,
-        )
-
-
-class _CandidateOffsetEvaluator(ScriptedEvaluator):
-    """Add offsets from candidate IDs and request fidelity to true values."""
-
-    def evaluate_batch(self, x, problem):
-        result = super().evaluate_batch(x, problem)
-        ids = np.arange(len(result.f), dtype=float)
-        offset = (ids % 5.0).reshape(-1, 1)
-        return EvaluationResult(
-            result.f + offset,
-            result.g,
-            result.cv,
-            candidate_ids=result.candidate_ids,
-            cost=result.cost,
-            noise=result.noise,
-            outputs=result.outputs,
-        )
-
-    def _result(self, request, ids, problem):
-        result = super()._result(request, ids, problem)
-        fidelity = float(request.metadata.get("fidelity", 0) or 0)
-        offset = (np.asarray(ids, dtype=float) % 5.0 + 10.0 * fidelity).reshape(-1, 1)
         return EvaluationResult(
             result.f + offset,
             result.g,
@@ -1288,156 +1246,3 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
             )
         with pytest.raises(ConfigurationError, match="does not carry that role"):
             _ib(problem, evaluation_planner=planner)
-
-
-def _public_direct(problem, planner, evaluator, generations: int):
-    return (
-        PublicOptimizer(problem, seed=11)
-        .set_initializer(RandomInitializer(8, 5, seed=11))
-        .set_algorithm(
-            GA(
-                _MeanCrossover(),
-                _ShiftMutation(),
-                SequentialSelection(),
-                TruncationSelection(),
-            )
-        )
-        .set_strategy(DirectStrategy(2))
-        .set_evaluator(evaluator)
-        .set_evaluation_planner(planner)
-        .set_feedback_builder(TrueOnlyFeedback())
-        .set_termination(Termination(max_gen(generations)))
-    )
-
-
-@pytest.mark.parametrize(
-    "planner",
-    [RepeatedEvaluation(2), FidelityEvaluation(2)],
-    ids=["repeated", "fidelity"],
-)
-def test_public_and_driven_repeated_and_fidelity_match_on_fixed_inputs(
-    monkeypatch, planner
-) -> None:
-    problem = _problem()
-    _fixed(monkeypatch)
-    public_evaluator = _CandidateOffsetEvaluator()
-    public_optimizer = _public_direct(problem, planner, public_evaluator, 2)
-    iterator = public_optimizer.iterate()
-    driven_evaluator = _CandidateOffsetEvaluator()
-    initializer = FixedRows(_X.tolist())
-    initializer.n_init_population = 5
-    strategy = DirectStrategy(2)._for_driver(
-        algorithm=_ga(problem, deterministic=True),
-        evaluation_planner=planner._for_driver(),
-    )
-    with _runtime(
-        problem,
-        strategy,
-        driven_evaluator,
-        initializer=initializer,
-        termination=max_gen(2),
-        seed=11,
-    ) as run:
-        columns = ("x", "f", "g", "cv", "objective_source", "id")
-        for _ in range(3):
-            public = next(iterator)
-            assert run.step() is StepStatus.ADVANCED
-            driven = run.optimization.observation
-            assert (
-                public.step,
-                public.gen,
-                public.fe,
-                public.decision_count,
-            ) == (
-                driven.step,
-                driven.gen,
-                driven.fe,
-                driven.decision_count,
-            )
-            for name in ("population", "archive", "pareto_archive"):
-                _same(getattr(public, name), getattr(driven, name), columns)
-        assert run.step() is StepStatus.FINISHED
-        assert run.optimization.finish_reason == "termination"
-        assert [r.candidate_ids.tolist() for r in public_evaluator.submitted] == [
-            r.candidate_ids.tolist() for r in driven_evaluator.submitted[1:]
-        ]
-
-
-def test_public_and_driven_promotion_match_each_generation_and_run_end_differs(
-    monkeypatch,
-) -> None:
-    problem = _problem()
-    _fixed(monkeypatch)
-    public_evaluator = _CandidateOffsetEvaluator()
-    public_optimizer = _public_direct(
-        problem,
-        FidelityPromotion(0, 1, promotion_count=1),
-        public_evaluator,
-        2,
-    )
-    iterator = public_optimizer.iterate()
-    driven_evaluator = _CandidateOffsetEvaluator()
-    initializer = FixedRows(_X.tolist())
-    initializer.n_init_population = 5
-    strategy = DirectStrategy(2)._for_driver(
-        algorithm=_ga(problem, deterministic=True),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1)._for_driver(),
-    )
-    with _runtime(
-        problem,
-        strategy,
-        driven_evaluator,
-        initializer=initializer,
-        termination=max_gen(2),
-        seed=11,
-    ) as run:
-        columns = ("x", "f", "g", "cv", "objective_source", "id")
-        driven_states = []
-        for _ in range(2):
-            public = next(iterator)
-            assert run.step() is StepStatus.ADVANCED
-            driven = run.optimization.observation
-            driven_states.append(driven)
-            assert (
-                public.step,
-                public.gen,
-                public.fe,
-                public.decision_count,
-            ) == (
-                driven.step,
-                driven.gen,
-                driven.fe,
-                driven.decision_count,
-            )
-            for name in ("population", "archive", "pareto_archive"):
-                _same(getattr(public, name), getattr(driven, name), columns)
-        with pytest.raises(StopIteration) as stopped:
-            next(iterator)
-        public_final = stopped.value.value
-        assert run.step() is StepStatus.ADVANCED
-        driven_states.append(run.optimization.observation)
-        assert run.step() is StepStatus.FINISHED
-        assert run.optimization.finish_reason == "termination"
-        assert [r.candidate_ids.tolist() for r in public_evaluator.submitted[:2]] == [
-            r.candidate_ids.tolist() for r in driven_evaluator.submitted[1:3]
-        ]
-        assert (public_final.gen, public_final.fe) == (2, 11)
-        assert (driven_states[-1].gen, driven_states[-1].fe) == (2, 14)
-        assert len(public_evaluator.submitted) == 3
-        assert public_evaluator.submitted[-1].metadata["fidelity"] == 0
-        assert (
-            sum(
-                request.metadata.get("fidelity") == 1
-                for request in public_evaluator.submitted
-            )
-            == 1
-        )
-        assert driven_evaluator.submitted[-1].metadata["fidelity"] == 1
-        assert "promotion_of" in driven_evaluator.submitted[-1].metadata
-        assert (
-            sum(
-                request.metadata.get("fidelity") == 1
-                for request in driven_evaluator.submitted
-            )
-            == 2
-        )

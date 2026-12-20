@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import numpy as np
@@ -14,7 +13,6 @@ from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 from saealib import (
     GenomeGA,
     InequalityConstraint,
-    IslandModel,
     OrderCrossover,
     Problem,
     PymooAlgorithm,
@@ -25,6 +23,7 @@ from saealib import (
     max_fe,
     max_gen,
 )
+from saealib.algorithms.pso import PSO
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component import (
     Component,
@@ -231,97 +230,6 @@ def _run(root: Islands, problem: Problem, evaluator: Any = None, seed: int = 3):
         runtime.close()
 
 
-def _copy_population(population: Any) -> Population:
-    return population.extract(np.arange(len(population), dtype=np.intp))
-
-
-class _OldIsland:
-    """Old IslandModel island yielding precomputed generation boundaries."""
-
-    def __init__(self, states: list[SimpleNamespace], comparator: Any) -> None:
-        self.states = states
-        self.comparator = comparator
-        self.strategy = object()
-        self.problem = None
-
-    def iterate(self):
-        yield self.states[0]
-        yield from self.states[1:]
-
-
-def _compare_with_island_model(
-    rows_per_island: list[Any],
-    generations_per_island: list[int],
-    *,
-    topology: Any = "ring",
-    adjacency: Any = None,
-    migration_interval: int = 1,
-    migration_size: int = 1,
-    n_obj: int = 1,
-    constraints: list[Any] | None = None,
-) -> None:
-    base = _problem(n_obj=n_obj, constraints=constraints)
-    islands = [
-        _island(
-            base.derive(),
-            rows,
-            generations=generations,
-        )
-        for rows, generations in zip(
-            rows_per_island, generations_per_island, strict=True
-        )
-    ]
-    root = Islands(
-        islands,
-        topology=topology,
-        adjacency=adjacency,
-        migration_interval=migration_interval,
-        migration_size=migration_size,
-    )
-    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
-    try:
-        assert runtime.step() is StepStatus.ADVANCED
-        initial = [
-            _copy_population(island.observation.population) for island in islands
-        ]
-        comparators = [island.comparator.comparator for island in islands]
-        while runtime.step() is not StepStatus.FINISHED:
-            pass
-        new_final = [
-            _copy_population(island.observation.population) for island in islands
-        ]
-        new_events = list(root.migration_events)
-    finally:
-        runtime.close()
-    old_islands = []
-    for population, comparator, generations in zip(
-        initial, comparators, generations_per_island, strict=True
-    ):
-        states = [SimpleNamespace(population=population, comparator=comparator, gen=0)]
-        for generation in range(1, generations + 1):
-            states.append(
-                SimpleNamespace(
-                    population=population, comparator=comparator, gen=generation
-                )
-            )
-        old_islands.append(_OldIsland(states, comparator))
-    model = IslandModel(
-        tuple(old_islands),  # type: ignore[arg-type]
-        topology=topology,
-        adjacency=adjacency,
-        migration_interval=migration_interval,
-        migration_size=migration_size,
-    )
-    model.run()
-    assert new_events == model.migration_events
-    for new_population, old_population in zip(new_final, initial, strict=True):
-        for column in ("id", "x", "f", "g", "cv", OBJECTIVE_SOURCE_COLUMN):
-            np.testing.assert_array_equal(
-                new_population.get_array(column),
-                old_population.get_array(column),
-            )
-
-
 def test_initial_populations_precede_generations_in_island_order() -> None:
     base = _problem()
     events: list[str] = []
@@ -349,62 +257,234 @@ def test_initial_populations_precede_generations_in_island_order() -> None:
 
 
 @pytest.mark.parametrize(
-    ("topology", "interval", "size"),
+    (
+        "topology",
+        "rows",
+        "generations",
+        "interval",
+        "size",
+        "expected_events",
+        "expected_x",
+    ),
     [
-        ("ring", 1, 1),
-        ("ring", 2, 2),
-        ([[0, 1, 0], [0, 0, 0], [0, 0, 0]], 1, 1),
-        ("fully_connected", 1, 2),
+        (
+            "ring",
+            [[[0.0, 0.0], [1.0, 0.0]], [[3.0, 0.0], [4.0, 0.0]]],
+            1,
+            1,
+            1,
+            [(0, 1), (1, 0)],
+            [[[0.0, 0.0], [3.0, 0.0]], [[3.0, 0.0], [0.0, 0.0]]],
+        ),
+        (
+            [[0, 1], [0, 0]],
+            [[[0.0, 0.0], [1.0, 0.0]], [[3.0, 0.0], [4.0, 0.0]]],
+            1,
+            1,
+            1,
+            [(0, 1)],
+            [[[0.0, 0.0], [1.0, 0.0]], [[3.0, 0.0], [0.0, 0.0]]],
+        ),
+        (
+            "ring",
+            [
+                [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
+                [[4.0, 0.0], [5.0, 0.0], [6.0, 0.0], [7.0, 0.0]],
+                [[8.0, 0.0], [9.0, 0.0], [10.0, 0.0], [11.0, 0.0]],
+            ],
+            2,
+            2,
+            2,
+            [(0, 1), (1, 2), (2, 0)],
+            [
+                [[0.0, 0.0], [1.0, 0.0], [8.0, 0.0], [9.0, 0.0]],
+                [[4.0, 0.0], [5.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
+                [[8.0, 0.0], [9.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
+            ],
+        ),
+        (
+            "fully_connected",
+            [
+                [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
+                [[4.0, 0.0], [5.0, 0.0], [6.0, 0.0], [7.0, 0.0]],
+                [[8.0, 0.0], [9.0, 0.0], [10.0, 0.0], [11.0, 0.0]],
+            ],
+            2,
+            2,
+            2,
+            [(0, 1), (1, 0), (0, 2), (1, 2), (2, 0), (2, 1)],
+            [
+                [[0.0, 0.0], [1.0, 0.0], [8.0, 0.0], [9.0, 0.0]],
+                [[8.0, 0.0], [9.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
+                [[0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [1.0, 0.0]],
+            ],
+        ),
+    ],
+    ids=[
+        "two_island_ring",
+        "one_way_adjacency",
+        "three_island_ring",
+        "fully_connected",
     ],
 )
-def test_migration_rows_and_events_match_island_model(
-    topology: Any, interval: int, size: int
+def test_migration_rows_and_events_match_hand_derived_expectations(
+    topology: Any,
+    rows: list[Any],
+    generations: int,
+    interval: int,
+    size: int,
+    expected_events: list[tuple[int, int]],
+    expected_x: list[Any],
 ) -> None:
-    _compare_with_island_model(
-        [
-            [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
-            [[4.0, 0.0], [5.0, 0.0], [6.0, 0.0], [7.0, 0.0]],
-            [[8.0, 0.0], [9.0, 0.0], [10.0, 0.0], [11.0, 0.0]],
-        ],
-        [3, 3, 3],
-        topology=topology,
-        migration_interval=interval,
-        migration_size=size,
+    base = _problem(func=lambda x: np.asarray([float(x[0])]))
+    islands = [
+        _island(base.derive(), island_rows, generations=generations)
+        for island_rows in rows
+    ]
+    root = Islands(
+        islands, topology=topology, migration_interval=interval, migration_size=size
     )
+    observations = _run(root, base, seed=7)
+    assert root.migration_events == expected_events
+    for observation, island_rows in zip(observations, expected_x, strict=True):
+        np.testing.assert_array_equal(observation[5], island_rows)
 
 
 @pytest.mark.parametrize("n_obj", [1, 2])
-def test_migration_with_constraints_and_two_objectives_matches_island_model(
+def test_migration_with_constraints_and_two_objectives_has_expected_rows(
     n_obj: int,
 ) -> None:
     constraints = [InequalityConstraint(lambda x: float(np.sum(x)) - 1.0)]
-    _compare_with_island_model(
-        [
-            [[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]],
-            [[-1.0, -1.0], [-0.5, -0.5], [0.2, 0.2]],
-            [[0.4, -0.4], [0.6, 0.6], [-0.8, 0.1]],
-        ],
-        [3, 3, 3],
-        topology="ring",
+    base = _problem(n_obj=n_obj, constraints=constraints)
+    islands = [
+        _island(base.derive(), [[0.0, 0.0], [1.0, 1.0]], generations=1),
+        _island(base.derive(), [[-1.0, -1.0], [-0.5, -0.5]], generations=1),
+    ]
+    root = Islands(
+        islands,
+        topology=[[0, 1], [0, 0]],
         migration_interval=1,
         migration_size=1,
-        n_obj=n_obj,
-        constraints=constraints,
     )
+    observations = _run(root, base, seed=7)
+    assert root.migration_events == [(0, 1)]
+    np.testing.assert_array_equal(observations[1][5], [[-0.5, -0.5], [0.0, 0.0]])
+
+
+def test_migration_size_larger_than_population_clamps_to_available_rows() -> None:
+    base = _problem(func=lambda x: np.asarray([float(x[0])]))
+    islands = [
+        _island(base.derive(), [[0.0, 0.0]], generations=1),
+        _island(base.derive(), [[3.0, 0.0], [4.0, 0.0]], generations=1),
+    ]
+    root = Islands(
+        islands,
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=5,
+    )
+
+    observations = _run(root, base, seed=7)
+
+    assert root.migration_events == [(0, 1)]
+    np.testing.assert_array_equal(observations[1][5], [[3.0, 0.0], [0.0, 0.0]])
+
+
+def test_islands_same_seed_repeats_rows_and_migration_events() -> None:
+    base = _problem()
+
+    def make_root() -> Islands:
+        islands = [
+            Optimizer(
+                strategy=_direct_component(
+                    n_offspring=3, algorithm=PSO()._for_driver()
+                ),
+                initializer=RandomInitializer(4, 3),
+                termination=max_gen(2),
+                problem=base.derive(),
+            )
+            for _ in range(2)
+        ]
+        return Islands(
+            islands,
+            topology=[[0, 1], [1, 0]],
+            migration_interval=1,
+            migration_size=1,
+            problem=base,
+        )
+
+    def run(seed: int):
+        root = make_root()
+        with root.create_runtime(seed=seed) as runtime:
+            runtime.run()
+            rows = [
+                (
+                    island.observation.population.get_array("x").copy(),
+                    island.observation.population.get_array("f").copy(),
+                )
+                for island in runtime.optimizer.islands
+            ]
+            events = list(runtime.optimizer.migration_events)
+        return rows, events
+
+    first, repeated, changed = run(29), run(29), run(30)
+    assert first[1]
+    assert first[1] == repeated[1]
+    for (left_x, left_f), (right_x, right_f) in zip(first[0], repeated[0], strict=True):
+        np.testing.assert_array_equal(left_x, right_x)
+        np.testing.assert_array_equal(left_f, right_f)
+    assert first[1] != changed[1] or any(
+        not np.array_equal(left_x, right_x) or not np.array_equal(left_f, right_f)
+        for (left_x, left_f), (right_x, right_f) in zip(
+            first[0], changed[0], strict=True
+        )
+    )
+
+
+def test_pso_migration_transfers_shared_algorithm_columns() -> None:
+    base = _problem(func=lambda x: np.asarray([float(np.sum(np.asarray(x) ** 2))]))
+
+    def pso_island(rows: Any) -> Optimizer:
+        return Optimizer(
+            strategy=_direct_component(n_offspring=2, algorithm=PSO()._for_driver()),
+            initializer=FixedInitializer(rows),
+            termination=max_gen(1),
+            problem=base.derive(),
+        )
+
+    root = Islands(
+        [
+            pso_island([[0.0, 0.0], [1.0, 0.0]]),
+            pso_island([[3.0, 0.0], [4.0, 0.0]]),
+        ],
+        topology=[[0, 1], [0, 0]],
+        migration_interval=1,
+        migration_size=1,
+    )
+    runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
+    try:
+        runtime.run()
+        source = root.islands[0].observation.population
+        target = root.islands[1].observation.population
+    finally:
+        runtime.close()
+
+    matches = [
+        (source_index, target_index)
+        for source_index in range(len(source))
+        for target_index in range(len(target))
+        if np.array_equal(source.x[source_index], target.x[target_index])
+    ]
+    assert matches
+    source_index, target_index = matches[0]
+    for column in ("pbest_x", "pbest_f", "pbest_cv", "velocity"):
+        np.testing.assert_array_equal(
+            target.get_array(column)[target_index],
+            source.get_array(column)[source_index],
+        )
 
 
 def test_islands_end_at_different_times_and_finished_island_skips_later_edges() -> None:
-    _compare_with_island_model(
-        [
-            [[0.0, 0.0], [1.0, 0.0]],
-            [[2.0, 0.0], [3.0, 0.0]],
-            [[4.0, 0.0], [5.0, 0.0]],
-        ],
-        [1, 2, 3],
-        topology="ring",
-        migration_interval=1,
-        migration_size=1,
-    )
     base = _problem()
     islands = [
         _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=1),

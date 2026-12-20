@@ -41,8 +41,8 @@ from saealib.core.state import (
     RUNTIME_CANDIDATE_ID_ALLOCATOR,
     RUNTIME_REQUEST_ID_ALLOCATOR,
 )
-from saealib.execution import AsyncEvaluationScheduler
 from saealib.execution.evaluator import AsyncEvaluator, SerialEvaluator
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import _RequestPlanner
 from saealib.policies.feedback import ComparatorWorstFallback, MixedFeedback

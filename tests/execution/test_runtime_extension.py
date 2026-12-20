@@ -38,7 +38,6 @@ from saealib.execution.runtime import (
     default_runtime_registry,
 )
 from saealib.execution.scheduler import AsyncEvaluationScheduler
-from saealib.islands import IslandModel
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.stages import EvaluationPlanStage
@@ -253,13 +252,6 @@ def test_runtime_registration_rejects_non_callable_capability_provider() -> None
 
 
 def test_real_strategy_graphs_compile_and_initialize_selected_runtimes() -> None:
-    island_optimizers = [
-        Optimizer(_problem()).set_strategy(DirectStrategy(n_offspring=4)),
-        Optimizer(_problem()).set_strategy(DirectStrategy(n_offspring=4)),
-    ]
-    for optimizer in island_optimizers:
-        optimizer.resolve_defaults()
-    island_model = IslandModel(island_optimizers, migration_interval=0)
     configurations = {
         "default": [Optimizer(_problem())],
         "surrogate": [
@@ -270,9 +262,6 @@ def test_real_strategy_graphs_compile_and_initialize_selected_runtimes() -> None
                 AsyncEvaluationScheduler(SerialEvaluator(), max_pending=2)
             )
         ],
-        # Construct the real model so this coverage includes its compatibility
-        # and optimizer ownership wiring, then compile each owned strategy graph.
-        "island": island_model.optimizers,
         "pymoo": [
             Optimizer(_problem())
             .set_algorithm(PymooAlgorithm(PymooGA(pop_size=4)))
@@ -341,7 +330,7 @@ def test_real_strategy_graphs_compile_and_initialize_selected_runtimes() -> None
                     "candidates",
                     (),
                 )
-                if name in {"island", "pymoo"}
+                if name == "pymoo"
                 else (
                     "proposer",
                     "genomes",

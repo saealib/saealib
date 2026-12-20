@@ -72,8 +72,6 @@ from saealib.execution.initializer import (
 )
 from saealib.execution.islands import Islands
 from saealib.execution.runtime_public import Runtime
-from saealib.execution.scheduler import AsyncEvaluationScheduler
-from saealib.islands import IslandModel
 from saealib.operators import (
     Crossover,
     CrossoverSBX,
@@ -202,7 +200,6 @@ __all__ = [
     "ArchiveUpdateStage",
     "AskStage",
     "AskTellAlgorithm",
-    "AsyncEvaluationScheduler",
     "AsyncEvaluationSubmitStage",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
@@ -262,7 +259,6 @@ __all__ = [
     "InitializationStage",
     "Initializer",
     "IntegerVariable",
-    "IslandModel",
     "Islands",
     "LHSInitializer",
     "Loop",

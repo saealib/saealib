@@ -28,7 +28,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -41,6 +40,7 @@ from saealib.execution import (
     SerialEvaluator,
 )
 from saealib.execution.runner import Runner
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.policies.evaluation import (
     EvaluateAll,
     FidelityPromotion,

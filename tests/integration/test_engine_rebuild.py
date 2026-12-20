@@ -18,8 +18,11 @@ from saealib import (
 )
 from saealib.algorithms import GA
 from saealib.exceptions import ConfigurationError, ReplacementRejectedError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.runner import Runner
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.operators import CrossoverBLXAlpha, MutationUniform
 from saealib.operators.selection import SequentialSelection, TruncationSelection
 from saealib.optimizer import Optimizer

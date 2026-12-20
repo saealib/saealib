@@ -37,7 +37,9 @@ from saealib.context import (
     _EvaluationReport,
 )
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.evaluator import (
     AsyncEvaluator,
     EvaluationResult,
@@ -51,6 +53,7 @@ from saealib.execution.history import (
 )
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import RepeatedEvaluation
 from saealib.problem import Problem

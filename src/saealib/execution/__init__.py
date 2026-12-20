@@ -34,10 +34,8 @@ from saealib.execution.initializer import (
 )
 from saealib.execution.islands import Islands
 from saealib.execution.runtime_public import Runtime
-from saealib.execution.scheduler import AsyncEvaluationScheduler
 
 __all__ = [
-    "AsyncEvaluationScheduler",
     "AsyncEvaluator",
     "EvaluationAdapter",
     "EvaluationError",

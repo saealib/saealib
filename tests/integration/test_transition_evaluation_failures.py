@@ -16,13 +16,16 @@ import pytest
 
 from saealib import PostEvaluationRequestEvent
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.evaluator import (
     AsyncEvaluator,
     EvaluationErrorInfo,
     EvaluationStatus,
     EvaluationUpdate,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.strategies import DirectStrategy as _DirectStrategy
 from saealib.transition import EvaluateRequest, Transition, TransitionContext
 from tests.integration.test_transition_evaluation import (

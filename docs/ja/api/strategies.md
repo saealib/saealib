@@ -41,5 +41,5 @@ page_type: reference
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.IslandModel
+   saealib.Islands
 ```

@@ -41,5 +41,5 @@ The canonical extension point for a new Strategy is `TemplateStrategy` with a de
    :toctree: _autosummary
    :nosignatures:
 
-   saealib.IslandModel
+   saealib.Islands
 ```

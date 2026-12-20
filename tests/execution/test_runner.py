@@ -19,10 +19,13 @@ from saealib.acquisition import MeanPrediction
 from saealib.context import OptimizationState
 from saealib.core.compiler.compiler import ExecutablePlan
 from saealib.core.runtime import ExecutionRuntime, RuntimeSession, RuntimeStep
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.initializer import Initializer
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy

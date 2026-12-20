@@ -3,7 +3,10 @@
 import numpy as np
 
 from saealib.algorithms.pso import PSO
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.policies import (
     ComparatorWorstFallback,

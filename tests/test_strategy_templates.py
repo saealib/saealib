@@ -31,12 +31,12 @@ from saealib.core.contracts import ComponentContract, StageFlowSummary, StateCon
 from saealib.core.state.keys import RUNTIME_GENERATION, USER_DATA
 from saealib.exceptions import ValidationError
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     Evaluator,
     SerialEvaluator,
 )
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import (
     Branch,

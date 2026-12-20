@@ -37,7 +37,6 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,
@@ -48,6 +47,7 @@ from saealib.execution import (
 from saealib.execution.bindings import BINDING_SLOTS
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline, Stage
 from saealib.policies.evaluation import EvaluateAll, RepeatedEvaluation

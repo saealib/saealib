@@ -8,7 +8,7 @@ from integration.test_async_workflow import (
 )
 
 from saealib import Problem
-from saealib.execution import AsyncEvaluationScheduler
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.termination import Termination, max_fe
 

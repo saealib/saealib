@@ -46,7 +46,6 @@ from saealib.core.state import StatePatch
 from saealib.core.state.keys import ACQUISITION_RESULT, PROPOSALS_CURRENT, StateKey
 from saealib.exceptions import CheckpointError, ValidationError
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     EvaluationErrorInfo,
     EvaluationHandle,
@@ -65,6 +64,7 @@ from saealib.execution.history import (
 )
 from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import Branch, Pipeline
 from saealib.policies.evaluation import EvaluationPlan

@@ -26,7 +26,7 @@ from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
 from saealib.core.contracts import StateContract
 from saealib.core.state import RUNTIME_GENERATION
-from saealib.execution import AsyncEvaluationScheduler
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import Loop, Pipeline, Repeat
 from saealib.problem import Problem

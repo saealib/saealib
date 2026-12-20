@@ -1,12 +1,6 @@
-from saealib import (
-    PSO,
-    DirectStrategy,
-    IslandModel,
-    LHSInitializer,
-    Optimizer,
-    Termination,
-    max_fe,
-)
+"""Run two optimizations as a ring of migrating islands."""
+
+from saealib import PSO, DirectStrategy, Islands, LHSInitializer, Optimizer, max_fe
 
 try:
     from examples._support import reference_problem
@@ -15,19 +9,28 @@ except ModuleNotFoundError:
 
 
 def main():
-    """Run two optimizers and exchange their best designs on a ring."""
+    """Run two optimizers and return their final rows and migration edges."""
+    problem = reference_problem()
     optimizers = tuple(
-        Optimizer(reference_problem(), seed=seed)
-        .set_initializer(LHSInitializer(2, 2, seed))
-        .set_algorithm(PSO())
-        .set_strategy(DirectStrategy(n_offspring=2))
-        .set_termination(Termination(max_fe(4)))
+        Optimizer(
+            problem.derive(),
+            strategy=DirectStrategy(n_offspring=2, algorithm=PSO()),
+            initializer=LHSInitializer(2, 2, seed),
+            termination=max_fe(4),
+        )
         for seed in (7, 11)
     )
-    model = IslandModel(optimizers, topology="ring", migration_interval=1)
-    states = model.run()
-    islands = tuple(state.population.get_array("x").copy() for state in states)
-    return {"islands": islands, "events": tuple(model.migration_events)}
+    islands = Islands(
+        optimizers, topology="ring", migration_interval=1, problem=problem
+    )
+    with islands.create_runtime(seed=7) as runtime:
+        runtime.run()
+        rows = tuple(
+            island.observation.population.get_array("x").copy()
+            for island in runtime.optimizer.islands
+        )
+        events = tuple(runtime.optimizer.migration_events)
+    return {"islands": rows, "events": events}
 
 
 if __name__ == "__main__":

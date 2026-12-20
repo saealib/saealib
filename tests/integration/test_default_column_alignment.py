@@ -24,9 +24,12 @@ from saealib.algorithms import GA
 from saealib.callback import GenerationStartEvent
 from saealib.context import OptimizationState
 from saealib.core.state import RUNTIME_BASE_COLUMNS
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.operators import OrderCrossover, SwapMutation
 from saealib.operators.selection import SequentialSelection, TruncationSelection
 from saealib.optimizer import Optimizer

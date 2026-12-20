@@ -25,13 +25,16 @@ from saealib.algorithms import GA
 from saealib.callback import GenerationStartEvent
 from saealib.context import OptimizationState
 from saealib.exceptions import ConfigurationError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import (
     _OptimizerEnvironment,
     _plan_declared_state_keys,
     create_runtime,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.operators import CrossoverBLXAlpha, MutationUniform
 from saealib.operators.selection import SequentialSelection, TruncationSelection
 from saealib.optimizer import Optimizer

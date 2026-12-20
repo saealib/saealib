@@ -23,13 +23,6 @@ from saealib._preparation_vocabulary import (
     COMPLETE_BATCH,
     PARTIAL_ALLOWED,
 )
-from saealib.core.compiler import (
-    ComponentBindings,
-    ComponentGraph,
-    ComponentNode,
-    GraphTemplate,
-    NodeRef,
-)
 from saealib.core.contracts import (
     MANY,
     ComponentContract,
@@ -97,21 +90,6 @@ class PluginCandidateComponent:
                     )
                 )
             }
-        )
-
-
-class PluginGraphTemplate(GraphTemplate):
-    """Register one external component through the public graph seam."""
-
-    def build_graph(self, bindings: ComponentBindings) -> ComponentGraph:
-        return ComponentGraph(
-            nodes=(
-                ComponentNode(
-                    component_id="external_plugin",
-                    component=bindings.components["external_plugin"],
-                ),
-            ),
-            entry_points=(NodeRef(component_id="external_plugin"),),
         )
 
 
@@ -796,10 +774,3 @@ class MultiFidelityPlugin:
         )
         self.feedback_state["high"] = batch
         return batch
-
-
-def build_plugin_graph() -> ComponentGraph:
-    """Build the graph used by the focused compiler assertion."""
-    return PluginGraphTemplate().build_graph(
-        ComponentBindings(components={"external_plugin": PluginCandidateComponent()})
-    )

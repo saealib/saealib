@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import ast
 import importlib
 import inspect
 import pkgutil
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
@@ -16,12 +14,6 @@ import saealib
 from saealib._preparation_vocabulary import (
     ASSUMPTION_KEYS,
     RUNTIME_CAPABILITIES,
-)
-from saealib.core.compiler.contract_diagnostics import check_component_contract
-from saealib.core.compiler.diagnostics import (
-    DIAGNOSTIC_CODES,
-    ContractPath,
-    Severity,
 )
 from saealib.core.component import Component
 from saealib.core.contracts import (
@@ -437,19 +429,6 @@ def _recipe_stage_state_view_adapter() -> Any:
     return StageStateViewAdapter(_RecipeStage(name="recipe_stage"))
 
 
-def _recipe_adapter_component() -> Any:
-    from saealib.core.compiler.adapters import Adapter, AdapterComponent
-
-    adapter = Adapter(
-        name="recipe_adapter",
-        source=DataSpec(kind="Population"),
-        target=DataSpec(kind="Population"),
-        lossless=True,
-        auto_insertable=True,
-    )
-    return AdapterComponent(adapter=adapter)
-
-
 def _build_qualified(path: str, **params: Any) -> Any:
     return build({"type": path, "params": params})
 
@@ -551,7 +530,6 @@ _RECIPES: dict[str, Callable[[], Any]] = {
     "saealib.execution.initializer.SobolInitializer": _recipe_sobol_initializer,
     "saealib.algorithms.pymoo_algorithm.PymooAlgorithm": _recipe_pymoo_algorithm,
     "saealib.stages.StageStateViewAdapter": _recipe_stage_state_view_adapter,
-    "saealib.core.compiler.adapters.AdapterComponent": _recipe_adapter_component,
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,
     "saealib.operators.crossover.PostCrossover": _recipe_post_crossover,
     "saealib.operators.mutation.PostMutation": _recipe_post_mutation,
@@ -1217,35 +1195,6 @@ _DELEGATED_CONTRACT_CLASSES = frozenset(
 )
 
 
-@pytest.mark.parametrize(
-    ("name", "instance"),
-    _CONTRACT_INVARIANT_INSTANCES,
-    ids=[name for name, _ in _CONTRACT_INVARIANT_INSTANCES],
-)
-def test_discovered_components_hold_no_undeclared_children(
-    name: str, instance: Any
-) -> None:
-    """Built-in components declare every held child component in parts.
-
-    Components whose contract is composed from or delegated to a held
-    component are excluded: the held component is the declaration source
-    rather than an undeclared extension point.
-    """
-    if name in _DELEGATED_CONTRACT_CLASSES:
-        pytest.skip("contract is delegated to a held component")
-    findings = check_component_contract(
-        instance.contract(),
-        component=instance,
-        path=ContractPath(components=(name,)),
-    )
-    undeclared = [
-        finding
-        for finding in findings
-        if finding.code == "undeclared_part" and finding.severity is Severity.WARNING
-    ]
-    assert undeclared == []
-
-
 def test_purity_check_accepts_dummy() -> None:
     _check_purity(_PureDummy())
 
@@ -1326,41 +1275,3 @@ def test_parts_check_rejects_mismatched_child_contract() -> None:
 def test_parts_check_rejects_missing_child_attribute() -> None:
     with pytest.raises(AssertionError):
         _check_parts(_PartsMissingDummy())
-
-
-def test_custom_diagnostics_have_paths_and_registered_codes() -> None:
-    """Every compiler diagnostic declares a location, resolution, and code."""
-    compiler_root = Path(saealib.__file__).parent / "core" / "compiler"
-    literal_codes: set[str] = set()
-    diagnostic_calls = 0
-
-    for source_path in compiler_root.glob("*.py"):
-        tree = ast.parse(source_path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            function = node.func
-            if not (
-                (isinstance(function, ast.Name) and function.id == "Diagnostic")
-                or (
-                    isinstance(function, ast.Attribute)
-                    and function.attr == "Diagnostic"
-                )
-            ):
-                continue
-            diagnostic_calls += 1
-            keywords = {keyword.arg for keyword in node.keywords}
-            assert "path" in keywords, f"missing path in {source_path}:{node.lineno}"
-            assert "resolutions" in keywords, (
-                f"missing resolutions in {source_path}:{node.lineno}"
-            )
-            for keyword in node.keywords:
-                if (
-                    keyword.arg == "code"
-                    and isinstance(keyword.value, ast.Constant)
-                    and isinstance(keyword.value.value, str)
-                ):
-                    literal_codes.add(keyword.value.value)
-
-    assert diagnostic_calls > 0
-    assert all(DIAGNOSTIC_CODES.get(code) is not None for code in literal_codes)

@@ -30,7 +30,7 @@ from saealib.exceptions import ValidationError
 from saealib.registry import register, to_spec
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.observation import OptimizationState
 
 
 #: Type alias for a plain termination condition function.

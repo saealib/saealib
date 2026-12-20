@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeAlias, TypeGuard
 
-from saealib.core.compiler.regions import (
+from saealib._pipeline_regions import (
     Condition,
     _is_component,
     _is_condition,

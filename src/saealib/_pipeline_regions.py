@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol, TypeAlias, TypeGuard
 
+from saealib._vocabulary import validate_name
 from saealib.core.contracts.state import StateContract
-from saealib.core.contracts.vocabulary import validate_name
 from saealib.core.state.keys import StateKey
 from saealib.exceptions import ValidationError
 
 if TYPE_CHECKING:
-    from saealib.core.compiler.structured import StructuredGraph
     from saealib.core.state.store import StateView
 
 __all__ = [
@@ -184,7 +183,7 @@ class StructuredRegion:
     """Base immutable description of a structured control region."""
 
     region_id: str
-    body: StructuredGraph | tuple[object, ...]
+    body: tuple[object, ...]
     namespace: str = ""
     effect: RegionEffect = field(default_factory=StateContract)
 
@@ -204,12 +203,6 @@ class StructuredRegion:
         return (
             f"{self.namespace}.{self.region_id}" if self.namespace else self.region_id
         )
-
-    def with_body(
-        self, body: StructuredGraph, *, effect: RegionEffect
-    ) -> StructuredRegion:
-        """Return an immutable copy retaining the lowered body and effect."""
-        return replace(self, body=body, effect=effect)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -257,7 +250,7 @@ class BranchRegion(StructuredRegion):
     """A condition-controlled body, optionally with an alternate body."""
 
     condition: Condition
-    otherwise: StructuredGraph | tuple[object, ...] | None = None
+    otherwise: tuple[object, ...] | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()

@@ -25,25 +25,6 @@ PUBLIC_EXPORTS = {
         "LifecycleContract",
     ),
     "AssumptionSet": ("saealib.core.contracts.assumptions", "AssumptionSet"),
-    "ComponentGraph": ("saealib.core.compiler.graph", "ComponentGraph"),
-    "ComponentNode": ("saealib.core.compiler.graph", "ComponentNode"),
-    "StructuredGraph": ("saealib.core.compiler.structured", "StructuredGraph"),
-    "StructuredRegion": (
-        "saealib.core.compiler.regions",
-        "StructuredRegion",
-    ),
-    "SequenceRegion": ("saealib.core.compiler.regions", "SequenceRegion"),
-    "RepeatRegion": ("saealib.core.compiler.regions", "RepeatRegion"),
-    "LoopRegion": ("saealib.core.compiler.regions", "LoopRegion"),
-    "BranchRegion": ("saealib.core.compiler.regions", "BranchRegion"),
-    "RegionNode": ("saealib.core.compiler.regions", "RegionNode"),
-    "RegionEffect": ("saealib.core.compiler.regions", "RegionEffect"),
-    "Condition": ("saealib.core.compiler.regions", "Condition"),
-    "lower_structured": ("saealib.core.compiler.lowerer", "lower_structured"),
-    "lower_pipeline": ("saealib.core.compiler.lowerer", "lower_pipeline"),
-    "GraphTemplate": ("saealib.core.compiler.graph", "GraphTemplate"),
-    "CompilationRule": ("saealib.core.compiler.compiler", "CompilationRule"),
-    "ExecutablePlan": ("saealib.core.compiler.compiler", "ExecutablePlan"),
     "StateStore": ("saealib.core.state.store", "StateStore"),
     "StateView": ("saealib.core.state.store", "StateView"),
     "RuntimeContext": ("saealib.core.state.context", "RuntimeContext"),
@@ -83,10 +64,6 @@ from saealib.core import (
     ExecutionContract,
     LifecycleContract,
     AssumptionSet,
-    ComponentGraph,
-    GraphTemplate,
-    CompilationRule,
-    ExecutablePlan,
     StateStore,
     StateView,
     StatePatch,
@@ -96,9 +73,6 @@ class ExampleComponent:
     def contract(self) -> ComponentContract:
         return ComponentContract()
 
-class ExampleTemplate(GraphTemplate):
-    def build_graph(self, bindings):
-        return ComponentGraph(nodes=())
 
 custom_contract = ComponentContract(
     ports={"io": PortContract()},
@@ -115,9 +89,6 @@ custom_contract = ComponentContract(
     assert extension["ExampleComponent"]().contract() == core.ComponentContract()
     assert extension["custom_contract"].parts[0].name == "child"
     assert extension["custom_contract"].ports["io"] == core.PortContract()
-    assert extension["ExampleTemplate"]().build_graph(None) == core.ComponentGraph(
-        nodes=()
-    )
     assert extension["Component"] is core.Component
     assert extension["PartSpec"] is core.PartSpec
     assert extension["PortContract"] is core.PortContract
@@ -136,8 +107,6 @@ import saealib.core as core
 targets = {
     "saealib.core.component",
     "saealib.core.contracts.contract",
-    "saealib.core.compiler.graph",
-    "saealib.core.compiler.compiler",
     "saealib.core.state.store",
     "saealib.core.state.patch",
 }

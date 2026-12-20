@@ -212,7 +212,7 @@ def test_representation_kind_rejects_duplicate_parameter_names() -> None:
 
 def test_incompatible_representation_is_registered_in_diagnostic_codes() -> None:
     """incompatible_representation must appear in DIAGNOSTIC_CODES."""
-    from saealib.core.compiler.diagnostics import DIAGNOSTIC_CODES
+    from saealib.diagnostics import DIAGNOSTIC_CODES
 
     assert DIAGNOSTIC_CODES.get("incompatible_representation") is not None
 

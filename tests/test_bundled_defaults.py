@@ -5,9 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import saealib.defaults
-from saealib.defaults import load_defaults
-from saealib.defaults.builtin import bundled_defaults, ga_rbf_ib
-from saealib.defaults.loader import select_preset_name
+from saealib.defaults.builtin import ga_rbf_ib
 
 
 def test_bundled_composition_is_available_without_a_preset_file() -> None:
@@ -41,28 +39,3 @@ def test_bundled_composition_is_available_without_a_preset_file() -> None:
     assert composition["feedback_builder"]["params"]["inner"]["type"] == (
         "MixedFeedback"
     )
-
-
-def test_bundled_defaults_mapping_keeps_selection_rules() -> None:
-    defaults = bundled_defaults()
-    assert defaults["schema_version"] == 1
-    assert defaults["fallback"] == "ga_rbf_ib"
-    assert defaults["by_algorithm"] == {"GA": "ga_rbf_ib", "PSO": "ga_rbf_ib"}
-    assert defaults["by_problem_shape"] == [
-        {"when": {"n_obj": 1}, "preset": "ga_rbf_ib"}
-    ]
-    assert defaults["presets"]["ga_rbf_ib"] == ga_rbf_ib()
-
-
-def test_load_defaults_and_selection_name_read_the_python_defaults() -> None:
-    defaults = load_defaults()
-    assert defaults is load_defaults()
-    assert defaults == bundled_defaults()
-
-    class _Problem:
-        n_obj = 1
-
-    assert select_preset_name(defaults, _Problem(), "GA") == "ga_rbf_ib"
-    assert select_preset_name(defaults, _Problem(), "PSO") == "ga_rbf_ib"
-    assert select_preset_name(defaults, _Problem(), None) == "ga_rbf_ib"
-    assert select_preset_name(defaults, _Problem(), "Other") == "ga_rbf_ib"

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import copy
 import dataclasses
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -705,41 +704,6 @@ def _decision_blocks(
             dense_view.get_view(candidates.genomes), dtype=np.float64, copy=True
         )
     return blocks
-
-
-def record_decision(state: OptimizationState) -> None:
-    """Append one row for a confirmed evaluation decision."""
-    _register_surrogate_predictions(state)
-    history = state.history
-    if history is None or not history.is_enabled("decision_candidates"):
-        return
-
-    recorded = history.channel("decision_candidates").get("decision_count")
-    if (
-        recorded is not None
-        and len(recorded)
-        and int(np.max(recorded)) >= state.decision_count
-    ):
-        return
-
-    candidates = state.offspring
-    plan = state.evaluation_plan
-    if candidates is None or plan is None:
-        return
-
-    acquisition = state.acquisition_result
-    scores = acquisition.scores if acquisition is not None else state.scores
-    blocks = _decision_blocks(
-        state.problem, candidates, plan, scores, state.predictions
-    )
-    history.append_block(
-        "decision_candidates",
-        blocks,
-        decision_count=state.decision_count,
-        gen=state.gen,
-        fe=state.fe,
-        size=len(candidates),
-    )
 
 
 def _request_candidate_ids(requests: Iterable[object]) -> set[int]:
@@ -1581,28 +1545,6 @@ def record_initial_evaluation(
         return
 
 
-def snapshot_generation_for_checkpoint(state: OptimizationState) -> OptimizationState:
-    """Record the current generation when an enabled history channel is behind."""
-    history = state.history
-    if history is None:
-        return state
-    enabled_channels = tuple(
-        channel
-        for channel in ("summary", "population", "front")
-        if history.is_enabled(channel)
-    )
-    recorded = [
-        int(gen)
-        for channel in enabled_channels
-        for gen in history.channel(channel).get("gen", ())
-    ]
-    if recorded and state.gen <= max(recorded):
-        return state
-    save_state = state.replace(history=copy.deepcopy(history))
-    record_generation(save_state)
-    return save_state
-
-
 def _truly_evaluated_rows(population: Any) -> np.ndarray:
     """Mark the rows whose objectives come from a true evaluation.
 
@@ -1762,45 +1704,4 @@ def record_generation(state: OptimizationState) -> None:
             fe=state.fe,
             decision_count=state.decision_count,
             size=len(population),
-        )
-
-
-def _ensure_region_history(state: OptimizationState, region_ids: Sequence[str]) -> None:
-    """Preserve region counters and summary columns across flow changes."""
-    history = state.history
-    state_counts = dict(state.region_counts)
-    retained_ids: list[str] = (
-        list(getattr(history, "_region_ids", ())) if history is not None else []
-    )
-    history_counts: dict[str, int] = {}
-    if history is not None and history.is_enabled("summary"):
-        for column, values in history.channel("summary").items():
-            if not column.startswith("region_") or not column.endswith("_iterations"):
-                continue
-            region_id = column[len("region_") : -len("_iterations")]
-            if not region_id:
-                continue
-            retained_ids.append(region_id)
-            if len(values):
-                history_counts[region_id] = max(
-                    history_counts.get(region_id, 0), int(values[-1])
-                )
-
-    all_region_ids = tuple(dict.fromkeys((*retained_ids, *state_counts, *region_ids)))
-    counts = {
-        region_id: max(
-            int(state_counts.get(region_id, 0)), history_counts.get(region_id, 0)
-        )
-        for region_id in all_region_ids
-    }
-    if counts != state_counts:
-        state.region_counts = counts
-
-    if history is None:
-        return
-    history._region_ids = all_region_ids
-    if history.is_enabled("summary"):
-        history._ensure_scalar_columns(
-            "summary",
-            {f"region_{region_id}_iterations": 0 for region_id in all_region_ids},
         )

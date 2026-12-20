@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
-from pymoo.algorithms.soo.nonconvex.ga import GA
 
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.core.compiler import (
     CompileContext,
     Compiler,
@@ -41,18 +39,13 @@ from saealib.core.contracts import (
     ServiceRequirement,
 )
 from saealib.exceptions import ValidationError
-from saealib.optimizer import Optimizer
 from saealib.problem import Problem
-from saealib.space import ObjectSpace, VectorSpace
+from saealib.space import VectorSpace
 from saealib.space.representation import (
     Contained,
     Fixed,
-    RepresentationSpec,
     Var,
 )
-from saealib.strategies.direct import DirectStrategy
-from saealib.surrogate.rbf import RBFSurrogate
-from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
 @dataclass(frozen=True)
@@ -114,60 +107,6 @@ def _problem() -> Problem:
         direction=np.array([-1.0]),
         lb=[0.0, 0.0],
         ub=[1.0, 1.0],
-    )
-
-
-def _compile_actual_optimizer(optimizer: Optimizer):
-    optimizer.resolve_defaults()
-    graph = cast(Any, optimizer.strategy).build_graph(optimizer)
-    plan = optimizer._compile_plan()
-    assert plan is not None
-    return graph, plan
-
-
-def test_actual_default_graph_uses_declared_surrogate_input_transform() -> None:
-    problem = _problem()
-    _, plan = _compile_actual_optimizer(Optimizer(problem))
-
-    assert any(
-        edge.source.role == "state"
-        and edge.target.role == "predictor"
-        and edge.target_port == "candidates"
-        and tuple(transform.name for transform in edge.transforms)
-        == ("encode_features",)
-        for edge in plan.graph.data_edges
-    )
-    assert not [
-        diagnostic
-        for diagnostic in plan.diagnostics
-        if diagnostic.severity.value == "error"
-    ]
-    assert any(
-        tuple(transform.name for transform in edge.transforms) == ("encode_features",)
-        for edge in plan.graph.data_edges
-    )
-    assert not any(
-        getattr(item, "adapter_name", None) == "feature_encoder"
-        for item in plan.inserted_adapters
-    )
-
-
-def test_object_space_does_not_activate_vector_profile_adapter() -> None:
-    problem = _problem()
-    graph, _ = _compile_actual_optimizer(Optimizer(problem))
-    object_space = ObjectSpace(RepresentationSpec(kind="permutation"))
-    plan = Compiler().compile(
-        graph,
-        CompileContext(space=object_space, problem=problem),
-    )
-
-    assert not any(
-        diagnostic.code == "incompatible_representation"
-        for diagnostic in plan.diagnostics
-    )
-    assert not any(
-        getattr(item, "adapter_name", None) == "dense_numeric_view"
-        for item in plan.inserted_adapters
     )
 
 
@@ -625,38 +564,6 @@ def test_schema_and_adapter_rule_order_is_deterministic() -> None:
         (
             "producer",
             "consumer",
-            "__adapter_dense_numeric_view_producer_role_value_consumer_role_value",
         ),
         (),
     )
-
-
-def test_actual_graph_configurations_have_no_compile_errors() -> None:
-    problem = _problem()
-    configurations: dict[str, list[Optimizer]] = {
-        "default": [Optimizer(problem)],
-        "surrogate": [Optimizer(problem).set_surrogate(RBFSurrogate(GaussianKernel()))],
-        "pymoo": [
-            Optimizer(problem)
-            .set_algorithm(PymooAlgorithm(GA(pop_size=4)))
-            .set_strategy(DirectStrategy())
-        ],
-    }
-
-    errors_by_configuration: dict[str, tuple[str, ...]] = {}
-    for name, optimizers in configurations.items():
-        errors: list[str] = []
-        for optimizer in optimizers:
-            _, plan = _compile_actual_optimizer(optimizer)
-            errors.extend(
-                diagnostic.code
-                for diagnostic in plan.diagnostics
-                if diagnostic.severity.value == "error"
-            )
-        errors_by_configuration[name] = tuple(errors)
-
-    assert errors_by_configuration == {
-        "default": (),
-        "surrogate": (),
-        "pymoo": (),
-    }

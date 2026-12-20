@@ -9,9 +9,8 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.context import OptimizationState
-from saealib.core.compiler import CompileContext, Compiler, RuleContext, Severity
+from saealib.core.compiler import CompileContext, RuleContext, Severity
 from saealib.core.compiler.diagnostics import Diagnostic, DiagnosticBag
 from saealib.core.compiler.graph import ComponentGraph, ComponentNode, NodeRef
 from saealib.core.compiler.persistence_runtime_rules import (
@@ -25,10 +24,6 @@ from saealib.core.contracts import (
 )
 from saealib.core.state import POPULATIONS_MAIN
 from saealib.exceptions import CheckpointError
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.execution.runtime import default_runtime_registry
-from saealib.execution.scheduler import AsyncEvaluationScheduler
-from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
@@ -43,17 +38,6 @@ from saealib.space.representation import (
 @dataclass
 class _Component:
     _contract: ComponentContract
-
-    def contract(self) -> ComponentContract:
-        return self._contract
-
-
-class _SchedulerHolder:
-    """Hold a scheduler without making it a runtime capability provider."""
-
-    def __init__(self, contract: ComponentContract) -> None:
-        self.scheduler = AsyncEvaluationScheduler(SerialEvaluator())
-        self._contract = contract
 
     def contract(self) -> ComponentContract:
         return self._contract
@@ -230,26 +214,6 @@ def test_explicit_empty_runtime_offer_makes_missing_capability_an_error() -> Non
     assert "offers [none]" in findings[0].message
 
 
-def test_scheduler_contract_does_not_declare_partial_feedback_offer() -> None:
-    contract = ComponentContract(
-        execution=ExecutionContract(required_runtime_capabilities=("partial_feedback",))
-    )
-    graph = ComponentGraph(
-        nodes=(
-            ComponentNode(
-                component_id="runtime_user",
-                component=_SchedulerHolder(contract),
-            ),
-        ),
-        entry_points=(NodeRef(component_id="runtime_user"),),
-    )
-
-    findings = _diagnostics(RuntimeCompatibilityRule(), graph, CompileContext())
-
-    assert [finding.code for finding in findings] == ["missing_runtime_capability"]
-    assert all(finding.severity is Severity.WARNING for finding in findings)
-
-
 def test_explicit_runtime_offer_satisfies_requirement() -> None:
     graph = _graph(
         ComponentContract(
@@ -301,70 +265,3 @@ def test_k7_rule_order_is_stable_when_shuffled() -> None:
             expected = signature
         else:
             assert signature == expected
-
-
-def _problem() -> Problem:
-    return Problem(
-        lambda x: np.array([float(np.sum(np.asarray(x) ** 2))]),
-        2,
-        1,
-        np.array([-1.0]),
-        lb=[-1.0, -1.0],
-        ub=[1.0, 1.0],
-    )
-
-
-def _resolved_optimizer(*, kind: str) -> Optimizer:
-    optimizer = Optimizer(_problem())
-    if kind == "surrogate":
-        from saealib.surrogate.rbf import RBFSurrogate
-        from saealib.surrogate.rbf_kernels import GaussianKernel
-
-        optimizer.set_surrogate(RBFSurrogate(kernel=GaussianKernel()))
-    elif kind == "async":
-        optimizer.set_async_evaluation_scheduler(
-            AsyncEvaluationScheduler(SerialEvaluator())
-        )
-    elif kind == "pymoo":
-        from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
-
-        optimizer.set_algorithm(
-            PymooAlgorithm(PymooGA(pop_size=4), allow_partial_tell=True)
-        )
-        optimizer.set_async_evaluation_scheduler(
-            AsyncEvaluationScheduler(SerialEvaluator())
-        )
-    optimizer.resolve_defaults()
-    return optimizer
-
-
-@pytest.mark.parametrize("kind", ("default", "surrogate", "async", "island", "pymoo"))
-def test_actual_strategy_graphs_have_no_k7_errors(kind: str) -> None:
-    if kind == "island":
-        optimizers = (
-            _resolved_optimizer(kind="default"),
-            _resolved_optimizer(kind="default"),
-        )
-    else:
-        optimizers = (_resolved_optimizer(kind=kind),)
-
-    for optimizer in optimizers:
-        graph = cast(Any, optimizer.strategy).build_graph(optimizer)
-        plan = Compiler().compile(
-            graph,
-            CompileContext(
-                space=optimizer.problem.space,
-                problem=optimizer.problem,
-                offered_runtime_capabilities=default_runtime_registry.offered_capabilities(
-                    optimizer
-                ),
-            ),
-        )
-        assert graph.nodes
-        own_errors = [
-            diagnostic
-            for diagnostic in plan.diagnostics
-            if diagnostic.code in {"missing_genome_codec", "missing_runtime_capability"}
-            and diagnostic.severity.value == "error"
-        ]
-        assert own_errors == []

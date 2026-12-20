@@ -2,24 +2,33 @@
 
 from __future__ import annotations
 
-import weakref
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from saealib._deprecation import _stacklevel_outside_package, warn_deprecated
-from saealib.context import OptimizationState
-from saealib.core.compiler.graph import ComponentGraph
 from saealib.core.compiler.regions import _structural_stages
 from saealib.core.contracts import ComponentContract, PortContract, StateContract
 from saealib.core.state import PENDING_EVALUATIONS
-from saealib.execution.prepare import BINDING_SLOTS
 from saealib.optimizer import ComponentProvider
 from saealib.pipeline import Pipeline
 from saealib.policies.evaluation import EvaluateAll, EvaluationPlanner
 from saealib.policies.feedback import FeedbackBuilder, MixedFeedback
+from saealib.strategies._declaration import resolve_declaration
 
 if TYPE_CHECKING:
     from saealib.pipeline import PipelineEntry
+
+
+_PROVIDER_BINDING_SLOTS = (
+    "algorithm",
+    "strategy",
+    "surrogate_manager",
+    "acquisition",
+    "evaluation_planner",
+    "feedback_builder",
+    "evaluator",
+    "cbmanager",
+    "comparator",
+)
 
 
 def _driver_children(
@@ -57,21 +66,6 @@ class _PipelineRevision:
         return f"_PipelineRevision({self.value})"
 
 
-def build_runtime_neutral_graph(
-    strategy: OptimizationStrategy, provider: ComponentProvider
-) -> ComponentGraph:
-    """Build the strategy's one canonical graph topology.
-
-    Runtime selection changes execution policy, never graph construction.
-    Built-in strategies materialize their graph directly at this boundary;
-    ``build_pipeline`` is reconstructed from this graph only for compatibility
-    callers.
-    """
-    if type(strategy).build_graph is not OptimizationStrategy.build_graph:
-        return strategy.build_graph(provider)
-    raise TypeError("strategy must implement build_graph")
-
-
 def _entry_uses_surrogate_slot(entry: object) -> bool:
     """Return whether a declaration entry reaches the surrogate manager slot."""
     from saealib.pipeline import Stage
@@ -102,24 +96,10 @@ def _entry_uses_surrogate_slot(entry: object) -> bool:
     return False
 
 
-def build_pipeline_from_graph(graph: ComponentGraph) -> Pipeline:
-    """Recover a Pipeline facade from a stage-based strategy graph."""
-    from saealib.core.graph_builder import StageNodeAdapter
-
-    stages = [
-        node.component.stage
-        for node in graph.nodes
-        if isinstance(node.component, StageNodeAdapter)
-    ]
-    return Pipeline(stages)
-
-
 class OptimizationStrategy:
     """Base class for optimization strategies.
 
-    Strategies expose one canonical :class:`ComponentGraph` topology.  A
-    strategy may describe it directly through ``build_pipeline``; the default
-    implementation recovers a facade for stage-based graphs.
+    Base class for compatibility strategy declarations.
     """
 
     _DRIVER_CHILD_NAMES = (
@@ -154,53 +134,6 @@ class OptimizationStrategy:
                 reads=(PENDING_EVALUATIONS,),
             ),
         )
-
-    def build_pipeline(self, provider: ComponentProvider) -> Pipeline:
-        """Return the strategy's high-level Pipeline description."""
-        return build_pipeline_from_graph(self.build_graph(provider))
-
-    def build_graph(self, provider: ComponentProvider) -> ComponentGraph:
-        """Build the strategy's canonical graph.
-
-        Built-in strategies provide node/adapter specs to the canonical graph
-        builder.  Writing a new strategy is done with
-        :class:`TemplateStrategy` and a declared Pipeline; overriding this
-        method is deprecated and emits a :class:`DeprecationWarning`.
-        """
-        return build_runtime_neutral_graph(self, provider)
-
-    def step(
-        self, ctx: OptimizationState, provider: ComponentProvider
-    ) -> OptimizationState:
-        """
-        Perform one generation step: generate, score, evaluate, and update.
-
-        Parameters
-        ----------
-        ctx : OptimizationState
-            Current optimization context.
-        provider : ComponentProvider
-            Component provider.
-
-        Returns
-        -------
-        OptimizationState
-            Updated state returned by the pipeline.
-        """
-        from saealib.execution.runtime import _execute_strategy_step
-
-        if getattr(provider, "async_evaluation_scheduler", None) is not None:
-            # GenerationBased, IndividualBased, and PreSelection forward here
-            # through their own step() methods; the other built-ins inherit
-            # this method directly.
-            stacklevel = 3 if type(self).step is not OptimizationStrategy.step else 2
-            warn_deprecated(
-                "execute_strategy_step() with asynchronous evaluation",
-                since="0.2.0",
-                replacement="Optimizer.iterate() or Optimizer.run()",
-                stacklevel=stacklevel,
-            )
-        return _execute_strategy_step(self, ctx, provider)
 
 
 class TemplateStrategy(OptimizationStrategy):
@@ -293,13 +226,8 @@ class TemplateStrategy(OptimizationStrategy):
         The walk covers every Stage of the declaration, including nested
         Repeat, Loop, and Branch regions, and is ``True`` when a Stage refers
         to the surrogate manager slot through a ``ComponentRef`` or holds a
-        surrogate manager directly.  The result is ``None`` when the subclass
-        replaces ``build_graph``; such a strategy keeps using its declared
-        ``requires_surrogate`` attribute.  The comparison is method identity,
-        the same check the ``build_graph`` deprecation uses.
+        surrogate manager directly.
         """
-        if getattr(type(self), "build_graph", None) is not TemplateStrategy.build_graph:
-            return None
         return _entry_uses_surrogate_slot(getattr(self, "declaration", None))
 
     def build_template(self) -> Pipeline:
@@ -339,37 +267,11 @@ class TemplateStrategy(OptimizationStrategy):
         for template_child, facade_child in zip(template_children, facade_children):
             self._link_pipeline_edits(template_child, facade_child)
 
-    #: Node-ID naming for the lowered declaration: ``None`` qualifies nested
-    #: Stages under the declaration's own name; "" gives them their bare
-    #: Stage names as node IDs (``ask``, ``tell``, ...).
-    _node_namespace: str | None = None
-
-    def build_graph(self, provider: ComponentProvider) -> ComponentGraph:
-        """Lower the declaration resolved against the active snapshot.
-
-        The components each Stage holds become ``(component, role)`` part
-        nodes with data edges between their declared ports, so the
-        compiler's contract rules apply to them; the Stages stay the
-        executable nodes.
-        """
-        from saealib.core.compiler.lowerer import lower_pipeline
-        from saealib.core.graph_builder import decompose_structured_graph
-        from saealib.execution.prepare import declared_components
-
-        return decompose_structured_graph(
-            lower_pipeline(
-                declared_components(self.build_pipeline(provider)),
-                namespace=self._node_namespace,
-            )
-        )
-
     def _resolve(
         self, provider: ComponentProvider, declaration: PipelineEntry
     ) -> PipelineEntry:
-        from saealib.execution.prepare import _resolve_declaration
-
         selections = getattr(provider, "_stage_selections", None)
-        return _resolve_declaration(
+        return resolve_declaration(
             declaration, self.snapshot_bindings(provider), selections
         )
 
@@ -389,7 +291,9 @@ class TemplateStrategy(OptimizationStrategy):
         if callable(values):
             values = cast(dict[str, object], values())
         else:
-            values = {name: getattr(provider, name, None) for name in BINDING_SLOTS}
+            values = {
+                name: getattr(provider, name, None) for name in _PROVIDER_BINDING_SLOTS
+            }
             if not callable(getattr(provider, "resolve_defaults", None)):
                 defaults = self._default_components()
                 values = {
@@ -397,32 +301,3 @@ class TemplateStrategy(OptimizationStrategy):
                     for slot, value in values.items()
                 }
         return values
-
-
-_BUILD_GRAPH_BASE_IMPLEMENTATIONS = (
-    OptimizationStrategy.build_graph,
-    TemplateStrategy.build_graph,
-)
-_WARNED_BUILD_GRAPH_OVERRIDES: weakref.WeakSet[type] = weakref.WeakSet()
-
-
-def warn_deprecated_build_graph_override(strategy: object) -> None:
-    """Warn once per strategy class that lowers its own component graph.
-
-    The class's ``build_graph`` is compared by identity against the base
-    implementations, so a plain subclass of a built-in strategy does not
-    warn while a custom override does.
-    """
-    cls = type(strategy)
-    build_graph = getattr(cls, "build_graph", None)
-    if build_graph in _BUILD_GRAPH_BASE_IMPLEMENTATIONS:
-        return
-    if cls in _WARNED_BUILD_GRAPH_OVERRIDES:
-        return
-    _WARNED_BUILD_GRAPH_OVERRIDES.add(cls)
-    warn_deprecated(
-        f"Overriding build_graph(provider) in {cls.__qualname__}",
-        since="0.2.0",
-        replacement="TemplateStrategy with a declared Pipeline",
-        stacklevel=_stacklevel_outside_package(),
-    )

@@ -645,6 +645,76 @@ class _TransactionalStageExecutor(Protocol):
     ) -> _TransactionalExecutionContext | StatePatch | None: ...
 
 
+def _held_component_state(stage: Stage) -> StateContract:
+    """Combine state effects declared by components held inside a Stage."""
+    contracts: list[ComponentContract] = []
+    seen: set[int] = set()
+
+    def visit(value: object) -> None:
+        identity = id(value)
+        if identity in seen:
+            return
+        seen.add(identity)
+        if isinstance(value, ComponentRef):
+            raise ValidationError(
+                f"unresolved component reference {value.role!r} in Stage contract"
+            )
+        if isinstance(value, Stage):
+            attributes = getattr(value, "__dict__", {})
+            for name, child in attributes.items():
+                if name != "stages":
+                    visit(child)
+            nested = getattr(value, "stages", None)
+            if isinstance(nested, (tuple, list)):
+                for child in nested:
+                    visit(child)
+            return
+        if isinstance(value, Mapping):
+            for child in value.values():
+                visit(child)
+            return
+        if isinstance(value, (tuple, list, set, frozenset)):
+            for child in value:
+                visit(child)
+            return
+        method = getattr(value, "analysis_contract", None)
+        if not callable(method):
+            method = getattr(value, "contract", None)
+        if callable(method):
+            contract = method()
+            if isinstance(contract, ComponentContract):
+                contracts.append(contract)
+        attributes = getattr(value, "__dict__", None)
+        if isinstance(attributes, Mapping):
+            for child in attributes.values():
+                visit(child)
+
+    visit(stage)
+    reads: list[StateKey[object]] = []
+    writes: list[StateKey[object]] = []
+    exports: list[StateKey[object]] = []
+    reads_enumerable = True
+    writes_enumerable = True
+    for contract in contracts:
+        for target, values in (
+            (reads, contract.state.reads),
+            (writes, contract.state.writes),
+            (exports, contract.state.exports),
+        ):
+            for value in values:
+                if value not in target:
+                    target.append(value)
+        reads_enumerable &= contract.state.reads_enumerable
+        writes_enumerable &= contract.state.writes_enumerable
+    return StateContract(
+        reads=tuple(reads),
+        writes=tuple(writes),
+        exports=tuple(exports),
+        reads_enumerable=reads_enumerable,
+        writes_enumerable=writes_enumerable,
+    )
+
+
 class StageStateViewAdapter:
     """Expose a Stage through the graph-native StateView contract."""
 
@@ -689,9 +759,7 @@ class StageStateViewAdapter:
         direct = self.stage.contract()
         if not isinstance(direct, ComponentContract):
             raise ValidationError("Stage.contract() must return ComponentContract")
-        from saealib.core.graph_builder import StageNodeAdapter
-
-        held = StageNodeAdapter(self.stage).contract().state
+        held = _held_component_state(self.stage)
         state = replace(
             direct.state,
             reads=tuple(dict.fromkeys((*direct.state.reads, *held.reads))),

@@ -8,15 +8,38 @@ from typing import Any
 import numpy as np
 
 from saealib._observations import TRUE
-from saealib.exceptions import ValidationError
-from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES
+from saealib.exceptions import EvaluationProtocolError, ValidationError
+from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, _set_objectives_true
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 
-__all__ = ["append_archive_rows"]
+__all__ = ["append_archive_rows", "apply_true_rows", "rows_for"]
 
 _STANDARD_COLUMNS = frozenset(
     {"f", "g", "cv", "x", "id", OBJECTIVE_SOURCE_COLUMN, "genome"}
 )
+
+
+def rows_for(owner: Any, candidate_ids: Any) -> np.ndarray:
+    """Return owner row indices for candidate IDs in the given order."""
+    if "id" not in owner.schema:
+        raise EvaluationProtocolError("evaluation owner requires candidate IDs")
+    source = np.asarray(owner.get_array("id"), dtype=np.int64)
+    rows = [np.flatnonzero(source == value) for value in candidate_ids]
+    if any(len(row) != 1 for row in rows):
+        raise EvaluationProtocolError("evaluated candidate is not in the owner")
+    return np.asarray([int(row[0]) for row in rows], dtype=np.intp)
+
+
+def apply_true_rows(owner: Any, candidate_ids: Any, result: Any) -> None:
+    """Write evaluated objective values to the matching owner rows."""
+    rows = rows_for(owner, candidate_ids)
+    values = {
+        name: value
+        for name, value in {"f": result.f, "g": result.g, "cv": result.cv}.items()
+        if name in owner.schema
+    }
+    _set_objectives_true(owner, values, len(rows))
+    owner.update_rows(rows, values)
 
 
 def append_archive_rows(

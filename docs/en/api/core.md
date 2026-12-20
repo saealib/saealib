@@ -32,7 +32,6 @@ For ordinary extensions, import names from `saealib.core` rather than referring 
    saealib.core.StateView
    saealib.core.StatePatch
    saealib.core.ExecutablePlan
-   saealib.core.ExecutionRuntime
 ```
 
 The public import policy for `Compiler` is still being organized.

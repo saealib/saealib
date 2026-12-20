@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import random
-from collections import Counter
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 
@@ -34,23 +32,19 @@ from saealib.core.contracts import (
     ServiceRequirement,
     StateContract,
 )
-from saealib.core.state import OPTIMIZATION_STATE_INITIAL_KEYS, SURROGATES_DEFAULT
-from saealib.execution.evaluator import SerialEvaluator
+from saealib.core.state import OPTIMIZATION_STATE_INITIAL_KEYS
 from saealib.operators.crossover import CrossoverBLXAlpha
 from saealib.operators.mutation import MutationUniform
 from saealib.operators.selection import (
     SequentialSelection,
     SurvivorSelection,
-    TruncationSelection,
 )
-from saealib.problem.problem import Problem
 from saealib.space import ObjectSpace, VectorSpace
 from saealib.space.representation import (
     Fixed,
     ParameterSpec,
     RepresentationSpec,
 )
-from saealib.strategies.direct import DirectStrategy
 
 
 def _ga() -> GA:
@@ -85,26 +79,6 @@ class _ContractComponent:
 
     def contract(self) -> ComponentContract:
         return self._contract
-
-
-class _GraphProvider:
-    """The provider shape consumed by DirectStrategy.build_graph()."""
-
-    def __init__(self) -> None:
-        self.algorithm = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.1),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        self.evaluator = SerialEvaluator()
-        self.surrogate_manager = _ContractComponent(exports=(SURROGATES_DEFAULT,))
-        self.acquisition = _ContractComponent()
-        self.cbmanager = None
-        self.async_evaluation_scheduler = None
-        self.evaluation_planner = None
-        self.feedback_builder = None
-        self.feedback_builder_explicit = False
 
 
 def _ga_graph() -> ComponentGraph:
@@ -569,32 +543,3 @@ def test_k4_rules_have_the_same_result_when_enumeration_is_shuffled() -> None:
             assert signature == expected
 
     assert expected is not None
-
-
-def test_actual_strategy_build_graph_is_compiled_and_reports_code_counts(
-    capsys,
-) -> None:
-    provider: Any = _GraphProvider()
-    problem = Problem(
-        func=lambda x: np.array([x[0]]),
-        dim=1,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[0.0],
-        ub=[1.0],
-    )
-    graph = DirectStrategy().build_graph(provider)
-    plan = Compiler().compile(
-        graph,
-        CompileContext(space=problem.space, problem=problem),
-    )
-    counts = Counter(diagnostic.code for diagnostic in plan.diagnostics)
-    print(f"actual build_graph diagnostics: {dict(counts)}")
-
-    assert graph.nodes
-    assert not any(
-        diagnostic.code == "incompatible_port"
-        and "cannot be resolved" in diagnostic.message
-        for diagnostic in plan.diagnostics
-    )
-    assert capsys.readouterr().out.startswith("actual build_graph diagnostics:")

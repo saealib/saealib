@@ -410,23 +410,6 @@ class Result:
         )
 
 
-def _result_from_state(state: Any) -> Result:
-    """Build a result from an optimization state.
-
-    Parameters
-    ----------
-    state : saealib.context.OptimizationState
-        State whose archive, counters, and history are read.
-
-    Returns
-    -------
-    Result
-        Result whose ``ctx`` is *state*, carrying its counters, history, and
-        default-criterion view.
-    """
-    return _result_from_observation(state, getattr(state, "history", None))
-
-
 def _result_from_observation(
     observation: Any, history: History | None = None
 ) -> Result:

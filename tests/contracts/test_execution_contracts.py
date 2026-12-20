@@ -11,14 +11,7 @@ from saealib.core.state import (
     ARCHIVES_MAIN,
     ARCHIVES_PARETO,
     EVALUATIONS_COUNT,
-    EVALUATIONS_OWNERS,
-    EVALUATIONS_PLAN,
-    EVALUATIONS_PLAN_STATE,
-    EVALUATIONS_PLAN_UPDATES,
-    PENDING_EVALUATIONS,
     POPULATIONS_MAIN,
-    PROPOSALS_CURRENT,
-    RUNTIME_ASYNC_FATAL,
     RUNTIME_BASE_COLUMNS,
     RUNTIME_CANDIDATE_ID_ALLOCATOR,
     RUNTIME_DECISION_COUNT,
@@ -33,14 +26,12 @@ from saealib.decomposition import (
     TchebycheffDecomposition,
     WeightedSumDecomposition,
 )
-from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.initializer import (
     Initializer,
     LHSInitializer,
     RandomInitializer,
     SobolInitializer,
 )
-from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.space.representation import (
     Fixed,
     Var,
@@ -67,12 +58,6 @@ def test_pymoo_partial_tell_capability_is_configuration_dependent() -> None:
     )
     assert partial.ports == baseline.ports
     assert partial.state == baseline.state
-
-
-def test_async_scheduler_does_not_declare_partial_feedback_offer() -> None:
-    contract = AsyncEvaluationScheduler(SerialEvaluator()).contract()
-
-    assert contract.execution.offered_runtime_capabilities == ()
 
 
 def test_only_partial_feedback_runtime_capability_is_registered() -> None:
@@ -171,70 +156,3 @@ def test_termination_contract_is_conservative_for_unknown_callables() -> None:
         reads_enumerable=False,
     )
     assert not called
-
-
-def test_evaluator_and_scheduler_contracts_declare_lifecycle_boundary() -> None:
-    evaluator = SerialEvaluator()
-    role = evaluator.contract().ports["evaluator"]
-
-    assert role.inputs[0].name == "genomes"
-    assert role.inputs[0].data.kind == "GenomeBatch"
-    assert role.outputs[0].name == "observations"
-    assert role.outputs[0].data.kind == "ObservationBatch"
-
-    scheduler_contract = AsyncEvaluationScheduler(evaluator).contract()
-    assert scheduler_contract.state == StateContract(
-        reads=(
-            PENDING_EVALUATIONS,
-            EVALUATIONS_OWNERS,
-            EVALUATIONS_PLAN,
-            EVALUATIONS_PLAN_STATE,
-            EVALUATIONS_PLAN_UPDATES,
-            EVALUATIONS_COUNT,
-            ARCHIVES_MAIN,
-            ARCHIVES_PARETO,
-            PROPOSALS_CURRENT,
-        ),
-        writes=(
-            PENDING_EVALUATIONS,
-            EVALUATIONS_OWNERS,
-            EVALUATIONS_PLAN,
-            EVALUATIONS_PLAN_STATE,
-            EVALUATIONS_PLAN_UPDATES,
-            EVALUATIONS_COUNT,
-            ARCHIVES_MAIN,
-            ARCHIVES_PARETO,
-            RUNTIME_ASYNC_FATAL,
-        ),
-    )
-    algorithm_scheduler = AsyncEvaluationScheduler(evaluator, algorithm=object())
-    assert algorithm_scheduler.contract().state == StateContract(
-        reads=(
-            PENDING_EVALUATIONS,
-            EVALUATIONS_OWNERS,
-            EVALUATIONS_PLAN,
-            EVALUATIONS_PLAN_STATE,
-            EVALUATIONS_PLAN_UPDATES,
-            EVALUATIONS_COUNT,
-            ARCHIVES_MAIN,
-            ARCHIVES_PARETO,
-            PROPOSALS_CURRENT,
-            POPULATIONS_MAIN,
-            RUNTIME_RNG,
-        ),
-        writes=(
-            PENDING_EVALUATIONS,
-            EVALUATIONS_OWNERS,
-            EVALUATIONS_PLAN,
-            EVALUATIONS_PLAN_STATE,
-            EVALUATIONS_PLAN_UPDATES,
-            EVALUATIONS_COUNT,
-            ARCHIVES_MAIN,
-            ARCHIVES_PARETO,
-            RUNTIME_ASYNC_FATAL,
-            POPULATIONS_MAIN,
-            RUNTIME_RNG,
-        ),
-    )
-    assert tuple(part.name for part in scheduler_contract.parts) == ("evaluator",)
-    assert scheduler_contract.execution.offered_runtime_capabilities == ()

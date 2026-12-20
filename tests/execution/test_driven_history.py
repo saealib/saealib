@@ -16,7 +16,7 @@ from saealib.exceptions import ValidationError
 from saealib.execution.driven_history import record_commit_point, record_publication
 from saealib.execution.driving import Progress, StepStatus
 from saealib.execution.evaluator import EvaluationStatus
-from saealib.execution.history import History, record_decision
+from saealib.execution.history import History
 from saealib.execution.ledger import EvaluationPlan, _Arrival, _ProblemRecord
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, SURROGATE, TRUE
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
@@ -417,7 +417,7 @@ def test_decision_row_uses_nan_scores_and_predictions_when_absent() -> None:
 
 
 @pytest.mark.parametrize("non_dense", [False, True])
-def test_standard_and_driven_recorders_build_equal_decision_blocks(
+def test_decision_blocks_preserve_values_for_each_representation(
     non_dense: bool,
 ) -> None:
     problem = _non_dense_problem() if non_dense else _problem()
@@ -439,20 +439,6 @@ def test_standard_and_driven_recorders_build_equal_decision_blocks(
     )
     scores = np.array([0.25, np.nan, 0.75])
     selected = [10, 12]
-    standard_history = History(["decision_candidates"])
-    standard_state = SimpleNamespace(
-        problem=problem,
-        history=standard_history,
-        decision_count=2,
-        offspring=candidates,
-        evaluation_plan=EvaluationPlan.of(selected),
-        acquisition_result=SimpleNamespace(scores=scores),
-        scores=None,
-        predictions=prediction,
-        gen=4,
-        fe=7,
-    )
-    record_decision(standard_state)
     driven = History(["decision_candidates"])
     entry = _entry(
         candidates,
@@ -467,26 +453,24 @@ def test_standard_and_driven_recorders_build_equal_decision_blocks(
         problem, population=candidates, gen=4, fe=11, decision_count=2
     )
     record_publication(driven, observation, advances=True, decision=entry)
-    for column in (
-        "candidate_ids",
-        "selected",
-        "acquisition_scores",
-        "prediction_mean",
-        "prediction_std",
-    ):
-        expected = standard_history.blocks("decision_candidates", column)[0]
+    expected_columns = {
+        "candidate_ids": np.array([[10], [11], [12]], dtype=np.int64),
+        "selected": np.array([[True], [False], [True]]),
+        "acquisition_scores": scores[:, None],
+        "prediction_mean": np.array([[1.5], [3.5], [5.5]]),
+        "prediction_std": np.array([[0.05], [0.25], [0.35]]),
+    }
+    for column, expected in expected_columns.items():
         actual = driven.blocks("decision_candidates", column)[0]
-        np.testing.assert_array_equal(actual, expected)
-        assert actual.dtype == expected.dtype
+        np.testing.assert_array_equal(actual, expected, strict=True)
     if non_dense:
-        with pytest.raises(ValidationError):
-            standard_history.blocks("decision_candidates", "candidates")
         with pytest.raises(ValidationError):
             driven.blocks("decision_candidates", "candidates")
     else:
         np.testing.assert_array_equal(
             driven.blocks("decision_candidates", "candidates")[0],
-            standard_history.blocks("decision_candidates", "candidates")[0],
+            np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+            strict=True,
         )
 
 

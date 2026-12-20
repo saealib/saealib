@@ -63,7 +63,6 @@ from saealib.strategies.ib import (
 from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
     from saealib.optimizer import ComponentProvider
     from saealib.problem.view import ProblemView
 
@@ -228,23 +227,6 @@ class GenerationBasedStrategy(TemplateStrategy):
             self._generated_repeat = None
         self._built_with_surrogate_generations = wants_surrogates
         return self.declaration
-
-    def step(
-        self, ctx: OptimizationState, provider: ComponentProvider
-    ) -> OptimizationState:
-        """Run ``gen_ctrl`` surrogate-only generations, then one true-evaluation step.
-
-        Rebuilds the pipeline each call so component/parameter changes take
-        effect immediately.
-
-        Parameters
-        ----------
-        ctx : OptimizationState
-            Current optimization context.
-        provider : ComponentProvider
-            Component provider.
-        """
-        return super().step(ctx, provider)
 
 
 _OWNER = "a driven GenerationBasedStrategy"

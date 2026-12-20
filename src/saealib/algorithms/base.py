@@ -50,7 +50,6 @@ from saealib.space import BoundsService, DenseNumericView
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
     from saealib.policies.feedback import FeedbackResult
-    from saealib.transition import Transition
 
 
 class Algorithm(ABC):
@@ -101,18 +100,6 @@ class Algorithm(ABC):
                 feedback=FeedbackContract(accepted_channels=frozenset({TRUE}))
             ),
         )
-
-    def _replacement_transition(self) -> Transition | None:
-        """Return the transition that restores this component's construction state.
-
-        Returns
-        -------
-        Transition or None
-            A transition the commit point runs after the default column
-            alignment when this component enters its slot, or ``None`` when
-            the component keeps no construction-time state to restore.
-        """
-        return None
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """

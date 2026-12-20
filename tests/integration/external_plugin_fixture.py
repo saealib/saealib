@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 import numpy as np
@@ -23,7 +23,6 @@ from saealib._preparation_vocabulary import (
     COMPLETE_BATCH,
     PARTIAL_ALLOWED,
 )
-from saealib.core.adapters import FeedbackAccumulator
 from saealib.core.compiler import (
     ComponentBindings,
     ComponentGraph,
@@ -36,7 +35,6 @@ from saealib.core.contracts import (
     ComponentContract,
     DataSpec,
     FeedbackBatch,
-    FeedbackContract,
     FeedbackRequirement,
     PortContract,
     PortDirection,
@@ -763,19 +761,8 @@ class MultiFidelityPlugin:
         batch = self.feedback_from_records(
             proposal.proposal_id, records, sequence=0, final=True
         )
-        accumulator = FeedbackAccumulator(
-            FeedbackContract(accepted_channels=frozenset({TRUE}))
-        )
-        observed_proposal = replace(
-            proposal.take([0, 1]),
-            requirements=objective_requirement(fidelity=MF_LOW_FIDELITY),
-        )
-        accumulator.register(observed_proposal)
-        accumulator.add(batch)
-        completed = accumulator.pop_ready()
-        assert completed is not None
-        self.feedback_state["low"] = completed
-        return completed
+        self.feedback_state["low"] = batch
+        return batch
 
     def promote(self, low_feedback: FeedbackBatch) -> tuple[ProposalBatch, int]:
         records = low_feedback.observations.records
@@ -807,15 +794,8 @@ class MultiFidelityPlugin:
             sequence=0,
             final=True,
         )
-        accumulator = FeedbackAccumulator(
-            FeedbackContract(accepted_channels=frozenset({TRUE}))
-        )
-        accumulator.register(proposal)
-        accumulator.add(batch)
-        completed = accumulator.pop_ready()
-        assert completed is not None
-        self.feedback_state["high"] = completed
-        return completed
+        self.feedback_state["high"] = batch
+        return batch
 
 
 def build_plugin_graph() -> ComponentGraph:

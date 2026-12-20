@@ -44,7 +44,6 @@ SCANNED_SUBPACKAGES = [
 # this test from passing only because one incidental symbol happens to differ.
 NAMESPACE_ONLY_EXPORTS = {
     "saealib.benchmarks": {"sphere"},
-    "saealib.defaults": {"load_defaults"},
     "saealib.space": {"SearchSpace"},
 }
 
@@ -131,12 +130,8 @@ def test_removed_names_fail_import(module_name, name):
 
 
 def test_removed_parameter_names_fail_construction():
-    from saealib.execution.evaluator import SerialEvaluator
-    from saealib.execution.scheduler import AsyncEvaluationScheduler
     from saealib.stages import FeedbackStage
 
-    with pytest.raises(TypeError):
-        cast(Any, AsyncEvaluationScheduler)(SerialEvaluator(), feedback_policy=None)
     with pytest.raises(TypeError):
         cast(Any, FeedbackStage)(policy=None)
 

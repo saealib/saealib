@@ -7,25 +7,11 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    GaussianKernel,
-    IndividualBasedStrategy,
-    LHSInitializer,
-    MutationUniform,
-    RBFSurrogate,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
-    max_gen,
-)
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
 from saealib.core.contracts import FeedbackRequirement, ProposalBatch, ProposalRelations
 from saealib.core.state import StatePatch, StateView
 from saealib.exceptions import ValidationError
-from saealib.optimizer import Optimizer
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.stages import AskStage
@@ -49,83 +35,6 @@ def _make_problem() -> Problem:
         ub=[5.0] * DIM,
         comparator=SingleObjectiveComparator(),
     )
-
-
-def _make_optimizer(problem: Problem, seed: int, n_gen: int) -> Optimizer:
-    return (
-        Optimizer(problem, seed=seed)
-        .set_initializer(LHSInitializer(N_INIT_ARCHIVE, N_INIT_POP))
-        .set_algorithm(
-            GA(
-                crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.5),
-                mutation=MutationUniform(prob_var=0.1),
-                parent_selection=SequentialSelection(),
-                survivor_selection=TruncationSelection(),
-            )
-        )
-        .set_surrogate(RBFSurrogate(GaussianKernel()), n_neighbors=5)
-        .set_strategy(IndividualBasedStrategy(evaluation_ratio=0.5))
-        .set_termination(Termination(max_gen(n_gen)))
-    )
-
-
-def _assert_real_unique_ids(ids: np.ndarray) -> None:
-    assert np.all(ids != -1)
-    assert len(ids) == len(np.unique(ids))
-
-
-def test_every_row_has_real_unique_id_after_generations():
-    problem = _make_problem()
-    ctx = _make_optimizer(problem, seed=0, n_gen=3).run()
-
-    _assert_real_unique_ids(ctx.population.get_array("id"))
-    _assert_real_unique_ids(ctx.archive.get_array("id"))
-    _assert_real_unique_ids(ctx.pareto_archive.get_array("id"))
-
-
-def test_same_logical_candidate_shares_id_across_collections():
-    problem = _make_problem()
-    ctx = _make_optimizer(problem, seed=0, n_gen=3).run()
-
-    archive_ids = set(ctx.archive.get_array("id").tolist())
-    pareto_ids = set(ctx.pareto_archive.get_array("id").tolist())
-    assert pareto_ids <= archive_ids
-
-    archive_x = ctx.archive.get_array("x")
-    archive_id = ctx.archive.get_array("id")
-    pop_x = ctx.population.get_array("x")
-    pop_id = ctx.population.get_array("id")
-    n_matched = 0
-    for i in range(len(pop_x)):
-        matches = np.where(np.all(np.isclose(archive_x, pop_x[i]), axis=1))[0]
-        if len(matches) == 0:
-            continue
-        n_matched += 1
-        assert pop_id[i] in archive_id[matches]
-    assert n_matched > 0, (
-        "expected at least one population row to trace to an archive row"
-    )
-
-
-def test_save_load_roundtrips_ids_and_allocator_state(tmp_path):
-    problem = _make_problem()
-    ctx = _make_optimizer(problem, seed=0, n_gen=3).run()
-
-    next_candidate_before = ctx.candidate_id_allocator.next_value
-    next_request_before = ctx.request_id_allocator.next_value
-
-    p = tmp_path / "ckpt.npz"
-    ctx.save(p)
-    loaded = OptimizationState.load(p, problem)
-
-    np.testing.assert_array_equal(
-        loaded.population.get_array("id"), ctx.population.get_array("id")
-    )
-    np.testing.assert_array_equal(
-        loaded.archive.get_array("id"), ctx.archive.get_array("id")
-    )
-    assert loaded.candidate_id_allocator.next_value == next_candidate_before
-    assert loaded.request_id_allocator.next_value == next_request_before
 
 
 class _DuplicateRealIdAlgorithm:

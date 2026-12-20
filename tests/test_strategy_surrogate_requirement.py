@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-import copy
 import pickle
-from unittest.mock import patch
 
 import numpy as np
 import pytest
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    LHSInitializer,
-    MutationUniform,
-    SequentialSelection,
-    Termination,
-    TruncationSelection,
-)
 from saealib.comparators import SingleObjectiveComparator
 from saealib.core.compiler import ContractPath, Severity
 from saealib.core.compiler.contract_diagnostics import (
@@ -26,7 +15,6 @@ from saealib.core.compiler.contract_diagnostics import (
 from saealib.core.compiler.diagnostics import Diagnostic
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
 from saealib.execution.evaluator import SerialEvaluator
-from saealib.optimizer import Optimizer
 from saealib.pipeline import ComponentRef, Pipeline, Repeat
 from saealib.problem import Problem
 from saealib.stages import AskStage, CountGenerationStage, SurrogatePredictStage
@@ -73,15 +61,6 @@ class InheritedSurrogateRequirement(MixinSurrogateRequirement, TemplateStrategy)
 
 class InheritedNoSurrogateRequirement(MixinNoSurrogateRequirement, TemplateStrategy):
     """Template subclass inheriting no requirement from a mixin."""
-
-
-class LoweringOverride(TemplateStrategy):
-    """Template subclass lowering its own graph and declaring the requirement."""
-
-    requires_surrogate = False
-
-    def build_graph(self, provider):
-        return TemplateStrategy.build_graph(self, provider)
 
 
 def _problem() -> Problem:
@@ -334,20 +313,6 @@ def test_pickle_derives_the_requirement_of_builtin_strategies() -> None:
     assert resolve_requires_surrogate(restored).effective is False
 
 
-def test_pickle_of_a_template_strategy_still_runs() -> None:
-    strategy = TemplateStrategy(build_direct_template())
-    restored = pickle.loads(pickle.dumps(strategy))
-    with patch(
-        "saealib.defaults.builtin._default_composition",
-        return_value=_manager_free_composition(),
-    ):
-        optimizer = _manager_free_optimizer(restored)
-        assert optimizer.validate(require_initializer=False) == []
-        state = optimizer.run()
-    assert state.gen == 2
-    assert state.fe > 0
-
-
 def test_spec_round_trip_keeps_the_declared_requirement() -> None:
     from saealib.registry import build, to_spec
 
@@ -362,100 +327,3 @@ def test_spec_round_trip_of_a_builtin_derives_the_requirement() -> None:
 
     rebuilt = build(to_spec(GenerationBasedStrategy(0)))
     assert resolve_requires_surrogate(rebuilt).effective is False
-
-
-def test_lowering_override_keeps_its_declared_requirement() -> None:
-    strategy = LoweringOverride(build_direct_template())
-    assert strategy.requires_surrogate is False
-    assert resolve_requires_surrogate(strategy).effective is False
-    assert "missing_surrogate_manager" not in _findings(strategy)
-
-
-def test_lowering_override_keeps_an_instance_requirement_after_pickle() -> None:
-    strategy = LoweringOverride(build_direct_template())
-    strategy.requires_surrogate = True
-    restored = pickle.loads(pickle.dumps(strategy))
-    assert restored.requires_surrogate is True
-
-    requirement = resolve_requires_surrogate(restored)
-    assert requirement.declared is True
-    assert requirement.effective is True
-    findings = _findings(restored)
-    assert findings["missing_surrogate_manager"].severity is Severity.ERROR
-    assert "contradicting_surrogate_requirement" not in findings
-
-
-def test_lowering_override_keeps_an_instance_requirement_in_a_spec_round_trip() -> None:
-    from saealib.registry import build, to_spec
-
-    strategy = LoweringOverride(build_direct_template())
-    strategy.requires_surrogate = True
-    spec = to_spec(strategy)
-    assert spec["params"]["requires_surrogate"] is True
-    rebuilt = build(spec)
-    assert rebuilt.requires_surrogate is True
-    assert resolve_requires_surrogate(rebuilt).effective is True
-    assert "missing_surrogate_manager" in _findings(rebuilt)
-
-
-def _algorithm() -> GA:
-    return GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.1),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-    )
-
-
-def _manager_free_optimizer(strategy: TemplateStrategy) -> Optimizer:
-    optimizer = (
-        Optimizer(_problem(), seed=19)
-        .set_initializer(LHSInitializer(6, 4, 19))
-        .set_algorithm(_algorithm())
-        .set_strategy(strategy)
-        .set_termination(Termination(lambda state: state.gen >= 2))
-        .set_evaluator(SerialEvaluator())
-    )
-    setattr(optimizer, "surrogate_manager", None)
-    setattr(optimizer, "acquisition", None)
-    return optimizer
-
-
-def _manager_free_composition() -> dict[str, object]:
-    from saealib.defaults.builtin import _default_composition
-
-    composition = copy.deepcopy(_default_composition())
-    composition.pop("surrogate_manager", None)
-    return composition
-
-
-def test_optimizer_accepts_a_class_attribute_true_flow_without_a_manager() -> None:
-    with patch(
-        "saealib.defaults.builtin._default_composition",
-        return_value=_manager_free_composition(),
-    ):
-        optimizer = _manager_free_optimizer(
-            DeclaredSurrogateRequirement(build_direct_template())
-        )
-        issues = optimizer.validate(require_initializer=False)
-        assert issues == []
-        state = optimizer.run()
-
-    assert state.gen == 2
-    assert state.fe > 0
-
-
-def test_optimizer_reports_derived_requirement_for_class_attribute_false_flow() -> None:
-    with patch(
-        "saealib.defaults.builtin._default_composition",
-        return_value=_manager_free_composition(),
-    ):
-        optimizer = _manager_free_optimizer(
-            DeclaredNoSurrogateRequirement(_surrogate_declaration())
-        )
-        issues = optimizer.validate(require_initializer=False)
-        assert any("missing_surrogate_manager" in issue for issue in issues)
-        assert any("missing_acquisition" in issue for issue in issues)
-
-        with pytest.raises(Exception, match="surrogate_manager"):
-            optimizer.run()

@@ -666,10 +666,9 @@ class TestSurrogateResolution:
         assert manager.surrogate is surrogate
 
     def test_same_spec_builds_do_not_share_surrogate_instances(self):
-        from saealib.defaults import load_defaults
+        from saealib.defaults.builtin import ga_rbf_ib
 
-        defaults = load_defaults()
-        default_spec = defaults["presets"]["ga_rbf_ib"]["surrogate_manager"]
+        default_spec = ga_rbf_ib()["surrogate_manager"]
         default_spec_snapshot = copy.deepcopy(default_spec)
         spec = copy.deepcopy(default_spec)
         spec.setdefault("params", {})["surrogate"] = RBFSurrogate(GaussianKernel())

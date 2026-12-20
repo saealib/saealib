@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, cast
-
 import numpy as np
 import pytest
 
-from saealib.algorithms.ga import GA
-from saealib.algorithms.pso import PSO
 from saealib.core.compiler import (
     ContractPath,
     DiagnosticBag,
@@ -26,23 +22,7 @@ from saealib.core.contracts import (
     StateContract,
 )
 from saealib.core.state import StateKey
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationUniform
-from saealib.operators.selection import SequentialSelection, TruncationSelection
-from saealib.optimizer import Optimizer
-from saealib.problem import Problem
 from saealib.space.representation import Var
-
-
-def _problem() -> Problem:
-    return Problem(
-        lambda x: float(np.sum(x**2)),
-        1,
-        1,
-        np.array([-1.0]),
-        lb=[-1.0],
-        ub=[1.0],
-    )
 
 
 class _Child:
@@ -136,15 +116,6 @@ class _DataAttributeHolder:
 class _ContractRaises:
     def contract(self) -> ComponentContract:
         raise RuntimeError("broken contract")
-
-
-class _ContractWrongType:
-    def contract(self) -> str:
-        return "not a contract"
-
-
-class _ContractNotCallable:
-    contract = object()
 
 
 def test_unknown_port_role_has_one_finding_at_role_path() -> None:
@@ -446,65 +417,3 @@ def test_part_attribute_exception_is_reported_without_escaping() -> None:
 
     assert [finding.code for finding in findings] == ["part_contract_mismatch"]
     assert next(iter(findings)).path == ContractPath(components=("root", "child"))
-
-
-@pytest.mark.parametrize(
-    "component",
-    (_ContractRaises(), _ContractWrongType(), _ContractNotCallable()),
-    ids=("raises", "wrong-type", "non-callable"),
-)
-def test_optimizer_reports_unavailable_contracts(component: object) -> None:
-    optimizer = Optimizer(_problem()).set_algorithm(cast(Any, component))
-
-    findings = optimizer.contract_diagnostics()
-
-    assert len(findings) == 1
-    finding = next(iter(findings))
-    assert finding.code == "contract_unavailable"
-    assert finding.path == ContractPath(components=("algorithm",))
-
-
-def test_optimizer_accessor_does_not_fill_defaults_or_mutate_configuration() -> None:
-    optimizer = Optimizer(_problem())
-    evaluator = optimizer.evaluator
-
-    findings = optimizer.contract_diagnostics()
-
-    assert [finding.code for finding in findings] == [
-        "feature_encoder_default_selected"
-    ]
-    assert next(iter(findings)).severity is Severity.INFO
-    assert optimizer.evaluator is evaluator
-    assert not hasattr(optimizer, "algorithm")
-    assert not hasattr(optimizer, "strategy")
-
-
-def _ga() -> GA:
-    return GA(
-        crossover=CrossoverSBX(prob=0.9, eta=15.0),
-        mutation=MutationUniform(prob_var=0.3),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-    )
-
-
-@pytest.mark.parametrize(
-    "optimizer_factory",
-    (
-        lambda: Optimizer(_problem()),
-        lambda: Optimizer(_problem()).set_algorithm(_ga()),
-        lambda: Optimizer(_problem()).set_algorithm(PSO()),
-    ),
-    ids=("bundled-default", "configured-ga", "configured-pso"),
-)
-def test_default_and_representative_optimizers_have_no_contract_diagnostics(
-    optimizer_factory,
-) -> None:
-    optimizer = optimizer_factory()
-    optimizer.resolve_defaults()
-
-    findings = tuple(optimizer.contract_diagnostics())
-    assert all(finding.severity is not Severity.ERROR for finding in findings)
-    assert all(
-        finding.code == "feature_encoder_default_selected" for finding in findings
-    )

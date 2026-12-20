@@ -140,7 +140,8 @@ def test_containers_and_driven_component_attributes_are_converted() -> None:
     assert converted["driven"][0] is driven
     assert converted["plain"] == 3
 
-    strategy = IndividualBasedStrategy(0.1)._for_driver(
+    strategy = IndividualBasedStrategy(
+        0.1,
         algorithm=driven,
         surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
         acquisition=MeanPrediction(),
@@ -178,7 +179,7 @@ def test_conversion_preserves_shared_objects_and_cycles() -> None:
     strategies = _convert_components([first, second])
     assert strategies[0].surrogate_manager is strategies[1].surrogate_manager
     assert strategies[0].acquisition is strategies[1].acquisition
-    assert first.children["surrogate_manager"] is manager
+    assert first.surrogate_manager is manager
 
     cycle: list[Any] = []
     cycle.append(_ga())
@@ -195,7 +196,8 @@ def test_rejected_request_leaves_a_driven_component_unchanged() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         root_strategy = cast(Any, runtime.optimization.root.strategy)
-        caller = IndividualBasedStrategy(0.1)._for_driver(
+        caller = IndividualBasedStrategy(
+            0.1,
             algorithm=_ga(),
             surrogate_manager=root_strategy.surrogate_manager,
             acquisition=root_strategy.acquisition,

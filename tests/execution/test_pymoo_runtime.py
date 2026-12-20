@@ -155,7 +155,9 @@ def _ps(
     manager: Any = None,
     feedback_builder: Any = None,
 ) -> Any:
-    return PreSelectionStrategy(n_candidates, n_select)._for_driver(
+    return PreSelectionStrategy(
+        n_candidates,
+        n_select,
         algorithm=algorithm,
         surrogate_manager=_manager() if manager is None else manager,
         acquisition=MeanPrediction(),

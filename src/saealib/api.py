@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from saealib.algorithms.base import Algorithm
-    from saealib.strategies.base import OptimizationStrategy, _DeclarationStrategy
+    from saealib.strategies.base import OptimizationStrategy
     from saealib.surrogate.base import Surrogate
     from saealib.termination import Termination, TerminationCondition
 
@@ -158,11 +158,11 @@ def _resolve_surrogate(
 
 
 def _resolve_strategy(
-    strategy: str | OptimizationStrategy | _DeclarationStrategy | None,
+    strategy: str | OptimizationStrategy | None,
     pop_size: int,
     preset: dict,
     problem: Problem,
-) -> OptimizationStrategy | _DeclarationStrategy | None:
+) -> OptimizationStrategy | None:
     if not isinstance(strategy, str):
         return strategy
     name = strategy.lower()
@@ -209,13 +209,25 @@ def _strategy_children(strategy: Any) -> Mapping[str, Any]:
     return children if isinstance(children, Mapping) else {}
 
 
+def _builtin_strategy_types() -> tuple[type, ...]:
+    from saealib.strategies.direct import DirectStrategy
+    from saealib.strategies.gb import GenerationBasedStrategy
+    from saealib.strategies.ib import IndividualBasedStrategy
+    from saealib.strategies.ps import PreSelectionStrategy
+
+    return (
+        DirectStrategy,
+        IndividualBasedStrategy,
+        GenerationBasedStrategy,
+        PreSelectionStrategy,
+    )
+
+
 def _with_strategy_children(strategy: Any, updates: Mapping[str, Any]) -> Any:
     if not updates:
         return strategy
     if isinstance(strategy, Component):
-        from saealib.strategies.direct import DirectStrategy
-
-        if isinstance(strategy, DirectStrategy):
+        if isinstance(strategy, _builtin_strategy_types()):
             copied = copy.copy(strategy)
             for name, value in updates.items():
                 object.__setattr__(copied, name, value)
@@ -354,15 +366,13 @@ def _run(
         if isinstance(strategy_value, Component) and (
             algorithm_given or surrogate_given
         ):
-            if isinstance(strategy_value, DirectStrategy) and not surrogate_given:
-                pass
-            elif isinstance(strategy_value, DirectStrategy) and surrogate_given:
+            if isinstance(strategy_value, DirectStrategy) and surrogate_given:
                 raise ValidationError(
                     "surrogate cannot be added to DirectStrategy; this strategy "
                     "evaluates candidates directly without a surrogate and its "
                     "children are given when it is built."
                 )
-            else:
+            if not isinstance(strategy_value, _builtin_strategy_types()):
                 given = " and ".join(
                     name
                     for flag, name in (

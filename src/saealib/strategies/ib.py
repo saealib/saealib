@@ -14,98 +14,25 @@ from saealib.execution.bindings import (
     _feature_encoder_default,
     _feature_encoder_default_diagnostic,
 )
-from saealib.execution.driving import _OMITTED, Proposal
+from saealib.execution.driving import Proposal
 from saealib.execution.evaluator import EvaluationResult
 from saealib.policies.evaluation import (
-    RatioEvaluation,
     _StrategyRatioPlanner,
     _validate_ratio,
 )
 from saealib.policies.feedback import MixedFeedback
 from saealib.registry import register
 from saealib.space.space import _encode_features
-from saealib.strategies.base import (
-    OptimizationStrategy,
-    _driver_children,
-    _driver_kwargs,
-)
-from saealib.strategies.base import (
-    _DeclarationStrategy as DeclarationStrategy,
-)
+from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
     _offspring_for_feedback,
     _require_plan,
     _requires_full_population,
 )
-from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
     from saealib.problem.view import ProblemView
-
-
-@register()
-class IndividualBasedStrategy(DeclarationStrategy):
-    """Individual-based strategy with surrogate scoring of every offspring.
-
-    Parameters
-    ----------
-    evaluation_ratio : float, optional
-        Fraction of offspring selected for true objective evaluation.
-        Every offspring is passed to ``algorithm.tell()``; candidates without
-        true evaluations use their surrogate-predicted objective values.
-
-    Notes
-    -----
-    Use ``state.archive`` or ``state.pareto_archive`` when only truly
-    evaluated solutions are needed. Local surrogate fitting size is
-    configured on the :class:`~saealib.surrogate.manager.SurrogateManager`.
-    """
-
-    requires_surrogate: bool = True
-    feedback_builder = MixedFeedback()
-    _node_namespace = ""
-
-    def __init__(self, evaluation_ratio: float = 0.1, **children: Any) -> None:
-        self.evaluation_ratio = evaluation_ratio
-        self.children = _driver_children(
-            type(self).__name__, self._DRIVER_CHILD_NAMES, children
-        )
-
-    @property
-    def evaluation_planner(self) -> RatioEvaluation:  # ty: ignore[incompatible-property-override]
-        """Return the ratio planner for the current evaluation ratio."""
-        return RatioEvaluation(self.evaluation_ratio, sanitize_nonfinite=True)
-
-    def _for_driver(
-        self,
-        *,
-        algorithm: Any = _OMITTED,
-        surrogate_manager: Any = _OMITTED,
-        acquisition: Any = _OMITTED,
-        evaluation_planner: Any = _OMITTED,
-        feedback_builder: Any = _OMITTED,
-        feature_encoder: Any = _OMITTED,
-    ) -> _IndividualBasedStrategyComponent:
-        """Return this strategy's settings as a driven-run strategy component."""
-        _require_own_for_driver(self)
-        values = _driver_kwargs(
-            self.children,
-            {
-                "algorithm": algorithm,
-                "surrogate_manager": surrogate_manager,
-                "acquisition": acquisition,
-                "evaluation_planner": evaluation_planner,
-                "feedback_builder": feedback_builder,
-                "feature_encoder": feature_encoder,
-            },
-            _OMITTED,
-        )
-        return _IndividualBasedStrategyComponent(
-            evaluation_ratio=self.evaluation_ratio,
-            **values,
-        )
-
 
 _OWNER = "a driven IndividualBasedStrategy"
 
@@ -218,28 +145,48 @@ class _ScoredStrategyComponent(OptimizationStrategy):
         "evaluation_planner",
         "feedback_builder",
     )
+    algorithm: Any
+    surrogate_manager: Any
+    acquisition: Any
+    evaluation_planner: Any
+    feedback_builder: Any
+    feature_encoder: Any
 
     def __init__(
         self,
         *,
-        algorithm: Any,
-        surrogate_manager: Any,
-        acquisition: Any,
-        evaluation_planner: Any,
-        feedback_builder: Any,
+        algorithm: Any = None,
+        surrogate_manager: Any = None,
+        acquisition: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
         feature_encoder: Any = None,
     ) -> None:
         owner = self._owner
-        self.algorithm: Any = _require_role(algorithm, "algorithm", owner=owner)
-        self.surrogate_manager: Any = _require_role(
-            surrogate_manager, "surrogate_manager", owner=owner
+        self.algorithm = (
+            None
+            if algorithm is None
+            else _require_role(algorithm, "algorithm", owner=owner)
         )
-        self.acquisition: Any = _require_role(acquisition, "acquisition", owner=owner)
-        self.evaluation_planner: Any = _require_role(
-            evaluation_planner, "evaluation_planner", owner=owner
+        self.surrogate_manager = (
+            None
+            if surrogate_manager is None
+            else _require_role(surrogate_manager, "surrogate_manager", owner=owner)
         )
-        self.feedback_builder: Any = _require_role(
-            feedback_builder, "feedback", owner=owner
+        self.acquisition = (
+            None
+            if acquisition is None
+            else _require_role(acquisition, "acquisition", owner=owner)
+        )
+        self.evaluation_planner = (
+            None
+            if evaluation_planner is None
+            else _require_role(evaluation_planner, "evaluation_planner", owner=owner)
+        )
+        self.feedback_builder = (
+            None
+            if feedback_builder is None
+            else _require_role(feedback_builder, "feedback", owner=owner)
         )
         self.feature_encoder = feature_encoder
 
@@ -334,18 +281,35 @@ class _ScoredStrategyComponent(OptimizationStrategy):
             self.surrogate_manager.on_generation_end(progress.gen + 1, archive)
 
 
-class _IndividualBasedStrategyComponent(_ScoredStrategyComponent):
-    """Individual-based strategy of a driven run: predict, plan, tell."""
+@register()
+class IndividualBasedStrategy(_ScoredStrategyComponent):
+    """Individual-based strategy with surrogate scoring of every offspring.
+
+    Parameters
+    ----------
+    evaluation_ratio : float, optional
+        Fraction of offspring selected for true objective evaluation.
+        Every offspring is passed to ``algorithm.tell()``; candidates without
+        true evaluations use their surrogate-predicted objective values.
+
+    Notes
+    -----
+    Use ``state.archive`` or ``state.pareto_archive`` when only truly
+    evaluated solutions are needed. Local surrogate fitting size is
+    configured on the :class:`~saealib.surrogate.manager.SurrogateManager`.
+    """
 
     _owner = _OWNER
+    requires_surrogate: bool = True
+    _node_namespace = ""
 
     def __init__(
         self,
+        evaluation_ratio: float = 0.1,
         *,
-        evaluation_ratio: float,
-        algorithm: Any,
-        surrogate_manager: Any,
-        acquisition: Any,
+        algorithm: Any = None,
+        surrogate_manager: Any = None,
+        acquisition: Any = None,
         evaluation_planner: Any = None,
         feedback_builder: Any = None,
         feature_encoder: Any = None,

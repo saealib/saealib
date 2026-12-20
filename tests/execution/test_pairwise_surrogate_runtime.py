@@ -53,14 +53,14 @@ def test_pairwise_manager_automatically_selects_win_rate_acquisition() -> None:
     for manager_type in (PairwiseSurrogateManager, _CustomPairwiseManager):
         manager = manager_type(RecordingComparison(), n_ref=2)
         root = _filled_optimizer(manager)
-        assert isinstance(root.strategy.children["acquisition"], WinRateAcquisition)
+        assert isinstance(root.strategy.acquisition, WinRateAcquisition)
 
 
 def test_explicit_acquisition_precedes_pairwise_manager_default() -> None:
     manager = PairwiseSurrogateManager(RecordingComparison(), n_ref=2)
     explicit = MeanPrediction(direction=np.array([-1.0]))
     root = _filled_optimizer(manager, acquisition=explicit)
-    acquisition = root.strategy.children["acquisition"]
+    acquisition = root.strategy.acquisition
     assert isinstance(acquisition, MeanPrediction)
     np.testing.assert_array_equal(acquisition.direction, [-1.0])
 

@@ -95,7 +95,6 @@ from saealib.policies.feedback import (
     PredictedFeedback,
     TrueOnlyFeedback,
 )
-from saealib.strategies.gb import _GenerationBasedStrategyComponent
 from saealib.surrogate import (
     CompositeSurrogateManager,
     ConstraintObjectiveSet,
@@ -243,7 +242,8 @@ def _gb(
     acquisition: Any = _DEFAULT,
     **options: Any,
 ) -> Any:
-    return GenerationBasedStrategy(gen_ctrl)._for_driver(
+    return GenerationBasedStrategy(
+        gen_ctrl,
         algorithm=_ga(problem) if algorithm is None else algorithm,
         surrogate_manager=_manager() if manager is _DEFAULT else manager,
         acquisition=MeanPrediction() if acquisition is _DEFAULT else acquisition,
@@ -1361,40 +1361,42 @@ def test_construction_validation_and_child_combinations() -> None:
     acquisition = MeanPrediction()
     for bad in (-1, True, np.bool_(True), np.bool_(False), 1.5, "2", None):
         with pytest.raises(ValidationError, match="gen_ctrl"):
-            _GenerationBasedStrategyComponent(
+            GenerationBasedStrategy(
                 gen_ctrl=bad,
                 algorithm=algorithm,
                 surrogate_manager=manager,
                 acquisition=acquisition,
             )
-    normalized = _GenerationBasedStrategyComponent(
+    normalized = GenerationBasedStrategy(
         gen_ctrl=np.int64(2),
         algorithm=algorithm,
         surrogate_manager=manager,
         acquisition=acquisition,
     )
     assert normalized.gen_ctrl == 2 and type(normalized.gen_ctrl) is int
+    missing_manager = GenerationBasedStrategy(
+        gen_ctrl=2,
+        algorithm=algorithm,
+        surrogate_manager=None,
+        acquisition=acquisition,
+    )
     with pytest.raises(ConfigurationError, match="surrogate_manager"):
-        _GenerationBasedStrategyComponent(
-            gen_ctrl=2,
-            algorithm=algorithm,
-            surrogate_manager=None,
-            acquisition=acquisition,
-        )
+        missing_manager._require_surrogate_ready()
+    missing_acquisition = GenerationBasedStrategy(
+        gen_ctrl=2,
+        algorithm=algorithm,
+        surrogate_manager=manager,
+        acquisition=None,
+    )
     with pytest.raises(ConfigurationError, match="acquisition"):
-        _GenerationBasedStrategyComponent(
-            gen_ctrl=2,
-            algorithm=algorithm,
-            surrogate_manager=manager,
-            acquisition=None,
-        )
+        missing_acquisition._require_surrogate_ready()
     for with_manager, with_acquisition in (
         (False, False),
         (True, False),
         (False, True),
         (True, True),
     ):
-        component = _GenerationBasedStrategyComponent(
+        component = GenerationBasedStrategy(
             gen_ctrl=0,
             algorithm=algorithm,
             surrogate_manager=_manager() if with_manager else None,
@@ -1409,21 +1411,21 @@ def test_construction_validation_and_child_combinations() -> None:
         else:
             assert diagnostic == ()
     with pytest.raises(ConfigurationError, match="surrogate_manager"):
-        _GenerationBasedStrategyComponent(
+        GenerationBasedStrategy(
             gen_ctrl=0,
             algorithm=algorithm,
             surrogate_manager=object(),
             acquisition=None,
         )
     with pytest.raises(ConfigurationError, match="acquisition"):
-        _GenerationBasedStrategyComponent(
+        GenerationBasedStrategy(
             gen_ctrl=0,
             algorithm=algorithm,
             surrogate_manager=None,
             acquisition=object(),
         )
     mean = MeanPrediction()
-    filled = _GenerationBasedStrategyComponent(
+    filled = GenerationBasedStrategy(
         gen_ctrl=0,
         algorithm=algorithm,
         surrogate_manager=None,
@@ -1485,7 +1487,9 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
             run.optimization.root.strategy is replacement_ib
             and run.optimization.gen == 7
         )
-        replacement_ps = PreSelectionStrategy(6, 2)._for_driver(
+        replacement_ps = PreSelectionStrategy(
+            6,
+            2,
             algorithm=_ga(problem),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
@@ -1562,7 +1566,8 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
 def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None:
     problem = _problem()
     with pytest.raises(ConfigurationError, match="surrogate_manager") as refused:
-        GenerationBasedStrategy(2)._for_driver(
+        GenerationBasedStrategy(
+            2,
             algorithm=_ga(problem),
             surrogate_manager=object(),
             acquisition=MeanPrediction(),
@@ -1583,21 +1588,23 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
         _gb(problem, feedback_builder=object())
     assert "GenerationBasedStrategy" in str(refused.value)
     with pytest.raises(ConfigurationError, match="surrogate_manager") as refused:
-        _gb(problem, manager=None)
+        _gb(problem, manager=None)._require_surrogate_ready()
     assert "GenerationBasedStrategy" in str(refused.value)
     with pytest.raises(ConfigurationError, match="acquisition") as refused:
-        _gb(problem, acquisition=None)
+        _gb(problem, acquisition=None)._require_surrogate_ready()
     assert "GenerationBasedStrategy" in str(refused.value)
 
     class DerivedStrategy(GenerationBasedStrategy):
         pass
 
-    with pytest.raises(ConfigurationError, match="_for_driver"):
-        DerivedStrategy(2)._for_driver(
-            algorithm=_ga(problem),
-            surrogate_manager=_manager(),
-            acquisition=MeanPrediction(),
-        )
+    derived = DerivedStrategy(
+        2,
+        algorithm=_ga(problem),
+        surrogate_manager=_manager(),
+        acquisition=MeanPrediction(),
+    )
+    assert isinstance(derived, DerivedStrategy)
+    assert not hasattr(derived, "_for_driver")
     first, second = _gb(problem), _gb(problem)
     assert isinstance(first.evaluation_planner, EvaluateAll)
     assert first.evaluation_planner is not second.evaluation_planner

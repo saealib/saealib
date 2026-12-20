@@ -327,7 +327,8 @@ def _nested_from_flat_keys(
             else:
                 params = dict(replacement.get("params", {}))
                 for key, value in existing_children.items():
-                    params.setdefault(key, value)
+                    if params.get(key) is None:
+                        params[key] = value
                 replacement = {**replacement, "params": params}
         strategy = replacement
     elif strategy is None and (children or existing_children):

@@ -368,7 +368,7 @@ class TestResolvedConfiguration:
         import saealib.registry as registry
         from saealib.algorithms.base import Algorithm
         from saealib.registry import register
-        from saealib.strategies.base import _DeclarationStrategy
+        from saealib.strategies.gb import GenerationBasedStrategy
 
         previous = {
             name: registry._REGISTRY[name] for name in ("GA", "GenerationBasedStrategy")
@@ -388,8 +388,9 @@ class TestResolvedConfiguration:
                     raise NotImplementedError
 
             @register("GenerationBasedStrategy")
-            class _DimensionAwareStrategy(_DeclarationStrategy):
+            class _DimensionAwareStrategy(GenerationBasedStrategy):
                 def __init__(self, dim: int, direction: np.ndarray) -> None:
+                    super().__init__(gen_ctrl=1)
                     self.dim = dim
                     self.direction = direction
 
@@ -415,7 +416,7 @@ class TestResolvedConfiguration:
             )
 
             strategy = optimizer.strategy
-            algorithm = strategy.children["algorithm"]
+            algorithm = strategy.algorithm
             assert isinstance(strategy, _DimensionAwareStrategy)
             assert isinstance(algorithm, _DimensionAwareAlgorithm)
             assert strategy.dim == 3
@@ -575,9 +576,8 @@ class TestSurrogateResolution:
             verbose=False,
         )
 
-        children = optimizer.strategy.children
-        assert children["surrogate_manager"] is surrogate
-        assert isinstance(children["acquisition"], WinRateAcquisition)
+        assert optimizer.strategy.surrogate_manager is surrogate
+        assert isinstance(optimizer.strategy.acquisition, WinRateAcquisition)
 
     def test_pairwise_subclass_spec_uses_win_rate_acquisition(self):
         import saealib.registry as registry
@@ -650,7 +650,7 @@ class TestSurrogateResolution:
             seed=7,
             verbose=False,
         )
-        manager = captured["constructed"].strategy.children["surrogate_manager"]
+        manager = captured["constructed"].strategy.surrogate_manager
         assert manager.surrogate is surrogate
 
     def test_same_spec_builds_do_not_share_surrogate_instances(self):

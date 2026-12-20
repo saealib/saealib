@@ -84,7 +84,6 @@ from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
 from saealib.space.space import RepresentationSpec
-from saealib.strategies.ib import _IndividualBasedStrategyComponent
 from saealib.surrogate import (
     CompositeSurrogateManager,
     ConstraintObjectiveSet,
@@ -417,8 +416,9 @@ def _ib(
     acquisition: Any = None,
     ratio: float = 0.4,
     **options: Any,
-) -> _IndividualBasedStrategyComponent:
-    return IndividualBasedStrategy(ratio)._for_driver(
+) -> IndividualBasedStrategy:
+    return IndividualBasedStrategy(
+        ratio,
         algorithm=_ga(problem) if algorithm is None else algorithm,
         surrogate_manager=_manager() if manager is None else manager,
         acquisition=MeanPrediction() if acquisition is None else acquisition,
@@ -766,7 +766,8 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
     assert _preparation_errors(_ib(valid_space, feature_encoder=object()), valid_space)
     object_problem = _missing_encoder_problem()
     assert _preparation_errors(
-        IndividualBasedStrategy(0.4)._for_driver(
+        IndividualBasedStrategy(
+            0.4,
             algorithm=_ga(_problem()),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
@@ -784,7 +785,8 @@ def test_feature_encoder_priority_validation_and_unmutated_inputs() -> None:
 def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     problem = _problem()
     with pytest.raises(ConfigurationError, match="surrogate_manager"):
-        IndividualBasedStrategy(0.4)._for_driver(
+        IndividualBasedStrategy(
+            0.4,
             algorithm=_ga(problem),
             surrogate_manager=object(),
             acquisition=MeanPrediction(),
@@ -807,12 +809,14 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     class DerivedPlanner(RatioEvaluation):
         pass
 
-    with pytest.raises(ConfigurationError, match="_for_driver"):
-        DerivedStrategy(0.4)._for_driver(
-            algorithm=_ga(problem),
-            surrogate_manager=_manager(),
-            acquisition=MeanPrediction(),
-        )
+    derived = DerivedStrategy(
+        0.4,
+        algorithm=_ga(problem),
+        surrogate_manager=_manager(),
+        acquisition=MeanPrediction(),
+    )
+    assert isinstance(derived, DerivedStrategy)
+    assert not hasattr(derived, "_for_driver")
     planner = DerivedPlanner(0.4)
     assert _ib(problem, evaluation_planner=planner).evaluation_planner is planner
     first, second = _ib(problem), _ib(problem)

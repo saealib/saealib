@@ -73,16 +73,16 @@ def _driven_plain(strategy: Any, problem: Any, algorithm: Any) -> Any:
 
 def _driven_generation(strategy: Any, problem: Any, algorithm: Any) -> Any:
     del problem
-    return strategy._for_driver(algorithm=algorithm)
+    strategy.algorithm = algorithm
+    return strategy
 
 
 def _driven_surrogate(strategy: Any, problem: Any, algorithm: Any) -> Any:
     del problem
-    return strategy._for_driver(
-        algorithm=algorithm,
-        surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
-        acquisition=MeanPrediction(),
-    )
+    strategy.algorithm = algorithm
+    strategy.surrogate_manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    strategy.acquisition = MeanPrediction()
+    return strategy
 
 
 def _record(manager: CallbackManager) -> list[str]:

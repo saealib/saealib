@@ -41,31 +41,6 @@ _PROVIDER_BINDING_SLOTS = (
 )
 
 
-def _driver_children(
-    owner: str, allowed: tuple[str, ...], children: dict[str, Any]
-) -> dict[str, Any]:
-    """Return the provided strategy child arguments, refusing unknown names."""
-    unknown = sorted(set(children) - set(allowed))
-    if unknown:
-        raise TypeError(f"{owner}() got an unexpected keyword argument {unknown[0]!r}")
-    return children
-
-
-def _driver_kwargs(
-    children: Mapping[str, Any],
-    arguments: Mapping[str, Any],
-    omitted: Any,
-) -> dict[str, Any]:
-    """Return keyword arguments from explicit overrides, then stored children."""
-    values: dict[str, Any] = {}
-    for name, value in arguments.items():
-        if value is not omitted:
-            values[name] = value
-        elif name in children:
-            values[name] = children[name]
-    return values
-
-
 class _PipelineRevision:
     """Mutable revision shared by a strategy and its declaration."""
 
@@ -223,44 +198,7 @@ register_role(
 )
 
 
-class _DeclarationStrategy:
-    """Base class for compatibility strategy declarations."""
-
-    _DRIVER_CHILD_NAMES = (
-        "algorithm",
-        "surrogate_manager",
-        "acquisition",
-        "evaluation_planner",
-        "feedback_builder",
-        "feature_encoder",
-    )
-
-    # Optimizer.validate() checks this to ensure surrogate_manager is
-    # configured.  It is a plain attribute: a strategy may declare it as a
-    # class attribute, inherit it from a mixin, set it on an instance, or
-    # restore it from a pickle or a spec.
-    requires_surrogate: bool = False
-
-    # Async runtimes may refill a strategy while an earlier proposal is still
-    # waiting for complete feedback.  Most strategies need a generation
-    # boundary first; steady-state strategies explicitly opt into overlap.
-    supports_async_refill: bool = False
-
-    evaluation_planner: EvaluationPlanner = EvaluateAll()
-
-    feedback_builder: FeedbackBuilder = MixedFeedback()
-
-    def contract(self) -> ComponentContract:
-        """Return the strategy contract."""
-        return ComponentContract(
-            ports={"strategy": PortContract()},
-            state=StateContract(
-                reads=(PENDING_EVALUATIONS,),
-            ),
-        )
-
-
-class TemplateStrategy(_DeclarationStrategy):
+class TemplateStrategy:
     """
     Run a declared Pipeline whose Stages reference components by ``(slot, role)``.
 
@@ -297,7 +235,19 @@ class TemplateStrategy(_DeclarationStrategy):
         declaration.
     """
 
-    requires_surrogate: bool | None = None  # ty: ignore[incompatible-attribute-override]
+    supports_async_refill: bool = False
+    evaluation_planner: EvaluationPlanner = EvaluateAll()
+    feedback_builder: FeedbackBuilder = MixedFeedback()
+    requires_surrogate: bool | None = None
+
+    def contract(self) -> ComponentContract:
+        """Return the strategy contract."""
+        return ComponentContract(
+            ports={"strategy": PortContract()},
+            state=StateContract(
+                reads=(PENDING_EVALUATIONS,),
+            ),
+        )
 
     def __init__(
         self,

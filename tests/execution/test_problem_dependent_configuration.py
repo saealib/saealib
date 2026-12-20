@@ -108,19 +108,23 @@ def _run_direct(algorithm: Any, problem: Problem) -> Any:
 def _sequence_strategy(kind: str, source: Problem) -> Any:
     algorithm = _sequence_algorithm(source)
     if kind == "ib":
-        return IndividualBasedStrategy(0.4)._for_driver(
+        return IndividualBasedStrategy(
+            0.4,
             algorithm=algorithm,
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         )
     if kind == "ps":
-        return PreSelectionStrategy(6, 2)._for_driver(
+        return PreSelectionStrategy(
+            6,
+            2,
             algorithm=algorithm,
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         )
     assert kind == "gb"
-    return GenerationBasedStrategy(1)._for_driver(
+    return GenerationBasedStrategy(
+        1,
         algorithm=algorithm,
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),
@@ -165,7 +169,8 @@ def test_surrogate_strategies_use_bound_problems_default_encoder(kind: str) -> N
 
 def test_preparation_reports_default_encoder_of_given_problem() -> None:
     target = _sequence_box_problem(6)
-    strategy = IndividualBasedStrategy(0.4)._for_driver(
+    strategy = IndividualBasedStrategy(
+        0.4,
         algorithm=_sequence_algorithm(target),
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),
@@ -186,7 +191,8 @@ def test_preparation_reports_default_encoder_of_given_problem() -> None:
 
 def test_preparation_reports_missing_encoder_as_error() -> None:
     object_problem = _missing_encoder_problem()
-    strategy = IndividualBasedStrategy(0.4)._for_driver(
+    strategy = IndividualBasedStrategy(
+        0.4,
         algorithm=_ga(_problem()),
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),
@@ -327,7 +333,8 @@ def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
         )
         assert "bounds" not in parameters
     acquisition = MeanPrediction()
-    strategy = IndividualBasedStrategy(0.4)._for_driver(
+    strategy = IndividualBasedStrategy(
+        0.4,
         algorithm=_ga(source),
         surrogate_manager=_manager(),
         acquisition=acquisition,

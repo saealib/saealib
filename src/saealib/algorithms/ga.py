@@ -126,6 +126,7 @@ def _canonical_merge_pool(
 
     pool = Population.__new__(Population)
     pool._capacity = capacity
+    pool._run_token = population._run_token
     pool.space = population.space
     pool._size = 0
     pool._structure_version = 0

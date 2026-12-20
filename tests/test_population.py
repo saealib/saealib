@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 from saealib.comparators import Dominator, EpsilonDominator, ParetoDominator
+from saealib.exceptions import ValidationError
 from saealib.population import (
     Archive,
     Individual,
@@ -190,6 +191,21 @@ class TestPopulationAppend:
         assert len(pop) == 1
         np.testing.assert_array_equal(pop.x[0], [1.0, 2.0, 3.0])
         assert pop.f[0] == 0.5
+
+    def test_extend_rejects_pending_ids_from_same_run(self) -> None:
+        attrs = [
+            PopulationAttribute("x", np.float64, (2,)),
+            PopulationAttribute("id", np.int64, (), default=-1),
+            PopulationAttribute("objective_source", np.uint8, (), default=255),
+        ]
+        source = Population(attrs, init_capacity=2)
+        source._run_token = object()
+        source.append(x=np.array([1.0, 2.0]))
+        source._get_mutable_array("id")[0] = 17
+        destination = source.empty_like(capacity=2)
+        with pytest.raises(ValidationError, match="explicit 'id'"):
+            destination.extend(source.extract([0]))
+        assert len(destination) == 0
 
     def test_append_dict(self, pop: Population) -> None:
         pop.append({"x": np.array([4.0, 5.0, 6.0]), "f": 1.0})

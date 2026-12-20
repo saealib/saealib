@@ -1249,3 +1249,29 @@ def test_a_public_nsga3_subclass_keeps_its_own_helper_method_names() -> None:
     comparator = UserComparator()
     assert comparator.sort_population(population).tolist() == [0, 1]
     assert comparator._rng is not None
+
+
+def test_extend_keeps_evaluated_ids_only_in_the_originating_run() -> None:
+    def collections():
+        _, runtime = _run(RandomInitializer(6, 3, seed=5))
+        try:
+            assert runtime.step() is StepStatus.ADVANCED
+            return runtime.optimization.published
+        finally:
+            runtime.close()
+
+    first = collections()
+    second = collections()
+    rows = first.archive.extract([2, 0])
+    target = first.population.empty_like()
+    target.extend(rows)
+    np.testing.assert_array_equal(target.id, rows.id)
+    np.testing.assert_array_equal(target.x, rows.x)
+    with pytest.raises(ValidationError, match="Duplicate candidate id"):
+        target.extend(rows)
+    with pytest.raises(ValidationError, match="explicit 'id'"):
+        target.extend(second.archive.extract([1]))
+    with pytest.raises(ValidationError, match="explicit 'id'"):
+        target.extend({"x": rows.x, "id": rows.id + 100})
+    np.testing.assert_array_equal(target.id, rows.id)
+    np.testing.assert_array_equal(target.x, rows.x)

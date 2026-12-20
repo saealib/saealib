@@ -5,6 +5,7 @@ the eager/lazy policy enforced here. Namespace ``__all__`` values are checked
 on their own package and are not required to appear at the root.
 """
 
+import ast
 import importlib
 import importlib.util
 import logging
@@ -85,12 +86,39 @@ def test_root_logger_is_private_and_null_handler_is_attached():
     )
 
 
-def test_eager_and_lazy_exports_do_not_overlap():
-    assert set(saealib.__all__).isdisjoint(saealib._LAZY_EXPORTS)
+def test_lazy_exports_are_in_root_exports():
+    assert set(saealib._LAZY_EXPORTS).issubset(saealib.__all__)
+
+
+def test_root_subpackages_are_explicit_and_resolvable():
+    expected = {
+        "acquisition",
+        "algorithms",
+        "benchmarks",
+        "callback",
+        "comparators",
+        "component",
+        "controllers",
+        "decomposition",
+        "execution",
+        "experiment",
+        "population",
+        "problem",
+        "registry",
+        "space",
+        "strategies",
+        "surrogate",
+        "variables",
+        "viz",
+    }
+    assert expected.issubset(saealib.__all__)
+    assert expected == saealib._SUBPACKAGES
+    for name in expected:
+        assert getattr(saealib, name).__name__ == f"saealib.{name}"
 
 
 def test_eager_and_lazy_exports_resolve():
-    for name in list(saealib.__all__) + list(saealib._LAZY_EXPORTS):
+    for name in saealib.__all__:
         assert hasattr(saealib, name), f"{name} listed but not resolvable"
 
 
@@ -172,3 +200,27 @@ def test_root_overlap_uses_the_namespace_canonical_object():
         for name in getattr(mod, "__all__", []):
             if name in root_surface:
                 assert getattr(saealib, name) is getattr(mod, name)
+
+
+def test_root_stub_matches_runtime_exports():
+    stub = Path(saealib.__file__).with_suffix(".pyi")
+    nodes = ast.parse(stub.read_text(encoding="utf-8")).body
+    exports = next(
+        ast.literal_eval(node.value)
+        for node in nodes
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id == "__all__"
+            for target in node.targets
+        )
+    )
+    imports = {
+        alias.asname
+        for node in nodes
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+    assert sorted(exports) == sorted(saealib.__all__)
+    assert len(exports) == len(set(exports))
+    assert set(exports) <= imports
+    assert dir(saealib) == sorted(exports)

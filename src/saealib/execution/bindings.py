@@ -605,13 +605,10 @@ def _resolve_composition(
     if algorithm is None and materialized.get("algorithm") is not None:
         algorithm = _Candidate(raw.get("algorithm"), "bundled preset", "")
 
-    from saealib.defaults import load_defaults
-    from saealib.defaults.loader import select_preset_name
+    from saealib.defaults.builtin import _default_composition
 
-    defaults = load_defaults()
-    algorithm_name = None if algorithm is None else type(algorithm.value).__name__
-    bundled_name = select_preset_name(defaults, problem, algorithm_name)
-    bundled_preset = defaults["presets"][bundled_name]
+    bundled_preset = _default_composition()
+    bundled_name = "ga_rbf_ib"
     selected_strategy = (
         explicit.get("strategy")
         or persisted_candidates.get("strategy")

@@ -337,7 +337,10 @@ def test_pickle_derives_the_requirement_of_builtin_strategies() -> None:
 def test_pickle_of_a_template_strategy_still_runs() -> None:
     strategy = TemplateStrategy(build_direct_template())
     restored = pickle.loads(pickle.dumps(strategy))
-    with patch("saealib.defaults.load_defaults", return_value=_manager_free_defaults()):
+    with patch(
+        "saealib.defaults.builtin._default_composition",
+        return_value=_manager_free_composition(),
+    ):
         optimizer = _manager_free_optimizer(restored)
         assert optimizer.validate(require_initializer=False) == []
         state = optimizer.run()
@@ -418,17 +421,19 @@ def _manager_free_optimizer(strategy: TemplateStrategy) -> Optimizer:
     return optimizer
 
 
-def _manager_free_defaults() -> dict[str, object]:
-    from saealib.defaults.loader import load_defaults
+def _manager_free_composition() -> dict[str, object]:
+    from saealib.defaults.builtin import _default_composition
 
-    defaults = copy.deepcopy(load_defaults())
-    for preset in defaults["presets"].values():
-        preset.pop("surrogate_manager", None)
-    return defaults
+    composition = copy.deepcopy(_default_composition())
+    composition.pop("surrogate_manager", None)
+    return composition
 
 
 def test_optimizer_accepts_a_class_attribute_true_flow_without_a_manager() -> None:
-    with patch("saealib.defaults.load_defaults", return_value=_manager_free_defaults()):
+    with patch(
+        "saealib.defaults.builtin._default_composition",
+        return_value=_manager_free_composition(),
+    ):
         optimizer = _manager_free_optimizer(
             DeclaredSurrogateRequirement(build_direct_template())
         )
@@ -441,7 +446,10 @@ def test_optimizer_accepts_a_class_attribute_true_flow_without_a_manager() -> No
 
 
 def test_optimizer_reports_derived_requirement_for_class_attribute_false_flow() -> None:
-    with patch("saealib.defaults.load_defaults", return_value=_manager_free_defaults()):
+    with patch(
+        "saealib.defaults.builtin._default_composition",
+        return_value=_manager_free_composition(),
+    ):
         optimizer = _manager_free_optimizer(
             DeclaredNoSurrogateRequirement(_surrogate_declaration())
         )

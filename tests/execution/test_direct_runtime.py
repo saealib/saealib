@@ -2583,7 +2583,8 @@ def test_a_constrained_generation_repairs_before_and_after_the_mutation() -> Non
         assert max(handler.before[:4]) > 0.5
         assert max(handler.before[4:]) > 0.5
         assert handler.generation_ends == 0
-        assert hooks == []
+        assert hooks[0:2] == ["crossover", "crossover"]
+        assert hooks[2:] == ["mutation"] * 4
     finally:
         runtime.close()
 

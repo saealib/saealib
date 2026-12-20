@@ -357,7 +357,7 @@ _LAZY_EXPORTS: dict[str, str] = {
     "TransitionContext": "saealib.execution.transition",
     "chain": "saealib.execution.transition",
     # context
-    "OptimizationState": "saealib.context",
+    "OptimizationState": "saealib.execution.observation",
     # controllers
     "Controller": "saealib.controllers",
     "EpsilonSchedule": "saealib.controllers",

@@ -1173,6 +1173,19 @@ class _EvaluationLedger:
         """Return the cumulative submitted rows charged to *problem*."""
         return self._record_for(problem).charged
 
+    def charged_for_problems(self, problems: Iterable[Any]) -> int:
+        """Return unique charges across problem records and their sources."""
+        selected = {self._record_for(problem) for problem in problems}
+        return sum(
+            record.charged
+            for record in selected
+            if not any(
+                ancestor in selected
+                for ancestor in self._chain(record)
+                if ancestor is not record
+            )
+        )
+
     @property
     def fatal(self) -> bool:
         """Return whether the ledger reached a fatal state."""

@@ -25,7 +25,6 @@ from saealib import (
     EvaluateAll,
     LHSInitializer,
     MutationUniform,
-    OptimizationState,
     ParetoArchive,
     Population,
     PopulationAttribute,
@@ -36,6 +35,7 @@ from saealib import (
     TruncationSelection,
     max_gen,
 )
+from saealib.context import OptimizationState
 from saealib.core.state import (
     POPULATIONS_MAIN,
     RUNTIME_CANDIDATE_ID_ALLOCATOR,

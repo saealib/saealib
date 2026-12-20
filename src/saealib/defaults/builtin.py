@@ -47,6 +47,11 @@ def ga_rbf_ib() -> dict[str, Any]:
     }
 
 
+def _default_composition() -> dict[str, Any]:
+    """Return the bundled component composition for a problem."""
+    return ga_rbf_ib()
+
+
 def bundled_defaults() -> dict[str, Any]:
     """Return the bundled defaults mapping with preset selection rules."""
     return {

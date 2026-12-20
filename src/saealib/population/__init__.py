@@ -1,4 +1,3 @@
-from saealib.core.contracts.identity import CandidateIds
 from saealib.identity import PopulationAttribute
 from saealib.population.archive import (
     Archive,
@@ -14,6 +13,7 @@ from saealib.population.genome import (
     VariableLengthBatch,
 )
 from saealib.population.population import (
+    CandidateIds,
     ColumnStore,
     Individual,
     Population,

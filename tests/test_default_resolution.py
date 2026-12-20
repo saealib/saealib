@@ -66,7 +66,7 @@ def _preset(ratio: float) -> dict:
 
 
 def _bundled(monkeypatch, ratio: float | None) -> None:
-    from saealib import defaults
+    from saealib.defaults import builtin
 
     preset = {"strategy": {"type": "DirectStrategy", "params": {}}}
     if ratio is not None:
@@ -82,16 +82,7 @@ def _bundled(monkeypatch, ratio: float | None) -> None:
                 },
             }
         )
-    monkeypatch.setattr(
-        defaults,
-        "load_defaults",
-        lambda: {
-            "presets": {"test": preset},
-            "by_algorithm": {},
-            "by_problem_shape": [],
-            "fallback": "test",
-        },
-    )
+    monkeypatch.setattr(builtin, "_default_composition", lambda: preset)
 
 
 def _source(optimizer: Optimizer, slot: str) -> str:

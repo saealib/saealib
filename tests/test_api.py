@@ -364,7 +364,7 @@ class TestResolvedConfiguration:
         assert _resolution_descriptor(captured["prepared"]) == expected
 
     def test_api_and_optimizer_bundle_inject_problem_params(self, monkeypatch):
-        import saealib.defaults as defaults_module
+        import saealib.defaults.builtin as bundled
         import saealib.registry as registry
         from saealib.algorithms.base import Algorithm
         from saealib.population import Archive, Population
@@ -412,13 +412,7 @@ class TestResolvedConfiguration:
                     "params": {},
                 },
             }
-            defaults = {
-                "presets": {"injection": bundled_preset},
-                "by_algorithm": {"GA": "injection"},
-                "by_problem_shape": [],
-                "fallback": "injection",
-            }
-            monkeypatch.setattr(defaults_module, "load_defaults", lambda: defaults)
+            monkeypatch.setattr(bundled, "_default_composition", lambda: bundled_preset)
 
             optimizer = _constructed_optimizer(
                 monkeypatch,

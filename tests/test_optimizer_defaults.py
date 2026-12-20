@@ -1,7 +1,6 @@
 """Tests for Optimizer.resolve_defaults() and component source precedence."""
 
 import numpy as np
-import pytest
 
 from saealib.algorithms.pso import PSO
 from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
@@ -109,68 +108,35 @@ class TestPolicyResolution:
 
 
 class TestPresetPrecedence:
-    """Uses synthetic 3-tier bundled defaults so each precedence level yields
-    a distinguishable result, independent of the real bundled composition."""
+    """All problem and algorithm shapes use the same bundled composition."""
 
-    @pytest.fixture
-    def fake_defaults(self, monkeypatch):
-        import saealib.defaults as defaults_module
-
-        fake = {
-            "presets": {
-                "alg_preset": {
-                    "strategy": {
-                        "type": "GenerationBasedStrategy",
-                        "params": {"gen_ctrl": 7},
-                    }
-                },
-                "shape_preset": {
-                    "strategy": {
-                        "type": "IndividualBasedStrategy",
-                        "params": {"evaluation_ratio": 0.2},
-                    }
-                },
-                "fallback_preset": {
-                    "strategy": {
-                        "type": "IndividualBasedStrategy",
-                        "params": {"evaluation_ratio": 0.99},
-                    }
-                },
-            },
-            "by_algorithm": {"PSO": "alg_preset"},
-            "by_problem_shape": [{"when": {"n_obj": 1}, "preset": "shape_preset"}],
-            "fallback": "fallback_preset",
-        }
-        monkeypatch.setattr(defaults_module, "load_defaults", lambda: fake)
-        return fake
-
-    def test_algorithm_set_selects_preset_by_algorithm_name(self, fake_defaults):
-        from saealib.strategies.gb import GenerationBasedStrategy
+    def test_selected_algorithm_uses_fixed_composition(self):
+        from saealib.strategies.ib import IndividualBasedStrategy
 
         opt = Optimizer(_problem(n_obj=1))
         opt.set_algorithm(PSO())
         opt.resolve_defaults()
 
-        assert isinstance(opt.strategy, GenerationBasedStrategy)
-        assert opt.strategy.gen_ctrl == 7
+        assert isinstance(opt.strategy, IndividualBasedStrategy)
+        assert opt.strategy.evaluation_ratio == 0.1
 
-    def test_no_algorithm_falls_back_to_problem_shape_rule(self, fake_defaults):
+    def test_single_objective_uses_fixed_composition(self):
         from saealib.strategies.ib import IndividualBasedStrategy
 
         opt = Optimizer(_problem(n_obj=1))
         opt.resolve_defaults()
 
         assert isinstance(opt.strategy, IndividualBasedStrategy)
-        assert opt.strategy.evaluation_ratio == 0.2
+        assert opt.strategy.evaluation_ratio == 0.1
 
-    def test_no_match_uses_universal_fallback(self, fake_defaults):
+    def test_multiobjective_uses_fixed_composition(self):
         from saealib.strategies.ib import IndividualBasedStrategy
 
-        opt = Optimizer(_problem(n_obj=3))  # no by_algorithm/by_problem_shape match
+        opt = Optimizer(_problem(n_obj=3))
         opt.resolve_defaults()
 
         assert isinstance(opt.strategy, IndividualBasedStrategy)
-        assert opt.strategy.evaluation_ratio == 0.99
+        assert opt.strategy.evaluation_ratio == 0.1
 
 
 class TestSurrogateManagerInjection:

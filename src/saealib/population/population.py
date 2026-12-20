@@ -12,7 +12,6 @@ import numpy as np
 from typing_extensions import Self
 
 from saealib._deprecation import deprecated_argument_alias
-from saealib.core.contracts.identity import CandidateIds
 from saealib.exceptions import ValidationError
 from saealib.identity import PopulationAttribute
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, ObjectBatch
@@ -33,6 +32,7 @@ T_Individual = TypeVar("T_Individual", bound="Individual")
 _T_Default = TypeVar("_T_Default")
 
 ColumnStore = Mapping[str, np.ndarray]
+CandidateIds = np.ndarray
 
 
 def _same_column_spec(left: PopulationAttribute, right: PopulationAttribute) -> bool:

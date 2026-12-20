@@ -34,6 +34,7 @@ from saealib.core.state import (
 )
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
+from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import (
     Crossover,
     CrossoverCategorical,
@@ -242,10 +243,8 @@ def _applied_crossover(
     *,
     batch: bool,
 ) -> np.ndarray:
-    """Apply the crossover post hooks when a context is present."""
-    if context is None:
-        return cand
-    assert rng is not None
+    """Apply the crossover post hooks."""
+    rng = _operator_rng(crossover, rng)
     if batch:
         return crossover.post_crossover_batch(cand, parents, rng, context)
     return crossover.post_crossover(cand, parents, rng, context)
@@ -260,10 +259,8 @@ def _applied_mutation(
     *,
     batch: bool,
 ) -> np.ndarray:
-    """Apply the mutation post hooks when a context is present."""
-    if context is None:
-        return cand
-    assert rng is not None
+    """Apply the mutation post hooks."""
+    rng = _operator_rng(mutation, rng)
     if batch:
         return mutation.post_mutation_batch(cand, bounds, rng, context)
     return mutation.post_mutation(cand, bounds, rng, context)

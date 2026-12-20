@@ -25,18 +25,16 @@ from saealib.core.contracts import (
 from saealib.core.runtime import NodeResult, StructuredPlan
 from saealib.core.state import OPTIMIZATION_STATE_INITIAL_KEYS, StatePatch
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution import (
-    AsyncEvaluationScheduler,
-    RuntimeRegistration,
-    SerialEvaluator,
-)
+from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.runtime import (
+    RuntimeRegistration,
     _OptimizerEnvironment,
     create_runtime,
     default_runtime_registry,
     execute_strategy_step,
     resolve_plan,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import ComponentProvider, Optimizer
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy

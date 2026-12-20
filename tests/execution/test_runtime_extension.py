@@ -27,20 +27,17 @@ from saealib.core.runtime import (
 )
 from saealib.core.state.patch import StatePatch
 from saealib.exceptions import ConfigurationError, StalePlanError, ValidationError
-from saealib.execution import (
-    AsyncEvaluationScheduler,
-    AsyncEvaluator,
-    RuntimeFactory,
-    RuntimeRegistration,
-    RuntimeRegistry,
-    SerialEvaluator,
-    create_runtime,
-    default_runtime_registry,
-)
+from saealib.execution.evaluator import AsyncEvaluator, SerialEvaluator
 from saealib.execution.runtime import (
     AsyncPipelineRuntime,
     PipelineRuntime,
+    RuntimeFactory,
+    RuntimeRegistration,
+    RuntimeRegistry,
+    create_runtime,
+    default_runtime_registry,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.islands import IslandModel
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
@@ -117,10 +114,9 @@ def test_runtime_extension_public_surfaces_are_explicit_and_consistent() -> None
     )
 
     assert len(canonical) == len(set(canonical)) == 3
-    assert all(name in execution.__all__ for name in canonical + advanced_hooks)
-    assert all(getattr(execution, name) is getattr(runtime, name) for name in canonical)
     assert all(
-        getattr(execution, name) is getattr(runtime, name) for name in advanced_hooks
+        name not in execution.__all__ and not hasattr(execution, name)
+        for name in canonical + advanced_hooks
     )
     assert RuntimeFactory is runtime.RuntimeFactory
     assert all(

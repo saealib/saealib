@@ -251,8 +251,7 @@ def _run(
 ) -> Result:
     dim = problem.dim
 
-    from saealib.defaults import load_defaults
-    from saealib.defaults.loader import select_preset_name
+    from saealib.defaults.builtin import _default_composition
     from saealib.defaults.presets import (
         _bind_preset_optimizer,
         _load_preset_kwargs,
@@ -306,15 +305,7 @@ def _run(
                 "pass one of them."
             )
 
-        if algorithm is _UNSET or algorithm is None:
-            algorithm_name = None
-        elif isinstance(algorithm, str):
-            algorithm_name = algorithm.upper()
-        else:
-            algorithm_name = type(algorithm).__name__
-        defaults = load_defaults()
-        preset_name = select_preset_name(defaults, problem, algorithm_name)
-        bundled_preset = defaults["presets"][preset_name]
+        bundled_preset = _default_composition()
 
         strategy_in_preset = "strategy" in loaded
         strategy_value: Any = loaded.get("strategy") if strategy_in_preset else None

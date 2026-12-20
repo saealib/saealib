@@ -99,9 +99,6 @@ from saealib.comparators import non_dominated_sort as non_dominated_sort
 from saealib.comparators import spea2_fitness as spea2_fitness
 from saealib.component.boundary import RoleCallEvent as RoleCallEvent
 
-# context
-from saealib.context import OptimizationState as OptimizationState
-
 # controllers
 from saealib.controllers import Controller as Controller
 from saealib.controllers import EpsilonSchedule as EpsilonSchedule
@@ -155,6 +152,9 @@ from saealib.execution.initializer import LHSInitializer as LHSInitializer
 from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
 from saealib.execution.islands import Islands as Islands
+
+# context
+from saealib.execution.observation import OptimizationState as OptimizationState
 from saealib.execution.runtime_public import Runtime as Runtime
 from saealib.execution.scheduler import (
     AsyncEvaluationScheduler as AsyncEvaluationScheduler,

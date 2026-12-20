@@ -1,6 +1,5 @@
 """Type stubs for the public execution facade."""
 
-from saealib.core.runtime import PollResult as PollResult
 from saealib.exceptions import EvaluationError as EvaluationError
 from saealib.execution.commit import ReplaceComponent as ReplaceComponent
 from saealib.execution.commit import ReplaceInPopulation as ReplaceInPopulation
@@ -30,13 +29,6 @@ from saealib.execution.initializer import LHSInitializer as LHSInitializer
 from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
 from saealib.execution.islands import Islands as Islands
-from saealib.execution.runtime import RuntimeFactory as RuntimeFactory
-from saealib.execution.runtime import RuntimeRegistration as RuntimeRegistration
-from saealib.execution.runtime import RuntimeRegistry as RuntimeRegistry
-from saealib.execution.runtime import create_runtime as create_runtime
-from saealib.execution.runtime import (
-    default_runtime_registry as default_runtime_registry,
-)
 from saealib.execution.runtime_public import Runtime as Runtime
 from saealib.execution.scheduler import (
     AsyncEvaluationScheduler as AsyncEvaluationScheduler,
@@ -63,20 +55,14 @@ __all__: list[str] = [
     "JoblibEvaluator",
     "LHSInitializer",
     "PendingEvaluation",
-    "PollResult",
     "RandomInitializer",
     "ReplaceComponent",
     "ReplaceInPopulation",
     "Runtime",
-    "RuntimeFactory",
-    "RuntimeRegistration",
-    "RuntimeRegistry",
     "SerialEvaluator",
     "SetParameter",
     "SobolInitializer",
     "ThreadPoolEvaluator",
-    "create_runtime",
-    "default_runtime_registry",
     "position_problems",
     "refuses_injected_rows",
     "same_evaluated_problem",

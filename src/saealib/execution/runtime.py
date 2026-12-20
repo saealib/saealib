@@ -174,8 +174,8 @@ class Runtime:
                     "child optimization."
                 )
         archives = [child.published.archive for child in children]
-        total_fe = tables.ledger.charged_for_problems(
-            child.observation.problem for child in children
+        total_fe = tables.ledger.published_charges(
+            target.observation, (child.observation for child in children)
         )
         if all(len(archive) == 0 for archive in archives):
             return None

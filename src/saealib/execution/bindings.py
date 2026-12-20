@@ -442,10 +442,7 @@ def _fill_optimization_defaults(
     if missing_init or missing_term:
         if composition is None:
             _prepare_comparator(component, problem)
-            if has_driver_children or (
-                not _is_component(strategy)
-                and callable(getattr(strategy, "_for_driver", None))
-            ):
+            if has_driver_children:
                 slots = _strategy_slots(_children_copy(strategy), component)
             else:
                 slots = {}

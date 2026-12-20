@@ -77,20 +77,13 @@ class PymooMutation(Mutation):
 
     def _pymoo_problem(self, dim: int, mutate_range: tuple) -> object:
         """Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change."""
-        from pymoo.core.problem import Problem as PymooProblem
+        from saealib._pymoo_problem import _MetadataProblem
 
         lb = np.asarray(mutate_range[0], dtype=float)
         ub = np.asarray(mutate_range[1], dtype=float)
         key = (dim, lb.tobytes(), ub.tobytes())
 
         if key != self._problem_key:
-
-            class _MetadataProblem(PymooProblem):
-                def _evaluate(
-                    self, x: Any, out: Any, *args: Any, **kwargs: Any
-                ) -> None:
-                    pass
-
             self._problem = _MetadataProblem(n_var=dim, n_obj=1, xl=lb, xu=ub)
             self._problem_key = key
         return self._problem

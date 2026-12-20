@@ -452,11 +452,7 @@ def _build_pymoo_problem(
     problem: Problem | ProblemView, bounds: tuple[np.ndarray, np.ndarray]
 ) -> tuple[PymooCoreProblem, np.ndarray, np.ndarray]:
     """Build the pymoo problem and classify its constraint indices."""
-    from pymoo.core.problem import Problem as PymooProblem
-
-    class _MetadataProblem(PymooProblem):
-        def _evaluate(self, x: Any, out: Any, *args: Any, **kwargs: Any) -> None:
-            pass
+    from saealib._pymoo_problem import _MetadataProblem
 
     eq_mask = np.array(
         [isinstance(c, EqualityConstraint) for c in problem.constraints],

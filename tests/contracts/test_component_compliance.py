@@ -419,30 +419,12 @@ def _recipe_sobol_initializer() -> Any:
     return SobolInitializer(1, 1)
 
 
-def _recipe_async_evaluation_scheduler() -> Any:
-    from saealib.execution.evaluator import SerialEvaluator
-    from saealib.execution.scheduler import AsyncEvaluationScheduler
-
-    return AsyncEvaluationScheduler(SerialEvaluator())
-
-
 def _recipe_pymoo_algorithm() -> Any:
     from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 
     instance = PymooAlgorithm.__new__(PymooAlgorithm)
     instance.allow_partial_tell = False
     return instance
-
-
-def _recipe_stage_node_adapter() -> Any:
-    from saealib.core.graph_builder import StageNodeAdapter
-    from saealib.pipeline import Stage
-
-    class _RecipeStage(Stage):
-        def execute(self, state: Any) -> Any:
-            return state
-
-    return StageNodeAdapter(_RecipeStage(name="recipe_stage"))
 
 
 def _recipe_stage_state_view_adapter() -> Any:
@@ -453,18 +435,6 @@ def _recipe_stage_state_view_adapter() -> Any:
             return state
 
     return StageStateViewAdapter(_RecipeStage(name="recipe_stage"))
-
-
-def _recipe_stage_contract_node_adapter() -> Any:
-    from saealib.core.graph_builder import StageContractNodeAdapter
-
-    return StageContractNodeAdapter(_operational_stage_instances()[1])
-
-
-def _recipe_stage_part_node_adapter() -> Any:
-    from saealib.core.graph_builder import StagePartNodeAdapter
-
-    return StagePartNodeAdapter(_StageHeldComponent(), ComponentContract())
 
 
 def _recipe_adapter_component() -> Any:
@@ -579,18 +549,8 @@ _RECIPES: dict[str, Callable[[], Any]] = {
     "saealib.execution.initializer.RandomInitializer": _recipe_random_initializer,
     "saealib.execution.initializer.GenomeInitializer": _recipe_genome_initializer,
     "saealib.execution.initializer.SobolInitializer": _recipe_sobol_initializer,
-    (
-        "saealib.execution.scheduler.AsyncEvaluationScheduler"
-    ): _recipe_async_evaluation_scheduler,
     "saealib.algorithms.pymoo_algorithm.PymooAlgorithm": _recipe_pymoo_algorithm,
-    "saealib.core.graph_builder.StageNodeAdapter": _recipe_stage_node_adapter,
     "saealib.stages.StageStateViewAdapter": _recipe_stage_state_view_adapter,
-    (
-        "saealib.core.graph_builder.StageContractNodeAdapter"
-    ): _recipe_stage_contract_node_adapter,
-    "saealib.core.graph_builder.StagePartNodeAdapter": (
-        _recipe_stage_part_node_adapter
-    ),
     "saealib.core.compiler.adapters.AdapterComponent": _recipe_adapter_component,
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,
     "saealib.operators.crossover.PostCrossover": _recipe_post_crossover,
@@ -1248,9 +1208,6 @@ def test_discovered_parts_match_held_components(name: str, instance: Any) -> Non
 
 _DELEGATED_CONTRACT_CLASSES = frozenset(
     {
-        "saealib.core.graph_builder.StageNodeAdapter",
-        "saealib.core.graph_builder.StageContractNodeAdapter",
-        "saealib.core.graph_builder.StagePartNodeAdapter",
         "saealib.stages.StageStateViewAdapter",
         "saealib.operators.crossover.PostCrossover",
         "saealib.operators.mutation.PostMutation",

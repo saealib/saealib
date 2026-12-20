@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
@@ -35,10 +35,6 @@ from saealib.strategies.base import (
 )
 from saealib.strategies.ib import _ScoredStrategyComponent
 from saealib.surrogate.training_set import _require_own_for_driver
-
-if TYPE_CHECKING:
-    from saealib.context import OptimizationState
-    from saealib.optimizer import ComponentProvider
 
 
 def build_ps_template(n_candidates: int) -> Pipeline:
@@ -142,25 +138,6 @@ class PreSelectionStrategy(TemplateStrategy):
         if isinstance(self._generated_ask, AskStage):
             self._generated_ask._set_n_offspring(self.n_candidates)
         return self.declaration
-
-    def step(
-        self, ctx: OptimizationState, provider: ComponentProvider
-    ) -> OptimizationState:
-        """Generate a candidate pool, then evaluate its selected members truly.
-
-        Parameters
-        ----------
-        ctx : OptimizationState
-            Current optimization context.
-        provider : ComponentProvider
-            Component provider.
-
-        Returns
-        -------
-        OptimizationState
-            Updated state after one generation step.
-        """
-        return super().step(ctx, provider)
 
 
 _OWNER = "a driven PreSelectionStrategy"

@@ -31,7 +31,6 @@ page_type: reference
    saealib.core.StateView
    saealib.core.StatePatch
    saealib.core.ExecutablePlan
-   saealib.core.ExecutionRuntime
 ```
 
 `Compiler` の公開 import 方針は現在整理中です。 そのため、このページでは `saealib.core` と `saealib.core.compiler` のどちらかを標準のimport pathとして断定しません。 コンパイラを使うコードでは、対象リリースの公開APIとリリースノートを確認してください。

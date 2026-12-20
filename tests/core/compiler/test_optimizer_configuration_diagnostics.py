@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
-
 import numpy as np
 import pytest
 
@@ -10,8 +8,6 @@ from saealib.core.compiler import ContractPath, Diagnostic, Severity
 from saealib.core.compiler.contract_diagnostics import (
     _optimizer_configuration_diagnostics,
 )
-from saealib.exceptions import ConfigurationError
-from saealib.execution.bindings import BINDING_SLOTS, resolve_components
 from saealib.execution.evaluator import (
     EvaluationHandle,
     EvaluationRequest,
@@ -19,13 +15,7 @@ from saealib.execution.evaluator import (
     Evaluator,
     SerialEvaluator,
 )
-from saealib.execution.initializer import LHSInitializer
-from saealib.optimizer import Optimizer
-from saealib.policies.evaluation import EvaluateAll
-from saealib.policies.feedback import MixedFeedback
 from saealib.problem import Problem
-from saealib.strategies.base import OptimizationStrategy
-from saealib.termination import Termination, max_fe
 
 
 def _contract_components(diagnostic: Diagnostic) -> tuple[str, ...]:
@@ -191,41 +181,6 @@ def test_planner_and_feedback_protocols_are_checked_without_subclass_requirement
     assert all(item.severity is Severity.WARNING for item in uncertain)
 
 
-def test_independent_planner_and_feedback_warnings_do_not_block_execution() -> None:
-    class IndependentPlanner:
-        def __init__(self) -> None:
-            self._implementation = EvaluateAll()
-
-        def plan(self, *args, **kwargs):
-            return self._implementation.plan(*args, **kwargs)
-
-    class IndependentFeedback:
-        def __init__(self) -> None:
-            self._implementation = MixedFeedback()
-
-        def build(self, *args, **kwargs):
-            return self._implementation.build(*args, **kwargs)
-
-    optimizer = Optimizer(_problem(), seed=23)
-    setattr(optimizer, "evaluation_planner", IndependentPlanner())
-    setattr(optimizer, "feedback_builder", IndependentFeedback())
-
-    assert optimizer.validate() == []
-    warnings = [
-        diagnostic
-        for diagnostic in optimizer.last_contract_diagnostics
-        if diagnostic.code == "cannot_verify_component_requirement"
-    ]
-    assert {_contract_components(diagnostic)[-1] for diagnostic in warnings} == {
-        "evaluation_planner",
-        "feedback_builder",
-    }
-
-    state = optimizer.run()
-
-    assert state.fe > 0
-
-
 @pytest.mark.parametrize(
     ("slot", "method"),
     (("evaluation_planner", "plan"), ("feedback_builder", "build")),
@@ -368,117 +323,3 @@ def test_evaluator_lifecycle_must_be_consistent_and_inherited_lifecycle_is_valid
     assert len(unknown) == 1
     assert unknown[0].severity is Severity.WARNING
     assert unknown[0].path == ContractPath(components=("optimizer", "evaluator"))
-
-
-def test_set_evaluator_keeps_early_partial_lifecycle_validation() -> None:
-    with pytest.raises(ConfigurationError, match="overridden together"):
-        Optimizer(_problem()).set_evaluator(_PartialEvaluator())
-
-
-def test_incomplete_resolution_reports_required_components_and_skips_initializer(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    optimizer = Optimizer(_problem())
-    resolution = resolve_components(optimizer)
-    components = dict(resolution.components)
-    for slot in ("algorithm", "strategy", "initializer", "termination"):
-        components[slot] = None
-    incomplete = replace(
-        resolution,
-        components=components,
-        bindings={slot: components.get(slot) for slot in BINDING_SLOTS},
-        origins={},
-    )
-    monkeypatch.setattr("saealib.optimizer.resolve_components", lambda _: incomplete)
-
-    errors = optimizer.validate()
-    findings = optimizer.last_contract_diagnostics
-
-    assert isinstance(errors, list)
-    assert [
-        _contract_components(item)[-1]
-        for item in findings
-        if item.code == "missing_required_component"
-    ] == ["algorithm", "strategy", "initializer", "termination"]
-    assert [str(item) for item in findings if item.severity is Severity.ERROR] == errors
-    assert len({(item.code, item.path) for item in findings}) == len(findings)
-
-    resume_errors = optimizer.validate(require_initializer=False)
-    assert not any("optimizer.initializer" in error for error in resume_errors)
-    assert not any(
-        item.code == "missing_required_component"
-        and _contract_components(item) == ("optimizer", "initializer")
-        for item in optimizer.last_contract_diagnostics
-    )
-
-
-def test_strategy_graph_failure_is_a_diagnostic_with_selection_provenance() -> None:
-    class BrokenStrategy(OptimizationStrategy):
-        def build_graph(self, provider):
-            raise RuntimeError("planner binding is unavailable")
-
-    optimizer = Optimizer(_problem()).set_strategy(BrokenStrategy())
-
-    issues = optimizer.validate()
-    findings = [
-        item
-        for item in optimizer.last_contract_diagnostics
-        if item.code == "strategy_graph_unavailable"
-    ]
-
-    assert len(findings) == 1
-    assert findings[0].severity is Severity.ERROR
-    assert findings[0].path == ContractPath(components=("optimizer", "strategy"))
-    assert "planner binding is unavailable" in findings[0].message
-    assert "setter" in findings[0].message
-    assert "Configured with set_strategy()" in findings[0].message
-    assert any("strategy_graph_unavailable" in issue for issue in issues)
-
-
-def test_configuration_error_precedes_initial_objective_evaluation() -> None:
-    calls: list[object] = []
-
-    def objective(x):
-        calls.append(x)
-        return float(np.sum(np.asarray(x) ** 2))
-
-    optimizer = Optimizer(_problem(func=objective)).set_comparator(
-        ParetoComparator(direction=np.array([1.0, 1.0]))
-    )
-
-    with pytest.raises(ConfigurationError, match="direction_length_mismatch"):
-        optimizer.run()
-
-    assert calls == []
-
-
-@pytest.mark.parametrize("entrypoint", ("run_from", "iterate_from"))
-def test_resume_does_not_call_initializer(
-    monkeypatch: pytest.MonkeyPatch, entrypoint: str
-) -> None:
-    optimizer = Optimizer(_problem(), seed=19)
-    optimizer.resolve_defaults()
-    initializer = optimizer.initializer
-    assert initializer is not None
-    state = initializer.initialize(optimizer, optimizer.problem)
-    optimizer.set_termination(Termination(max_fe(state.fe)))
-    optimizer.initializer = None
-
-    def fail_if_called(*args, **kwargs):
-        raise AssertionError("resume must not initialize the run state")
-
-    monkeypatch.setattr(LHSInitializer, "initialize", fail_if_called)
-
-    if entrypoint == "run_from":
-        resumed = optimizer.run_from(state)
-    else:
-        resumed_states = optimizer.iterate_from(state)
-        resumed = next(resumed_states)
-        resumed_states.close()
-
-    assert resumed.fe == state.fe
-    assert not any(
-        item.code == "missing_required_component"
-        and _contract_components(item) == ("optimizer", "initializer")
-        for item in optimizer.last_contract_diagnostics
-    )

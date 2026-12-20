@@ -57,9 +57,6 @@ PUBLIC_EXPORTS = {
         "saealib.core.state.keys",
         "RUNTIME_REGION_COUNTS",
     ),
-    "ExecutionRuntime": ("saealib.core.runtime", "ExecutionRuntime"),
-    "RegionFrame": ("saealib.core.runtime", "RegionFrame"),
-    "StructuredPlan": ("saealib.core.runtime", "StructuredPlan"),
 }
 
 
@@ -93,7 +90,6 @@ from saealib.core import (
     StateStore,
     StateView,
     StatePatch,
-    ExecutionRuntime,
 )
 
 class ExampleComponent:
@@ -130,7 +126,6 @@ custom_contract = ComponentContract(
     assert extension["LifecycleContract"] is core.LifecycleContract
     assert extension["AssumptionSet"] is core.AssumptionSet
     assert extension["StatePatch"] is core.StatePatch
-    assert extension["ExecutionRuntime"] is core.ExecutionRuntime
 
 
 def test_core_facade_resolves_lazily_on_a_cold_import() -> None:
@@ -145,7 +140,6 @@ targets = {
     "saealib.core.compiler.compiler",
     "saealib.core.state.store",
     "saealib.core.state.patch",
-    "saealib.core.runtime",
 }
 # The top-level package may have imported implementation modules for its own
 # compatibility surface.  Reset those modules and facade cache entries to

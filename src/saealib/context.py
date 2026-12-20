@@ -1329,19 +1329,13 @@ class OptimizationState:
                 )
         else:
             _validate_checkpoint_pending(self)
-        save_state = self
-        guard = self.__dict__.get("_checkpoint_guard")
-        if getattr(guard, "_checkpoint_run_end_callback", False):
-            from saealib.execution.history import snapshot_generation_for_checkpoint
-
-            save_state = snapshot_generation_for_checkpoint(self)
         p = Path(path)
         if not p.suffix:
             p = p.with_suffix(".npz")
         arrays: dict[str, np.ndarray] = {}
         entries: list[dict[str, Any]] = []
-        genome_codec = save_state.problem.space.services.get("GenomeCodec")
-        for index, (key, value) in enumerate(save_state._store._values.items()):
+        genome_codec = self.problem.space.services.get("GenomeCodec")
+        for index, (key, value) in enumerate(self._store._values.items()):
             if key == EVALUATIONS_OWNERS:
                 encoded = {
                     "codec": "owners",
@@ -1350,12 +1344,12 @@ class OptimizationState:
                             "request_id": int(request_id),
                             **(
                                 {"alias": "offspring"}
-                                if owner is save_state.offspring
+                                if owner is self.offspring
                                 else next(
                                     (
                                         {"alias": f"population:{name}"}
                                         for name, population in (
-                                            save_state.populations.items()
+                                            self.populations.items()
                                         )
                                         if owner is population
                                     ),
@@ -1389,16 +1383,16 @@ class OptimizationState:
                     "value": encoded,
                 }
             )
-        if save_state.history is not None:
-            channels = sorted(save_state.history.enabled)
+        if self.history is not None:
+            channels = sorted(self.history.enabled)
             history_columns: dict[str, list[str]] = {}
             history_blocks: dict[str, list[str]] = {}
             for channel in channels:
-                channel_columns = save_state.history.channel(channel)
+                channel_columns = self.history.channel(channel)
                 history_columns[channel] = list(channel_columns)
                 for column, values in channel_columns.items():
                     arrays[f"_history__{channel}__{column}"] = values
-                block_storage = save_state.history._block_storage(channel)
+                block_storage = self.history._block_storage(channel)
                 history_blocks[channel] = list(block_storage)
                 for column, (values, offsets) in block_storage.items():
                     arrays[f"_history__{channel}__{column}"] = values
@@ -1859,7 +1853,9 @@ def _encode_state_value(
             }
         return {"codec": "acquisition_result", "value": encoded_value}
     if key == FEEDBACK_ACCUMULATOR:
-        return {"codec": "feedback_accumulator", "value": value}
+        if value is not None:
+            raise CheckpointError("feedback accumulator checkpoints are unsupported")
+        return {"codec": "feedback_accumulator", "value": None}
     if key == SURROGATES_PREDICTIONS:
         return {
             "codec": "prediction",
@@ -2046,11 +2042,9 @@ def _decode_state_value(
             artifacts=_decode_portable_value(value["artifacts"], data),
         )
     if codec == "feedback_accumulator":
-        from saealib.core.adapters.accumulator import _validate_state
-
         if value is not None:
-            _validate_state(value)
-        return value
+            raise CheckpointError("feedback accumulator checkpoints are unsupported")
+        return None
     if codec == "prediction":
         return None if value is None else _prediction_from_json(value)
     if codec == "plan":

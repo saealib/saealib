@@ -234,18 +234,6 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
         _check_problem(problem)
         return [PopulationAttribute("deap_idx", np.int64, (), default=-1)]
 
-    def _replacement_transition(self) -> Any:
-        """Return a transition that restores the construction-time strategy."""
-        from saealib.transition import Transition
-
-        def restore(tctx: Any) -> Any:
-            del tctx
-            if getattr(self, "_used", False):
-                self._rebuild_from_pristine()
-            yield from ()
-
-        return Transition.from_function(restore)
-
     def check_problem(
         self, problem: Problem, population_size: int
     ) -> tuple[Diagnostic, ...]:

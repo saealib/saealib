@@ -432,7 +432,7 @@ def test_public_optimizer_names_driven_class_and_keeps_other_names() -> None:
     )
 
     assert saealib.Optimizer is DrivenOptimizer
-    assert old_optimizer.Optimizer is not saealib.Optimizer
+    assert not hasattr(old_optimizer, "Optimizer")
     assert "seed" not in inspect.signature(saealib.Optimizer).parameters
     for name in (
         "set_strategy",

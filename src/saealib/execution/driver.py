@@ -115,6 +115,7 @@ from saealib.execution._optimization_parts import (
     _problem_decided,
     position_problems,
 )
+from saealib.execution.archive_rows import apply_true_rows, rows_for
 from saealib.execution.commit import (
     _POPULATION_TARGET,
     ReplaceComponent,
@@ -197,7 +198,6 @@ from saealib.execution.observation import (
 from saealib.execution.preparation.components import _required_component_diagnostics
 from saealib.execution.random_streams import _RandomStreams
 from saealib.execution.transition import _issue_and_wait, _outcome, _split_request
-from saealib.execution.transition_evaluation import apply_true_rows, rows_for
 from saealib.identity import IDAllocator
 from saealib.policies.evaluation import (
     _aggregate_repeated_updates,

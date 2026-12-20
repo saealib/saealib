@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
-import logging
-from typing import Any, ClassVar, cast
+from typing import Any, cast
 
-import numpy as np
 import pytest
 
 from saealib.component import Attribute, Position
@@ -17,11 +15,7 @@ from saealib.diagnostics import (
     DiagnosticCodeDescriptor,
     Severity,
 )
-from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.runtime import _OptimizerEnvironment
-from saealib.identity import PopulationAttribute
-from saealib.problem import Problem
-from saealib.transition import AlignColumns, EvaluateRequest, TransitionContext
+from saealib.exceptions import ValidationError
 
 NEW_CODES = [
     ("duplicate_component_placement", Severity.ERROR),
@@ -145,118 +139,3 @@ def test_a_structural_code_is_registered_with_its_severity(
     assert descriptor.description
     assert "\n" not in descriptor.description
     assert descriptor.resolution
-
-
-class _Component:
-    def __init__(self, columns: tuple[str, ...]) -> None:
-        self._columns = columns
-
-    def get_required_attrs(self, problem: Problem) -> tuple[PopulationAttribute, ...]:
-        return tuple(
-            PopulationAttribute(name=name, dtype=float) for name in self._columns
-        )
-
-
-class _State:
-    def get_state(self, key: str) -> None:
-        return None
-
-
-class _Staged:
-    def __init__(self) -> None:
-        self.added: list[PopulationAttribute] = []
-
-    def planned_schema(self) -> dict[str, PopulationAttribute]:
-        return {}
-
-    def add_columns(self, attributes: list[PopulationAttribute]) -> None:
-        self.added.extend(attributes)
-
-
-def test_the_column_alignment_warning_carries_the_deferred_drop_code(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    problem = Problem(
-        func=lambda _: np.zeros(1),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-1.0, -1.0],
-        ub=[1.0, 1.0],
-    )
-    staged = _Staged()
-    context = TransitionContext(
-        state=cast(Any, _State()),
-        problem=problem,
-        rng=None,
-        outgoing={"algorithm": _Component(("velocity",))},
-        incoming={"algorithm": _Component(("acceleration",))},
-        replaced_slots=("algorithm",),
-        write_targets=frozenset(),
-        population=cast(Any, staged),
-    )
-
-    with caplog.at_level(logging.WARNING):
-        list(AlignColumns().apply(context))
-
-    assert staged.added
-    records = [
-        record
-        for record in caplog.records
-        if "cannot drop columns" in record.getMessage()
-    ]
-    assert len(records) == 1
-    assert records[0].levelno == logging.WARNING
-    assert records[0].getMessage() == (
-        "[column_drop_deferred] Column alignment cannot drop columns because the "
-        "state has no record of the columns the initializer created."
-    )
-
-
-def _environment(state: Any) -> _OptimizerEnvironment:
-    runtime = object.__new__(_OptimizerEnvironment)
-    runtime._last_state = state
-    runtime.optimizer = type("_Optimizer", (), {"evaluator": None})()
-    return runtime
-
-
-class _Genomes:
-    def take(self, rows: np.ndarray) -> np.ndarray:
-        return np.zeros((len(rows), 2))
-
-
-class _Population:
-    schema: ClassVar[set[str]] = {"id"}
-    genomes = _Genomes()
-
-    def get_array(self, name: str) -> np.ndarray:
-        return np.array([7, 8])
-
-
-@pytest.mark.parametrize(
-    ("state", "message"),
-    [
-        (None, "a transition evaluation requires a running state"),
-        (
-            type("_RunningState", (), {"population": None})(),
-            "a transition evaluation requires a population",
-        ),
-        (
-            type("_RunningState", (), {"population": _Population()})(),
-            "a transition evaluation requires an evaluator",
-        ),
-    ],
-)
-def test_a_replacement_evaluation_failure_carries_its_code(
-    state: Any, message: str
-) -> None:
-    runtime = _environment(state)
-
-    with pytest.raises(ConfigurationError) as error:
-        runtime._evaluate_transition_request(
-            EvaluateRequest(candidate_ids=np.array([7]))
-        )
-
-    assert error.value.code == "replacement_evaluation_unavailable"
-    assert str(error.value) == message
-    assert error.value.args == (message,)

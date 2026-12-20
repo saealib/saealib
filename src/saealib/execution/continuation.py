@@ -19,9 +19,9 @@ from typing import Any, NamedTuple, cast
 
 import numpy as np
 
+from saealib.execution.archive_rows import rows_for
 from saealib.execution.evaluator import EvaluationUpdate
 from saealib.execution.ledger import EvaluationPlan, PlannedEvaluation
-from saealib.execution.transition_evaluation import rows_for
 from saealib.policies.evaluation import _continue_fidelity_plan
 
 _PROMOTION = "fidelity_promotion"

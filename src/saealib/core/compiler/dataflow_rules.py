@@ -412,7 +412,7 @@ class StructuredDataflowRule:
         ) -> _StateProducer | None:
             if key not in initial_state_keys and not allow_non_initial:
                 return None
-            from saealib.core.graph_builder import _state_source_node
+            from saealib.core.compiler._state_nodes import state_source_node
 
             source_node = next(
                 (
@@ -425,7 +425,7 @@ class StructuredDataflowRule:
             )
             if source_node is None:
                 used_ids = set(nodes_by_id) | set(extra_nodes)
-                source_node = _state_source_node(
+                source_node = state_source_node(
                     key,
                     target_id,
                     target_port,
@@ -497,9 +497,9 @@ class StructuredDataflowRule:
                 data, error = _apply_transforms(source_port.data, producer.transforms)
                 if error is not None or data is None:
                     data = source_port.data
-                from saealib.core.graph_builder import _state_flow_node
+                from saealib.core.compiler._state_nodes import state_flow_node
 
-                state_node = _state_flow_node(
+                state_node = state_flow_node(
                     key, source.component_id, data, used_ids=used_ids
                 )
                 nodes_by_id[state_node.component_id] = state_node
@@ -558,11 +558,9 @@ class StructuredDataflowRule:
             cache_key = (target_key, node_name)
             state_node = state_transform_nodes.get(cache_key)
             if state_node is None:
-                from saealib.core.graph_builder import (
-                    _state_flow_node,
-                )
+                from saealib.core.compiler._state_nodes import state_flow_node
 
-                state_node = _state_flow_node(
+                state_node = state_flow_node(
                     target_key, node_name, data, used_ids=used_ids
                 )
                 nodes_by_id[state_node.component_id] = state_node

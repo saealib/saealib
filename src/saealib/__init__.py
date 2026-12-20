@@ -129,10 +129,6 @@ from saealib.problem import (
     ProblemView,
     StaticToleranceHandler,
 )
-
-# Activate the standard vector profile's adapters without making the
-# framework compiler import vector implementation modules.
-from saealib.profiles.vector import activate as _activate_vector_profile
 from saealib.registry import register
 from saealib.result import Result
 from saealib.stages import (
@@ -183,8 +179,6 @@ from saealib.variables import (
     IntegerVariable,
     Variable,
 )
-
-_activate_vector_profile()
 
 _logger = logging.getLogger(__name__)
 _logger.addHandler(logging.NullHandler())
@@ -342,9 +336,6 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 _LAZY_EXPORTS: dict[str, str] = {
-    # algorithms (less common)
-    "PymooAlgorithm": "saealib.algorithms",
-    # transitions
     "Chain": "saealib.execution.transition",
     "EvaluateRequest": "saealib.execution.transition",
     "EvaluationOutcome": "saealib.execution.transition",
@@ -352,6 +343,9 @@ _LAZY_EXPORTS: dict[str, str] = {
     "Transition": "saealib.execution.transition",
     "TransitionContext": "saealib.execution.transition",
     "chain": "saealib.execution.transition",
+    # algorithms (less common)
+    "PymooAlgorithm": "saealib.algorithms",
+    # transitions
     # context
     "OptimizationState": "saealib.execution.observation",
     # controllers

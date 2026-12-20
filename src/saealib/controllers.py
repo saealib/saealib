@@ -50,7 +50,6 @@ from saealib.execution.commit import ReplaceComponent, SetParameter
 
 if TYPE_CHECKING:
     from saealib.execution.observation import OptimizationState
-    from saealib.surrogate.accuracy import SurrogateAccuracy
 
 __all__ = [
     "Controller",
@@ -99,18 +98,6 @@ class Controller(ABC):
         Sequence[SetParameter | ReplaceComponent]
             Replacements and parameter writes to apply at this commit point.
         """
-
-
-def _accuracy_state_value(accuracy: SurrogateAccuracy | None) -> dict[str, Any] | None:
-    """Return the JSON-safe observation a state store saves for an accuracy."""
-    if accuracy is None:
-        return None
-    metrics = getattr(accuracy, "metrics", None)
-    values = {} if not isinstance(metrics, Mapping) else metrics
-    return {
-        "metrics": {str(name): float(value) for name, value in values.items()},
-        "n_samples": int(getattr(accuracy, "n_samples", 0) or 0),
-    }
 
 
 def _metric_from_accuracy(accuracy: Any, metric: str) -> float:

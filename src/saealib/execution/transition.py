@@ -35,6 +35,7 @@ from saealib.exceptions import (
     BudgetExhaustedError,
     ValidationError,
 )
+from saealib.execution.archive_rows import rows_for
 from saealib.execution.evaluator import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
@@ -43,7 +44,6 @@ from saealib.execution.evaluator import (
     request_origin_kind,
 )
 from saealib.execution.ledger import EvaluationPlan
-from saealib.execution.transition_evaluation import rows_for
 from saealib.identity import PopulationAttribute
 from saealib.policies.feedback import OBJECTIVE_SOURCE_CODES, TRUE
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN

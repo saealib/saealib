@@ -1652,8 +1652,7 @@ class NSGA3Comparator(ParetoComparator):
         Random number generator used for niche tie-breaking.
 
         Lazily created on first access if no seed was supplied at
-        construction time, so a run-time owner (e.g.
-        :class:`~saealib.execution.runner.Runner`) can inject a generator
+        construction time, so an owner can inject a generator
         spawned from the master ``ctx.rng`` before this property is ever
         read.
 

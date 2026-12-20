@@ -53,8 +53,6 @@ from saealib.strategies.direct import (
 from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
-    from saealib.optimizer import ComponentProvider
     from saealib.problem import Problem
     from saealib.problem.view import ProblemView
 
@@ -160,25 +158,6 @@ class IndividualBasedStrategy(TemplateStrategy):
     def build_template(self) -> Pipeline:
         """Return the declaration used to prepare the current flow."""
         return self.declaration
-
-    def step(
-        self, ctx: OptimizationState, provider: ComponentProvider
-    ) -> OptimizationState:
-        """Score each offspring, then evaluate the selected fraction truly.
-
-        Parameters
-        ----------
-        ctx : OptimizationState
-            Current optimization context.
-        provider : ComponentProvider
-            Component provider.
-
-        Returns
-        -------
-        OptimizationState
-            Updated state after one generation step.
-        """
-        return super().step(ctx, provider)
 
 
 _OWNER = "a driven IndividualBasedStrategy"

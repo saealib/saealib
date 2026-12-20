@@ -13,16 +13,12 @@ from saealib.context import (
 )
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import (
-    EvaluationErrorInfo,
-    EvaluationHandle,
     EvaluationRequest,
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
-    Evaluator,
     PendingEvaluation,
 )
-from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.identity import IDAllocator
 from saealib.population import (
     Archive,
@@ -142,7 +138,7 @@ def test_pending_codec_supports_object_payload_without_x() -> None:
     assert "x" not in encoded
 
 
-def test_non_dense_payload_survives_chunk_replicate_fidelity_and_retry() -> None:
+def test_non_dense_payload_survives_chunk_replicate_fidelity() -> None:
     from saealib.policies.evaluation import (
         EvaluationPlan,
         RepeatedEvaluation,
@@ -180,85 +176,6 @@ def test_non_dense_payload_survives_chunk_replicate_fidelity_and_retry() -> None
         ("right",),
     ]
     assert submitted.evaluation_plan is not None
-
-    class ObjectEvaluator(Evaluator):
-        def __init__(self):
-            self.attempts = 0
-            self.submitted = []
-            self.collected = []
-
-        def evaluate_batch(self, x, problem):
-            raise AssertionError("opaque payload reached the dense evaluator boundary")
-
-        def submit(self, request, problem):
-            attempt = self.attempts
-            self.attempts += 1
-            self.submitted.append((attempt, request.payload.items))
-            return EvaluationHandle(
-                request.request_id,
-                EvaluationStatus.PENDING,
-                backend_token=(request, attempt),
-            )
-
-        def collect(self, handle, *, wait=True):
-            request, attempt = handle.backend_token
-            self.collected.append((attempt, request.payload.items))
-            if handle._acknowledged_sequence >= 0:
-                return []
-            if attempt == 0:
-                partial = EvaluationResult(
-                    np.ones((1, 1)),
-                    np.empty((1, 0)),
-                    np.zeros(1),
-                    candidate_ids=request.candidate_ids[:1],
-                )
-                handle._delivered_sequence = 1
-                return [
-                    EvaluationUpdate(
-                        request.request_id,
-                        EvaluationStatus.PARTIAL,
-                        request.candidate_ids[:1],
-                        partial,
-                        sequence=0,
-                    ),
-                    EvaluationUpdate(
-                        request.request_id,
-                        EvaluationStatus.FAILED,
-                        np.empty(0, dtype=np.int64),
-                        error=EvaluationErrorInfo("backend", "partial failure"),
-                        sequence=1,
-                    ),
-                ]
-            result = EvaluationResult(
-                np.ones((1, 1)),
-                np.empty((1, 0)),
-                np.zeros(1),
-                candidate_ids=request.candidate_ids,
-            )
-            handle._delivered_sequence = 0
-            return [
-                EvaluationUpdate(
-                    request.request_id,
-                    EvaluationStatus.COMPLETED,
-                    request.candidate_ids,
-                    result,
-                    sequence=0,
-                )
-            ]
-
-        def acknowledge(self, handle, sequence):
-            handle._acknowledged_sequence = sequence
-
-    object_state = _state()
-    object_state = object_state.replace(offspring=object_state.population)
-    evaluator = ObjectEvaluator()
-    retry_state = object_state
-    retry_scheduler = AsyncEvaluationScheduler(evaluator, retry_limit=1)
-    retry_state = retry_scheduler.submit(retry_state, [request])
-    retry_state = retry_scheduler.poll(retry_state, wait=True)
-    assert evaluator.submitted == [(0, ("left", "right")), (1, ("right",))]
-    assert evaluator.collected == evaluator.submitted
-    assert retry_state.pending_evaluations == {}
 
     class ObjectRepeated(RepeatedEvaluation):
         def plan_replicates(self, candidates, ctx):

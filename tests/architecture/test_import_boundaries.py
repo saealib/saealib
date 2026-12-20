@@ -7,9 +7,6 @@ from pathlib import Path
 
 KNOWN_CORE_REVERSE_IMPORTS = frozenset(
     {
-        ("src/saealib/core/adapters/accumulator.py", "saealib.policies.feedback"),
-        ("src/saealib/core/runtime.py", "saealib.callback.events"),
-        ("src/saealib/core/runtime.py", "saealib.context"),
         ("src/saealib/core/state/context.py", "saealib.context"),
     }
 )
@@ -42,10 +39,6 @@ INTENTIONAL_CORE_BRIDGES: dict[tuple[str, str], str] = {
         "src/saealib/core/state/store.py",
         "saealib.population",
     ): "StateStore owns the runtime Population state value.",
-    (
-        "src/saealib/core/graph_builder.py",
-        "saealib.pipeline",
-    ): "The graph builder retains the Stage/Pipeline compatibility bridge.",
 }
 
 

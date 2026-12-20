@@ -12,6 +12,7 @@ from saealib import (
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
+    NSGA3Comparator,
     PreSelectionStrategy,
     Problem,
     max_gen,
@@ -279,6 +280,23 @@ def test_default_sizes_follow_the_placed_comparator_reference_points() -> None:
     assert optimizer.initializer.n_init_archive == 15
 
 
+def test_nsga3_defaults_align_population_and_archive_to_reference_points() -> None:
+    problem = _biobjective_problem()
+    points = np.asarray(
+        [[1.0, 0.0], [0.8, 0.2], [0.6, 0.4], [0.4, 0.6], [0.2, 0.8], [0.0, 1.0]]
+    )
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=IndividualBasedStrategy(0.1),
+        comparator=NSGA3Comparator(points, direction=problem.direction),
+    )
+
+    _fill_defaults(optimizer, problem)
+
+    assert optimizer.initializer.n_init_population == 8
+    assert optimizer.initializer.n_init_archive == 10
+
+
 def test_filled_defaults_are_reported_by_preparation_provenance() -> None:
     problem = _problem()
     optimizer = driving.Optimizer(problem)
@@ -334,6 +352,18 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     _fill_defaults(fresh, second_problem)
     fresh = _convert_components(fresh)
     assert second_acquisition == _normalized(to_spec(fresh.strategy.acquisition))
+
+
+def test_independent_optimizers_receive_independent_default_comparators() -> None:
+    problem = _biobjective_problem()
+    first = driving.Optimizer(problem)
+    second = driving.Optimizer(problem)
+
+    _fill_defaults(first, problem)
+    _fill_defaults(second, problem)
+
+    assert first.comparator is not second.comparator
+    assert first.comparator.comparator is not second.comparator.comparator
 
 
 def test_public_optimizer_refuses_a_filled_strategy() -> None:

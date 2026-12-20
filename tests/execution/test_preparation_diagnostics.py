@@ -77,6 +77,7 @@ def test_entry_returns_tree_diagnostics_and_feature_encoder_diagnostics() -> Non
             Position.parse("strategy"),
         )
     ]
+    assert "explicit choice is recommended" in ps_defaults[0].message
 
 
 def test_entry_orders_diagnostics_canonically_and_removes_exact_duplicates(

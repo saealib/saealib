@@ -197,6 +197,9 @@ class ProposalResults:
     final: bool
 
 
+from saealib.strategies.base import OptimizationStrategy  # noqa: E402
+
+
 class StepStatus(enum.Enum):
     """Outcome of one :meth:`_Runtime.step` call.
 
@@ -213,123 +216,6 @@ class StepStatus(enum.Enum):
     ADVANCED = "advanced"
     WAITING = "waiting"
     FINISHED = "finished"
-
-
-class OptimizationStrategy(Component):
-    """One generation's flow of a driven run.
-
-    A subclass writes ``propose`` and ``apply_results`` and declares how it
-    consumes results through :attr:`completion` and whether it can let a plan
-    outlive its step through :attr:`supports_async_refill`.
-
-    Attributes
-    ----------
-    completion : str
-        ``"complete_batch"`` when the strategy wants one ``apply_results`` call
-        per plan, ``"partial_allowed"`` when a single-request plan may be
-        delivered as its rows arrive.
-    supports_async_refill : bool
-        Whether the strategy lets an issued plan outlive the step that proposed
-        it and receives its results in a later step.  A run refills only when
-        this is true and it limits the submitted requests; a strategy that
-        leaves it ``False`` waits for its own plan inside the step.
-    """
-
-    completion: Any = "complete_batch"
-    supports_async_refill: Any = False
-
-    def propose(
-        self,
-        population: Population,
-        archive: Any,
-        *,
-        progress: Progress,
-        limit: int | None,
-        comparator: Any = None,
-    ) -> Proposal:
-        """Return the proposal of one step.
-
-        Parameters
-        ----------
-        population : Population
-            Working population of the step.
-        archive : Archive
-            Working archive of the step.
-        progress : Progress
-            Step counters of the run.
-        limit : int or None
-            Rows the step may add to the evaluation budget, or ``None`` when
-            the run has no hard budget.
-        comparator : Component or None
-            Comparator held by the root and lent to the strategy.
-        """
-        raise NotImplementedError
-
-    def apply_results(
-        self,
-        results: ProposalResults,
-        population: Population,
-        archive: Any,
-        *,
-        progress: Progress,
-        comparator: Any = None,
-    ) -> None:
-        """Consume the evaluated proposal of one step.
-
-        Parameters
-        ----------
-        results : ProposalResults
-            The proposal with the true values that arrived.
-        population : Population
-            Working population of the step.
-        archive : Archive
-            Working archive of the step.
-        progress : Progress
-            Step counters of the run.
-        comparator : Component or None
-            Comparator held by the root and lent to the strategy.
-        """
-        raise NotImplementedError
-
-
-register_role(
-    OptimizationStrategy,
-    Role(
-        name="strategy",
-        methods=(
-            RoleMethod(
-                name="propose",
-                parameters=(
-                    ParameterSpec("population"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
-                    ParameterSpec("limit", kind=ParameterKind.KEYWORD_ONLY),
-                    ParameterSpec(
-                        "comparator",
-                        kind=ParameterKind.KEYWORD_ONLY,
-                        default=None,
-                    ),
-                ),
-                returns="the Proposal of one step",
-            ),
-            RoleMethod(
-                name="apply_results",
-                parameters=(
-                    ParameterSpec("results"),
-                    ParameterSpec("population"),
-                    ParameterSpec("archive"),
-                    ParameterSpec("progress", kind=ParameterKind.KEYWORD_ONLY),
-                    ParameterSpec(
-                        "comparator",
-                        kind=ParameterKind.KEYWORD_ONLY,
-                        default=None,
-                    ),
-                ),
-                returns="nothing",
-            ),
-        ),
-    ),
-)
 
 
 class Initializer(Component):
@@ -680,7 +566,7 @@ class Optimizer(Component):
         from saealib.policies.evaluation import EvaluationPlanner
         from saealib.policies.feedback import FeedbackBuilder
         from saealib.problem import Problem
-        from saealib.strategies.base import OptimizationStrategy
+        from saealib.strategies.base import OptimizationStrategy, _DeclarationStrategy
         from saealib.surrogate.manager import SurrogateManager
         from saealib.termination import Termination
 
@@ -704,7 +590,7 @@ class Optimizer(Component):
         components: dict[str, Any] = {}
         for name, expected in (
             ("algorithm", Algorithm),
-            ("strategy", OptimizationStrategy),
+            ("strategy", (OptimizationStrategy, _DeclarationStrategy)),
             ("surrogate_manager", SurrogateManager),
             ("evaluation_planner", EvaluationPlanner),
             ("feedback_builder", FeedbackBuilder),
@@ -714,8 +600,13 @@ class Optimizer(Component):
             if component is None:
                 continue
             if not isinstance(component, expected):
+                expected_name = (
+                    expected[0].__name__
+                    if isinstance(expected, tuple)
+                    else expected.__name__
+                )
                 raise ValidationError(
-                    f"{path}: top-level '{name}' must be a {expected.__name__} "
+                    f"{path}: top-level '{name}' must be a {expected_name} "
                     f"instance, got {type(component).__name__}"
                 )
             components[name] = component

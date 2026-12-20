@@ -13,7 +13,7 @@ from saealib.policies.evaluation import TopKEvaluation, _StrategyTopKPlanner
 from saealib.policies.feedback import TrueOnlyFeedback
 from saealib.registry import register
 from saealib.strategies.base import (
-    OptimizationStrategy as DeclarationStrategy,
+    _DeclarationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.base import (
     _driver_children,

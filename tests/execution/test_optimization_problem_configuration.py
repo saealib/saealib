@@ -27,7 +27,7 @@ from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.observation import OptimizationState
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.problem import ProblemView
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 
 
 def _with_inner(
@@ -156,7 +156,7 @@ def test_preparation_checks_an_explicit_child_problem() -> None:
 def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
     root_problem = _sphere_problem(n_obj=2)
     child_problem = _sphere_problem(n_obj=1)
-    strategy = _direct_component(n_offspring=3, algorithm=PSO())
+    strategy = DirectStrategy(n_offspring=3, algorithm=PSO())
     inner = Optimizer(
         strategy=strategy,
         initializer=None,
@@ -172,7 +172,7 @@ def test_explicit_child_is_checked_against_its_problem_at_run_start() -> None:
 
     bad_problem = _sphere_problem(n_obj=2)
     bad_inner = Optimizer(
-        strategy=_direct_component(n_offspring=3, algorithm=PSO()),
+        strategy=DirectStrategy(n_offspring=3, algorithm=PSO()),
         initializer=None,
         termination=max_gen(1),
         problem=bad_problem,
@@ -252,7 +252,7 @@ def test_entering_component_under_a_child_is_checked_and_bound_with_its_problem(
     child_problem = _sphere_problem(n_obj=1)
     algorithm = _ga(child_problem)
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=algorithm),
+        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
         initializer=None,
         termination=max_gen(2),
         problem=child_problem,
@@ -286,7 +286,7 @@ def test_entering_incompatible_child_component_is_refused_with_child_problem() -
     child_problem = _sphere_problem(n_obj=2)
     algorithm = _ga(child_problem)
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=algorithm),
+        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
         initializer=None,
         termination=max_gen(2),
         problem=child_problem,
@@ -314,7 +314,7 @@ def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None
     root_problem = _sphere_problem(n_obj=2)
     algorithm = _ga(root_problem)
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=algorithm),
+        strategy=DirectStrategy(n_offspring=2, algorithm=algorithm),
         initializer=None,
         termination=max_gen(2),
     )

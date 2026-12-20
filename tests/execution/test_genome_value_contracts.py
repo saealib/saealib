@@ -120,7 +120,7 @@ def test_non_vector_async_sequence_run_completes() -> None:
     runtime = _steady_runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=_sequence_algorithm(problem)),
+        SteadyStateStrategy(algorithm=_sequence_algorithm(problem)),
         initializer=GenomeInitializer(8, 5),
         termination=max_gen(3),
         max_pending=3,

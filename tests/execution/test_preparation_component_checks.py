@@ -28,7 +28,7 @@ from saealib.execution.preparation import (
     validate_preparation,
 )
 from saealib.problem.constraint import ConstraintHandler, StaticToleranceHandler
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate.manager import product_combine
 
 
@@ -100,7 +100,7 @@ class _MovingHandler(ConstraintHandler):
 
 def _strategy(kind: str, problem: Problem) -> Any:
     if kind == "direct":
-        return _direct_component(n_offspring=3, algorithm=_ga(problem))
+        return DirectStrategy(n_offspring=3, algorithm=_ga(problem))
     if kind == "ib":
         return _ib(problem)
     if kind == "ps":

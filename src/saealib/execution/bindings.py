@@ -423,7 +423,36 @@ def _fill_optimization_defaults(
         component.strategy = copied
         strategy = copied
     elif strategy is not None:
-        _prepare_comparator(component, problem)
+        from saealib.strategies.direct import DirectStrategy
+
+        if isinstance(strategy, DirectStrategy):
+            _prepare_comparator(component, problem)
+            updates: list[tuple[str, Any]] = []
+            records = []
+            direct_slots = {
+                name: getattr(strategy, name, None)
+                for name in strategy._required_children
+                if getattr(strategy, name, None) is not None
+            }
+            if getattr(strategy, "algorithm", None) is None:
+                resolved = compose(strategy, _strategy_slots(direct_slots, component))
+                value = _selected(resolved, "algorithm")
+                if value is not None:
+                    updates.append(("algorithm", value))
+                    record = _origin_record(
+                        "algorithm", resolved.get("algorithm"), value
+                    )
+                    if record is not None:
+                        records.append(record)
+            if updates:
+                copied = copy(strategy)
+                for name, value in updates:
+                    object.__setattr__(copied, name, value)
+                _merge_records(copied, tuple(records))
+                component.strategy = copied
+                strategy = copied
+        else:
+            _prepare_comparator(component, problem)
 
     strategy_present = strategy is not None
 
@@ -445,7 +474,19 @@ def _fill_optimization_defaults(
             if has_driver_children:
                 slots = _strategy_slots(_children_copy(strategy), component)
             else:
-                slots = {}
+                from saealib.strategies.direct import DirectStrategy
+
+                if isinstance(strategy, DirectStrategy):
+                    slots = _strategy_slots(
+                        {
+                            name: getattr(strategy, name, None)
+                            for name in strategy._required_children
+                            if getattr(strategy, name, None) is not None
+                        },
+                        component,
+                    )
+                else:
+                    slots = {}
             resolved = compose(strategy, slots)
         else:
             resolved = composition

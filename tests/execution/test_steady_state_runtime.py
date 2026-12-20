@@ -55,8 +55,6 @@ from saealib.space import PermutationSpace
 from saealib.strategies.direct import (
     DirectStrategy,
     SteadyStateStrategy,
-    _direct_component,
-    _DirectStrategyComponent,
 )
 from saealib.termination import max_fe, max_gen
 
@@ -401,7 +399,7 @@ def test_a_steady_state_refill_tells_each_candidate_on_arrival() -> None:
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=algorithm),
+        SteadyStateStrategy(algorithm=algorithm),
         termination=max_gen(5),
         max_pending=3,
     )
@@ -499,7 +497,7 @@ def test_a_stop_cause_drains_the_open_plans(
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=algorithm),
+        SteadyStateStrategy(algorithm=algorithm),
         termination=termination,
         max_pending=4,
         **options,
@@ -545,9 +543,7 @@ def test_a_driven_genome_ga_run_on_a_permutation_space_refills_and_drains() -> N
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(
-            algorithm=_genome_component(_permutation_problem())
-        ),
+        SteadyStateStrategy(algorithm=_genome_component(_permutation_problem())),
         initializer=GenomeInitializer(8, 5),
         termination=max_gen(4),
         max_pending=3,
@@ -594,7 +590,7 @@ def test_a_driven_steady_state_refill_progresses_and_finishes(
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(
+        SteadyStateStrategy(
             algorithm=_ga(crossover=_MeanCrossover(), mutation=_ShiftMutation())
         ),
         termination=max_gen(4),
@@ -623,20 +619,17 @@ def test_a_driven_steady_state_refill_progresses_and_finishes(
 
 
 def test_the_steady_state_strategy_forces_one_candidate_and_refill() -> None:
-    mutated = SteadyStateStrategy()
-    mutated.n_offspring = 4
-    mutated.supports_async_refill = False
     problem = _sphere_problem()
     evaluator = _HeldEvaluator()
     algorithm = _recording_ga(problem)
+    strategy = SteadyStateStrategy(algorithm=algorithm)
     root = Optimizer(
-        strategy=mutated._for_driver(algorithm=algorithm),
+        strategy=strategy,
         initializer=RandomInitializer(8, 5),
         termination=max_gen(3),
     )
-    entry = capture_configuration(build_tree(root))[Position.parse("strategy")]
-    assert dict(entry.parameters)["n_offspring"] == 1
-    assert dict(entry.parameters)["supports_async_refill"] is True
+    assert strategy.n_offspring == 1
+    assert strategy.supports_async_refill is True
     runtime = _runtime_configured(root, problem, evaluator, seed=7, max_pending=2)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
@@ -654,7 +647,7 @@ def test_a_direct_subclass_that_declares_refill_refills() -> None:
     problem = _sphere_problem()
     evaluator = _HeldEvaluator(delay=1)
     algorithm = _recording_ga(problem)
-    component = _RefillingDirect(2)._for_driver(algorithm=algorithm)
+    component = _RefillingDirect(2, algorithm=algorithm)
     assert component.supports_async_refill is True
     runtime = _runtime_configured(
         Optimizer(
@@ -690,8 +683,9 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
     for n_offspring in (2, 1):
         evaluator = _HeldEvaluator(delay=1)
         algorithm = _recording_ga(_sphere_problem())
+        strategy = DirectStrategy(n_offspring, algorithm=algorithm)
         root = Optimizer(
-            strategy=DirectStrategy(n_offspring)._for_driver(algorithm=algorithm),
+            strategy=strategy,
             initializer=RandomInitializer(8, 5),
             termination=max_gen(2),
         )
@@ -701,7 +695,7 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
             ].parameters
         )
         assert parameters["n_offspring"] == n_offspring
-        assert parameters["supports_async_refill"] is False
+        assert strategy.supports_async_refill is False
         runtime = _runtime_configured(
             root, _sphere_problem(), evaluator, seed=7, max_pending=2
         )
@@ -726,31 +720,15 @@ def test_the_direct_strategy_forwards_its_offspring_count() -> None:
 
 def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
     with pytest.raises(ConfigurationError, match="updates every row"):
-        SteadyStateStrategy()._for_driver(algorithm=PSO())
-    with pytest.raises(ConfigurationError, match="updates every row"):
-        _direct_component(
-            n_offspring=1,
-            algorithm=PSO(),
-            supports_async_refill=True,
-        )
+        SteadyStateStrategy(algorithm=PSO())
     whole = _WholePopulationGA(**{name: getattr(_ga(), name) for name in _GA_FIELDS})
     with pytest.raises(ConfigurationError, match="updates every row"):
-        _direct_component(n_offspring=1, algorithm=whole, supports_async_refill=True)
-    with pytest.raises(ConfigurationError, match="updates every row"):
-        _DirectStrategyComponent(
-            n_offspring=1,
-            algorithm=whole,
-            evaluation_planner=EvaluateAll(),
-            feedback_builder=TrueOnlyFeedback(),
-            supports_async_refill=True,
-        )
-    assert (
-        _direct_component(n_offspring=1, algorithm=whole).supports_async_refill is False
-    )
+        SteadyStateStrategy(algorithm=whole)
+    assert DirectStrategy(1, algorithm=whole).supports_async_refill is False
     runtime = _runtime(
         _sphere_problem(),
         SerialEvaluator(),
-        DirectStrategy(1)._for_driver(algorithm=PSO()),
+        DirectStrategy(1, algorithm=PSO()),
     )
     try:
         assert _drive(runtime)[-1] is StepStatus.FINISHED
@@ -767,7 +745,7 @@ def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None
     runtime = _runtime(
         problem,
         SerialEvaluator(),
-        SteadyStateStrategy()._for_driver(algorithm=algorithm),
+        SteadyStateStrategy(algorithm=algorithm),
         termination=max_gen(3),
         max_pending=None,
     )
@@ -790,7 +768,7 @@ def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() 
     runtime = _runtime(
         problem,
         ScriptedEvaluator(),
-        SteadyStateStrategy()._for_driver(algorithm=algorithm),
+        SteadyStateStrategy(algorithm=algorithm),
         termination=max_gen(4),
         max_pending=2,
     )
@@ -830,7 +808,7 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
     runtime = _runtime(
         problem,
         ScriptedEvaluator(),
-        SteadyStateStrategy()._for_driver(algorithm=_recording_ga(problem)),
+        SteadyStateStrategy(algorithm=_recording_ga(problem)),
         termination=max_gen(4),
         max_pending=2,
         hard_max_fe=10,
@@ -855,7 +833,7 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
     runtime = _runtime(
         problem,
         ScriptedEvaluator(),
-        SteadyStateStrategy()._for_driver(algorithm=_recording_ga(problem)),
+        SteadyStateStrategy(algorithm=_recording_ga(problem)),
         initializer=RandomInitializer(8, 0),
         termination=max_gen(4),
         max_pending=2,
@@ -876,7 +854,7 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
 
 def _steady_component() -> Any:
     """Return the steady-state component over a recording algorithm."""
-    return SteadyStateStrategy()._for_driver(algorithm=_recording_ga(_sphere_problem()))
+    return SteadyStateStrategy(algorithm=_recording_ga(_sphere_problem()))
 
 
 def _partial_delivery_steady() -> Any:
@@ -888,7 +866,7 @@ def _partial_delivery_steady() -> Any:
 
 def _promotion_steady(next_fidelity: int | None = 1) -> Any:
     """Return the steady-state component that holds a promotion planner."""
-    return SteadyStateStrategy()._for_driver(
+    return SteadyStateStrategy(
         algorithm=_recording_ga(_sphere_problem()),
         evaluation_planner=_PromotionHolder(
             FidelityPromotion(next_fidelity=next_fidelity)
@@ -982,7 +960,7 @@ def test_a_promotion_plan_returned_by_a_planner_is_refused_before_issuing() -> N
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(
+        SteadyStateStrategy(
             algorithm=_recording_ga(problem), evaluation_planner=planner
         ),
         max_pending=2,
@@ -1011,7 +989,7 @@ def _held_pair(
     failing_runtime = _runtime(
         _sphere_problem(),
         failing_evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=failing),
+        SteadyStateStrategy(algorithm=failing),
         termination=max_gen(3),
         max_pending=3,
     )
@@ -1020,7 +998,7 @@ def _held_pair(
     reference_runtime = _runtime(
         _sphere_problem(),
         reference_evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=reference),
+        SteadyStateStrategy(algorithm=reference),
         termination=max_gen(3),
         max_pending=3,
     )
@@ -1124,7 +1102,7 @@ def test_a_failed_request_releases_its_slot_without_a_tell_or_an_archive_row() -
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=algorithm),
+        SteadyStateStrategy(algorithm=algorithm),
         termination=max_gen(3),
         max_pending=2,
         on_failure="skip",
@@ -1154,9 +1132,7 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
     silent = _runtime(
         _sphere_problem(),
         SerialEvaluator(),
-        SteadyStateStrategy()._for_driver(
-            algorithm=algorithm, feedback_builder=NoFeedback()
-        ),
+        SteadyStateStrategy(algorithm=algorithm, feedback_builder=NoFeedback()),
         max_pending=2,
     )
     try:
@@ -1172,7 +1148,7 @@ def test_a_builder_without_feedback_and_a_builder_naming_an_unevaluated_candidat
     runtime = _runtime(
         _sphere_problem(),
         evaluator,
-        SteadyStateStrategy()._for_driver(
+        SteadyStateStrategy(
             algorithm=refusing, feedback_builder=_UnknownCandidateFeedback()
         ),
         max_pending=2,
@@ -1201,12 +1177,12 @@ def test_replacing_the_strategy_drains_the_open_plans_before_switching() -> None
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=first),
+        SteadyStateStrategy(algorithm=first),
         termination=max_gen(4),
         max_pending=3,
     )
     second = _recording_ga(_sphere_problem())
-    replacement = DirectStrategy(2)._for_driver(algorithm=second)
+    replacement = DirectStrategy(2, algorithm=second)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
@@ -1241,7 +1217,7 @@ def test_replacing_the_algorithm_drains_the_open_plans_before_switching() -> Non
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=first),
+        SteadyStateStrategy(algorithm=first),
         termination=max_gen(4),
         max_pending=3,
     )
@@ -1285,12 +1261,12 @@ def test_a_full_population_switch_adds_the_particle_columns() -> None:
     runtime = _runtime(
         problem,
         evaluator,
-        SteadyStateStrategy()._for_driver(algorithm=first),
+        SteadyStateStrategy(algorithm=first),
         termination=max_gen(3),
         max_pending=3,
     )
     swarm = _swarm(_sphere_problem())
-    replacement = DirectStrategy(2)._for_driver(algorithm=swarm)
+    replacement = DirectStrategy(2, algorithm=swarm)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         evaluator.hold_new = True
@@ -1326,7 +1302,7 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
     runtime = _runtime(
         problem,
         evaluator,
-        DirectStrategy(2)._for_driver(algorithm=_swarm(_sphere_problem())),
+        DirectStrategy(2, algorithm=_swarm(_sphere_problem())),
         termination=max_gen(4),
         max_pending=2,
     )
@@ -1338,7 +1314,7 @@ def test_switching_to_steady_state_turns_refill_on() -> None:
         runtime.request(
             ReplaceComponent(
                 Position.parse("strategy"),
-                SteadyStateStrategy()._for_driver(algorithm=steady),
+                SteadyStateStrategy(algorithm=steady),
             )
         )
         refilling = 0
@@ -1370,13 +1346,11 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
     cases = (
         (
             {"failed_trial_results": "budget"},
-            lambda: SteadyStateStrategy()._for_driver(
-                algorithm=_recording_ga(_sphere_problem())
-            ),
+            lambda: SteadyStateStrategy(algorithm=_recording_ga(_sphere_problem())),
         ),
         (
             {},
-            lambda: SteadyStateStrategy()._for_driver(
+            lambda: SteadyStateStrategy(
                 algorithm=_recording_ga(_sphere_problem()),
                 evaluation_planner=_PromotionHolder(FidelityPromotion(next_fidelity=1)),
             ),
@@ -1385,9 +1359,7 @@ def test_switching_to_steady_state_refuses_budget_and_promotion() -> None:
     for options, build in cases:
         runtime = _runtime_configured(
             Optimizer(
-                strategy=DirectStrategy(2)._for_driver(
-                    algorithm=_recording_ga(_sphere_problem())
-                ),
+                strategy=DirectStrategy(2, algorithm=_recording_ga(_sphere_problem())),
                 initializer=RandomInitializer(8, 5),
                 termination=max_gen(3),
             ),
@@ -1413,7 +1385,7 @@ def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> Non
     problem = _sphere_problem()
     evaluator = _HeldEvaluator()
     algorithm = _recording_ga(problem)
-    strategy = SteadyStateStrategy()._for_driver(algorithm=algorithm)
+    strategy = SteadyStateStrategy(algorithm=algorithm)
     runtime = _runtime(
         problem, evaluator, strategy, termination=max_gen(3), max_pending=2
     )
@@ -1453,24 +1425,39 @@ def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> Non
 
 
 def test_the_driver_entry_places_given_components_and_records_refill() -> None:
+    from saealib.execution.runtime import _prepared_copy
+
+    problem = _sphere_problem()
     planner = EvaluateAll()
     builder = TrueOnlyFeedback()
-    explicit = SteadyStateStrategy()._for_driver(
-        algorithm=_recording_ga(_sphere_problem()),
+    explicit = SteadyStateStrategy(
+        algorithm=_recording_ga(problem),
         evaluation_planner=planner,
         feedback_builder=builder,
     )
     assert explicit.evaluation_planner is planner
     assert explicit.feedback_builder is builder
-    first = SteadyStateStrategy()._for_driver(
-        algorithm=_recording_ga(_sphere_problem())
-    )
-    second = SteadyStateStrategy()._for_driver(
-        algorithm=_recording_ga(_sphere_problem())
-    )
+    first = _prepared_copy(
+        Optimizer(
+            strategy=SteadyStateStrategy(algorithm=_recording_ga(problem)),
+            initializer=RandomInitializer(8, 5),
+            termination=max_gen(2),
+        ),
+        problem,
+    ).strategy
+    second = _prepared_copy(
+        Optimizer(
+            strategy=SteadyStateStrategy(algorithm=_recording_ga(problem)),
+            initializer=RandomInitializer(8, 5),
+            termination=max_gen(2),
+        ),
+        problem,
+    ).strategy
     assert first.evaluation_planner is not second.evaluation_planner
     assert first.feedback_builder is not second.feedback_builder
-    direct = DirectStrategy(1)._for_driver(algorithm=_recording_ga(_sphere_problem()))
+    direct = DirectStrategy(1, algorithm=_recording_ga(problem))
+    assert direct.supports_async_refill is False
+    assert first.supports_async_refill is True
     records = []
     for component in (direct, first):
         configuration = capture_configuration(
@@ -1482,29 +1469,5 @@ def test_the_driver_entry_places_given_components_and_records_refill() -> None:
                 )
             )
         )
-        parameters = dict(configuration[Position.parse("strategy")].parameters)
-        records.append(
-            (parameters["supports_async_refill"], configuration.fingerprint())
-        )
-    assert records[0][0] is False
-    assert records[1][0] is True
-    assert records[0][1] != records[1][1]
-    forced = _direct_component(
-        n_offspring=1,
-        algorithm=_recording_ga(_sphere_problem()),
-        supports_async_refill=1,
-    )
-    configuration = capture_configuration(
-        build_tree(
-            Optimizer(
-                strategy=forced,
-                initializer=RandomInitializer(8, 5),
-                termination=max_gen(2),
-            )
-        )
-    )
-    recorded = dict(configuration[Position.parse("strategy")].parameters)[
-        "supports_async_refill"
-    ]
-    assert recorded is True
-    assert type(recorded) is bool
+        records.append(configuration.fingerprint())
+    assert records[0] != records[1]

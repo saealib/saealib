@@ -27,7 +27,7 @@ from saealib.execution.driving import (
     Proposal,
     StepStatus,
 )
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 
 
@@ -58,7 +58,7 @@ def _inner(
         TruncationSelection(),
     )
     return Optimizer(
-        strategy=_direct_component(n_offspring=n_offspring, algorithm=algorithm),
+        strategy=DirectStrategy(n_offspring=n_offspring, algorithm=algorithm),
         initializer=RandomInitializer(n_offspring, n_offspring),
         termination=max_gen(generations),
     )

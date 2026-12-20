@@ -37,7 +37,7 @@ from saealib.policies.feedback import (
     NoFeedback,
     PredictedFeedback,
 )
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import PostFitSurrogate
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -53,7 +53,7 @@ _CODES = (
 
 
 def _direct(problem: Any, **options: Any) -> Any:
-    return _direct_component(
+    return DirectStrategy(
         n_offspring=3,
         algorithm=_ga(problem),
         **options,

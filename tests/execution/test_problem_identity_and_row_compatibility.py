@@ -37,7 +37,7 @@ from saealib.execution.initializer import GenomeInitializer
 from saealib.execution.islands import Islands
 from saealib.problem.constraint import ConstraintHandler, sum_violation
 from saealib.space import PermutationSpace
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 
 
 def _sphere(x: Any) -> np.ndarray:
@@ -597,7 +597,7 @@ def test_take_refuses_rows_with_different_space_representation() -> None:
         hard_max_fe=1,
     )
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=1, algorithm=_genome_algorithm(other)),
+        strategy=DirectStrategy(n_offspring=1, algorithm=_genome_algorithm(other)),
         initializer=GenomeInitializer(1, 1),
         termination=max_gen(1),
     )

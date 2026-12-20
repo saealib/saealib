@@ -36,7 +36,7 @@ from saealib.population.genome import (
 )
 from saealib.space import ObjectSpace, VectorSpace
 from saealib.space.space import RepresentationSpec, ValidationResult
-from saealib.strategies.direct import _direct_component
+from saealib.strategies.direct import DirectStrategy
 
 
 def _vector_problem(atol: float, rtol: float = 0.0) -> Problem:
@@ -284,7 +284,7 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
     )
     runtime = _runtime_configured(
         DrivenOptimizer(
-            strategy=_direct_component(n_offspring=2, algorithm=driven_algorithm),
+            strategy=DirectStrategy(n_offspring=2, algorithm=driven_algorithm),
             initializer=GenomeInitializer(8, 8, seed=5),
             termination=max_gen(1),
         ),

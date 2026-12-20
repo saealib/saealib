@@ -11,7 +11,7 @@ from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
+from saealib.execution.driving import _OMITTED, Proposal
 from saealib.policies.evaluation import EvaluateAll, _validate_non_negative_int
 from saealib.policies.feedback import (
     MixedFeedback,
@@ -21,11 +21,12 @@ from saealib.policies.feedback import (
 from saealib.registry import register
 from saealib.space.space import _encode_features
 from saealib.strategies.base import (
-    OptimizationStrategy as DeclarationStrategy,
-)
-from saealib.strategies.base import (
+    OptimizationStrategy,
     _driver_children,
     _driver_kwargs,
+)
+from saealib.strategies.base import (
+    _DeclarationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.direct import (
     _offspring_for_feedback,

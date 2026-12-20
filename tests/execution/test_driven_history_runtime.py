@@ -199,7 +199,7 @@ def test_refill_delivery_records_arrivals_without_generation_rows(
     runtime = _steady_runtime(
         problem,
         _HeldEvaluator(delay=1),
-        SteadyStateStrategy()._for_driver(algorithm=_recording_ga(problem)),
+        SteadyStateStrategy(algorithm=_recording_ga(problem)),
         initializer=RandomInitializer(8, 5),
         termination=max_gen(2),
         max_pending=2,

@@ -65,10 +65,7 @@ from saealib.problem.constraint import (
     sum_violation,
 )
 from saealib.space import PermutationSpace, ServiceRegistry, VectorSpace
-from saealib.strategies.direct import (
-    _direct_component,
-    _DirectStrategyComponent,
-)
+from saealib.strategies.direct import DirectStrategy
 from saealib.termination import max_gen
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 
@@ -153,12 +150,12 @@ def _algorithm(problem: Problem) -> GA:
 
 def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
     """Return the driven Direct strategy over this algorithm's operators."""
-    return _direct_component(n_offspring=n_offspring, algorithm=_algorithm(problem))
+    return DirectStrategy(n_offspring=n_offspring, algorithm=_algorithm(problem))
 
 
 def _assert_problem_refused(problem: Problem, exception: type, match: str) -> None:
     evaluator = ScriptedEvaluator()
-    strategy = _direct_component(n_offspring=3, algorithm=_make_ga())
+    strategy = DirectStrategy(n_offspring=3, algorithm=_make_ga())
     root = Optimizer(
         strategy=strategy, initializer=RandomInitializer(8, 5), termination=max_gen(2)
     )
@@ -572,7 +569,7 @@ def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None
     problem = _problem()
     evaluator = ScriptedEvaluator()
     algorithm = TwoCandidates([[0.5, 0.5], [-0.5, 0.5]])
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=None, algorithm=algorithm, evaluation_planner=EmptyPlan()
     )
     root = Optimizer(
@@ -611,7 +608,7 @@ def test_an_algorithm_that_returns_no_candidates_ends_the_step() -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()
     planner = CountingPlanner()
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=3, algorithm=TwoCandidates([]), evaluation_planner=planner
     )
     root = Optimizer(
@@ -774,7 +771,7 @@ def _driven_strategy(
 ) -> Any:
     if algorithm is None:
         algorithm = _ga_for(crossover=crossover, mutation=mutation)
-    return _direct_component(n_offspring=n_offspring, algorithm=algorithm, **options)
+    return DirectStrategy(n_offspring=n_offspring, algorithm=algorithm, **options)
 
 
 def _driven_runtime(
@@ -937,7 +934,7 @@ class ChosenBuilder(TrueOnlyFeedback):
 def test_only_rows_of_both_delivery_masks_reach_the_builder() -> None:
     problem = _problem()
     builder = WatchBuilder()
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=3, algorithm=_algorithm(problem), feedback_builder=builder
     )
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)
@@ -1080,7 +1077,7 @@ def test_a_worsened_child_leaves_the_parents_while_both_archives_keep_it() -> No
 
     algorithm = _recreate(_algorithm(problem), FixedGenomesGA, rows=[[0.5, 0.0]])
     builder = WatchBuilder(rewrite)
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=1, algorithm=algorithm, feedback_builder=builder
     )
     evaluator = Recorder()
@@ -1337,7 +1334,7 @@ def test_an_explicit_builder_keeps_its_identity() -> None:
 
 @pytest.mark.parametrize("planner", [EvaluateAll(), TopKEvaluation(2)])
 def test_a_planner_of_the_public_api_is_refused_at_assembly(planner: Any) -> None:
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=3,
         algorithm=_algorithm(_problem()),
         evaluation_planner=planner,
@@ -1345,9 +1342,9 @@ def test_a_planner_of_the_public_api_is_refused_at_assembly(planner: Any) -> Non
     assert strategy.evaluation_planner is planner
 
 
-def test_a_missing_algorithm_is_refused_at_assembly() -> None:
+def test_a_wrong_algorithm_is_refused_at_assembly() -> None:
     with pytest.raises(ConfigurationError, match="does not carry that role"):
-        _direct_component(n_offspring=3, algorithm=None)
+        DirectStrategy(n_offspring=3, algorithm=object())
 
 
 def test_a_space_without_the_services_the_algorithm_needs_is_refused() -> None:
@@ -1419,7 +1416,7 @@ def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> N
         survivor_selection=TruncationSelection(),
         integer_crossover=crossover,
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga)
+    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
     with pytest.raises(ConfigurationError) as refused:
         _runtime_configured(
             Optimizer(strategy=strategy, initializer=RandomInitializer(8, 5)),
@@ -1532,7 +1529,7 @@ class SplitPlanner(EvaluationPlanner):
         )
 
 
-class RecordingDirect(_DirectStrategyComponent):
+class RecordingDirect(DirectStrategy):
     """Record the budget each trial borrows."""
 
     def __init__(self, **options: Any) -> None:
@@ -2042,7 +2039,7 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
         survivor_selection=TruncationSelection(),
         duplicate_elimination=DuplicateElimination(max_retries=1),
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga)
+    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
     runtime = _driven_runtime(
         problem,
@@ -2084,7 +2081,7 @@ def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga)
+    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2277,7 +2274,7 @@ def test_a_mixed_variable_run_varies_typed_bounds_and_repairs(mode: str) -> None
         categorical_mutation=categorical_mutation,
         variation_execution=mode,
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga)
+    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
     runtime = _driven_runtime(
         problem, evaluator, strategy, initializer=FixedRows(_mixed_rows())
@@ -2367,7 +2364,7 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    strategy = _direct_component(
+    strategy = DirectStrategy(
         n_offspring=3,
         algorithm=ga,
         feedback_builder=builder,

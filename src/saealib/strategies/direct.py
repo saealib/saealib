@@ -8,18 +8,12 @@ import numpy as np
 
 from saealib.algorithms.base import _require_role
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
+from saealib.execution.driving import Proposal
 from saealib.execution.evaluator import EvaluationResult
 from saealib.policies.evaluation import EvaluateAll
 from saealib.policies.feedback import TrueOnlyFeedback, _set_objective_source
 from saealib.registry import register
-from saealib.strategies.base import (
-    OptimizationStrategy as DeclarationStrategy,
-)
-from saealib.strategies.base import (
-    _driver_children,
-    _driver_kwargs,
-)
+from saealib.strategies.base import OptimizationStrategy
 
 _OWNER = "a driven Direct strategy"
 _REFILL_ALGORITHM_REFUSAL = (
@@ -31,7 +25,7 @@ _REFILL_ALGORITHM_REFUSAL = (
 
 
 @register()
-class DirectStrategy(DeclarationStrategy):
+class DirectStrategy(OptimizationStrategy):
     """Plain EA strategy without surrogate scoring.
 
     Every candidate produced by :meth:`~saealib.algorithms.Algorithm.ask` is
@@ -40,121 +34,76 @@ class DirectStrategy(DeclarationStrategy):
     """
 
     requires_surrogate: bool = False
-
-    evaluation_planner = EvaluateAll()
-    feedback_builder = TrueOnlyFeedback()
-
+    supports_async_refill: bool = False
     _node_namespace = ""
-    _DRIVER_CHILD_NAMES = ("algorithm", "evaluation_planner", "feedback_builder")
-
-    def __init__(self, n_offspring: int | None = None, **children: Any) -> None:
-        if n_offspring is not None and n_offspring < 1:
-            raise ValidationError("n_offspring must be positive")
-        self.n_offspring = n_offspring
-        self.children = _driver_children(
-            type(self).__name__, self._DRIVER_CHILD_NAMES, children
-        )
-
-    def _for_driver(
-        self,
-        *,
-        algorithm: Any = _OMITTED,
-        evaluation_planner: Any = _OMITTED,
-        feedback_builder: Any = _OMITTED,
-    ) -> _DirectStrategyComponent:
-        """Return this strategy's settings as a driven-run strategy component."""
-        values = _driver_kwargs(
-            self.children,
-            {
-                "algorithm": algorithm,
-                "evaluation_planner": evaluation_planner,
-                "feedback_builder": feedback_builder,
-            },
-            _OMITTED,
-        )
-        return _direct_component(
-            n_offspring=self.n_offspring,
-            supports_async_refill=bool(self.supports_async_refill),
-            **values,
-        )
-
-
-@register()
-class SteadyStateStrategy(DirectStrategy):
-    """Evaluate one candidate per step and refill asynchronous worker slots."""
-
-    supports_async_refill: bool = True
-
-    def __init__(self, **children: Any) -> None:
-        super().__init__(n_offspring=1, **children)
-
-    def _for_driver(
-        self,
-        *,
-        algorithm: Any = _OMITTED,
-        evaluation_planner: Any = _OMITTED,
-        feedback_builder: Any = _OMITTED,
-    ) -> _DirectStrategyComponent:
-        """Return one candidate per step with refilling worker slots."""
-        values = _driver_kwargs(
-            self.children,
-            {
-                "algorithm": algorithm,
-                "evaluation_planner": evaluation_planner,
-                "feedback_builder": feedback_builder,
-            },
-            _OMITTED,
-        )
-        return _direct_component(
-            n_offspring=1,
-            supports_async_refill=True,
-            **values,
-        )
-
-
-class _DirectStrategyComponent(OptimizationStrategy):
-    """Direct strategy of a driven run: vary once, evaluate all, tell once.
-
-    Proposes ``n_offspring`` candidates through the algorithm child, asks the
-    planner child for one plan, and applies the delivery once the run reports
-    that plan complete.  It builds neither a score nor a prediction.  A
-    component that declares ``supports_async_refill`` lets a plan outlive the
-    step that proposed it and refuses an algorithm that has a single pending
-    ask or updates every row of the working population, because its next ask
-    or update would overwrite or assume state an earlier plan has not applied
-    yet.
-    """
-
-    requires_surrogate: bool = False
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",
         "feedback_builder",
     )
+    algorithm: Any
+    evaluation_planner: Any
+    feedback_builder: Any
 
     def __init__(
         self,
+        n_offspring: int | None = None,
         *,
-        n_offspring: int | None,
-        algorithm: Any,
-        evaluation_planner: Any,
-        feedback_builder: Any,
-        supports_async_refill: bool = False,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
     ) -> None:
-        if supports_async_refill and not _allows_refill(algorithm):
-            raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
+        if n_offspring is not None and n_offspring < 1:
+            raise ValidationError("n_offspring must be positive")
+        provenance: list[tuple[str, str, str, int]] = []
+        if algorithm is not None:
+            algorithm = _require_role(algorithm, "algorithm", owner=_OWNER)
+            if self.supports_async_refill and not _allows_refill(algorithm):
+                raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
+        if evaluation_planner is None:
+            evaluation_planner = EvaluateAll()
+            provenance.append(
+                (
+                    "evaluation_planner",
+                    "framework default",
+                    "EvaluateAll is the default evaluation planner for DirectStrategy.",
+                    id(evaluation_planner),
+                )
+            )
+        else:
+            evaluation_planner = _require_role(
+                evaluation_planner, "evaluation_planner", owner=_OWNER
+            )
+        if feedback_builder is None:
+            feedback_builder = TrueOnlyFeedback()
+            provenance.append(
+                (
+                    "feedback_builder",
+                    "framework default",
+                    "TrueOnlyFeedback is the default feedback builder "
+                    "for DirectStrategy.",
+                    id(feedback_builder),
+                )
+            )
+        else:
+            feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
         self.n_offspring = n_offspring
         self.algorithm = algorithm
         self.evaluation_planner = evaluation_planner
         self.feedback_builder = feedback_builder
-        self.supports_async_refill = bool(supports_async_refill)
+        if provenance:
+            self._default_component_provenance = tuple(provenance)
 
     def check_problem(
         self, problem: Any, population_size: int | None
     ) -> tuple[Any, ...]:
         """Refuse a refill capability the bound algorithm cannot honour."""
         del problem, population_size
-        if self.supports_async_refill and not _allows_refill(self.algorithm):
+        if (
+            self.supports_async_refill
+            and self.algorithm is not None
+            and not _allows_refill(self.algorithm)
+        ):
             raise ConfigurationError(_REFILL_ALGORITHM_REFUSAL)
         return ()
 
@@ -258,61 +207,25 @@ class _DirectStrategyComponent(OptimizationStrategy):
         self.algorithm.tell(population, offspring, feedback, comparator=comparator)
 
 
-def _direct_component(
-    *,
-    n_offspring: int | None,
-    algorithm: Any,
-    evaluation_planner: Any = None,
-    feedback_builder: Any = None,
-    supports_async_refill: bool = False,
-) -> _DirectStrategyComponent:
-    """Return the driven Direct strategy component for ``n_offspring``.
+@register()
+class SteadyStateStrategy(DirectStrategy):
+    """Evaluate one candidate per step and refill asynchronous worker slots."""
 
-    ``algorithm`` carries the ``algorithm`` role.  An omitted planner or
-    feedback component is built fresh from the driven defaults; an explicit one
-    is checked for its role and placed as the instance given.  A component that
-    declares ``supports_async_refill`` is refused an algorithm that has a
-    single pending ask or updates every row of the working population, before
-    anything is evaluated.
-    """
-    provenance: list[tuple[str, str, str, int]] = []
-    algorithm = _require_role(algorithm, "algorithm", owner=_OWNER)
-    if evaluation_planner is None:
-        evaluation_planner = EvaluateAll()
-        provenance.append(
-            (
-                "evaluation_planner",
-                "framework default",
-                "EvaluateAll is the default evaluation planner for DirectStrategy.",
-                id(evaluation_planner),
-            )
+    supports_async_refill: bool = True
+
+    def __init__(
+        self,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            n_offspring=1,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
         )
-    else:
-        evaluation_planner = _require_role(
-            evaluation_planner, "evaluation_planner", owner=_OWNER
-        )
-    if feedback_builder is None:
-        feedback_builder = TrueOnlyFeedback()
-        provenance.append(
-            (
-                "feedback_builder",
-                "framework default",
-                "TrueOnlyFeedback is the default feedback builder for DirectStrategy.",
-                id(feedback_builder),
-            )
-        )
-    else:
-        feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
-    component = _DirectStrategyComponent(
-        n_offspring=n_offspring,
-        algorithm=algorithm,
-        evaluation_planner=evaluation_planner,
-        feedback_builder=feedback_builder,
-        supports_async_refill=bool(supports_async_refill),
-    )
-    if provenance:
-        component._default_component_provenance = tuple(provenance)
-    return component
 
 
 def _require_plan(plan: Any, limit: int | None, ids: np.ndarray | None = None) -> None:

@@ -21,9 +21,9 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import TRUE
-from saealib.algorithms.base import _AlgorithmComponent
-from saealib.algorithms.genome_ga import GenomeGA, _GenomeGAComponent
-from saealib.algorithms.pso import PSO, _particle_columns, _PSOComponent
+from saealib.algorithms.base import Algorithm
+from saealib.algorithms.genome_ga import GenomeGA
+from saealib.algorithms.pso import PSO, _particle_columns
 from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
@@ -191,7 +191,7 @@ def _genome_ga(crossover: Any = None, mutation: Any = None) -> GenomeGA:
 
 
 def _genome_algorithm(problem: Problem, mutation: Any = None) -> Any:
-    return _genome_ga(mutation=mutation)._for_driver()
+    return _genome_ga(mutation=mutation)
 
 
 def _failing_genome(problem: Problem) -> Any:
@@ -211,13 +211,13 @@ def _sequence_algorithm(problem: Problem) -> Any:
         SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver()
+    )
 
 
-def _swarm(problem: Problem, cls: type = _PSOComponent, **options: Any) -> Any:
+def _swarm(problem: Problem, cls: type = PSO, **options: Any) -> Any:
     """Return a driven swarm of ``cls`` with the settings given to ``PSO``."""
-    component = PSO(**options)._for_driver()
-    if cls is _PSOComponent:
+    component = PSO(**options)
+    if cls is PSO:
         return component
     return cls(
         w=component.w,
@@ -378,7 +378,7 @@ class _LongCrossover(OrderCrossover):
         return type(parents)([[0] * 9 for _ in range(len(parents))])
 
 
-class _OneShort(_AlgorithmComponent):
+class _OneShort(Algorithm):
     """Declare that every row is updated but return one candidate fewer."""
 
     _requires_full_population = True
@@ -480,7 +480,7 @@ class _ContractFeedback(TrueOnlyFeedback):
         return self.contract(result, candidates)
 
 
-class _RecordingSwarm(_PSOComponent):
+class _RecordingSwarm(PSO):
     """Record the generator state on both sides of every ask."""
 
     def __init__(self, **options: Any) -> None:
@@ -497,7 +497,7 @@ class _RecordingSwarm(_PSOComponent):
         return candidates
 
 
-class _FailingSwarm(_PSOComponent):
+class _FailingSwarm(PSO):
     """Count the asks of a driven swarm and fail once where a test asks.
 
     The asks are kept in a list: the run journals component attribute writes, so
@@ -530,7 +530,7 @@ class _FailingSwarm(_PSOComponent):
             raise RuntimeError("the swarm refused the feedback")
 
 
-class _FailingGenomeGA(_GenomeGAComponent):
+class _FailingGenomeGA(GenomeGA):
     """Count the tells of a driven genome algorithm and fail once where asked."""
 
     def __init__(self, **options: Any) -> None:
@@ -832,40 +832,40 @@ def test_a_remaining_budget_of_one_evaluates_one_child() -> None:
 
 def test_operators_a_driven_genome_algorithm_cannot_vary_with_are_refused() -> None:
     with pytest.raises(ConfigurationError, match="'crossover' position"):
-        _genome_ga(crossover=_DuckCrossover())._for_driver()
+        _genome_ga(crossover=_DuckCrossover())
     with pytest.raises(ConfigurationError, match="'crossover' position"):
-        _genome_ga(crossover=_BareComponent())._for_driver()
+        _genome_ga(crossover=_BareComponent())
     with pytest.raises(ConfigurationError, match="offers neither"):
-        _genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))._for_driver()
+        _genome_ga(crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4))
     with pytest.raises(ConfigurationError, match="'mutation' position"):
-        _genome_ga(mutation=_BareComponent())._for_driver()
+        _genome_ga(mutation=_BareComponent())
     with pytest.raises(ConfigurationError, match="offers neither"):
         GenomeGA(
             OrderCrossover(),
             MutationUniform(prob_var=0.5),
             SequentialSelection(),
             TruncationSelection(),
-        )._for_driver()
+        )
     with pytest.raises(ConfigurationError, match="'parent_selection' position"):
         GenomeGA(
             OrderCrossover(),
             SwapMutation(),
             _BareComponent(),
             TruncationSelection(),
-        )._for_driver()
+        )
     with pytest.raises(ConfigurationError, match="'survivor_selection' position"):
         GenomeGA(
             OrderCrossover(),
             SwapMutation(),
             SequentialSelection(),
             _BareComponent(),
-        )._for_driver()
+        )
 
 
 def test_a_space_without_a_genome_codec_is_refused_before_initial_evaluation() -> None:
     _assert_problem_refused(
         _object_problem(),
-        _genome_ga()._for_driver(),
+        _genome_ga(),
         ConfigurationError,
         "GenomeCodec",
     )
@@ -876,7 +876,7 @@ def test_a_space_without_a_genome_codec_is_refused_before_initial_evaluation() -
     )
     _assert_problem_refused(
         problem,
-        _genome_ga()._for_driver(),
+        _genome_ga(),
         ConfigurationError,
         "no encode method",
     )
@@ -1500,7 +1500,7 @@ def test_the_particle_columns_migrate_across_replacements() -> None:
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=SequentialSelection(),
         survivor_selection=TruncationSelection(),
-    )._for_driver()
+    )
     strategy = _strategy(genome)
     evaluator = ScriptedEvaluator()
     runtime = _runtime(
@@ -1745,9 +1745,7 @@ def test_each_selection_and_operator_draws_from_the_stream_of_its_own_position()
         crossover.seed = seeds["crossover"]
         mutation = SwapMutation()
         mutation.seed = seeds["mutation"]
-        algorithm = GenomeGA(
-            crossover, mutation, parent_selection, survivor_selection
-        )._for_driver()
+        algorithm = GenomeGA(crossover, mutation, parent_selection, survivor_selection)
         algorithm.seed = seeds["algorithm"]
         evaluator = ScriptedEvaluator()
         runtime = _runtime(
@@ -1786,7 +1784,7 @@ def test_the_genome_methods_win_and_receive_their_own_streams() -> None:
     crossover, mutation = _SelfRngCrossover(), _SelfRngMutation()
     algorithm = GenomeGA(
         crossover, mutation, SequentialSelection(), TruncationSelection()
-    )._for_driver()
+    )
     runtime = _runtime(
         problem,
         ScriptedEvaluator(),
@@ -1810,7 +1808,7 @@ def test_operator_genomes_are_checked_before_they_are_evaluated() -> None:
         SequenceMutation(alphabet=tuple(range(8)), min_length=2, max_length=6),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver()
+    )
     evaluator = ScriptedEvaluator()
     runtime = _runtime(
         problem,

@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Hashable, Sequence
-from dataclasses import replace
 from typing import cast
 
 import numpy as np
 
-from saealib.core.contracts import ComponentContract
 from saealib.exceptions import ValidationError
 from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
@@ -29,38 +27,6 @@ from saealib.space.representation import (
 __all__ = ["OrderCrossover", "SequenceMutation", "SwapMutation"]
 
 
-def _fixed_representation(
-    base: ComponentContract, value: str, *, requires_bounds: bool = True
-) -> ComponentContract:
-    """Bind both sides of a representation operator to one representation kind."""
-    role = next(iter(base.ports.values()))
-    inputs = tuple(
-        replace(
-            port,
-            required_services=() if not requires_bounds else port.required_services,
-            data=replace(
-                port.data,
-                bindings={**port.data.bindings, "representation": Fixed(value=value)},
-            ),
-        )
-        for port in role.inputs
-    )
-    outputs = tuple(
-        replace(
-            port,
-            data=replace(
-                port.data,
-                bindings={**port.data.bindings, "representation": Fixed(value=value)},
-            ),
-        )
-        for port in role.outputs
-    )
-    return replace(
-        base,
-        ports={next(iter(base.ports)): replace(role, inputs=inputs, outputs=outputs)},
-    )
-
-
 @register()
 class OrderCrossover(Crossover):
     """Order crossover (OX) for fixed-length permutations.
@@ -74,12 +40,6 @@ class OrderCrossover(Crossover):
 
     def __init__(self, prob: float = 1.0) -> None:
         self.prob = prob
-
-    def contract(self) -> ComponentContract:
-        """Return the contract bound to permutation representation."""
-        return _fixed_representation(
-            super().contract(), "permutation", requires_bounds=False
-        )
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
         """Apply order crossover to a batch of parent permutations."""
@@ -133,12 +93,6 @@ class SwapMutation(Mutation):
     def __init__(self, prob: float = 1.0) -> None:
         self.prob = prob
         self.prob_var = None
-
-    def contract(self) -> ComponentContract:
-        """Return the contract bound to permutation representation."""
-        return _fixed_representation(
-            super().contract(), "permutation", requires_bounds=False
-        )
 
     def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):
         """Mutate a batch of permutations by swapping positions."""
@@ -211,12 +165,6 @@ class SequenceMutation(Mutation):
             )
         self._representation_requirement = RepresentationSpec(
             kind="sequence", parameters=tuple(parameters)
-        )
-
-    def contract(self) -> ComponentContract:
-        """Return the contract bound to sequence representation."""
-        return _fixed_representation(
-            super().contract(), "sequence", requires_bounds=False
         )
 
     def mutate_batch(self, candidates_batch, mutate_range=None, rng=None):

@@ -31,7 +31,7 @@ def test_production_discovery_lists_all_operational_stages() -> None:
 
     # Independent floor: dropping one current built-in from production
     # discovery must fail even if the module scan below is changed with it.
-    assert len(stages) >= 10
+    assert len(stages) >= 8
     assert len(set(stages)) == len(stages)
     assert all(issubclass(stage, Stage) for stage in stages)
     assert stages == module_classes
@@ -39,5 +39,5 @@ def test_production_discovery_lists_all_operational_stages() -> None:
 
 def test_generated_table_is_contract_driven() -> None:
     table = render_stage_contracts()
-    assert "| TellStage | tell |" in table
+    assert "| CountGenerationStage | count_generation |" in table
     assert "`proposals.offspring`" in table

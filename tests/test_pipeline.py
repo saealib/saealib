@@ -1,95 +1,22 @@
 """Tests for Pipeline, Stage.to_pseudocode(), and Pipeline.__getitem__()."""
 
-import numpy as np
 import pytest
 
-from saealib import (
-    GA,
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-)
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.base import Algorithm
 from saealib.core import StateContract
-from saealib.core.contracts import (
-    FeedbackBatch,
-    FeedbackRequirement,
-    ProposalBatch,
-    ProposalRelations,
-)
-from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.pipeline import Branch, Condition, Loop, Pipeline, Repeat, Stage
-from saealib.population import Archive, Population
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
-    AskStage,
     CountGenerationStage,
-    TellStage,
     TopKSelectionStage,
     TrueEvaluationStage,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
-
-
-class _MinimalAlgo(Algorithm):
-    """Concrete Algorithm that does not override ask_notation / tell_notation."""
-
-    def get_required_attrs(self, problem):
-        return []
-
-    @property
-    def population_class(self):
-        return Population
-
-    @property
-    def archive_class(self):
-        return Archive
-
-    def ask(self, request, state: StateView) -> ProposalBatch:
-        del request
-        population = state.context.population
-        return ProposalBatch.from_allocator(
-            state.context.proposal_id_allocator,
-            candidates=population,
-            relations=ProposalRelations(row_count=len(population)),
-            requirements=FeedbackRequirement(quantities=()),
-        )
-
-    def tell(self, feedback: FeedbackBatch, state: StateView) -> StatePatch:
-        del feedback
-        return StatePatch(writes={POPULATIONS_MAIN: state.context.population})
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-class _MockSurrogateManager:
-    def __init__(self):
-        self.acquisition = MeanPrediction()
-
-    def fit(self, archive, *, ctx):
-        pass
-
-    def predict(self, candidates_x, archive, *, refit=True, ctx):
-        n = len(candidates_x)
-        return SurrogatePrediction.objective(value=np.ones((n, 1)))
 
 
 class _MockProvider:
     def __init__(self):
-        self.algorithm = GA(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.1),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        self.surrogate_manager = _MockSurrogateManager()
         self.acquisition = MeanPrediction()
         self.evaluator = SerialEvaluator()
 
@@ -106,12 +33,10 @@ def _make_ps_pipeline():
     return Pipeline(
         [
             CountGenerationStage(),
-            AskStage(p.algorithm),
             AcquisitionStage(p.acquisition),
             TopKSelectionStage(k=5),
             TrueEvaluationStage(p.evaluator),
             ArchiveUpdateStage(),
-            TellStage(p.algorithm),
         ],
         name="ps",
         label="Pre-selection strategy",
@@ -122,12 +47,13 @@ def _make_gb_pipeline(gen_ctrl: int = 3):
     p = _make_provider()
     return Pipeline(
         [
-            Pipeline([CountGenerationStage(), AskStage(p.algorithm)], name="loop"),
+            Pipeline(
+                [CountGenerationStage(), AcquisitionStage(p.acquisition)], name="loop"
+            ),
             CountGenerationStage(),
-            AskStage(p.algorithm),
+            AcquisitionStage(p.acquisition),
             TrueEvaluationStage(p.evaluator),
             ArchiveUpdateStage(),
-            TellStage(p.algorithm),
         ],
         name="gb",
         label="Generation-based strategy",
@@ -178,12 +104,9 @@ class TestPipelineGetItem:
         p = _make_ps_pipeline()
         expected_names = {
             "count_generation",
-            "ask",
-            "acquisition",
             "top_k_selection",
             "true_evaluation",
             "archive_update",
-            "tell",
         }
         for name in expected_names:
             assert p[name] is not None
@@ -248,32 +171,9 @@ class TestPipelinePseudocode:
         p = _make_ps_pipeline()
         out = p.to_pseudocode(expand=True)
         assert r"gen \leftarrow gen + 1" in out
-        # AskStage with GA expands via ask_notation: \Comment + 3 lines
-        assert r"Generate offspring" in out
-        assert r"\mathrm{select}" in out
-        assert r"\mathrm{crossover}" in out
-        assert r"\mathrm{mutate}" in out
         assert r"\text{acquire}" in out
         assert r"\text{top-}" in out
         assert r"\text{eval}" in out
-
-    def test_expand_true_ask_expands_when_algorithm_has_notation(self):
-        p = _make_ps_pipeline()
-        out = p.to_pseudocode(expand=True)
-        # GA has ask_notation → AskStage expands to Comment + 3 lines
-        # so total lines > 1 (header) + len(p.stages)
-        assert len(out.splitlines()) > 1 + len(p.stages)
-
-    def test_expand_true_ask_does_not_expand_without_notation(self):
-        """AskStage with an algorithm that has no ask_notation stays as one line."""
-
-        class _NoNotationAlgo:
-            pass
-
-        stage = AskStage(_NoNotationAlgo())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        out = stage.to_pseudocode(expand=True)
-        assert "\n" not in out
-        assert r"\State" in out
 
     def test_no_name_falls_back_to_notation(self):
         stage = CountGenerationStage()
@@ -327,15 +227,15 @@ class TestPipelineReplace:
     def test_replace_existing_stage(self):
         p = _make_ps_pipeline()
         pr = _make_provider()
-        new_stage = AskStage(pr.algorithm)
-        p.replace("ask", new_stage)
-        assert p["ask"] is new_stage
+        new_stage = AcquisitionStage(pr.acquisition)
+        p.replace("acquisition", new_stage)
+        assert p["acquisition"] is new_stage
 
     def test_replace_preserves_other_stages(self):
         p = _make_ps_pipeline()
         original_count = p["count_generation"]
         pr = _make_provider()
-        p.replace("ask", AskStage(pr.algorithm))
+        p.replace("acquisition", AcquisitionStage(pr.acquisition))
         assert p["count_generation"] is original_count
 
     def test_replace_missing_name_raises_key_error(self):
@@ -346,22 +246,22 @@ class TestPipelineReplace:
     def test_replace_non_stage_raises_type_error(self):
         p = _make_ps_pipeline()
         with pytest.raises(TypeError, match="not a Stage instance"):
-            p.replace("ask", "not_a_stage")  # type: ignore[arg-type]
+            p.replace("acquisition", "not_a_stage")  # type: ignore[arg-type]
 
     def test_replace_updates_execution(self):
         p = _make_ps_pipeline()
         count_calls = [0]
 
         class _CountingStage(CountGenerationStage):
-            name = "ask"
+            name = "acquisition"
 
             def execute(self, state):
                 count_calls[0] += 1
                 return state
 
-        p.replace("ask", _CountingStage())
+        p.replace("acquisition", _CountingStage())
         # pipeline.execute cannot run without a real ctx, so just verify lookup
-        assert isinstance(p["ask"], _CountingStage)
+        assert isinstance(p["acquisition"], _CountingStage)
 
 
 # ---------------------------------------------------------------------------
@@ -386,14 +286,12 @@ class TestPipelineFind:
             p.find("nonexistent", recursive=True)
 
     def test_find_recursive_reaches_inner_stage(self):
-        # SurrogateOnlyLoopStage has sub-stages: count_generation, ask, etc.
         p = _make_gb_pipeline(gen_ctrl=2)
-        # "ask" appears in both the outer pipeline and inside the loop stage
-        stage = p.find("ask", recursive=True)
+        # "acquisition" appears in both the outer pipeline and inside the loop stage
+        stage = p.find("acquisition", recursive=True)
         assert stage is not None
 
     def test_find_non_recursive_does_not_descend(self):
-        # "count_generation" is inside SurrogateOnlyLoopStage, not at top level of gb
         p = _make_gb_pipeline(gen_ctrl=2)
         # At top level, count_generation appears after the loop stage
         stage = p.find("count_generation")
@@ -401,21 +299,19 @@ class TestPipelineFind:
 
     def test_find_recursive_returns_first_match(self):
         p = _make_gb_pipeline(gen_ctrl=2)
-        # "ask" exists both inside the loop and at top level; recursive returns first
-        stage = p.find("ask", recursive=True)
+        stage = p.find("acquisition", recursive=True)
         assert isinstance(stage, Stage)
-        assert stage.name == "ask"
+        assert stage.name == "acquisition"
 
     def test_find_recursive_inner_miss_then_hit(self):
-        # inner1 has sub-stages but does not contain "ask"
-        # inner2 has "ask" — _find_recursive returns None for inner1, then hits inner2
+        # inner1 has sub-stages but does not contain "acquisition"
         p = _make_provider()
         inner1 = Pipeline([CountGenerationStage()], name="loop1")
-        inner2 = Pipeline([AskStage(p.algorithm)], name="loop2")
+        inner2 = Pipeline([AcquisitionStage(p.acquisition)], name="loop2")
         outer = Pipeline([inner1, inner2])
-        stage = outer.find("ask", recursive=True)
+        stage = outer.find("acquisition", recursive=True)
         assert isinstance(stage, Stage)
-        assert stage.name == "ask"
+        assert stage.name == "acquisition"
 
 
 # ---------------------------------------------------------------------------
@@ -440,7 +336,7 @@ class TestPipelineDunderMethods:
         p = _make_ps_pipeline()
         names = [s.name for s in p]
         assert names[0] == "count_generation"
-        assert names[-1] == "tell"
+        assert names[-1] == "archive_update"
 
     def test_repr_contains_pipeline(self):
         p = _make_ps_pipeline()
@@ -458,41 +354,4 @@ class TestPipelineDunderMethods:
         p = _make_ps_pipeline()
         r = repr(p)
         assert "CountGenerationStage" in r
-        assert "AskStage" in r
-
-
-# ---------------------------------------------------------------------------
-# TellStage.to_pseudocode
-# ---------------------------------------------------------------------------
-
-
-class TestTellStagePseudocode:
-    def test_expand_false_returns_single_state_line(self):
-        stage = TellStage(_make_provider().algorithm)
-        out = stage.to_pseudocode(expand=False)
-        assert r"\State" in out
-        assert "\n" not in out
-
-    def test_expand_true_with_algorithm_that_has_no_tell_notation(self):
-        stage = TellStage(_MinimalAlgo())
-        out = stage.to_pseudocode(expand=True)
-        assert r"\State" in out
-        assert "\n" not in out
-
-
-# ---------------------------------------------------------------------------
-# Algorithm.ask_notation / tell_notation defaults
-# ---------------------------------------------------------------------------
-
-
-class TestAlgorithmNotationDefaults:
-    def test_ask_notation_default_is_none(self):
-        assert _MinimalAlgo().ask_notation is None
-
-    def test_tell_notation_default_is_none(self):
-        assert _MinimalAlgo().tell_notation is None
-
-
-# ---------------------------------------------------------------------------
-# Built-in strategy pipelines: find/replace by Stage name
-# ---------------------------------------------------------------------------
+        assert "AcquisitionStage" in r

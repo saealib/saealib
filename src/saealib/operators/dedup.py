@@ -13,17 +13,8 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-)
 from saealib.space.representation import (
     RepresentationSpec,
-    Var,
 )
 
 
@@ -50,44 +41,6 @@ class DuplicateElimination(Component):
     rtol: float = 0.0
     max_retries: int = 100
     _representation_requirement = RepresentationSpec(kind="vector")
-
-    def contract(self) -> ComponentContract:
-        """Return the duplicate-filter contract."""
-        representation = Var(name="R")
-        return ComponentContract(
-            ports={
-                "duplicate_filter": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="offspring",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="GenomeBatch",
-                                bindings={"representation": representation},
-                            ),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="population",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="GenomeBatch",
-                                bindings={"representation": representation},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="duplicates",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(kind="RowPredicate"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
 
     def find_duplicates(self, off_x: np.ndarray, pop_x: np.ndarray) -> np.ndarray:
         """Return a boolean mask of offspring that duplicate the population.

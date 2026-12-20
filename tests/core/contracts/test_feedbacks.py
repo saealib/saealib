@@ -16,7 +16,6 @@ from saealib._preparation_vocabulary import (
     COMPLETE_BATCH,
     PARTIAL_ALLOWED,
 )
-from saealib.algorithms import GA, PSO, Algorithm, PymooAlgorithm
 from saealib.core.contracts import (
     BY_PROPOSAL,
     IN_ORDER,
@@ -27,7 +26,6 @@ from saealib.core.contracts import (
     LifecycleContract,
     QuantityRequirement,
 )
-from saealib.core.contracts.execution import ExecutionContract
 from saealib.exceptions import ValidationError
 from saealib.policies import FeedbackBuilder
 
@@ -118,32 +116,6 @@ def test_feedback_contract_contains_only_narrower_requirements() -> None:
     )
     assert _contract(completion=PARTIAL_ALLOWED).contains_requirement(
         _requirement(TRUE, completion=PARTIAL_ALLOWED)
-    )
-
-
-def test_algorithm_family_declares_complete_feedback_and_subclasses_inherit_it() -> (
-    None
-):
-    # The family method only reads its contract definition, so a structural
-    # placeholder is sufficient and avoids constructing GA's collaborators.
-    base_contract = Algorithm.contract(cast(Algorithm, object()))
-    assert base_contract.lifecycle.feedback is not None
-    assert base_contract.lifecycle.feedback.completion == COMPLETE_BATCH
-    assert GA.contract is not Algorithm.contract
-    assert PSO.contract is not Algorithm.contract
-    assert PSO().contract().lifecycle.feedback == base_contract.lifecycle.feedback
-
-
-def test_pymoo_completion_matches_partial_tell_and_keeps_runtime_capability() -> None:
-    baseline = PymooAlgorithm(cast(Any, object())).contract()
-    partial = PymooAlgorithm(cast(Any, object()), allow_partial_tell=True).contract()
-    assert baseline.lifecycle.feedback is not None
-    assert partial.lifecycle.feedback is not None
-    assert baseline.lifecycle.feedback.completion == COMPLETE_BATCH
-    assert partial.lifecycle.feedback.completion == PARTIAL_ALLOWED
-    assert baseline.execution == ExecutionContract()
-    assert partial.execution == ExecutionContract(
-        required_runtime_capabilities=("partial_feedback",)
     )
 
 

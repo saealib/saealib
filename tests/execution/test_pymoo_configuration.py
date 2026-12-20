@@ -32,7 +32,7 @@ def _problem() -> Problem:
 
 
 def _pymoo(engine: Any) -> Any:
-    return PymooAlgorithm(engine)._for_driver()
+    return PymooAlgorithm(engine)
 
 
 class _Holder(Component):
@@ -65,9 +65,9 @@ def _capture(component: Component) -> Any:
 
 
 def test_pymoo_engine_and_operator_settings_change_the_fingerprint() -> None:
-    first_engine = _capture(PymooAlgorithm(NSGA2(pop_size=4))._for_driver())
-    same_engine = _capture(PymooAlgorithm(NSGA2(pop_size=4))._for_driver())
-    other_engine = _capture(PymooAlgorithm(NSGA2(pop_size=6))._for_driver())
+    first_engine = _capture(PymooAlgorithm(NSGA2(pop_size=4)))
+    same_engine = _capture(PymooAlgorithm(NSGA2(pop_size=4)))
+    other_engine = _capture(PymooAlgorithm(NSGA2(pop_size=6)))
     assert first_engine.fingerprint() == same_engine.fingerprint()
     assert first_engine.fingerprint() != other_engine.fingerprint()
 
@@ -90,7 +90,7 @@ def test_pymoo_engine_and_operator_settings_change_the_fingerprint() -> None:
     ("build", "argument"),
     [
         (
-            lambda: PymooAlgorithm(NSGA2(pop_size=4))._for_driver(),
+            lambda: PymooAlgorithm(NSGA2(pop_size=4)),
             "pymoo_algorithm",
         ),
         (lambda: PymooCrossover(SBX(eta=15)), "operator"),

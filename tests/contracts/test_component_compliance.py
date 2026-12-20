@@ -42,13 +42,11 @@ from saealib.space.services import SERVICE_VOCABULARY
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
-    AskStage,
     CountGenerationStage,
     FeedbackStage,
     PendingEvaluationContextStage,
     SortByScoreStage,
     StageStateViewAdapter,
-    TellStage,
     TopKSelectionStage,
     TrueEvaluationStage,
 )
@@ -134,7 +132,6 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
 
     return (
         CountGenerationStage(),
-        AskStage(held()),
         PendingEvaluationContextStage(held()),
         AcquisitionStage(held()),
         TopKSelectionStage(k=1),
@@ -142,7 +139,6 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
         TrueEvaluationStage(held()),
         ArchiveUpdateStage(),
         FeedbackStage(held()),
-        TellStage(held()),
     )
 
 
@@ -223,14 +219,6 @@ def _recipe_rbf_surrogate() -> Any:
     )
 
 
-def _recipe_sklearn_classification_surrogate() -> Any:
-    from sklearn.svm import SVC
-
-    from saealib.surrogate.sklearn_surrogate import SklearnClassificationSurrogate
-
-    return SklearnClassificationSurrogate(SVC(probability=True))
-
-
 def _recipe_composite_acquisition() -> Any:
     from saealib.acquisition.base import CompositeAcquisition
     from saealib.acquisition.mean import MeanPrediction
@@ -260,31 +248,10 @@ def _recipe_ga() -> Any:
     )
 
 
-def _recipe_genome_ga() -> Any:
-    from saealib.algorithms import GenomeGA
-    from saealib.operators import OrderCrossover, SwapMutation
-    from saealib.operators.selection import SequentialSelection, TruncationSelection
-
-    return GenomeGA(
-        OrderCrossover(),
-        SwapMutation(),
-        SequentialSelection(),
-        TruncationSelection(),
-    )
-
-
 def _recipe_termination() -> Any:
     from saealib.termination import Termination, max_fe
 
     return Termination(max_fe(100))
-
-
-def _recipe_pymoo_algorithm() -> Any:
-    from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
-
-    instance = PymooAlgorithm.__new__(PymooAlgorithm)
-    instance.allow_partial_tell = False
-    return instance
 
 
 def _recipe_stage_state_view_adapter() -> Any:
@@ -328,18 +295,6 @@ def _recipe_template_strategy() -> Any:
     return TemplateStrategy(Pipeline())
 
 
-def _recipe_post_crossover() -> Any:
-    from saealib.operators import CrossoverBLXAlpha, PostCrossover
-
-    return PostCrossover(CrossoverBLXAlpha(prob=0.7, alpha=0.4))
-
-
-def _recipe_post_mutation() -> Any:
-    from saealib.operators import MutationUniform, PostMutation
-
-    return PostMutation(MutationUniform(prob=0.5))
-
-
 _RECIPES: dict[str, Callable[[], Any]] = {
     _qualified_name(
         _REGISTRY["LocalSurrogateManager"]
@@ -347,13 +302,9 @@ _RECIPES: dict[str, Callable[[], Any]] = {
     _qualified_name(_REGISTRY["RBFSurrogate"]): _recipe_rbf_surrogate,
     "saealib.acquisition.base.CompositeAcquisition": _recipe_composite_acquisition,
     _qualified_name(_REGISTRY["CrossoverBLXAlpha"]): lambda: build(
-        {
-            "type": "CrossoverBLXAlpha",
-            "params": {"prob": 0.7, "alpha": 0.4},
-        }
+        {"type": "CrossoverBLXAlpha", "params": {"prob": 0.7, "alpha": 0.4}}
     ),
     _qualified_name(_REGISTRY["GA"]): _recipe_ga,
-    "saealib.algorithms.genome_ga.GenomeGA": _recipe_genome_ga,
     _qualified_name(_REGISTRY["TopKEvaluation"]): lambda: build(
         {"type": "TopKEvaluation", "params": {"k": 1}}
     ),
@@ -361,68 +312,13 @@ _RECIPES: dict[str, Callable[[], Any]] = {
         {"type": "RatioEvaluation", "params": {"ratio": 0.5}}
     ),
     _qualified_name(_REGISTRY["Termination"]): _recipe_termination,
-    "saealib.algorithms.pymoo_algorithm.PymooAlgorithm": _recipe_pymoo_algorithm,
     "saealib.stages.StageStateViewAdapter": _recipe_stage_state_view_adapter,
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,
-    "saealib.operators.crossover.PostCrossover": _recipe_post_crossover,
-    "saealib.operators.mutation.PostMutation": _recipe_post_mutation,
     _qualified_name(_REGISTRY["GenerationBasedStrategy"]): lambda: build(
         {"type": "GenerationBasedStrategy", "params": {"gen_ctrl": 5}}
     ),
     _qualified_name(_REGISTRY["PreSelectionStrategy"]): lambda: build(
-        {
-            "type": "PreSelectionStrategy",
-            "params": {"n_candidates": 40, "n_select": 4},
-        }
-    ),
-    "saealib.operators.crossover.CrossoverCategorical": lambda: _build_qualified(
-        "saealib.operators.crossover.CrossoverCategorical", prob=1.0
-    ),
-    "saealib.operators.crossover.CrossoverIntegerSBX": lambda: _build_qualified(
-        "saealib.operators.crossover.CrossoverIntegerSBX", prob=1.0, eta=20.0
-    ),
-    "saealib.operators.crossover.CrossoverOnePoint": lambda: _build_qualified(
-        "saealib.operators.crossover.CrossoverOnePoint", prob=1.0
-    ),
-    "saealib.operators.crossover.CrossoverSBX": lambda: _build_qualified(
-        "saealib.operators.crossover.CrossoverSBX", prob=1.0, eta=20.0
-    ),
-    "saealib.operators.crossover.CrossoverTwoPoint": lambda: _build_qualified(
-        "saealib.operators.crossover.CrossoverTwoPoint", prob=1.0
-    ),
-    "saealib.operators.crossover.CrossoverUniform": lambda: _build_qualified(
-        "saealib.operators.crossover.CrossoverUniform", prob=1.0
-    ),
-    "saealib.operators.mutation.MutationGaussian": lambda: _build_qualified(
-        "saealib.operators.mutation.MutationGaussian", sigma=1.0
-    ),
-    "saealib.operators.mutation.MutationPolynomial": lambda: _build_qualified(
-        "saealib.operators.mutation.MutationPolynomial", eta=20.0
-    ),
-    "saealib.operators.pymoo_crossover.PymooCrossover": lambda: _build_qualified(
-        "saealib.operators.pymoo_crossover.PymooCrossover",
-        operator=_PymooCrossoverStub(),
-    ),
-    "saealib.operators.pymoo_mutation.PymooMutation": lambda: _build_qualified(
-        "saealib.operators.pymoo_mutation.PymooMutation",
-        operator=_PymooMutationStub(),
-    ),
-    "saealib.operators.deap_crossover.DeapCrossover": lambda: _build_qualified(
-        "saealib.operators.deap_crossover.DeapCrossover",
-        operator=_DeapCrossoverStub(),
-    ),
-    "saealib.operators.deap_mutation.DeapMutation": lambda: _build_qualified(
-        "saealib.operators.deap_mutation.DeapMutation",
-        operator=_DeapMutationStub(),
-    ),
-    "saealib.algorithms.deap_algorithm.DeapGenerateUpdateAlgorithm": (
-        lambda: _build_qualified(
-            "saealib.algorithms.deap_algorithm.DeapGenerateUpdateAlgorithm",
-            strategy=_DeapStrategyStub(),
-        )
-    ),
-    "saealib.operators.selection.TournamentSelection": lambda: _build_qualified(
-        "saealib.operators.selection.TournamentSelection", tournament_size=2
+        {"type": "PreSelectionStrategy", "params": {"n_candidates": 40, "n_select": 4}}
     ),
 }
 if not _DEAP_AVAILABLE:

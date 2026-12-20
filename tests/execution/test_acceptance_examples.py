@@ -34,8 +34,8 @@ from test_individual_based_runtime import (
 from saealib import GA, CrossoverBLXAlpha, MutationUniform, max_gen
 from saealib._observations import SURROGATE, TRUE
 from saealib.acquisition import MeanPrediction
-from saealib.algorithms.base import _AlgorithmComponent
-from saealib.algorithms.genome_ga import _GenomeGAComponent
+from saealib.algorithms.base import Algorithm
+from saealib.algorithms.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.commit import SetParameter
@@ -60,7 +60,7 @@ _SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
 
 
 @runtime_parameters("F", "CR")
-class _PlainDE(_AlgorithmComponent):
+class _PlainDE(Algorithm):
     """Differential evolution that carries each trial's target in a column."""
 
     def __init__(self, *, bounds: Any, f: float = 0.5, cr: float = 0.9) -> None:
@@ -124,7 +124,7 @@ class _PlainDE(_AlgorithmComponent):
 
 
 @runtime_parameters("sigma")
-class _PlainCMAES(_AlgorithmComponent):
+class _PlainCMAES(Algorithm):
     """Reduced CMA-ES-like search without a covariance matrix."""
 
     def __init__(self, *, bounds: Any, pop_size: int = 6, sigma: float = 0.5) -> None:
@@ -252,7 +252,7 @@ class _InvalidSamplingSequenceSpace(SequenceSpace):
         return VariableLengthBatch(rows)
 
 
-class _ReadingGenomeGA(_GenomeGAComponent):
+class _ReadingGenomeGA(GenomeGA):
     def __init__(self, **options: Any) -> None:
         super().__init__(**options)
         self.facts: list[tuple[int, int, tuple[float, ...], type, Any]] = []
@@ -402,7 +402,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
-    )._for_driver()
+    )
     manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()), training_set=training_set
     )

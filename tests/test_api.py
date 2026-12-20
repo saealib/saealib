@@ -367,7 +367,6 @@ class TestResolvedConfiguration:
         import saealib.defaults.builtin as bundled
         import saealib.registry as registry
         from saealib.algorithms.base import Algorithm
-        from saealib.population import Archive, Population
         from saealib.registry import register
         from saealib.strategies.base import OptimizationStrategy
 
@@ -382,21 +381,10 @@ class TestResolvedConfiguration:
                     self.dim = dim
                     self.direction = direction
 
-                def get_required_attrs(self, problem):
-                    return []
-
-                @property
-                def population_class(self):
-                    return Population
-
-                @property
-                def archive_class(self):
-                    return Archive
-
-                def ask(self, request, state):
+                def ask(self, population, archive, *, n_offspring, comparator):
                     raise NotImplementedError
 
-                def tell(self, feedback, state):
+                def tell(self, population, offspring, feedback, *, comparator):
                     raise NotImplementedError
 
             @register("GenerationBasedStrategy")

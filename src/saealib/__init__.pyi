@@ -21,8 +21,6 @@ __all__ = [
     "ArchiveMixin",
     "ArchiveObjectiveSet",
     "ArchiveUpdateStage",
-    "AskStage",
-    "AskTellAlgorithm",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
     "Branch",
@@ -244,7 +242,6 @@ __all__ = [
     "SurvivorSelection",
     "SwapMutation",
     "TchebycheffDecomposition",
-    "TellStage",
     "Termination",
     "TerminationCondition",
     "ThinPlateSplineKernel",
@@ -366,7 +363,6 @@ from saealib.acquisition import gp_ucb_beta_schedule as gp_ucb_beta_schedule
 from saealib.algorithms import GA as GA
 from saealib.algorithms import PSO as PSO
 from saealib.algorithms import Algorithm as Algorithm
-from saealib.algorithms import AskTellAlgorithm as AskTellAlgorithm
 from saealib.algorithms import GenomeGA as GenomeGA
 
 # algorithms (less common)
@@ -575,10 +571,8 @@ from saealib.result import Result as Result
 # stages
 from saealib.stages import AcquisitionStage as AcquisitionStage
 from saealib.stages import ArchiveUpdateStage as ArchiveUpdateStage
-from saealib.stages import AskStage as AskStage
 from saealib.stages import CountGenerationStage as CountGenerationStage
 from saealib.stages import FeedbackStage as FeedbackStage
-from saealib.stages import TellStage as TellStage
 from saealib.stages import stage_component as stage_component
 from saealib.strategies import DirectStrategy as DirectStrategy
 from saealib.strategies import GenerationBasedStrategy as GenerationBasedStrategy

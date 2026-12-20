@@ -6,7 +6,7 @@ and returns an updated state via ``state.replace()``.
 Standard pipeline fields on OptimizationState
 ----------------------------------------------
 ``offspring``
-    Current candidate population (Population), set by AskStage.
+    Current candidate population (Population).
 ``scores``
     1-D acquisition score array (np.ndarray), set by AcquisitionStage.
 ``predictions``
@@ -25,13 +25,11 @@ import sys
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
 
-from saealib._observations import TRUE
 from saealib.acquisition.base import AcquisitionResult
-from saealib.algorithms.base import ProposalRequest
 from saealib.callback import (
     AcquisitionEndEvent,
     AcquisitionStartEvent,
@@ -47,7 +45,6 @@ from saealib.core.contracts import (
     CallOutput,
     ComponentCall,
     ComponentContract,
-    FeedbackBatch,
     FlowEdge,
     PartSpec,
     StageFlowSummary,
@@ -56,8 +53,6 @@ from saealib.core.contracts import (
     Transform,
 )
 from saealib.core.contracts.execution import ExecutionContract
-from saealib.core.contracts.feedback import FeedbackChannel
-from saealib.core.contracts.proposals import ProposalBatch
 from saealib.core.state import (
     ACQUISITION_RESULT,
     ARCHIVES_MAIN,
@@ -109,7 +104,6 @@ from saealib.pipeline import _EXECUTION_BOUNDARIES, ComponentRef, Stage
 from saealib.policies.feedback import (
     FeedbackBuilder,
     TrueOnlyFeedback,
-    _feedback_batch_from_result,
     _set_objective_source,
     _set_objectives_true,
 )
@@ -117,21 +111,9 @@ from saealib.space.space import _encode_features
 
 if TYPE_CHECKING:
     from saealib.acquisition.base import AcquisitionFunction
-    from saealib.algorithms.base import Algorithm, FeedbackConsumer, Proposer
     from saealib.callback import CallbackManager, Event
     from saealib.context import OptimizationState
     from saealib.execution.evaluator import Evaluator
-
-
-@runtime_checkable
-class _AskCandidatePopulation(Protocol):
-    """Population operations needed only by the built-in ask stage."""
-
-    schema: Mapping[str, Any]
-
-    def get_array(self, key: str) -> np.ndarray: ...
-
-    def _assign_ids(self, indices: np.ndarray, ids: np.ndarray) -> None: ...
 
 
 class _TransactionalExecutionContext(Protocol):
@@ -179,103 +161,6 @@ def _prepared_feature_encoder(state: OptimizationState) -> object | None:
         return state.compiled_service("FeatureEncoder")
     except ValidationError:
         return None
-
-
-class _DispatchProxy:
-    """Minimal component provider used to pass callbacks to ``Algorithm``."""
-
-    def __init__(self, cbmanager: CallbackManager | None = None) -> None:
-        self._cbmanager = cbmanager
-
-    def dispatch(self, event: Event) -> None:
-        _dispatch_callback(self._cbmanager, event)
-
-    @property
-    def algorithm(self) -> None:
-        return None
-
-    @property
-    def strategy(self) -> None:
-        return None
-
-    @property
-    def surrogate_manager(self) -> None:
-        return None
-
-    @property
-    def evaluator(self) -> None:
-        return None
-
-    @property
-    def termination(self) -> None:
-        return None
-
-    @property
-    def cbmanager(self) -> CallbackManager | None:
-        return self._cbmanager
-
-    @property
-    def seed(self) -> None:
-        return None
-
-
-def _apply_component_patch(state: OptimizationState, patch: StatePatch) -> None:
-    if not isinstance(patch, StatePatch):
-        raise ValidationError("feedback consumer must return a StatePatch")
-    if patch.writes or patch.deletes:
-        state._store = state._store.apply_patch(patch)
-
-
-def deliver_feedback(
-    consumer: Any,
-    feedback: FeedbackBatch,
-    state: OptimizationState,
-    *,
-    reads: Any = None,
-    dispatch: Callable[[object], None] | None = None,
-    offspring: Any = None,
-) -> None:
-    """Deliver one final feedback batch through the canonical tell boundary."""
-    if reads is None:
-        contract = getattr(consumer, "contract", None)
-        reads = (
-            contract().state if callable(contract) else (POPULATIONS_MAIN, RUNTIME_RNG)
-        )
-    # ``evaluated_offspring`` is normally the feedback boundary's selected
-    # view of the proposal.  Algorithms that maintain row-wise state (such as
-    # PSO's particle population) can explicitly retain the full proposal.
-    if offspring is not None:
-        tell_state = state.replace(
-            offspring=offspring,
-            evaluated_offspring=offspring,
-        )
-    elif state.evaluated_offspring is not None and not getattr(
-        consumer, "tell_requires_full_proposal", False
-    ):
-        tell_state = state.replace(offspring=state.evaluated_offspring)
-    else:
-        tell_state = state
-    state_view = tell_state._store.view(reads, context=tell_state, dispatch=dispatch)
-    patch = consumer.tell(feedback, state_view)
-    _apply_component_patch(state, patch)
-
-
-def _sync_feedback_metadata(
-    state: OptimizationState,
-    channel: FeedbackChannel,
-) -> tuple[int, bool]:
-    """Derive sync delivery metadata from the existing evaluation lifecycle."""
-    if channel == TRUE and state.evaluation_updates:
-        update = state.evaluation_updates[-1]
-        final = update.status in {
-            EvaluationStatus.COMPLETED,
-            EvaluationStatus.FAILED,
-            EvaluationStatus.CANCELLED,
-        }
-        return int(update.sequence), final
-    # A surrogate-only synchronous stage has exactly one delivery and no
-    # evaluator-assigned sequence; zero is the first runtime sequence.
-    return 0, True
 
 
 def _component_or_reference(
@@ -845,144 +730,6 @@ class CountGenerationStage(Stage):
         return state.replace(gen=state.gen + 1)
 
 
-class AskStage(Stage):
-    """Generate offspring candidates via the algorithm's ask() method.
-
-    Writes the offspring population to ``state.offspring``.
-
-    Parameters
-    ----------
-    algorithm : Algorithm
-        The evolutionary algorithm that generates candidates.
-    n_offspring : int or None
-        Number of offspring to request.  Passed directly to
-        ``algorithm.ask()``.  ``None`` lets the algorithm decide.
-    cbmanager : CallbackManager or None
-        If provided, PostCrossoverEvent / PostMutationEvent / PostAskEvent
-        are dispatched through this manager.
-    """
-
-    name = "ask"
-    label = "Generate offspring"
-    notation = r"$\mathcal{Q} \leftarrow \text{ask}(P, n)$"
-
-    def contract(self) -> ComponentContract:
-        return _stage_contract(
-            # Proposer ctx reads beyond the algorithm's declared contract: the
-            # proposal ctx exposes offspring and the proposal ID allocator to
-            # components built on the ask boundary.
-            reads=(
-                PROPOSALS_OFFSPRING,
-                PROPOSALS_ID_ALLOCATOR,
-                EVALUATIONS_PLAN,
-                EVALUATIONS_PLAN_STATE,
-                RUNTIME_CANDIDATE_ID_ALLOCATOR,
-            ),
-            writes=(
-                PROPOSALS_OFFSPRING,
-                PROPOSALS_CURRENT,
-                RUNTIME_CANDIDATE_ID_ALLOCATOR,
-                EVALUATED_OFFSPRING,
-            ),
-            components=(("_algorithm", self._algorithm),),
-            unresolved=_unresolved_reference_roles(self),
-        )
-
-    def flow_summary(self) -> StageFlowSummary:
-        """Declare the proposer invocation and its produced population."""
-        proposer = _flow_call("proposer", "proposer", "_algorithm")
-        return StageFlowSummary(
-            calls=(proposer,),
-            edges=(_state_output(proposer, "genomes", PROPOSALS_OFFSPRING),),
-        )
-
-    def __init__(
-        self,
-        algorithm: Algorithm | Proposer | ComponentRef,
-        n_offspring: int | None = None,
-        cbmanager: CallbackManager | None = None,
-    ) -> None:
-        super().__init__()
-
-        component, reference = _component_or_reference(algorithm)
-        if component is None and reference is None:
-            raise ValidationError(
-                "AskStage requires an algorithm or a (slot, role) reference"
-            )
-        if reference is not None and cbmanager is not None:
-            raise ValidationError(
-                "AskStage takes no cbmanager next to a reference; callbacks "
-                "come from the plan's binding snapshot"
-            )
-        self._n_offspring = n_offspring
-        self._proxy = _DispatchProxy(None if reference is not None else cbmanager)
-        self._algorithm: Any = component
-        self._refs = (("_algorithm", reference),) if reference is not None else ()
-        if reference is not None:
-            self._state_reads = (POPULATIONS_MAIN, RUNTIME_RNG)
-        else:
-            self._state_reads = _component_state_reads(component)
-
-    def _set_n_offspring(self, n_offspring: int | None) -> None:
-        """Update the strategy-owned proposal count."""
-        self._n_offspring = n_offspring
-
-    def _resolve_stage(
-        self,
-        bindings: Mapping[str, object],
-        defaults: dict[tuple[str, str], object],
-    ) -> Stage:
-        return AskStage(
-            _resolve_reference(self, "_algorithm", bindings, defaults),
-            n_offspring=self._n_offspring,
-            cbmanager=_snapshot_cbmanager(bindings),
-        )
-
-    def to_pseudocode(self, *, expand: bool = False, indent: int = 0) -> str:
-        r"""Expand into per-operator lines via ``Algorithm.ask_notation``."""
-        prefix = "  " * indent
-        ask_notation: list[str] | None = getattr(self._algorithm, "ask_notation", None)
-        if expand and ask_notation:
-            label = self.label or self.name
-            lines = "\n".join(f"{prefix}  \\State {n}" for n in ask_notation)
-            return f"{prefix}\\Comment{{{label}}}\n{lines}"
-        return f"{prefix}\\State {self.notation}"
-
-    def execute(self, state: OptimizationState) -> OptimizationState:
-        state_view = state._store.view(
-            self._state_reads,
-            context=state,
-            dispatch=cast(Callable[[object], None], self._proxy.dispatch),
-        )
-        proposal = self._algorithm.ask(
-            ProposalRequest(n_offspring=self._n_offspring), state_view
-        )
-        if not isinstance(proposal, ProposalBatch):
-            raise ValidationError("proposer ask() must return a ProposalBatch")
-        candidates = proposal.candidates
-        if (
-            isinstance(candidates, _AskCandidatePopulation)
-            and "id" in candidates.schema
-        ):
-            id_arr = candidates.get_array("id")
-            unassigned = np.where(id_arr == -1)[0]
-            if len(unassigned) > 0:
-                new_ids = state.candidate_id_allocator.allocate(len(unassigned))
-                candidates._assign_ids(unassigned, new_ids)
-            assigned = candidates.get_array("id")
-            real = assigned[assigned != -1]
-            if len(real) != len(np.unique(real)):
-                raise ValidationError(
-                    "AskStage received offspring with duplicate candidate ids"
-                )
-        # A new proposal invalidates the previous evaluated view.  Keeping it
-        # would make the canonical tell boundary bind stale rows to a later
-        # surrogate-only or true-evaluation delivery.
-        state = state.replace(offspring=candidates, evaluated_offspring=None)
-        state.set_state(PROPOSALS_CURRENT, proposal.proposal_id)
-        return state
-
-
 class PendingEvaluationContextStage(Stage):
     """Expose asynchronous reservations to downstream components."""
 
@@ -1226,7 +973,7 @@ class SortByScoreStage(Stage):
     """Sort all offspring by surrogate score descending, keeping every candidate.
 
     Unlike :class:`TopKSelectionStage`, no candidates are discarded.  Used in
-    IB-style strategies where :class:`TellStage` receives *all* offspring sorted
+    IB-style strategies where the algorithm receives *all* offspring sorted
     by score while only a top fraction receives true evaluation.
 
     Reads ``state.scores`` and ``state.offspring``, returns state with both
@@ -1548,117 +1295,6 @@ class FeedbackStage(Stage):
         _set_objective_source(offspring, values, result.source, len(rows))
         offspring.update_rows(np.asarray(rows, dtype=np.intp), values)
         return state.replace(offspring=offspring, feedback_result=result)
-
-
-class TellStage(Stage):
-    """Update the population via the algorithm's tell() method.
-
-    Reads ``state.offspring`` (the full candidate population, including
-    both surrogate-scored and true-evaluated individuals, as the algorithm
-    expects) and calls ``algorithm.tell()``.
-
-    Parameters
-    ----------
-    algorithm : Algorithm
-        The evolutionary algorithm that updates the population.
-    """
-
-    name = "tell"
-    label = "Update population"
-    notation = r"$P \leftarrow \text{tell}(P, \mathcal{Q})$"
-
-    def contract(self) -> ComponentContract:
-        return _stage_contract(
-            reads=(
-                PROPOSALS_OFFSPRING,
-                PROPOSALS_CURRENT,
-                FEEDBACK_RESULT,
-                EVALUATED_OFFSPRING,
-                EVALUATIONS_PLAN,
-                EVALUATIONS_PLAN_STATE,
-                EVALUATION_UPDATES,
-            ),
-            writes=(),
-            components=(("_algorithm", self._algorithm),),
-            unresolved=_unresolved_reference_roles(self),
-        )
-
-    def flow_summary(self) -> StageFlowSummary:
-        """Declare the feedback input to the algorithm."""
-        consumer = _flow_call("algorithm", "feedback_consumer", "_algorithm")
-        return StageFlowSummary(
-            calls=(consumer,),
-            edges=(_state_input(consumer, "feedback", FEEDBACK_RESULT),),
-        )
-
-    def __init__(
-        self,
-        algorithm: Algorithm | Proposer | FeedbackConsumer | ComponentRef,
-        *,
-        channel: FeedbackChannel = TRUE,
-    ) -> None:
-        super().__init__()
-
-        component, reference = _component_or_reference(algorithm)
-        if component is None and reference is None:
-            raise ValidationError(
-                "TellStage requires an algorithm or a (slot, role) reference"
-            )
-        self._proxy = _DispatchProxy()
-        self._channel = channel
-        self._algorithm: Any = component
-        self._refs = (("_algorithm", reference),) if reference is not None else ()
-        if reference is not None:
-            self._state_reads = (POPULATIONS_MAIN, RUNTIME_RNG)
-        else:
-            self._state_reads = _component_state_reads(component)
-
-    def _resolve_stage(
-        self,
-        bindings: Mapping[str, object],
-        defaults: dict[tuple[str, str], object],
-    ) -> Stage:
-        return TellStage(
-            _resolve_reference(self, "_algorithm", bindings, defaults),
-            channel=self._channel,
-        )
-
-    def to_pseudocode(self, *, expand: bool = False, indent: int = 0) -> str:
-        r"""Expand into per-step lines via ``Algorithm.tell_notation``."""
-        prefix = "  " * indent
-        tell_notation: list[str] | None = getattr(
-            self._algorithm, "tell_notation", None
-        )
-        if expand and tell_notation:
-            label = self.label or self.name
-            lines = "\n".join(f"{prefix}  \\State {n}" for n in tell_notation)
-            return f"{prefix}\\Comment{{{label}}}\n{lines}"
-        return f"{prefix}\\State {self.notation}"
-
-    def execute(self, state: OptimizationState) -> OptimizationState:
-        result = state.feedback_result
-        if state.offspring is None or result is None or len(result.candidate_ids) == 0:
-            return state
-        try:
-            proposal_id = int(state.get_state(PROPOSALS_CURRENT))
-        except KeyError:
-            raise ValidationError("feedback proposal ID is missing")
-        sequence, final = _sync_feedback_metadata(state, self._channel)
-        feedback = _feedback_batch_from_result(
-            result,
-            proposal_id=proposal_id,
-            channel=self._channel,
-            final=final,
-            sequence=sequence,
-        )
-        deliver_feedback(
-            self._algorithm,
-            feedback,
-            state,
-            reads=self._state_reads,
-            dispatch=cast(Callable[[object], None], self._proxy.dispatch),
-        )
-        return state
 
 
 def discover_builtin_stages() -> tuple[type[Stage], ...]:

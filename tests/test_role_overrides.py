@@ -6,8 +6,11 @@ import numpy as np
 
 from saealib import (
     GA,
+    PSO,
     CrossoverBLXAlpha,
     DirectStrategy,
+    GenomeGA,
+    GenomeInitializer,
     IndividualBasedStrategy,
     LHSInitializer,
     MutationUniform,
@@ -19,7 +22,9 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.execution.evaluator import SerialEvaluator
+from saealib.operators import OrderCrossover, SwapMutation
 from saealib.policies.evaluation import EvaluateAll
+from saealib.space import PermutationSpace
 from saealib.surrogate import ArchiveObjectiveSet, GlobalSurrogateManager, RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -50,6 +55,36 @@ class _RecordingPlanner(EvaluateAll):
     def plan(self, candidates, acquisition):
         type(self).calls += 1
         return super().plan(candidates, acquisition)
+
+
+class _RecordingGA(GA):
+    calls = 0
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        type(self).calls += 1
+        return super().ask(
+            population, archive, n_offspring=n_offspring, comparator=comparator
+        )
+
+
+class _RecordingGenomeGA(GenomeGA):
+    calls = 0
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        type(self).calls += 1
+        return super().ask(
+            population, archive, n_offspring=n_offspring, comparator=comparator
+        )
+
+
+class _RecordingPSO(PSO):
+    calls = 0
+
+    def ask(self, population, archive, *, n_offspring, comparator):
+        type(self).calls += 1
+        return super().ask(
+            population, archive, n_offspring=n_offspring, comparator=comparator
+        )
 
 
 class _RecordingTrainingSet(ArchiveObjectiveSet):
@@ -140,3 +175,44 @@ def test_manager_subclass_override_runs_in_optimizer() -> None:
 def test_training_set_subclass_override_runs_in_optimizer() -> None:
     _run_with_surrogate()
     assert _RecordingTrainingSet.calls > 0
+
+
+def test_ga_subclass_override_runs_in_optimizer() -> None:
+    _RecordingGA.calls = 0
+    algorithm = _RecordingGA(
+        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+        MutationUniform(prob_var=0.3),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+    _run(DirectStrategy(algorithm=algorithm))
+    assert _RecordingGA.calls > 0
+
+
+def test_genome_ga_subclass_override_runs_in_optimizer() -> None:
+    _RecordingGenomeGA.calls = 0
+    algorithm = _RecordingGenomeGA(
+        OrderCrossover(), SwapMutation(), SequentialSelection(), TruncationSelection()
+    )
+    problem = Problem(
+        func=lambda x: np.array([np.dot(x, np.arange(5))]),
+        dim=5,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        space=PermutationSpace(5),
+    )
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(algorithm=algorithm),
+        initializer=GenomeInitializer(n_init_archive=6, n_init_population=6),
+        termination=max_fe(12),
+    )
+    with optimizer.create_runtime(seed=1, evaluator=SerialEvaluator()) as runtime:
+        list(runtime.iterate())
+    assert _RecordingGenomeGA.calls > 0
+
+
+def test_pso_subclass_override_runs_in_optimizer() -> None:
+    _RecordingPSO.calls = 0
+    _run(DirectStrategy(algorithm=_RecordingPSO()))
+    assert _RecordingPSO.calls > 0

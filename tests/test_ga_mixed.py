@@ -23,7 +23,12 @@ from saealib import (
     Problem,
     TrueOnlyFeedback,
 )
-from saealib.algorithms.ga import _route_crossover, _route_mutation
+from saealib.algorithms.ga import (
+    _crossover_pairs,
+    _mutate_candidates,
+    _route_crossover,
+    _route_mutation,
+)
 from saealib.operators import (
     CrossoverCategorical,
     CrossoverIntegerSBX,
@@ -548,7 +553,18 @@ class TestMutateCandidatesInterleaveOrder:
 
         ctx = _make_ctx_for(problem)
         ctx.rng = np.random.default_rng(2024)
-        actual = ga._mutate_candidates(ctx, cand.copy(), lb, ub, mixed=True)
+        actual = _mutate_candidates(
+            problem,
+            cand.copy(),
+            (problem.lb, problem.ub),
+            mixed=True,
+            variation_execution=ga.variation_execution,
+            mutation=lambda: ga.mutation,
+            integer_mutation=lambda: ga.integer_mutation,
+            categorical_mutation=lambda: ga.categorical_mutation,
+            operator_rng=lambda: ctx.rng,
+            context=ctx,
+        )
         assert mutation.batch_calls == 0
 
         ref_rng = np.random.default_rng(2024)
@@ -699,10 +715,32 @@ def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
             setattr(ga, name, wrapper(op, [fn]) if wrapped else op.with_post(fn))
     parents = np.zeros((2, 2, 3))
     expected = np.tile([0.25, 6, 2], (4, 1))
-    bounds = problem.lb, problem.ub
-    crossed = ga._crossover_pairs(ctx, parents, *bounds, mixed=True)
+    crossed = _crossover_pairs(
+        problem,
+        parents,
+        (problem.lb, problem.ub),
+        mixed=True,
+        variation_execution=ga.variation_execution,
+        crossover=lambda: ga.crossover,
+        integer_crossover=lambda: ga.integer_crossover,
+        categorical_crossover=lambda: ga.categorical_crossover,
+        gate_rng=lambda: ctx.rng,
+        operator_rng=lambda: ctx.rng,
+        context=ctx,
+    )
     np.testing.assert_array_equal(crossed, expected)
-    mutated = ga._mutate_candidates(ctx, np.zeros_like(crossed), *bounds, mixed=True)
+    mutated = _mutate_candidates(
+        problem,
+        np.zeros_like(crossed),
+        (problem.lb, problem.ub),
+        mixed=True,
+        variation_execution=ga.variation_execution,
+        mutation=lambda: ga.mutation,
+        integer_mutation=lambda: ga.integer_mutation,
+        categorical_mutation=lambda: ga.categorical_mutation,
+        operator_rng=lambda: ctx.rng,
+        context=ctx,
+    )
     np.testing.assert_array_equal(mutated, expected)
     for role, count in (("crossover", 2), ("mutation", 4)):
         names = [prefix + role for prefix in ("", "integer_", "categorical_")]
@@ -716,7 +754,20 @@ def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
     gate = ga.crossover.inner if wrapped else ga.crossover
     gate.prob = 0
     np.testing.assert_array_equal(
-        ga._crossover_pairs(ctx, parents, *bounds, mixed=True), parents.reshape(-1, 3)
+        _crossover_pairs(
+            problem,
+            parents,
+            (problem.lb, problem.ub),
+            mixed=True,
+            variation_execution=ga.variation_execution,
+            crossover=lambda: ga.crossover,
+            integer_crossover=lambda: ga.integer_crossover,
+            categorical_crossover=lambda: ga.categorical_crossover,
+            gate_rng=lambda: ctx.rng,
+            operator_rng=lambda: ctx.rng,
+            context=ctx,
+        ),
+        parents.reshape(-1, 3),
     )
     assert not calls
 

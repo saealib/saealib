@@ -943,7 +943,7 @@ def test_ga_receiver_keeps_the_received_row_as_a_member_of_its_population() -> N
 
 def test_pso_receiver_initialises_the_personal_best_of_the_received_row() -> None:
     problem = _problem(2)
-    base = PSO()._for_driver()
+    base = PSO()
     algorithm = type(base)(w=base.w, c1=base.c1, c2=base.c2, v_max=base.v_max)
     child = Optimizer(
         strategy=_direct_component(n_offspring=4, algorithm=algorithm),

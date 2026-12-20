@@ -241,11 +241,6 @@ _MISSING = object()
 _OMIT = object()
 
 _BUILTIN_STAGE_FIELDS = {
-    "AskStage": {
-        "algorithm": "_algorithm",
-        "n_offspring": "_n_offspring",
-        "cbmanager": ("_proxy", "_cbmanager"),
-    },
     "AcquisitionStage": {
         "acquisition": "_acquisition",
         "cbmanager": "_cbmanager",
@@ -258,7 +253,6 @@ _BUILTIN_STAGE_FIELDS = {
         "cbmanager": "_cbmanager",
     },
     "FeedbackStage": {"builder": "_builder"},
-    "TellStage": {"algorithm": "_algorithm", "channel": "_channel"},
 }
 
 

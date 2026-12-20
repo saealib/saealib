@@ -24,8 +24,7 @@ from saealib import (
     TruncationSelection,
 )
 from saealib._observations import IMPUTED, TRUE
-from saealib.algorithms.base import _AlgorithmComponent
-from saealib.algorithms.ga import _GAComponent
+from saealib.algorithms.base import Algorithm
 from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
@@ -148,8 +147,8 @@ def _make_ga() -> GA:
     )
 
 
-def _algorithm(problem: Problem) -> _GAComponent:
-    return _make_ga()._for_driver()
+def _algorithm(problem: Problem) -> GA:
+    return _make_ga()
 
 
 def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
@@ -159,7 +158,7 @@ def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
 
 def _assert_problem_refused(problem: Problem, exception: type, match: str) -> None:
     evaluator = ScriptedEvaluator()
-    strategy = _direct_component(n_offspring=3, algorithm=_make_ga()._for_driver())
+    strategy = _direct_component(n_offspring=3, algorithm=_make_ga())
     root = Optimizer(
         strategy=strategy, initializer=RandomInitializer(8, 5), termination=max_gen(2)
     )
@@ -168,7 +167,7 @@ def _assert_problem_refused(problem: Problem, exception: type, match: str) -> No
     assert evaluator.submitted == []
 
 
-def _recreate(component: _GAComponent, cls: type, **options: Any) -> Any:
+def _recreate(component: GA, cls: type, **options: Any) -> Any:
     """Build another algorithm component of ``cls`` with the settings given."""
     return cls(
         **options,
@@ -185,7 +184,7 @@ def _recreate(component: _GAComponent, cls: type, **options: Any) -> Any:
     )
 
 
-class RecordingGA(_GAComponent):
+class RecordingGA(GA):
     """Count the generations this component executes and fail on request."""
 
     def __init__(self, **options: Any) -> None:
@@ -221,7 +220,7 @@ class RecordingGA(_GAComponent):
             raise RuntimeError("the feedback was refused")
 
 
-class FixedGenomesGA(_GAComponent):
+class FixedGenomesGA(GA):
     """Generate the fixed genomes a test assigns and record the tells."""
 
     def __init__(self, rows: list[list[float]], **options: Any) -> None:
@@ -260,7 +259,7 @@ class AlwaysDrawingTruncation(TruncationSelection):
         return super().select(pool, n_survivors, rng=rng, comparator=comparator)
 
 
-class TwoCandidates(_AlgorithmComponent):
+class TwoCandidates(Algorithm):
     """Return two prepared candidates per generation and count the tells."""
 
     def __init__(self, rows: list[list[float]]) -> None:
@@ -774,7 +773,7 @@ def _driven_strategy(
     **options: Any,
 ) -> Any:
     if algorithm is None:
-        algorithm = _ga_for(crossover=crossover, mutation=mutation)._for_driver()
+        algorithm = _ga_for(crossover=crossover, mutation=mutation)
     return _direct_component(n_offspring=n_offspring, algorithm=algorithm, **options)
 
 
@@ -842,7 +841,7 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
 # --------------------------------------------------------------- feedback
 
 
-class TellRecorder(_GAComponent):
+class TellRecorder(GA):
     """Record the rows each delivery offers to the survivor selection."""
 
     def __init__(self, **options: Any) -> None:
@@ -1420,7 +1419,7 @@ def test_one_operator_instance_cannot_take_two_positions_of_the_component() -> N
         survivor_selection=TruncationSelection(),
         integer_crossover=crossover,
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
+    strategy = _direct_component(n_offspring=3, algorithm=ga)
     with pytest.raises(ConfigurationError) as refused:
         _runtime_configured(
             Optimizer(strategy=strategy, initializer=RandomInitializer(8, 5)),
@@ -1753,14 +1752,14 @@ def test_an_ask_failure_rolls_back_and_the_retry_matches_an_unfailed_run() -> No
         plain_runtime.close()
 
 
-def _drawing_component(problem: Problem) -> _GAComponent:
+def _drawing_component(problem: Problem) -> GA:
     """Return a GA component whose survivor selection always draws a number."""
     return GA(
         crossover=CrossoverBLXAlpha(prob=1.0, alpha=0.4),
         mutation=MutationUniform(prob_var=0.5),
         parent_selection=SequentialSelection(),
         survivor_selection=AlwaysDrawingTruncation(),
-    )._for_driver()
+    )
 
 
 def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
@@ -2043,7 +2042,7 @@ def test_duplicate_offspring_are_regenerated_before_evaluation() -> None:
         survivor_selection=TruncationSelection(),
         duplicate_elimination=DuplicateElimination(max_retries=1),
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
+    strategy = _direct_component(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
     runtime = _driven_runtime(
         problem,
@@ -2085,7 +2084,7 @@ def test_only_the_gate_draws_from_the_algorithm_generator() -> None:
         parent_selection=parent_selection,
         survivor_selection=survivor_selection,
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
+    strategy = _direct_component(n_offspring=3, algorithm=ga)
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -2278,7 +2277,7 @@ def test_a_mixed_variable_run_varies_typed_bounds_and_repairs(mode: str) -> None
         categorical_mutation=categorical_mutation,
         variation_execution=mode,
     )
-    strategy = _direct_component(n_offspring=3, algorithm=ga._for_driver())
+    strategy = _direct_component(n_offspring=3, algorithm=ga)
     evaluator = Recorder()
     runtime = _driven_runtime(
         problem, evaluator, strategy, initializer=FixedRows(_mixed_rows())
@@ -2370,7 +2369,7 @@ def test_the_root_lends_one_comparator_to_selections_and_feedback() -> None:
     )
     strategy = _direct_component(
         n_offspring=3,
-        algorithm=ga._for_driver(),
+        algorithm=ga,
         feedback_builder=builder,
     )
     runtime = _driven_runtime(problem, SerialEvaluator(), strategy)

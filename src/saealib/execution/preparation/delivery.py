@@ -223,9 +223,9 @@ def _lifecycle_diagnostics(
             continue
         if not partial:
             continue
-        from saealib.algorithms.pymoo_algorithm import _PymooComponent
+        from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 
-        if isinstance(component, _PymooComponent):
+        if isinstance(component, PymooAlgorithm):
             diagnostics.append(_pymoo_partial_diagnostic(position, strategy_position))
             continue
         diagnostics.append(

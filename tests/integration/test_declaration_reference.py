@@ -11,90 +11,32 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-import numpy as np
 import pytest
 
-from saealib import (
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
-)
-from saealib.algorithms import GA
 from saealib.callback import CallbackManager
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.pipeline import ComponentRef, Pipeline, Repeat, Stage
 from saealib.policies.feedback import (
-    MixedFeedback,
     TrueOnlyFeedback,
 )
 from saealib.registry import build, to_spec
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
-    AskStage,
     CountGenerationStage,
     FeedbackStage,
-    TellStage,
     TrueEvaluationStage,
 )
-
-
-def _genetic_algorithm() -> GA:
-    return GA(
-        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-        mutation=MutationUniform(prob_var=0.1),
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-    )
-
-
-def _as_x_rows(population: Any) -> tuple[tuple[float, ...], ...]:
-    return tuple(
-        tuple(float(value) for value in row)
-        for row in np.asarray(population.get_array("x")).tolist()
-    )
-
-
-class _RecordingGA(GA):
-    def __init__(self) -> None:
-        super().__init__(
-            crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
-            mutation=MutationUniform(prob_var=0.1),
-            parent_selection=SequentialSelection(),
-            survivor_selection=TruncationSelection(),
-        )
-        self.asks: list[int] = []
-        self.ask_xs: list[tuple[tuple[float, ...], ...]] = []
-        self.tell_xs: list[tuple[tuple[float, ...], ...]] = []
-
-    def ask(self, request: Any, state: Any) -> Any:
-        batch = super().ask(request, state)
-        self.asks.append(len(batch.candidates))
-        self.ask_xs.append(_as_x_rows(batch.candidates))
-        return batch
-
-    def tell(self, feedback: Any, state: Any) -> Any:
-        population = state.context.offspring
-        self.tell_xs.append(_as_x_rows(population))
-        return super().tell(feedback, state)
-
-
-# ---------------------------------------------------------------------------
-# Declarations
-# ---------------------------------------------------------------------------
 
 
 def _direct_declaration() -> Pipeline:
     return Pipeline(
         steps=[
             CountGenerationStage(),
-            AskStage(ComponentRef("proposer")),
             TrueEvaluationStage(ComponentRef("evaluator")),
             ArchiveUpdateStage(),
             FeedbackStage(ComponentRef("feedback_builder")),
-            TellStage(ComponentRef("feedback_consumer")),
         ]
     )
 
@@ -128,20 +70,6 @@ class _MarkerStage(Stage):
         )
 
 
-class _CompositeAsk(AskStage):
-    """Ask stage that runs its declared child Stages after asking."""
-
-    def __init__(self, algorithm: Any) -> None:
-        super().__init__(algorithm)
-        self.seen: list[str] = []
-
-    def execute(self, state: Any) -> Any:
-        self.seen.append("ask")
-        for child in self.stages:
-            state = child.execute(state)
-        return state
-
-
 def test_component_ref_defaults_to_the_well_known_slot() -> None:
     assert ComponentRef("proposer").slot == "algorithm"
     assert ComponentRef("predictor", slot="surrogate_manager").slot == (
@@ -165,83 +93,11 @@ def test_component_ref_round_trips_through_the_registry() -> None:
     assert build(spec) == ref
 
 
-def test_composite_ask_with_an_unreadable_reference_fails_during_serialization() -> (
-    None
-):
-    with pytest.raises(
-        ValidationError,
-        match=r"value\['algorithm'\].*constructor value is unavailable",
-    ):
-        to_spec(_CompositeAsk(ComponentRef("proposer")))
-
-
-# ---------------------------------------------------------------------------
-# Resolution semantics
-# ---------------------------------------------------------------------------
-
-_SLOT_VALUE = {
-    "algorithm": "algorithm",
-    "evaluator": "evaluator",
-    "evaluation_planner": "evaluation_planner",
-    "feedback_builder": "feedback_builder",
-    "surrogate_manager": "surrogate_manager",
-    "acquisition": "acquisition",
-    "strategy": "strategy",
-    "cbmanager": "cbmanager",
-}
-
-_EXPECTED_DIRECT_ROLES = (
-    "proposer",
-    "evaluator",
-    "feedback_builder",
-    "feedback_consumer",
-)
-
-
-def test_resolution_is_plan_owned_and_never_mutates_the_declaration() -> None:
-    from saealib.strategies._declaration import resolve_declaration
-
-    declaration = _direct_declaration()
-    algorithm = _RecordingGA()
-    evaluator = SerialEvaluator()
-    bindings = {
-        "algorithm": algorithm,
-        "evaluator": evaluator,
-        "evaluation_planner": None,
-        "feedback_builder": None,
-        "surrogate_manager": None,
-        "acquisition": None,
-        "strategy": None,
-        "cbmanager": None,
-    }
-
-    resolved = resolve_declaration(declaration, bindings)
-
-    declared = _declaration_stages(declaration)
-    stages = _declaration_stages(resolved)
-    # every declared stage still carries its (slot, role) reference ...
-    roles = tuple(refs[0][1].role for _, refs in declared if refs)
-    assert roles == _EXPECTED_DIRECT_ROLES
-    assert resolved is not declaration
-    # ... while the resolved stages hold the snapshot's components
-    assert declared[1][0]._algorithm is None
-    assert stages[1][0]._algorithm is algorithm
-    assert declared[2][0]._evaluator is None
-    assert stages[2][0]._evaluator is evaluator
-    assert all(
-        resolved_stage is not declared_stage
-        for (resolved_stage, _), (declared_stage, _) in zip(
-            stages, declared, strict=True
-        )
-    )
-
-
 def test_plan_defaults_are_fresh_per_plan_and_shared_within_it() -> None:
     from saealib.strategies._declaration import resolve_declaration
 
     declaration = _direct_declaration()
     bindings = {
-        "algorithm": _RecordingGA(),
         "evaluator": SerialEvaluator(),
         "evaluation_planner": None,
         "feedback_builder": None,
@@ -252,11 +108,11 @@ def test_plan_defaults_are_fresh_per_plan_and_shared_within_it() -> None:
     }
 
     resolved = resolve_declaration(declaration, bindings)
-    builder = _declaration_stages(resolved)[4][0]._builder
+    builder = _declaration_stages(resolved)[3][0]._builder
     assert isinstance(builder, TrueOnlyFeedback)
 
     again = resolve_declaration(declaration, bindings)
-    assert _declaration_stages(again)[4][0]._builder is not builder
+    assert _declaration_stages(again)[3][0]._builder is not builder
 
     twice = Pipeline(
         steps=[
@@ -268,115 +124,6 @@ def test_plan_defaults_are_fresh_per_plan_and_shared_within_it() -> None:
         stage for stage, _ in _declaration_stages(resolve_declaration(twice, bindings))
     ]
     assert shared[0]._builder is shared[1]._builder
-
-
-def test_explicit_component_stays_stage_local() -> None:
-    from saealib.strategies._declaration import resolve_declaration
-
-    algorithm = _RecordingGA()
-    explicit = MixedFeedback()
-    snapshot_builder = TrueOnlyFeedback()
-    declaration = Pipeline(
-        steps=[
-            AskStage(ComponentRef("proposer")),
-            FeedbackStage(ComponentRef("feedback_builder")),
-            FeedbackStage(explicit),
-        ]
-    )
-    resolved = resolve_declaration(
-        declaration,
-        {
-            "algorithm": algorithm,
-            "feedback_builder": snapshot_builder,
-            "cbmanager": None,
-        },
-    )
-    stages = [stage for stage, _ in _declaration_stages(resolved)]
-    ask, shared, local = stages
-
-    assert ask._algorithm is algorithm
-    assert shared._builder is snapshot_builder
-    # the explicit component is used by its own stage only, inside its own
-    # plan-owned copy of the stage
-    assert local._builder is explicit
-    assert local is not declaration.steps[2]
-    declared_local = cast(Any, declaration.steps[2])
-    assert declared_local._builder is explicit
-
-
-def test_resolution_keeps_declared_stage_subclasses_and_metadata() -> None:
-    from saealib.strategies._declaration import resolve_declaration
-
-    seen: list[str] = []
-
-    class _ProbedAsk(AskStage):
-        def execute(self, state: Any) -> Any:
-            seen.append("ask")
-            return super().execute(state)
-
-    class _ProbedFeedback(FeedbackStage):
-        def execute(self, state: Any) -> Any:
-            seen.append("feedback")
-            return super().execute(state)
-
-    custom_ask = _ProbedAsk(ComponentRef("proposer"), n_offspring=2)
-    custom_ask.name = "custom_ask"
-    custom_ask.label = "Custom ask"
-    custom_ask.notation = "N"
-    custom_feedback = _ProbedFeedback(ComponentRef("feedback_builder"))
-    custom_feedback.name = "custom_feedback"
-    custom_feedback.label = "Custom feedback"
-    custom_feedback.notation = r"$N$"
-
-    resolved = cast(
-        Pipeline,
-        resolve_declaration(
-            Pipeline(
-                [custom_ask, custom_feedback],
-                name="custom",
-                label="Custom flow",
-            ),
-            {
-                "algorithm": _genetic_algorithm(),
-                "feedback_builder": TrueOnlyFeedback(),
-                "cbmanager": None,
-            },
-        ),
-    )
-
-    resolved_ask = cast(Any, resolved.steps[0])
-    resolved_feedback = cast(Any, resolved.steps[1])
-    assert isinstance(resolved_ask, _ProbedAsk)
-    assert isinstance(resolved_feedback, _ProbedFeedback)
-    assert resolved_ask.name == "custom_ask"
-    assert resolved_ask.label == "Custom ask"
-    assert resolved_ask.notation == "N"
-    assert resolved_feedback.name == "custom_feedback"
-    assert resolved_feedback.label == "Custom feedback"
-    assert resolved_feedback.notation == r"$N$"
-    # every declared reference is gone and every bound component is attached
-    assert resolved_ask._refs == ()
-    assert resolved_feedback._refs == ()
-    holding_ask = AskStage(resolved_ask._algorithm, n_offspring=2, cbmanager=None)
-    assert resolved_ask.contract() == holding_ask.contract()
-    assert resolved_ask._state_reads == holding_ask._state_reads
-    assert resolved.find("custom_ask") is resolved_ask
-    assert resolved.find("custom_feedback") is resolved_feedback
-    replacement = _ProbedAsk(ComponentRef("proposer"), n_offspring=1)
-    replacement.name = "custom_ask"
-    resolved.replace("custom_ask", replacement)
-    replaced_ask = resolved.find("custom_ask")
-    assert replaced_ask is not None
-    assert cast(Any, replaced_ask)._n_offspring == 1
-    assert isinstance(replaced_ask, _ProbedAsk)
-
-
-# ---------------------------------------------------------------------------
-# Run-level acceptance
-# ---------------------------------------------------------------------------
-
-
-N_INIT, POPULATION, N_GEN = 6, 4, 6
 
 
 class _AlwaysTrue:
@@ -393,8 +140,6 @@ class _AlwaysTrue:
 @pytest.mark.parametrize(
     ("build_stage", "message"),
     [
-        (lambda: AskStage(cast(Any, None)), "AskStage requires an algorithm"),
-        (lambda: TellStage(cast(Any, None)), "TellStage requires an algorithm"),
         (
             lambda: AcquisitionStage(cast(Any, None)),
             "AcquisitionStage requires an acquisition function",
@@ -415,10 +160,6 @@ def test_stage_without_component_or_reference_is_rejected(
 @pytest.mark.parametrize(
     ("build_stage", "name"),
     [
-        (
-            lambda cb: AskStage(ComponentRef("proposer"), cbmanager=cb),
-            "AskStage",
-        ),
         (
             lambda cb: AcquisitionStage(ComponentRef("acquisition"), cbmanager=cb),
             "AcquisitionStage",
@@ -441,20 +182,20 @@ def test_reference_stage_rejects_an_explicit_callback_manager(
 def test_reference_to_an_empty_slot_without_a_default_fails_resolution() -> None:
     from saealib.strategies._declaration import resolve_declaration
 
-    declaration = Pipeline([AskStage(ComponentRef("proposer"))])
+    declaration = Pipeline([TrueEvaluationStage(ComponentRef("evaluator"))])
 
     with pytest.raises(
         ValidationError,
-        match=r"^AskStage needs a component for role 'proposer' from slot 'algorithm'",
+        match=r"^TrueEvaluationStage needs a component for role 'evaluator'",
     ):
-        resolve_declaration(declaration, {"algorithm": None})
+        resolve_declaration(declaration, {"evaluator": None})
 
 
 def test_stage_recording_references_without_resolution_support_fails() -> None:
     from saealib.strategies._declaration import resolve_declaration
 
     class _Unresolvable(_MarkerStage):
-        _refs = (("_component", ComponentRef("proposer")),)
+        _refs = (("_component", ComponentRef("evaluator")),)
 
     with pytest.raises(
         ValidationError,
@@ -489,43 +230,47 @@ def test_loop_and_branch_declarations_resolve_their_bodies() -> None:
     from saealib.strategies._declaration import resolve_declaration
 
     condition = _AlwaysTrue()
-    declared_ask = AskStage(ComponentRef("proposer"))
+    declared_evaluation = TrueEvaluationStage(ComponentRef("evaluator"))
     declaration = Pipeline(
         [
-            Loop(Pipeline([declared_ask], name="ask"), until=condition, name="loop"),
+            Loop(
+                Pipeline([declared_evaluation], name="evaluation"),
+                until=condition,
+                name="loop",
+            ),
             Branch(
                 condition,
-                then=Pipeline([TellStage(ComponentRef("feedback_consumer"))]),
-                else_=Pipeline([TellStage(ComponentRef("feedback_consumer"))]),
+                then=Pipeline([TrueEvaluationStage(ComponentRef("evaluator"))]),
+                else_=Pipeline([TrueEvaluationStage(ComponentRef("evaluator"))]),
                 name="branch",
             ),
         ],
         name="declared",
     )
-    algorithm = _genetic_algorithm()
+    evaluator = SerialEvaluator()
 
-    resolved = cast(Any, resolve_declaration(declaration, {"algorithm": algorithm}))
+    resolved = cast(Any, resolve_declaration(declaration, {"evaluator": evaluator}))
     loop, branch = resolved.steps
 
     assert loop.name == "loop" and loop.until is condition
-    assert loop.body.steps[0]._algorithm is algorithm
+    assert loop.body.steps[0]._evaluator is evaluator
     assert branch.name == "branch" and branch.condition is condition
-    assert branch.then.steps[0]._algorithm is algorithm
-    assert branch.else_.steps[0]._algorithm is algorithm
-    assert declared_ask._algorithm is None
+    assert branch.then.steps[0]._evaluator is evaluator
+    assert branch.else_.steps[0]._evaluator is evaluator
+    assert declared_evaluation._evaluator is None
 
 
 def test_resolution_copies_dict_and_set_attributes_of_a_declared_stage() -> None:
     from saealib.strategies._declaration import resolve_declaration
 
     marker = object()
-    declared = AskStage(ComponentRef("proposer"))
+    declared = TrueEvaluationStage(ComponentRef("evaluator"))
     cast(Any, declared).options = {"limit": [1, 2], "marker": marker}
     cast(Any, declared).tags = {"a", "b"}
 
     resolved = cast(
         Any,
-        resolve_declaration(Pipeline([declared]), {"algorithm": _genetic_algorithm()}),
+        resolve_declaration(Pipeline([declared]), {"evaluator": SerialEvaluator()}),
     ).steps[0]
 
     assert resolved.options == {"limit": [1, 2], "marker": marker}

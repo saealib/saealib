@@ -14,14 +14,13 @@ from typing import cast
 
 import numpy as np
 import pytest
+from _algorithm_boundary import ask as _ask
+from _algorithm_boundary import tell as _tell
 
-from saealib.algorithms.base import ProposalRequest
 from saealib.algorithms.pso import PSO
 from saealib.comparators import SingleObjectiveComparator
 from saealib.context import OptimizationState
-from saealib.core.contracts import FeedbackBatch
-from saealib.core.state import StateView
-from saealib.exceptions import ConfigurationError
+from saealib.execution.component_streams import _standalone
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 
@@ -33,6 +32,7 @@ DIM = 5
 N_POP = 8
 
 _PSO_ATTRS = [
+    PopulationAttribute(name="id", dtype=np.int64, shape=(), default=-1),
     PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
     PopulationAttribute(name="f", dtype=np.float64, shape=(1,)),
     PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
@@ -42,31 +42,6 @@ _PSO_ATTRS = [
     PopulationAttribute(name="pbest_f", dtype=np.float64, shape=(1,), default=np.nan),
     PopulationAttribute(name="pbest_cv", dtype=np.float64, shape=(), default=np.nan),
 ]
-
-
-class _DummyProvider:
-    def dispatch(self, event):
-        pass
-
-
-def _view(ctx: OptimizationState, algorithm: PSO) -> StateView:
-    return ctx._store.view(
-        algorithm.contract().state,
-        context=ctx,
-        dispatch=lambda event: None,
-    )
-
-
-def _ask(algorithm: PSO, ctx: OptimizationState):
-    return algorithm.ask(ProposalRequest(), _view(ctx, algorithm)).candidates
-
-
-def _tell(algorithm: PSO, ctx: OptimizationState, offspring: Population):
-    ctx.offspring = offspring
-    return algorithm.tell(
-        cast(FeedbackBatch, object()),
-        _view(ctx, algorithm),
-    )
 
 
 class _CountingContext:
@@ -383,14 +358,6 @@ class TestPSOPbestUpdate:
 # ---------------------------------------------------------------------------
 
 
-class TestPSOTellGuards:
-    def test_missing_offspring_raises_configuration_error(self):
-        pso = PSO()
-        ctx = _make_pso_ctx(init_pbest=True)
-        with pytest.raises(ConfigurationError, match="offspring population"):
-            pso.tell(cast(FeedbackBatch, object()), _view(ctx, pso))
-
-
 class TestPSOLeaderSelection:
     def test_leader_is_best_pbest(self):
         pso = PSO()
@@ -405,7 +372,10 @@ class TestPSOLeaderSelection:
         pbest_f[best_idx] = 0.0
         pbest_x[best_idx] = np.zeros(DIM)
 
-        leader = pso._select_leader(ctx, pbest_x, pbest_f, pbest_cv)
+        with _standalone(pso, ctx.problem, seed=0):
+            leader = pso._leader(
+                ctx.population, pbest_x, pbest_f, pbest_cv, ctx.comparator
+            )
         np.testing.assert_array_equal(leader, pbest_x[best_idx])
 
     def test_leader_shape(self):
@@ -414,30 +384,13 @@ class TestPSOLeaderSelection:
         pbest_x = ctx.population.get_array("pbest_x").copy()
         pbest_f = ctx.population.get_array("pbest_f").copy()
         pbest_cv = ctx.population.get_array("pbest_cv").copy()
-        leader = pso._select_leader(ctx, pbest_x, pbest_f, pbest_cv)
+        with _standalone(pso, ctx.problem, seed=0):
+            leader = pso._leader(
+                ctx.population, pbest_x, pbest_f, pbest_cv, ctx.comparator
+            )
         assert leader.shape == (DIM,)
 
 
 # ---------------------------------------------------------------------------
 # PSO class-level properties
 # ---------------------------------------------------------------------------
-
-
-class TestPSOProperties:
-    def test_population_class(self):
-        assert PSO().population_class is Population
-
-    def test_archive_class(self):
-        assert PSO().archive_class is Archive
-
-    def test_ask_notation_is_list_of_strings(self):
-        n = PSO().ask_notation
-        assert isinstance(n, list)
-        assert len(n) == 2
-        assert all(isinstance(s, str) for s in n)
-
-    def test_tell_notation_is_list_of_strings(self):
-        n = PSO().tell_notation
-        assert isinstance(n, list)
-        assert len(n) == 2
-        assert all(isinstance(s, str) for s in n)

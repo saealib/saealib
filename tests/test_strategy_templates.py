@@ -22,8 +22,8 @@ from saealib.pipeline import (
 )
 from saealib.registry import build, to_spec
 from saealib.stages import (
-    AskStage,
     CountGenerationStage,
+    TrueEvaluationStage,
 )
 from saealib.strategies import (
     DirectStrategy,
@@ -117,10 +117,10 @@ def test_template_strategy_subclass_inheriting_init_keeps_declaration():
 
 
 def test_declaration_spec_preserves_controls_components_and_references():
-    reference = ComponentRef("proposer", "algorithm")
+    reference = ComponentRef("evaluator", "evaluator")
     declaration = Pipeline(
         [
-            AskStage(reference),
+            TrueEvaluationStage(reference),
             CountGenerationStage(),
             Branch(
                 DeclarationCondition(2),
@@ -138,8 +138,8 @@ def test_declaration_spec_preserves_controls_components_and_references():
     restored = build(spec)
     assert isinstance(restored, TemplateStrategy)
     assert isinstance(restored.declaration, Pipeline)
-    assert isinstance(restored.declaration.stages[0], AskStage)
-    assert restored.declaration.stages[0]._refs == (("_algorithm", reference),)
+    assert isinstance(restored.declaration.stages[0], TrueEvaluationStage)
+    assert restored.declaration.stages[0]._refs == (("_evaluator", reference),)
     assert isinstance(restored.declaration.stages[1], CountGenerationStage)
     assert isinstance(restored.declaration.stages[2], Branch)
     assert isinstance(restored.declaration.stages[2].then, Pipeline)

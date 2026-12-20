@@ -132,7 +132,7 @@ class _EmptyStrategy(OptimizationStrategy):
 
 def _pso_template(initializer: Any = None) -> Optimizer:
     return Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()._for_driver()),
+        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
         initializer=RandomInitializer(2, 2) if initializer is None else initializer,
         termination=max_gen(2),
     )
@@ -512,7 +512,7 @@ def test_ordinary_start_takes_declared_columns_from_the_proposal_candidates() ->
             return candidates
 
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()._for_driver()),
+        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
         initializer=VelocityRows(),
         termination=max_gen(1),
     )
@@ -580,7 +580,7 @@ def test_ordinary_start_keeps_declared_columns_of_rows_it_evaluates() -> None:
             return candidates
 
     root = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()._for_driver()),
+        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
         initializer=MovingRows(),
         termination=max_gen(1),
     )
@@ -620,7 +620,7 @@ def test_ordinary_start_keeps_defaults_for_archive_rows_absent_from_candidates()
             return candidates
 
     inner = Optimizer(
-        strategy=_direct_component(n_offspring=2, algorithm=PSO()._for_driver()),
+        strategy=_direct_component(n_offspring=2, algorithm=PSO()),
         initializer=ExtraArchiveRow(),
         termination=max_gen(1),
     )
@@ -778,9 +778,7 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit() -> None:
         RBFSurrogate,
     )
 
-    algorithm = _direct_component(
-        n_offspring=2, algorithm=PSO()._for_driver()
-    ).algorithm
+    algorithm = _direct_component(n_offspring=2, algorithm=PSO()).algorithm
     surrogate_strategy = GenerationBasedStrategy(1)._for_driver(
         algorithm=algorithm,
         surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
@@ -1072,13 +1070,13 @@ def _deterministic_ga() -> Any:
         _ShiftMutation(),
         SequentialSelection(),
         TruncationSelection(),
-    )._for_driver()
+    )
 
 
 def _algorithm(kind: str) -> Any:
     if kind == "ga":
         return _deterministic_ga()
-    return PSO()._for_driver()
+    return PSO()
 
 
 def _surrogate_manager() -> Any:

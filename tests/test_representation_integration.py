@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Sequence
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -286,18 +285,6 @@ class _ExternalCrossover(Crossover):
 
 
 class _ExternalMutation(Mutation):
-    def contract(self):
-        role = super().contract().ports["mutation"]
-        return replace(
-            super().contract(),
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=tuple(replace(p, required_services=()) for p in role.inputs),
-                )
-            },
-        )
-
     def mutate_batch(
         self, candidates_batch, mutate_range=None, rng=np.random.default_rng()
     ):

@@ -89,7 +89,9 @@ def _run(
         )
         best.append(float(np.min(offspring.get_array("f"))))
         algorithm_tell(algo, state, offspring, provider)
-    centroid = np.asarray(cast(Any, algo.strategy).centroid, dtype=float).copy()
+    centroid = np.asarray(
+        cast(Any, algo._working_strategy).centroid, dtype=float
+    ).copy()
     return state.population.get_array("x").copy(), best, last_x, centroid
 
 
@@ -183,7 +185,7 @@ def test_an_unsupported_deap_problem_is_refused_by_the_declaration(problem: Prob
         cma.Strategy([3.0] * problem.dim, 1.0, lambda_=8)
     )
     with pytest.raises(ConfigurationError):
-        algo.get_required_attrs(problem)
+        algo.check_problem(problem, 8)
     assert algo._fitness_class is None
 
 

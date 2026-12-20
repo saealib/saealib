@@ -2,57 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
 from saealib.algorithms.base import (
-    AskTellAlgorithm,
-    ProposalRequest,
-    _AlgorithmComponent,
+    Algorithm,
     _driver_bounds,
-    algorithm_context,
 )
-from saealib.callback import PostAskEvent
 from saealib.comparators import Comparator
 from saealib.component.parameters import runtime_parameters
-from saealib.core.contracts import (
-    ComponentContract,
-    FeedbackBatch,
-    FeedbackRequirement,
-    ProposalBatch,
-    ProposalRelations,
-    ServiceRequirement,
-)
-from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import ValidationError
 from saealib.population import Archive, Population, PopulationAttribute
-from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem, ProblemView
 from saealib.registry import register
-from saealib.space import BoundsService
 from saealib.space.representation import RepresentationSpec
 
 if TYPE_CHECKING:
     from saealib.policies.feedback import FeedbackResult
-
-
-class _LeaderContext(Protocol):
-    """Capabilities required to construct and rank PSO personal bests."""
-
-    @property
-    def population(self) -> Population: ...
-
-    @property
-    def problem(self) -> Problem: ...
-
-    @property
-    def comparator(self) -> Comparator: ...
-
-    @property
-    def dim(self) -> int: ...
 
 
 def _particle_columns(problem: Problem) -> list[PopulationAttribute]:
@@ -163,7 +131,8 @@ def _pso_problem_refusal(problem: Problem | ProblemView) -> str | None:
 
 
 @register()
-class PSO(AskTellAlgorithm):
+@runtime_parameters("w")
+class PSO(Algorithm):
     """
     Particle Swarm Optimization (PSO) for single-objective problems.
 
@@ -231,281 +200,8 @@ class PSO(AskTellAlgorithm):
         self.c2 = c2
         self.v_max = v_max
 
-    def contract(self) -> ComponentContract:
-        """Return the PSO contract with comparator-backed feedback."""
-        family = super().contract()
-        feedback = family.ports["feedback_consumer"]
-        offspring = replace(
-            feedback.inputs[0],
-            required_services=(ServiceRequirement(name="ComparisonService"),),
-        )
-        return replace(
-            family,
-            ports={
-                **family.ports,
-                "feedback_consumer": replace(feedback, inputs=(offspring,)),
-            },
-        )
-
-    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """
-        Return the PSO-specific columns required by the Population.
-
-        Parameters
-        ----------
-        problem : Problem
-            The Problem object being referenced.
-
-        Returns
-        -------
-        list[PopulationAttribute]
-            velocity, pbest_x, pbest_f, and pbest_cv attributes.
-        """
-        return _particle_columns(problem)
-
-    @property
-    def ask_notation(self) -> list[str]:
-        """LaTeX notation lines for PSO.ask(): velocity update and position update."""
-        return [
-            r"$v \leftarrow w v + c_1 r_1 (p_{best} - x) + c_2 r_2 (g_{best} - x)$",
-            r"$x \leftarrow x + v$",
-        ]
-
-    @property
-    def tell_notation(self) -> list[str]:
-        """LaTeX notation lines for PSO.tell(): pbest update."""
-        return [
-            r"$p_{best,i} \leftarrow x_i$ if $f(x_i) \prec f(p_{best,i})$",
-            r"$P \leftarrow \mathcal{Q}$",
-        ]
-
-    def ask(
-        self,
-        request: ProposalRequest,
-        state: StateView,
-    ) -> ProposalBatch:
-        """
-        Update particle velocities and positions.
-
-        Parameters
-        ----------
-        request : ProposalRequest
-            Request-specific offspring count; PSO uses its population size.
-        state : StateView
-            Read-only algorithm state view.
-
-        Returns
-        -------
-        ProposalBatch
-            Candidates with updated ``x`` and ``velocity``.
-        """
-        del request
-        ctx = algorithm_context(state)
-        pop = ctx.population
-        popsize = len(pop)
-        bounds_srv = cast(BoundsService, ctx.compiled_service("BoundsService"))
-        lb, ub = bounds_srv.bounds
-
-        x = pop.get_array("x").copy()
-        f = pop.get_array("f").copy()
-        cv = pop.get_array("cv").copy()
-        v = pop.get_array("velocity").copy()
-        pbest_x = pop.get_array("pbest_x").copy()
-        pbest_f = pop.get_array("pbest_f").copy()
-        pbest_cv = pop.get_array("pbest_cv").copy()
-
-        # Initialize pbest for particles that have not yet been evaluated.
-        # pbest_f has shape (popsize, n_obj); NaN in any objective means uninitialised.
-        pbest_x, pbest_f, pbest_cv = _initialised_pbest(
-            x, f, cv, pbest_x, pbest_f, pbest_cv
-        )
-
-        leader = self._select_leader(ctx, pbest_x, pbest_f, pbest_cv)
-
-        r1 = ctx.rng.uniform(0.0, 1.0, size=(popsize, ctx.dim))
-        r2 = ctx.rng.uniform(0.0, 1.0, size=(popsize, ctx.dim))
-
-        v_new, x_new = _moved_positions(
-            v,
-            x,
-            pbest_x,
-            leader,
-            r1,
-            r2,
-            w=self.w,
-            c1=self.c1,
-            c2=self.c2,
-            v_max=self.v_max,
-            problem=ctx.problem,
-            bounds=(lb, ub),
-        )
-
-        cand_pop = pop.empty_like(capacity=popsize)
-        cand_pop.extend(
-            {
-                "x": x_new,
-                "f": np.full((popsize, ctx.n_obj), np.nan),
-                "g": np.zeros((popsize, ctx.problem.n_constraints)),
-                "cv": np.zeros(popsize),
-                "velocity": v_new,
-                "pbest_x": pbest_x,
-                "pbest_f": pbest_f,
-                "pbest_cv": pbest_cv,
-            }
-        )
-
-        state.dispatch(PostAskEvent(ctx=ctx, candidates=x_new))
-
-        return ProposalBatch.from_allocator(
-            ctx.proposal_id_allocator,
-            candidates=cand_pop,
-            relations=ProposalRelations(row_count=len(cand_pop)),
-            requirements=FeedbackRequirement(quantities=()),
-        )
-
-    def tell(
-        self,
-        feedback: FeedbackBatch,
-        state: StateView,
-    ) -> StatePatch:
-        """
-        Update the population and personal bests from evaluated offspring.
-
-        Parameters
-        ----------
-        feedback : FeedbackBatch
-            Feedback delivered for the current proposal.
-        state : StateView
-            Read-only algorithm state view.
-        """
-        del feedback
-        ctx = algorithm_context(state)
-        offspring = ctx.offspring
-        if offspring is None:
-            raise ConfigurationError("PSO.tell() requires an offspring population")
-        x_new = offspring.get_array("x")
-        f_new = offspring.get_array("f")
-        g_new = offspring.get_array("g")
-        cv_new = offspring.get_array("cv")
-        v_new = offspring.get_array("velocity")
-        pbest_x = offspring.get_array("pbest_x").copy()
-        pbest_f = offspring.get_array("pbest_f").copy()
-        pbest_cv = offspring.get_array("pbest_cv").copy()
-        has_id = "id" in offspring.schema
-        if has_id:
-            id_new = offspring.get_array("id")
-
-        population = ctx.population
-        pbest_x, pbest_f, pbest_cv = _updated_pbest(
-            x_new, f_new, cv_new, pbest_x, pbest_f, pbest_cv, ctx.comparator
-        )
-
-        new_pop_data = {
-            "x": x_new,
-            "f": f_new,
-            "g": g_new,
-            "cv": cv_new,
-            "velocity": v_new,
-            "pbest_x": pbest_x,
-            "pbest_f": pbest_f,
-            "pbest_cv": pbest_cv,
-        }
-        if has_id:
-            new_pop_data["id"] = id_new
-        if OBJECTIVE_SOURCE_COLUMN in offspring.schema:
-            new_pop_data[OBJECTIVE_SOURCE_COLUMN] = offspring.get_array(
-                OBJECTIVE_SOURCE_COLUMN
-            )
-
-        population.clear()
-        population._extend_internal(new_pop_data, preserve_ids=True)
-        return StatePatch(writes={POPULATIONS_MAIN: population})
-
-    # ------------------------------------------------------------------
-    # Helpers
-    # ------------------------------------------------------------------
-
-    def _select_leader(
-        self,
-        ctx: _LeaderContext,
-        pbest_x: np.ndarray,
-        pbest_f: np.ndarray,
-        pbest_cv: np.ndarray,
-    ) -> np.ndarray:
-        """
-        Select the global-best leader from the personal bests.
-
-        The personal bests are sorted by ``ctx.comparator`` and the
-        top-ranked particle's position is returned as the leader.
-
-        Parameters
-        ----------
-        ctx : _LeaderContext
-            Optimization context.
-        pbest_x : np.ndarray
-            Personal best positions, shape (popsize, dim).
-        pbest_f : np.ndarray
-            Personal best objective values, shape (popsize, n_obj).
-        pbest_cv : np.ndarray
-            Personal best constraint violations, shape (popsize,).
-
-        Returns
-        -------
-        np.ndarray
-            Leader position, shape (dim,).
-        """
-        popsize = len(pbest_x)
-        pbest_pop = ctx.population.empty_like(capacity=popsize)
-        pbest_pop.extend(
-            {
-                "x": pbest_x,
-                "f": pbest_f,
-                "g": np.zeros((popsize, ctx.problem.n_constraints)),
-                "cv": pbest_cv,
-                "velocity": np.zeros((popsize, ctx.dim)),
-                "pbest_x": pbest_x,
-                "pbest_f": pbest_f,
-                "pbest_cv": pbest_cv,
-            }
-        )
-        sorted_idx = ctx.comparator.sort_population(pbest_pop)
-        return pbest_x[sorted_idx[0]]
-
-    def _for_driver(self) -> _PSOComponent:
-        """Return this swarm's settings as a driven-run algorithm component."""
-        return _PSOComponent(
-            w=self.w,
-            c1=self.c1,
-            c2=self.c2,
-            v_max=self.v_max,
-        )
-
-
-@runtime_parameters("w")
-class _PSOComponent(_AlgorithmComponent):
-    """The built-in particle swarm as a driven-run algorithm component.
-
-    Holds one configuration's coefficients.  ``ask`` moves every particle from
-    the positions of the working population and ``tell`` writes the next
-    particle state in particle order, so the component updates from a proposal
-    whose rows all arrived.
-    """
-
     _requires_full_population = True
     _representation_requirement = RepresentationSpec(kind="vector")
-
-    def __init__(
-        self,
-        *,
-        w: float,
-        c1: float,
-        c2: float,
-        v_max: float | None,
-    ) -> None:
-        self.w = w
-        self.c1 = c1
-        self.c2 = c2
-        self.v_max = v_max
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
         """Return the particle-state columns the driven collections carry."""

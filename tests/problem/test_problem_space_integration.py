@@ -10,8 +10,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import numpy as np
+from _algorithm_boundary import ask as algorithm_ask
 
-from saealib.algorithms.base import ProposalRequest
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
 from saealib.context import OptimizationState
@@ -21,16 +21,6 @@ from saealib.operators.selection import TournamentSelection, TruncationSelection
 from saealib.population import PopulationAttribute
 from saealib.problem.problem import Problem
 from saealib.space import BoundsService, VectorSpace
-
-
-def algorithm_ask(algorithm, state, provider):
-    """Call a built-in proposer through the canonical boundary."""
-    view = state._store.view(
-        algorithm.contract().state,
-        context=state,
-        dispatch=provider.dispatch,
-    )
-    return algorithm.ask(ProposalRequest(), view).candidates
 
 
 def dummy_func(x: np.ndarray) -> float:
@@ -181,6 +171,4 @@ def test_bounds_service_not_required_in_inner_loops() -> None:
     bounds_calls = [
         call for call in require_mock.call_args_list if call.args[0] == "BoundsService"
     ]
-    # The compiled reference is bound during state setup; ask must not resolve
-    # the service through the registry.
-    assert len(bounds_calls) == 0
+    assert len(bounds_calls) == 1

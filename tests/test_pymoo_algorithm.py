@@ -12,7 +12,11 @@ from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 
 from saealib import minimize
-from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.algorithms.pymoo_algorithm import (
+    PymooAlgorithm,
+    _candidate_ids,
+    _mirror_engine_population,
+)
 from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
 from saealib.context import OptimizationState
 from saealib.exceptions import ConfigurationError
@@ -152,7 +156,14 @@ class TestPymooAlgorithmAskTell:
         counting_ctx = _CountingContext(ctx)
         algorithm_ask(algo, cast(OptimizationState, counting_ctx), _DummyProvider())
         assert counting_ctx.population_lookups == 1
-        algo._sync_population(cast(OptimizationState, counting_ctx))
+        _mirror_engine_population(
+            counting_ctx.population,
+            None,
+            algo._working_engine.pop,
+            problem,
+            algo._ieq_idx,
+            algo._eq_idx,
+        )
         assert counting_ctx.population_lookups == 2
         assert ctx.population is population
 
@@ -206,7 +217,7 @@ class TestPymooAlgorithmAskTell:
             cand.update_array("f", f)
             algorithm_tell(algo, ctx, cand, _DummyProvider())
 
-            alg_pop = algo.pymoo_algorithm.pop
+            alg_pop = algo._working_engine.pop
             assert alg_pop is not None
             pymoo_f = np.asarray(alg_pop.get("F"), dtype=float)
             saealib_f = ctx.population.get_array("f")
@@ -327,7 +338,14 @@ class TestPymooSyncPopulationIdContinuity:
         # Re-sync with no intervening ask()/tell(): the wrapped algorithm's
         # .pop is unchanged, so every row's x is identical -- ids must be
         # preserved exactly, not re-minted.
-        algo._sync_population(ctx)
+        _mirror_engine_population(
+            ctx.population,
+            None,
+            algo._working_engine.pop,
+            problem,
+            algo._ieq_idx,
+            algo._eq_idx,
+        )
         np.testing.assert_array_equal(ctx.population.get_array("x"), x_after_first_sync)
         np.testing.assert_array_equal(
             ctx.population.get_array("id"), ids_after_first_sync
@@ -370,7 +388,7 @@ class TestPymooSyncPopulationIdContinuity:
         algorithm_tell(algo, ctx, cand, _DummyProvider())
 
         pymoo_ids = np.asarray(
-            cast(Any, algo.pymoo_algorithm.pop).get("saealib_candidate_id"),
+            cast(Any, algo._working_engine.pop).get("saealib_candidate_id"),
             dtype=np.int64,
         )
         np.testing.assert_array_equal(ctx.population.get_array("id"), pymoo_ids)
@@ -420,17 +438,10 @@ class TestPymooSyncPopulationIdContinuity:
 
         algorithm_tell(algo, ctx, selected, _DummyProvider())
 
-        assert algo._infills is not None
-        updated_ids = np.asarray(
-            algo._pymoo_candidate_ids(algo._infills), dtype=np.int64
-        )
-        np.testing.assert_array_equal(
-            updated_ids[selected_idx], selected.get_array("id")
-        )
-        unselected_idx = np.setdiff1d(np.arange(N_POP), selected_idx)
-        np.testing.assert_array_equal(
-            updated_ids[unselected_idx], infill_ids[unselected_idx]
-        )
+        survivors = _candidate_ids(algo._working_engine.pop)
+        np.testing.assert_array_equal(survivors, ctx.population.get_array("id"))
+        assert set(selected.get_array("id")) <= set(survivors)
+        assert not set(np.delete(infill_ids, selected_idx)).intersection(survivors)
 
     def test_missing_survivor_provenance_is_rejected(self):
         problem = _make_problem()
@@ -439,13 +450,15 @@ class TestPymooSyncPopulationIdContinuity:
         ctx.candidate_id_allocator.allocate(N_POP)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.zeros((len(cand), 1), dtype=np.float64))
-        assert algo._infills is not None
-        algo._infills.set(
-            algo._candidate_id_attr, np.full(len(cand), -1, dtype=np.int64)
+        algorithm_tell(algo, ctx, cand, _DummyProvider())
+        survivors = algo._working_engine.pop
+        survivors.set(
+            "saealib_candidate_id", np.full(len(survivors), -1, dtype=np.int64)
         )
-
         with pytest.raises(ConfigurationError, match="provenance"):
-            algorithm_tell(algo, ctx, cand, _DummyProvider())
+            _mirror_engine_population(
+                ctx.population, cand, survivors, problem, algo._ieq_idx, algo._eq_idx
+            )
 
 
 # ---------------------------------------------------------------------------

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable
-from dataclasses import replace
 from functools import partial
 from typing import Any, ClassVar, Protocol
 
@@ -17,27 +16,13 @@ from saealib._external import (
 )
 from saealib.algorithms.base import (
     Algorithm,
-    ProposalRequest,
-    _AlgorithmComponent,
-    algorithm_context,
 )
-from saealib.callback import PostAskEvent
-from saealib.core.contracts import (
-    AssumptionSet,
-    ComponentContract,
-    FeedbackBatch,
-    FeedbackRequirement,
-    ProposalBatch,
-    ProposalRelations,
-)
-from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError
 from saealib.operators._deap_rng import seeded_global_numpy_random
 from saealib.population import Population, PopulationAttribute
 from saealib.problem import Problem, ProblemView
 from saealib.space.representation import RepresentationSpec
-from saealib.surrogate.training_set import _require_own_for_driver
 
 
 class _DeapGenerateUpdateLike(Protocol):
@@ -184,6 +169,13 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
     generated count does not have to match the running population.
     """
 
+    _allows_concurrent_asks = False
+    _representation_requirement = RepresentationSpec(kind="vector")
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "state.checkpointable": False,
+        "population.accepts_injected_rows": False,
+    }
+
     def __init__(
         self,
         strategy: _DeapGenerateUpdateLike,
@@ -197,165 +189,6 @@ class DeapGenerateUpdateAlgorithm(Algorithm):
                 "DeapGenerateUpdateAlgorithm requires DEAP; install it with "
                 "pip install 'saealib[deap]'"
             ) from exc
-        self.strategy = strategy
-        self.allow_partial_tell = allow_partial_tell
-        self._pristine = _deepcopy_or_none(strategy)
-        self._used = False
-        self._fitness_class: type | None = None
-        self._last_individuals: list[_DeapIndividual] | None = None
-
-    def contract(self) -> ComponentContract:
-        """Return the contract, rejecting portable checkpoints.
-
-        The DEAP strategy owns evolving centroid, sigma, and related state
-        that this adapter cannot export to a portable checkpoint.
-        """
-        return replace(
-            super().contract(),
-            assumptions=AssumptionSet({"state.checkpointable": False}),
-        )
-
-    def _ensure_setup(self, problem: Problem) -> None:
-        _check_problem(problem)
-        self._fitness_class = (
-            _new_fitness_class(self, problem)
-            if self._fitness_class is None
-            else self._fitness_class
-        )
-
-    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Return the ask-order tracking attribute required by the adapter.
-
-        The declaration checks that the problem is unconstrained and
-        single-objective; the fitness and individual types are created when the
-        algorithm first asks for candidates.
-        """
-        _check_problem(problem)
-        return [PopulationAttribute("deap_idx", np.int64, (), default=-1)]
-
-    def check_problem(
-        self, problem: Problem, population_size: int
-    ) -> tuple[Diagnostic, ...]:
-        """Check that a re-inserted strategy can be rebuilt before publication."""
-        del problem, population_size
-        if getattr(self, "_used", False) and getattr(self, "_pristine", None) is None:
-            return (
-                _pristine_copy_diagnostic(
-                    f"{type(self).__name__} cannot restore its "
-                    "construction-time strategy because no copy was "
-                    "available when it was constructed.",
-                    (
-                        "Construct the adapter with a strategy that can be "
-                        "copied, or insert a fresh instance.",
-                    ),
-                ),
-            )
-        return ()
-
-    def _rebuild_from_pristine(self) -> None:
-        pristine = getattr(self, "_pristine", None)
-        if pristine is None:
-            raise ConfigurationError(
-                f"{type(self).__name__} cannot restore its construction-time "
-                "strategy because no copy was available when it was constructed."
-            )
-        self.strategy = copy.deepcopy(pristine)
-        self._fitness_class = None
-        self._last_individuals = None
-
-    @property
-    def ask_notation(self) -> list[str]:
-        """Describe strategy generation."""
-        return [r"$\mathcal{Q} \leftarrow \text{strategy.generate(ind\_init)}$"]
-
-    @property
-    def tell_notation(self) -> list[str]:
-        """Describe strategy update and population adoption."""
-        return [r"$\text{strategy.update}(\mathcal{Q})$", r"$P \leftarrow \mathcal{Q}$"]
-
-    def ask(self, request: ProposalRequest, state: StateView) -> ProposalBatch:
-        """Generate, repair, and return the strategy's next individuals."""
-        del request
-        self._used = True
-        ctx = algorithm_context(state)
-        self._ensure_setup(ctx.problem)
-        assert self._fitness_class is not None
-        individuals = _generate(
-            self.strategy,
-            partial(_ind_init, fitness_class=self._fitness_class),
-            ctx.rng,
-        )
-        self._last_individuals = individuals
-        x = _prepared_individuals(ctx.problem, individuals)
-        state.dispatch(PostAskEvent(ctx=ctx, candidates=x))
-        candidates = ctx.population.empty_like(capacity=len(x))
-        candidates.extend({"x": x, "deap_idx": np.arange(len(x), dtype=np.int64)})
-        return ProposalBatch.from_allocator(
-            ctx.proposal_id_allocator,
-            candidates=candidates,
-            relations=ProposalRelations(row_count=len(candidates)),
-            requirements=FeedbackRequirement(quantities=()),
-        )
-
-    def tell(self, feedback: FeedbackBatch, state: StateView) -> StatePatch:
-        """Set fitness values, update the strategy, and adopt told offspring."""
-        del feedback
-        ctx = algorithm_context(state)
-        offspring = ctx.offspring
-        if offspring is None:
-            raise ConfigurationError(
-                "DeapGenerateUpdateAlgorithm.tell() requires an offspring population"
-            )
-        if self._last_individuals is None:
-            raise ConfigurationError(
-                "DeapGenerateUpdateAlgorithm.tell() called before ask()"
-            )
-        told = _told_individuals(
-            self._last_individuals, offspring, self.allow_partial_tell
-        )
-        _adopt_offspring(ctx.population, offspring, told, self.strategy)
-        return StatePatch(writes={POPULATIONS_MAIN: ctx.population})
-
-    def _for_driver(self) -> _DeapComponent:
-        """Return this adapter's settings as a driven-run algorithm component."""
-        _require_own_for_driver(self)
-        return _DeapComponent(
-            strategy=self.strategy,
-            allow_partial_tell=self.allow_partial_tell,
-        )
-
-
-class _DeapComponent(_AlgorithmComponent):
-    """The DEAP generate/update adapter as a driven-run algorithm component.
-
-    ``ask`` generates, repairs, and returns one batch of the wrapped
-    strategy's individuals in generation order; ``tell`` sets the fitness of
-    those individuals and adopts the told offspring as the working population.
-
-    Tested with DEAP 1.4.x. The component keeps a private working copy of the
-    passed strategy and copies it before ``ask`` and ``tell`` mutate it;
-    reinsertion drops the working copy, so the next use starts from the
-    strategy passed to the component. The wrapped strategy cannot be written
-    to a component spec. On binding, every generation draws one seed from the
-    component's position stream and restores only the global NumPy random
-    state after the call.
-
-    A strategy that cannot be deep-copied is refused at construction, at
-    preparation and as a replacement. Injected population rows are refused at
-    acceptance, and portable checkpointing is refused at construction and
-    replacement. The adapter requires unconstrained single-objective
-    continuous vectors; process-global RNG patching is not safe for concurrent
-    use, and there is no population-size contract.
-    """
-
-    _allows_concurrent_asks = False
-    _representation_requirement = RepresentationSpec(kind="vector")
-    _assumptions: ClassVar[dict[str, bool]] = {
-        "state.checkpointable": False,
-        "population.accepts_injected_rows": False,
-    }
-
-    def __init__(self, *, strategy: Any, allow_partial_tell: bool) -> None:
         self.strategy = strategy
         self.allow_partial_tell = bool(allow_partial_tell)
         self._working_strategy: _DeapGenerateUpdateLike | None = None

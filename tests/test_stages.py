@@ -22,7 +22,6 @@ from saealib.population import Archive, ParetoArchive, Population, PopulationAtt
 from saealib.problem import Problem
 from saealib.stages import (
     AcquisitionStage,
-    AskStage,
     TrueEvaluationStage,
 )
 
@@ -107,23 +106,6 @@ class _StubEvaluator(Evaluator):
         return EvaluationResult(f=self._f[:n], g=self._g[:n], cv=self._cv[:n])
 
 
-class TestAskStageNoCbmanager:
-    """AskStage with cbmanager=None exercises _DispatchProxy.dispatch(None path)."""
-
-    def test_execute_sets_offspring(self):
-        state = _make_state()
-        stage = AskStage(_make_ga(), cbmanager=None)
-        new_state = stage.execute(state)
-        assert new_state.offspring is not None
-
-    def test_execute_offspring_count_matches_population(self):
-        state = _make_state()
-        stage = AskStage(_make_ga(), cbmanager=None)
-        new_state = stage.execute(state)
-        assert new_state.offspring is not None
-        assert len(new_state.offspring) == len(state.population)
-
-
 # ---------------------------------------------------------------------------
 class _SpyAcquisition:
     """Records prepare()/evaluate() call counts and rng draws."""
@@ -161,7 +143,7 @@ class _SpyAcquisition:
 class TestAcquisitionStageEmptyAndCaching:
     def test_empty_offspring_skips_prepare_and_evaluate(self):
         state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
+        state = state.replace(offspring=state.population)
         assert state.offspring is not None
         state = state.replace(
             offspring=state.offspring.extract(np.array([], dtype=int))
@@ -178,7 +160,7 @@ class TestAcquisitionStageEmptyAndCaching:
 
     def test_empty_offspring_does_not_advance_rng(self):
         state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
+        state = state.replace(offspring=state.population)
         assert state.offspring is not None
         state = state.replace(
             offspring=state.offspring.extract(np.array([], dtype=int))
@@ -193,7 +175,7 @@ class TestAcquisitionStageEmptyAndCaching:
 
     def test_prepare_cached_within_same_generation_and_archive_version(self):
         state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
+        state = state.replace(offspring=state.population)
 
         acq = _SpyAcquisition()
         stage = AcquisitionStage(acq)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
@@ -205,7 +187,7 @@ class TestAcquisitionStageEmptyAndCaching:
 
     def test_prepare_recomputed_on_generation_change(self):
         state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
+        state = state.replace(offspring=state.population)
 
         acq = _SpyAcquisition()
         stage = AcquisitionStage(acq)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
@@ -216,7 +198,7 @@ class TestAcquisitionStageEmptyAndCaching:
 
     def test_prepare_recomputed_on_archive_structure_change(self):
         state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
+        state = state.replace(offspring=state.population)
 
         acq = _SpyAcquisition()
         stage = AcquisitionStage(acq)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
@@ -235,7 +217,7 @@ class TestAcquisitionStageEmptyAndCaching:
 class TestTrueEvaluationStage:
     def _state_with_offspring(self):
         state = _make_state()
-        return AskStage(_make_ga(), cbmanager=None).execute(state)
+        return state.replace(offspring=state.population)
 
     def test_n_eval_as_int_limits_evaluation(self):
         state = self._state_with_offspring()

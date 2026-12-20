@@ -3,28 +3,15 @@
 from __future__ import annotations
 
 import math
-from dataclasses import replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from saealib.algorithms.base import (
-    AskTellAlgorithm,
-    ProposalRequest,
-    _AlgorithmComponent,
+    Algorithm,
     _require_role,
-    algorithm_context,
-    algorithm_state,
 )
 from saealib.algorithms.ga import _select_survivors
-from saealib.core.contracts import (
-    FeedbackBatch,
-    FeedbackRequirement,
-    PartSpec,
-    ProposalBatch,
-    ProposalRelations,
-)
-from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population.genome import GenomeBatch
@@ -84,8 +71,8 @@ def _offspring_batch(
     n_parents: int,
     n_children: int,
     parent_selection: ParentSelection,
-    crossover: object,
-    mutation: object,
+    crossover: Any,
+    mutation: Any,
     selection_rng: np.random.Generator | None,
     crossover_rng: np.random.Generator | None,
     mutation_rng: np.random.Generator | None,
@@ -144,13 +131,13 @@ def _require_genome_codec(problem: Problem | ProblemView) -> None:
         )
 
 
-class GenomeGA(AskTellAlgorithm):
+class GenomeGA(Algorithm):
     """A small ``ask``/``tell`` GA that only uses the GenomeBatch protocol."""
 
     def __init__(
         self,
-        crossover: object,
-        mutation: object,
+        crossover: Any,
+        mutation: Any,
         parent_selection: ParentSelection,
         survivor_selection: SurvivorSelection,
     ) -> None:
@@ -162,158 +149,10 @@ class GenomeGA(AskTellAlgorithm):
         self.n_children = int(getattr(crossover, "n_children", 2))
         if self.n_parents < 1 or self.n_children < 1:
             raise ValidationError("crossover parent and child counts must be positive")
-
-    def contract(self):
-        """Return the component contract for this genetic algorithm."""
-        base = super().contract()
-        proposer = base.ports["proposer"]
-        output = proposer.outputs[0]
-        output = replace(output, required_services=())
-        return replace(
-            base,
-            ports={
-                "proposer": replace(proposer, outputs=(output,)),
-                **{
-                    key: value for key, value in base.ports.items() if key != "proposer"
-                },
-            },
-            parts=(
-                PartSpec(
-                    name="crossover", contract=cast(Any, self.crossover).contract()
-                ),
-                PartSpec(name="mutation", contract=cast(Any, self.mutation).contract()),
-                PartSpec(
-                    name="parent_selection", contract=self.parent_selection.contract()
-                ),
-                PartSpec(
-                    name="survivor_selection",
-                    contract=self.survivor_selection.contract(),
-                ),
-            ),
-        )
-
-    def ask(
-        self,
-        request: ProposalRequest,
-        state: StateView,
-    ) -> ProposalBatch:
-        """Generate offspring from the current optimization state."""
-        ctx = algorithm_context(state)
-        selection_ctx = algorithm_state(ctx)
-        n_offspring = request.n_offspring
-        popsize = len(ctx.population)
-        target = popsize if n_offspring is None else n_offspring
-        if target < 0:
-            raise ValidationError("n_offspring must be non-negative")
-        if target == 0:
-            candidates = ctx.population.empty_like(capacity=0)
-            return ProposalBatch.from_allocator(
-                ctx.proposal_id_allocator,
-                candidates=candidates,
-                relations=ProposalRelations(row_count=0),
-                requirements=FeedbackRequirement(quantities=()),
-            )
-        offspring = _offspring_batch(
-            ctx.population,
-            target=target,
-            n_parents=self.n_parents,
-            n_children=self.n_children,
-            parent_selection=self.parent_selection,
-            crossover=self.crossover,
-            mutation=self.mutation,
-            selection_rng=ctx.rng,
-            crossover_rng=ctx.rng,
-            mutation_rng=ctx.rng,
-            space=ctx.problem.space,
-            comparator=selection_ctx.comparator,
-        )
-        candidates = _candidate_rows(ctx.population, offspring, ctx.problem)
-        return ProposalBatch.from_allocator(
-            ctx.proposal_id_allocator,
-            candidates=candidates,
-            relations=ProposalRelations(row_count=len(candidates)),
-            requirements=FeedbackRequirement(quantities=()),
-        )
-
-    def tell(
-        self,
-        feedback: FeedbackBatch,
-        state: StateView,
-    ) -> StatePatch:
-        """Update the population with evaluated offspring."""
-        del feedback
-        ctx = algorithm_context(state)
-        offspring = ctx.offspring
-        if offspring is None:
-            raise ConfigurationError("GenomeGA.tell() requires an offspring population")
-        population = ctx.population
-        survivor_state = algorithm_state(ctx)
-        _select_survivors(
-            population,
-            offspring,
-            self.survivor_selection,
-            rng=survivor_state.rng,
-            comparator=survivor_state.comparator,
-        )
-        return StatePatch(writes={POPULATIONS_MAIN: population})
-
-    def _for_driver(self) -> _GenomeGAComponent:
-        """Return this algorithm's operators as a driven-run algorithm component."""
         _require_genome_operator(self.crossover, "crossover", "crossover_genomes")
         _require_genome_operator(self.mutation, "mutation", "mutate_genomes")
         _require_role(self.parent_selection, "parent_selection", owner=_OWNER)
         _require_role(self.survivor_selection, "survivor_selection", owner=_OWNER)
-        return _GenomeGAComponent(
-            crossover=self.crossover,
-            mutation=self.mutation,
-            parent_selection=self.parent_selection,
-            survivor_selection=self.survivor_selection,
-        )
-
-
-def _require_genome_operator(
-    operator: object, role_name: str, genome_method: str
-) -> None:
-    """Refuse an operator a driven GenomeGA cannot vary genomes with.
-
-    Raises
-    ------
-    ConfigurationError
-        If ``operator`` does not carry ``role_name``, or carries neither
-        ``genome_method`` nor ``apply``.
-    """
-    _require_role(operator, role_name, owner=_OWNER)
-    if callable(getattr(operator, genome_method, None)) or callable(
-        getattr(operator, "apply", None)
-    ):
-        return
-    raise ConfigurationError(
-        f"a driven GenomeGA varies genomes with {genome_method}() or apply(), and "
-        f"{type(operator).__name__} offers neither"
-    )
-
-
-class _GenomeGAComponent(_AlgorithmComponent):
-    """The built-in genome algorithm as a driven-run algorithm component.
-
-    Holds one configuration's operators, each at one attribute, and reads the
-    parent and child counts of the crossover it varies with.  Parent selection
-    draws from the stream bound to its own position, and the genome variation
-    from the stream bound to the operator that runs it.
-    """
-
-    def __init__(
-        self,
-        *,
-        crossover: Any,
-        mutation: Any,
-        parent_selection: ParentSelection,
-        survivor_selection: SurvivorSelection,
-    ) -> None:
-        self.crossover = crossover
-        self.mutation = mutation
-        self.parent_selection = parent_selection
-        self.survivor_selection = survivor_selection
 
     def check_problem(
         self, problem: ProblemView, population_size: int | None
@@ -377,3 +216,25 @@ class _GenomeGAComponent(_AlgorithmComponent):
             rng=None,
             comparator=comparator,
         )
+
+
+def _require_genome_operator(
+    operator: object, role_name: str, genome_method: str
+) -> None:
+    """Refuse an operator a driven GenomeGA cannot vary genomes with.
+
+    Raises
+    ------
+    ConfigurationError
+        If ``operator`` does not carry ``role_name``, or carries neither
+        ``genome_method`` nor ``apply``.
+    """
+    _require_role(operator, role_name, owner=_OWNER)
+    if callable(getattr(operator, genome_method, None)) or callable(
+        getattr(operator, "apply", None)
+    ):
+        return
+    raise ConfigurationError(
+        f"a driven GenomeGA varies genomes with {genome_method}() or apply(), and "
+        f"{type(operator).__name__} offers neither"
+    )

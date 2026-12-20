@@ -480,8 +480,6 @@ class OptimizationState:
         Cumulative completed iterations for named Repeat and Loop regions.
     offspring : Population or None
         Candidate population produced by the current generation's ask step.
-        Set by :class:`~saealib.stages.AskStage`; consumed and updated by
-        downstream stages.
     evaluated_offspring : Population or None
         Sub-population that has received true objective values.
         Set by :class:`~saealib.stages.TrueEvaluationStage`; consumed by

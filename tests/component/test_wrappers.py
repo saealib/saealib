@@ -177,7 +177,6 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
     assert isinstance(crossover, Crossover)
     assert roles_of(type(crossover))[0].name == "crossover"
     assert (crossover.n_parents, crossover.n_children, crossover.prob) == (3, 1, 0.4)
-    assert crossover.contract() == inner_crossover.contract()
     with pytest.raises(AttributeError):
         crossover.prob = 0.2
 
@@ -186,7 +185,6 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
     assert isinstance(mutation, Mutation)
     assert roles_of(type(mutation))[0].name == "mutation"
     assert (mutation.prob, mutation.prob_var) == (0.3, 0.4)
-    assert mutation.contract() == inner_mutation.contract()
     with pytest.raises(AttributeError):
         mutation.prob = 0.2
 

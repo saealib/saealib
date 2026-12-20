@@ -561,7 +561,7 @@ def test_crossover_invoking_mutation_emits_both_mutation_events() -> None:
 def _variation_runtime(*, n_offspring: int = 3, sequential: bool = False) -> _Runtime:
     problem = _direct_problem()
     if sequential:
-        component = _ga_for()._for_driver()
+        component = _ga_for()
         component.variation_execution = "sequential"
         strategy = _driven_strategy(
             problem, n_offspring=n_offspring, algorithm=component
@@ -714,9 +714,7 @@ def test_single_crossover_and_mutation_emit_their_own_outputs() -> None:
             return np.asarray(p) + 2.0
 
     problem = _direct_problem()
-    component = _ga_for(
-        crossover=SingleCrossover(), mutation=SingleMutation()
-    )._for_driver()
+    component = _ga_for(crossover=SingleCrossover(), mutation=SingleMutation())
     component.variation_execution = "sequential"
     runtime = _driven_runtime(
         problem,

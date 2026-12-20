@@ -16,7 +16,7 @@ from saealib.acquisition import (
     ExpectedImprovement,
     PointwiseAcquisition,
 )
-from saealib.algorithms import GA, PSO, Algorithm, AskTellAlgorithm, GenomeGA
+from saealib.algorithms import GA, PSO, Algorithm, GenomeGA
 from saealib.api import maximize, minimize
 from saealib.callback import (
     CallbackManager,
@@ -134,10 +134,8 @@ from saealib.result import Result
 from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
-    AskStage,
     CountGenerationStage,
     FeedbackStage,
-    TellStage,
 )
 from saealib.strategies import (
     DirectStrategy,
@@ -182,8 +180,6 @@ __all__ = [
     "Algorithm",
     "Archive",
     "ArchiveUpdateStage",
-    "AskStage",
-    "AskTellAlgorithm",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
     "Branch",
@@ -292,7 +288,6 @@ __all__ = [
     "Surrogate",
     "SurrogateManager",
     "SurvivorSelection",
-    "TellStage",
     "Termination",
     "TerminationCondition",
     "ThreadPoolEvaluator",

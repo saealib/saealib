@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -19,21 +18,10 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
-)
 from saealib.operators._rng import _operator_rng
 from saealib.registry import register
 from saealib.space.representation import (
-    Fixed,
     RepresentationSpec,
-    Var,
 )
 from saealib.wrappers import (
     _checked_hook_result,
@@ -70,44 +58,6 @@ class Crossover(Component):
     n_parents: int = 2
     n_children: int = 2
     prob: float = 1.0
-
-    def contract(self) -> ComponentContract:
-        """Return the crossover contract."""
-        representation = Var(name="R")
-        return ComponentContract(
-            ports={
-                "crossover": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="parents",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="GenomeBatch",
-                                bindings={
-                                    "representation": representation,
-                                    "parent_count": Fixed(value=self.n_parents),
-                                },
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="offspring",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(
-                                kind="GenomeBatch",
-                                bindings={
-                                    "representation": representation,
-                                    "candidate_count": Fixed(value=self.n_children),
-                                },
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
 
     def crossover(
         self,
@@ -454,40 +404,6 @@ class CrossoverSBX(Crossover):
         self.prob = prob
         self.eta = eta
         self.prob_var = prob_var
-
-    def contract(self) -> ComponentContract:
-        """Return the bounded real-valued crossover contract."""
-        base = super().contract()
-        role = base.ports["crossover"]
-        parent_data = role.inputs[0].data
-        offspring_data = role.outputs[0].data
-        parent_bindings = dict(parent_data.bindings)
-        offspring_bindings = dict(offspring_data.bindings)
-        parent_bindings["representation"] = Fixed(value="real")
-        offspring_bindings["representation"] = Fixed(value="real")
-        return replace(
-            base,
-            ports={
-                "crossover": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(parent_data, bindings=parent_bindings),
-                            required_services=(
-                                ServiceRequirement(name="BoundsService"),
-                            ),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(offspring_data, bindings=offspring_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
 
     def crossover_batch(
         self,
@@ -873,40 +789,6 @@ class CrossoverIntegerSBX(Crossover):
         self.eta = eta
         self.prob_var = prob_var
 
-    def contract(self) -> ComponentContract:
-        """Return the integer crossover contract."""
-        base = super().contract()
-        role = base.ports["crossover"]
-        parent_data = role.inputs[0].data
-        offspring_data = role.outputs[0].data
-        parent_bindings = dict(parent_data.bindings)
-        offspring_bindings = dict(offspring_data.bindings)
-        parent_bindings["representation"] = Fixed(value="integer")
-        offspring_bindings["representation"] = Fixed(value="integer")
-        return replace(
-            base,
-            ports={
-                "crossover": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(parent_data, bindings=parent_bindings),
-                            required_services=(
-                                ServiceRequirement(name="BoundsService"),
-                            ),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(offspring_data, bindings=offspring_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
-
     def crossover_batch(
         self,
         parents_batch: np.ndarray,
@@ -1027,37 +909,6 @@ class CrossoverCategorical(Crossover):
         super().__init__()
         self.prob = prob
 
-    def contract(self) -> ComponentContract:
-        """Return the categorical crossover contract."""
-        base = super().contract()
-        role = base.ports["crossover"]
-        parent_data = role.inputs[0].data
-        offspring_data = role.outputs[0].data
-        parent_bindings = dict(parent_data.bindings)
-        offspring_bindings = dict(offspring_data.bindings)
-        parent_bindings["representation"] = Fixed(value="categorical")
-        offspring_bindings["representation"] = Fixed(value="categorical")
-        return replace(
-            base,
-            ports={
-                "crossover": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            data=replace(parent_data, bindings=parent_bindings),
-                        ),
-                    ),
-                    outputs=(
-                        replace(
-                            role.outputs[0],
-                            data=replace(offspring_data, bindings=offspring_bindings),
-                        ),
-                    ),
-                )
-            },
-        )
-
     def crossover_batch(
         self,
         parents_batch: np.ndarray,
@@ -1148,10 +999,6 @@ class PostCrossover(Crossover):
     def prob(self) -> float:  # ty: ignore[incompatible-property-override]
         """Return the crossover probability of the wrapped crossover."""
         return self.inner.prob
-
-    def contract(self) -> ComponentContract:
-        """Return the wrapped crossover's contract."""
-        return self.inner.contract()
 
     def crossover_batch(
         self,

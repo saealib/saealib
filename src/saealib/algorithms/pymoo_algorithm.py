@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast
 
 import numpy as np
@@ -14,33 +13,12 @@ from saealib._external import (
     _pristine_copy_diagnostic,
 )
 from saealib.algorithms.base import (
-    AskTellAlgorithm,
-    ProposalRequest,
-    _AlgorithmComponent,
+    Algorithm,
     _driver_bounds,
-    algorithm_context,
 )
-from saealib.callback import PostAskEvent
 from saealib.component.bindings import _binding_of
-from saealib.core.contracts import (
-    REPEATED_ALLOWED,
-    AssumptionSet,
-    ComponentContract,
-    ExecutionContract,
-    FeedbackBatch,
-    FeedbackRequirement,
-    ProposalBatch,
-    ProposalRelations,
-)
-from saealib.core.state import (
-    POPULATIONS_MAIN,
-    RUNTIME_CANDIDATE_ID_ALLOCATOR,
-    StatePatch,
-    StateView,
-)
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError
-from saealib.identity import IDAllocator
 from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.population import (
     OBJECTIVE_SOURCE_COLUMN,
@@ -49,9 +27,7 @@ from saealib.population.population import (
 from saealib.problem.constraint import EqualityConstraint
 from saealib.problem.problem import Problem
 from saealib.problem.view import ProblemView
-from saealib.space import BoundsService
 from saealib.space.representation import RepresentationSpec
-from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from pymoo.core.problem import Problem as PymooCoreProblem
@@ -73,30 +49,6 @@ class _PymooPopulationLike(Protocol):
     def __len__(self) -> int: ...
 
 
-class _PymooContext(Protocol):
-    """Capabilities used by the pymoo adapter's synchronization helpers."""
-
-    @property
-    def problem(self) -> Problem: ...
-
-    @property
-    def population(self) -> Population: ...
-
-    @property
-    def offspring(self) -> Population | None: ...
-
-    @property
-    def rng(self) -> np.random.Generator: ...
-
-    @property
-    def candidate_id_allocator(self) -> IDAllocator: ...
-
-    @property
-    def proposal_id_allocator(self) -> IDAllocator: ...
-
-    def compiled_service(self, name: str) -> object: ...
-
-
 class _PymooAlgorithmLike(Protocol):
     @property
     def pop(self) -> _PymooPopulationLike | None:
@@ -116,78 +68,31 @@ class _PymooAlgorithmLike(Protocol):
         ...
 
 
-class PymooAlgorithm(AskTellAlgorithm):
-    """
-    Adapter wrapping a pymoo Algorithm (e.g. ``NSGA2()``) as saealib's ``Algorithm``.
+class PymooAlgorithm(Algorithm):
+    """The pymoo adapter as a driven-run algorithm component.
 
-    Lets researchers who already have a pymoo algorithm reuse it unchanged
-    inside saealib's ask-tell loop and surrogate-assisted strategies.
-
-    Parameters
-    ----------
-    pymoo_algorithm : pymoo.core.algorithm.Algorithm
-        An already-constructed pymoo algorithm instance (not yet ``setup()``).
-    allow_partial_tell : bool, optional
-        ``PreSelectionStrategy`` truncates offspring before ``tell()``, so
-        ``tell()`` may receive only a subset of what ``ask()`` produced. By
-        default this raises :class:`~saealib.exceptions.ConfigurationError`,
-        since index-coupled pymoo algorithms (e.g. differential evolution)
-        would silently misalign parents and offspring under a subset. Set
-        ``True`` to opt in and pass the subset through anyway. Default: False.
-
-    Notes
-    -----
     Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
-    No wrapped pymoo engine or pymoo operator can be written to a component spec.
+    The component keeps a private working copy of the passed engine and copies
+    it before ``ask`` and ``tell`` mutate it; reinsertion drops the working
+    copy, so the next use starts from the engine passed to the component. On
+    binding, the first engine setup draws one seed from the component's
+    position stream.
 
-    **Engine mode.** The wrapped pymoo algorithm owns its own population and
-    internal state (survival mechanics, index-coupled operators, adaptive
-    parameters). ``ctx.population`` is a *mirror*, refreshed from the pymoo
-    algorithm's own ``.pop`` at the end of every :meth:`tell`, not the source
-    of truth. This is the only way to reuse a pymoo algorithm's own
-    tested logic unchanged, but it comes with real limitations:
-
-    - **No checkpoint/resume.** ``OptimizationState.save()`` only
-      serializes saealib's own arrays; the wrapped pymoo algorithm's
-      internal state is not captured.
-    - **``n_offspring`` is ignored.** The offspring count is fixed by the
-      wrapped algorithm's own configuration (e.g. its ``pop_size``);
-      strategies that request a larger candidate pool for pre-selection
-      cannot enlarge it here.
-    - **Constrained problems combined with surrogate-only generations are
-      unsupported.** When a candidate never receives a true evaluation,
-      saealib leaves its ``g``/``cv`` at schema defaults (``0.0``, looking
-      falsely feasible) — this is an existing, library-wide limitation
-      (:class:`~saealib.surrogate.prediction.SurrogatePrediction` has no
-      ``cv`` field), not something specific to this adapter, but it means
-      ``PymooAlgorithm``'s constraint handling should not be trusted under
-      ``SurrogateOnlyLoopStage``/IB's untrue tail.
-
-    Initialization is handled by mirroring saealib's already-evaluated
-    initial population into the pymoo algorithm's own initial ``ask()``
-    result before calling ``tell()`` on it, so the initial design-of-
-    experiments is not duplicated or discarded.
-
-    A ``pymoo_idx`` column tracks each candidate's position in the pymoo
-    infill population, so that :meth:`tell` can recover the correct mapping
-    even after ``SortByScoreStage``/``TopKSelectionStage`` reorder or
-    truncate ``state.offspring`` between ``ask`` and ``tell``.
-
-    Supported: synchronous flows, and asynchronous flows that pass
-    ``allow_partial_tell=True``.  Extensible toward: asynchronous flows with
-    complete feedback.
-
-    An instance that has already run is rebuilt from a copy taken when it was
-    constructed whenever it is put back into a run: the wrapped algorithm is
-    replaced by a fresh copy of that construction-time engine, and its
-    initialization flag and infill population are reset.  An instance that has
-    never run is inserted as it is, so a ``pop_size`` changed after
-    construction is honored on its first insertion; a later re-insertion
-    returns to the construction-time setting.  If the construction-time copy
-    was unavailable (for example because the wrapped object cannot be copied),
-    the first insertion still runs and a re-insertion is rejected at the
-    commit point.
+    An engine that cannot be deep-copied is refused at construction, at
+    preparation and as a replacement. A population size that differs from the
+    running population is refused before the first seed draw and engine setup,
+    and before a replacement is published. Injected population rows are refused
+    at acceptance, and portable checkpointing is refused at construction and
+    replacement. No wrapped pymoo engine or pymoo operator can be written to a
+    component spec.
     """
+
+    _allows_concurrent_asks = False
+    _representation_requirement = RepresentationSpec(kind="vector")
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "state.checkpointable": False,
+        "population.accepts_injected_rows": False,
+    }
 
     def __init__(
         self,
@@ -195,255 +100,130 @@ class PymooAlgorithm(AskTellAlgorithm):
         *,
         allow_partial_tell: bool = False,
     ) -> None:
-        super().__init__()
         self.pymoo_algorithm = pymoo_algorithm
-        self.allow_partial_tell = allow_partial_tell
-        self._pristine = _deepcopy_or_none(pymoo_algorithm)
-        self._used = False
+        self.allow_partial_tell = bool(allow_partial_tell)
+        self._requires_complete_batch = not self.allow_partial_tell
+        self._working_engine: Any = None
         self._initialized = False
         self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)
         self._eq_idx: np.ndarray = np.empty(0, dtype=np.int64)
-        self._infills: _PymooPopulationLike | None = None
-
-    def contract(self) -> ComponentContract:
-        """Return the family contract with optional partial-feedback capability."""
-        from saealib._preparation_vocabulary import PARTIAL_ALLOWED
-
-        family = super().contract()
-        family = replace(
-            family,
-            assumptions=AssumptionSet({"state.checkpointable": False}),
-            state=replace(
-                family.state,
-                reads=(*family.state.reads, RUNTIME_CANDIDATE_ID_ALLOCATOR),
-                writes=(*family.state.writes, RUNTIME_CANDIDATE_ID_ALLOCATOR),
-            ),
-        )
-        if not self.allow_partial_tell:
-            return family
-        feedback = family.lifecycle.feedback
-        assert feedback is not None
-        return replace(
-            family,
-            lifecycle=replace(
-                family.lifecycle,
-                feedback=replace(
-                    feedback,
-                    completion=PARTIAL_ALLOWED,
-                    multiplicity=REPEATED_ALLOWED,
-                ),
-            ),
-            execution=ExecutionContract(
-                required_runtime_capabilities=("partial_feedback",),
-            ),
-        )
-
-    _candidate_id_attr = "saealib_candidate_id"
+        self._infills: Any = None
 
     def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Add a ``pymoo_idx`` column tracking position in the pymoo infill pop."""
+        """Return the column tracking position in the pymoo infill population."""
+        del problem
         return [PopulationAttribute("pymoo_idx", np.int64, (), default=-1)]
 
     def check_problem(
-        self, problem: Problem, population_size: int
+        self, problem: ProblemView, population_size: int | None
     ) -> tuple[Diagnostic, ...]:
-        """Check the engine a re-insertion would use before it is published."""
-        used = getattr(self, "_used", False)
-        pristine = getattr(self, "_pristine", None)
-        if used and pristine is None:
+        """Check the problem, the template copy, and the size before entry."""
+        _driver_bounds(cast(Any, problem))
+        if _deepcopy_or_none(self.pymoo_algorithm) is None:
             return (
                 _pristine_copy_diagnostic(
-                    f"{type(self).__name__} cannot restore its "
-                    "construction-time engine because no copy was available "
-                    "when it was constructed.",
-                    (
-                        "Construct the algorithm so its wrapped engine can be "
-                        "copied, or insert a fresh instance.",
-                    ),
+                    f"{type(self).__name__} cannot deep-copy its wrapped engine, "
+                    "so the adapter cannot keep a private working copy.",
+                    ("Construct the adapter with an engine that can be copied.",),
                 ),
             )
-        engine = pristine if used else self.pymoo_algorithm
-        return _population_size_diagnostics(self, problem, engine, population_size)
+        return _population_size_diagnostics(
+            self, problem, self.pymoo_algorithm, population_size
+        )
 
-    def _rebuild_from_pristine(self) -> None:
-        pristine = getattr(self, "_pristine", None)
-        if pristine is None:
-            raise ConfigurationError(
-                f"{type(self).__name__} cannot restore its construction-time "
-                "engine because no copy was available when it was constructed."
-            )
-        self.pymoo_algorithm = copy.deepcopy(pristine)
+    def _restore_construction_state(self) -> None:
+        """Drop the working copy and reset every attribute the first ask sets."""
+        self._working_engine = None
         self._initialized = False
+        self._ieq_idx = np.empty(0, dtype=np.int64)
+        self._eq_idx = np.empty(0, dtype=np.int64)
         self._infills = None
 
-    @property
-    def ask_notation(self) -> list[str]:
-        """LaTeX notation line for ask(): delegate to the wrapped pymoo algorithm."""
-        return [r"$\mathcal{Q} \leftarrow \text{pymoo\_algorithm.ask()}$"]
-
-    @property
-    def tell_notation(self) -> list[str]:
-        """LaTeX notation lines for tell(): delegate, then mirror the population."""
-        return [
-            r"$\text{pymoo\_algorithm.tell}(\mathcal{Q})$",
-            r"$P \leftarrow \text{pymoo\_algorithm.pop}$",
-        ]
-
-    def _build_pymoo_problem(self, ctx: _PymooContext) -> PymooCoreProblem:
-        bounds_srv = cast(BoundsService, ctx.compiled_service("BoundsService"))
-        pymoo_problem, self._ieq_idx, self._eq_idx = _build_pymoo_problem(
-            ctx.problem, bounds_srv.bounds
-        )
-        return pymoo_problem
-
-    def _assign_objectives(
-        self,
-        pymoo_pop: _PymooPopulationLike,
-        offspring: Population,
-        problem: Problem,
-        scatter_order: np.ndarray | None = None,
-    ) -> None:
-        _assign_objectives(
-            pymoo_pop,
-            offspring,
-            problem,
-            self._ieq_idx,
-            self._eq_idx,
-            scatter_order=scatter_order,
-        )
-
-    def _ensure_initialized(self, ctx: _PymooContext) -> None:
-        if self._initialized:
-            return
-        bounds_srv = cast(BoundsService, ctx.compiled_service("BoundsService"))
-        self._ieq_idx, self._eq_idx = _initialize_engine(
-            self.pymoo_algorithm,
-            ctx.population,
-            ctx.problem,
-            bounds_srv.bounds,
-            ctx.rng,
-        )
-        self._initialized = True
+    @classmethod
+    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
+        if name != "pymoo_algorithm":
+            return None
+        return _external_settings(value), None
 
     def ask(
         self,
-        request: ProposalRequest,
-        state: StateView,
-    ) -> ProposalBatch:
-        """
-        Generate offspring via the wrapped pymoo algorithm's own ``ask()``.
-
-        Parameters
-        ----------
-        ctx : ExecutionContext
-            Current optimization context.
-        provider : Dispatchable
-            Component provider.
-        n_offspring : int or None, optional
-            Ignored; the offspring count is fixed by the wrapped pymoo
-            algorithm's own configuration.
-
-        Returns
-        -------
-        Population
-            Candidates with ``x`` and ``pymoo_idx`` set.
-        """
-        del request
-        self._used = True
-        ctx = algorithm_context(state)
-        self._ensure_initialized(ctx)
-        infills = _ask_engine_infills(self.pymoo_algorithm)
-        self._infills = infills
-        x = _repair_candidates(ctx.problem, np.asarray(infills.get("X"), dtype=float))
-
-        state.dispatch(PostAskEvent(ctx=ctx, candidates=x))
-
-        population = ctx.population
-        cand = population.empty_like(capacity=len(x))
-        data = {"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)}
-        if "id" in population.schema:
-            candidate_ids = ctx.candidate_id_allocator.allocate(len(x))
-            self._set_pymoo_candidate_ids(infills, candidate_ids)
-            data["id"] = candidate_ids
-        cand._extend_internal(data, preserve_ids=True)
-        return ProposalBatch.from_allocator(
-            ctx.proposal_id_allocator,
-            candidates=cand,
-            relations=ProposalRelations(row_count=len(cand)),
-            requirements=FeedbackRequirement(quantities=()),
+        population: Population,
+        archive: Archive,
+        *,
+        n_offspring: int | None,
+        comparator: Comparator,
+    ) -> Population:
+        """Return the wrapped engine's next infill candidates."""
+        del archive, n_offspring, comparator
+        problem = self.problem
+        source = (
+            self._working_engine
+            if self._working_engine is not None
+            else self.pymoo_algorithm
         )
+        if not self._initialized:
+            size = _population_size(problem, source)
+            if size is not None and size != len(population):
+                raise _population_size_mismatch_error(self, size, len(population))
+        self._working_engine = copy.deepcopy(source)
+        engine = self._working_engine
+        if not self._initialized:
+            self._ieq_idx, self._eq_idx = _initialize_engine(
+                engine,
+                population,
+                problem,
+                _driver_bounds(problem).bounds,
+                self.rng,
+            )
+            self._initialized = True
+        infills = _ask_engine_infills(engine)
+        self._infills = infills
+        x = _repair_candidates(problem, np.asarray(infills.get("X"), dtype=float))
+        candidates = population.empty_like(capacity=len(x))
+        candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
+        return candidates
 
     def tell(
         self,
-        feedback: FeedbackBatch,
-        state: StateView,
-    ) -> StatePatch:
-        """
-        Update the wrapped pymoo algorithm, then mirror its population into ``ctx``.
-
-        Parameters
-        ----------
-        ctx : ExecutionContext
-            Current optimization context.
-        provider : Dispatchable
-            Component provider.
-        offspring : Population
-            Offspring population, possibly reordered or truncated relative
-            to what :meth:`ask` produced.
-        """
-        del feedback
-        ctx = algorithm_context(state)
-        offspring = ctx.offspring
-        if offspring is None:
-            raise ConfigurationError(
-                "PymooAlgorithm.tell() requires an offspring population"
-            )
-        assert self._infills is not None
-        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(self._infills))
+        population: Population,
+        offspring: Population,
+        feedback: FeedbackResult,
+        *,
+        comparator: Comparator,
+    ) -> None:
+        """Update the engine with the evaluated candidates and mirror its survivors."""
+        del feedback, comparator
+        self._working_engine, self._infills = copy.deepcopy(
+            (self._working_engine, self._infills)
+        )
+        engine = self._working_engine
+        pending = self._infills
+        if pending is None:
+            raise ConfigurationError("PymooAlgorithm.tell() called before ask()")
+        problem = self.problem
+        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(pending))
         infills = _tell_targets(
-            self._infills,
+            pending,
             offspring,
-            ctx.problem,
+            problem,
             self._ieq_idx,
             self._eq_idx,
             idx,
             allow_partial_tell=self.allow_partial_tell,
         )
         if "id" in offspring.schema:
-            if _candidate_ids(self._infills) is None:
-                raise ConfigurationError("pymoo infill candidate provenance is missing")
-            _scatter_candidate_ids(self._infills, offspring, idx)
-
-        self.pymoo_algorithm.tell(infills=infills)
-        self._sync_population(ctx)
-        return StatePatch(writes={POPULATIONS_MAIN: ctx.population})
-
-    @classmethod
-    def _set_pymoo_candidate_ids(
-        cls, pymoo_pop: _PymooPopulationLike, candidate_ids: np.ndarray
-    ) -> None:
-        _set_candidate_ids(pymoo_pop, candidate_ids, cls._candidate_id_attr)
-
-    @classmethod
-    def _pymoo_candidate_ids(cls, pymoo_pop: _PymooPopulationLike) -> np.ndarray | None:
-        return _candidate_ids(pymoo_pop, cls._candidate_id_attr)
-
-    def _sync_population(self, ctx: _PymooContext) -> None:
+            if infills is pending:
+                _scatter_candidate_ids(pending, offspring, idx)
+            else:
+                _set_candidate_ids(infills, offspring.get_array("id"))
+        engine.tell(infills=infills)
         _mirror_engine_population(
-            ctx.population,
-            ctx.offspring,
-            self.pymoo_algorithm.pop,
-            ctx.problem,
+            population,
+            offspring,
+            engine.pop,
+            problem,
             self._ieq_idx,
             self._eq_idx,
-        )
-
-    def _for_driver(self) -> _PymooComponent:
-        """Return this adapter as a driven-run component."""
-        _require_own_for_driver(self)
-        return _PymooComponent(
-            pymoo_algorithm=self.pymoo_algorithm,
-            allow_partial_tell=self.allow_partial_tell,
         )
 
 
@@ -724,165 +504,6 @@ def _mirror_engine_population(
         )
     population.clear()
     population._extend_internal(new_pop_data, preserve_ids=True)
-
-
-class _PymooComponent(_AlgorithmComponent):
-    """The pymoo adapter as a driven-run algorithm component.
-
-    Tested with pymoo 0.6.2 within the supported ``>=0.6.2,<0.7`` range.
-    The component keeps a private working copy of the passed engine and copies
-    it before ``ask`` and ``tell`` mutate it; reinsertion drops the working
-    copy, so the next use starts from the engine passed to the component. On
-    binding, the first engine setup draws one seed from the component's
-    position stream.
-
-    An engine that cannot be deep-copied is refused at construction, at
-    preparation and as a replacement. A population size that differs from the
-    running population is refused before the first seed draw and engine setup,
-    and before a replacement is published. Injected population rows are refused
-    at acceptance, and portable checkpointing is refused at construction and
-    replacement. No wrapped pymoo engine or pymoo operator can be written to a
-    component spec.
-    """
-
-    _allows_concurrent_asks = False
-    _representation_requirement = RepresentationSpec(kind="vector")
-    _assumptions: ClassVar[dict[str, bool]] = {
-        "state.checkpointable": False,
-        "population.accepts_injected_rows": False,
-    }
-
-    def __init__(
-        self,
-        *,
-        pymoo_algorithm: Any,
-        allow_partial_tell: bool,
-    ) -> None:
-        self.pymoo_algorithm = pymoo_algorithm
-        self.allow_partial_tell = bool(allow_partial_tell)
-        self._requires_complete_batch = not self.allow_partial_tell
-        self._working_engine: Any = None
-        self._initialized = False
-        self._ieq_idx: np.ndarray = np.empty(0, dtype=np.int64)
-        self._eq_idx: np.ndarray = np.empty(0, dtype=np.int64)
-        self._infills: Any = None
-
-    def get_required_attrs(self, problem: Problem) -> list[PopulationAttribute]:
-        """Return the column tracking position in the pymoo infill population."""
-        del problem
-        return [PopulationAttribute("pymoo_idx", np.int64, (), default=-1)]
-
-    def check_problem(
-        self, problem: ProblemView, population_size: int | None
-    ) -> tuple[Diagnostic, ...]:
-        """Check the problem, the template copy, and the size before entry."""
-        _driver_bounds(cast(Any, problem))
-        if _deepcopy_or_none(self.pymoo_algorithm) is None:
-            return (
-                _pristine_copy_diagnostic(
-                    f"{type(self).__name__} cannot deep-copy its wrapped engine, "
-                    "so the adapter cannot keep a private working copy.",
-                    ("Construct the adapter with an engine that can be copied.",),
-                ),
-            )
-        return _population_size_diagnostics(
-            self, problem, self.pymoo_algorithm, population_size
-        )
-
-    def _restore_construction_state(self) -> None:
-        """Drop the working copy and reset every attribute the first ask sets."""
-        self._working_engine = None
-        self._initialized = False
-        self._ieq_idx = np.empty(0, dtype=np.int64)
-        self._eq_idx = np.empty(0, dtype=np.int64)
-        self._infills = None
-
-    @classmethod
-    def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
-        if name != "pymoo_algorithm":
-            return None
-        return _external_settings(value), None
-
-    def ask(
-        self,
-        population: Population,
-        archive: Archive,
-        *,
-        n_offspring: int | None,
-        comparator: Comparator,
-    ) -> Population:
-        """Return the wrapped engine's next infill candidates."""
-        del archive, n_offspring, comparator
-        problem = self.problem
-        source = (
-            self._working_engine
-            if self._working_engine is not None
-            else self.pymoo_algorithm
-        )
-        if not self._initialized:
-            size = _population_size(problem, source)
-            if size is not None and size != len(population):
-                raise _population_size_mismatch_error(self, size, len(population))
-        self._working_engine = copy.deepcopy(source)
-        engine = self._working_engine
-        if not self._initialized:
-            self._ieq_idx, self._eq_idx = _initialize_engine(
-                engine,
-                population,
-                problem,
-                _driver_bounds(problem).bounds,
-                self.rng,
-            )
-            self._initialized = True
-        infills = _ask_engine_infills(engine)
-        self._infills = infills
-        x = _repair_candidates(problem, np.asarray(infills.get("X"), dtype=float))
-        candidates = population.empty_like(capacity=len(x))
-        candidates.extend({"x": x, "pymoo_idx": np.arange(len(x), dtype=np.int64)})
-        return candidates
-
-    def tell(
-        self,
-        population: Population,
-        offspring: Population,
-        feedback: FeedbackResult,
-        *,
-        comparator: Comparator,
-    ) -> None:
-        """Update the engine with the evaluated candidates and mirror its survivors."""
-        del feedback, comparator
-        self._working_engine, self._infills = copy.deepcopy(
-            (self._working_engine, self._infills)
-        )
-        engine = self._working_engine
-        pending = self._infills
-        if pending is None:
-            raise ConfigurationError("PymooAlgorithm.tell() called before ask()")
-        problem = self.problem
-        idx = _validate_idx(offspring.get_array("pymoo_idx"), len(pending))
-        infills = _tell_targets(
-            pending,
-            offspring,
-            problem,
-            self._ieq_idx,
-            self._eq_idx,
-            idx,
-            allow_partial_tell=self.allow_partial_tell,
-        )
-        if "id" in offspring.schema:
-            if infills is pending:
-                _scatter_candidate_ids(pending, offspring, idx)
-            else:
-                _set_candidate_ids(infills, offspring.get_array("id"))
-        engine.tell(infills=infills)
-        _mirror_engine_population(
-            population,
-            offspring,
-            engine.pop,
-            problem,
-            self._ieq_idx,
-            self._eq_idx,
-        )
 
 
 def _survivor_objective_sources(

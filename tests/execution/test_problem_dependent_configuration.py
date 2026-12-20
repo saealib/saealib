@@ -88,9 +88,9 @@ def _algorithm_for_source(kind: str, source: Problem) -> Any:
     if kind == "ga":
         return _ga(source)
     if kind == "pso":
-        return PSO()._for_driver()
+        return PSO()
     assert kind == "pymoo"
-    return PymooAlgorithm(PymooGA(pop_size=4))._for_driver()
+    return PymooAlgorithm(PymooGA(pop_size=4))
 
 
 def _run_direct(algorithm: Any, problem: Problem) -> Any:
@@ -320,8 +320,8 @@ def test_configuration_drops_bounds_and_problem_and_keeps_direction() -> None:
     source = _box_problem(2, -5.0, 5.0)
     for algorithm in (
         _ga(source),
-        PSO()._for_driver(),
-        PymooAlgorithm(PymooGA(pop_size=4))._for_driver(),
+        PSO(),
+        PymooAlgorithm(PymooGA(pop_size=4)),
     ):
         parameters = dict(
             capture_configuration(build_tree(algorithm))[Position.root()].parameters
@@ -379,7 +379,7 @@ def test_an_inner_optimization_is_not_refused_for_the_outer_problem() -> None:
     problem = _sphere_problem(n_obj=2)
     outer = _direct_component(n_offspring=3, algorithm=_ga(problem))
     outer.inner = Optimizer(
-        strategy=_direct_component(n_offspring=3, algorithm=PSO()._for_driver()),
+        strategy=_direct_component(n_offspring=3, algorithm=PSO()),
         initializer=DrivenRandom(8, 5),
         termination=max_gen(2),
     )
@@ -513,7 +513,7 @@ def test_swarm_rejects_incompatible_bound_problem_before_initial_evaluation() ->
         (_sphere_problem(n_obj=2), "one objective"),
         (_mixed_problem(), "continuous"),
     ):
-        algorithm = PSO()._for_driver()
+        algorithm = PSO()
         strategy = _direct_component(n_offspring=4, algorithm=algorithm)
         root = Optimizer(
             strategy=strategy, initializer=DrivenRandom(8, 5), termination=max_gen(2)
@@ -537,7 +537,7 @@ def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
-        replacement = PSO()._for_driver()
+        replacement = PSO()
         runtime.request(
             ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
         )

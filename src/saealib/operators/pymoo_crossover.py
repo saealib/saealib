@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Any, Protocol
 
 import numpy as np
 
 from saealib._external import _external_settings
-from saealib.core.contracts import ComponentContract, ServiceRequirement
 from saealib.operators._rng import _operator_rng
 from saealib.operators.crossover import Crossover
 
@@ -110,27 +108,6 @@ class PymooCrossover(Crossover):
         if name != "operator":
             return None
         return _external_settings(value), None
-
-    def contract(self) -> ComponentContract:
-        """Return the wrapped crossover contract."""
-        base = super().contract()
-        role = base.ports["crossover"]
-        return replace(
-            base,
-            ports={
-                "crossover": replace(
-                    role,
-                    inputs=(
-                        replace(
-                            role.inputs[0],
-                            required_services=(
-                                ServiceRequirement(name="BoundsService"),
-                            ),
-                        ),
-                    ),
-                )
-            },
-        )
 
     def _pymoo_problem(
         self, dim: int, bounds: tuple[np.ndarray, np.ndarray] | None

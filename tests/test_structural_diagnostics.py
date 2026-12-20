@@ -34,14 +34,6 @@ NEW_CODES = [
 ]
 
 
-def test_the_compiler_path_reexports_the_same_diagnostic_objects() -> None:
-    from saealib.core.compiler import diagnostics as compiler_diagnostics
-
-    assert compiler_diagnostics.Diagnostic is Diagnostic
-    assert compiler_diagnostics.DIAGNOSTIC_CODES is DIAGNOSTIC_CODES
-    assert compiler_diagnostics.Severity is Severity
-
-
 def test_a_diagnostic_accepts_a_contract_path_or_a_position() -> None:
     contract_path = Diagnostic(
         severity=Severity.ERROR,

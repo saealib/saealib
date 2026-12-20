@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from saealib.core.compiler.diagnostics import DIAGNOSTIC_CODES
+from saealib.diagnostics import DIAGNOSTIC_CODES
 
 
 def test_pymoo_diagnostic_code_is_persistently_registered() -> None:

@@ -12,31 +12,9 @@ from saealib._deprecation import (
     deprecated_function,
     warn_deprecated,
 )
-from saealib.core.compiler.contract_diagnostics import (
-    _optimizer_configuration_diagnostics,
-)
-from saealib.core.compiler.lowerer import lower_pipeline
-from saealib.execution import (
-    SerialEvaluator,
-)
 from saealib.identity import PopulationAttribute
-from saealib.pipeline import Pipeline
 from saealib.population import Archive, ParetoArchive, Population
-from saealib.problem import ConstraintHandler, Problem
-from saealib.stages import (
-    ArchiveUpdateStage,
-    AskStage,
-    CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
-    FeedbackStage,
-    TellStage,
-    stage_component,
-)
-from saealib.strategies.base import OptimizationStrategy
+from saealib.problem import Problem
 
 
 def _problem() -> Problem:
@@ -154,30 +132,6 @@ def test_archive_dense_view_warns_and_keeps_alias(archive_type, warning_name) ->
     assert archive._dense_numeric_view is view
 
 
-class _GraphOnlyStrategy(OptimizationStrategy):
-    """Custom strategy that lowers its own component graph."""
-
-    requires_surrogate = False
-
-    def build_graph(self, provider):
-        return lower_pipeline(
-            Pipeline(
-                steps=[
-                    stage_component(CountGenerationStage()),
-                    stage_component(AskStage(provider.algorithm, n_offspring=2)),
-                    stage_component(EvaluationPlanStage(None)),
-                    stage_component(EvaluationSubmitStage(provider.evaluator)),
-                    stage_component(EvaluationCollectStage(provider.evaluator)),
-                    stage_component(EvaluationApplyStage()),
-                    stage_component(ArchiveUpdateStage()),
-                    stage_component(FeedbackStage(provider.feedback_builder)),
-                    stage_component(TellStage(provider.algorithm)),
-                    stage_component(EvaluationAcknowledgeStage(provider.evaluator)),
-                ]
-            )
-        )
-
-
 @pytest.mark.parametrize("failure", [AttributeError, ValueError, RuntimeError])
 def test_stack_level_falls_back_to_the_default_when_frame_introspection_fails(
     monkeypatch, failure
@@ -188,32 +142,6 @@ def test_stack_level_falls_back_to_the_default_when_frame_introspection_fails(
     monkeypatch.setattr(sys, "_getframe", refuse)
 
     assert _stacklevel_outside_package(default=7) == 7
-
-
-def test_build_graph_override_strategy_keeps_its_surrogate_requirement() -> None:
-    class SurrogateGraphOnlyStrategy(_GraphOnlyStrategy):
-        requires_surrogate = True
-
-    strategy = SurrogateGraphOnlyStrategy()
-    findings = _optimizer_configuration_diagnostics(
-        {
-            "algorithm": object(),
-            "strategy": strategy,
-            "initializer": object(),
-            "termination": object(),
-            "surrogate_manager": None,
-            "acquisition": None,
-            "evaluation_planner": None,
-            "feedback_builder": None,
-            "evaluator": SerialEvaluator(),
-            "cbmanager": object(),
-        },
-        {},
-        _problem(),
-        SerialEvaluator(),
-    )
-
-    assert any(finding.code == "missing_surrogate_manager" for finding in findings)
 
 
 def test_the_epsilon_constraint_handler_names_its_replacements() -> None:
@@ -244,34 +172,3 @@ def test_problem_eps_cv_names_the_schedule_and_the_aggregator() -> None:
     assert "EpsilonSchedule" in message
     assert "cv_aggregator" in message
     assert "EpsilonConstraintHandler" not in message
-
-
-def test_a_handler_that_moves_its_threshold_is_reported_as_a_warning() -> None:
-    from saealib import (
-        EpsilonConstraintHandler,
-        StaticToleranceHandler,
-        linear_epsilon_schedule,
-    )
-
-    def diagnostics(handler: ConstraintHandler) -> list[str]:
-        problem = Problem(
-            lambda x: float(np.asarray(x)[0]) ** 2,
-            dim=1,
-            n_obj=1,
-            direction=np.array([-1.0]),
-            lb=[-1.0],
-            ub=[1.0],
-            handler=handler,
-        )
-        return [
-            item.code
-            for item in _optimizer_configuration_diagnostics({}, {}, problem, None)
-        ]
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        moving = EpsilonConstraintHandler(linear_epsilon_schedule(eps0=0.4, n_gen=3))
-    assert "constraint_handler_threshold_moves" in diagnostics(moving)
-    assert "constraint_handler_threshold_moves" not in diagnostics(
-        StaticToleranceHandler()
-    )

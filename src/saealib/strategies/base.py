@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, cast
 
-from saealib.core.compiler.regions import _structural_stages
+from saealib._pipeline_regions import _structural_stages
 from saealib.core.contracts import ComponentContract, PortContract, StateContract
 from saealib.core.state import PENDING_EVALUATIONS
 from saealib.optimizer import ComponentProvider

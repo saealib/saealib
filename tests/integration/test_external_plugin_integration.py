@@ -21,12 +21,9 @@ from external_plugin_fixture import (
     MAPElitesPlugin,
     MOEADPlugin,
     MultiFidelityPlugin,
-    build_plugin_graph,
 )
 
 from saealib._observations import ObservationBatch
-from saealib.core.compiler import Compiler
-from saealib.core.compiler.diagnostics import Severity
 from saealib.population import Population
 
 
@@ -44,17 +41,6 @@ def test_external_plugin_proposes_evaluates_and_delivers_feedback() -> None:
     assert observations.candidate_ids.tolist() == candidate_ids.tolist()
     assert feedback.observations is observations
     assert fixture.feedback_state[proposal.proposal_id] is feedback
-
-
-def test_external_plugin_component_compiles_without_error_diagnostics() -> None:
-    plan = Compiler().compile(build_plugin_graph())
-
-    assert not [
-        diagnostic
-        for diagnostic in plan.diagnostics
-        if diagnostic.severity is Severity.ERROR
-    ]
-    assert plan.graph.node_by_id("external_plugin").component is not None
 
 
 def test_differential_evolution_preserves_targets_and_replaces_improvements() -> None:

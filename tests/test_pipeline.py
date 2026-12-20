@@ -14,7 +14,7 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.base import Algorithm
-from saealib.core import Condition, StateContract
+from saealib.core import StateContract
 from saealib.core.contracts import (
     FeedbackBatch,
     FeedbackRequirement,
@@ -23,7 +23,7 @@ from saealib.core.contracts import (
 )
 from saealib.core.state import POPULATIONS_MAIN, StatePatch, StateView
 from saealib.execution.evaluator import SerialEvaluator
-from saealib.pipeline import Branch, Loop, Pipeline, Repeat, Stage
+from saealib.pipeline import Branch, Condition, Loop, Pipeline, Repeat, Stage
 from saealib.population import Archive, Population
 from saealib.stages import (
     AcquisitionStage,

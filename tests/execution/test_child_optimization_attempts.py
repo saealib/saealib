@@ -436,7 +436,7 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
     first = _runtime_configured(root, _problem(1, n_obj=1), ScriptedEvaluator(), seed=1)
     try:
         first_comparator = child.comparator
-        assert type(first_comparator.comparator).__name__ == "SingleObjectiveComparator"
+        assert type(first_comparator).__name__ == "SingleObjectiveComparator"
     finally:
         first.close()
     second = _runtime_configured(
@@ -444,7 +444,7 @@ def test_reusing_an_inner_optimizer_in_another_run_rechooses_its_comparator() ->
     )
     try:
         assert child.comparator is not first_comparator
-        assert type(child.comparator.comparator).__name__ == "NSGA2Comparator"
+        assert type(child.comparator).__name__ == "NSGA2Comparator"
         assert second.tree.position_of(child.comparator).parts
     finally:
         second.close()
@@ -472,9 +472,7 @@ def test_an_entering_optimizer_gets_a_default_comparator_and_advances() -> None:
         runtime.step()
         assert runtime.tree.position_of(entering) == position
         assert entering.comparator is not None
-        assert (
-            type(entering.comparator.comparator).__name__ == "SingleObjectiveComparator"
-        )
+        assert type(entering.comparator).__name__ == "SingleObjectiveComparator"
         assert runtime.tree.position_of(entering.comparator) != position
         _run_until_finished(runtime)
         assert entering.observation.archive.get_array("x").shape[1] == 1

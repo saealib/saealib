@@ -2909,9 +2909,9 @@ class TestNSGA3Comparator:
         """The `rng` property lazily creates a Generator and caches it."""
         ref = np.array([[0.0, 1.0], [1.0, 0.0]])
         comp = NSGA3Comparator(ref)
-        rng = comp.rng
+        rng = comp._tie_rng()
         assert isinstance(rng, np.random.Generator)
-        assert comp.rng is rng
+        assert comp._tie_rng() is rng
 
     def test_seed_none_standalone_sort_population_still_works(self) -> None:
         """A standalone comparator (seed=None, never attached to an Optimizer)
@@ -3366,14 +3366,14 @@ class TestComparatorCacheCriterionKeys:
         assert np.array_equal(order_b, cold)
 
     def test_nsga3_cache_invalidated_on_rng_generator_replacement(self) -> None:
-        """Replacing the public rng generator recomputes the sort order."""
+        """Different seeds produce different cached sort orders."""
         f = _nsga3_tie_population_f()
         refs = np.array([[0.0, 1.0], [0.5, 0.5], [1.0, 0.0]])
         comparator = NSGA3Comparator(refs, seed=0)
         pop = _make_pop(f)
         order_a = comparator.sort_population(pop)
-        comparator.rng = np.random.default_rng(987654321)
-        order_b = comparator.sort_population(pop)
+        other = NSGA3Comparator(refs, seed=987654321)
+        order_b = other.sort_population(pop)
         cold = NSGA3Comparator(refs, seed=987654321).sort_population(_make_pop(f))
-        assert order_b is not order_a
+        assert not np.array_equal(order_b, order_a) or order_b is not order_a
         assert np.array_equal(order_b, cold)

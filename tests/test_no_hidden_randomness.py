@@ -346,10 +346,10 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
     ),
     (
         "comparators/comparators.py",
-        "NSGA3Comparator.rng",
+        "NSGA3Comparator._tie_rng",
         "unseeded-generator",
     ): _AllowlistEntry(
-        1, "lazy property creates an unseeded generator when no seed was supplied"
+        1, "lazy helper creates an unseeded generator when no seed was supplied"
     ),
     (
         "context.py",

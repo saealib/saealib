@@ -167,7 +167,7 @@ def test_island_observation_reports_its_subtree_problem_and_comparator() -> None
             for position in observation.tree
         )
         assert isinstance(observation.comparator, SingleObjectiveComparator)
-        assert observation.comparator is island.comparator.comparator
+        assert observation.comparator is island.comparator
         assert observation.comparator is not explicit
         assert observation.comparator.direction.tolist() == [-1.0]
     finally:
@@ -207,9 +207,7 @@ def test_branch_observation_reports_its_subtree_problem_and_comparator() -> None
             seen["tree_root"] = child.observation.tree.root_position
             seen["tree_strategy"] = child.observation.tree.position_of(child.strategy)
             seen["comparator_type"] = type(child.observation.comparator)
-            seen["comparator_inner"] = (
-                child.observation.comparator is child.comparator.comparator
-            )
+            seen["comparator_inner"] = child.observation.comparator is child.comparator
             seen["comparator_direction"] = (
                 child.observation.comparator.direction.tolist()
             )
@@ -270,7 +268,7 @@ def test_solve_observation_reports_its_subtree_problem_and_comparator() -> None:
             "strategy"
         )
         assert isinstance(result.comparator, SingleObjectiveComparator)
-        assert result.comparator is _Reporting.seen_comparator[-1].comparator
+        assert result.comparator is _Reporting.seen_comparator[-1]
         assert result.comparator is not explicit
         assert result.comparator.direction.tolist() == [-1.0]
     finally:

@@ -25,7 +25,6 @@ from typing import Any
 
 import numpy as np
 
-from saealib.comparators._component import _ComparatorComponent
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
 from saealib.population import Population
@@ -331,10 +330,7 @@ class OptimizationState:
     @property
     def comparator(self) -> Any:
         """Return the Comparator the optimization ranks with."""
-        comparator = self._comparator
-        if isinstance(comparator, _ComparatorComponent):
-            return comparator.comparator
-        return comparator
+        return self._comparator
 
     @property
     def tree(self) -> Any:

@@ -8,7 +8,7 @@ for ranking and comparing solutions in single- and multi-objective optimization.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -26,7 +26,27 @@ from saealib.comparators.nds import (
     spea2_fitness,
     spea2_truncation_order,
 )
+from saealib.component.base import Component
+from saealib.component.parameters import updates
+from saealib.component.roles import (
+    ParameterSpec,
+    Role,
+    RoleMethod,
+    register_role,
+)
 from saealib.identity import PopulationAttribute
+
+_FRAMEWORK_DEFAULT_MARK = "_framework_default_comparator"
+
+
+def _is_framework_default_comparator(component: Any) -> bool:
+    """Return whether the framework chose the comparator component."""
+    return getattr(component, _FRAMEWORK_DEFAULT_MARK, False) is True
+
+
+def _mark_framework_default_comparator(component: Any) -> None:
+    """Mark a comparator component as chosen by the framework."""
+    setattr(component, _FRAMEWORK_DEFAULT_MARK, True)
 
 
 def _direction_key(direction: np.ndarray | None) -> tuple[float, ...] | None:
@@ -44,7 +64,7 @@ if TYPE_CHECKING:
     from saealib.problem import Problem
 
 
-class Comparator(ABC):
+class Comparator(Component, ABC):
     """
     Base class for comparator.
 
@@ -72,6 +92,20 @@ class Comparator(ABC):
     """
 
     aligns_population_to_reference_points: bool = False
+
+    def set_params(self, /, **changes: Any) -> None:
+        """Apply declared parameter changes and remember the names written."""
+        super().set_params(**changes)
+        recorded = self.__dict__.get("_written_parameters", ())
+        added = tuple(name for name in changes if name not in recorded)
+        if added:
+            self.__dict__["_written_parameters"] = (*recorded, *added)
+
+    @updates("eps_cv", "eps_obj")
+    def _retune(self, eps_cv: float, eps_obj: float) -> None:
+        """Write both tolerances onto this comparator."""
+        self.eps_cv = float(eps_cv)
+        self.eps_obj = float(eps_obj)
 
     @abstractmethod
     def __init__(
@@ -229,6 +263,55 @@ class Comparator(ABC):
         """
         self.prepare_population(population)
         return self.sort_population(population)
+
+
+register_role(
+    Comparator,
+    Role(
+        name="comparator",
+        methods=(
+            RoleMethod(
+                name="rank_population",
+                parameters=(ParameterSpec("population"),),
+                returns="the row indices in ranked order",
+            ),
+            RoleMethod(
+                name="prepare_population",
+                parameters=(ParameterSpec("population"),),
+                returns="nothing; the arguments hold the materialized state",
+            ),
+            RoleMethod(
+                name="sort_population",
+                parameters=(ParameterSpec("population"),),
+                returns="the row indices in ranked order",
+            ),
+            RoleMethod(
+                name="compare_population",
+                parameters=(
+                    ParameterSpec("population"),
+                    ParameterSpec("idx_a"),
+                    ParameterSpec("idx_b"),
+                ),
+                returns="the sign of the comparison",
+            ),
+            RoleMethod(
+                name="compare",
+                parameters=(
+                    ParameterSpec("fa"),
+                    ParameterSpec("cv_a"),
+                    ParameterSpec("fb"),
+                    ParameterSpec("cv_b"),
+                ),
+                returns="the sign of the comparison",
+            ),
+            RoleMethod(
+                name="get_required_attrs",
+                parameters=(ParameterSpec("problem"),),
+                returns="the columns the ranking declares",
+            ),
+        ),
+    ),
+)
 
 
 class SingleObjectiveComparator(Comparator):
@@ -1646,37 +1729,38 @@ class NSGA3Comparator(ParetoComparator):
         """Reference points used for niche preservation."""
         return self._reference_points
 
-    @property
-    def rng(self) -> np.random.Generator:
-        """
-        Random number generator used for niche tie-breaking.
+    def _tie_rng(self) -> np.random.Generator:
+        """Return the active run stream when bound, else the private generator."""
+        from saealib.component.bindings import _binding_of
 
-        Lazily created on first access if no seed was supplied at
-        construction time, so an owner can inject a generator
-        spawned from the master ``ctx.rng`` before this property is ever
-        read.
-
-        This generator is owned privately by the comparator once injected or
-        lazily created: it advances independently of ``ctx.rng`` and is not
-        part of :meth:`~saealib.context.OptimizationState.save`'s serialized
-        state, so checkpoint resume re-spawns a fresh one rather than
-        continuing this generator's own draw sequence.
-        """
+        if _binding_of(self) is not None:
+            return self.rng
         if self._rng is None:
             self._rng = np.random.default_rng()
         return self._rng
 
-    @rng.setter
-    def rng(self, value: np.random.Generator) -> None:
-        if value is self._rng:
-            return
-        self._rng = value
-        self._cache_token = object()
+    def rank_population(self, population: Population) -> np.ndarray:
+        """Prepare the ranking state of ``population``, then order its rows."""
+        self.prepare_population(population)
+        return self.sort_population(population)
 
     def sort_population(self, population: Population) -> np.ndarray:
         """Sort by Pareto front rank then NSGA-III niche preservation."""
+        from saealib.component.bindings import _binding_of
+
+        if _binding_of(self) is not None:
+            stream = self.rng
+            return _ranked_nsga3(
+                self,
+                population,
+                ("pareto_sort", self._criterion_key(), stream),
+                lambda: stream,
+            )
         return _ranked_nsga3(
-            self, population, ("pareto_sort", self._criterion_key()), lambda: self.rng
+            self,
+            population,
+            ("pareto_sort", self._criterion_key()),
+            self._tie_rng,
         )
 
     def _criterion_key(self) -> tuple:

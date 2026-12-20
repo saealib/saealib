@@ -337,4 +337,4 @@ def test_independent_optimizers_receive_independent_default_comparators() -> Non
     _fill_defaults(second, problem)
 
     assert first.comparator is not second.comparator
-    assert first.comparator.comparator is not second.comparator.comparator
+    assert first.comparator is not second.comparator

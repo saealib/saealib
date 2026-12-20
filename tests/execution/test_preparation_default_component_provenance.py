@@ -85,7 +85,9 @@ def test_default_comparator_records_component_binding_selected(
     )
     assert _binding_diagnostics(root, problem) == []
 
-    root._prepare_comparator(problem)
+    from saealib.execution.bindings import _ensure_comparator
+
+    _ensure_comparator(root, problem)
     _, diagnostics = preparation_diagnostics(root, problem)
     selected = [
         item for item in diagnostics if item.code == "component_binding_selected"
@@ -95,7 +97,7 @@ def test_default_comparator_records_component_binding_selected(
     assert diagnostic.severity is Severity.INFO
     assert diagnostic.path == Position.parse("comparator")
     assert diagnostic.message == (
-        "comparator selected _ComparatorComponent from framework default: Selected "
+        f"comparator selected {comparator_name} from framework default: Selected "
         f"from the number of objectives: n_obj = {n_obj} uses {comparator_name}."
     )
     assert validate_preparation(root, problem) == []
@@ -106,7 +108,7 @@ def test_default_comparator_records_component_binding_selected(
         termination=None,
         comparator=default_comparator(n_obj, problem.direction),
     )
-    explicit._prepare_comparator(problem)
+    _ensure_comparator(explicit, problem)
     assert not hasattr(explicit, "_default_component_provenance")
     assert _binding_diagnostics(explicit, problem) == []
 
@@ -179,7 +181,9 @@ def test_preparation_with_default_provenance_has_no_side_effects() -> None:
     problem = _problem()
     strategy = _ib(problem)
     root = _root(strategy)
-    root._prepare_comparator(problem)
+    from saealib.execution.bindings import _ensure_comparator
+
+    _ensure_comparator(root, problem)
     before_tree = build_tree(root)
     before_fingerprint = capture_configuration(before_tree).fingerprint()
     before_state = _tree_state(before_tree)

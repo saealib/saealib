@@ -46,20 +46,6 @@ def _convert_components(value: Any, *, problem: Any = None) -> Any:
     return result if changed else value
 
 
-def _is_comparator(value: Any) -> bool:
-    from saealib.comparators.comparators import Comparator
-
-    return isinstance(value, Comparator)
-
-
-def _convert_comparator(value: Any, problem: Any) -> tuple[Any, bool]:
-    if problem is None:
-        return value, False
-    from saealib.comparators._component import _comparator_component
-
-    return _comparator_component(value, problem), True
-
-
 def _convert(
     value: Any,
     memo: dict[int, Any],
@@ -71,8 +57,6 @@ def _convert(
     converter = getattr(value, "_for_driver", None)
     if callable(converter):
         return _convert_old_style(value, converter, memo, active)
-    if problem is not None and _is_comparator(value):
-        return _convert_comparator(value, problem)
     value_type = type(value)
     if value_type is dict:
         return _convert_dict(value, memo, active, problem)
@@ -174,8 +158,6 @@ def _needs_conversion(value: Any, seen: set[int]) -> bool:
             _needs_conversion(attribute, seen) for attribute in attributes.values()
         )
     if callable(getattr(value, "_for_driver", None)):
-        return True
-    if _is_comparator(value):
         return True
     value_type = type(value)
     if value_type is dict:

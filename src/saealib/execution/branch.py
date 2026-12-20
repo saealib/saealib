@@ -154,9 +154,9 @@ def _copy_template(
         copied.initializer = None
     if "_requested_problem" in getattr(copied, "__dict__", {}):
         copied._requested_problem = problem
-    prepare = getattr(copied, "_prepare_comparator", None)
-    if callable(prepare):
-        prepare(problem)
+    from saealib.execution.bindings import _ensure_comparator
+
+    _ensure_comparator(copied, problem)
     tree = build_tree(copied, at=template_position)
     if _driver._prepare_child_comparators(tree, problem):
         tree = build_tree(copied, at=template_position)

@@ -169,8 +169,6 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     has_omitted_record = isinstance(omitted, set)
     for name in _PRESET_TOP_LEVEL_KEYS:
         value = getattr(opt, name, None)
-        if name == "comparator" and value is None:
-            value = getattr(opt, "_requested_comparator", None)
         if value is None:
             if (
                 name in {"strategy", "initializer", "termination"}
@@ -207,8 +205,6 @@ def _optimizer_to_spec(
     params: dict[str, Any] = {}
     for name in _PRESET_TOP_LEVEL_KEYS:
         value = getattr(opt, name, None)
-        if name == "comparator" and value is None:
-            value = getattr(opt, "_requested_comparator", None)
         if value is None:
             if (
                 name in {"strategy", "initializer", "termination"}

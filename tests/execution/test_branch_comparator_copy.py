@@ -9,7 +9,6 @@ from test_driver import Strategy
 
 from saealib import RandomInitializer, SerialEvaluator, max_gen
 from saealib.comparators import SingleObjectiveComparator
-from saealib.comparators._component import _comparator_component
 from saealib.execution.commit import ReplaceComponent, SetParameter
 from saealib.execution.driver import _Runtime
 from saealib.execution.driving import (
@@ -86,9 +85,7 @@ def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = caller.inner
-        replacement = _comparator_component(
-            SingleObjectiveComparator(direction=1.0), outer
-        )
+        replacement = SingleObjectiveComparator(direction=1.0)
         runtime.request(
             ReplaceComponent(runtime.tree.position_of(template.comparator), replacement)
         )
@@ -96,7 +93,7 @@ def test_a_branch_copy_uses_a_template_comparator_replaced_at_run_time() -> None
         assert template.comparator is replacement
         child = caller.children[0]
         assert child.comparator is not replacement
-        assert child.comparator.comparator.direction.tolist() == [1.0]
+        assert child.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()
 
@@ -108,14 +105,14 @@ def test_branch_default_comparator_uses_its_problem_and_written_values() -> None
     try:
         assert runtime.step() is StepStatus.ADVANCED
         template = caller.inner
-        assert template.comparator.comparator.direction.tolist() == [-1.0]
+        assert template.comparator.direction.tolist() == [-1.0]
         runtime.request(
             SetParameter(runtime.tree.position_of(template.comparator), "eps_cv", 0.25)
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert template.comparator.eps_cv == 0.25
         child = caller.children[0]
-        assert child.comparator.comparator.direction.tolist() == [1.0]
+        assert child.comparator.direction.tolist() == [1.0]
         assert child.comparator.eps_cv == 0.25
         assert child.comparator is not template.comparator
     finally:
@@ -139,7 +136,7 @@ def test_branch_explicit_comparator_copy_keeps_written_values() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert template.comparator.eps_cv == 0.25
         child = caller.children[0]
-        assert child.comparator.comparator.direction.tolist() == [1.0]
+        assert child.comparator.direction.tolist() == [1.0]
         assert child.comparator.eps_cv == 0.25
         assert child.comparator is not template.comparator
     finally:
@@ -162,7 +159,7 @@ def test_branch_copy_keeps_eps_cv_written_back_to_its_construction_value() -> No
         assert runtime.step() is StepStatus.ADVANCED
         assert template.comparator.eps_cv == 0.1
         child = caller.children[0]
-        assert child.comparator.comparator.direction.tolist() == [1.0]
+        assert child.comparator.direction.tolist() == [1.0]
         assert child.comparator.eps_cv == 0.1
     finally:
         runtime.close()
@@ -195,12 +192,12 @@ def test_a_nested_template_branch_rechooses_each_default_comparator() -> None:
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        assert outer_template.comparator.comparator.direction.tolist() == [-1.0]
-        assert inner.comparator.comparator.direction.tolist() == [-1.0]
+        assert outer_template.comparator.direction.tolist() == [-1.0]
+        assert inner.comparator.direction.tolist() == [-1.0]
         assert runtime.step() is StepStatus.ADVANCED
         copied = caller.children[0]
-        assert copied.comparator.comparator.direction.tolist() == [1.0]
-        assert copied.strategy.inner.comparator.comparator.direction.tolist() == [1.0]
+        assert copied.comparator.direction.tolist() == [1.0]
+        assert copied.strategy.inner.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()
 
@@ -225,13 +222,13 @@ def test_an_islands_template_branch_rechooses_each_island_comparator() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert [
-            island_value.comparator.comparator.direction.tolist()
+            island_value.comparator.direction.tolist()
             for island_value in template.islands
         ] == [[-1.0], [-1.0]]
         assert runtime.step() is StepStatus.ADVANCED
         copied = caller.children[0]
         assert [
-            island_value.comparator.comparator.direction.tolist()
+            island_value.comparator.direction.tolist()
             for island_value in copied.islands
         ] == [[1.0], [1.0]]
     finally:
@@ -248,11 +245,9 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         original = template.comparator
-        assert original.comparator.direction.tolist() == [-1.0]
+        assert original.direction.tolist() == [-1.0]
         position = runtime.tree.position_of(original)
-        explicit = _comparator_component(
-            SingleObjectiveComparator(direction=-1.0), outer
-        )
+        explicit = SingleObjectiveComparator(direction=-1.0)
         runtime.request(ReplaceComponent(position, explicit))
         assert runtime.step() is StepStatus.ADVANCED
         assert template.comparator is explicit
@@ -260,7 +255,7 @@ def test_returning_an_original_default_comparator_keeps_it_explicit() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert template.comparator is original
         child = caller.branched[0]
-        assert child.comparator.comparator.direction.tolist() == [-1.0]
+        assert child.comparator.direction.tolist() == [-1.0]
         assert child.comparator is not original
     finally:
         runtime.close()
@@ -279,9 +274,7 @@ def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
             initializer=RandomInitializer(1, 1),
             termination=max_gen(1),
         )
-        replacement.comparator = _comparator_component(
-            SingleObjectiveComparator(direction=-1.0), outer
-        )
+        replacement.comparator = SingleObjectiveComparator(direction=-1.0)
         template_position = runtime.tree.position_of(template)
         comparator_position = runtime.tree.position_of(original)
         runtime.request(ReplaceComponent(template_position, replacement))
@@ -290,7 +283,7 @@ def test_a_moved_default_comparator_keeps_its_framework_default_mark() -> None:
         assert caller.inner is replacement
         assert replacement.comparator is not original
         child = caller.children[0]
-        assert child.comparator.comparator.direction.tolist() == [1.0]
+        assert child.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()
 
@@ -359,6 +352,6 @@ def test_a_branch_of_a_branch_copy_rechooses_its_default_comparator() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert created
         grandchild = created[0]
-        assert grandchild.comparator.comparator.direction.tolist() == [1.0]
+        assert grandchild.comparator.direction.tolist() == [1.0]
     finally:
         runtime.close()

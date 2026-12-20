@@ -214,11 +214,8 @@ def _comparator_diagnostics(
     part: _OptimizationPart, problem: object
 ) -> tuple[Diagnostic, ...]:
     position = part.root.child_attribute("comparator")
-    wrapper = part.tree.get(position)
-    if wrapper is None or not _carries_role(wrapper, "comparator"):
-        return ()
-    comparator, error = _read_declaration(wrapper, "comparator")
-    if error is not None or comparator is _MISSING or comparator is None:
+    comparator = part.tree.get(position)
+    if comparator is None or not _carries_role(comparator, "comparator"):
         return ()
     n_obj, _ = _read_declaration(problem, "n_obj")
     diagnostics = list(_direction_length_diagnostics(comparator, position, n_obj))

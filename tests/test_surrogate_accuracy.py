@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from scipy.stats import ConstantInputWarning
 
 from saealib.surrogate.accuracy import (
     RMSE,
@@ -56,7 +57,8 @@ class TestSpearmanCorrelation:
     def test_constant_pred_returns_zero(self):
         y_true = np.array([[1.0], [2.0], [3.0]])
         y_pred = np.array([[5.0], [5.0], [5.0]])
-        result = SpearmanCorrelation().compute(y_true, y_pred)
+        with pytest.warns(ConstantInputWarning, match="constant"):
+            result = SpearmanCorrelation().compute(y_true, y_pred)
         assert result == pytest.approx(0.0)
 
 

@@ -29,3 +29,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
                 reporter.write_line("  " + problem)
     if problems and exitstatus == 0:
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+@pytest.fixture
+def checked_runtime():
+    """Open a runtime with checks for public events, state and cleanup."""
+    from _support.invariants import observe_run
+
+    return observe_run

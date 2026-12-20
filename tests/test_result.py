@@ -283,7 +283,7 @@ def test_state_properties_delegate_by_identity():
 
 
 @pytest.mark.parametrize("n_obj", (1, 2))
-def test_public_runtime_result_has_no_x_for_non_dense_spaces(n_obj):
+def test_public_runtime_result_has_no_x_for_non_dense_spaces(checked_runtime, n_obj):
     space = PermutationSpace(5)
     bounds = VectorSpace(dim=5, lb=[0.0] * 5, ub=[4.0] * 5).services.require(
         "BoundsService"
@@ -313,7 +313,7 @@ def test_public_runtime_result_has_no_x_for_non_dense_spaces(n_obj):
         initializer=GenomeInitializer(8, 8),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=2) as runtime:
+    with checked_runtime(optimizer, seed=2) as runtime:
         runtime.run()
         result = runtime.result()
 
@@ -321,7 +321,9 @@ def test_public_runtime_result_has_no_x_for_non_dense_spaces(n_obj):
     assert result.f.ndim == (1 if n_obj == 1 else 2)
 
 
-def test_public_runtime_result_stays_stable_after_continuing():
+def test_public_runtime_result_stays_stable_after_continuing(
+    checked_runtime,
+):
     problem = Problem(
         func=lambda x: np.asarray([np.sum(np.asarray(x) ** 2)]),
         dim=2,
@@ -335,7 +337,7 @@ def test_public_runtime_result_stays_stable_after_continuing():
         initializer=LHSInitializer(4, 4),
         termination=max_gen(2),
     )
-    with optimizer.create_runtime(seed=3) as runtime:
+    with checked_runtime(optimizer, seed=3) as runtime:
         runtime.step()
         held = runtime.result()
         x_before = held.x.copy()

@@ -32,12 +32,14 @@ def _environment_optimizer(shift: float) -> Optimizer:
     )
 
 
-def test_environment_archives_are_distinct_and_keep_distinct_rows() -> None:
+def test_environment_archives_are_distinct_and_keep_distinct_rows(
+    checked_runtime,
+) -> None:
     first = _environment_optimizer(0.0)
     second = _environment_optimizer(10.0)
     with (
-        first.create_runtime(seed=0) as first_runtime,
-        second.create_runtime(seed=10) as second_runtime,
+        checked_runtime(first, seed=0) as first_runtime,
+        checked_runtime(second, seed=10) as second_runtime,
     ):
         first_runtime.run()
         second_runtime.run()
@@ -54,12 +56,14 @@ def test_environment_archives_are_distinct_and_keep_distinct_rows() -> None:
     )
 
 
-def test_active_archive_selection_steps_only_the_selected_runtime() -> None:
+def test_active_archive_selection_steps_only_the_selected_runtime(
+    checked_runtime,
+) -> None:
     first = _environment_optimizer(0.0)
     second = _environment_optimizer(10.0)
     with (
-        first.create_runtime(seed=0) as first_runtime,
-        second.create_runtime(seed=10) as second_runtime,
+        checked_runtime(first, seed=0) as first_runtime,
+        checked_runtime(second, seed=10) as second_runtime,
     ):
         assert first_runtime.step().value == "advanced"
         assert second_runtime.step().value == "advanced"
@@ -100,7 +104,9 @@ def test_active_archive_selection_steps_only_the_selected_runtime() -> None:
     )
 
 
-def test_logging_generation_allows_an_empty_single_objective_archive(caplog) -> None:
+def test_logging_generation_allows_an_empty_single_objective_archive(
+    checked_runtime, caplog
+) -> None:
     problem = Problem(
         func=lambda x: float(np.sum(np.asarray(x) ** 2)),
         dim=2,
@@ -115,7 +121,7 @@ def test_logging_generation_allows_an_empty_single_objective_archive(caplog) -> 
         initializer=RandomInitializer(0, 0),
         termination=max_gen(1),
     )
-    with optimizer.create_runtime(seed=1) as runtime:
+    with checked_runtime(optimizer, seed=1) as runtime:
         state = runtime.run()
 
     assert len(state.archive) == 0

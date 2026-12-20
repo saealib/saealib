@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
+
 import numpy as np
 
 from saealib import DirectStrategy, Problem, max_fe
@@ -61,21 +63,21 @@ def _replace_with_best(shared, coordinates, state) -> None:
     shared.replace(coordinates, state.archive.get_array("x")[order[0]])
 
 
-def test_coevolution_optimizes_all_coordinate_blocks() -> None:
+def test_coevolution_optimizes_all_coordinate_blocks(checked_runtime) -> None:
     shared = _SharedVector()
     optimizers = [
         _block_optimizer(shared, block, 11 + index)
         for index, block in enumerate(COORDINATE_BLOCKS)
     ]
-    runtimes = [
-        optimizer.create_runtime(seed=11 + index)
-        for index, optimizer in enumerate(optimizers)
-    ]
-    iterators = [runtime.iterate() for runtime in runtimes]
-    states = []
-    trace = [_objective(shared.values)]
-    live = [True] * len(iterators)
-    try:
+    with ExitStack() as stack:
+        runtimes = [
+            stack.enter_context(checked_runtime(optimizer, seed=11 + index))
+            for index, optimizer in enumerate(optimizers)
+        ]
+        iterators = [runtime.iterate() for runtime in runtimes]
+        states = []
+        trace = [_objective(shared.values)]
+        live = [True] * len(iterators)
         for index, iterator in enumerate(iterators):
             states.append(next(iterator))
             _replace_with_best(shared, COORDINATE_BLOCKS[index], states[-1])
@@ -93,10 +95,6 @@ def test_coevolution_optimizes_all_coordinate_blocks() -> None:
                     continue
                 _replace_with_best(shared, COORDINATE_BLOCKS[index], states[index])
                 trace.append(_objective(shared.values))
-    finally:
-        for runtime in runtimes:
-            runtime.close()
-
     assert all(state.gen > 1 for state in states)
     assert all(state.fe == EVALUATION_BUDGET for state in states)
     assert trace[-1] < trace[0]

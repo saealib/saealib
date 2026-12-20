@@ -8,6 +8,8 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.invariants import assert_published
+from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
 from saealib import (
@@ -805,6 +807,7 @@ def test_driven_pareto_archive_uses_candidate_identity_keys() -> None:
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
+        assert_published(runtime.optimization.observation)
         assert runtime.optimization.published.pareto_archive.key_attr == "id"
         archive = runtime.optimization.published.archive
         pareto = runtime.optimization.published.pareto_archive
@@ -1612,6 +1615,7 @@ def test_a_split_plan_delivered_in_reverse_order_feeds_back_every_row() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_completed_request_feeds_back_while_its_partner_fails() -> None:
     problem = _problem()
     evaluator = ScriptedByOrder()
@@ -1635,6 +1639,7 @@ def test_a_completed_request_feeds_back_while_its_partner_fails() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_failed_plan_without_completed_rows_skips_the_selection() -> None:
     problem = _problem()
     evaluator = ScriptedByOrder()

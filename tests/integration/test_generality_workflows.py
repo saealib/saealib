@@ -298,7 +298,9 @@ def test_async_optimizer_uses_single_candidate_refill_and_drains():
     assert len(result.ctx.archive) == len(np.unique(result.ctx.archive.get_array("id")))
 
 
-def test_public_runtime_runs_direct_and_scored_strategies():
+def test_public_runtime_runs_direct_and_scored_strategies(
+    checked_runtime,
+):
     strategies = (SteadyStateStrategy(), IndividualBasedStrategy(0.5))
     for strategy in strategies:
         optimizer = Optimizer(
@@ -307,14 +309,16 @@ def test_public_runtime_runs_direct_and_scored_strategies():
             initializer=LHSInitializer(6, 4, seed=13),
             termination=max_fe(8),
         )
-        with optimizer.create_runtime(seed=13) as runtime:
+        with checked_runtime(optimizer, seed=13) as runtime:
             runtime.run()
             result = runtime.result()
         assert result.fe == 8
         assert len(result.ctx.archive) > 0
 
 
-def test_public_runtime_invokes_ehvi_acquisition():
+def test_public_runtime_invokes_ehvi_acquisition(
+    checked_runtime,
+):
     class RecordingEHVI(EHVIAcquisition):
         def evaluate(
             self,
@@ -359,7 +363,7 @@ def test_public_runtime_invokes_ehvi_acquisition():
         termination=max_fe(8),
         comparator=ParetoComparator(direction=problem.direction),
     )
-    with optimizer.create_runtime(seed=5) as runtime:
+    with checked_runtime(optimizer, seed=5) as runtime:
         runtime.run()
         result = runtime.result()
         active_acquisition = runtime.optimizer.strategy.acquisition

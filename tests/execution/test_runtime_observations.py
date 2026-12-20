@@ -4,58 +4,17 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.builders import direct_optimizer as _optimizer
+from _support.builders import sphere_problem as _problem
+from _support.invariants import assert_same_publication
 
 from saealib import (
-    GA,
     CrossoverBLXAlpha,
-    DirectStrategy,
-    EvaluateAll,
     Islands,
-    LHSInitializer,
     MutationUniform,
     OptimizationState,
-    Optimizer,
-    Problem,
-    SequentialSelection,
-    TrueOnlyFeedback,
-    TruncationSelection,
     max_gen,
 )
-
-
-def _problem(func=None):
-    return Problem(
-        func=func or (lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2))),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-4.0, -4.0],
-        ub=[4.0, 4.0],
-    )
-
-
-def _optimizer(problem, *, crossover=None, mutation=None):
-    selected_crossover = (
-        CrossoverBLXAlpha(prob=0.9, alpha=0.4) if crossover is None else crossover
-    )
-    selected_mutation = MutationUniform(prob_var=0.1) if mutation is None else mutation
-    algorithm = GA(
-        crossover=selected_crossover,
-        mutation=selected_mutation,
-        parent_selection=SequentialSelection(),
-        survivor_selection=TruncationSelection(),
-    )
-    strategy = DirectStrategy(
-        algorithm=algorithm,
-        evaluation_planner=EvaluateAll(),
-        feedback_builder=TrueOnlyFeedback(),
-    )
-    return Optimizer(
-        problem=problem,
-        strategy=strategy,
-        initializer=LHSInitializer(10, 5),
-        termination=max_gen(3),
-    )
 
 
 def _nested_tree(problem, derived):
@@ -67,13 +26,15 @@ def _nested_tree(problem, derived):
     return Islands([inner, _optimizer(problem)], problem=problem, migration_interval=0)
 
 
-def test_public_optimization_state_isinstance_matches_emitted_state():
-    with _optimizer(_problem()).create_runtime(seed=1) as runtime:
+def test_public_optimization_state_isinstance_matches_emitted_state(
+    checked_runtime,
+):
+    with checked_runtime(_optimizer(_problem(hard_max_fe=25)), seed=1) as runtime:
         assert isinstance(runtime.run(), OptimizationState)
 
 
 @pytest.mark.parametrize("kind", ["shared", "distinct", "mixed"])
-def test_islands_counts_problem_evaluations(kind):
+def test_islands_counts_problem_evaluations(checked_runtime, kind):
     calls = []
 
     def objective(x):
@@ -91,7 +52,7 @@ def test_islands_counts_problem_evaluations(kind):
         problem=problem,
         migration_interval=0,
     )
-    with root.create_runtime(seed=11) as runtime:
+    with checked_runtime(root, seed=11) as runtime:
         last = runtime.run()
         result = runtime.result()
     assert len(calls) > 0
@@ -99,7 +60,7 @@ def test_islands_counts_problem_evaluations(kind):
 
 
 @pytest.mark.parametrize("derived", [True, False])
-def test_nested_islands_counts_follow_evaluation_ledger(derived):
+def test_nested_islands_counts_follow_evaluation_ledger(checked_runtime, derived):
     calls = []
 
     def objective(x):
@@ -109,7 +70,7 @@ def test_nested_islands_counts_follow_evaluation_ledger(derived):
     problem = _problem(objective)
     root = _nested_tree(problem, derived)
     root.islands[1].termination = max_gen(6)
-    with root.create_runtime(seed=11) as runtime:
+    with checked_runtime(root, seed=11) as runtime:
         last = runtime.run()
         result = runtime.result()
         inner = runtime.optimizer.islands[0]
@@ -119,7 +80,9 @@ def test_nested_islands_counts_follow_evaluation_ledger(derived):
     assert result.fe == len(calls)
 
 
-def test_ga_mutation_with_post_changes_offspring():
+def test_ga_mutation_with_post_changes_offspring(
+    checked_runtime,
+):
     calls = {"hook": 0}
 
     def post(rows, *args, **kwargs):
@@ -128,14 +91,16 @@ def test_ga_mutation_with_post_changes_offspring():
 
     mutation = MutationUniform(prob_var=0.1).with_post(post)
     optimizer = _optimizer(_problem(), mutation=mutation)
-    with optimizer.create_runtime(seed=1) as runtime:
+    with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()
         archive = runtime.result().ctx.archive
     assert calls["hook"] > 0
     assert np.any(np.all(archive.get_array("x") == 1.0, axis=1))
 
 
-def test_ga_crossover_with_post_changes_offspring():
+def test_ga_crossover_with_post_changes_offspring(
+    checked_runtime,
+):
     calls = {"hook": 0}
 
     def post(offspring, parents, rng, ctx=None):
@@ -145,14 +110,16 @@ def test_ga_crossover_with_post_changes_offspring():
     crossover = CrossoverBLXAlpha(prob=0.9, alpha=0.4).with_post(post)
     mutation = MutationUniform(prob_var=0.0)
     optimizer = _optimizer(_problem(), crossover=crossover, mutation=mutation)
-    with optimizer.create_runtime(seed=1) as runtime:
+    with checked_runtime(optimizer, seed=1) as runtime:
         runtime.run()
         archive = runtime.result().ctx.archive
     assert calls["hook"] > 0
     assert np.any(np.all(archive.get_array("x") == 1.0, axis=1))
 
 
-def test_failed_evaluation_keeps_merged_count_until_retry():
+def test_failed_evaluation_keeps_merged_count_until_retry(
+    checked_runtime,
+):
     calls = 0
 
     def objective(x):
@@ -168,11 +135,12 @@ def test_failed_evaluation_keeps_merged_count_until_retry():
         problem=problem,
         migration_interval=0,
     )
-    with root.create_runtime(seed=7) as runtime:
+    with checked_runtime(root, seed=7) as runtime:
         runtime.step()
         published = runtime.result()
         with pytest.raises(RuntimeError, match="evaluation stopped"):
             runtime.step()
+        assert_same_publication(published.ctx, runtime.result().ctx)
         assert runtime.result().fe == published.fe < calls
         runtime.step()
         assert runtime.result().fe == runtime.optimizer.observation.fe > calls

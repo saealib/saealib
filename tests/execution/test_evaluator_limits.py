@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 from test_branch_solve import Caller, _template
 from test_branch_solve import _problem as _branch_problem
 from test_branch_solve import _run as _branch_run
@@ -285,6 +286,7 @@ def test_async_evaluator_alone_runs_four_at_once_and_matches_serial() -> None:
     assert len(serial_obs.archive) == len(async_x) == 16
 
 
+@allows_skipped_evaluation
 def test_timeout_starts_when_work_starts_and_waiting_work_never_times_out() -> None:
     calls = {"n": 0}
     lock = threading.Lock()
@@ -332,6 +334,7 @@ def _one_row_requests(strategy: Strategy, offspring: Any) -> Any:
     )
 
 
+@allows_skipped_evaluation
 def test_one_hung_slot_still_computes_waiting_work() -> None:
     calls = {"n": 0}
     completed = {"n": 0}
@@ -381,6 +384,7 @@ def test_one_hung_slot_still_computes_waiting_work() -> None:
         evaluator.close()
 
 
+@allows_skipped_evaluation
 def test_all_hung_slots_stop_the_run_also_when_skipping() -> None:
     calls = {"n": 0}
     lock = threading.Lock()

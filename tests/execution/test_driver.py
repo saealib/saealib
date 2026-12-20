@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution.driver as driver_module
 from saealib.comparators import SingleObjectiveComparator
@@ -1645,6 +1646,7 @@ def test_a_replicate_plan_is_delivered_folded_once() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_replicate_plan_with_a_failed_replicate_writes_no_folded_value() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script = {1: [("complete", 0)], 2: [("fail", 0)]}
@@ -2438,6 +2440,7 @@ def test_a_budget_exhausted_record_is_replayed_as_unevaluated() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_timeout_replays_the_partial_value_and_leaves_the_rest_unevaluated() -> None:
     from time import sleep
 
@@ -2932,6 +2935,7 @@ def test_a_retry_replays_one_poll_as_one_delivery() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_retry_replays_a_replicate_poll_in_delivery_order() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.script = {1: [("complete", 0)], 2: [("fail", 0)]}
@@ -5588,6 +5592,7 @@ def test_max_fe_stops_at_the_charged_row_count() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_max_fe_counts_charged_rows_of_a_failed_evaluation() -> None:
     evaluator = ScriptedEvaluator()
     evaluator.default_script = [("fail", 0)]

@@ -18,6 +18,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 from test_driver_refill import Node, PollEvaluator, _make
 
 from saealib.execution.driving import StepStatus
@@ -904,6 +905,7 @@ def _seeds() -> list[int]:
 
 
 @pytest.mark.parametrize("seed", _seeds())
+@allows_skipped_evaluation
 def test_the_reference_model_matches_the_runtime(seed: int) -> None:
     _run(_script(seed))
 

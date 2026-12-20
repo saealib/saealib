@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import FixedRows
 from test_driver import ScriptedEvaluator
 from test_generation_based_runtime import _gb
@@ -737,6 +738,7 @@ def test_promotion_budget_refusal_keeps_low_values() -> None:
         assert run.optimization.finish_reason == "hard_max_fe"
 
 
+@allows_skipped_evaluation
 def test_promotion_low_failure_leaves_no_true_rows() -> None:
     problem = _problem()
     evaluator = _FidelityOffsetEvaluator()
@@ -982,6 +984,7 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
 @pytest.mark.parametrize(
     "fail_last", [True, False], ids=["last-arrival-fails", "first-arrival-fails"]
 )
+@allows_skipped_evaluation
 def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
     problem = _problem()
     evaluator = _HeldRequestOffsetEvaluator(delay=0)

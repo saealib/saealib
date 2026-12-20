@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution.driver as driver_module
 from saealib.callback import (
@@ -986,6 +987,7 @@ def test_a_promotion_plan_is_continued_and_delivered_once() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_promotion_plan_without_a_low_result_is_not_continued() -> None:
     node = Promoting()
     evaluator = PollEvaluator(delay=0)
@@ -2495,6 +2497,7 @@ def test_the_promoted_rows_follow_the_selection_order() -> None:
         runtime.close()
 
 
+@allows_skipped_evaluation
 def test_a_promotion_uses_the_last_usable_low_update() -> None:
     node = Promoting(n=2)
     evaluator = PollEvaluator(delay=0)

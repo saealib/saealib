@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
 from saealib import (
@@ -1144,6 +1145,7 @@ def _expected_positions(
     )
 
 
+@allows_skipped_evaluation
 def test_a_failed_terminal_row_leaves_the_swarm_and_keeps_the_true_values() -> None:
     problem = _sphere_problem()
     evaluator = ScriptedEvaluator()
@@ -1211,6 +1213,7 @@ def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
 
 
 @pytest.mark.parametrize("wrong_id", ["unknown", "failed_row"])
+@allows_skipped_evaluation
 def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> None:
     problem = _sphere_problem()
     swarm = _swarm(problem, cls=_FailingSwarm)

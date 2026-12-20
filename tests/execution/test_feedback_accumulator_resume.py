@@ -14,7 +14,6 @@ from saealib.core.state import (
     StateView,
 )
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,
@@ -23,6 +22,7 @@ from saealib.execution import (
     PendingEvaluation,
     SerialEvaluator,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.policies.feedback import TrueOnlyFeedback
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem

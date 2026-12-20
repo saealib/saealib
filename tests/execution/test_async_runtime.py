@@ -29,7 +29,9 @@ from saealib.core.runtime import (
 from saealib.core.state import EVALUATION_HANDLES, PENDING_EVALUATIONS
 from saealib.core.state.patch import StatePatch
 from saealib.exceptions import EvaluationFatalError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.runtime import (
     AsyncPipelineRuntime,
     _OptimizerEnvironment,
@@ -37,6 +39,7 @@ from saealib.execution.runtime import (
     default_runtime_registry,
     execute_strategy_step,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline, Stage
 from saealib.problem import Problem

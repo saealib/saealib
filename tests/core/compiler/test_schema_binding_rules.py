@@ -41,9 +41,6 @@ from saealib.core.contracts import (
     ServiceRequirement,
 )
 from saealib.exceptions import ValidationError
-from saealib.execution.evaluator import SerialEvaluator
-from saealib.execution.scheduler import AsyncEvaluationScheduler
-from saealib.islands import IslandModel
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.space import ObjectSpace, VectorSpace
@@ -639,22 +636,12 @@ def test_actual_graph_configurations_have_no_compile_errors() -> None:
     configurations: dict[str, list[Optimizer]] = {
         "default": [Optimizer(problem)],
         "surrogate": [Optimizer(problem).set_surrogate(RBFSurrogate(GaussianKernel()))],
-        "async": [
-            Optimizer(problem).set_async_evaluation_scheduler(
-                AsyncEvaluationScheduler(SerialEvaluator())
-            )
-        ],
-        "island": [
-            Optimizer(problem).set_strategy(DirectStrategy()),
-            Optimizer(_problem()).set_strategy(DirectStrategy()),
-        ],
         "pymoo": [
             Optimizer(problem)
             .set_algorithm(PymooAlgorithm(GA(pop_size=4)))
             .set_strategy(DirectStrategy())
         ],
     }
-    IslandModel(configurations["island"])
 
     errors_by_configuration: dict[str, tuple[str, ...]] = {}
     for name, optimizers in configurations.items():
@@ -671,7 +658,5 @@ def test_actual_graph_configurations_have_no_compile_errors() -> None:
     assert errors_by_configuration == {
         "default": (),
         "surrogate": (),
-        "async": (),
-        "island": (),
         "pymoo": (),
     }

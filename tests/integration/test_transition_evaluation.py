@@ -28,7 +28,9 @@ from saealib import (
     max_gen,
 )
 from saealib.exceptions import EvaluationFatalError, EvaluationProtocolError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
 from saealib.execution.evaluator import (
     NO_TELL_METADATA,
     AsyncEvaluator,
@@ -38,6 +40,7 @@ from saealib.execution.evaluator import (
 from saealib.execution.history import History, record_evaluations
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy

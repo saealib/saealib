@@ -32,7 +32,6 @@ from saealib.acquisition import AcquisitionFunction, AcquisitionResult
 from saealib.context import EvaluationPlanState, OptimizationState
 from saealib.exceptions import ValidationError
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
@@ -49,6 +48,7 @@ from saealib.execution.history import (
     record_evaluations,
     record_generation,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.policies.evaluation import EvaluateAll
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute

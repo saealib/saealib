@@ -41,7 +41,6 @@ from saealib.core.contracts import (
 from saealib.core.state import FEEDBACK_RESULT, OPTIMIZATION_STATE_INITIAL_KEYS
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.scheduler import AsyncEvaluationScheduler
-from saealib.islands import IslandModel
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies.direct import DirectStrategy
@@ -437,7 +436,7 @@ def test_resolution_rule_order_is_confluent_for_lifecycle_and_adapters() -> None
     assert all(signature == signatures[0] for signature in signatures)
 
 
-def test_five_actual_configurations_have_zero_compile_errors() -> None:
+def test_actual_configurations_have_zero_compile_errors() -> None:
     problem = _problem()
     configurations: dict[str, list[Optimizer]] = {
         "default": [Optimizer(problem)],
@@ -447,17 +446,12 @@ def test_five_actual_configurations_have_zero_compile_errors() -> None:
                 AsyncEvaluationScheduler(SerialEvaluator())
             )
         ],
-        "island": [
-            Optimizer(_problem()).set_strategy(DirectStrategy()),
-            Optimizer(_problem()).set_strategy(DirectStrategy()),
-        ],
         "pymoo": [
             Optimizer(problem)
             .set_algorithm(PymooAlgorithm(GA(pop_size=4)))
             .set_strategy(DirectStrategy())
         ],
     }
-    IslandModel(configurations["island"])
 
     for optimizers in configurations.values():
         for optimizer in optimizers:

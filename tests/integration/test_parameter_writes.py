@@ -16,7 +16,6 @@ import pytest
 
 from saealib import (
     GA,
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     CrossoverBLXAlpha,
     DirectStrategy,
@@ -36,6 +35,7 @@ from saealib.core.runtime import SetParameter
 from saealib.exceptions import ReplacementRejectedError
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 
 

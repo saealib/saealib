@@ -934,7 +934,7 @@ def test_shared_declaration_prepared_for_two_optimizers_without_cross_talk() -> 
 
 
 def test_replacement_waits_for_in_flight_async_requests() -> None:
-    from saealib.execution import AsyncEvaluationScheduler
+    from saealib.execution.scheduler import AsyncEvaluationScheduler
 
     first_algorithm = _RecordingGA()
     second_algorithm = _RecordingGA()

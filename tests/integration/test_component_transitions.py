@@ -40,13 +40,13 @@ from saealib.exceptions import (
     ValidationError,
 )
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     SerialEvaluator,
 )
 from saealib.execution.bindings import BINDING_SLOTS
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime, resolve_plan
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.problem import Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy
@@ -1785,7 +1785,8 @@ def test_a_comparator_that_refuses_its_binding_restores_the_commit() -> None:
 def test_a_failure_while_publishing_the_scheduler_restores_its_attributes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+    from saealib.execution import SerialEvaluator
+    from saealib.execution.scheduler import AsyncEvaluationScheduler
 
     optimizer = _optimizer()
     optimizer.set_async_evaluation_scheduler(

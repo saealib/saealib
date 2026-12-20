@@ -156,9 +156,6 @@ from saealib.execution.islands import Islands as Islands
 # context
 from saealib.execution.observation import OptimizationState as OptimizationState
 from saealib.execution.runtime_public import Runtime as Runtime
-from saealib.execution.scheduler import (
-    AsyncEvaluationScheduler as AsyncEvaluationScheduler,
-)
 from saealib.execution.transition import Chain as Chain
 from saealib.execution.transition import EvaluateRequest as EvaluateRequest
 from saealib.execution.transition import EvaluationOutcome as EvaluationOutcome
@@ -166,7 +163,6 @@ from saealib.execution.transition import StagedColumns as StagedColumns
 from saealib.execution.transition import Transition as Transition
 from saealib.execution.transition import TransitionContext as TransitionContext
 from saealib.execution.transition import chain as chain
-from saealib.islands import IslandModel as IslandModel
 from saealib.operators import Crossover as Crossover
 
 # operators (less common)

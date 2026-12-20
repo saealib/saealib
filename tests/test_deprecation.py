@@ -34,11 +34,11 @@ from saealib.core.compiler.lowerer import lower_pipeline
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
 from saealib.exceptions import ValidationError
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     SerialEvaluator,
 )
 from saealib.execution.runtime import execute_strategy_step
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.identity import PopulationAttribute
 from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline

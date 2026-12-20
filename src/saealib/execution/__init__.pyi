@@ -30,12 +30,8 @@ from saealib.execution.initializer import RandomInitializer as RandomInitializer
 from saealib.execution.initializer import SobolInitializer as SobolInitializer
 from saealib.execution.islands import Islands as Islands
 from saealib.execution.runtime_public import Runtime as Runtime
-from saealib.execution.scheduler import (
-    AsyncEvaluationScheduler as AsyncEvaluationScheduler,
-)
 
 __all__: list[str] = [
-    "AsyncEvaluationScheduler",
     "AsyncEvaluator",
     "EvaluationAdapter",
     "EvaluationError",

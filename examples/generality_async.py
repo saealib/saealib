@@ -1,12 +1,17 @@
+"""Run asynchronous steady-state evaluation."""
+
 from saealib import (
-    PSO,
-    AsyncEvaluationScheduler,
+    GA,
     AsyncEvaluator,
+    CrossoverBLXAlpha,
     LHSInitializer,
+    MutationUniform,
     Optimizer,
+    SequentialSelection,
     SerialEvaluator,
     SteadyStateStrategy,
-    Termination,
+    TruncationSelection,
+    max_fe,
 )
 
 try:
@@ -16,25 +21,24 @@ except ModuleNotFoundError:
 
 
 def main():
-    """Run asynchronous steady-state evaluation."""
+    """Run bounded asynchronous evaluation and return its final observation."""
     problem = reference_problem()
-    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2)
-    scheduler = AsyncEvaluationScheduler(evaluator, max_pending=2)
-    state = (
-        Optimizer(problem, seed=31)
-        .set_initializer(LHSInitializer(2, 2, 31))
-        .set_algorithm(PSO())
-        .set_strategy(SteadyStateStrategy())
-        .set_evaluator(evaluator)
-        .set_async_evaluation_scheduler(scheduler)
-        .set_termination(
-            Termination(lambda state: state.fe + len(state.pending_evaluations) >= 6)
-        )
-        .run()
+    evaluator = AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2)
+    optimizer = Optimizer(
+        problem,
+        strategy=SteadyStateStrategy(
+            algorithm=GA(
+                crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+                mutation=MutationUniform(prob=0.3),
+                parent_selection=SequentialSelection(),
+                survivor_selection=TruncationSelection(),
+            )
+        ),
+        initializer=LHSInitializer(2, 2, seed=31),
+        termination=max_fe(6),
     )
-    while state.pending_evaluations:
-        state = scheduler.poll(state, wait=True)
-    return state
+    with optimizer.create_runtime(seed=31, evaluator=evaluator) as runtime:
+        return runtime.run()
 
 
 if __name__ == "__main__":

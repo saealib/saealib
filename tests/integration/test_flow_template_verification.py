@@ -22,7 +22,10 @@ from saealib.core.compiler.adapters import AdapterInsertion
 from saealib.core.compiler.diagnostics import ContractPath
 from saealib.core.compiler.strategy_requirements import resolve_requires_surrogate
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+from saealib.execution import (
+    SerialEvaluator,
+)
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import Pipeline
 from saealib.policies.feedback import TrueOnlyFeedback

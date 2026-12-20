@@ -11,7 +11,6 @@ import pytest
 
 from saealib import (
     GA,
-    AsyncEvaluationScheduler,
     AsyncEvaluator,
     CallbackManager,
     Controller,
@@ -42,6 +41,7 @@ from saealib.core.state import SURROGATES_ACCURACY, StateKey
 from saealib.exceptions import ReplacementRejectedError, ValidationError
 from saealib.execution.runner import Runner
 from saealib.execution.runtime import create_runtime
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.surrogate import ArchiveObjectiveSet
 

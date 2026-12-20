@@ -28,7 +28,6 @@ from saealib.core.compiler.lowerer import lower_pipeline
 from saealib.core.contracts import ComponentContract, StateContract
 from saealib.core.state import POPULATIONS_MAIN, RUNTIME_RNG
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,
@@ -36,6 +35,7 @@ from saealib.execution import (
     Evaluator,
     SerialEvaluator,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.pipeline import ComponentRef, Pipeline, Stage
 from saealib.policies.feedback import ComparatorWorstFallback, TrueOnlyFeedback

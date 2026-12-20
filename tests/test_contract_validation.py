@@ -18,11 +18,9 @@ from saealib.core.compiler.contract_diagnostics import check_component_contract
 from saealib.core.compiler.diagnostics import DIAGNOSTIC_CODES
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.scheduler import AsyncEvaluationScheduler
-from saealib.islands import IslandModel
 from saealib.optimizer import Optimizer
 from saealib.policies.feedback import ComparatorWorstFallback, MixedFeedback
 from saealib.problem import Problem
-from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 from saealib.termination import Termination, max_fe
@@ -188,20 +186,6 @@ def test_supported_component_configurations_have_no_errors(kind: str) -> None:
     optimizer.resolve_defaults()
 
     _assert_only_encoder_defaults(optimizer)
-
-
-def test_island_component_configurations_have_no_diagnostics() -> None:
-    model = IslandModel(
-        (
-            Optimizer(_problem()).set_strategy(DirectStrategy(n_offspring=4)),
-            Optimizer(_problem()).set_strategy(DirectStrategy(n_offspring=4)),
-        ),
-        migration_interval=0,
-    )
-
-    for optimizer in model.optimizers:
-        optimizer.resolve_defaults()
-        _assert_only_encoder_defaults(optimizer)
 
 
 def test_pymoo_diagnostic_code_is_persistently_registered() -> None:

@@ -20,7 +20,6 @@ from saealib import (
 from saealib.acquisition import MeanPrediction
 from saealib.context import OptimizationState
 from saealib.execution import (
-    AsyncEvaluationScheduler,
     EvaluationHandle,
     EvaluationRequest,
     EvaluationStatus,
@@ -28,6 +27,7 @@ from saealib.execution import (
     Evaluator,
     SerialEvaluator,
 )
+from saealib.execution.scheduler import AsyncEvaluationScheduler
 from saealib.optimizer import Optimizer
 from saealib.problem import InequalityConstraint, Problem
 from saealib.strategies import DirectStrategy, GenerationBasedStrategy

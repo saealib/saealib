@@ -450,7 +450,7 @@ class _RollbackEvaluator(SerialEvaluator):
 
 def _swap_optimizer(mode: str) -> tuple[Optimizer, object, list[dict]]:
     from saealib import GenerationEndEvent, GenerationStartEvent
-    from saealib.execution import AsyncEvaluationScheduler
+    from saealib.execution.scheduler import AsyncEvaluationScheduler
 
     problem = Problem(
         func=lambda x: np.array([float(np.sum(np.asarray(x, dtype=float) ** 2))]),
@@ -534,7 +534,7 @@ def test_replacing_the_comparator_follows_the_running_schedule(mode: str) -> Non
         GenerationEndEvent,
         GenerationStartEvent,
     )
-    from saealib.execution import AsyncEvaluationScheduler
+    from saealib.execution.scheduler import AsyncEvaluationScheduler
 
     schedule = linear_epsilon_schedule(eps0=0.4, n_gen=3)
     handler = EpsilonConstraintHandler(schedule)

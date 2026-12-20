@@ -71,6 +71,8 @@ REMOVED_CANONICAL_ALIASES = {
     "RouletteWheelSelection",
     "MigrationPolicy",
     "AsyncScheduler",
+    "AsyncEvaluationScheduler",
+    "IslandModel",
 }
 
 
@@ -120,15 +122,17 @@ def test_removed_aliases_are_not_importable():
 
 @pytest.mark.parametrize(
     ("module_name", "name"),
-    [("saealib", name) for name in sorted(REMOVED_CANONICAL_ALIASES)],
+    [("saealib", name) for name in sorted(REMOVED_CANONICAL_ALIASES)]
+    + [("saealib.execution", "AsyncEvaluationScheduler")],
 )
-def test_removed_root_names_fail_import(module_name, name):
+def test_removed_names_fail_import(module_name, name):
     with pytest.raises(ImportError):
         exec(f"from {module_name} import {name}", {})
 
 
 def test_removed_parameter_names_fail_construction():
-    from saealib.execution import AsyncEvaluationScheduler, SerialEvaluator
+    from saealib.execution.evaluator import SerialEvaluator
+    from saealib.execution.scheduler import AsyncEvaluationScheduler
     from saealib.stages import FeedbackStage
 
     with pytest.raises(TypeError):

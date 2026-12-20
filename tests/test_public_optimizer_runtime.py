@@ -19,7 +19,6 @@ from saealib import (
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
-    IslandModel,
     LHSInitializer,
     LocalSurrogateManager,
     MutationUniform,
@@ -446,8 +445,9 @@ def test_public_optimizer_names_driven_class_and_keeps_other_names() -> None:
         assert not hasattr(saealib.Optimizer, name)
     assert saealib.Result is Result
     assert not hasattr(Result, "from_state")
-    assert saealib.IslandModel is IslandModel
-    assert hasattr(saealib, "AsyncEvaluationScheduler")
+    assert saealib.Islands is not None
+    assert not hasattr(saealib, "IslandModel")
+    assert not hasattr(saealib, "AsyncEvaluationScheduler")
     assert load_preset is nested_load_preset
     assert save_preset is nested_save_preset
 

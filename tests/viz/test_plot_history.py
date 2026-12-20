@@ -15,20 +15,19 @@ from matplotlib.figure import Figure
 
 from saealib import (
     DirectStrategy,
-    GenomeInitializer,
     Problem,
-    Termination,
     max_gen,
 )
 from saealib.algorithms import GenomeGA
+from saealib.execution.driving import Optimizer
+from saealib.execution.initializer import GenomeInitializer
 from saealib.operators import (
     OrderCrossover,
     SequentialSelection,
     SwapMutation,
     TruncationSelection,
 )
-from saealib.optimizer import Optimizer
-from saealib.result import HistorySeries, Result, _result_from_state
+from saealib.result import HistorySeries, Result
 from saealib.space import PermutationSpace
 from saealib.viz import plot_history
 
@@ -104,14 +103,14 @@ def test_non_dense_state_best_history_plot_succeeds():
         SequentialSelection(),
         TruncationSelection(),
     )
-    state = (
-        Optimizer(problem, seed=1)
-        .set_algorithm(ga)
-        .set_strategy(DirectStrategy())
-        .set_initializer(GenomeInitializer(24, 24))
-        .set_termination(Termination(max_gen(3)))
-        .set_history(["summary", "front", "population"])
-        .run()
+    optimizer = Optimizer(
+        problem,
+        strategy=DirectStrategy(algorithm=ga),
+        initializer=GenomeInitializer(24, 24),
+        termination=max_gen(3),
     )
+    with optimizer.create_runtime(seed=1, history_channels=("summary", "front")) as rt:
+        rt.run()
+        result = rt.result()
 
-    assert isinstance(plot_history(_result_from_state(state), "best"), Figure)
+    assert isinstance(plot_history(result, "best"), Figure)

@@ -14,21 +14,20 @@ from matplotlib.figure import Figure
 
 from saealib import (
     DirectStrategy,
-    GenomeInitializer,
     Problem,
-    Termination,
     max_gen,
 )
 from saealib.algorithms import GenomeGA
 from saealib.exceptions import ValidationError
+from saealib.execution.driving import Optimizer
+from saealib.execution.initializer import GenomeInitializer
 from saealib.operators import (
     OrderCrossover,
     SequentialSelection,
     SwapMutation,
     TruncationSelection,
 )
-from saealib.optimizer import Optimizer
-from saealib.result import Result, _result_from_state
+from saealib.result import Result
 from saealib.space import PermutationSpace
 from saealib.viz import plot_result
 
@@ -172,23 +171,29 @@ def _non_dense_state(n_obj: int = 2):
         SequentialSelection(),
         TruncationSelection(),
     )
-    return (
-        Optimizer(problem, seed=1)
-        .set_algorithm(ga)
-        .set_strategy(DirectStrategy())
-        .set_initializer(GenomeInitializer(24, 24))
-        .set_termination(Termination(max_gen(3)))
-        .set_history(["summary", "front", "population"])
-        .run()
+    return Optimizer(
+        problem,
+        strategy=DirectStrategy(algorithm=ga),
+        initializer=GenomeInitializer(24, 24),
+        termination=max_gen(3),
     )
 
 
 def test_non_dense_state_objective_plot_succeeds():
-    fig = plot_result(_result_from_state(_non_dense_state()), space="objective")
+    with _non_dense_state().create_runtime(
+        seed=1, history_channels=("summary",)
+    ) as runtime:
+        runtime.run()
+        result = runtime.result()
+    fig = plot_result(result, space="objective")
 
     assert isinstance(fig, Figure)
 
 
 def test_non_dense_state_decision_plot_raises_dense_view_error():
+    with _non_dense_state().create_runtime(seed=1) as runtime:
+        runtime.run()
+        result = runtime.result()
+
     with pytest.raises(ValidationError, match="does not provide a dense numeric view"):
-        plot_result(_result_from_state(_non_dense_state()), space="decision")
+        plot_result(result, space="decision")

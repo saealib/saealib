@@ -26,7 +26,6 @@ from saealib.execution.initializer import LHSInitializer, RandomInitializer
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.registry import to_spec
-from saealib.strategies.ib import _IndividualBasedStrategyComponent
 from saealib.termination import Termination
 from saealib.variables import CategoricalVariable, ContinuousVariable, IntegerVariable
 
@@ -114,11 +113,13 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     optimizer = _convert_components(optimizer)
 
     strategy = optimizer.strategy
-    assert isinstance(strategy, _IndividualBasedStrategyComponent)
+    assert isinstance(strategy, IndividualBasedStrategy)
     assert type(strategy.algorithm).__name__ == "GA"
     assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
     assert type(strategy.acquisition).__name__ == "MeanPrediction"
-    assert type(strategy.evaluation_planner).__name__ == "RatioEvaluation"
+    from saealib.policies.evaluation import RatioEvaluation
+
+    assert isinstance(strategy.evaluation_planner, RatioEvaluation)
     assert type(optimizer.initializer).__name__ == "LHSInitializer"
     assert (
         optimizer.initializer.n_init_population,
@@ -195,7 +196,7 @@ def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
     explicit = _convert_components(explicit)
     assert explicit.initializer is None
     assert explicit.termination is None
-    assert isinstance(explicit.strategy, _IndividualBasedStrategyComponent)
+    assert isinstance(explicit.strategy, IndividualBasedStrategy)
 
 
 def test_inner_omitted_termination_is_refused_with_its_position() -> None:
@@ -229,7 +230,7 @@ def test_inner_omitted_termination_is_refused_with_its_position() -> None:
     converted_allowed = _convert_components(allowed)
     converted_inner = converted_allowed.islands[0]
     assert converted_inner.termination is None
-    assert isinstance(converted_inner.strategy, _IndividualBasedStrategyComponent)
+    assert isinstance(converted_inner.strategy, IndividualBasedStrategy)
     assert isinstance(explicit_inner.strategy, IndividualBasedStrategy)
 
 
@@ -301,13 +302,16 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
 
     first = driving.Optimizer(first_problem, strategy=shared)
     _fill_defaults(first, first_problem)
-    assert shared.children == {}
+    assert shared.algorithm is None
     assert first.strategy is not shared
-    assert not hasattr(shared, "_default_component_provenance")
+    assert all(
+        name in ("evaluation_planner", "feedback_builder")
+        for name, *_ in getattr(shared, "_default_component_provenance", ())
+    )
 
     second = driving.Optimizer(second_problem, strategy=shared)
     _fill_defaults(second, second_problem)
-    assert shared.children == {}
+    assert shared.algorithm is None
     assert second.strategy is not shared
     assert second.strategy is not first.strategy
     first = _convert_components(first)

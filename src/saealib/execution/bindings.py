@@ -317,9 +317,117 @@ def _prepare_comparator(component: object, problem: object) -> None:
         prepare(problem)
 
 
-def _children_copy(strategy: object) -> dict[str, Any]:
-    children = getattr(strategy, "children", None)
-    return dict(children) if isinstance(children, Mapping) else {}
+def _strategy_child_slots(strategy: object) -> dict[str, object]:
+    """Return the non-None child attributes of a strategy component."""
+    slots: dict[str, object] = {}
+    for name in (
+        "algorithm",
+        "surrogate_manager",
+        "acquisition",
+        "evaluation_planner",
+        "feedback_builder",
+        "feature_encoder",
+    ):
+        value = getattr(strategy, name, None)
+        if value is not None:
+            slots[name] = value
+    return slots
+
+
+def _strategy_accepts_slot(strategy: object, slot: str) -> bool:
+    """Return whether ``strategy`` exposes the named child position."""
+    annotations = getattr(type(strategy), "__annotations__", {})
+    required = getattr(strategy, "_required_children", ())
+    return slot in required or slot in annotations or hasattr(strategy, slot)
+
+
+def _wrap_surrogate_argument(surrogate: object, problem: object) -> Any:
+    """Wrap a bare ``Surrogate`` in the default surrogate manager."""
+    from saealib.defaults.builtin import _default_composition
+    from saealib.surrogate.base import Surrogate
+    from saealib.surrogate.manager import SurrogateManager
+
+    if isinstance(surrogate, SurrogateManager):
+        return surrogate
+    if not isinstance(surrogate, Surrogate):
+        raise ConfigurationError(
+            "surrogate must be a Surrogate or SurrogateManager instance, "
+            f"got {type(surrogate).__name__}."
+        )
+    preset = _default_composition()
+    manager, _ = _build_components_from_spec_static(
+        preset["surrogate_manager"],
+        int(getattr(problem, "dim")),
+        getattr(problem, "direction"),
+        surrogate=surrogate,
+    )
+    return manager
+
+
+def _place_strategy_children(
+    strategy: Any,
+    children: Mapping[str, Any],
+    *,
+    problem: object | None,
+) -> tuple[Any, dict[str, Any]]:
+    """Place explicit P2 arguments on a shallow copy of ``strategy``.
+
+    Returns ``(copied_strategy, deferred)``.  ``surrogate`` values that are
+    bare ``Surrogate`` instances are deferred when ``problem`` is ``None`` so
+    the default manager can be built during preparation.
+    """
+    from saealib.algorithms.base import _require_role
+    from saealib.surrogate.base import Surrogate
+    from saealib.surrogate.manager import SurrogateManager
+
+    if not children:
+        return strategy, {}
+
+    strategy_name = type(strategy).__name__
+    slot_for_arg = {
+        "algorithm": ("algorithm", "algorithm"),
+        "acquisition": ("acquisition", "acquisition"),
+        "surrogate": ("surrogate_manager", "surrogate_manager"),
+    }
+    updates: list[tuple[str, Any]] = []
+    deferred: dict[str, Any] = {}
+
+    for arg, value in children.items():
+        slot, role = slot_for_arg[arg]
+        if not _strategy_accepts_slot(strategy, slot):
+            raise ConfigurationError(
+                f"{strategy_name} has no {slot!r} position and {arg} was also "
+                f"given; pass a strategy that accepts {arg} or drop {arg}."
+            )
+        if getattr(strategy, slot, None) is not None:
+            raise ConfigurationError(
+                f"{strategy_name} already provides {slot!r} and {arg} was also "
+                "given; pass one of them."
+            )
+        if arg == "surrogate":
+            if isinstance(value, SurrogateManager):
+                updates.append((slot, value))
+            elif isinstance(value, Surrogate):
+                if problem is None:
+                    deferred[arg] = value
+                else:
+                    updates.append((slot, _wrap_surrogate_argument(value, problem)))
+            else:
+                raise ConfigurationError(
+                    f"surrogate must be a Surrogate or SurrogateManager instance "
+                    f"for {strategy_name}, got {type(value).__name__}."
+                )
+        else:
+            checked = _require_role(value, role, owner=f"Optimizer({strategy_name})")
+            updates.append((slot, checked))
+
+    if not updates:
+        return strategy, deferred
+
+    copied = copy(strategy)
+    for slot, value in updates:
+        object.__setattr__(copied, slot, value)
+    return copied, deferred
 
 
 def _strategy_slots(
@@ -334,18 +442,15 @@ def _strategy_slots(
 def _fill_optimization_defaults(
     component: Any, problem: object, position: Any, *, outer: bool
 ) -> None:
-    from saealib.component.tree import _is_component
-
     omitted = getattr(component, "_omitted_components", None)
     if not isinstance(omitted, set):
         omitted = set()
+    pending_children = getattr(component, "_pending_strategy_children", None)
+    pending: dict[str, Any] = (
+        dict(pending_children) if isinstance(pending_children, Mapping) else {}
+    )
     strategy = getattr(component, "strategy", None)
     strategy_omitted = strategy is None and "strategy" in omitted
-    has_driver_children = (
-        strategy is not None
-        and not _is_component(strategy)
-        and callable(getattr(strategy, "_for_driver", None))
-    )
     build_spec = _spec_builder(problem)
     composition: dict[str, _Candidate] | None = None
 
@@ -371,88 +476,93 @@ def _fill_optimization_defaults(
         resolved = compose(None, _strategy_slots({}, component))
         selected = _selected(resolved, "strategy")
         if selected is not None:
-            if _is_component(selected):
-                copied = selected
-                record = _origin_record("strategy", resolved.get("strategy"), copied)
-                _merge_records(component, (record,) if record is not None else ())
-            else:
-                names = tuple(getattr(selected, "_DRIVER_CHILD_NAMES", ()))
-                children = _children_copy(selected)
-                records: list[tuple[str, str, str, int]] = []
-                for name in names:
-                    value = _selected(resolved, name)
-                    if value is None:
-                        continue
-                    children[name] = value
-                    record = _origin_record(name, resolved.get(name), value)
-                    if record is not None:
-                        records.append(record)
-                copied = copy(selected)
-                object.__setattr__(copied, "children", children)
-                _merge_records(copied, tuple(records))
-                record = _origin_record("strategy", resolved.get("strategy"), copied)
-                _merge_records(component, (record,) if record is not None else ())
-            component.strategy = copied
-            strategy = copied
-        _prepare_comparator(component, problem)
-    elif has_driver_children:
-        _prepare_comparator(component, problem)
-        names = tuple(getattr(strategy, "_DRIVER_CHILD_NAMES", ()))
-        original_children = _children_copy(strategy)
-        children = dict(original_children)
-        missing = [
-            name
-            for name in names
-            if name not in original_children
-            and name not in ("evaluation_planner", "feedback_builder")
-        ]
-        records = []
-        if missing:
-            resolved = compose(strategy, _strategy_slots(original_children, component))
-            for name in missing:
+            copied = copy(selected)
+            records: list[tuple[str, str, str, int]] = []
+            if pending:
+                copied, remaining = _place_strategy_children(
+                    copied, pending, problem=problem
+                )
+                object.__setattr__(component, "_pending_strategy_children", remaining)
+                pending = remaining
+            child_names = (
+                "algorithm",
+                "surrogate_manager",
+                "acquisition",
+                "evaluation_planner",
+                "feedback_builder",
+                "feature_encoder",
+            )
+            for name in child_names:
+                if not _strategy_accepts_slot(copied, name):
+                    continue
+                if (
+                    name
+                    in (
+                        "algorithm",
+                        "surrogate_manager",
+                        "acquisition",
+                        "feature_encoder",
+                    )
+                    and getattr(copied, name, None) is not None
+                ):
+                    continue
                 value = _selected(resolved, name)
                 if value is None:
                     continue
-                children[name] = value
+                object.__setattr__(copied, name, value)
                 record = _origin_record(name, resolved.get(name), value)
                 if record is not None:
                     records.append(record)
-        copied = copy(strategy)
-        object.__setattr__(copied, "children", children)
-        _merge_records(copied, tuple(records))
-        component.strategy = copied
-        strategy = copied
+            _merge_records(copied, tuple(records))
+            record = _origin_record("strategy", resolved.get("strategy"), copied)
+            _merge_records(component, (record,) if record is not None else ())
+            component.strategy = copied
+            strategy = copied
+        _prepare_comparator(component, problem)
     elif strategy is not None:
-        from saealib.strategies.direct import DirectStrategy
+        _prepare_comparator(component, problem)
+        if pending:
+            strategy, remaining = _place_strategy_children(
+                strategy, pending, problem=problem
+            )
+            object.__setattr__(component, "_pending_strategy_children", remaining)
+            component.strategy = strategy
+            pending = remaining
+        from saealib.strategies.base import OptimizationStrategy
 
-        if isinstance(strategy, DirectStrategy):
-            _prepare_comparator(component, problem)
-            updates: list[tuple[str, Any]] = []
-            records = []
-            direct_slots = {
-                name: getattr(strategy, name, None)
-                for name in strategy._required_children
-                if getattr(strategy, name, None) is not None
-            }
-            if getattr(strategy, "algorithm", None) is None:
-                resolved = compose(strategy, _strategy_slots(direct_slots, component))
-                value = _selected(resolved, "algorithm")
-                if value is not None:
-                    updates.append(("algorithm", value))
-                    record = _origin_record(
-                        "algorithm", resolved.get("algorithm"), value
-                    )
+        if isinstance(strategy, OptimizationStrategy) and getattr(
+            strategy, "_required_children", ()
+        ):
+            present_slots = _strategy_child_slots(strategy)
+            missing = [
+                name
+                for name in (
+                    "algorithm",
+                    "surrogate_manager",
+                    "acquisition",
+                    "feature_encoder",
+                )
+                if _strategy_accepts_slot(strategy, name) and name not in present_slots
+            ]
+            if missing:
+                resolved = compose(strategy, _strategy_slots(present_slots, component))
+                updates: list[tuple[str, Any]] = []
+                records = []
+                for name in missing:
+                    value = _selected(resolved, name)
+                    if value is None:
+                        continue
+                    updates.append((name, value))
+                    record = _origin_record(name, resolved.get(name), value)
                     if record is not None:
                         records.append(record)
-            if updates:
-                copied = copy(strategy)
-                for name, value in updates:
-                    object.__setattr__(copied, name, value)
-                _merge_records(copied, tuple(records))
-                component.strategy = copied
-                strategy = copied
-        else:
-            _prepare_comparator(component, problem)
+                if updates:
+                    copied = copy(strategy)
+                    for name, value in updates:
+                        object.__setattr__(copied, name, value)
+                    _merge_records(copied, tuple(records))
+                    component.strategy = copied
+                    strategy = copied
 
     strategy_present = strategy is not None
 
@@ -471,22 +581,7 @@ def _fill_optimization_defaults(
     if missing_init or missing_term:
         if composition is None:
             _prepare_comparator(component, problem)
-            if has_driver_children:
-                slots = _strategy_slots(_children_copy(strategy), component)
-            else:
-                from saealib.strategies.direct import DirectStrategy
-
-                if isinstance(strategy, DirectStrategy):
-                    slots = _strategy_slots(
-                        {
-                            name: getattr(strategy, name, None)
-                            for name in strategy._required_children
-                            if getattr(strategy, name, None) is not None
-                        },
-                        component,
-                    )
-                else:
-                    slots = {}
+            slots = _strategy_slots(_strategy_child_slots(strategy), component)
             resolved = compose(strategy, slots)
         else:
             resolved = composition

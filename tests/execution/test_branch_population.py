@@ -779,7 +779,8 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit() -> None:
     )
 
     algorithm = DirectStrategy(n_offspring=2, algorithm=PSO()).algorithm
-    surrogate_strategy = GenerationBasedStrategy(1)._for_driver(
+    surrogate_strategy = GenerationBasedStrategy(
+        1,
         algorithm=algorithm,
         surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         acquisition=MeanPrediction(),
@@ -1215,7 +1216,8 @@ def test_generation_based_flow_matches_the_built_in_strategy(
         termination=max_gen(generations),
     )
     flow = _GenerationBasedFlow(_algorithm(kind), inner)
-    built_in = GenerationBasedStrategy(generations)._for_driver(
+    built_in = GenerationBasedStrategy(
+        generations,
         algorithm=_algorithm(kind),
         surrogate_manager=_surrogate_manager(),
         acquisition=MeanPrediction(),

@@ -410,10 +410,15 @@ class Optimizer(Component):
         problem: Problem | None = None,
         *,
         strategy: Any = _OMITTED,
+        algorithm: Any = _OMITTED,
+        surrogate: Any = _OMITTED,
+        acquisition: Any = _OMITTED,
         initializer: Any = _OMITTED,
         termination: Any = _OMITTED,
         comparator: Comparator | None = None,
     ) -> None:
+        from saealib.execution.bindings import _place_strategy_children
+
         omitted: set[str] = set()
         if strategy is _OMITTED:
             strategy = None
@@ -424,10 +429,26 @@ class Optimizer(Component):
         if termination is _OMITTED:
             termination = None
             omitted.add("termination")
+        explicit_children: dict[str, Any] = {}
+        if algorithm is not _OMITTED and algorithm is not None:
+            explicit_children["algorithm"] = algorithm
+        if surrogate is not _OMITTED and surrogate is not None:
+            explicit_children["surrogate"] = surrogate
+        if acquisition is not _OMITTED and acquisition is not None:
+            explicit_children["acquisition"] = acquisition
+        pending_children: dict[str, Any] = {}
+        if explicit_children:
+            if strategy is None:
+                pending_children = dict(explicit_children)
+            else:
+                strategy, pending_children = _place_strategy_children(
+                    strategy, explicit_children, problem=problem
+                )
         self.strategy = strategy
         self.initializer = initializer
         self.termination = _termination_slot_value(termination)
         self._omitted_components = omitted
+        self._pending_strategy_children = pending_children
         self.comparator: Any = None
         self._requested_comparator: Comparator | None = comparator
         self._requested_problem = problem
@@ -566,7 +587,7 @@ class Optimizer(Component):
         from saealib.policies.evaluation import EvaluationPlanner
         from saealib.policies.feedback import FeedbackBuilder
         from saealib.problem import Problem
-        from saealib.strategies.base import OptimizationStrategy, _DeclarationStrategy
+        from saealib.strategies.base import OptimizationStrategy
         from saealib.surrogate.manager import SurrogateManager
         from saealib.termination import Termination
 
@@ -590,7 +611,7 @@ class Optimizer(Component):
         components: dict[str, Any] = {}
         for name, expected in (
             ("algorithm", Algorithm),
-            ("strategy", (OptimizationStrategy, _DeclarationStrategy)),
+            ("strategy", OptimizationStrategy),
             ("surrogate_manager", SurrogateManager),
             ("evaluation_planner", EvaluationPlanner),
             ("feedback_builder", FeedbackBuilder),

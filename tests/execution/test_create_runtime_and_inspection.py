@@ -268,7 +268,7 @@ def test_runtime_optimizer_assignment_names_both_remedies_and_pending_write_work
         assert runtime.optimizer.termination is replacement
 
     assert optimizer.strategy is not None
-    assert optimizer.strategy.children == {}
+    assert optimizer.strategy.algorithm is None
 
 
 def test_inspection_methods_report_filled_defaults_without_changing_the_optimizer() -> (
@@ -334,9 +334,11 @@ def test_an_uncopyable_component_is_refused_with_its_position_and_reason() -> No
 
 
 def test_a_refused_conversion_is_refused_at_its_position_and_reported() -> None:
+    strategy = IndividualBasedStrategy(0.1)
+    strategy.algorithm = _RefusesConversion()
     optimizer = _configured(
         _problem(),
-        strategy=IndividualBasedStrategy(0.1, algorithm=_RefusesConversion()),
+        strategy=strategy,
     )
 
     with pytest.raises(ConfigurationError) as refused:

@@ -165,7 +165,9 @@ def _ps(
     n_select: Any = 3,
     **options: Any,
 ):
-    return PreSelectionStrategy(n_candidates, n_select)._for_driver(
+    return PreSelectionStrategy(
+        n_candidates,
+        n_select,
         algorithm=_ga(problem) if algorithm is None else algorithm,
         surrogate_manager=_manager() if manager is None else manager,
         acquisition=MeanPrediction() if acquisition is None else acquisition,
@@ -226,7 +228,9 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     problem = _problem()
 
     def build(*, n_candidates=10, n_select=3, planner=None):
-        return PreSelectionStrategy(n_candidates, n_select)._for_driver(
+        return PreSelectionStrategy(
+            n_candidates,
+            n_select,
             algorithm=_ga(problem),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
@@ -234,7 +238,9 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
         )
 
     with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
-        PreSelectionStrategy(10, 3)._for_driver(
+        PreSelectionStrategy(
+            10,
+            3,
             algorithm=_ga(problem),
             surrogate_manager=object(),
             acquisition=MeanPrediction(),
@@ -242,19 +248,25 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     with pytest.raises(ConfigurationError, match="evaluation_planner"):
         build(planner=object())
     with pytest.raises(ConfigurationError, match="algorithm"):
-        PreSelectionStrategy(10, 3)._for_driver(
+        PreSelectionStrategy(
+            10,
+            3,
             algorithm=object(),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         )
     with pytest.raises(ConfigurationError, match="acquisition"):
-        PreSelectionStrategy(10, 3)._for_driver(
+        PreSelectionStrategy(
+            10,
+            3,
             algorithm=_ga(problem),
             surrogate_manager=_manager(),
             acquisition=object(),
         )
     with pytest.raises(ConfigurationError, match="feedback"):
-        PreSelectionStrategy(10, 3)._for_driver(
+        PreSelectionStrategy(
+            10,
+            3,
             algorithm=_ga(problem),
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
@@ -287,7 +299,9 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     planner, builder = EvaluateAll(), _RecordingFeedback()
     kept = build(planner=planner)
     assert kept.evaluation_planner is planner
-    kept_feedback = PreSelectionStrategy(10, 3)._for_driver(
+    kept_feedback = PreSelectionStrategy(
+        10,
+        3,
         algorithm=_ga(problem),
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),
@@ -301,12 +315,15 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     class DerivedPlanner(TopKEvaluation):
         pass
 
-    with pytest.raises(ConfigurationError, match="_for_driver"):
-        DerivedStrategy(10, 3)._for_driver(
-            algorithm=_ga(problem),
-            surrogate_manager=_manager(),
-            acquisition=MeanPrediction(),
-        )
+    derived = DerivedStrategy(
+        10,
+        3,
+        algorithm=_ga(problem),
+        surrogate_manager=_manager(),
+        acquisition=MeanPrediction(),
+    )
+    assert isinstance(derived, DerivedStrategy)
+    assert not hasattr(derived, "_for_driver")
     planner = DerivedPlanner(2)
     assert build(planner=planner).evaluation_planner is planner
 
@@ -1396,7 +1413,9 @@ def test_permutation_run_and_default_encoder_diagnostics() -> None:
         assert diagnostic[0].path == Position.parse("strategy")
         assert "framework default" in diagnostic[0].message
     object_problem = _missing_encoder_problem()
-    strategy = PreSelectionStrategy(4, 2)._for_driver(
+    strategy = PreSelectionStrategy(
+        4,
+        2,
         algorithm=_ga(_problem()),
         surrogate_manager=_manager(),
         acquisition=MeanPrediction(),

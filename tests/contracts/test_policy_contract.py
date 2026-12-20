@@ -347,7 +347,4 @@ def test_builtin_strategy_policy_compositions():
     assert isinstance(DirectStrategy().feedback_builder, TrueOnlyFeedback)
     assert isinstance(IndividualBasedStrategy().feedback_builder, MixedFeedback)
     assert isinstance(PreSelectionStrategy(8, 2).feedback_builder, TrueOnlyFeedback)
-    assert isinstance(GenerationBasedStrategy(1).feedback_builder, MixedFeedback)
-    assert isinstance(
-        GenerationBasedStrategy(1).true_feedback_builder, TrueOnlyFeedback
-    )
+    assert isinstance(GenerationBasedStrategy(1).feedback_builder, TrueOnlyFeedback)

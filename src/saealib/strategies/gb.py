@@ -11,23 +11,15 @@ from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.driving import _OMITTED, Proposal
+from saealib.execution.driving import Proposal
 from saealib.policies.evaluation import EvaluateAll, _validate_non_negative_int
 from saealib.policies.feedback import (
-    MixedFeedback,
     PredictedFeedback,
     TrueOnlyFeedback,
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
-from saealib.strategies.base import (
-    OptimizationStrategy,
-    _driver_children,
-    _driver_kwargs,
-)
-from saealib.strategies.base import (
-    _DeclarationStrategy as DeclarationStrategy,
-)
+from saealib.strategies.base import OptimizationStrategy
 from saealib.strategies.direct import (
     _offspring_for_feedback,
     _require_plan,
@@ -38,15 +30,17 @@ from saealib.strategies.ib import (
     _feature_encoder_diagnostics,
     _select_feature_encoder,
 )
-from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
     from saealib.problem.view import ProblemView
 
+_OWNER = "a driven GenerationBasedStrategy"
+_EMPTY_IDS = np.empty(0, dtype=np.int64)
+
 
 @register()
-class GenerationBasedStrategy(DeclarationStrategy):
-    """Generation-based strategy.
+class GenerationBasedStrategy(OptimizationStrategy):
+    """Generation-based strategy with surrogate inner generations.
 
     Parameters
     ----------
@@ -55,63 +49,23 @@ class GenerationBasedStrategy(DeclarationStrategy):
         call before one generation of true objective evaluation.
     """
 
-    feedback_builder = MixedFeedback()
-    true_feedback_builder = TrueOnlyFeedback()
-
-    def _for_driver(
-        self,
-        *,
-        algorithm: Any = _OMITTED,
-        surrogate_manager: Any = _OMITTED,
-        acquisition: Any = _OMITTED,
-        evaluation_planner: Any = _OMITTED,
-        feedback_builder: Any = _OMITTED,
-        feature_encoder: Any = _OMITTED,
-    ) -> _GenerationBasedStrategyComponent:
-        """Return this strategy's settings as a driven-run strategy component."""
-        _require_own_for_driver(self)
-        values = _driver_kwargs(
-            self.children,
-            {
-                "algorithm": algorithm,
-                "surrogate_manager": surrogate_manager,
-                "acquisition": acquisition,
-                "evaluation_planner": evaluation_planner,
-                "feedback_builder": feedback_builder,
-                "feature_encoder": feature_encoder,
-            },
-            _OMITTED,
-        )
-        return _GenerationBasedStrategyComponent(
-            gen_ctrl=self.gen_ctrl,
-            **values,
-        )
-
-    def __init__(self, gen_ctrl: int, **children: Any) -> None:
-        self.gen_ctrl = gen_ctrl
-        self.children = _driver_children(
-            type(self).__name__, self._DRIVER_CHILD_NAMES, children
-        )
-
-
-_OWNER = "a driven GenerationBasedStrategy"
-_EMPTY_IDS = np.empty(0, dtype=np.int64)
-
-
-class _GenerationBasedStrategyComponent(OptimizationStrategy):
-    """Generation-based strategy of a driven run with surrogate inner generations."""
-
     _required_children: tuple[str, ...] = (
         "algorithm",
         "evaluation_planner",
         "feedback_builder",
     )
+    algorithm: Any
+    surrogate_manager: Any
+    acquisition: Any
+    evaluation_planner: Any
+    feedback_builder: Any
+    feature_encoder: Any
 
     def __init__(
         self,
-        *,
         gen_ctrl: int,
-        algorithm: Any,
+        *,
+        algorithm: Any = None,
         surrogate_manager: Any = None,
         acquisition: Any = None,
         evaluation_planner: Any = None,
@@ -120,13 +74,17 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
     ) -> None:
         self.gen_ctrl = _validate_non_negative_int(gen_ctrl, "gen_ctrl")
         self.requires_surrogate = self.gen_ctrl > 0
-        self.algorithm: Any = _require_role(algorithm, "algorithm", owner=_OWNER)
-        self.surrogate_manager: Any = (
+        self.algorithm = (
+            None
+            if algorithm is None
+            else _require_role(algorithm, "algorithm", owner=_OWNER)
+        )
+        self.surrogate_manager = (
             None
             if surrogate_manager is None
             else _require_role(surrogate_manager, "surrogate_manager", owner=_OWNER)
         )
-        self.acquisition: Any = (
+        self.acquisition = (
             None
             if acquisition is None
             else _require_role(acquisition, "acquisition", owner=_OWNER)
@@ -160,13 +118,11 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
             )
         else:
             feedback_builder = _require_role(feedback_builder, "feedback", owner=_OWNER)
-        self.evaluation_planner: Any = evaluation_planner
-        self.feedback_builder: Any = feedback_builder
+        self.evaluation_planner = evaluation_planner
+        self.feedback_builder = feedback_builder
         if provenance:
             self._default_component_provenance = tuple(provenance)
         self.feature_encoder = feature_encoder
-        if self.gen_ctrl > 0:
-            self._require_surrogate_ready()
 
     def check_problem(
         self, problem: ProblemView, population_size: int | None

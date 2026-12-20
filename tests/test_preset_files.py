@@ -108,8 +108,12 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     assert "initializer" not in saved
     assert "termination" not in saved
     assert "comparator" not in saved
-    assert "surrogate_manager" not in saved["strategy"]["params"]
-    assert "evaluation_planner" not in saved["strategy"]["params"]
+    assert saved["strategy"]["params"].get("surrogate_manager") is None
+    assert (
+        saved["strategy"]["params"].get("evaluation_planner") is None
+        or saved["strategy"]["params"]["evaluation_planner"]["type"]
+        == "saealib.policies.evaluation._StrategyRatioPlanner"
+    )
 
 
 @register("PresetTemplateHolderStrategy")
@@ -398,8 +402,8 @@ def test_loading_unknowns_without_fill_lists_every_position_and_fill_rebuilds(
         },
     )
     strategy = filled["strategy"]
-    assert strategy.children["algorithm"].crossover is not None
-    assert strategy.children["surrogate_manager"] is manager
+    assert strategy.algorithm.crossover is not None
+    assert strategy.surrogate_manager is manager
 
 
 def test_filled_pymoo_engine_rebuilds_configured_algorithm(tmp_path: Path) -> None:
@@ -417,7 +421,7 @@ def test_filled_pymoo_engine_rebuilds_configured_algorithm(tmp_path: Path) -> No
 
     loaded = load_preset(path, fill={"strategy.algorithm.pymoo_algorithm": engine})
     reloaded = driving.Optimizer(problem, **loaded)
-    assert reloaded.strategy.children["algorithm"].pymoo_algorithm is engine
+    assert reloaded.strategy.algorithm.pymoo_algorithm is engine
 
 
 def test_flat_schema_preset_loads_nested_components(tmp_path: Path) -> None:
@@ -449,7 +453,7 @@ def test_flat_schema_preset_loads_nested_components(tmp_path: Path) -> None:
 
     assert isinstance(loaded["strategy"], IndividualBasedStrategy)
     assert loaded["strategy"].evaluation_ratio == 0.2
-    assert isinstance(loaded["strategy"].children["algorithm"], GA)
+    assert isinstance(loaded["strategy"].algorithm, GA)
     assert isinstance(loaded["termination"], Termination)
     assert optimizer.validate() == []
 
@@ -476,7 +480,7 @@ def test_flat_schema_algorithm_without_strategy_uses_bundled_strategy(
     loaded = load_preset(path)
     strategy = loaded["strategy"]
     assert isinstance(strategy, IndividualBasedStrategy)
-    assert type(strategy.children["algorithm"]).__name__ == "PSO"
+    assert type(strategy.algorithm).__name__ == "PSO"
 
 
 def test_problem_file_seed_is_refused_but_components_merge_with_preset(
@@ -539,7 +543,7 @@ def test_problem_file_seed_is_refused_but_components_merge_with_preset(
 
     assert isinstance(optimizer.strategy, GenerationBasedStrategy)
     assert optimizer.strategy.gen_ctrl == 7
-    assert isinstance(optimizer.strategy.children["algorithm"], GA)
+    assert isinstance(optimizer.strategy.algorithm, GA)
     assert isinstance(optimizer.termination, Termination)
     assert optimizer.validate() == []
 

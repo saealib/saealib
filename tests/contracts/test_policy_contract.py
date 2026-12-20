@@ -1,6 +1,3 @@
-from types import SimpleNamespace
-from typing import Any, cast
-
 import numpy as np
 import pytest
 
@@ -104,7 +101,6 @@ def test_selection_boundaries_and_empty():
     plan = TopKEvaluation(1, sanitize_nonfinite=True).plan(
         _state().offspring,
         AcquisitionResult(np.array([1.0, np.nan], dtype=np.float64)),
-        ctx=_state(),
     )
     np.testing.assert_array_equal(plan.requests[0].candidate_ids, [10])
 
@@ -128,7 +124,7 @@ def test_rbf_singular_solve_nan_flows_through_sanitized_evaluation_planning():
     assert np.all(np.isnan(scores))
 
     plan = RatioEvaluation(0.5, sanitize_nonfinite=True).plan(
-        state.offspring, AcquisitionResult(scores), ctx=state
+        state.offspring, AcquisitionResult(scores)
     )
 
     assert len(plan.requests[0].candidate_ids) >= 1
@@ -136,18 +132,16 @@ def test_rbf_singular_solve_nan_flows_through_sanitized_evaluation_planning():
 
 def test_plan_and_score_validation_covers_invalid_policy_inputs():
     state = _state()
-    request = EvaluateAll().plan(state.offspring, None, ctx=state).requests[0]
-    with pytest.raises(ValidationError, match="contain a request"):
-        EvaluationPlan(())
-    with pytest.raises(ValidationError, match="duplicate request IDs"):
-        EvaluationPlan((request, request))
+    request = EvaluateAll().plan(state.offspring, None).requests[0]
+    assert EvaluationPlan().requests == ()
+    with pytest.raises(ValidationError, match="more than one request"):
+        EvaluationPlan(requests=(request, request))
     with pytest.raises(ValidationError, match="acquisition score array"):
-        TopKEvaluation(1).plan(state.offspring, None, ctx=state)
+        TopKEvaluation(1).plan(state.offspring, None)
     with pytest.raises(ValidationError, match="float64"):
         TopKEvaluation(1).plan(
             state.offspring,
             AcquisitionResult(np.ones(2, dtype=np.float32)),
-            ctx=state,
         )
     with pytest.raises(ValidationError, match="integer"):
         select_top_k(np.ones(2, dtype=np.float64), True)
@@ -158,7 +152,6 @@ def test_plan_and_score_validation_covers_invalid_policy_inputs():
     ratio = RatioEvaluation(0.5).plan(
         state.offspring,
         AcquisitionResult(np.array([1.0, 0.0], dtype=np.float64)),
-        ctx=state,
     )
     assert len(ratio.requests[0].candidate_ids) == 1
 
@@ -169,25 +162,22 @@ def test_repeated_and_fidelity_planners_validate_and_annotate_requests():
         RepeatedEvaluation(0)
     with pytest.raises(ValidationError, match="positive integer"):
         RepeatedEvaluation(True)
-    repeated = RepeatedEvaluation(2).plan(state.offspring, None, ctx=state)
-    assert len(repeated.requests) == 2
-    assert [request.metadata["replicate"] for request in repeated.requests] == [0, 1]
-    assert all(request.metadata["plan_id"] == 0 for request in repeated.requests)
+    repeated = RepeatedEvaluation(2).plan(state.offspring, None)
+    assert len(repeated.requests) == 1
+    assert repeated.requests[0].replicates == 2
 
     with pytest.raises(ValidationError, match="non-negative integer"):
         FidelityEvaluation(-1)
-    fidelity = FidelityEvaluation(3).plan(state.offspring, None, ctx=state)
-    assert fidelity.requests[0].metadata["fidelity"] == 3
+    fidelity = FidelityEvaluation(3).plan(state.offspring, None)
+    assert fidelity.requests[0].fidelity == 3
     with pytest.raises(ValidationError, match="next_fidelity"):
         FidelityPromotion(1, 1)
     with pytest.raises(ValidationError, match="promotion_count"):
         FidelityPromotion(0, 1, promotion_count=0)
     with pytest.raises(ValidationError, match="promotion_fraction"):
         FidelityPromotion(0, 1, promotion_fraction=0.0)
-    promotion = FidelityPromotion(0, 2, promotion_count=1).plan(
-        state.offspring, None, ctx=state
-    )
-    assert promotion.continuation["kind"] == "fidelity_promotion"
+    promotion = FidelityPromotion(0, 2, promotion_count=1).plan(state.offspring, None)
+    assert promotion.completion_rule == "fidelity_promotion"
 
 
 def test_replicate_aggregation_validates_shape_and_owns_summary():
@@ -207,17 +197,13 @@ def test_replicate_aggregation_validates_shape_and_owns_summary():
     np.testing.assert_array_equal(summary.count, [2, 2])
 
 
-def test_evaluation_policies_allocate_requests():
+def test_evaluation_policies_select_candidate_ids():
     state = _state()
     acquisition = AcquisitionResult(np.array([1.0, 0.0], dtype=np.float64))
-    request = (
-        TopKEvaluation(1).plan(state.offspring, acquisition, ctx=state).requests[0]
-    )
-    assert request.request_id == 0
+    request = TopKEvaluation(1).plan(state.offspring, acquisition).requests[0]
     np.testing.assert_array_equal(request.candidate_ids, [10])
-    assert not request.x.flags.writeable
-    request_all = EvaluateAll().plan(state.offspring, None, ctx=state).requests[0]
-    assert request_all.request_id == 1
+    assert not request.candidate_ids.flags.writeable
+    request_all = EvaluateAll().plan(state.offspring, None).requests[0]
     np.testing.assert_array_equal(request_all.candidate_ids, [10, 11])
 
 
@@ -364,33 +350,4 @@ def test_builtin_strategy_policy_compositions():
     assert isinstance(GenerationBasedStrategy(1).feedback_builder, MixedFeedback)
     assert isinstance(
         GenerationBasedStrategy(1).true_feedback_builder, TrueOnlyFeedback
-    )
-
-
-def test_generation_based_policies_distinguish_bundled_and_explicit():
-    provider = SimpleNamespace(
-        algorithm=object(),
-        surrogate_manager=object(),
-        acquisition=object(),
-        evaluator=object(),
-        cbmanager=None,
-        evaluation_planner=None,
-        feedback_builder=ComparatorWorstFallback(),
-        feedback_builder_explicit=False,
-    )
-    strategy = GenerationBasedStrategy(1)
-    pipeline = cast(Any, strategy).build_pipeline(cast(Any, provider))
-    surrogate_generations = pipeline.find("surrogate_generations", recursive=True)
-    true_generation = pipeline.find("true_generation", recursive=True)
-    inner_feedback = surrogate_generations.body.stages[4]._builder
-    outer_feedback = true_generation.stages[7]._builder
-    assert isinstance(inner_feedback, PredictedFeedback)
-    assert isinstance(outer_feedback, TrueOnlyFeedback)
-
-    provider.feedback_builder = NoFeedback()
-    provider.feedback_builder_explicit = True
-    pipeline = cast(Any, strategy).build_pipeline(cast(Any, provider))
-    assert isinstance(
-        pipeline.find("true_generation", recursive=True).stages[7]._builder,
-        NoFeedback,
     )

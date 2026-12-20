@@ -17,9 +17,9 @@ from saealib.diagnostics import Severity
 from saealib.execution.driving import OptimizationStrategy
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
 from saealib.policies.evaluation import (
+    EvaluationPlanner,
     FidelityPromotion,
     RepeatedEvaluation,
-    _EvaluationPlannerComponent,
 )
 from saealib.strategies.direct import _direct_component
 from saealib.surrogate import PostFitSurrogate, RBFSurrogate
@@ -62,19 +62,19 @@ class _OfferingComponent(Component):
     _offered_runtime_capabilities = ("partial_feedback",)
 
 
-class _UnreadableNextFidelity(_EvaluationPlannerComponent):
+class _UnreadableNextFidelity(EvaluationPlanner):
     @property
     def next_fidelity(self):
         raise RuntimeError("next_fidelity lookup failed")
 
 
-class _UnreadableReplicates(_EvaluationPlannerComponent):
+class _UnreadableReplicates(EvaluationPlanner):
     @property
     def replicates(self):
         raise RuntimeError("replicates lookup failed")
 
 
-class _NonIntegerReplicates(_EvaluationPlannerComponent):
+class _NonIntegerReplicates(EvaluationPlanner):
     replicates = "two"
 
 
@@ -343,8 +343,8 @@ def test_pymoo_complete_batch_under_partial_delivery_is_error() -> None:
 @pytest.mark.parametrize(
     "planner",
     (
-        FidelityPromotion(0, next_fidelity=1)._for_driver(),
-        RepeatedEvaluation(2)._for_driver(),
+        FidelityPromotion(0, next_fidelity=1),
+        RepeatedEvaluation(2),
     ),
     ids=("promotion", "repeated"),
 )
@@ -367,8 +367,8 @@ def test_promotion_or_repeated_planner_suppresses_partial_delivery(
 @pytest.mark.parametrize(
     "planner",
     (
-        FidelityPromotion(0, next_fidelity=1)._for_driver(),
-        RepeatedEvaluation(2)._for_driver(),
+        FidelityPromotion(0, next_fidelity=1),
+        RepeatedEvaluation(2),
     ),
     ids=("promotion", "repeated"),
 )
@@ -391,7 +391,7 @@ def test_replicated_single_row_planner_allows_partial_delivery() -> None:
     root = _rooted(
         _RequiringRuntimeCapability(),
         completion="partial_allowed",
-        planner=RepeatedEvaluation(1)._for_driver(),
+        planner=RepeatedEvaluation(1),
     )
     assert _delivery_diagnostics(root, problem) == []
     assert validate_preparation(root, problem) == []

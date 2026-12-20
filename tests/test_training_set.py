@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import warnings
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 
 from saealib.comparators import SingleObjectiveComparator
-from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
+from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Progress
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import PermutationBatch, VariableLengthBatch
 from saealib.problem import Problem
 from saealib.space import PermutationSpace, SequenceSpace
+from saealib.space.permutation import _PermutationFeatureEncoder
+from saealib.space.sequence import _SequenceFeatureEncoder
 from saealib.space.space import ServiceRegistry
 from saealib.surrogate.training_set import (
     ArchiveObjectiveSet,
@@ -27,7 +30,6 @@ from saealib.surrogate.training_set import (
     PairwiseComparisonSet,
     ReferencePointComparisonSet,
     TopKBipartitionSet,
-    TrainingSet,
 )
 
 # ---------------------------------------------------------------------------
@@ -71,7 +73,6 @@ def _make_problem(eps_cv: float | None = None, constraints=None) -> Problem:
         ub=[5.0] * DIM,
         eps_cv=eps_cv,
         constraints=constraints,
-        comparator=SingleObjectiveComparator(),
     )
 
 
@@ -119,51 +120,45 @@ def _make_population_with_cv(cvs: list[float]) -> Population:
     return pop
 
 
-def _make_ctx(
-    archive: Archive | None = None,
-    population: Population | None = None,
-    eps_cv: float | None = None,
-    constraints=None,
-) -> OptimizationState:
-    problem = _make_problem(eps_cv=eps_cv, constraints=constraints)
-    arc = archive if archive is not None else _make_archive()
-    pop = population if population is not None else _make_population_with_cv([0.0] * 5)
-    pareto_arc = ParetoArchive(_ATTRS, init_capacity=20, direction=np.array([-1.0]))
-    return OptimizationState(
-        problem=problem,
-        population=pop,
-        archive=arc,
-        pareto_archive=pareto_arc,
-        rng=np.random.default_rng(0),
-        fe=10,
-        gen=1,
-    )
+def _build(
+    training_set,
+    archive,
+    population,
+    candidate_x=None,
+    *,
+    problem=None,
+    feature_encoder=None,
+    seed=0,
+):
+    with _standalone(
+        training_set,
+        problem
+        or SimpleNamespace(
+            space=_make_problem().space, constraints=None, direction=(-1.0,), n_obj=1
+        ),
+        seed=seed,
+    ):
+        return training_set.build(
+            archive,
+            population,
+            candidate_x,
+            comparator=SingleObjectiveComparator() if problem is not None else None,
+            feature_encoder=feature_encoder,
+        )
 
 
-# ===========================================================================
-# TrainingSet ABC
-# ===========================================================================
-class TestTrainingSetABC:
-    def test_cannot_instantiate_abstract(self) -> None:
-        with pytest.raises(TypeError):
-            TrainingSet()  # type: ignore[abstract]  # intentional: testing abstract instantiation raises TypeError
-
-
-# ===========================================================================
-# ArchiveObjectiveSet
-# ===========================================================================
 class TestArchiveObjectiveSet:
     def test_returns_all_archive_points(self) -> None:
         arc = _make_archive(10)
         ts = ArchiveObjectiveSet()
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         assert data.train_x.shape == (10, DIM)
         assert data.train_y.shape == (10, N_OBJ)
 
     def test_values_match_archive(self) -> None:
         arc = _make_archive(8)
         ts = ArchiveObjectiveSet()
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         np.testing.assert_array_equal(data.train_x, arc.x)
         np.testing.assert_array_equal(data.train_y, arc.f)
 
@@ -171,7 +166,7 @@ class TestArchiveObjectiveSet:
         arc = _make_archive(5)
         ts = ArchiveObjectiveSet()
         cand = np.zeros(DIM)
-        data = ts.build(arc, None, candidate_x=cand, ctx=None)
+        data = _build(ts, arc, None, candidate_x=cand)
         assert data.train_x.shape == (5, DIM)
 
 
@@ -191,7 +186,6 @@ def _make_space_problem(space: Any) -> Problem:
         n_obj=N_OBJ,
         direction=np.array([-1.0]),
         space=space,
-        comparator=SingleObjectiveComparator(),
     )
 
 
@@ -204,21 +198,6 @@ def _make_genome_archive(space: Any, genomes: Any, dim: int) -> Archive:
         {"f": np.arange(1, n + 1, dtype=float).reshape(-1, 1), "cv": np.zeros(n)},
     )
     return arc
-
-
-def _make_space_ctx(problem: Problem, archive: Archive, dim: int) -> OptimizationState:
-    attrs = _make_attrs(dim)
-    return OptimizationState(
-        problem=problem,
-        population=Population(attrs, init_capacity=4),
-        archive=archive,
-        pareto_archive=ParetoArchive(
-            attrs, init_capacity=8, direction=np.array([-1.0])
-        ),
-        rng=np.random.default_rng(0),
-        fe=2,
-        gen=1,
-    )
 
 
 class _DoublingEncoder:
@@ -240,96 +219,97 @@ class _UnsupportedSpace:
 
 
 class TestArchiveObjectiveSetFeatureEncoding:
-    def test_standalone_state_uses_default_encoder_and_warns(self) -> None:
+    def test_standalone_state_encodes_features(self) -> None:
         arc = _make_archive(4)
-        ctx = _make_ctx(archive=arc)
-        space = ctx.problem.space
+        problem = _make_problem()
+        space = problem.space
         assert space.services.get("FeatureEncoder") is None
 
-        with pytest.warns(
-            UserWarning, match="encode_features used the default FeatureEncoder"
-        ) as emitted:
-            data = ArchiveObjectiveSet().build(arc, None, ctx=ctx)
-
-        assert len(emitted) == 1
-        assert emitted[0].filename == __file__
+        data = _build(
+            ArchiveObjectiveSet(), arc, None, problem=problem, feature_encoder=None
+        )
         np.testing.assert_array_equal(data.train_x, arc.x)
         np.testing.assert_array_equal(data.train_y, arc.f)
         assert space.services.get("FeatureEncoder") is None
 
-    def test_permutation_archive_uses_default_encoder_and_warns(self) -> None:
+    def test_permutation_archive_encodes_features(self) -> None:
         space = PermutationSpace(length=3)
         genomes = PermutationBatch([[0, 2, 1], [2, 1, 0]], length=3)
         arc = _make_genome_archive(space, genomes, 3)
-        ctx = _make_space_ctx(_make_space_problem(space), arc, 3)
+        problem = _make_space_problem(space)
         assert space.services.get("FeatureEncoder") is None
 
-        with pytest.warns(
-            UserWarning, match="encode_features used the default FeatureEncoder"
-        ) as emitted:
-            data = ArchiveObjectiveSet().build(arc, None, ctx=ctx)
-
-        assert len(emitted) == 1
-        assert emitted[0].filename == __file__
+        data = _build(
+            ArchiveObjectiveSet(),
+            arc,
+            None,
+            problem=problem,
+            feature_encoder=_PermutationFeatureEncoder(),
+        )
         np.testing.assert_array_equal(data.train_x, genomes.array)
         np.testing.assert_array_equal(data.train_y, arc.f)
         assert space.services.get("FeatureEncoder") is None
 
-    def test_sequence_archive_uses_default_encoder_and_warns(self) -> None:
+    def test_sequence_archive_encodes_features(self) -> None:
         space = SequenceSpace(["a", "b"], max_length=3)
         genomes = VariableLengthBatch([["a", "b"], ["b"]])
         arc = _make_genome_archive(space, genomes, 4)
-        ctx = _make_space_ctx(_make_space_problem(space), arc, 4)
+        problem = _make_space_problem(space)
         assert space.services.get("FeatureEncoder") is None
 
-        with pytest.warns(
-            UserWarning, match="encode_features used the default FeatureEncoder"
-        ) as emitted:
-            data = ArchiveObjectiveSet().build(arc, None, ctx=ctx)
-
-        assert len(emitted) == 1
-        assert emitted[0].filename == __file__
+        data = _build(
+            ArchiveObjectiveSet(),
+            arc,
+            None,
+            problem=problem,
+            feature_encoder=_SequenceFeatureEncoder(space.alphabet, space.max_length),
+        )
         np.testing.assert_array_equal(data.train_x, [[2, 1, 2, 0], [1, 2, 0, 0]])
         np.testing.assert_array_equal(data.train_y, arc.f)
         assert space.services.get("FeatureEncoder") is None
 
     def test_registered_encoder_is_used_without_default_warning(self) -> None:
         arc = _make_archive(4)
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         encoder = _DoublingEncoder()
-        ctx.problem.space.services.register("FeatureEncoder", encoder)
+        problem.space.services.register("FeatureEncoder", encoder)
 
         with warnings.catch_warnings(record=True) as emitted:
             warnings.simplefilter("always")
-            data = ArchiveObjectiveSet().build(arc, None, ctx=ctx)
+            data = _build(ArchiveObjectiveSet(), arc, None, problem=problem)
 
         assert emitted == []
         np.testing.assert_array_equal(data.train_x, 2.0 * arc.x)
-        assert ctx.problem.space.services.get("FeatureEncoder") is encoder
+        assert problem.space.services.get("FeatureEncoder") is encoder
 
     def test_prepared_encoder_takes_priority_without_warning(self) -> None:
         arc = _make_archive(4)
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         registered = _FailingEncoder()
         prepared = _DoublingEncoder()
-        ctx.problem.space.services.register("FeatureEncoder", registered)
-        ctx.bind_compiled_services({"FeatureEncoder": prepared})
+        problem.space.services.register("FeatureEncoder", registered)
 
         with warnings.catch_warnings(record=True) as emitted:
             warnings.simplefilter("always")
-            data = ArchiveObjectiveSet().build(arc, None, ctx=ctx)
+            data = _build(
+                ArchiveObjectiveSet(),
+                arc,
+                None,
+                problem=problem,
+                feature_encoder=prepared,
+            )
 
         assert emitted == []
         np.testing.assert_array_equal(data.train_x, 2.0 * arc.x)
-        assert ctx.compiled_service("FeatureEncoder") is prepared
-        assert ctx.problem.space.services.get("FeatureEncoder") is registered
 
-    def test_ctx_none_keeps_archive_columns_without_warning(self) -> None:
+        assert problem.space.services.get("FeatureEncoder") is registered
+
+    def test_dense_space_keeps_archive_columns_without_warning(self) -> None:
         arc = _make_archive(5)
 
         with warnings.catch_warnings(record=True) as emitted:
             warnings.simplefilter("always")
-            data = ArchiveObjectiveSet().build(arc, None, ctx=None)
+            data = _build(ArchiveObjectiveSet(), arc, None)
 
         assert emitted == []
         np.testing.assert_array_equal(data.train_x, arc.x)
@@ -337,49 +317,54 @@ class TestArchiveObjectiveSetFeatureEncoding:
     def test_unsupported_space_keeps_encoder_error_without_warning(self) -> None:
         space = _UnsupportedSpace()
         arc = _make_archive(3)
-        ctx = _make_space_ctx(_make_space_problem(space), arc, DIM)
+        problem = _make_space_problem(space)
 
         with warnings.catch_warnings(record=True) as emitted:
             warnings.simplefilter("always")
             with pytest.raises(
                 ValidationError, match="require the FeatureEncoder service"
             ):
-                ArchiveObjectiveSet().build(arc, None, ctx=ctx)
+                _build(ArchiveObjectiveSet(), arc, None, problem=problem)
 
         assert emitted == []
         assert space.services.get("FeatureEncoder") is None
 
     def test_incompatible_registered_encoder_is_not_replaced_by_default(self) -> None:
         arc = _make_archive(3)
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         encoder = object()
-        ctx.problem.space.services.register("FeatureEncoder", encoder)
+        problem.space.services.register("FeatureEncoder", encoder)
 
         with warnings.catch_warnings(record=True) as emitted:
             warnings.simplefilter("always")
             with pytest.raises(
                 ValidationError, match="require the FeatureEncoder service"
             ):
-                ArchiveObjectiveSet().build(arc, None, ctx=ctx)
+                _build(ArchiveObjectiveSet(), arc, None, problem=problem)
 
         assert emitted == []
-        assert ctx.problem.space.services.get("FeatureEncoder") is encoder
+        assert problem.space.services.get("FeatureEncoder") is encoder
 
     def test_registered_encoder_failure_propagates(self) -> None:
         arc = _make_archive(3)
-        ctx = _make_ctx(archive=arc)
-        ctx.problem.space.services.register("FeatureEncoder", _FailingEncoder())
+        problem = _make_problem()
+        problem.space.services.register("FeatureEncoder", _FailingEncoder())
 
         with pytest.raises(ValueError, match="encoder exploded"):
-            ArchiveObjectiveSet().build(arc, None, ctx=ctx)
+            _build(ArchiveObjectiveSet(), arc, None, problem=problem)
 
     def test_prepared_encoder_failure_propagates(self) -> None:
         arc = _make_archive(3)
-        ctx = _make_ctx(archive=arc)
-        ctx.bind_compiled_services({"FeatureEncoder": _FailingEncoder()})
+        problem = _make_problem()
 
         with pytest.raises(ValueError, match="encoder exploded"):
-            ArchiveObjectiveSet().build(arc, None, ctx=ctx)
+            _build(
+                ArchiveObjectiveSet(),
+                arc,
+                None,
+                problem=problem,
+                feature_encoder=_FailingEncoder(),
+            )
 
 
 # ===========================================================================
@@ -390,7 +375,7 @@ class TestKNNObjectiveSet:
         arc = _make_archive(20)
         ts = KNNObjectiveSet(n_neighbors=5)
         cand = np.zeros(DIM)
-        data = ts.build(arc, None, candidate_x=cand, ctx=None)
+        data = _build(ts, arc, None, candidate_x=cand)
         assert data.train_x.shape == (5, DIM)
         assert data.train_y.shape == (5, N_OBJ)
 
@@ -398,7 +383,7 @@ class TestKNNObjectiveSet:
         arc = _make_archive(10)
         ts = KNNObjectiveSet(n_neighbors=5)
         with pytest.raises(ValueError, match="requires candidate_x"):
-            ts.build(arc, None, candidate_x=None, ctx=None)
+            _build(ts, arc, None, candidate_x=None)
 
     def test_default_n_neighbors(self) -> None:
         ts = KNNObjectiveSet()
@@ -408,13 +393,13 @@ class TestKNNObjectiveSet:
         arc = _make_archive(8)
         ts = KNNObjectiveSet(n_neighbors=50)
         cand = np.zeros(DIM)
-        data = ts.build(arc, None, candidate_x=cand, ctx=None)
+        data = _build(ts, arc, None, candidate_x=cand)
         assert data.train_x.shape[0] <= 8
 
     def test_dense_rows_are_read_only_and_match_archive(self) -> None:
         arc = _make_archive(8)
-        data = KNNObjectiveSet(n_neighbors=4).build(
-            arc, None, candidate_x=np.zeros(DIM), ctx=None
+        data = _build(
+            KNNObjectiveSet(n_neighbors=4), arc, None, candidate_x=np.zeros(DIM)
         )
         assert not data.train_x.flags.writeable
         assert not data.train_y.flags.writeable
@@ -440,8 +425,8 @@ class TestKNNObjectiveSet:
             arc.add(
                 x=np.full(DIM, i, dtype=float), f=np.array([i], dtype=float), cv=0.0
             )
-        data = KNNObjectiveSet(n_neighbors=2).build(
-            arc, None, candidate_x=np.zeros(DIM), ctx=None
+        data = _build(
+            KNNObjectiveSet(n_neighbors=2), arc, None, candidate_x=np.zeros(DIM)
         )
         assert data.train_x.flags.writeable
         np.testing.assert_array_equal(
@@ -456,7 +441,7 @@ class TestConstraintObjectiveSet:
     def test_returns_all_archive_points(self) -> None:
         arc = _make_archive_with_g(8)
         ts = ConstraintObjectiveSet()
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         assert data.train_x.shape == (8, DIM)
         assert data.train_y.shape == (8, N_CONSTRAINTS)
         np.testing.assert_array_equal(data.train_y, arc.g)
@@ -464,7 +449,7 @@ class TestConstraintObjectiveSet:
     def test_train_y_is_g_not_f(self) -> None:
         arc = _make_archive_with_g(5)
         ts = ConstraintObjectiveSet()
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         # train_y must differ from f (different columns)
         assert data.train_y.shape[1] == N_CONSTRAINTS
         assert data.train_y.shape[1] != arc.f.shape[1] or not np.allclose(
@@ -475,13 +460,13 @@ class TestConstraintObjectiveSet:
         arc = _make_archive(5)  # uses _ATTRS with shape=(0,) for g
         ts = ConstraintObjectiveSet()
         with pytest.raises(ValueError, match="0 columns"):
-            ts.build(arc, None, ctx=None)
+            _build(ts, arc, None)
 
     def test_candidate_x_is_ignored(self) -> None:
         arc = _make_archive_with_g(6)
         ts = ConstraintObjectiveSet()
         candidate = np.zeros(DIM)
-        data = ts.build(arc, None, candidate_x=candidate, ctx=None)
+        data = _build(ts, arc, None, candidate_x=candidate)
         assert data.train_x.shape[0] == 6
 
 
@@ -493,7 +478,7 @@ class TestKNNConstraintObjectiveSet:
         arc = _make_archive_with_g(10)
         ts = KNNConstraintObjectiveSet(n_neighbors=5)
         candidate = np.zeros(DIM)
-        data = ts.build(arc, None, candidate_x=candidate, ctx=None)
+        data = _build(ts, arc, None, candidate_x=candidate)
         assert data.train_x.shape == (5, DIM)
         assert data.train_y.shape == (5, N_CONSTRAINTS)
 
@@ -501,18 +486,18 @@ class TestKNNConstraintObjectiveSet:
         arc = _make_archive_with_g(5)
         ts = KNNConstraintObjectiveSet(n_neighbors=3)
         with pytest.raises(ValueError, match="candidate_x"):
-            ts.build(arc, None, candidate_x=None, ctx=None)
+            _build(ts, arc, None, candidate_x=None)
 
     def test_raises_on_zero_constraints(self) -> None:
         arc = _make_archive(5)
         ts = KNNConstraintObjectiveSet(n_neighbors=3)
         with pytest.raises(ValueError, match="0 columns"):
-            ts.build(arc, None, candidate_x=np.zeros(DIM), ctx=None)
+            _build(ts, arc, None, candidate_x=np.zeros(DIM))
 
     def test_clamped_to_archive_size(self) -> None:
         arc = _make_archive_with_g(4)
         ts = KNNConstraintObjectiveSet(n_neighbors=50)
-        data = ts.build(arc, None, candidate_x=np.zeros(DIM), ctx=None)
+        data = _build(ts, arc, None, candidate_x=np.zeros(DIM))
         assert data.train_x.shape[0] == 4
 
 
@@ -523,19 +508,19 @@ class TestFeasibilityClassificationSet:
     def test_all_feasible(self) -> None:
         arc = _make_archive_with_cv([0.0, 0.0, 0.0, 0.0])
         ts = FeasibilityClassificationSet(source="archive")
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         np.testing.assert_array_equal(data.train_y, np.ones(4))
 
     def test_all_infeasible(self) -> None:
         arc = _make_archive_with_cv([1.0, 2.0, 0.5])
         ts = FeasibilityClassificationSet(source="archive")
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         np.testing.assert_array_equal(data.train_y, np.zeros(3))
 
     def test_mixed_labels(self) -> None:
         arc = _make_archive_with_cv([0.0, 1.0, 0.0, 2.0])
         ts = FeasibilityClassificationSet(source="archive")
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         np.testing.assert_array_equal(data.train_y, [1.0, 0.0, 1.0, 0.0])
 
     def test_constraint_tolerances_decide_labels(self) -> None:
@@ -556,17 +541,17 @@ class TestFeasibilityClassificationSet:
             InequalityConstraint(lambda x: float(x[0])),
             EqualityConstraint(lambda x: float(x[1])),
         ]
-        ctx = _make_ctx(archive=arc, constraints=constraints)
+        problem = _make_problem(constraints=constraints)
         ts = FeasibilityClassificationSet(source="archive")
 
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
 
         np.testing.assert_array_equal(data.train_y, [1.0, 1.0, 0.0, 0.0])
 
-    def test_cv_zero_decides_labels_without_ctx(self) -> None:
+    def test_cv_zero_decides_labels_without_constraints(self) -> None:
         arc = _make_archive_with_cv([0.0, 1e-7, 1e-5])
         ts = FeasibilityClassificationSet(source="archive")
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         # Only cv == 0 is feasible without the constraint definitions.
         np.testing.assert_array_equal(data.train_y, [1.0, 0.0, 0.0])
 
@@ -574,26 +559,26 @@ class TestFeasibilityClassificationSet:
         pop = _make_population_with_cv([0.0, 0.5, 0.0])
         arc = _make_archive()
         ts = FeasibilityClassificationSet(source="population")
-        data = ts.build(arc, pop, ctx=None)
+        data = _build(ts, arc, pop)
         np.testing.assert_array_equal(data.train_y, [1.0, 0.0, 1.0])
 
     def test_source_population_none_raises(self) -> None:
         arc = _make_archive()
         ts = FeasibilityClassificationSet(source="population")
         with pytest.raises(ValueError, match="population"):
-            ts.build(arc, None, ctx=None)
+            _build(ts, arc, None)
 
     def test_train_x_shape(self) -> None:
         arc = _make_archive_with_cv([0.0, 1.0, 0.0])
         ts = FeasibilityClassificationSet(source="archive")
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         assert data.train_x.shape == (3, DIM)
         assert data.train_y.shape == (3,)
 
     def test_labels_are_float(self) -> None:
         arc = _make_archive_with_cv([0.0, 1.0])
         ts = FeasibilityClassificationSet(source="archive")
-        data = ts.build(arc, None, ctx=None)
+        data = _build(ts, arc, None)
         assert data.train_y.dtype == float
 
 
@@ -619,63 +604,63 @@ def _make_archive_with_f(
 class TestTopKBipartitionSet:
     def test_label_count(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="archive", top_ratio=0.5)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_y.shape == (4,)
         assert int(data.train_y.sum()) == 2  # top 2 = label 1
 
     def test_best_get_label_one(self) -> None:
         # f=1.0 is best (minimization), f=4.0 is worst
         arc = _make_archive_with_f([4.0, 1.0, 3.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="archive", top_ratio=0.5)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         # sorted order: f=1.0, f=2.0 → label 1; f=3.0, f=4.0 → label 0
         np.testing.assert_array_equal(data.train_y[:2], [1.0, 1.0])
         np.testing.assert_array_equal(data.train_y[2:], [0.0, 0.0])
 
     def test_at_least_one_label_one(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="archive", top_ratio=0.0)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_y.sum() >= 1.0
 
-    def test_ctx_none_raises(self) -> None:
+    def test_dense_space_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
         ts = TopKBipartitionSet(source="archive")
-        with pytest.raises(ValueError, match="ctx"):
-            ts.build(arc, None, ctx=None)
+        with pytest.raises(ValueError, match="comparator"):
+            _build(ts, arc, None)
 
     def test_source_population_none_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="population")
         with pytest.raises(ValueError, match="population"):
-            ts.build(arc, None, ctx=ctx)
+            _build(ts, arc, None, problem=problem)
 
     def test_source_population(self) -> None:
         pop = _make_population_with_cv([0.0, 0.0, 0.0, 0.0])
         arc = _make_archive()
-        ctx = _make_ctx(archive=arc, population=pop)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="population", top_ratio=0.5)
-        data = ts.build(arc, pop, ctx=ctx)
+        data = _build(ts, arc, pop, problem=problem)
         assert data.train_x.shape == (4, DIM)
         assert data.train_y.shape == (4,)
 
     def test_train_x_shape(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="archive")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_x.shape == (3, DIM)
 
     def test_labels_are_float(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = TopKBipartitionSet(source="archive")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_y.dtype == float
 
 
@@ -687,23 +672,23 @@ class TestTopKBipartitionSet:
 class TestLevelBasedSet:
     def test_three_levels_equal_split(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="archive", n_levels=3)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         np.testing.assert_array_equal(data.train_y, [2.0, 2.0, 1.0, 1.0, 0.0, 0.0])
 
     def test_remainder_goes_to_last_level(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="archive", n_levels=3)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         np.testing.assert_array_equal(data.train_y, [2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0])
 
     def test_best_individuals_get_highest_label(self) -> None:
         arc = _make_archive_with_f([5.0, 1.0, 3.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="archive", n_levels=2)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         # sorted order: f=1.0, f=2.0 → label 1; f=3.0, f=5.0 → label 0
         np.testing.assert_array_equal(data.train_y[:2], [1.0, 1.0])
         np.testing.assert_array_equal(data.train_y[2:], [0.0, 0.0])
@@ -712,32 +697,32 @@ class TestLevelBasedSet:
         ts = LevelBasedSet()
         assert ts.n_levels == 5
 
-    def test_ctx_none_raises(self) -> None:
+    def test_dense_space_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
         ts = LevelBasedSet(source="archive")
-        with pytest.raises(ValueError, match="ctx"):
-            ts.build(arc, None, ctx=None)
+        with pytest.raises(ValueError, match="comparator"):
+            _build(ts, arc, None)
 
     def test_source_population_none_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="population")
         with pytest.raises(ValueError, match="population"):
-            ts.build(arc, None, ctx=ctx)
+            _build(ts, arc, None, problem=problem)
 
     def test_train_x_shape(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="archive", n_levels=5)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_x.shape == (5, DIM)
         assert data.train_y.shape == (5,)
 
     def test_labels_are_float(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="archive", n_levels=3)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_y.dtype == float
 
     def test_score_increases_with_quality(self) -> None:
@@ -745,9 +730,9 @@ class TestLevelBasedSet:
         from saealib.surrogate.prediction import SurrogatePrediction
 
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = LevelBasedSet(source="archive", n_levels=2)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         pred = SurrogatePrediction.objective(value=data.train_y.reshape(-1, 1))
         acq = MeanPrediction(direction=np.array([1.0]))
         scores = acq.score(pred)
@@ -762,82 +747,80 @@ class TestLevelBasedSet:
 class TestPairwiseComparisonSet:
     def test_all_pairs_by_default(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         n = 4
         assert data.train_x.shape == (n * (n - 1) // 2, DIM * 2)
         assert data.train_y.shape == (n * (n - 1) // 2,)
 
     def test_n_pairs_limits_count(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive", n_pairs=3)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_x.shape == (3, DIM * 2)
         assert data.train_y.shape == (3,)
 
     def test_n_pairs_exceeds_total_uses_all(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive", n_pairs=999)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_x.shape == (3, DIM * 2)  # 3*(3-1)/2 = 3
 
     def test_train_x_shape_is_2_dim(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_x.shape[1] == DIM * 2
 
     def test_label_ordering_best_vs_worst(self) -> None:
         arc = _make_archive_with_f([1.0, 10.0])  # idx 0 = best, idx 1 = worst
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         # Only one pair (0, 1): f=1.0 beats f=10.0 → label 1
         assert data.train_y[0] == pytest.approx(1.0)
 
     def test_labels_are_binary(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert set(data.train_y.tolist()).issubset({0.0, 1.0})
 
-    def test_ctx_none_raises(self) -> None:
+    def test_dense_space_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
         ts = PairwiseComparisonSet(source="archive")
-        with pytest.raises(ValueError, match="ctx"):
-            ts.build(arc, None, ctx=None)
+        with pytest.raises(ValueError, match="comparator"):
+            _build(ts, arc, None)
 
     def test_source_population_none_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="population")
         with pytest.raises(ValueError, match="population"):
-            ts.build(arc, None, ctx=ctx)
+            _build(ts, arc, None, problem=problem)
 
-    def test_custom_rng(self) -> None:
-        """Custom rng produces reproducible sampling."""
+    def test_seeded_sampling(self) -> None:
+        """A fixed seed produces reproducible sampling."""
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0])
-        ctx = _make_ctx(archive=arc)
-        rng1 = np.random.default_rng(99)
-        rng2 = np.random.default_rng(99)
-        ts1 = PairwiseComparisonSet(source="archive", n_pairs=4, rng=rng1)
-        ts2 = PairwiseComparisonSet(source="archive", n_pairs=4, rng=rng2)
-        d1 = ts1.build(arc, None, ctx=ctx)
-        d2 = ts2.build(arc, None, ctx=ctx)
+        problem = _make_problem()
+        ts1 = PairwiseComparisonSet(source="archive", n_pairs=4)
+        ts2 = PairwiseComparisonSet(source="archive", n_pairs=4)
+        d1 = _build(ts1, arc, None, problem=problem)
+        d2 = _build(ts2, arc, None, problem=problem)
         np.testing.assert_array_equal(d1.train_x, d2.train_x)
         np.testing.assert_array_equal(d1.train_y, d2.train_y)
 
     def test_no_duplicate_pairs(self) -> None:
         """Each (i, j) pair appears at most once."""
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = PairwiseComparisonSet(source="archive", n_pairs=8)
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         # Each row in train_x is unique (half-vector x_a or full [x_a, x_b])
         assert len(data.train_x) == len(np.unique(data.train_x, axis=0))
 
@@ -850,47 +833,47 @@ class TestPairwiseComparisonSet:
 class TestReferencePointComparisonSet:
     def test_shape_archive_best(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="archive_best")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert data.train_x.shape == (4, DIM)
         assert data.train_y.shape == (4,)
 
     def test_shape_population_best(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0])
         pop = _make_population_with_cv([0.0, 0.0, 0.0])
-        ctx = _make_ctx(archive=arc, population=pop)
+        problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="population_best")
-        data = ts.build(arc, pop, ctx=ctx)
+        data = _build(ts, arc, pop, problem=problem)
         assert data.train_x.shape == (3, DIM)
         assert data.train_y.shape == (3,)
 
     def test_labels_are_binary(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="archive_best")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         assert set(data.train_y.tolist()).issubset({0.0, 1.0})
 
-    def test_ctx_none_raises(self) -> None:
+    def test_dense_space_raises(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
         ts = ReferencePointComparisonSet(ref_source="archive_best")
-        with pytest.raises(ValueError, match="ctx"):
-            ts.build(arc, None, ctx=None)
+        with pytest.raises(ValueError, match="comparator"):
+            _build(ts, arc, None)
 
     def test_population_none_raises_for_population_best(self) -> None:
         arc = _make_archive_with_f([1.0, 2.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="population_best")
         with pytest.raises(ValueError, match="population"):
-            ts.build(arc, None, ctx=ctx)
+            _build(ts, arc, None, problem=problem)
 
     def test_archive_best_reference_gets_label_one(self) -> None:
         """The best archive point dominates itself, so its label must be 1."""
         arc = _make_archive_with_f([1.0, 5.0, 10.0])
-        ctx = _make_ctx(archive=arc)
+        problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="archive_best")
-        data = ts.build(arc, None, ctx=ctx)
+        data = _build(ts, arc, None, problem=problem)
         # The point with f=1.0 is best (minimization); it equals the reference
         # so compare(...) == 0 → label 1
         assert 1.0 in data.train_y
@@ -907,7 +890,7 @@ class TestReferencePointComparisonSet:
 
         arc = _make_archive_with_f([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
         pop = _make_population_with_cv([0.0, 0.0, 0.0])
-        ctx = _make_ctx(archive=arc, population=pop)
+        problem = _make_problem()
         ts = ReferencePointComparisonSet(ref_source="population_best")
         # MeanPrediction with direction=[1.0]: higher predicted label = higher score
         mgr = GlobalSurrogateManager(
@@ -916,7 +899,13 @@ class TestReferencePointComparisonSet:
         )
         acquisition = MeanPrediction(direction=np.array([1.0]))
         candidates_x = np.random.default_rng(0).uniform(-2.0, 2.0, size=(5, DIM))
-        prediction = mgr.predict(candidates_x, arc, ctx=ctx)
+        with _standalone(mgr, problem, seed=0):
+            prediction = mgr.predict(
+                candidates_x,
+                arc,
+                population=pop,
+                comparator=SingleObjectiveComparator(),
+            )
         scores = acquisition.evaluate(
             candidates_x, prediction, arc, **_acquisition_arguments()
         ).scores

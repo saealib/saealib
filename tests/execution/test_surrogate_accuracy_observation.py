@@ -176,7 +176,7 @@ def test_an_island_observation_reports_its_own_subtree_accuracy() -> None:
     root = Islands([island(), island()], migration_interval=0)
     root.islands[0].strategy.surrogate_manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()), ArchiveObjectiveSet()
-    )._for_driver()
+    )
     runtime = _runtime_configured(root, _problem(), ScriptedEvaluator(), seed=1)
     try:
         runtime.run()

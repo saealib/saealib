@@ -35,7 +35,7 @@ from saealib.execution.initializer import GenomeInitializer, RandomInitializer
 from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
 from saealib.operators import OrderCrossover, SequenceMutation, SwapMutation
-from saealib.policies.evaluation import _EvaluationPlannerComponent
+from saealib.policies.evaluation import EvaluationPlanner
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,
     NoFeedback,
@@ -411,7 +411,7 @@ class _ClampHandler(ConstraintHandler):
         return np.minimum(np.asarray(x, dtype=float), 0.5)
 
 
-class _SplitPlanner(_EvaluationPlannerComponent):
+class _SplitPlanner(EvaluationPlanner):
     """Ask for the candidates in two requests."""
 
     def plan(self, candidates, acquisition):
@@ -426,7 +426,7 @@ class _SplitPlanner(_EvaluationPlannerComponent):
         )
 
 
-class _ContractPlanner(_EvaluationPlannerComponent):
+class _ContractPlanner(EvaluationPlanner):
     """Return the plan a test builds from the candidate ids."""
 
     def __init__(self, build: Any) -> None:

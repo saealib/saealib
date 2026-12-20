@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -10,26 +9,13 @@ import numpy as np
 from saealib.component.parameters import updates
 from saealib.exceptions import ValidationError
 from saealib.execution.driving import _OMITTED
-from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import TopKEvaluation, _StrategyTopKPlanner
 from saealib.policies.feedback import TrueOnlyFeedback
 from saealib.registry import register
-from saealib.stages import (
-    AcquisitionStage,
-    ArchiveUpdateStage,
-    AskStage,
-    CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
-    FeedbackStage,
-    SurrogatePredictStage,
-    TellStage,
+from saealib.strategies.base import (
+    OptimizationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.base import (
-    TemplateStrategy,
     _driver_children,
     _driver_kwargs,
 )
@@ -37,29 +23,8 @@ from saealib.strategies.ib import _ScoredStrategyComponent
 from saealib.surrogate.training_set import _require_own_for_driver
 
 
-def build_ps_template(n_candidates: int) -> Pipeline:
-    """Build the pre-selection flow declaration for *n_candidates*."""
-    steps = [
-        CountGenerationStage(),
-        AskStage(ComponentRef("proposer"), n_offspring=n_candidates),
-        SurrogatePredictStage(ComponentRef("predictor")),
-        AcquisitionStage(ComponentRef("acquisition")),
-        EvaluationPlanStage(ComponentRef("evaluation_planner")),
-        EvaluationSubmitStage(ComponentRef("evaluator")),
-        EvaluationCollectStage(ComponentRef("evaluator")),
-        EvaluationApplyStage(),
-        ArchiveUpdateStage(),
-        FeedbackStage(ComponentRef("feedback_builder")),
-        TellStage(ComponentRef("feedback_consumer")),
-        EvaluationAcknowledgeStage(ComponentRef("evaluator")),
-    ]
-    for stage in steps:
-        stage.execution_boundary = "state"
-    return Pipeline(name="pre_selection", steps=steps)
-
-
 @register()
-class PreSelectionStrategy(TemplateStrategy):
+class PreSelectionStrategy(DeclarationStrategy):
     """Generate a candidate pool and truly evaluate its top-scoring members.
 
     Parameters
@@ -70,7 +35,7 @@ class PreSelectionStrategy(TemplateStrategy):
         Number of top-scoring candidates to evaluate with the true objective.
     """
 
-    requires_surrogate: bool = True  # ty: ignore[incompatible-mutable-override]
+    requires_surrogate: bool = True
     feedback_builder = TrueOnlyFeedback()
     _node_namespace = ""
 
@@ -80,14 +45,6 @@ class PreSelectionStrategy(TemplateStrategy):
         self.children = _driver_children(
             type(self).__name__, self._DRIVER_CHILD_NAMES, children
         )
-        super().__init__(build_ps_template(n_candidates))
-        self._generated_ask = self.declaration.find("ask")
-
-    def _restore_missing_declaration(self) -> Pipeline:
-        return build_ps_template(int(getattr(self, "n_candidates")))
-
-    def _restore_generated_node_references(self, declaration: Pipeline) -> None:
-        self.__dict__.setdefault("_generated_ask", declaration.find("ask"))
 
     @property
     def evaluation_planner(self) -> TopKEvaluation:  # ty: ignore[incompatible-property-override]
@@ -95,13 +52,6 @@ class PreSelectionStrategy(TemplateStrategy):
         return TopKEvaluation(
             min(self.n_select, self.n_candidates), sanitize_nonfinite=True
         )
-
-    def _default_components(self) -> Mapping[str, object]:
-        """Return policy components used when their Optimizer slots are empty."""
-        return {
-            "evaluation_planner": self.evaluation_planner,
-            "feedback_builder": self.feedback_builder,
-        }
 
     def _for_driver(
         self,
@@ -132,12 +82,6 @@ class PreSelectionStrategy(TemplateStrategy):
             n_select=self.n_select,
             **values,
         )
-
-    def build_template(self) -> Pipeline:
-        """Return the declaration with the current candidate count."""
-        if isinstance(self._generated_ask, AskStage):
-            self._generated_ask._set_n_offspring(self.n_candidates)
-        return self.declaration
 
 
 _OWNER = "a driven PreSelectionStrategy"

@@ -11,12 +11,16 @@ Covers:
 - Integration with GlobalSurrogateManager
 """
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from saealib.acquisition import MeanPrediction
+from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
+from saealib.space import VectorSpace
 from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.per_objective import PerObjectiveSurrogate
@@ -231,7 +235,13 @@ class TestPerObjectiveSurrogateIntegration:
         weights = np.array([-1.0, -1.0])
         acquisition = MeanPrediction(weights=weights)
         manager = GlobalSurrogateManager(s)
-        prediction = manager.predict(candidates, archive_2obj, ctx=None)
+        problem = SimpleNamespace(
+            space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
+            direction=(-1.0,),
+            n_obj=1,
+        )
+        with _standalone(manager, problem, seed=0):
+            prediction = manager.predict(candidates, archive_2obj)
         scores = acquisition.evaluate(
             candidates, prediction, archive_2obj, **_acquisition_arguments()
         ).scores

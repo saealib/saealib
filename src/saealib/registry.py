@@ -246,35 +246,12 @@ _BUILTIN_STAGE_FIELDS = {
         "n_offspring": "_n_offspring",
         "cbmanager": ("_proxy", "_cbmanager"),
     },
-    "SurrogatePredictStage": {
-        "surrogate_manager": "_sm",
-        "refit": "_refit",
-        "cbmanager": "_cbmanager",
-    },
     "AcquisitionStage": {
         "acquisition": "_acquisition",
         "cbmanager": "_cbmanager",
     },
-    "SurrogateFitStage": {
-        "surrogate_manager": "_sm",
-        "cbmanager": "_cbmanager",
-    },
     "TopKSelectionStage": {"k": "_k"},
-    "EvaluationPlanStage": {"planner": "_planner", "n_eval": "_n_eval"},
     "PendingEvaluationContextStage": {"scheduler": "_scheduler"},
-    "AsyncEvaluationSubmitStage": {
-        "scheduler": "_scheduler",
-        "planner": "_planner",
-        "feedback_builder": "_feedback_builder",
-        "algorithm": "_algorithm",
-        "callback_manager": "_callback_manager",
-    },
-    "EvaluationSubmitStage": {"evaluator": "_evaluator"},
-    "EvaluationCollectStage": {"evaluator": "_evaluator"},
-    "EvaluationAcknowledgeStage": {
-        "evaluator": "_evaluator",
-        "cbmanager": "_cbmanager",
-    },
     "TrueEvaluationStage": {
         "evaluator": "_evaluator",
         "n_eval": "_n_eval",
@@ -282,14 +259,6 @@ _BUILTIN_STAGE_FIELDS = {
     },
     "FeedbackStage": {"builder": "_builder"},
     "TellStage": {"algorithm": "_algorithm", "channel": "_channel"},
-    "SurrogateOnlyLoopStage": {
-        "algorithm": "_algorithm",
-        "surrogate_manager": "_sm",
-        "gen_ctrl": "_gen_ctrl",
-        "acquisition": "_acquisition",
-        "feedback_builder": "_builder",
-        "cbmanager": "_cbmanager",
-    },
 }
 
 
@@ -456,7 +425,6 @@ def _constructor_spec(
     policy: Any = None,
 ) -> dict[str, Any]:
     from saealib.pipeline import Branch, Loop, Pipeline, Repeat, Stage
-    from saealib.stages import EvaluationPlanStage
 
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
@@ -633,13 +601,6 @@ def _constructor_spec(
                         position=_attribute_position(position, str(key)),
                         policy=policy,
                     )
-                continue
-            if (
-                name == "planner"
-                and isinstance(obj, Stage)
-                and type(obj).__init__ is EvaluationPlanStage.__init__
-                and getattr(obj, "_n_eval", None) is not None
-            ):
                 continue
             if value is _MISSING:
                 if not strict and parameter.default is not parameter.empty:

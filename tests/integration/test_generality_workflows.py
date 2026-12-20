@@ -222,29 +222,17 @@ def test_repeated_observations_preserve_ids_and_aggregate_noise():
     assert np.all(summary.std > 0)
 
 
-def test_repeated_policy_creates_distinct_requests_for_same_candidates():
+def test_repeated_policy_declares_replicates_for_same_candidates():
     from saealib import RepeatedEvaluation
 
-    class Allocator:
-        def __init__(self):
-            self.next = 10
+    class Candidates:
+        def get_array(self, name):
+            assert name == "id"
+            return np.array([0, 1], dtype=np.int64)
 
-        def allocate(self, count):
-            values = np.arange(self.next, self.next + count, dtype=np.int64)
-            self.next += count
-            return values
-
-    class Candidates(SimpleNamespace):
-        def __len__(self):
-            return len(self.x)
-
-    candidates = Candidates(x=np.array([[0.1], [0.2]], dtype=np.float64), schema={})
-    requests = RepeatedEvaluation(3).plan_replicates(
-        candidates, SimpleNamespace(request_id_allocator=Allocator())
-    )
-    assert [request.metadata["replicate"] for request in requests] == [0, 1, 2]
-    assert len({int(request.request_id) for request in requests}) == 3
-    assert all(np.array_equal(request.candidate_ids, [0, 1]) for request in requests)
+    (request,) = RepeatedEvaluation(3).plan(Candidates(), None).requests
+    assert request.replicates == 3
+    np.testing.assert_array_equal(request.candidate_ids, [0, 1])
 
 
 def test_async_example_contract_has_independent_candidate_futures():

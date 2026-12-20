@@ -1,9 +1,6 @@
 """Tests for concrete Stage execute() logic in saealib.stages."""
 
-from typing import Any, cast
-
 import numpy as np
-import pytest
 
 from saealib import (
     GA,
@@ -12,35 +9,22 @@ from saealib import (
     SequentialSelection,
     TruncationSelection,
 )
-from saealib.acquisition import MeanPrediction
 from saealib.callback import CallbackManager, PostEvaluationEvent
 from saealib.comparators import SingleObjectiveComparator
-from saealib.context import EvaluationPlanState, OptimizationState
-from saealib.exceptions import EvaluationProtocolError
+from saealib.context import OptimizationState
 from saealib.execution.evaluator import (
-    EvaluationHandle,
-    EvaluationRequest,
     EvaluationResult,
-    EvaluationStatus,
-    EvaluationUpdate,
     Evaluator,
-    PendingEvaluation,
     SerialEvaluator,
 )
 from saealib.execution.history import History, record_evaluations
-from saealib.policies.evaluation import EvaluationPlan
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 from saealib.stages import (
     AcquisitionStage,
     AskStage,
-    EvaluationAcknowledgeStage,
-    EvaluationPlanStage,
-    SurrogateFitStage,
-    SurrogatePredictStage,
     TrueEvaluationStage,
 )
-from saealib.surrogate.prediction import SurrogatePrediction
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -123,139 +107,6 @@ class _StubEvaluator(Evaluator):
         return EvaluationResult(f=self._f[:n], g=self._g[:n], cv=self._cv[:n])
 
 
-class _MockSurrogateManager:
-    def fit(self, archive, *, ctx):
-        pass
-
-    def predict(self, candidates_x, archive, *, refit=True, ctx):
-        n = len(candidates_x)
-        return SurrogatePrediction.objective(value=np.ones((n, 1)))
-
-
-class _Planner:
-    def __init__(self, plan):
-        self.plan_result = plan
-
-    def plan(self, candidates, acquisition, *, ctx):
-        return self.plan_result
-
-
-def _state_with_plannable_offspring() -> OptimizationState:
-    return AskStage(_make_ga()).execute(_make_state())
-
-
-def _plan_with_request(request_id: int = 0) -> EvaluationPlan:
-    return EvaluationPlan(
-        (
-            EvaluationRequest(
-                np.int64(request_id),
-                np.array([0], dtype=np.int64),
-                np.zeros((1, DIM), dtype=np.float64),
-            ),
-        )
-    )
-
-
-class TestEvaluationPlanStage:
-    def test_none_planner_uses_default_evaluate_all(self):
-        state = _state_with_plannable_offspring()
-        planned = EvaluationPlanStage(planner=None).execute(state)
-
-        assert planned.evaluation_plan is not None
-        assert len(planned.evaluation_plan.requests) == 1
-        assert state.offspring is not None
-        assert len(planned.evaluation_plan.requests[0].candidate_ids) == len(
-            state.offspring
-        )
-        assert planned.evaluation_request is planned.evaluation_plan.requests[0]
-
-    def test_rejects_planner_returning_non_plan(self):
-        state = _state_with_plannable_offspring()
-        with pytest.raises(EvaluationProtocolError, match="must return EvaluationPlan"):
-            EvaluationPlanStage(cast(Any, _Planner(object()))).execute(state)
-
-    def test_rejects_request_id_collision_with_existing_handle(self):
-        state = _state_with_plannable_offspring().replace(
-            evaluation_handles={0: object()}
-        )
-        with pytest.raises(EvaluationProtocolError, match="request ID collides"):
-            EvaluationPlanStage(cast(Any, _Planner(_plan_with_request()))).execute(
-                state
-            )
-
-    def test_new_plan_confirmation_increments_decision_count(self):
-        state = _state_with_plannable_offspring()
-        assert state.decision_count == 0
-        planned = EvaluationPlanStage(planner=None).execute(state)
-        assert planned.decision_count == 1
-
-    def test_multi_request_plan_still_counts_as_one_decision(self):
-        state = _state_with_plannable_offspring()
-        plan = EvaluationPlan(
-            (
-                EvaluationRequest(
-                    np.int64(0),
-                    np.array([0], dtype=np.int64),
-                    np.zeros((1, DIM), dtype=np.float64),
-                ),
-                EvaluationRequest(
-                    np.int64(1),
-                    np.array([1], dtype=np.int64),
-                    np.zeros((1, DIM), dtype=np.float64),
-                ),
-            )
-        )
-        planned = EvaluationPlanStage(cast(Any, _Planner(plan))).execute(state)
-        assert planned.evaluation_plan is not None
-        assert len(planned.evaluation_plan.requests) == 2
-        assert planned.decision_count == 1
-
-    def test_plan_continuation_does_not_increment_decision_count(self):
-        state = _state_with_plannable_offspring()
-        plan = EvaluationPlan(
-            (
-                EvaluationRequest(
-                    np.int64(0),
-                    np.array([0], dtype=np.int64),
-                    np.zeros((1, DIM), dtype=np.float64),
-                ),
-                EvaluationRequest(
-                    np.int64(1),
-                    np.array([1], dtype=np.int64),
-                    np.zeros((1, DIM), dtype=np.float64),
-                ),
-            )
-        )
-        state = state.replace(
-            evaluation_plan=plan,
-            evaluation_plan_state=EvaluationPlanState(
-                submitted=(0,), completed=(0,), deferred=(1,)
-            ),
-            evaluation_request=None,
-            decision_count=5,
-        )
-        continued = EvaluationPlanStage(planner=None).execute(state)
-        assert continued.evaluation_request is plan.requests[1]
-        assert continued.decision_count == 5
-
-    def test_plan_continuation_passthrough_does_not_increment_decision_count(self):
-        state = _state_with_plannable_offspring()
-        plan = _plan_with_request()
-        state = state.replace(
-            evaluation_plan=plan,
-            evaluation_plan_state=EvaluationPlanState(deferred=(0,)),
-            evaluation_request=plan.requests[0],
-            decision_count=5,
-        )
-        unchanged = EvaluationPlanStage(planner=None).execute(state)
-        assert unchanged.decision_count == 5
-
-
-# ---------------------------------------------------------------------------
-# AskStage — _DispatchProxy.dispatch when cbmanager is None
-# ---------------------------------------------------------------------------
-
-
 class TestAskStageNoCbmanager:
     """AskStage with cbmanager=None exercises _DispatchProxy.dispatch(None path)."""
 
@@ -274,70 +125,6 @@ class TestAskStageNoCbmanager:
 
 
 # ---------------------------------------------------------------------------
-# SurrogateFitStage
-# ---------------------------------------------------------------------------
-
-
-class TestSurrogateFitStage:
-    def test_execute_calls_fit(self):
-        fit_called = [False]
-
-        class _TrackedSM(_MockSurrogateManager):
-            def fit(self, archive, *, ctx):
-                fit_called[0] = True
-
-        state = _make_state()
-        SurrogateFitStage(_TrackedSM()).execute(state)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        assert fit_called[0]
-
-    def test_execute_returns_same_state_object(self):
-        state = _make_state()
-        result = SurrogateFitStage(_MockSurrogateManager()).execute(state)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        assert result is state
-
-
-# ---------------------------------------------------------------------------
-# SurrogatePredictStage / AcquisitionStage — cbmanager=None branches
-# ---------------------------------------------------------------------------
-
-
-class TestSurrogatePredictAcquisitionStageNoCbmanager:
-    """cbmanager=None skips SurrogateStartEvent / SurrogateEndEvent /
-    AcquisitionStartEvent / AcquisitionEndEvent dispatch."""
-
-    def test_execute_sets_scores_and_predictions(self):
-        state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
-
-        sm = _MockSurrogateManager()
-        acquisition = MeanPrediction()
-        state = SurrogatePredictStage(sm, cbmanager=None).execute(state)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        assert state.predictions is not None
-
-        stage = AcquisitionStage(acquisition, cbmanager=None)
-        new_state = stage.execute(state)
-        assert new_state.scores is not None
-
-    def test_scores_length_matches_offspring(self):
-        state = _make_state()
-        state = AskStage(_make_ga(), cbmanager=None).execute(state)
-        assert state.offspring is not None
-        n = len(state.offspring)
-
-        sm = _MockSurrogateManager()
-        acquisition = MeanPrediction()
-        state = SurrogatePredictStage(sm, cbmanager=None).execute(state)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-        stage = AcquisitionStage(acquisition, cbmanager=None)
-        new_state = stage.execute(state)
-        assert new_state.scores is not None
-        assert len(new_state.scores) == n
-
-
-# ---------------------------------------------------------------------------
-# AcquisitionStage — empty candidates and prepare() caching
-# ---------------------------------------------------------------------------
-
-
 class _SpyAcquisition:
     """Records prepare()/evaluate() call counts and rng draws."""
 
@@ -660,74 +447,3 @@ class TestTrueEvaluationStage:
         assert event.status is None
         assert event.candidate_ids is None
         assert counted.fe == state.fe + len(state.offspring)
-
-
-class _AcknowledgeOnlyEvaluator(Evaluator):
-    def evaluate_batch(self, x, problem):
-        raise AssertionError("acknowledging does not evaluate")
-
-    def acknowledge(self, handle, sequence):
-        return None
-
-
-class TestEvaluationAcknowledgeStageCounting:
-    def _two_request_plan_state(self) -> OptimizationState:
-        state = _make_state()
-        requests = (
-            EvaluationRequest(
-                np.int64(0), np.array([0], dtype=np.int64), np.zeros((1, DIM))
-            ),
-            EvaluationRequest(
-                np.int64(1), np.array([1], dtype=np.int64), np.zeros((1, DIM))
-            ),
-        )
-        plan = EvaluationPlan(requests)
-
-        def update(request_id: int, sequence: int) -> EvaluationUpdate:
-            result = EvaluationResult(
-                f=np.zeros((1, N_OBJ)),
-                g=np.zeros((1, 0)),
-                cv=np.zeros(1),
-                candidate_ids=np.array([request_id], dtype=np.int64),
-            )
-            return EvaluationUpdate(
-                np.int64(request_id),
-                EvaluationStatus.COMPLETED,
-                np.array([request_id], dtype=np.int64),
-                result,
-                None,
-                sequence,
-            )
-
-        completed = [
-            PendingEvaluation(
-                request,
-                EvaluationStatus.COMPLETED,
-                np.array([int(request.request_id)], dtype=np.int64),
-            )
-            for request in requests
-        ]
-        return state.replace(
-            evaluation_plan=plan,
-            evaluation_plan_state=EvaluationPlanState(
-                submitted=(0, 1), completed=(0, 1)
-            ),
-            evaluation_request=requests[1],
-            evaluation_updates=[update(1, 0)],
-            evaluation_update_new_ids=[np.array([1], dtype=np.int64)],
-            evaluation_plan_updates={0: [update(0, 0), update(0, 1)]},
-            pending_evaluations={0: completed[0], 1: completed[1]},
-            evaluation_handles={
-                0: EvaluationHandle(np.int64(0), EvaluationStatus.COMPLETED),
-                1: EvaluationHandle(np.int64(1), EvaluationStatus.COMPLETED),
-            },
-            fe=0,
-        )
-
-    def test_a_candidate_id_reported_by_two_updates_counts_once(self):
-        state = self._two_request_plan_state()
-
-        counted = EvaluationAcknowledgeStage(_AcknowledgeOnlyEvaluator()).execute(state)
-
-        assert counted.fe == 2
-        assert counted.pending_evaluations == {}

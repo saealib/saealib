@@ -989,7 +989,7 @@ def test_surrogate_receiver_includes_the_received_row_in_its_next_fit() -> None:
 
     problem = _problem(2)
     surrogate = RecordingRBF()
-    manager = GlobalSurrogateManager(surrogate)._for_driver()
+    manager = GlobalSurrogateManager(surrogate)
     strategy = _ib(problem, algorithm=_ga(problem), manager=manager)
     child = Optimizer(
         strategy=strategy,

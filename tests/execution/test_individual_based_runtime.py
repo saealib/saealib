@@ -101,10 +101,7 @@ from saealib.surrogate import (
     TopKBipartitionSet,
 )
 from saealib.surrogate.base import RegressionSurrogate
-from saealib.surrogate.manager import (
-    _GlobalSurrogateManagerComponent,
-    product_combine,
-)
+from saealib.surrogate.manager import product_combine
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -274,7 +271,7 @@ class _FaultyRBF(RBFSurrogate):
         return result
 
 
-class _FaultyGlobalManager(_GlobalSurrogateManagerComponent):
+class _FaultyGlobalManager(GlobalSurrogateManager):
     def __init__(self, *, end_failures: Any = (), **options: Any) -> None:
         super().__init__(**options)
         self.end_failures = list(end_failures)
@@ -405,7 +402,7 @@ def _manager(
     surrogate: Any = None, *, recording: bool = False, end_failures: Any = ()
 ) -> Any:
     surrogate = RBFSurrogate(GaussianKernel()) if surrogate is None else surrogate
-    base = GlobalSurrogateManager(surrogate)._for_driver()
+    base = GlobalSurrogateManager(surrogate)
     if recording or end_failures:
         return _FaultyGlobalManager(
             surrogate=base.surrogate,
@@ -537,8 +534,8 @@ def test_ratio_component_validates_selects_and_sanitizes() -> None:
     problem = _problem()
     for ratio in (-0.25, 1.5, np.nan, np.inf, True, np.bool_(True), "0.4", None):
         with pytest.raises(ValidationError):
-            RatioEvaluation(ratio)._for_driver()
-    planner = RatioEvaluation(0.4, sanitize_nonfinite=True)._for_driver()
+            RatioEvaluation(ratio)
+    planner = RatioEvaluation(0.4, sanitize_nonfinite=True)
     assert (planner.ratio, planner.sanitize_nonfinite) == (0.4, True)
     with _runtime(problem, _ib(problem), termination=max_gen(0)) as run:
         assert run.step() is StepStatus.ADVANCED
@@ -549,7 +546,7 @@ def test_ratio_component_validates_selects_and_sanitizes() -> None:
         _ids(candidates)[3],
     ]
     with pytest.raises(ValidationError):
-        RatioEvaluation(0.4)._for_driver().plan(candidates, scores)
+        RatioEvaluation(0.4).plan(candidates, scores)
     empty = candidates.empty_like(capacity=0)
     assert planner.plan(empty, scores).requests == ()
 
@@ -603,9 +600,7 @@ def test_builtin_ga_rbf_mixed_run_completes_with_counts_and_hooks() -> None:
 
 def test_local_and_constrained_composite_managers_complete() -> None:
     problem = _problem()
-    manager = LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3)
-    )._for_driver()
+    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3))
     with _runtime(
         problem, _ib(problem, manager=manager), termination=max_gen(2)
     ) as run:
@@ -625,7 +620,7 @@ def test_local_and_constrained_composite_managers_complete() -> None:
                 FeasibilityClassificationSet(),
             ),
         }
-    )._for_driver()
+    )
     acquisition = CompositeAcquisition(
         {
             "objective": MeanPrediction(),
@@ -795,13 +790,11 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
     with pytest.raises(ConfigurationError, match="surrogate_manager"):
         IndividualBasedStrategy(0.4)._for_driver(
             algorithm=_ga(problem),
-            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=object(),
             acquisition=MeanPrediction(),
         )
     with pytest.raises(ConfigurationError, match="evaluation_planner"):
-        _ib(problem, evaluation_planner=RatioEvaluation(0.4))
-    with pytest.raises(ConfigurationError, match="evaluation_planner"):
-        _ib(problem, evaluation_planner=EvaluateAll())
+        _ib(problem, evaluation_planner=object())
     with pytest.raises(ConfigurationError, match="algorithm"):
         _ib(
             problem,
@@ -829,14 +822,14 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         )
-    with pytest.raises(ConfigurationError, match="_for_driver"):
-        DerivedPlanner(0.4)._for_driver()
+    planner = DerivedPlanner(0.4)
+    assert _ib(problem, evaluation_planner=planner).evaluation_planner is planner
     first, second = _ib(problem), _ib(problem)
     assert first.evaluation_planner is not second.evaluation_planner
     assert first.evaluation_planner.ratio == 0.4
     assert first.evaluation_planner.sanitize_nonfinite is True
     assert first.feedback_builder is not second.feedback_builder
-    planner, builder = EvaluateAll()._for_driver(), _RecordingFeedback()
+    planner, builder = EvaluateAll(), _RecordingFeedback()
     kept = _ib(problem, evaluation_planner=planner, feedback_builder=builder)
     assert kept.evaluation_planner is planner and kept.feedback_builder is builder
     assert first.acquisition is not second.acquisition
@@ -858,7 +851,7 @@ def test_acquisition_direction_reads_bound_problem_and_respects_existing_setting
             "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
             "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         }
-    )._for_driver()
+    )
     strategy = _ib(problem, acquisition=composite, manager=manager)
     assert strategy.acquisition is composite
     assert (
@@ -922,7 +915,7 @@ def test_surrogate_predict_receives_population_and_progress() -> None:
     surrogate = _FaultyRBF(GaussianKernel(), progress_log=seen)
     manager = GlobalSurrogateManager(
         surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
-    )._for_driver()
+    )
     with _runtime(
         problem, _ib(problem, manager=manager), termination=max_gen(2), seed=91
     ) as run:
@@ -1048,7 +1041,7 @@ def test_nan_worst_fallback_and_pairwise_predictions() -> None:
         assert imputed
         for row in imputed:
             assert pop.get_array("f")[row, 0] == pytest.approx(worst)
-    pairwise = PairwiseSurrogateManager(RecordingComparison())._for_driver()
+    pairwise = PairwiseSurrogateManager(RecordingComparison())
     feedback = _RecordingFeedback()
     with _runtime(
         problem,
@@ -1367,7 +1360,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         run.request(
             ReplaceComponent(
                 run.tree.position_of(strategy.evaluation_planner),
-                EvaluateAll()._for_driver(),
+                EvaluateAll(),
             )
         )
         assert run.step() is StepStatus.ADVANCED and run.ledger.charged == 19
@@ -1425,7 +1418,7 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
             _ib(
                 problem,
                 ratio=ratio,
-                evaluation_planner=EvaluateAll()._for_driver(),
+                evaluation_planner=EvaluateAll(),
             )
     rejected = _ib(problem)
     with _runtime(problem, rejected, termination=max_gen(2), seed=63) as run:
@@ -1512,7 +1505,7 @@ def test_maximization_lcb_direction_reads_bound_problem_without_copy() -> None:
             "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
             "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         }
-    )._for_driver()
+    )
     copied = _ib(problem, acquisition=composite, manager=manager)
     assert copied.acquisition is composite
     assert composite.acquisitions == original
@@ -1635,7 +1628,7 @@ def test_empty_feedback_still_calls_on_generation_end() -> None:
 
 def test_explicit_ratio_planner_ignores_ratio_update_and_budget_limit() -> None:
     problem = _problem()
-    explicit = RatioEvaluation(0.4)._for_driver()
+    explicit = RatioEvaluation(0.4)
     strategy = _ib(problem, evaluation_planner=explicit)
     with _runtime(problem, strategy, termination=max_gen(4), seed=107) as run:
         assert run.step() is StepStatus.ADVANCED and run.step() is StepStatus.ADVANCED

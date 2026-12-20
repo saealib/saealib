@@ -335,7 +335,7 @@ def test_repeated_requests_each_record_their_own_evaluation_and_prediction() -> 
     strategy = _ib(
         problem,
         algorithm=_ga(problem, deterministic=True),
-        evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(2),
     )
     with _ib_runtime(
         problem,
@@ -376,7 +376,7 @@ def test_promotion_low_and_high_arrivals_are_both_recorded() -> None:
     strategy = _ib(
         problem,
         algorithm=_ga(problem, deterministic=True),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1)._for_driver(),
+        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
     )
     with _ib_runtime(
         problem,

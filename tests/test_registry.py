@@ -24,7 +24,7 @@ from saealib.registry import (
     register,
     to_spec,
 )
-from saealib.stages import AskStage, CountGenerationStage, EvaluationPlanStage
+from saealib.stages import AskStage, CountGenerationStage
 
 
 class Engine:
@@ -101,10 +101,6 @@ class FreshBox:
     @property
     def engine(self):
         return FreshEngine(self.power)
-
-
-class InheritedPlanStage(EvaluationPlanStage):
-    pass
 
 
 class PrivateAmountStage(Stage):
@@ -473,10 +469,96 @@ class TestToSpec:
 
     def test_registry_spec_hook_none_raises_validation_error(self):
         obj = Opaque(spec=None)
-        from saealib.stages import EvaluationPlanStage
 
-        with pytest.raises(ValidationError, match=r"value.*planner"):
-            to_spec(Pipeline([EvaluationPlanStage(cast(Any, obj))]))
+        with pytest.raises(ValidationError, match=r"value.*algorithm"):
+            to_spec(Pipeline([AskStage(cast(Any, obj))]))
+
+    def test_component_without_constructor_state_names_declaration_location(self):
+        declaration = Pipeline(
+            [AskStage(cast(Any, ComponentWithoutSerializableState(7)))]
+        )
+        with pytest.raises(ValidationError, match=r"value.*algorithm.*required"):
+            to_spec(declaration)
+
+    def test_stage_subclasses_keep_private_constructor_values(self):
+        register("PrivateAmountStage")(PrivateAmountStage)
+
+        private = PrivateAmountStage(7)
+        rebuilt_private = build(to_spec(private))
+
+        assert type(rebuilt_private) is PrivateAmountStage
+        assert rebuilt_private._amount == 7
+
+    def test_overridden_builtin_stage_constructors_use_their_own_signature(self):
+        from saealib.pipeline import ComponentRef
+        from saealib.stages import TopKSelectionStage
+
+        class ScaledSelection(TopKSelectionStage):
+            def __init__(self, k=2):
+                self.k = k
+                super().__init__(k * 2)
+
+        class FixedAsk(AskStage):
+            def __init__(self, amount=4):
+                self.amount = amount
+                super().__init__(ComponentRef("proposer"), n_offspring=amount)
+
+        class AskWithExtra(AskStage):
+            def __init__(self, algorithm, extra=1):
+                self.extra = extra
+                super().__init__(algorithm)
+
+        for name, stage_type in (
+            ("ScaledSelectionRoundTrip", ScaledSelection),
+            ("FixedAskRoundTrip", FixedAsk),
+            ("AskWithExtraRoundTrip", AskWithExtra),
+        ):
+            register(name)(stage_type)
+
+        stages = [
+            ScaledSelection(3),
+            FixedAsk(7),
+        ]
+        restored = [build(to_spec(stage)) for stage in stages]
+
+        assert restored[0].k == 3 and restored[0]._k == 6
+        assert restored[1].amount == 7 and restored[1]._n_offspring == 7
+
+        with pytest.raises(
+            ValidationError,
+            match=r"value\['algorithm'\].*constructor value is unavailable",
+        ):
+            to_spec(AskWithExtra(Engine(power=9), extra=3))
+        with pytest.raises(
+            ValidationError,
+            match=r"value\['algorithm'\].*constructor value is unavailable",
+        ):
+            to_spec(AskWithExtra(ComponentRef("proposer"), extra=3))
+
+    def test_builtin_parent_private_values_are_unavailable_for_overridden_init(self):
+        from saealib.pipeline import ComponentRef
+        from saealib.stages import TopKSelectionStage
+
+        class Doubled(TopKSelectionStage):
+            def __init__(self, k=2):
+                super().__init__(k * 2)
+
+        class DoubleAsk(AskStage):
+            def __init__(self, n_offspring=3):
+                super().__init__(ComponentRef("proposer"), n_offspring=n_offspring * 2)
+
+        register("DoubledPrivateParentRoundTrip")(Doubled)
+        register("DoubleAskPrivateParentRoundTrip")(DoubleAsk)
+
+        for original, field in (
+            (Doubled(5), "k"),
+            (DoubleAsk(7), "n_offspring"),
+        ):
+            with pytest.raises(
+                ValidationError,
+                match=rf"value\['{field}'\].*constructor value is unavailable",
+            ):
+                to_spec(original)
 
     def test_round_trip_build_to_spec_build(self):
         original = Car(engine=Engine(power=9), wheels=6)
@@ -539,21 +621,6 @@ class TestToSpec:
         assert isinstance(rebuilt, Pipeline)
         assert isinstance(rebuilt.stages[0].stages[0], CountGenerationStage)
 
-    def test_surrogate_loop_rebuilds_its_inner_stages_from_components(self):
-        from saealib.stages import SurrogateOnlyLoopStage
-
-        original = SurrogateOnlyLoopStage(
-            cast(Any, Engine(power=1)),
-            cast(Any, Engine(power=2)),
-            2,
-            acquisition=cast(Any, Engine(power=3)),
-        )
-        spec = to_spec(original)
-        assert "stages" not in spec["params"]
-        rebuilt = build(spec)
-        assert len(rebuilt.stages) == 6
-        assert to_spec(rebuilt) == spec
-
     def test_component_reference_can_repeat_in_a_declaration(self):
         from saealib.stages import AskStage
 
@@ -602,21 +669,6 @@ class TestToSpec:
         assert [item["params"]["engine"]["params"]["power"] for item in spec] == list(
             range(20)
         )
-
-    def test_stage_subclasses_keep_mapped_and_private_constructor_values(self):
-        register("InheritedPlanStage")(InheritedPlanStage)
-        register("PrivateAmountStage")(PrivateAmountStage)
-
-        plan = InheritedPlanStage(RatioEvaluation(0.25))
-        private = PrivateAmountStage(7)
-        rebuilt_plan = build(to_spec(plan))
-        rebuilt_private = build(to_spec(private))
-
-        assert type(rebuilt_plan) is InheritedPlanStage
-        assert isinstance(rebuilt_plan._planner, RatioEvaluation)
-        assert rebuilt_plan._planner.ratio == 0.25
-        assert type(rebuilt_private) is PrivateAmountStage
-        assert rebuilt_private._amount == 7
 
     def test_unreadable_optional_stage_argument_reports_location(self):
         register("UnreadableOptionalStage")(UnreadableOptionalStage)
@@ -695,93 +747,6 @@ class TestToSpec:
         assert rebuilt_required.saved_name == "custom"
         assert optional_spec["params"]["label"] == "custom"
         assert rebuilt_optional.saved_label == "custom"
-
-    def test_overridden_builtin_stage_constructors_use_their_own_signature(self):
-        from saealib.pipeline import ComponentRef
-        from saealib.policies.evaluation import RatioEvaluation
-        from saealib.stages import TopKSelectionStage
-
-        class ScaledSelection(TopKSelectionStage):
-            def __init__(self, k=2):
-                self.k = k
-                super().__init__(k * 2)
-
-        class FixedAsk(AskStage):
-            def __init__(self, amount=4):
-                self.amount = amount
-                super().__init__(ComponentRef("proposer"), n_offspring=amount)
-
-        class AskWithExtra(AskStage):
-            def __init__(self, algorithm, extra=1):
-                self.extra = extra
-                super().__init__(algorithm)
-
-        class PlanFixedRatio(EvaluationPlanStage):
-            def __init__(self, ratio=0.5):
-                super().__init__(RatioEvaluation(ratio))
-                self.ratio = ratio
-
-        for name, stage_type in (
-            ("ScaledSelectionRoundTrip", ScaledSelection),
-            ("FixedAskRoundTrip", FixedAsk),
-            ("AskWithExtraRoundTrip", AskWithExtra),
-            ("PlanFixedRatioRoundTrip", PlanFixedRatio),
-        ):
-            register(name)(stage_type)
-
-        stages = [
-            ScaledSelection(3),
-            FixedAsk(7),
-            PlanFixedRatio(0.25),
-        ]
-        restored = [build(to_spec(stage)) for stage in stages]
-
-        assert restored[0].k == 3 and restored[0]._k == 6
-        assert restored[1].amount == 7 and restored[1]._n_offspring == 7
-        assert restored[2].ratio == 0.25
-        assert restored[2]._planner.ratio == 0.25
-
-        with pytest.raises(
-            ValidationError,
-            match=r"value\['algorithm'\].*constructor value is unavailable",
-        ):
-            to_spec(AskWithExtra(Engine(power=9), extra=3))
-        with pytest.raises(
-            ValidationError,
-            match=r"value\['algorithm'\].*constructor value is unavailable",
-        ):
-            to_spec(AskWithExtra(ComponentRef("proposer"), extra=3))
-
-    def test_builtin_parent_private_values_are_unavailable_for_overridden_init(self):
-        from saealib.pipeline import ComponentRef
-        from saealib.stages import TopKSelectionStage
-
-        class Doubled(TopKSelectionStage):
-            def __init__(self, k=2):
-                super().__init__(k * 2)
-
-        class DoubleAsk(AskStage):
-            def __init__(self, n_offspring=3):
-                super().__init__(ComponentRef("proposer"), n_offspring=n_offspring * 2)
-
-        class HalfPlan(EvaluationPlanStage):
-            def __init__(self, n_eval=4):
-                super().__init__(n_eval=n_eval // 2)
-
-        register("DoubledPrivateParentRoundTrip")(Doubled)
-        register("DoubleAskPrivateParentRoundTrip")(DoubleAsk)
-        register("HalfPlanPrivateParentRoundTrip")(HalfPlan)
-
-        for original, field in (
-            (Doubled(5), "k"),
-            (DoubleAsk(7), "n_offspring"),
-            (HalfPlan(10), "n_eval"),
-        ):
-            with pytest.raises(
-                ValidationError,
-                match=rf"value\['{field}'\].*constructor value is unavailable",
-            ):
-                to_spec(original)
 
     def test_fixed_pipeline_and_control_subclasses_round_trip(self):
         class FixedPipeline(Pipeline):
@@ -900,23 +865,6 @@ class TestToSpec:
         with pytest.raises(ValidationError, match="Cannot restore 'name' metadata"):
             build(to_spec(UnrestorableNameStage()))
 
-    def test_async_submit_callback_manager_is_rejected_with_location(self):
-        from saealib.callback import CallbackManager
-        from saealib.policies.evaluation import EvaluateAll
-        from saealib.stages import AsyncEvaluationSubmitStage
-
-        stage = AsyncEvaluationSubmitStage(
-            scheduler=object(),
-            planner=EvaluateAll(),
-            callback_manager=CallbackManager(),
-        )
-
-        with pytest.raises(
-            ValidationError,
-            match=r"value\['callback_manager'\].*not serializable",
-        ):
-            to_spec(stage)
-
     def test_shared_acquisition_function_keeps_component_reference_guidance(self):
         from saealib.acquisition import MeanPrediction
         from saealib.stages import AcquisitionStage
@@ -991,19 +939,6 @@ class TestToSpec:
             match=r"value\['label'\].*_registry_spec",
         ):
             to_spec(positional_identity)
-
-    def test_evaluation_plan_with_n_eval_keeps_only_the_explicit_mode(self):
-        from saealib.stages import FeedbackStage
-
-        original = EvaluationPlanStage(n_eval=3)
-        spec = to_spec(original)
-        restored = build(spec)
-        feedback = build(to_spec(FeedbackStage()))
-
-        assert "planner" not in spec["params"]
-        assert spec["params"]["n_eval"] == 3
-        assert restored._n_eval == 3
-        assert type(feedback).__name__ == "FeedbackStage"
 
     def test_custom_stage_with_planner_and_n_eval_preserves_planner(self):
         class PlannerStage(Stage):
@@ -1141,15 +1076,6 @@ class TestToSpec:
     def test_lambda_error_names_component_location(self):
         with pytest.raises(ValidationError, match=r"value.*kernel"):
             to_spec(Powered(kernel=lambda value: value))
-
-    def test_component_without_constructor_state_names_declaration_location(self):
-        from saealib.stages import EvaluationPlanStage
-
-        declaration = Pipeline(
-            [EvaluationPlanStage(cast(Any, ComponentWithoutSerializableState(7)))]
-        )
-        with pytest.raises(ValidationError, match=r"value.*planner.*required"):
-            to_spec(declaration)
 
     def test_empty_and_single_entry_pipelines_round_trip(self):
         from saealib.stages import CountGenerationStage

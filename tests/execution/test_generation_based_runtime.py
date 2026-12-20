@@ -92,7 +92,6 @@ from saealib.policies.evaluation import (
     EvaluateAll,
     RatioEvaluation,
     TopKEvaluation,
-    _EvaluateAllComponent,
 )
 from saealib.policies.feedback import (
     ComparatorWorstFallback,
@@ -230,7 +229,7 @@ def _recording_manager(
     base = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()) if surrogate is None else surrogate,
         accuracy_evaluator=accuracy,
-    )._for_driver()
+    )
     return _RecordingGlobalManager(
         surrogate=base.surrogate,
         training_set=base.training_set,
@@ -376,7 +375,7 @@ def test_local_manager_records_post_fit_progress_and_keeps_loo_accuracy() -> Non
         surrogate,
         KNNObjectiveSet(5),
         accuracy_evaluator=KFoldAccuracyEvaluator(n_splits=3),
-    )._for_driver()
+    )
     with _runtime(
         problem,
         _gb(problem, manager=manager),
@@ -404,7 +403,7 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
                 training_set=ConstraintObjectiveSet(),
             ),
         }
-    )._for_driver()
+    )
     acquisition = CompositeAcquisition(
         {"objective": MeanPrediction(), "constraint": ProductOfFeasibility()},
         combine_fn=product_combine,
@@ -432,7 +431,7 @@ def test_constrained_composite_manager_and_pairwise_feedback_refusal() -> None:
                 assert obs.population.get_array("g")[row, 0] == 0.0
                 assert obs.population.get_array("cv")[row] == 0.0
     problem = _problem()
-    pairwise = PairwiseSurrogateManager(RecordingComparison())._for_driver()
+    pairwise = PairwiseSurrogateManager(RecordingComparison())
     with _runtime(
         problem,
         _gb(
@@ -1186,7 +1185,7 @@ def test_rollback_retry_after_predict_tell_and_generation_end_failures() -> None
     reference_manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()),
         accuracy_evaluator=KFoldAccuracyEvaluator(n_splits=3),
-    )._for_driver()
+    )
     reference_strategy = _gb(reference_problem, manager=reference_manager)
     with _runtime(
         reference_problem,
@@ -1458,7 +1457,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         replacement_algorithm = _ga(problem, cls=_RecordingGA)
         replacement_manager = _manager(recording=True)
         replacement_acquisition = MeanPrediction(direction=problem.direction)
-        replacement_planner = EvaluateAll()._for_driver()
+        replacement_planner = EvaluateAll()
         replacement_feedback = _RecordingFeedback()
         for original, replacement in (
             (strategy.algorithm, replacement_algorithm),
@@ -1570,7 +1569,7 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
     with pytest.raises(ConfigurationError, match="surrogate_manager") as refused:
         GenerationBasedStrategy(2)._for_driver(
             algorithm=_ga(problem),
-            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=object(),
             acquisition=MeanPrediction(),
         )
     assert "GenerationBasedStrategy" in str(refused.value)
@@ -1586,9 +1585,7 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
         )
     assert "GenerationBasedStrategy" in str(refused.value)
     for planner in (EvaluateAll(), RatioEvaluation(0.4), TopKEvaluation(2)):
-        with pytest.raises(ConfigurationError, match="evaluation_planner") as refused:
-            _gb(problem, evaluation_planner=planner)
-        assert "GenerationBasedStrategy" in str(refused.value)
+        assert _gb(problem, evaluation_planner=planner).evaluation_planner is planner
     with pytest.raises(ConfigurationError, match="acquisition") as refused:
         _gb(problem, acquisition=object())
     assert "GenerationBasedStrategy" in str(refused.value)
@@ -1612,11 +1609,11 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
             acquisition=MeanPrediction(),
         )
     first, second = _gb(problem), _gb(problem)
-    assert isinstance(first.evaluation_planner, _EvaluateAllComponent)
+    assert isinstance(first.evaluation_planner, EvaluateAll)
     assert first.evaluation_planner is not second.evaluation_planner
     assert isinstance(first.feedback_builder, TrueOnlyFeedback)
     assert first.feedback_builder is not second.feedback_builder
-    planner = EvaluateAll()._for_driver()
+    planner = EvaluateAll()
     builder = _RecordingFeedback()
     kept = _gb(problem, evaluation_planner=planner, feedback_builder=builder)
     assert kept.evaluation_planner is planner and kept.feedback_builder is builder
@@ -1736,7 +1733,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
             "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
             "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         }
-    )._for_driver()
+    )
     copied = _gb(problem, acquisition=composite, manager=manager)
     assert copied.acquisition is composite
     assert composite.acquisitions["a"] is child_a
@@ -1917,7 +1914,7 @@ def test_fit_receives_population_comparator_and_outer_progress() -> None:
     surrogate = _FaultyRBF(GaussianKernel(), progress_log=seen)
     manager = GlobalSurrogateManager(
         surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
-    )._for_driver()
+    )
     with _runtime(
         problem,
         _gb(problem, manager=manager),
@@ -1976,7 +1973,7 @@ def test_rollback_restores_local_manager_loo_accuracy() -> None:
         surrogate,
         KNNObjectiveSet(5),
         accuracy_evaluator=KFoldAccuracyEvaluator(n_splits=3),
-    )._for_driver()
+    )
     algorithm = _ga(problem, cls=_RecordingGA)
     algorithm.fail_tell_at = [3]
     with _runtime(

@@ -503,7 +503,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
             requires_surrogate = False
 
             def __init__(self) -> None:
-                self.planner = EvaluateAll()._for_driver()
+                self.planner = EvaluateAll()
 
             def propose(
                 self,
@@ -538,7 +538,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
 
             def __init__(self, leaf: Optimizer) -> None:
                 self.leaf = leaf
-                self.planner = EvaluateAll()._for_driver()
+                self.planner = EvaluateAll()
 
             def propose(
                 self,
@@ -585,7 +585,7 @@ def test_nested_branches_retry_equals_uninterrupted(mode: str) -> None:
 
             def __init__(self, mid: Optimizer) -> None:
                 self.mid = mid
-                self.planner = EvaluateAll()._for_driver()
+                self.planner = EvaluateAll()
                 self.result: Any = None
 
             def propose(

@@ -50,8 +50,8 @@ from saealib.operators.dedup import DuplicateElimination
 from saealib.operators.mutation import Mutation
 from saealib.policies.evaluation import (
     EvaluateAll,
+    EvaluationPlanner,
     TopKEvaluation,
-    _EvaluationPlannerComponent,
 )
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -305,7 +305,7 @@ class EvaluatedRows(Initializer):
         return candidates
 
 
-class EmptyPlan(_EvaluationPlannerComponent):
+class EmptyPlan(EvaluationPlanner):
     """Plan nothing: the proposal's new candidates stay out of the archives."""
 
     def plan(self, candidates, acquisition):
@@ -313,7 +313,7 @@ class EmptyPlan(_EvaluationPlannerComponent):
         return LedgerEvaluationPlan()
 
 
-class PerRowPlanner(_EvaluationPlannerComponent):
+class PerRowPlanner(EvaluationPlanner):
     """Ask for one request per candidate, whatever the trial may evaluate."""
 
     def plan(self, candidates, acquisition):
@@ -326,7 +326,7 @@ class PerRowPlanner(_EvaluationPlannerComponent):
         )
 
 
-class ContractPlanner(_EvaluationPlannerComponent):
+class ContractPlanner(EvaluationPlanner):
     """Return the plan one test hands it."""
 
     def __init__(self, build: Any) -> None:
@@ -595,7 +595,7 @@ def test_new_candidates_with_an_empty_plan_advance_the_generation_only() -> None
         runtime.close()
 
 
-class CountingPlanner(_EvaluationPlannerComponent):
+class CountingPlanner(EvaluationPlanner):
     """Return one request for every candidate and count the calls."""
 
     def __init__(self) -> None:
@@ -636,7 +636,7 @@ def test_the_driven_evaluate_all_plans_no_request_for_no_candidates() -> None:
     runtime = _driven_runtime(problem, SerialEvaluator(), _driven_strategy(problem))
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        planner = EvaluateAll()._for_driver()
+        planner = EvaluateAll()
         assert (
             planner.plan(
                 runtime.optimization.published.population.empty_like(capacity=0), None
@@ -1332,18 +1332,18 @@ def test_an_explicit_builder_keeps_its_identity() -> None:
     first = _driven_strategy(problem, feedback_builder=builder)
     second = _driven_strategy(problem)
     assert first.feedback_builder is builder
-    assert isinstance(first.evaluation_planner, _EvaluationPlannerComponent)
+    assert isinstance(first.evaluation_planner, EvaluationPlanner)
     assert first.evaluation_planner is not second.evaluation_planner
 
 
 @pytest.mark.parametrize("planner", [EvaluateAll(), TopKEvaluation(2)])
 def test_a_planner_of_the_public_api_is_refused_at_assembly(planner: Any) -> None:
-    with pytest.raises(ConfigurationError, match="does not carry that role"):
-        _direct_component(
-            n_offspring=3,
-            algorithm=_algorithm(_problem()),
-            evaluation_planner=planner,
-        )
+    strategy = _direct_component(
+        n_offspring=3,
+        algorithm=_algorithm(_problem()),
+        evaluation_planner=planner,
+    )
+    assert strategy.evaluation_planner is planner
 
 
 def test_a_missing_algorithm_is_refused_at_assembly() -> None:
@@ -1518,7 +1518,7 @@ class ScriptedByOrder(ScriptedEvaluator):
         return handle
 
 
-class SplitPlanner(_EvaluationPlannerComponent):
+class SplitPlanner(EvaluationPlanner):
     """Ask for the candidates in two requests."""
 
     def plan(self, candidates, acquisition):
@@ -1771,7 +1771,7 @@ def test_a_tell_failure_retries_the_same_plan_with_one_billing() -> None:
     strategy = RecordingDirect(
         n_offspring=1,
         algorithm=algorithm,
-        evaluation_planner=EvaluateAll()._for_driver(),
+        evaluation_planner=EvaluateAll(),
         feedback_builder=TrueOnlyFeedback(),
     )
     runtime = _driven_runtime(problem, evaluator, strategy, hard_max_fe=9)

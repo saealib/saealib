@@ -42,8 +42,8 @@ from saealib.operators.crossover import Crossover
 from saealib.operators.mutation import Mutation
 from saealib.policies.evaluation import (
     EvaluateAll,
+    EvaluationPlanner,
     FidelityPromotion,
-    _EvaluationPlannerComponent,
 )
 from saealib.policies.feedback import (
     OBJECTIVE_SOURCE_CODES,
@@ -229,7 +229,7 @@ class _ShiftMutation(Mutation):
         return candidates_batch + 0.25
 
 
-class _PromotionHolder(_EvaluationPlannerComponent):
+class _PromotionHolder(EvaluationPlanner):
     """Hold the promotion planner a test hands it and plan nothing."""
 
     def __init__(self, planner: Any) -> None:
@@ -240,7 +240,7 @@ class _PromotionHolder(_EvaluationPlannerComponent):
         return EvaluationPlan()
 
 
-class _ContractPlanner(_EvaluationPlannerComponent):
+class _ContractPlanner(EvaluationPlanner):
     """Return the plan a test builds from the candidate ids."""
 
     def __init__(self, build: Any) -> None:
@@ -745,7 +745,7 @@ def test_a_full_population_algorithm_is_refused_with_async_refill() -> None:
         _DirectStrategyComponent(
             n_offspring=1,
             algorithm=whole,
-            evaluation_planner=EvaluateAll()._for_driver(),
+            evaluation_planner=EvaluateAll(),
             feedback_builder=TrueOnlyFeedback(),
             supports_async_refill=True,
         )
@@ -1458,7 +1458,7 @@ def test_a_settable_parameter_lands_and_the_refill_declaration_does_not() -> Non
 
 
 def test_the_driver_entry_places_given_components_and_records_refill() -> None:
-    planner = EvaluateAll()._for_driver()
+    planner = EvaluateAll()
     builder = TrueOnlyFeedback()
     explicit = SteadyStateStrategy()._for_driver(
         algorithm=_recording_ga(_sphere_problem()),

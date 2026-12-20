@@ -914,17 +914,16 @@ def test_a_non_refilling_run_leaves_nothing_outstanding_at_every_publication() -
 # ------------------------------------------------------- plan continuation
 
 
-def _two_request_view(requests: list[EvaluationRequest]) -> Any:
-    """Return the plan view the combination of a promotion reads."""
-    views = tuple(
+def _promotion_records(requests: list[EvaluationRequest]) -> Any:
+    """Return the issued request fields used to combine promotion results."""
+    return tuple(
         SimpleNamespace(
             request_id=request.request_id,
             candidate_ids=np.asarray(request.candidate_ids, dtype=np.int64),
-            metadata=dict(request.metadata),
+            fidelity=request.metadata.get("fidelity"),
         )
         for request in requests
     )
-    return SimpleNamespace(requests=views)
 
 
 class Promoting(Node):
@@ -963,7 +962,7 @@ def test_a_promotion_plan_is_continued_and_delivered_once() -> None:
         low_update = _last_update(evaluator, int(low.request_id))
         high_update = _last_update(evaluator, int(high.request_id))
         combined = _combine_plan_updates(
-            _two_request_view([low, high]),
+            _promotion_records([low, high]),
             {
                 int(low.request_id): [low_update],
                 int(high.request_id): [high_update],
@@ -2427,7 +2426,7 @@ def test_a_promotion_plan_writes_its_combined_values_once() -> None:
         low_update = _last_update(evaluator, int(low.request_id))
         high_update = _last_update(evaluator, int(high.request_id))
         combined = _combine_plan_updates(
-            _two_request_view([low, high]),
+            _promotion_records([low, high]),
             {
                 int(low.request_id): [low_update],
                 int(high.request_id): [high_update],

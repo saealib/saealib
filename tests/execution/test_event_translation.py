@@ -358,7 +358,7 @@ def test_a_request_handler_registered_late_gets_no_stale_initial_request() -> No
 
 def test_local_manager_translates_one_fit_event_per_step() -> None:
     problem = _ib_problem()
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
+    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
     events: list[Any] = []
     with _ib_runtime(problem, _ib(problem, manager=manager)) as runtime:
         for event_type in (
@@ -387,7 +387,7 @@ def test_local_manager_translates_one_fit_event_per_step() -> None:
 
 def test_local_manager_fit_event_fires_after_the_surrogate_is_fitted() -> None:
     problem = _ib_problem()
-    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
+    manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
     predictions: list[Any] = []
     fit_calls: list[list[str]] = []
 
@@ -422,7 +422,7 @@ def test_composite_manager_emits_one_fit_event() -> None:
             "objective": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
             "aux": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         }
-    )._for_driver()
+    )
     events: list[Any] = []
     with _ib_runtime(problem, _ib(problem, manager=manager)) as runtime:
         for event_type in (

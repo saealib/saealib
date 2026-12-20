@@ -22,7 +22,7 @@ from saealib.surrogate import (
     SklearnGPRSurrogate,
 )
 from saealib.surrogate.manager import (
-    _SurrogateManagerComponent,
+    SurrogateManager,
     product_combine,
 )
 from saealib.surrogate.rbf_kernels import GaussianKernel
@@ -43,17 +43,17 @@ class _UndeclaredSurrogate(RBFSurrogate):
     provides_uncertainty: Any = None
 
 
-class _UndeclaredManager(_SurrogateManagerComponent):
+class _UndeclaredManager(SurrogateManager):
     pass
 
 
-class _DeclaredManager(_SurrogateManagerComponent):
+class _DeclaredManager(SurrogateManager):
     def __init__(self, provides_uncertainty: bool) -> None:
         self.provides_uncertainty = provides_uncertainty
         self.surrogate = RBFSurrogate(GaussianKernel())
 
 
-class _UnreadableProviderManager(_SurrogateManagerComponent):
+class _UnreadableProviderManager(SurrogateManager):
     def __init__(self) -> None:
         self.surrogate = SklearnGPRSurrogate()
 
@@ -83,7 +83,7 @@ def _gpr_manager():
 
 
 def _composite_manager(managers):
-    return CompositeSurrogateManager(managers)._for_driver()
+    return CompositeSurrogateManager(managers)
 
 
 def _selected(diagnostics):

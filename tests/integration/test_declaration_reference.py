@@ -16,21 +16,15 @@ import pytest
 
 from saealib import (
     CrossoverBLXAlpha,
-    GaussianKernel,
     MutationUniform,
     SequentialSelection,
     TruncationSelection,
 )
-from saealib._observations import SURROGATE
-from saealib.acquisition import MeanPrediction
 from saealib.algorithms import GA
 from saealib.callback import CallbackManager
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.pipeline import ComponentRef, Pipeline, Repeat, Stage
-from saealib.policies.evaluation import (
-    EvaluateAll,
-)
 from saealib.policies.feedback import (
     MixedFeedback,
     TrueOnlyFeedback,
@@ -41,20 +35,10 @@ from saealib.stages import (
     ArchiveUpdateStage,
     AskStage,
     CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
     FeedbackStage,
-    SurrogateFitStage,
-    SurrogateOnlyLoopStage,
-    SurrogatePredictStage,
     TellStage,
     TrueEvaluationStage,
 )
-from saealib.surrogate import RBFSurrogate
-from saealib.surrogate.manager import LocalSurrogateManager
 
 
 def _genetic_algorithm() -> GA:
@@ -107,14 +91,10 @@ def _direct_declaration() -> Pipeline:
         steps=[
             CountGenerationStage(),
             AskStage(ComponentRef("proposer")),
-            EvaluationPlanStage(ComponentRef("evaluation_planner")),
-            EvaluationSubmitStage(ComponentRef("evaluator")),
-            EvaluationCollectStage(ComponentRef("evaluator")),
-            EvaluationApplyStage(),
+            TrueEvaluationStage(ComponentRef("evaluator")),
             ArchiveUpdateStage(),
             FeedbackStage(ComponentRef("feedback_builder")),
             TellStage(ComponentRef("feedback_consumer")),
-            EvaluationAcknowledgeStage(ComponentRef("evaluator")),
         ]
     )
 
@@ -212,12 +192,9 @@ _SLOT_VALUE = {
 
 _EXPECTED_DIRECT_ROLES = (
     "proposer",
-    "evaluation_planner",
-    "evaluator",
     "evaluator",
     "feedback_builder",
     "feedback_consumer",
-    "evaluator",
 )
 
 
@@ -249,8 +226,8 @@ def test_resolution_is_plan_owned_and_never_mutates_the_declaration() -> None:
     # ... while the resolved stages hold the snapshot's components
     assert declared[1][0]._algorithm is None
     assert stages[1][0]._algorithm is algorithm
-    assert declared[3][0]._evaluator is None
-    assert stages[3][0]._evaluator is evaluator
+    assert declared[2][0]._evaluator is None
+    assert stages[2][0]._evaluator is evaluator
     assert all(
         resolved_stage is not declared_stage
         for (resolved_stage, _), (declared_stage, _) in zip(
@@ -275,15 +252,11 @@ def test_plan_defaults_are_fresh_per_plan_and_shared_within_it() -> None:
     }
 
     resolved = resolve_declaration(declaration, bindings)
-    stages = [stage for stage, _ in _declaration_stages(resolved)]
-    planner, builder = stages[2]._planner, stages[7]._builder
-    assert isinstance(planner, EvaluateAll)
+    builder = _declaration_stages(resolved)[4][0]._builder
     assert isinstance(builder, TrueOnlyFeedback)
 
     again = resolve_declaration(declaration, bindings)
-    again_stages = [stage for stage, _ in _declaration_stages(again)]
-    assert again_stages[2]._planner is not planner
-    assert again_stages[7]._builder is not builder
+    assert _declaration_stages(again)[4][0]._builder is not builder
 
     twice = Pipeline(
         steps=[
@@ -329,71 +302,6 @@ def test_explicit_component_stays_stage_local() -> None:
     assert local is not declaration.steps[2]
     declared_local = cast(Any, declaration.steps[2])
     assert declared_local._builder is explicit
-
-
-def test_surrogate_only_loop_resolves_references_into_inner_stages() -> None:
-    from saealib.strategies._declaration import resolve_declaration
-
-    surrogate_manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
-    acquisition = MeanPrediction()
-    builder = TrueOnlyFeedback()
-    declaration = Pipeline(
-        steps=[
-            SurrogateOnlyLoopStage(
-                ComponentRef("proposer"),
-                ComponentRef("predictor"),
-                1,
-                acquisition=ComponentRef("acquisition"),
-                feedback_builder=ComponentRef("feedback_builder"),
-            )
-        ]
-    )
-    resolved = resolve_declaration(
-        declaration,
-        {
-            "algorithm": _genetic_algorithm(),
-            "surrogate_manager": surrogate_manager,
-            "acquisition": acquisition,
-            "feedback_builder": builder,
-            "cbmanager": None,
-        },
-    )
-    inner = next(stage for stage, _ in _declaration_stages(resolved))
-    assert inner._gen_ctrl == 1
-    ask = inner.stages[1]
-    predict = inner.stages[2]
-    score = inner.stages[3]
-    feedback = inner.stages[4]
-    tell = inner.stages[5]
-
-    assert ask._algorithm is inner.stages[5]._algorithm
-    assert predict._sm is surrogate_manager and predict._refit is False
-    assert score._acquisition is acquisition
-    assert feedback._builder is builder
-    assert tell._channel is SURROGATE
-    # when the slot is empty, the loop keeps its built-in mixed default
-    empty = resolve_declaration(
-        Pipeline(
-            steps=[
-                SurrogateOnlyLoopStage(
-                    ComponentRef("proposer"),
-                    ComponentRef("predictor"),
-                    1,
-                    acquisition=ComponentRef("acquisition"),
-                    feedback_builder=ComponentRef("feedback_builder"),
-                )
-            ]
-        ),
-        {
-            "algorithm": _genetic_algorithm(),
-            "surrogate_manager": surrogate_manager,
-            "acquisition": acquisition,
-            "feedback_builder": None,
-            "cbmanager": None,
-        },
-    )
-    inner_empty = next(stage for stage, _ in _declaration_stages(empty))
-    assert isinstance(inner_empty.stages[4]._builder, MixedFeedback)
 
 
 def test_resolution_keeps_declared_stage_subclasses_and_metadata() -> None:
@@ -463,16 +371,6 @@ def test_resolution_keeps_declared_stage_subclasses_and_metadata() -> None:
     assert isinstance(replaced_ask, _ProbedAsk)
 
 
-def test_surrogate_only_loop_rejects_a_missing_component_and_reference() -> None:
-    with pytest.raises(ValidationError, match="algorithm"):
-        SurrogateOnlyLoopStage(
-            cast(Any, None),
-            ComponentRef("fitter"),
-            2,
-            acquisition=ComponentRef("acquisition"),
-        )
-
-
 # ---------------------------------------------------------------------------
 # Run-level acceptance
 # ---------------------------------------------------------------------------
@@ -498,41 +396,12 @@ class _AlwaysTrue:
         (lambda: AskStage(cast(Any, None)), "AskStage requires an algorithm"),
         (lambda: TellStage(cast(Any, None)), "TellStage requires an algorithm"),
         (
-            lambda: SurrogatePredictStage(cast(Any, None)),
-            "SurrogatePredictStage requires a surrogate manager",
-        ),
-        (
-            lambda: SurrogateFitStage(cast(Any, None)),
-            "SurrogateFitStage requires a surrogate manager",
-        ),
-        (
             lambda: AcquisitionStage(cast(Any, None)),
             "AcquisitionStage requires an acquisition function",
         ),
         (
-            lambda: EvaluationSubmitStage(cast(Any, None)),
-            "EvaluationSubmitStage requires an evaluator",
-        ),
-        (
-            lambda: EvaluationCollectStage(cast(Any, None)),
-            "EvaluationCollectStage requires an evaluator",
-        ),
-        (
-            lambda: EvaluationAcknowledgeStage(cast(Any, None)),
-            "EvaluationAcknowledgeStage requires an evaluator",
-        ),
-        (
             lambda: TrueEvaluationStage(cast(Any, None)),
             "TrueEvaluationStage requires an evaluator",
-        ),
-        (
-            lambda: SurrogateOnlyLoopStage(
-                ComponentRef("proposer"),
-                cast(Any, None),
-                1,
-                acquisition=ComponentRef("acquisition"),
-            ),
-            "SurrogateOnlyLoopStage requires sm",
         ),
     ],
 )
@@ -551,36 +420,12 @@ def test_stage_without_component_or_reference_is_rejected(
             "AskStage",
         ),
         (
-            lambda cb: SurrogatePredictStage(ComponentRef("predictor"), cbmanager=cb),
-            "SurrogatePredictStage",
-        ),
-        (
-            lambda cb: SurrogateFitStage(ComponentRef("fitter"), cbmanager=cb),
-            "SurrogateFitStage",
-        ),
-        (
             lambda cb: AcquisitionStage(ComponentRef("acquisition"), cbmanager=cb),
             "AcquisitionStage",
         ),
         (
-            lambda cb: EvaluationAcknowledgeStage(
-                ComponentRef("evaluator"), cbmanager=cb
-            ),
-            "EvaluationAcknowledgeStage",
-        ),
-        (
             lambda cb: TrueEvaluationStage(ComponentRef("evaluator"), cbmanager=cb),
             "TrueEvaluationStage",
-        ),
-        (
-            lambda cb: SurrogateOnlyLoopStage(
-                ComponentRef("proposer"),
-                ComponentRef("predictor"),
-                1,
-                cb,
-                acquisition=ComponentRef("acquisition"),
-            ),
-            "SurrogateOnlyLoopStage",
         ),
     ],
 )

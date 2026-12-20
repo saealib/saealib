@@ -166,10 +166,8 @@ class _AcquisitionMaximizer(OptimizationStrategy):
 
 
 def test_bayesian_optimization_maximizes_acquisition_and_compares_with_common() -> None:
-    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
-    strategy = _AcquisitionMaximizer(
-        manager, MeanPrediction(), EvaluateAll()._for_driver(), _inner()
-    )
+    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+    strategy = _AcquisitionMaximizer(manager, MeanPrediction(), EvaluateAll(), _inner())
     root = Optimizer(
         strategy=strategy, initializer=RandomInitializer(4, 4), termination=max_fe(8)
     )
@@ -196,7 +194,7 @@ class _TrustRegionSearch(OptimizationStrategy):
 
     def __init__(self, inner: Optimizer) -> None:
         self.inner = inner
-        self.evaluation_planner = EvaluateAll()._for_driver()
+        self.evaluation_planner = EvaluateAll()
         self.inner_bounds: list[tuple[np.ndarray, np.ndarray]] = []
         self.inner_archives: list[np.ndarray] = []
 
@@ -334,11 +332,11 @@ class _MemeticSurrogate(OptimizationStrategy):
 
 
 def test_surrogate_strategy_takes_local_search_rows_for_next_fit() -> None:
-    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
+    manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
     strategy = _MemeticSurrogate(
         manager,
         MeanPrediction(),
-        EvaluateAll()._for_driver(),
+        EvaluateAll(),
         _inner(n_offspring=2, generations=1),
     )
     root = Optimizer(
@@ -372,7 +370,7 @@ class _DerivedTrustRegion(OptimizationStrategy):
     def __init__(self, inner: Optimizer, region_budget: int = 2) -> None:
         self.inner = inner
         self.region_budget = region_budget
-        self.evaluation_planner = EvaluateAll()._for_driver()
+        self.evaluation_planner = EvaluateAll()
         self.regions: list[tuple[np.ndarray, np.ndarray, int]] = []
         self.results: list[Any] = []
 

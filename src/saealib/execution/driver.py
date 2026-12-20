@@ -61,7 +61,7 @@ import weakref
 from collections.abc import Generator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple, NoReturn, cast
+from typing import Any, NamedTuple, NoReturn
 
 import numpy as np
 
@@ -3447,7 +3447,6 @@ class _Optimization:
             )
         continuation = fidelity_continuation(
             entry.plan,
-            entry.candidates,
             updates,
             low_id,
             self.problem,
@@ -4637,69 +4636,6 @@ def _publication_history_decision(publication: _Publication) -> Any:
     return None
 
 
-class _CombinedRequestView:
-    """The request fields the combined-update helper reads."""
-
-    __slots__ = ("candidate_ids", "metadata", "request_id")
-
-    def __init__(self, request: _Request) -> None:
-        self.request_id = np.int64(request.request_id)
-        self.candidate_ids = np.asarray(request.candidate_ids, dtype=np.int64)
-        metadata = dict(request.metadata)
-        if request.fidelity is not None:
-            metadata["fidelity"] = request.fidelity
-        self.metadata = metadata
-
-
-class _CombinedPlanView:
-    """The plan fields the combined-update helper reads."""
-
-    __slots__ = ("requests",)
-
-    def __init__(self, requests: tuple[_CombinedRequestView, ...]) -> None:
-        self.requests = requests
-
-
-def _ticket_plan_view(entry: _Plan) -> _CombinedPlanView:
-    """Return the combined-update view of a plan's issued requests."""
-    return _CombinedPlanView(
-        tuple(
-            _CombinedRequestView(request)
-            for ticket in entry.tickets
-            for request in ticket.requests
-        )
-    )
-
-
-class _RequestView:
-    """The request fields the replicate aggregation reads."""
-
-    __slots__ = ("candidate_ids", "request_id")
-
-    def __init__(self, candidate_ids: Any, request_id: Any) -> None:
-        self.candidate_ids = np.asarray(candidate_ids, dtype=np.int64)
-        self.request_id = np.int64(request_id)
-
-
-class _PlanView:
-    """The plan fields the replicate aggregation reads."""
-
-    __slots__ = ("requests",)
-
-    def __init__(self, requests: tuple[_RequestView, ...]) -> None:
-        self.requests = requests
-
-
-def _plan_view(ticket: _PlanTicket) -> Any:
-    """Return the replicate aggregation view of an issued ticket."""
-    return _PlanView(
-        tuple(
-            _RequestView(record.candidate_ids, record.request_id)
-            for record in ticket.requests
-        )
-    )
-
-
 def _arrival_failure_error(arrival: _Arrival) -> BaseException | None:
     """Return the failure an arrival reports to its step, or ``None``."""
     if not arrival.reports_failure:
@@ -4778,7 +4714,7 @@ def _promotion_rows(
     for arrival in prefix:
         updates.setdefault(int(arrival.request_id), []).append(_arrival_update(arrival))
     combined = _combine_plan_updates(
-        cast("Any", _ticket_plan_view(entry)),
+        entry.records,
         updates,
         _arrival_update(prefix[-1]),
     )
@@ -4859,7 +4795,7 @@ def _replicate_rows(
             final.error,
             final.sequence,
         )
-    folded = _aggregate_repeated_updates(_plan_view(ticket), updates, final)
+    folded = _aggregate_repeated_updates(ticket, updates, final)
     if folded.result is None or not len(folded.candidate_ids):
         return None
     return (

@@ -1,11 +1,9 @@
-from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
 from saealib.context import (
-    EvaluationPlanState,
     OptimizationState,
     _pending_to_json,
     _request_from_json,
@@ -14,9 +12,7 @@ from saealib.context import (
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import (
     EvaluationRequest,
-    EvaluationResult,
     EvaluationStatus,
-    EvaluationUpdate,
     PendingEvaluation,
 )
 from saealib.identity import IDAllocator
@@ -136,94 +132,3 @@ def test_pending_codec_supports_object_payload_without_x() -> None:
     encoded = _pending_to_json(pending)
     assert encoded["payload"]["kind"] == "object"
     assert "x" not in encoded
-
-
-def test_non_dense_payload_survives_chunk_replicate_fidelity() -> None:
-    from saealib.policies.evaluation import (
-        EvaluationPlan,
-        RepeatedEvaluation,
-        _continue_fidelity_plan,
-    )
-    from saealib.stages import AsyncEvaluationSubmitStage
-
-    request = _object_request()
-
-    class RecordingScheduler:
-        max_pending = 2
-
-        def __init__(self):
-            self.requests = ()
-            self.feedback_builder = None
-            self.algorithm = None
-            self.callback_manager = None
-
-        def submit(self, state, requests):
-            self.requests = tuple(requests)
-            return state
-
-    scheduler = RecordingScheduler()
-    state = _state()
-    state = state.replace(
-        offspring=state.population,
-        evaluation_plan=EvaluationPlan((request,)),
-        evaluation_plan_state=EvaluationPlanState(deferred=(1,)),
-    )
-    submitted = AsyncEvaluationSubmitStage(
-        scheduler, planner=RepeatedEvaluation(1)
-    ).execute(state)
-    assert [item.payload.items for item in scheduler.requests] == [
-        ("left",),
-        ("right",),
-    ]
-    assert submitted.evaluation_plan is not None
-
-    class ObjectRepeated(RepeatedEvaluation):
-        def plan_replicates(self, candidates, ctx):
-            return tuple(
-                EvaluationRequest(
-                    np.int64(index + 1),
-                    request.candidate_ids,
-                    request.payload,
-                    metadata={"replicate": index},
-                )
-                for index in range(2)
-            )
-
-    repeated_plan = ObjectRepeated(2).plan(
-        None, None, ctx=cast(OptimizationState, SimpleNamespace())
-    )
-    assert [item.payload.items for item in repeated_plan.requests] == [
-        ("left", "right"),
-        ("left", "right"),
-    ]
-
-    low_update = EvaluationUpdate(
-        request.request_id,
-        EvaluationStatus.COMPLETED,
-        request.candidate_ids,
-        EvaluationResult(
-            np.array([[2.0], [1.0]]),
-            np.empty((2, 0)),
-            np.zeros(2),
-            candidate_ids=request.candidate_ids,
-        ),
-        sequence=0,
-    )
-    context = SimpleNamespace(
-        problem=SimpleNamespace(direction=np.array([-1.0])),
-        request_id_allocator=IDAllocator(10),
-    )
-    promoted = _continue_fidelity_plan(
-        EvaluationPlan(
-            (request,),
-            continuation={
-                "kind": "fidelity_promotion",
-                "next_fidelity": 2,
-                "promotion_count": 1,
-            },
-        ),
-        {int(request.request_id): [low_update]},
-        cast(Any, context),
-    )
-    assert promoted is not None
-    assert cast(ObjectBatch, promoted.requests[1].payload).items == ("right",)

@@ -16,17 +16,6 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    StateContract,
-)
-from saealib.core.state import SURROGATES_DEFAULT
-from saealib.space.representation import Var
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.wrappers import (
     _copy_declarations,
@@ -38,7 +27,7 @@ from saealib.wrappers import (
 )
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
+    from saealib.execution.driving import Progress
 
 
 class Surrogate(Component):
@@ -46,62 +35,6 @@ class Surrogate(Component):
 
     # GP implementation will override this with True.
     provides_uncertainty: bool = False
-
-    def contract(self) -> ComponentContract:
-        """Return the surrogate model contract."""
-        feature_schema = Var(name="F")
-        objective_schema = Var(name="O")
-        return ComponentContract(
-            ports={
-                "fitter": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="train_features",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="FeatureBatch",
-                                bindings={"feature_schema": feature_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="train_targets",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="FeatureBatch",
-                                bindings={"objective_schema": objective_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                ),
-                "predictor": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="test_features",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="FeatureBatch",
-                                bindings={"feature_schema": feature_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="prediction",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(
-                                kind="SurrogatePrediction",
-                                bindings={"objective_schema": objective_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                ),
-            },
-            state=StateContract(exports=(SURROGATES_DEFAULT,)),
-        )
 
     @abstractmethod
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
@@ -144,7 +77,7 @@ class Surrogate(Component):
         self,
         train_x: np.ndarray,
         train_y: np.ndarray,
-        ctx: OptimizationState | None = None,
+        ctx: Progress | None = None,
     ) -> None:
         """Post-fit lifecycle hook; override to inject custom processing.
 
@@ -154,13 +87,13 @@ class Surrogate(Component):
             Training input data used for this fit. shape: (n_samples, n_features)
         train_y : np.ndarray
             Training output data used for this fit. shape: (n_samples, n_obj)
-        ctx : OptimizationState or None, optional
-            Current optimization context.
+        ctx : Progress or None, optional
+            Progress at the time of fitting.
         """
 
     def with_post_fit(
         self,
-        fn: Callable[[np.ndarray, np.ndarray, OptimizationState | None], None],
+        fn: Callable[[np.ndarray, np.ndarray, Progress | None], None],
     ) -> Surrogate:
         """Return a copy of this surrogate with ``fn`` appended to the post-fit hook.
 
@@ -288,10 +221,6 @@ class PostFitSurrogate(Surrogate):
     def provides_uncertainty(self) -> bool:  # ty: ignore[incompatible-property-override]
         """Return whether the wrapped surrogate provides prediction uncertainty."""
         return self.inner.provides_uncertainty
-
-    def contract(self) -> ComponentContract:
-        """Return the wrapped surrogate's contract."""
-        return self.inner.contract()
 
     def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
         """Fit the wrapped surrogate and run the hooks."""

@@ -1,7 +1,5 @@
 """Tests for Pipeline, Stage.to_pseudocode(), and Pipeline.__getitem__()."""
 
-from typing import cast
-
 import numpy as np
 import pytest
 
@@ -30,12 +28,9 @@ from saealib.stages import (
     ArchiveUpdateStage,
     AskStage,
     CountGenerationStage,
-    SurrogateOnlyLoopStage,
-    SurrogatePredictStage,
     TellStage,
     TopKSelectionStage,
     TrueEvaluationStage,
-    stage_component,
 )
 from saealib.surrogate.prediction import SurrogatePrediction
 
@@ -112,7 +107,6 @@ def _make_ps_pipeline():
         [
             CountGenerationStage(),
             AskStage(p.algorithm),
-            SurrogatePredictStage(p.surrogate_manager),
             AcquisitionStage(p.acquisition),
             TopKSelectionStage(k=5),
             TrueEvaluationStage(p.evaluator),
@@ -128,12 +122,7 @@ def _make_gb_pipeline(gen_ctrl: int = 3):
     p = _make_provider()
     return Pipeline(
         [
-            SurrogateOnlyLoopStage(
-                p.algorithm,
-                p.surrogate_manager,
-                gen_ctrl,
-                acquisition=p.acquisition,
-            ),
+            Pipeline([CountGenerationStage(), AskStage(p.algorithm)], name="loop"),
             CountGenerationStage(),
             AskStage(p.algorithm),
             TrueEvaluationStage(p.evaluator),
@@ -190,7 +179,6 @@ class TestPipelineGetItem:
         expected_names = {
             "count_generation",
             "ask",
-            "surrogate_predict",
             "acquisition",
             "top_k_selection",
             "true_evaluation",
@@ -265,7 +253,6 @@ class TestPipelinePseudocode:
         assert r"\mathrm{select}" in out
         assert r"\mathrm{crossover}" in out
         assert r"\mathrm{mutate}" in out
-        assert r"\text{predict}" in out
         assert r"\text{acquire}" in out
         assert r"\text{top-}" in out
         assert r"\text{eval}" in out
@@ -336,76 +323,6 @@ class TestPipelineText:
 
 
 # ---------------------------------------------------------------------------
-# SurrogateOnlyLoopStage.to_pseudocode
-# ---------------------------------------------------------------------------
-
-
-class TestSurrogateOnlyLoopPseudocode:
-    def _make(self, gen_ctrl: int = 3):
-        p = _make_provider()
-        return SurrogateOnlyLoopStage(
-            p.algorithm,
-            p.surrogate_manager,
-            gen_ctrl,
-            acquisition=p.acquisition,
-        )
-
-    def test_expand_false_is_single_line(self):
-        out = self._make().to_pseudocode(expand=False)
-        assert "\n" not in out
-
-    def test_expand_true_emits_for_endfor(self):
-        out = self._make().to_pseudocode(expand=True)
-        assert r"\For{" in out
-        assert r"\EndFor" in out
-
-    def test_expand_true_contains_inner_stages(self):
-        out = self._make().to_pseudocode(expand=True)
-        assert r"gen \leftarrow gen + 1" in out
-        # AskStage with GA expands via ask_notation
-        assert r"Generate offspring" in out
-        assert r"\mathrm{select}" in out
-        assert r"\mathrm{crossover}" in out
-        assert r"\mathrm{mutate}" in out
-        assert r"\text{predict}" in out
-        assert r"\text{acquire}" in out
-        # TellStage with GA expands via tell_notation
-        assert r"Update population" in out
-        assert r"(\mu+\lambda)" in out
-
-    def test_gen_ctrl_zero_has_no_for_block(self):
-        out = self._make(gen_ctrl=0).to_pseudocode(expand=True)
-        assert r"\For{" not in out
-
-    def test_stages_attribute_exposed(self):
-        sol = self._make()
-        assert sol.stages is not None
-        assert len(sol.stages) == 6
-
-    def test_stages_empty_when_gen_ctrl_zero(self):
-        sol = self._make(gen_ctrl=0)
-        assert sol.stages == []
-
-    def test_in_gb_pipeline_expand(self):
-        pipeline = _make_gb_pipeline(gen_ctrl=2)
-        out = pipeline.to_pseudocode(expand=True)
-        assert r"\For{" in out
-        assert r"\EndFor" in out
-        # Outer stages after the loop
-        assert r"\mathcal{Q}_{eval} \leftarrow \text{eval}(\mathcal{Q})" in out
-
-    def test_indent_propagates_into_for_block(self):
-        sol = self._make()
-        out = sol.to_pseudocode(expand=True, indent=1)
-        first_line = out.splitlines()[0]
-        assert first_line.startswith("  ")
-
-
-# ---------------------------------------------------------------------------
-# Pipeline.replace
-# ---------------------------------------------------------------------------
-
-
 class TestPipelineReplace:
     def test_replace_existing_stage(self):
         p = _make_ps_pipeline()
@@ -579,39 +496,3 @@ class TestAlgorithmNotationDefaults:
 # ---------------------------------------------------------------------------
 # Built-in strategy pipelines: find/replace by Stage name
 # ---------------------------------------------------------------------------
-
-
-def _noop_count_stage():
-    class NoopCountStage(Stage):
-        name = "count_generation"
-
-        def execute(self, state):
-            return state.replace(gen=state.gen + 1)
-
-    return stage_component(NoopCountStage())
-
-
-def test_pipeline_find_and_replace_by_stage_name_on_direct_strategy():
-    from saealib import DirectStrategy
-
-    strategy = DirectStrategy()
-    pipeline = strategy.build_pipeline(_make_provider())
-
-    ask = pipeline.find("ask")
-    assert ask is not None
-    pipeline.replace("count_generation", _noop_count_stage())
-    assert pipeline.find("count_generation") is not None
-    assert strategy.pipeline is pipeline
-
-
-def test_pipeline_find_and_replace_by_stage_name_on_generation_based_strategy():
-    from saealib import GenerationBasedStrategy
-
-    strategy = GenerationBasedStrategy(1)
-    pipeline = strategy.build_pipeline(_make_provider())
-
-    assert pipeline.find("surrogate_predict", recursive=True) is not None
-    true_generation = cast(Pipeline, pipeline.find("true_generation", recursive=True))
-    true_generation.replace("count_generation", _noop_count_stage())
-    assert true_generation.find("count_generation") is not None
-    assert strategy.pipeline is pipeline

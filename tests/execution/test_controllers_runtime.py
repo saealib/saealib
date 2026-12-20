@@ -42,9 +42,6 @@ from saealib.callback import GenerationStartEvent
 from saealib.controllers import SmoothedController
 from saealib.surrogate import ArchiveObjectiveSet
 from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
-from saealib.surrogate.manager import (
-    _GlobalSurrogateManagerComponent,
-)
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
@@ -150,7 +147,7 @@ def test_threshold_controller_reads_the_default_source_on_a_default_ib_run() -> 
         and entry["strategy.surrogate_manager"] is None
         for entry in seen
     )
-    assert manager_type is _GlobalSurrogateManagerComponent
+    assert manager_type is GlobalSurrogateManager
 
 
 def test_threshold_controller_switches_on_the_observed_accuracy() -> None:
@@ -200,7 +197,7 @@ def test_threshold_controller_switches_on_the_observed_accuracy() -> None:
         accuracy is not None and accuracy.metrics["spearman"] == pytest.approx(0.9)
         for accuracy in seen
     )
-    assert manager_type is _GlobalSurrogateManagerComponent
+    assert manager_type is GlobalSurrogateManager
 
 
 def test_smoothed_controller_retunes_gen_ctrl_on_the_driven_runtime() -> None:

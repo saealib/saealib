@@ -30,7 +30,6 @@ from test_steady_state_runtime import (
     _PromotionHolder,
     _recording_ga,
     _RecordingGA,
-    _settle,
 )
 
 from saealib import (
@@ -53,9 +52,6 @@ from saealib.policies.evaluation import (
     FidelityEvaluation,
     FidelityPromotion,
     RepeatedEvaluation,
-    _FidelityEvaluationComponent,
-    _FidelityPromotionComponent,
-    _RepeatedEvaluationComponent,
 )
 
 
@@ -114,10 +110,10 @@ def test_repeated_component_validates_plans_and_normalizes_replicates() -> None:
         with pytest.raises(
             ValidationError, match="replicates must be a positive integer"
         ):
-            _RepeatedEvaluationComponent(bad)
-    normalized = _RepeatedEvaluationComponent(np.int64(3))
+            RepeatedEvaluation(bad)
+    normalized = RepeatedEvaluation(np.int64(3))
     assert normalized.replicates == 3 and type(normalized.replicates) is int
-    guarded = _RepeatedEvaluationComponent(2)
+    guarded = RepeatedEvaluation(2)
     with pytest.raises(ValidationError, match="replicates must be a positive integer"):
         guarded._change_replicates(0)
     assert guarded.replicates == 2
@@ -141,8 +137,8 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
         with pytest.raises(
             ValidationError, match="fidelity must be a non-negative integer"
         ):
-            _FidelityEvaluationComponent(bad)
-    normalized = _FidelityEvaluationComponent(np.int64(2))
+            FidelityEvaluation(bad)
+    normalized = FidelityEvaluation(np.int64(2))
     assert normalized.fidelity == 2 and type(normalized.fidelity) is int
     candidates = _candidate_batch(_problem())
     plan = normalized.plan(candidates, None)
@@ -161,9 +157,7 @@ def test_fidelity_component_validates_and_plans_fidelity() -> None:
 
 def test_promotion_component_plans_continuation_and_none_case() -> None:
     candidates = _candidate_batch(_problem())
-    promotion = _FidelityPromotionComponent(
-        0, 1, promotion_count=1, promotion_fraction=0.25
-    )
+    promotion = FidelityPromotion(0, 1, promotion_count=1, promotion_fraction=0.25)
     plan = promotion.plan(candidates, None)
     assert plan.completion_rule == "fidelity_promotion"
     assert len(plan.requests) == 1
@@ -175,14 +169,14 @@ def test_promotion_component_plans_continuation_and_none_case() -> None:
         "promotion_count": 1,
         "promotion_fraction": 0.25,
     }
-    plain = _FidelityPromotionComponent(2, None).plan(candidates, None)
+    plain = FidelityPromotion(2, None).plan(candidates, None)
     assert plain.completion_rule == "all_requests_completed"
     plain_request = plain.requests[0]
     assert (plain_request.replicates, plain_request.fidelity) == (1, 2)
     assert dict(plain_request.metadata) == {}
     empty = candidates.empty_like(capacity=0)
     assert promotion.plan(empty, None).requests == ()
-    assert _FidelityPromotionComponent(0, None).plan(empty, None).requests == ()
+    assert FidelityPromotion(0, None).plan(empty, None).requests == ()
 
 
 def test_promotion_component_validates_strictly() -> None:
@@ -190,16 +184,16 @@ def test_promotion_component_validates_strictly() -> None:
         with pytest.raises(
             ValidationError, match="fidelity must be a non-negative integer"
         ):
-            _FidelityPromotionComponent(bad)
+            FidelityPromotion(bad)
     for bad in (0, -1, 1, True, np.bool_(True), 1.5, "2"):
         with pytest.raises(ValidationError, match="next_fidelity must exceed fidelity"):
-            _FidelityPromotionComponent(1, bad)
+            FidelityPromotion(1, bad)
     for bad in (True, np.bool_(True)):
         with pytest.raises(ValidationError, match="next_fidelity must exceed fidelity"):
-            _FidelityPromotionComponent(0, bad)
+            FidelityPromotion(0, bad)
     for bad in (0, -1, True, np.bool_(True), 1.5, "2"):
         with pytest.raises(ValidationError, match="promotion_count must be positive"):
-            _FidelityPromotionComponent(0, 1, promotion_count=bad)
+            FidelityPromotion(0, 1, promotion_count=bad)
     for bad in (
         0.0,
         -0.25,
@@ -215,8 +209,8 @@ def test_promotion_component_validates_strictly() -> None:
         with pytest.raises(
             ValidationError, match=r"promotion_fraction must be in \(0, 1\]"
         ):
-            _FidelityPromotionComponent(0, 1, promotion_fraction=bad)
-    normalized = _FidelityPromotionComponent(
+            FidelityPromotion(0, 1, promotion_fraction=bad)
+    normalized = FidelityPromotion(
         np.int64(0),
         np.int64(1),
         promotion_count=np.int64(2),
@@ -227,29 +221,24 @@ def test_promotion_component_validates_strictly() -> None:
     assert normalized.promotion_count == 2 and type(normalized.promotion_count) is int
     assert normalized.promotion_fraction == 0.5
     assert type(normalized.promotion_fraction) is float
+    assert FidelityPromotion(0, 1, promotion_fraction=1.0).promotion_fraction == 1.0
     assert (
-        _FidelityPromotionComponent(0, 1, promotion_fraction=1.0).promotion_fraction
-        == 1.0
-    )
-    assert (
-        _FidelityPromotionComponent(
+        FidelityPromotion(
             0, 1, promotion_count=None, promotion_fraction=0.5
         ).promotion_count
         is None
     )
 
 
-def test_for_driver_components_transfer_settings_and_refuse_subclasses() -> None:
-    first = RepeatedEvaluation(3)._for_driver()
-    second = RepeatedEvaluation(3)._for_driver()
-    assert type(first) is _RepeatedEvaluationComponent
+def test_planners_retain_settings_and_support_subclasses() -> None:
+    first = RepeatedEvaluation(3)
+    second = RepeatedEvaluation(3)
+    assert type(first) is RepeatedEvaluation
     assert first is not second and first.replicates == 3
-    fidelity = FidelityEvaluation(2)._for_driver()
-    assert type(fidelity) is _FidelityEvaluationComponent and fidelity.fidelity == 2
-    promotion = FidelityPromotion(
-        0, 1, promotion_count=2, promotion_fraction=0.25
-    )._for_driver()
-    assert type(promotion) is _FidelityPromotionComponent
+    fidelity = FidelityEvaluation(2)
+    assert type(fidelity) is FidelityEvaluation and fidelity.fidelity == 2
+    promotion = FidelityPromotion(0, 1, promotion_count=2, promotion_fraction=0.25)
+    assert type(promotion) is FidelityPromotion
     assert (
         promotion.fidelity,
         promotion.next_fidelity,
@@ -269,13 +258,9 @@ def test_for_driver_components_transfer_settings_and_refuse_subclasses() -> None
     class DerivedPromotion(FidelityPromotion):
         pass
 
-    for planner in (
-        DerivedRepeated(2),
-        DerivedFidelity(2),
-        DerivedPromotion(0, 1),
-    ):
-        with pytest.raises(ConfigurationError, match="_for_driver"):
-            planner._for_driver()
+    assert isinstance(DerivedRepeated(2), RepeatedEvaluation)
+    assert isinstance(DerivedFidelity(2), FidelityEvaluation)
+    assert isinstance(DerivedPromotion(0, 1), FidelityPromotion)
 
 
 def test_direct_runs_each_planner_to_termination() -> None:
@@ -289,7 +274,7 @@ def test_direct_runs_each_planner_to_termination() -> None:
         evaluator = _FidelityOffsetEvaluator()
         strategy = DirectStrategy(2)._for_driver(
             algorithm=_ga(problem),
-            evaluation_planner=planner._for_driver(),
+            evaluation_planner=planner,
         )
         with _runtime(
             problem,
@@ -322,7 +307,7 @@ def test_direct_runs_each_planner_to_termination() -> None:
 def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)._for_driver()
+    planner = RepeatedEvaluation(2)
     strategy = _gb(problem, gen_ctrl=2, evaluation_planner=planner)
     with _runtime(
         problem,
@@ -374,7 +359,7 @@ def test_generation_based_repeated_plans_complete_and_accept_updates() -> None:
 def test_generation_based_promotion_completes_inside_step() -> None:
     problem = _problem()
     evaluator = _FidelityOffsetEvaluator()
-    planner = FidelityPromotion(0, 1, promotion_count=1)._for_driver()
+    planner = FidelityPromotion(0, 1, promotion_count=1)
     strategy = _gb(problem, gen_ctrl=2, evaluation_planner=planner)
     with _runtime(
         problem,
@@ -413,7 +398,7 @@ def test_steady_state_refills_repeated_and_fidelity_plans(
     evaluator = ScriptedEvaluator()
     strategy = SteadyStateStrategy()._for_driver(
         algorithm=_recording_ga(problem),
-        evaluation_planner=planner._for_driver(),
+        evaluation_planner=planner,
     )
     with _runtime(
         problem,
@@ -455,7 +440,7 @@ def test_ib_and_ps_explicit_planners_complete_with_hooks(
     problem = _problem()
     manager = _manager(recording=True)
     evaluator = _FidelityOffsetEvaluator()
-    planner_component = planner._for_driver()
+    planner_component = planner
     if kind == "ib":
         strategy = _ib(
             problem,
@@ -541,7 +526,7 @@ def _direct_promotion_runtime(
     planner = FidelityPromotion(0, 1, promotion_count=1) if planner is None else planner
     strategy = DirectStrategy(n_offspring)._for_driver(
         algorithm=_ga(problem),
-        evaluation_planner=planner._for_driver(),
+        evaluation_planner=planner,
     )
     options: dict[str, object] = {
         "initializer": FixedRows(_X.tolist()),
@@ -562,7 +547,7 @@ def test_repeated_charges_and_publishes_mean_in_archive_and_tell() -> None:
     strategy = _ib(
         problem,
         algorithm=_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(2),
         feedback_builder=feedback,
     )
     with _runtime(
@@ -619,7 +604,7 @@ def test_promotion_continuation_completes_in_step_and_combines_values() -> None:
     strategy = _ib(
         problem,
         algorithm=_ga(problem),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1)._for_driver(),
+        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
         feedback_builder=feedback,
     )
     with _runtime(
@@ -874,32 +859,21 @@ def test_refill_refuses_driven_promotion_at_issue_and_public_holder() -> None:
         pass
     driven = SteadyStateStrategy()._for_driver(
         algorithm=_recording_ga(problem),
-        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1)._for_driver(),
+        evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
     )
     evaluator = ScriptedEvaluator()
-    with _runtime(
-        problem,
-        driven,
-        evaluator,
-        termination=max_gen(2),
-        seed=7,
-        max_pending=2,
-    ) as runtime:
-        assert _settle(runtime) is StepStatus.ADVANCED
-        before = (
-            runtime.ledger.charged,
-            len(evaluator.submitted),
-            runtime.optimization.observation.step,
-            runtime.optimization.decision_count,
-        )
-        with pytest.raises(ConfigurationError, match="fidelity_promotion"):
-            _settle(runtime)
-        assert (
-            runtime.ledger.charged,
-            len(evaluator.submitted),
-            runtime.optimization.observation.step,
-            runtime.optimization.decision_count,
-        ) == before
+    with (
+        pytest.raises(ConfigurationError, match="fidelity_promotion"),
+        _runtime(
+            problem,
+            driven,
+            evaluator,
+            termination=max_gen(2),
+            seed=7,
+            max_pending=2,
+        ),
+    ):
+        pass
 
 
 def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
@@ -907,7 +881,7 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
     strategy = DirectStrategy(2)._for_driver(
         algorithm=_ga(problem),
-        evaluation_planner=RepeatedEvaluation(3)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(3),
     )
     with _runtime(
         problem,
@@ -955,7 +929,7 @@ def test_repeated_reversed_arrival_matches_sync_and_does_not_reissue() -> None:
     sync_evaluator = _RequestOffsetEvaluator()
     sync_strategy = DirectStrategy(2)._for_driver(
         algorithm=_ga(problem),
-        evaluation_planner=RepeatedEvaluation(3)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(3),
     )
     with _runtime(
         problem,
@@ -990,7 +964,7 @@ def test_repeated_replicate_failure_order_is_preserved(fail_last: bool) -> None:
     evaluator = _HeldRequestOffsetEvaluator(delay=0)
     strategy = DirectStrategy(2)._for_driver(
         algorithm=_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(2),
     )
     with _runtime(
         problem,
@@ -1044,7 +1018,7 @@ def test_tell_failure_retry_does_not_charge_twice() -> None:
     strategy = _ib(
         problem,
         algorithm=algorithm,
-        evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(2),
     )
     with _runtime(
         problem,
@@ -1075,7 +1049,7 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
 ):
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)._for_driver()
+    planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(2)._for_driver(
         algorithm=_ga(problem),
         evaluation_planner=planner,
@@ -1104,7 +1078,7 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
     for bad in (0, -1, True, np.bool_(True), 1.5, "2", None):
         problem = _problem()
         evaluator = ScriptedEvaluator()
-        planner = RepeatedEvaluation(2)._for_driver()
+        planner = RepeatedEvaluation(2)
         strategy = DirectStrategy(2)._for_driver(
             algorithm=_ga(problem),
             evaluation_planner=planner,
@@ -1130,7 +1104,7 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
             assert run.ledger.charged == 8 and len(evaluator.submitted) == 1
     problem = _problem()
     evaluator = ScriptedEvaluator()
-    planner = RepeatedEvaluation(2)._for_driver()
+    planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(2)._for_driver(
         algorithm=_ga(problem),
         evaluation_planner=planner,
@@ -1159,7 +1133,7 @@ def test_replicates_runtime_update_changes_plans_and_invalid_values_are_atomic()
 def test_waiting_step_applies_queued_replicate_update_after_open_plan() -> None:
     problem = _problem()
     evaluator = _HeldEvaluator()
-    planner = RepeatedEvaluation(2)._for_driver()
+    planner = RepeatedEvaluation(2)
     strategy = DirectStrategy(2)._for_driver(
         algorithm=_ga(problem),
         evaluation_planner=planner,
@@ -1201,7 +1175,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
     strategy = _ib(
         problem,
         algorithm=_ga(problem),
-        evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+        evaluation_planner=RepeatedEvaluation(2),
     )
     with _runtime(
         problem,
@@ -1213,7 +1187,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         assert run.step() is StepStatus.ADVANCED
         assert run.step() is StepStatus.ADVANCED
         assert (run.optimization.observation.gen, run.ledger.charged) == (1, 18)
-        replacement_planner = FidelityEvaluation(2)._for_driver()
+        replacement_planner = FidelityEvaluation(2)
         run.request(
             ReplaceComponent(
                 run.tree.position_of(strategy.evaluation_planner),
@@ -1227,7 +1201,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         replacement_ps = _ps(
             problem,
             algorithm=_ga(problem),
-            evaluation_planner=FidelityPromotion(0, 1, promotion_count=1)._for_driver(),
+            evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
             n_candidates=5,
             n_select=5,
         )
@@ -1242,10 +1216,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         FidelityEvaluation(2),
         FidelityPromotion(0, 1),
     ):
-        with pytest.raises(ConfigurationError, match="does not carry that role"):
-            DirectStrategy(2)._for_driver(
-                algorithm=_ga(problem),
-                evaluation_planner=planner,
-            )
-        with pytest.raises(ConfigurationError, match="does not carry that role"):
-            _ib(problem, evaluation_planner=planner)
+        DirectStrategy(2)._for_driver(
+            algorithm=_ga(problem), evaluation_planner=planner
+        )
+        _ib(problem, evaluation_planner=planner)

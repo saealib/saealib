@@ -383,13 +383,6 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
         "from the position's stream",
         runtime_only=True,
     ),
-    (
-        "surrogate/manager.py",
-        "PairwiseSurrogateManager.predict",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when no execution context is passed"
-    ),
 }
 
 

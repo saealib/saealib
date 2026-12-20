@@ -31,8 +31,7 @@ Literature patterns covered by this module:
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -46,28 +45,15 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
-    StateContract,
-)
-from saealib.core.state import RUNTIME_RNG
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem.constraint import _feasible_rows
 from saealib.registry import register
-from saealib.space.representation import Var
-from saealib.space.space import _encode_features, _encode_features_with_default
+from saealib.space.space import _encode_features
 from saealib.space.vector import VectorSpace, _VectorFeatureEncoder
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
     from saealib.population import Archive, Population
 
 
@@ -333,7 +319,7 @@ def _require_own_for_driver(instance: object) -> None:
         )
 
 
-class _TrainingSetComponent(Component):
+class TrainingSet(Component):
     """Build training data for a driven surrogate manager."""
 
     source: Any
@@ -364,7 +350,7 @@ class _TrainingSetComponent(Component):
 _KW = ParameterKind.KEYWORD_ONLY
 
 register_role(
-    _TrainingSetComponent,
+    TrainingSet,
     Role(
         name="training_set",
         methods=(
@@ -384,99 +370,7 @@ register_role(
 )
 
 
-class TrainingSet(ABC):
-    """Strategy object that builds ``(train_x, train_y)`` for a surrogate.
-
-    Inject an instance into ``LocalSurrogateManager`` or
-    ``GlobalSurrogateManager`` via their ``training_set`` constructor argument.
-    """
-
-    def contract(self) -> ComponentContract:
-        """Return the training-set contract."""
-        feature_schema = Var(name="F")
-        objective_schema = Var(name="O")
-        return ComponentContract(
-            ports={
-                "training_set": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="archive",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="population",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                            optional=True,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="features",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(
-                                kind="FeatureBatch",
-                                bindings={"feature_schema": feature_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="targets",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(
-                                kind="FeatureBatch",
-                                bindings={"objective_schema": objective_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
-
-    @abstractmethod
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Build and return the training data.
-
-        Parameters
-        ----------
-        archive:
-            Evaluated solutions archive.
-        population:
-            Current population. Not used by all implementations.
-        ctx:
-            Optimization context. Provides ``comparator``,
-            ``problem.constraints``, etc. Required by ranking- and
-            comparison-based implementations.
-        candidate_x:
-            Centre point for k-NN queries (shape ``(dim,)``). Passed by
-            ``LocalSurrogateManager`` for each candidate; ``None`` when called
-            from ``GlobalSurrogateManager``.
-
-        Returns
-        -------
-        TrainingData
-        """
-        ...
-
-    def _for_driver(self) -> _TrainingSetComponent:
-        _require_own_for_driver(self)
-        raise ConfigurationError(
-            f"{type(self).__name__} does not provide a driven training-set component"
-        )
-
-
-class _ArchiveObjectiveSetComponent(_TrainingSetComponent):
+class ArchiveObjectiveSet(TrainingSet):
     """Use all archive rows with raw objective values."""
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
@@ -484,41 +378,11 @@ class _ArchiveObjectiveSetComponent(_TrainingSetComponent):
         return TrainingData(train_x=train_x, train_y=archive.f)
 
 
-class ArchiveObjectiveSet(TrainingSet):
-    """Use the entire archive as training data with raw objective values."""
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return all archive points with raw objective values."""
-        genomes = getattr(archive, "genomes", None)
-        if ctx is not None and genomes is not None:
-            try:
-                feature_encoder = ctx.compiled_service("FeatureEncoder")
-            except ValidationError:
-                feature_encoder = None
-            if feature_encoder is None:
-                train_x = _encode_features_with_default(ctx.problem.space, genomes)
-            else:
-                train_x = _encode_features(ctx.problem.space, genomes, feature_encoder)
-        else:
-            train_x = archive.x
-        return TrainingData(train_x=train_x, train_y=archive.f)
-
-    def _for_driver(self) -> _ArchiveObjectiveSetComponent:
-        _require_own_for_driver(self)
-        return _ArchiveObjectiveSetComponent()
-
-
-class _KNNObjectiveSetComponent(_TrainingSetComponent):
+@register()
+class KNNObjectiveSet(TrainingSet):
     """Retrieve the nearest archive rows around one candidate in feature space."""
 
-    def __init__(self, n_neighbors: int) -> None:
+    def __init__(self, n_neighbors: int = 50) -> None:
         self.n_neighbors = n_neighbors
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
@@ -533,41 +397,7 @@ class _KNNObjectiveSetComponent(_TrainingSetComponent):
         )
 
 
-@register()
-class KNNObjectiveSet(TrainingSet):
-    """Retrieve the *k* nearest archive neighbours of ``candidate_x``.
-
-    This is the default training set for ``LocalSurrogateManager``.
-
-    Parameters
-    ----------
-    n_neighbors:
-        Number of nearest neighbours to retrieve.
-    """
-
-    def __init__(self, n_neighbors: int = 50) -> None:
-        self.n_neighbors = n_neighbors
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return k nearest-neighbour archive points around ``candidate_x``."""
-        if candidate_x is None:
-            raise ValidationError("KNNObjectiveSet requires candidate_x.")
-        idx, _ = archive.get_knn(candidate_x, self.n_neighbors)
-        return _rows_for_indices(archive, idx, "f")
-
-    def _for_driver(self) -> _KNNObjectiveSetComponent:
-        _require_own_for_driver(self)
-        return _KNNObjectiveSetComponent(n_neighbors=self.n_neighbors)
-
-
-class _ConstraintObjectiveSetComponent(_TrainingSetComponent):
+class ConstraintObjectiveSet(TrainingSet):
     """Use all archive rows with raw constraint values."""
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
@@ -578,43 +408,10 @@ class _ConstraintObjectiveSetComponent(_TrainingSetComponent):
         )
 
 
-class ConstraintObjectiveSet(TrainingSet):
-    """Use the entire archive as training data with raw constraint values.
-
-    Analogue of :class:`ArchiveObjectiveSet` for constraint surrogates.
-    Returns ``(archive.x, archive.g)`` so that a surrogate can learn to
-    predict the raw constraint values ``g(x)``.
-
-    Raises
-    ------
-    ValueError
-        If the archive has no constraint columns (``archive.g.shape[1] == 0``).
-        Use this class only with problems that define at least one constraint.
-    """
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return all archive points with raw constraint values."""
-        return TrainingData(
-            train_x=archive.x,
-            train_y=_constraint_values(archive, "ConstraintObjectiveSet"),
-        )
-
-    def _for_driver(self) -> _ConstraintObjectiveSetComponent:
-        _require_own_for_driver(self)
-        return _ConstraintObjectiveSetComponent()
-
-
-class _KNNConstraintObjectiveSetComponent(_TrainingSetComponent):
+class KNNConstraintObjectiveSet(TrainingSet):
     """Retrieve nearest archive rows with raw constraint values."""
 
-    def __init__(self, n_neighbors: int) -> None:
+    def __init__(self, n_neighbors: int = 50) -> None:
         self.n_neighbors = n_neighbors
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
@@ -629,53 +426,12 @@ class _KNNConstraintObjectiveSetComponent(_TrainingSetComponent):
         )
 
 
-class KNNConstraintObjectiveSet(TrainingSet):
-    """Retrieve the *k* nearest archive neighbours of ``candidate_x``.
-
-    Analogue of :class:`KNNObjectiveSet` for constraint surrogates.
-    Returns the k-NN subset of ``(archive.x, archive.g)`` centred on
-    ``candidate_x``.
-
-    Parameters
-    ----------
-    n_neighbors:
-        Number of nearest neighbours to retrieve.
-
-    Raises
-    ------
-    ValueError
-        If ``candidate_x`` is None, or if the archive has no constraint columns.
-    """
-
-    def __init__(self, n_neighbors: int = 50) -> None:
-        self.n_neighbors = n_neighbors
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return k nearest-neighbour archive points with raw constraint values."""
-        if candidate_x is None:
-            raise ValidationError("KNNConstraintObjectiveSet requires candidate_x.")
-        _constraint_values(archive, "KNNConstraintObjectiveSet")
-        idx, _ = archive.get_knn(candidate_x, self.n_neighbors)
-        return _rows_for_indices(archive, idx, "g")
-
-    def _for_driver(self) -> _KNNConstraintObjectiveSetComponent:
-        _require_own_for_driver(self)
-        return _KNNConstraintObjectiveSetComponent(n_neighbors=self.n_neighbors)
-
-
-class _FeasibilityClassificationSetComponent(_TrainingSetComponent):
+class FeasibilityClassificationSet(TrainingSet):
     """Label feasible and infeasible rows of the selected collection."""
 
     _label = "FeasibilityClassificationSet"
 
-    def __init__(self, source: str) -> None:
+    def __init__(self, source: str = "archive") -> None:
         self.source = source
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
@@ -683,59 +439,12 @@ class _FeasibilityClassificationSetComponent(_TrainingSetComponent):
         return _feasibility_data(src, train_x, self.problem.constraints)
 
 
-class FeasibilityClassificationSet(TrainingSet):
-    """Binary labels derived from constraint violation: 1 if feasible, 0 otherwise.
-
-    A sample is feasible when every per-constraint violation in the ``g``
-    column is zero after its own tolerance, the same decision ``Result`` and
-    the summary history use. Without ``ctx`` the constraints are unknown, so a
-    sample is feasible when ``cv <= 0``, which the default aggregation makes
-    equivalent.
-
-    This set is algo-agnostic and works with any surrogate that accepts binary
-    classification targets (shape ``(n_train,)``).
-
-    Parameters
-    ----------
-    source:
-        ``"archive"`` to use the evaluated archive, or ``"population"`` to
-        use the current population.
-
-    Raises
-    ------
-    ValueError
-        If ``source="population"`` but ``population`` is ``None``.
-    """
-
-    def __init__(self, source: str = "archive") -> None:
-        self.source = source
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return feasibility binary labels (1 = feasible, 0 = infeasible)."""
-        src = _source_collection(
-            archive, population, self.source, owner="FeasibilityClassificationSet"
-        )
-        constraints = ctx.problem.constraints if ctx is not None else None
-        return _feasibility_data(src, src.get_array("x"), constraints)
-
-    def _for_driver(self) -> _FeasibilityClassificationSetComponent:
-        _require_own_for_driver(self)
-        return _FeasibilityClassificationSetComponent(source=self.source)
-
-
-class _TopKBipartitionSetComponent(_TrainingSetComponent):
+class TopKBipartitionSet(TrainingSet):
     """Label the top fraction of comparator-sorted rows."""
 
     _label = "TopKBipartitionSet"
 
-    def __init__(self, source: str, top_ratio: float) -> None:
+    def __init__(self, source: str = "archive", top_ratio: float = 0.5) -> None:
         self.source = source
         self.top_ratio = top_ratio
 
@@ -745,69 +454,12 @@ class _TopKBipartitionSetComponent(_TrainingSetComponent):
         return _top_k_data(src, train_x, comparator, self.top_ratio)
 
 
-class TopKBipartitionSet(TrainingSet):
-    """Binary labels from a sorted bipartition: 1 for top-*k*, 0 for the rest.
-
-    Individuals are sorted by ``ctx.comparator.sort_population`` (best-first),
-    then the top ``floor(n * top_ratio)`` receive label 1 (promising) and the
-    remainder receive label 0 (unpromising).
-
-    Literature patterns: CPS-MOEA (P2), CSEA / pre-selection (P5).
-
-    Parameters
-    ----------
-    source:
-        ``"archive"`` or ``"population"``.
-    top_ratio:
-        Fraction of individuals labelled as promising. Clamped to ``[0, 1]``.
-        At least one individual always receives label 1.
-
-    Raises
-    ------
-    ValueError
-        If ``ctx`` is ``None`` or ``source="population"`` with ``population=None``.
-    """
-
-    def __init__(self, source: str = "archive", top_ratio: float = 0.5) -> None:
-        self.source = source
-        self.top_ratio = top_ratio
-
-    def contract(self) -> ComponentContract:
-        """Return the bipartition contract requiring population comparison."""
-        return replace(
-            super().contract(),
-            required_services=(ServiceRequirement(name="ComparisonService"),),
-        )
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return bipartition labels based on sorted rank."""
-        if ctx is None:
-            raise ValidationError("TopKBipartitionSet requires ctx.")
-        src = _source_collection(
-            archive, population, self.source, owner="TopKBipartitionSet"
-        )
-        return _top_k_data(src, src.get_array("x"), ctx.comparator, self.top_ratio)
-
-    def _for_driver(self) -> _TopKBipartitionSetComponent:
-        _require_own_for_driver(self)
-        return _TopKBipartitionSetComponent(
-            source=self.source, top_ratio=self.top_ratio
-        )
-
-
-class _LevelBasedSetComponent(_TrainingSetComponent):
+class LevelBasedSet(TrainingSet):
     """Label comparator-sorted rows in equal quality levels."""
 
     _label = "LevelBasedSet"
 
-    def __init__(self, source: str, n_levels: int) -> None:
+    def __init__(self, source: str = "population", n_levels: int = 5) -> None:
         self.source = source
         self.n_levels = n_levels
 
@@ -817,65 +469,12 @@ class _LevelBasedSetComponent(_TrainingSetComponent):
         return _level_data(src, train_x, comparator, self.n_levels)
 
 
-class LevelBasedSet(TrainingSet):
-    """Multi-class labels from equal-division of a sorted population (CA-LLSO, P1).
-
-    Individuals are sorted by ``ctx.comparator.sort_population`` (best-first),
-    then divided into ``n_levels`` equally-sized groups.  The best group receives
-    label ``n_levels - 1`` and the worst group receives label 0.  Remainder
-    individuals are appended to the worst (label 0) group.
-
-    Parameters
-    ----------
-    source:
-        ``"archive"`` or ``"population"``.
-    n_levels:
-        Number of classification levels (≥ 2).
-
-    Raises
-    ------
-    ValueError
-        If ``ctx`` is ``None`` or ``source="population"`` with ``population=None``.
-    """
-
-    def __init__(self, source: str = "population", n_levels: int = 5) -> None:
-        self.source = source
-        self.n_levels = n_levels
-
-    def contract(self) -> ComponentContract:
-        """Return the level contract requiring population comparison."""
-        return replace(
-            super().contract(),
-            required_services=(ServiceRequirement(name="ComparisonService"),),
-        )
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return level labels from equal-size sorted groups."""
-        if ctx is None:
-            raise ValidationError("LevelBasedSet requires ctx.")
-        src = _source_collection(
-            archive, population, self.source, owner="LevelBasedSet"
-        )
-        return _level_data(src, src.get_array("x"), ctx.comparator, self.n_levels)
-
-    def _for_driver(self) -> _LevelBasedSetComponent:
-        _require_own_for_driver(self)
-        return _LevelBasedSetComponent(source=self.source, n_levels=self.n_levels)
-
-
-class _PairwiseComparisonSetComponent(_TrainingSetComponent):
+class PairwiseComparisonSet(TrainingSet):
     """Pairwise comparison labels over encoded feature pairs."""
 
     _label = "PairwiseComparisonSet"
 
-    def __init__(self, source: str, n_pairs: int | None) -> None:
+    def __init__(self, source: str = "archive", n_pairs: int | None = None) -> None:
         self.source = source
         self.n_pairs = n_pairs
 
@@ -885,94 +484,10 @@ class _PairwiseComparisonSetComponent(_TrainingSetComponent):
         return _pairwise_data(src, train_x, comparator, self.n_pairs, self.rng)
 
 
-class PairwiseComparisonSet(TrainingSet):
-    """Pairwise labels: ``train_x`` is ``[x_a, x_b]``, label is 1 if *a* beats *b*.
-
-    For each pair ``(a, b)``, the feature vector is the concatenation
-    ``[x_a, x_b]`` (shape ``(n_pairs, 2 * dim)``), and the label is 1 if
-    ``comparator.compare(f_a, cv_a, f_b, cv_b) <= 0`` (a dominates or equals b),
-    0 otherwise.
-
-    .. warning::
-        ``train_x`` has shape ``(n_pairs, 2 * dim)``, which is incompatible with
-        standard regression surrogates (e.g. ``RBFSurrogate``).  Use a
-        pairwise-specific surrogate that expects concatenated feature pairs.
-
-    Parameters
-    ----------
-    source:
-        ``"archive"`` or ``"population"``.
-    n_pairs:
-        Number of pairs to sample.  ``None`` (default) uses all
-        ``n * (n-1) / 2`` pairs.  If the requested count exceeds the total
-        available pairs, all pairs are used.
-    rng:
-        Random number generator for pair sampling.  Falls back to
-        ``ctx.rng`` when ``ctx`` is provided, otherwise creates a new one.
-
-    Raises
-    ------
-    ValueError
-        If ``ctx`` is ``None`` (comparator required) or
-        ``source="population"`` with ``population=None``.
-    """
-
-    def __init__(
-        self,
-        source: str = "archive",
-        n_pairs: int | None = None,
-        rng: np.random.Generator | None = None,
-    ) -> None:
-        self.source = source
-        self.n_pairs = n_pairs
-        self.rng = rng
-
-    def contract(self) -> ComponentContract:
-        """Return the pairwise-training contract requiring comparison and RNG."""
-        state = (
-            StateContract(reads=(RUNTIME_RNG,), writes=(RUNTIME_RNG,))
-            if self.n_pairs is not None and self.rng is None
-            else StateContract()
-        )
-        return replace(
-            super().contract(),
-            required_services=(ServiceRequirement(name="ComparisonService"),),
-            state=state,
-        )
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return pairwise comparison training data."""
-        if ctx is None:
-            raise ValidationError("PairwiseComparisonSet requires ctx.")
-        src = _source_collection(
-            archive, population, self.source, owner="PairwiseComparisonSet"
-        )
-        rng = self.rng if self.rng is not None else ctx.rng
-        return _pairwise_data(
-            src, src.get_array("x"), ctx.comparator, self.n_pairs, rng
-        )
-
-    def _for_driver(self) -> _PairwiseComparisonSetComponent:
-        _require_own_for_driver(self)
-        if self.rng is not None:
-            raise ConfigurationError(
-                "PairwiseComparisonSet with an explicit rng cannot run on the "
-                "driven runtime; use its position stream or seed instead"
-            )
-        return _PairwiseComparisonSetComponent(source=self.source, n_pairs=self.n_pairs)
-
-
-class _ReferencePointComparisonSetComponent(_TrainingSetComponent):
+class ReferencePointComparisonSet(TrainingSet):
     """Label archive rows against the best point of the reference collection."""
 
-    def __init__(self, ref_source: str) -> None:
+    def __init__(self, ref_source: str = "population_best") -> None:
         self.ref_source = ref_source
 
     def _build(self, archive, population, candidate_x, comparator, feature_encoder):
@@ -981,54 +496,3 @@ class _ReferencePointComparisonSetComponent(_TrainingSetComponent):
         return _reference_point_data(
             archive, train_x, population, self.ref_source, comparator
         )
-
-
-class ReferencePointComparisonSet(TrainingSet):
-    """Binary labels: 1 if archive point dominates the reference point, 0 otherwise.
-
-    Unlike PairwiseComparisonSet, train_x has shape (n_archive, dim),
-    making it compatible with GlobalSurrogateManager and LocalSurrogateManager.
-
-    Parameters
-    ----------
-    ref_source : str
-        How to select the reference point:
-        - ``"population_best"`` (default): best individual in the current population
-        - ``"archive_best"``: best individual in the archive
-
-    Raises
-    ------
-    ValueError
-        If ctx is None (comparator required).
-    ValueError
-        If ref_source="population_best" and population is None.
-    """
-
-    def __init__(self, ref_source: str = "population_best") -> None:
-        self.ref_source = ref_source
-
-    def contract(self) -> ComponentContract:
-        """Return the reference-point contract requiring population comparison."""
-        return replace(
-            super().contract(),
-            required_services=(ServiceRequirement(name="ComparisonService"),),
-        )
-
-    def build(
-        self,
-        archive: Archive,
-        population: Population | None,
-        candidate_x: np.ndarray | None = None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> TrainingData:
-        """Return binary labels: 1 if archive point dominates reference, 0 otherwise."""
-        if ctx is None:
-            raise ValidationError("ReferencePointComparisonSet requires ctx.")
-        return _reference_point_data(
-            archive, archive.x, population, self.ref_source, ctx.comparator
-        )
-
-    def _for_driver(self) -> _ReferencePointComparisonSetComponent:
-        _require_own_for_driver(self)
-        return _ReferencePointComparisonSetComponent(ref_source=self.ref_source)

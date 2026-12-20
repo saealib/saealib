@@ -116,11 +116,9 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     strategy = optimizer.strategy
     assert isinstance(strategy, _IndividualBasedStrategyComponent)
     assert type(strategy.algorithm).__name__ == "_GAComponent"
-    assert (
-        type(strategy.surrogate_manager).__name__ == "_LocalSurrogateManagerComponent"
-    )
+    assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
     assert type(strategy.acquisition).__name__ == "MeanPrediction"
-    assert type(strategy.evaluation_planner).__name__ == "_RatioEvaluationComponent"
+    assert type(strategy.evaluation_planner).__name__ == "RatioEvaluation"
     assert type(optimizer.initializer).__name__ == "LHSInitializer"
     assert (
         optimizer.initializer.n_init_population,
@@ -167,10 +165,7 @@ def test_omitted_strategy_children_have_the_expected_defaults(
     strategy = optimizer.strategy
     assert type(strategy.algorithm).__name__ == algorithm_type
     if "surrogate_manager" in filled_children:
-        assert (
-            type(strategy.surrogate_manager).__name__
-            == "_LocalSurrogateManagerComponent"
-        )
+        assert type(strategy.surrogate_manager).__name__ == "LocalSurrogateManager"
         assert type(strategy.acquisition).__name__ == "MeanPrediction"
     assert {
         record[0] for record in strategy._default_component_provenance

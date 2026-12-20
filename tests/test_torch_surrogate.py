@@ -13,6 +13,7 @@ Covers:
 
 import copy
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -26,6 +27,7 @@ from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.execution.random_streams import _external_seed, _RandomStreams
 from saealib.population import Archive, PopulationAttribute
+from saealib.space import VectorSpace
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.torch_surrogate import TorchSurrogate
@@ -355,7 +357,13 @@ class TestTorchSurrogateIntegration:
         s = TorchSurrogate(model, epochs=10)
         acquisition = MeanPrediction()
         manager = GlobalSurrogateManager(s)
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        problem = SimpleNamespace(
+            space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
+            direction=(-1.0,),
+            n_obj=1,
+        )
+        with _standalone(manager, problem, seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
             candidates, prediction, archive_1obj, **_acquisition_arguments()
         ).scores

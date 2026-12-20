@@ -31,7 +31,7 @@ def test_production_discovery_lists_all_operational_stages() -> None:
 
     # Independent floor: dropping one current built-in from production
     # discovery must fail even if the module scan below is changed with it.
-    assert len(stages) >= 19
+    assert len(stages) >= 10
     assert len(set(stages)) == len(stages)
     assert all(issubclass(stage, Stage) for stage in stages)
     assert stages == module_classes

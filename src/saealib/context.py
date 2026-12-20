@@ -21,9 +21,6 @@ from saealib.core.state import (
     ACQUISITION_RESULT,
     EVALUATIONS_COUNT,
     EVALUATIONS_OWNERS,
-    EVALUATIONS_PLAN,
-    EVALUATIONS_PLAN_STATE,
-    EVALUATIONS_PLAN_UPDATES,
     FEEDBACK_ACCUMULATOR,
     FEEDBACK_RESULT,
     PENDING_EVALUATIONS,
@@ -58,7 +55,6 @@ if TYPE_CHECKING:
         PendingEvaluation,
     )
     from saealib.execution.history import History
-    from saealib.policies.evaluation import EvaluationPlan
     from saealib.policies.feedback import FeedbackResult
     from saealib.population import Archive, ParetoArchive, Population
     from saealib.problem import Problem
@@ -80,9 +76,6 @@ _STORE_FIELDS = {
     "step": RUNTIME_STEP,
     "region_counts": RUNTIME_REGION_COUNTS,
     "decision_count": RUNTIME_DECISION_COUNT,
-    "evaluation_plan": EVALUATIONS_PLAN,
-    "evaluation_plan_state": EVALUATIONS_PLAN_STATE,
-    "evaluation_plan_updates": EVALUATIONS_PLAN_UPDATES,
     "evaluation_owners": EVALUATIONS_OWNERS,
     "pending_evaluations": PENDING_EVALUATIONS,
     "async_fatal": RUNTIME_ASYNC_FATAL,
@@ -240,7 +233,6 @@ _REPLACE_FAST_EXCLUDED = frozenset(
         "problem",
         "populations",
         "archives",
-        "evaluation_plan",
     }
 )
 
@@ -421,56 +413,6 @@ def _encoded_name(name: str) -> str:
     return quote(name, safe="")
 
 
-@dataclass(frozen=True)
-class EvaluationPlanState:
-    """Checkpointable lifecycle state for a multi-request evaluation plan."""
-
-    submitted: tuple[int, ...] = ()
-    completed: tuple[int, ...] = ()
-    acknowledged: tuple[int, ...] = ()
-    deferred: tuple[int, ...] = ()
-    continuation: Any = None
-    feedback: Any = None
-
-    def __post_init__(self) -> None:
-        """Validate request ID collections."""
-        for name in ("submitted", "completed", "acknowledged", "deferred"):
-            values = tuple(int(value) for value in getattr(self, name))
-            if len(values) != len(set(values)):
-                raise ValidationError(f"evaluation plan state {name} has duplicates")
-            object.__setattr__(self, name, values)
-        submitted = set(self.submitted)
-        completed = set(self.completed)
-        acknowledged = set(self.acknowledged)
-        deferred = set(self.deferred)
-        if not completed <= submitted:
-            raise ValidationError("completed requests must be submitted")
-        if not acknowledged <= completed:
-            raise ValidationError("acknowledged requests must be completed")
-        if deferred & (submitted | completed | acknowledged):
-            raise ValidationError("deferred requests cannot be terminal or submitted")
-
-
-def _validate_plan_state(
-    plan: EvaluationPlan | None, plan_state: EvaluationPlanState | None
-) -> None:
-    if plan is None:
-        return
-    if plan_state is None:
-        raise ValidationError(
-            "evaluation plan state is required while a plan is active"
-        )
-    plan_ids = {int(request.request_id) for request in plan.requests}
-    state_ids = (
-        set(plan_state.submitted)
-        | set(plan_state.completed)
-        | set(plan_state.acknowledged)
-        | set(plan_state.deferred)
-    )
-    if not state_ids <= plan_ids:
-        raise ValidationError("evaluation plan state references an unknown request")
-
-
 @dataclass(init=False)
 class OptimizationState:
     """
@@ -532,10 +474,7 @@ class OptimizationState:
     decision_count : int
         Number of confirmed evaluation plans (one per infill decision,
         regardless of how many candidates that plan evaluates). Incremented
-        once per genuinely new evaluation plan the runtime confirms --
-        :class:`~saealib.stages.EvaluationPlanStage` for synchronous
-        execution, :class:`~saealib.stages.AsyncEvaluationSubmitStage` for
-        async/steady-state execution -- never on a plan continuation.
+        once per new plan and never on a continuation.
         Independent of ``gen``/``fe``.
     region_counts : dict[str, int]
         Cumulative completed iterations for named Repeat and Loop regions.
@@ -554,7 +493,6 @@ class OptimizationState:
         Complete acquisition output, including artifacts needed by planners.
     predictions : SurrogatePrediction or None
         Batched surrogate prediction covering every row of ``offspring``.
-        Set by :class:`~saealib.stages.SurrogatePredictStage`.
     pending_candidate_ids : np.ndarray
         Unique candidate IDs derived from ``pending_evaluations``.
     reserved_fe : int
@@ -593,12 +531,7 @@ class OptimizationState:
     acquisition_result: AcquisitionResult | None = None
     predictions: SurrogatePrediction | None = None
     evaluation_request: EvaluationRequest | None = None
-    evaluation_plan: EvaluationPlan | None = None
-    evaluation_plan_state: EvaluationPlanState | None = None
     evaluation_updates: list[EvaluationUpdate] = field(default_factory=list)
-    evaluation_plan_updates: dict[int, list[EvaluationUpdate]] = field(
-        default_factory=dict
-    )
     evaluation_update_new_ids: list[np.ndarray] = field(default_factory=list)
     evaluation_new_ids: np.ndarray = field(
         default_factory=lambda: np.empty(0, dtype=np.int64)
@@ -811,10 +744,7 @@ class OptimizationState:
         acquisition_result: AcquisitionResult | None = None,
         predictions: SurrogatePrediction | None = None,
         evaluation_request: EvaluationRequest | None = None,
-        evaluation_plan: EvaluationPlan | None = None,
-        evaluation_plan_state: EvaluationPlanState | None = None,
         evaluation_updates: list[EvaluationUpdate] | None = None,
-        evaluation_plan_updates: dict[int, list[EvaluationUpdate]] | None = None,
         evaluation_update_new_ids: list[np.ndarray] | None = None,
         evaluation_new_ids: np.ndarray | None = None,
         evaluation_handles: dict[int, EvaluationHandle] | None = None,
@@ -891,20 +821,8 @@ class OptimizationState:
         self.acquisition_result = acquisition_result
         self.predictions = predictions
         self.evaluation_request = evaluation_request
-        self.evaluation_plan = evaluation_plan
-        self.evaluation_plan_state = evaluation_plan_state
-        _validate_plan_state(evaluation_plan, evaluation_plan_state)
-        if evaluation_plan is not None and evaluation_plan_updates is not None:
-            plan_ids = {int(request.request_id) for request in evaluation_plan.requests}
-            if not set(map(int, evaluation_plan_updates)) <= plan_ids:
-                raise ValidationError(
-                    "evaluation plan updates reference an unknown request"
-                )
         self.evaluation_updates = (
             [] if evaluation_updates is None else evaluation_updates
-        )
-        self.evaluation_plan_updates = (
-            {} if evaluation_plan_updates is None else evaluation_plan_updates
         )
         self.evaluation_update_new_ids = (
             [] if evaluation_update_new_ids is None else evaluation_update_new_ids
@@ -1084,14 +1002,11 @@ class OptimizationState:
                 f"{name!r}"
             )
 
-        plan_fields = {"evaluation_plan_state", "evaluation_plan_updates"}
         # The common pipeline case replaces one store-backed value (usually
         # ``gen``) or an ordinary dataclass field.  The collection wrappers
         # still need to be distinct, but they do not need reconstruction when
         # no collection or plan definition changed.
         if all(name not in _REPLACE_FAST_EXCLUDED for name in kwargs):
-            if plan_fields.intersection(kwargs):
-                self._validate_plan_replacement(kwargs)
             return self._replace_lightweight(kwargs)
 
         populations = dict(kwargs.get("populations", self.populations))
@@ -1102,7 +1017,6 @@ class OptimizationState:
             raise ValidationError("populations must contain 'main'")
         if not {"main", "pareto"} <= set(archive_collection):
             raise ValidationError("archives must contain 'main' and 'pareto'")
-        self._validate_plan_replacement(kwargs)
 
         writes: dict[StateKey, object] = {}
         deletes: set[StateKey] = set()
@@ -1176,22 +1090,6 @@ class OptimizationState:
             lambda name, value: result._store.get(_collection_key("archives", name))
         )
         return result
-
-    def _validate_plan_replacement(self, kwargs: dict[str, Any]) -> None:
-        evaluation_plan = kwargs.get("evaluation_plan", self.evaluation_plan)
-        evaluation_plan_state = kwargs.get(
-            "evaluation_plan_state", self.evaluation_plan_state
-        )
-        _validate_plan_state(evaluation_plan, evaluation_plan_state)
-        evaluation_plan_updates = kwargs.get(
-            "evaluation_plan_updates", self.evaluation_plan_updates
-        )
-        if evaluation_plan is not None and evaluation_plan_updates is not None:
-            plan_ids = {int(request.request_id) for request in evaluation_plan.requests}
-            if not set(map(int, evaluation_plan_updates)) <= plan_ids:
-                raise ValidationError(
-                    "evaluation plan updates reference an unknown request"
-                )
 
     def _replace_lightweight(self, kwargs: dict[str, Any]) -> OptimizationState:
         """Clone state and rebind collections without rebuilding them."""
@@ -1862,32 +1760,6 @@ def _encode_state_value(
             "value": None if value is None else _prediction_to_json(value),
         }
     if (
-        key.namespace == EVALUATIONS_PLAN.namespace
-        and key.name == EVALUATIONS_PLAN.name
-    ):
-        return {
-            "codec": "plan",
-            "value": None if value is None else _plan_to_json(value),
-        }
-    if (
-        key.namespace == EVALUATIONS_PLAN_STATE.namespace
-        and key.name == EVALUATIONS_PLAN_STATE.name
-    ):
-        return {
-            "codec": "plan_state",
-            "value": None if value is None else _plan_state_to_json(value),
-        }
-    if (
-        key.namespace == EVALUATIONS_PLAN_UPDATES.namespace
-        and key.name == EVALUATIONS_PLAN_UPDATES.name
-    ):
-        return {
-            "codec": "updates",
-            "value": {
-                str(k): [_update_to_json(item) for item in v] for k, v in value.items()
-            },
-        }
-    if (
         key.namespace == PENDING_EVALUATIONS.namespace
         and key.name == PENDING_EVALUATIONS.name
     ):
@@ -2047,16 +1919,6 @@ def _decode_state_value(
         return None
     if codec == "prediction":
         return None if value is None else _prediction_from_json(value)
-    if codec == "plan":
-        return None if value is None else _plan_from_json(value)
-    if codec == "plan_state":
-        return None if value is None else _plan_state_from_json(value)
-    if codec == "updates":
-        if not isinstance(value, dict):
-            raise CheckpointError("state evaluation plan updates are malformed")
-        return {
-            int(k): [_update_from_json(item) for item in v] for k, v in value.items()
-        }
     if codec == "pending":
         if not isinstance(value, dict):
             raise CheckpointError("state pending evaluations are malformed")
@@ -2270,58 +2132,6 @@ def _request_from_json(value: Any) -> Any:
         )
     except (KeyError, TypeError, ValueError, ValidationError) as exc:
         raise CheckpointError("evaluation request is malformed") from exc
-
-
-def _plan_to_json(plan: Any) -> dict[str, Any]:
-    return {
-        "requests": [_request_to_json(request) for request in plan.requests],
-        "completion_rule": _json_safe(plan.completion_rule),
-        "continuation": _json_safe(plan.continuation),
-        "artifacts": _json_safe(dict(plan.artifacts)),
-    }
-
-
-def _plan_from_json(value: Any) -> Any:
-    from saealib.policies.evaluation import EvaluationPlan
-
-    if not isinstance(value, dict) or not isinstance(value.get("requests"), list):
-        raise CheckpointError("evaluation plan is malformed")
-    try:
-        return EvaluationPlan(
-            tuple(_request_from_json(item) for item in value["requests"]),
-            value.get("completion_rule"),
-            value.get("continuation"),
-            value.get("artifacts", {}),
-        )
-    except (TypeError, ValueError, ValidationError) as exc:
-        raise CheckpointError("evaluation plan is malformed") from exc
-
-
-def _plan_state_to_json(value: EvaluationPlanState) -> dict[str, Any]:
-    return {
-        "submitted": list(value.submitted),
-        "completed": list(value.completed),
-        "acknowledged": list(value.acknowledged),
-        "deferred": list(value.deferred),
-        "continuation": _json_safe(value.continuation),
-        "feedback": _json_safe(value.feedback),
-    }
-
-
-def _plan_state_from_json(value: Any) -> EvaluationPlanState:
-    if not isinstance(value, dict):
-        raise CheckpointError("evaluation plan state is malformed")
-    try:
-        return EvaluationPlanState(
-            tuple(value.get("submitted", ())),
-            tuple(value.get("completed", ())),
-            tuple(value.get("acknowledged", ())),
-            tuple(value.get("deferred", ())),
-            value.get("continuation"),
-            value.get("feedback"),
-        )
-    except (TypeError, ValueError, ValidationError) as exc:
-        raise CheckpointError("evaluation plan state is malformed") from exc
 
 
 def _update_to_json(update: Any) -> dict[str, Any]:

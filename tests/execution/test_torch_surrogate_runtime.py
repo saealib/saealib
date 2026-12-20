@@ -28,7 +28,7 @@ def _dropout_model() -> nn.Module:
 
 def _run(template: nn.Module, *, fail_second: bool):
     surrogate = TorchSurrogate(copy.deepcopy(template), epochs=5)
-    manager = GlobalSurrogateManager(surrogate)._for_driver()
+    manager = GlobalSurrogateManager(surrogate)
     archive = _arch(_X4, f=_F4)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
     predictions: list[np.ndarray] = []
@@ -76,9 +76,7 @@ def test_failed_trial_and_retry_match_a_clean_run_and_restore_working_model() ->
 
 def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> None:
     problem = _problem()
-    manager = GlobalSurrogateManager(
-        TorchSurrogate(_dropout_model(), epochs=5)
-    )._for_driver()
+    manager = GlobalSurrogateManager(TorchSurrogate(_dropout_model(), epochs=5))
     strategy = _ib(problem, manager=manager)
     evaluator = ScriptedEvaluator()
     with (
@@ -106,9 +104,7 @@ def test_portable_checkpointing_refuses_a_torch_surrogate_at_construction() -> N
 def test_portable_checkpointing_refuses_a_torch_surrogate_as_a_replacement() -> None:
     problem = _problem()
     strategy = _ib(problem)
-    replacement = GlobalSurrogateManager(
-        TorchSurrogate(_dropout_model(), epochs=5)
-    )._for_driver()
+    replacement = GlobalSurrogateManager(TorchSurrogate(_dropout_model(), epochs=5))
     with _ib_runtime(
         problem,
         strategy,

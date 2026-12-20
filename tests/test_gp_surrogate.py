@@ -9,6 +9,8 @@ Covers:
 - Integration with GlobalSurrogateManager
 """
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -18,8 +20,10 @@ from saealib.acquisition import (
     MaxUncertainty,
     ProbabilityOfFeasibility,
 )
+from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
+from saealib.space import VectorSpace
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.sklearn_surrogate import SklearnGPRSurrogate
@@ -209,7 +213,13 @@ class TestSklearnGPRSurrogateManager:
     def test_global_manager_ei(self, archive_1obj, candidates) -> None:
         acquisition = ExpectedImprovement()
         manager = GlobalSurrogateManager(SklearnGPRSurrogate())
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        problem = SimpleNamespace(
+            space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
+            direction=(-1.0,),
+            n_obj=1,
+        )
+        with _standalone(manager, problem, seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
             candidates, prediction, archive_1obj, **_acquisition_arguments()
         ).scores
@@ -222,7 +232,13 @@ class TestSklearnGPRSurrogateManager:
     def test_global_manager_lcb(self, archive_1obj, candidates) -> None:
         acquisition = LowerConfidenceBound()
         manager = GlobalSurrogateManager(SklearnGPRSurrogate())
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        problem = SimpleNamespace(
+            space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
+            direction=(-1.0,),
+            n_obj=1,
+        )
+        with _standalone(manager, problem, seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
             candidates, prediction, archive_1obj, **_acquisition_arguments()
         ).scores
@@ -232,7 +248,13 @@ class TestSklearnGPRSurrogateManager:
     def test_global_manager_max_uncertainty(self, archive_1obj, candidates) -> None:
         acquisition = MaxUncertainty()
         manager = GlobalSurrogateManager(SklearnGPRSurrogate())
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        problem = SimpleNamespace(
+            space=VectorSpace(DIM, [-1.0] * DIM, [1.0] * DIM),
+            direction=(-1.0,),
+            n_obj=1,
+        )
+        with _standalone(manager, problem, seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = acquisition.evaluate(
             candidates, prediction, archive_1obj, **_acquisition_arguments()
         ).scores

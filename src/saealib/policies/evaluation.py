@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import numbers
-from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field, replace
-from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, cast
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -18,124 +16,21 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.context import OptimizationState
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-)
-from saealib.core.state import (
-    RUNTIME_CANDIDATE_ID_ALLOCATOR,
-    RUNTIME_REQUEST_ID_ALLOCATOR,
-)
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import (
-    EvaluationRequest,
     EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
 )
-from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
-from saealib.population.genome import DenseVectorBatch
+from saealib.execution.ledger import EvaluationPlan as EvaluationPlan
 from saealib.registry import register
-from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
+    from saealib.execution.ledger import _PlanTicket, _Request
     from saealib.population import Population
 
 
-@dataclass(frozen=True)
-class EvaluationPlan:
-    """Composable evaluation work returned by a planner.
-
-    A plan can contain one request (the ordinary fast path) or several
-    requests such as replicates.  ``continuation`` is an opaque, serializable
-    workflow descriptor for promotion/racing decisions; execution remains the
-    evaluator/scheduler responsibility.
-    """
-
-    requests: tuple[EvaluationRequest, ...]
-    completion_rule: Any = None
-    continuation: Any = None
-    artifacts: Mapping[str, Any] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        """Validate and own the request tuple and artifact mapping."""
-        requests = tuple(self.requests)
-        if not requests:
-            raise ValidationError("an evaluation plan must contain a request")
-        request_ids = [int(request.request_id) for request in requests]
-        if len(request_ids) != len(set(request_ids)):
-            raise ValidationError("an evaluation plan contains duplicate request IDs")
-        object.__setattr__(self, "requests", requests)
-        object.__setattr__(self, "artifacts", MappingProxyType(dict(self.artifacts)))
-
-    def __reduce__(self):
-        """Restore the immutable artifact mapping when pickling a plan."""
-        return (
-            type(self),
-            (
-                self.requests,
-                self.completion_rule,
-                self.continuation,
-                dict(self.artifacts),
-            ),
-        )
-
-
-class EvaluationPlanner(ABC):
-    """Public contract for planners that may produce multiple requests."""
-
-    _requires_acquisition_scores = False
-
-    def contract(self) -> ComponentContract:
-        """Return the evaluation-planner family contract."""
-        return ComponentContract(
-            ports={
-                "evaluation_planner": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="candidates",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="acquisition",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="RowPredicate"),
-                            cardinality=MANY,
-                            optional=not self._requires_acquisition_scores,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="evaluation_requests",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(kind="EvaluationRequestBatch"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                ),
-            }
-        )
-
-    @abstractmethod
-    def plan(
-        self,
-        candidates: Population,
-        acquisition: AcquisitionResult | None,
-        *,
-        ctx: OptimizationState | None,
-    ) -> EvaluationPlan:
-        """Return composable evaluation work."""
-        ...
-
-
-class _EvaluationPlannerComponent(Component):
+class EvaluationPlanner(Component):
     """The evaluation plan of one step of a driven run.
 
     Returns the ledger's plan for one proposal: the candidate IDs with their
@@ -146,7 +41,7 @@ class _EvaluationPlannerComponent(Component):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return the plan of ``candidates``, which carry assigned IDs.
 
         ``acquisition`` is ``None`` when the run scores no candidate.
@@ -155,7 +50,7 @@ class _EvaluationPlannerComponent(Component):
 
 
 register_role(
-    _EvaluationPlannerComponent,
+    EvaluationPlanner,
     Role(
         name="evaluation_planner",
         methods=(
@@ -172,15 +67,16 @@ register_role(
 )
 
 
-def _all_plan(candidates: Population, **request: Any) -> LedgerEvaluationPlan:
+def _all_plan(candidates: Population, **request: Any) -> EvaluationPlan:
     """Return one request holding every candidate ID, or an empty plan."""
     ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
     if not len(ids):
-        return LedgerEvaluationPlan()
-    return LedgerEvaluationPlan.of(ids, **request)
+        return EvaluationPlan()
+    return EvaluationPlan.of(ids, **request)
 
 
-class _EvaluateAllComponent(_EvaluationPlannerComponent):
+@register()
+class EvaluateAll(EvaluationPlanner):
     """Request one true evaluation of every candidate."""
 
     _requires_acquisition_scores: bool = False
@@ -189,7 +85,7 @@ class _EvaluateAllComponent(_EvaluationPlannerComponent):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return one request holding every candidate ID, in candidate order."""
         del acquisition
         return _all_plan(candidates)
@@ -274,7 +170,8 @@ def _validate_promotion_fraction(value: Any) -> float:
     return fraction
 
 
-class _RepeatedEvaluationComponent(_EvaluationPlannerComponent):
+@register()
+class RepeatedEvaluation(EvaluationPlanner):
     """Request every candidate with an explicit replicate count on a driven run."""
 
     _requires_acquisition_scores: bool = False
@@ -294,13 +191,14 @@ class _RepeatedEvaluationComponent(_EvaluationPlannerComponent):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return one replicated request holding every candidate ID."""
         del acquisition
         return _all_plan(candidates, replicates=self.replicates)
 
 
-class _FidelityEvaluationComponent(_EvaluationPlannerComponent):
+@register()
+class FidelityEvaluation(EvaluationPlanner):
     """Attach an explicit fidelity level to every candidate on a driven run."""
 
     _requires_acquisition_scores: bool = False
@@ -314,13 +212,14 @@ class _FidelityEvaluationComponent(_EvaluationPlannerComponent):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return one fidelity-carrying request holding every candidate ID."""
         del acquisition
         return _all_plan(candidates, fidelity=self.fidelity)
 
 
-class _FidelityPromotionComponent(_FidelityEvaluationComponent):
+@register()
+class FidelityPromotion(FidelityEvaluation):
     """Request every candidate at one fidelity and mark a promotion continuation."""
 
     def __init__(
@@ -354,7 +253,7 @@ class _FidelityPromotionComponent(_FidelityEvaluationComponent):
         self,
         candidates: Population,
         acquisition: AcquisitionResult | None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return the low-fidelity request and its continuation metadata."""
         if self.next_fidelity is None:
             return super().plan(candidates, acquisition)
@@ -371,7 +270,8 @@ class _FidelityPromotionComponent(_FidelityEvaluationComponent):
         )
 
 
-class _RatioEvaluationComponent(_EvaluationPlannerComponent):
+@register()
+class RatioEvaluation(EvaluationPlanner):
     """Evaluate the stable prefix selected by a ratio on a driven run."""
 
     _requires_acquisition_scores: bool = True
@@ -387,11 +287,11 @@ class _RatioEvaluationComponent(_EvaluationPlannerComponent):
         *,
         ratio: float | None = None,
         limit: int | None = None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return the ratio-selected prefix of the proposal's candidates."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
-            return LedgerEvaluationPlan()
+            return EvaluationPlan()
         scores = _scores(
             acquisition,
             len(ids),
@@ -401,14 +301,15 @@ class _RatioEvaluationComponent(_EvaluationPlannerComponent):
         indices = select_ratio(scores, effective)
         if limit is not None:
             indices = indices[:limit]
-        return LedgerEvaluationPlan.of(ids[indices])
+        return EvaluationPlan.of(ids[indices])
 
 
-class _StrategyRatioPlanner(_RatioEvaluationComponent):
+class _StrategyRatioPlanner(RatioEvaluation):
     """Ratio planner a driven individual-based strategy builds by default."""
 
 
-class _TopKEvaluationComponent(_EvaluationPlannerComponent):
+@register()
+class TopKEvaluation(EvaluationPlanner):
     """Evaluate the stable top-k acquisition scores on a driven run."""
 
     _requires_acquisition_scores: bool = True
@@ -424,11 +325,11 @@ class _TopKEvaluationComponent(_EvaluationPlannerComponent):
         *,
         k: int | None = None,
         limit: int | None = None,
-    ) -> LedgerEvaluationPlan:
+    ) -> EvaluationPlan:
         """Return the top-k candidate IDs in stable descending score order."""
         ids = np.asarray(candidates.get_array("id"), dtype=np.int64)
         if not len(ids):
-            return LedgerEvaluationPlan()
+            return EvaluationPlan()
         scores = _scores(
             acquisition,
             len(ids),
@@ -439,202 +340,12 @@ class _TopKEvaluationComponent(_EvaluationPlannerComponent):
         if limit is not None:
             indices = indices[:limit]
         if not len(indices):
-            return LedgerEvaluationPlan()
-        return LedgerEvaluationPlan.of(ids[indices])
+            return EvaluationPlan()
+        return EvaluationPlan.of(ids[indices])
 
 
-class _StrategyTopKPlanner(_TopKEvaluationComponent):
+class _StrategyTopKPlanner(TopKEvaluation):
     """Top-k planner a driven pre-selection strategy builds by default."""
-
-
-class _RequestPlanner(EvaluationPlanner):
-    def contract(self) -> ComponentContract:
-        """Return the request-planner contract declaring allocator state use."""
-        family = super().contract()
-        state = replace(
-            family.state,
-            reads=(
-                *family.state.reads,
-                RUNTIME_CANDIDATE_ID_ALLOCATOR,
-                RUNTIME_REQUEST_ID_ALLOCATOR,
-            ),
-            writes=(
-                *family.state.writes,
-                RUNTIME_CANDIDATE_ID_ALLOCATOR,
-                RUNTIME_REQUEST_ID_ALLOCATOR,
-            ),
-        )
-        return replace(family, state=state)
-
-    @staticmethod
-    def _request(
-        candidates: Population,
-        indices: np.ndarray,
-        ctx: OptimizationState | None,
-    ) -> EvaluationRequest:
-        ctx = cast(OptimizationState, ctx)
-        if "id" not in candidates.schema:
-            ids = np.arange(len(candidates), dtype=np.int64)
-        else:
-            current = np.asarray(candidates.get_array("id"), dtype=np.int64)
-            missing = np.flatnonzero(current < 0)
-            if len(missing):
-                ids = ctx.candidate_id_allocator.allocate(len(missing))
-                candidates._assign_ids(missing, ids)
-        if "id" in candidates.schema:
-            ids = np.array(
-                candidates.get_array("id")[indices], dtype=np.int64, copy=True
-            )
-        else:
-            ids = np.array(indices, dtype=np.int64, copy=True)
-        if len(ids) != len(np.unique(ids)) or np.any(ids < 0):
-            raise ValidationError("candidate IDs must be unique and assigned")
-        request_id = ctx.request_id_allocator.allocate(1)[0]
-        genomes = getattr(candidates, "genomes", None)
-        if genomes is not None:
-            payload = genomes.take(indices)
-        else:
-            # Keep compatibility with candidate fixtures that provide ``x``
-            # instead of a GenomeBatch.
-            # while ensuring the public request payload remains a GenomeBatch.
-            try:
-                payload = DenseVectorBatch(np.asarray(candidates.x)[indices])
-            except AttributeError as exc:
-                raise ValidationError(
-                    "candidates must provide genomes or a legacy x array"
-                ) from exc
-        return EvaluationRequest(
-            np.int64(request_id),
-            ids,
-            payload,
-            metadata={"row_indices": indices.tolist()},
-        )
-
-
-@register()
-class EvaluateAll(_RequestPlanner):
-    """Evaluate every candidate."""
-
-    def plan(self, candidates, acquisition, *, ctx: OptimizationState | None):
-        """Build a request containing every candidate."""
-        indices = np.arange(len(candidates), dtype=np.intp)
-        return EvaluationPlan((self._request(candidates, indices, ctx),))
-
-    def _for_driver(self) -> _EvaluateAllComponent:
-        """Return this planner as a driven-run planner component."""
-        return _EvaluateAllComponent()
-
-
-@register()
-class TopKEvaluation(_RequestPlanner):
-    """Evaluate the stable top-k acquisition scores."""
-
-    _requires_acquisition_scores = True
-
-    def __init__(self, k: int, sanitize_nonfinite: bool = False) -> None:
-        self.k = k
-        self.sanitize_nonfinite = sanitize_nonfinite
-
-    def plan(self, candidates, acquisition, *, ctx: OptimizationState | None):
-        """Build a request for the selected prefix."""
-        indices = select_top_k(
-            _scores(
-                acquisition,
-                len(candidates),
-                sanitize_nonfinite=self.sanitize_nonfinite,
-            ),
-            self.k,
-        )
-        return EvaluationPlan((self._request(candidates, indices, ctx),))
-
-    def _for_driver(self) -> _TopKEvaluationComponent:
-        """Return this planner as a driven-run planner component."""
-        _require_own_for_driver(self)
-        return _TopKEvaluationComponent(self.k, self.sanitize_nonfinite)
-
-
-@register()
-class RatioEvaluation(_RequestPlanner):
-    """Evaluate the stable prefix selected by a ratio."""
-
-    _requires_acquisition_scores = True
-
-    def __init__(self, ratio: float, sanitize_nonfinite: bool = False) -> None:
-        self.ratio = ratio
-        self.sanitize_nonfinite = sanitize_nonfinite
-
-    def plan(self, candidates, acquisition, *, ctx: OptimizationState | None):
-        """Build a request for the ratio-selected prefix."""
-        scores = _scores(
-            acquisition,
-            len(candidates),
-            sanitize_nonfinite=self.sanitize_nonfinite,
-        )
-        indices = select_ratio(scores, self.ratio)
-        return EvaluationPlan((self._request(candidates, indices, ctx),))
-
-    def _for_driver(self) -> _RatioEvaluationComponent:
-        """Return this planner as a driven-run planner component."""
-        _require_own_for_driver(self)
-        return _RatioEvaluationComponent(self.ratio, self.sanitize_nonfinite)
-
-
-@register()
-class RepeatedEvaluation(_RequestPlanner):
-    """Request candidates with an explicit replicate number."""
-
-    def __init__(self, replicates: int = 2):
-        if (
-            not isinstance(replicates, int)
-            or isinstance(replicates, bool)
-            or replicates < 1
-        ):
-            raise ValidationError("replicates must be a positive integer")
-        self.replicates = replicates
-
-    def plan(self, candidates, acquisition, *, ctx: OptimizationState | None):
-        """Build one request per replicate."""
-        requests = self.plan_replicates(candidates, ctx)
-        plan_id = int(requests[0].request_id)
-        requests = tuple(
-            EvaluationRequest(
-                request.request_id,
-                request.candidate_ids,
-                request.payload,
-                request.outputs,
-                {**request.metadata, "plan_id": plan_id},
-            )
-            for request in requests
-        )
-        return EvaluationPlan(
-            requests,
-            completion_rule="all_requests_completed",
-            artifacts={"replicates": self.replicates},
-        )
-
-    def _for_driver(self) -> _RepeatedEvaluationComponent:
-        """Return this planner as a driven-run planner component."""
-        _require_own_for_driver(self)
-        return _RepeatedEvaluationComponent(self.replicates)
-
-    def plan_replicates(self, candidates, ctx):
-        """Build one request per replicate for the same candidate IDs."""
-        first = EvaluateAll().plan(candidates, None, ctx=ctx).requests[0]
-        requests = []
-        for replicate in range(self.replicates):
-            request_id = first.request_id
-            if replicate:
-                request_id = np.int64(ctx.request_id_allocator.allocate(1)[0])
-            requests.append(
-                EvaluationRequest(
-                    request_id,
-                    first.candidate_ids,
-                    first.payload,
-                    first.outputs,
-                    {**first.metadata, "replicate": replicate},
-                )
-            )
-        return tuple(requests)
 
 
 @dataclass(frozen=True)
@@ -677,7 +388,7 @@ def aggregate_replicates(candidate_ids, observations) -> ReplicateSummary:
 
 
 def _aggregate_repeated_updates(
-    plan: EvaluationPlan,
+    ticket: _PlanTicket,
     updates_by_request: Mapping[int, Iterable[EvaluationUpdate]],
     final_update: EvaluationUpdate,
 ) -> EvaluationUpdate:
@@ -685,7 +396,7 @@ def _aggregate_repeated_updates(
     if final_update.status is not EvaluationStatus.COMPLETED:
         return final_update
     observations: dict[int, list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
-    for request in plan.requests:
+    for request in ticket.requests:
         for update in updates_by_request.get(int(request.request_id), ()):
             if update.result is None:
                 continue
@@ -697,7 +408,7 @@ def _aggregate_repeated_updates(
                         np.asarray(update.result.cv[row], dtype=np.float64),
                     )
                 )
-    candidate_ids = np.asarray(plan.requests[0].candidate_ids, dtype=np.int64)
+    candidate_ids = np.asarray(ticket.requests[0].candidate_ids, dtype=np.int64)
     if any(int(candidate_id) not in observations for candidate_id in candidate_ids):
         return final_update
     f = np.asarray(
@@ -732,16 +443,16 @@ def _aggregate_repeated_updates(
 
 
 def _combine_plan_updates(
-    plan: EvaluationPlan,
+    requests: tuple[_Request, ...],
     updates_by_request: Mapping[int, Iterable[EvaluationUpdate]],
     final_update: EvaluationUpdate,
 ) -> EvaluationUpdate:
     """Combine the latest result for each candidate in a multi-request plan."""
     values: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     ordered_requests = sorted(
-        enumerate(plan.requests),
+        enumerate(requests),
         key=lambda item: (
-            float(item[1].metadata.get("fidelity", -np.inf)),
+            float(item[1].fidelity if item[1].fidelity is not None else -np.inf),
             item[0],
         ),
     )
@@ -757,7 +468,7 @@ def _combine_plan_updates(
                 )
     candidate_order: list[int] = []
     seen: set[int] = set()
-    for request in plan.requests:
+    for request in requests:
         for candidate_id in request.candidate_ids:
             candidate_id = int(candidate_id)
             if candidate_id in values and candidate_id not in seen:
@@ -777,158 +488,3 @@ def _combine_plan_updates(
         final_update.error,
         final_update.sequence,
     )
-
-
-def _continue_fidelity_plan(
-    plan: EvaluationPlan,
-    updates_by_request: Mapping[int, Iterable[EvaluationUpdate]],
-    ctx: OptimizationState,
-) -> EvaluationPlan | None:
-    """Add the selected high-fidelity request to a promotion plan."""
-    continuation = plan.continuation
-    if not isinstance(continuation, Mapping):
-        return None
-    if continuation.get("kind") != "fidelity_promotion":
-        return None
-    if len(plan.requests) != 1:
-        return None
-    low_request = plan.requests[0]
-    low_update = None
-    for update in updates_by_request.get(int(low_request.request_id), ()):
-        if update.result is not None:
-            low_update = update
-    if low_update is None or low_update.result is None:
-        return None
-    count = continuation.get("promotion_count")
-    if count is None:
-        fraction = float(continuation.get("promotion_fraction", 0.5))
-        count = max(1, int(np.ceil(len(low_update.candidate_ids) * fraction)))
-    count = min(int(count), len(low_update.candidate_ids))
-    if count < 1:
-        return None
-    direction = np.asarray(ctx.problem.direction, dtype=np.float64)
-    order = np.argsort(
-        -direction[0] * np.asarray(low_update.result.f[:, 0], dtype=np.float64),
-        kind="stable",
-    )[:count]
-    selected_ids = np.asarray(low_update.candidate_ids[order], dtype=np.int64)
-    low_rows = np.asarray(
-        [
-            int(np.flatnonzero(low_request.candidate_ids == value)[0])
-            for value in selected_ids
-        ],
-        dtype=np.intp,
-    )
-    request_id = np.int64(ctx.request_id_allocator.allocate(1)[0])
-    high_request = EvaluationRequest(
-        request_id,
-        selected_ids,
-        low_request.payload.take(low_rows),
-        low_request.outputs,
-        {
-            **low_request.metadata,
-            "fidelity": int(continuation["next_fidelity"]),
-            "promotion_of": int(low_request.request_id),
-        },
-    )
-    return EvaluationPlan(
-        (low_request, high_request),
-        completion_rule="all_requests_completed",
-        continuation={"kind": "fidelity_promotion_complete"},
-        artifacts={
-            **dict(plan.artifacts),
-            "promoted_candidate_ids": selected_ids.tolist(),
-            "promoted_request_id": int(high_request.request_id),
-        },
-    )
-
-
-@register()
-class FidelityEvaluation(_RequestPlanner):
-    """Attach an explicit fidelity level to an evaluation request."""
-
-    def __init__(self, fidelity: int = 0):
-        if not isinstance(fidelity, int) or isinstance(fidelity, bool) or fidelity < 0:
-            raise ValidationError("fidelity must be a non-negative integer")
-        self.fidelity = fidelity
-
-    def plan(self, candidates, acquisition, *, ctx: OptimizationState | None):
-        """Build one request and attach its fidelity level."""
-        request = EvaluateAll().plan(candidates, acquisition, ctx=ctx).requests[0]
-        metadata = dict(request.metadata)
-        metadata["fidelity"] = self.fidelity
-        return EvaluationPlan(
-            (
-                EvaluationRequest(
-                    request.request_id,
-                    request.candidate_ids,
-                    request.payload,
-                    request.outputs,
-                    metadata,
-                ),
-            )
-        )
-
-    def _for_driver(self) -> _FidelityEvaluationComponent:
-        """Return this planner as a driven-run planner component."""
-        _require_own_for_driver(self)
-        return _FidelityEvaluationComponent(self.fidelity)
-
-
-@register()
-class FidelityPromotion(FidelityEvaluation):
-    """Represent an explicit promotion from one fidelity level to another."""
-
-    def __init__(
-        self,
-        fidelity: int = 0,
-        next_fidelity: int | None = None,
-        *,
-        promotion_count: int | None = None,
-        promotion_fraction: float = 0.5,
-    ):
-        super().__init__(fidelity)
-        if next_fidelity is not None and (
-            not isinstance(next_fidelity, int)
-            or isinstance(next_fidelity, bool)
-            or next_fidelity <= fidelity
-        ):
-            raise ValidationError("next_fidelity must exceed fidelity")
-        if promotion_count is not None and (
-            not isinstance(promotion_count, int)
-            or isinstance(promotion_count, bool)
-            or promotion_count < 1
-        ):
-            raise ValidationError("promotion_count must be positive")
-        if not np.isfinite(promotion_fraction) or not 0.0 < promotion_fraction <= 1.0:
-            raise ValidationError("promotion_fraction must be in (0, 1]")
-        self.next_fidelity = next_fidelity
-        self.promotion_count = promotion_count
-        self.promotion_fraction = promotion_fraction
-
-    def plan(self, candidates, acquisition, *, ctx: OptimizationState | None):
-        """Build a low-fidelity request with a standard continuation marker."""
-        plan = super().plan(candidates, acquisition, ctx=ctx)
-        if self.next_fidelity is None:
-            return plan
-        return EvaluationPlan(
-            plan.requests,
-            completion_rule="fidelity_promotion",
-            continuation={
-                "kind": "fidelity_promotion",
-                "next_fidelity": self.next_fidelity,
-                "promotion_count": self.promotion_count,
-                "promotion_fraction": self.promotion_fraction,
-            },
-            artifacts={"fidelity": self.fidelity},
-        )
-
-    def _for_driver(self) -> _FidelityPromotionComponent:
-        """Return this planner as a driven-run planner component."""
-        _require_own_for_driver(self)
-        return _FidelityPromotionComponent(
-            self.fidelity,
-            self.next_fidelity,
-            promotion_count=self.promotion_count,
-            promotion_fraction=self.promotion_fraction,
-        )

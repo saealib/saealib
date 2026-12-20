@@ -74,7 +74,7 @@ def test_pairwise_comparator_training_set_and_surrogate_run_on_driven_runtime() 
         RecordingComparison(events),
         training_set=PairwiseComparisonSet(source="archive", n_pairs=3),
         n_ref=2,
-    )._for_driver()
+    )
     strategy = _ib(problem, manager=manager, acquisition=WinRateAcquisition())
     root = Optimizer(
         strategy=strategy,

@@ -42,20 +42,20 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
         return _direct_component(
             n_offspring=3,
             algorithm=_ga(problem),
-            evaluation_planner=EvaluateAll()._for_driver(),
+            evaluation_planner=EvaluateAll(),
             feedback_builder=TrueOnlyFeedback(),
         )
     if kind == "ib":
         return _ib(
             problem,
-            evaluation_planner=RatioEvaluation(0.4)._for_driver(),
+            evaluation_planner=RatioEvaluation(0.4),
             feedback_builder=MixedFeedback(),
         )
     if kind == "ps":
         return _ps(
             problem,
             algorithm=_ga(problem),
-            evaluation_planner=TopKEvaluation(2)._for_driver(),
+            evaluation_planner=TopKEvaluation(2),
             feedback_builder=TrueOnlyFeedback(),
         )
     assert kind == "gb"
@@ -64,7 +64,7 @@ def _explicit_strategy(kind: str, problem: Any) -> Any:
         gen_ctrl=0,
         manager=None,
         acquisition=None,
-        evaluation_planner=EvaluateAll()._for_driver(),
+        evaluation_planner=EvaluateAll(),
         feedback_builder=TrueOnlyFeedback(),
     )
 
@@ -162,7 +162,7 @@ def test_one_explicit_strategy_child_records_only_the_default_child() -> None:
     problem = _problem()
     strategy = _ib(
         problem,
-        evaluation_planner=RatioEvaluation(0.4)._for_driver(),
+        evaluation_planner=RatioEvaluation(0.4),
     )
 
     selected = _binding_diagnostics(_root(strategy), problem)

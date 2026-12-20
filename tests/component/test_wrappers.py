@@ -195,7 +195,6 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
     assert isinstance(surrogate, Surrogate)
     assert [role.name for role in roles_of(type(surrogate))] == ["surrogate"]
     assert surrogate.provides_uncertainty is True
-    assert surrogate.contract() == inner_surrogate.contract()
     surrogate.fit(TRAIN_X, TRAIN_Y)
     assert inner_surrogate.fitted is True
     np.testing.assert_array_equal(
@@ -210,7 +209,6 @@ def test_wrappers_forward_contract_properties_and_roles() -> None:
         "surrogate",
     ]
     assert comparison.provides_uncertainty is True
-    assert comparison.contract() == comparison_inner.contract()
     comparison.fit(TRAIN_X, np.array([0, 1, 0]))
     assert comparison_inner.fitted is True
     prediction = comparison.predict_proba(CANDIDATES)

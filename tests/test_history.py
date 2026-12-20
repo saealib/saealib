@@ -13,7 +13,7 @@ from saealib import (
     maximize,
     minimize,
 )
-from saealib.context import EvaluationPlanState, OptimizationState
+from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
 from saealib.execution import (
     EvaluationErrorInfo,
@@ -30,7 +30,6 @@ from saealib.execution.history import (
     record_evaluations,
     record_generation,
 )
-from saealib.policies.evaluation import EvaluateAll
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import (
@@ -181,53 +180,6 @@ def test_evaluation_history_deduplicates_request_and_sequence() -> None:
     assert list(zip(channel["request_id"], channel["sequence"], strict=True)) == [
         (17, 3)
     ]
-
-
-def test_resumed_in_flight_evaluation_has_unknown_origin(tmp_path: Path) -> None:
-    state = _empty_state().replace(
-        history=History(["evaluation"]), decision_count=7, gen=3
-    )
-    state.population._extend_internal(
-        {
-            "x": np.zeros((1, 2)),
-            "f": np.zeros((1, 1)),
-            "g": np.zeros((1, 0)),
-            "cv": np.zeros(1),
-            "id": np.array([301], dtype=np.int64),
-        },
-        preserve_ids=True,
-    )
-    plan = EvaluateAll().plan(state.population, None, ctx=state)
-    request = plan.requests[0]
-    checkpoint_state = state.replace(
-        evaluation_plan=plan,
-        evaluation_plan_state=EvaluationPlanState(submitted=(int(request.request_id),)),
-        evaluation_plan_updates={},
-    )
-    path = tmp_path / "in_flight_evaluation.npz"
-    checkpoint_state.save(path)
-
-    resumed = OptimizationState.load(path, state.problem)
-    assert resumed.data["resumed"] is True
-    candidate_ids = np.array(request.candidate_ids, dtype=np.int64, copy=True)
-    update = EvaluationUpdate(
-        request_id=request.request_id,
-        status=EvaluationStatus.COMPLETED,
-        candidate_ids=candidate_ids,
-        result=EvaluationResult(
-            f=np.zeros((1, 1), dtype=np.float64),
-            g=np.empty((1, 0), dtype=np.float64),
-            cv=np.zeros(1, dtype=np.float64),
-            candidate_ids=candidate_ids,
-        ),
-        sequence=0,
-    )
-    _observe(resumed, update, 0)
-    record_evaluations(resumed)
-
-    assert resumed.history is not None
-    channel = resumed.history.channel("evaluation")
-    np.testing.assert_array_equal(channel["origin_decision_count"], [-1])
 
 
 def test_failed_evaluator_keeps_nan_evaluation_record() -> None:

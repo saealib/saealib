@@ -1,9 +1,4 @@
-"""Signature contract for the context-dependent public hooks.
-
-Every context-dependent hook accepts a trailing, keyword-only, required
-``ctx`` annotated ``OptimizationState | None``.  Training-set classes that need
-a comparator keep their explicit ``requires ctx`` rejections.
-"""
+"""Role signatures and required comparator inputs."""
 
 import inspect
 from typing import cast
@@ -83,20 +78,8 @@ HOOK_OWNERS: list[tuple[type, str]] = [
 
 
 @pytest.mark.parametrize(("owner", "hook"), HOOK_OWNERS, ids=lambda value: value)
-def test_hook_ctx_is_trailing_keyword_only_required(owner, hook):
-    signature = inspect.signature(getattr(owner, hook))
-    parameters = list(signature.parameters.values())
-    assert parameters[-1].name == "ctx"
-    ctx = parameters[-1]
-    assert ctx.kind is inspect.Parameter.KEYWORD_ONLY
-    assert ctx.default is inspect.Parameter.empty
-
-
-@pytest.mark.parametrize(("owner", "hook"), HOOK_OWNERS, ids=lambda value: value)
-def test_hook_ctx_is_annotated_optional_optimization_state(owner, hook):
-    signature = inspect.signature(getattr(owner, hook))
-    annotation = signature.parameters["ctx"].annotation
-    assert annotation == "OptimizationState | None"
+def test_role_methods_omit_context(owner, hook):
+    assert "ctx" not in inspect.signature(getattr(owner, hook)).parameters
 
 
 def test_selection_context_protocol_is_not_public():
@@ -113,13 +96,13 @@ def _call_dynamic(fn, *args, **kwargs):
     return fn(*args, **kwargs)
 
 
-def test_target_hooks_reject_omitted_and_positional_ctx():
+def test_target_hooks_reject_context():
     pop = cast(Population, object())
     arc = cast(Archive, object())
     with pytest.raises(TypeError):
         _call_dynamic(EvaluateAll().plan, pop, None, pop)
     with pytest.raises(TypeError):
-        _call_dynamic(ArchiveObjectiveSet().build, arc, None, arc)
+        _call_dynamic(ArchiveObjectiveSet().build, arc, None, ctx=arc)
 
 
 def test_selections_take_a_required_keyword_only_comparator():
@@ -150,18 +133,22 @@ def test_selections_take_a_required_keyword_only_comparator():
         assert "ctx" not in signature.parameters
 
 
-def test_training_sets_keep_their_required_ctx_rejections():
+def test_training_sets_keep_their_required_comparator_rejections():
     archive = object()
-    with pytest.raises(ValidationError, match="TopKBipartitionSet requires ctx"):
-        _call_dynamic(TopKBipartitionSet().build, archive, None, ctx=None)
-    with pytest.raises(ValidationError, match="LevelBasedSet requires ctx"):
-        _call_dynamic(LevelBasedSet().build, archive, None, ctx=None)
-    with pytest.raises(ValidationError, match="PairwiseComparisonSet requires ctx"):
-        _call_dynamic(PairwiseComparisonSet().build, archive, None, ctx=None)
     with pytest.raises(
-        ValidationError, match="ReferencePointComparisonSet requires ctx"
+        ValidationError, match="TopKBipartitionSet requires a comparator"
     ):
-        _call_dynamic(ReferencePointComparisonSet().build, archive, None, ctx=None)
+        _call_dynamic(TopKBipartitionSet().build, archive, None)
+    with pytest.raises(ValidationError, match="LevelBasedSet requires a comparator"):
+        _call_dynamic(LevelBasedSet().build, archive, None)
+    with pytest.raises(
+        ValidationError, match="PairwiseComparisonSet requires a comparator"
+    ):
+        _call_dynamic(PairwiseComparisonSet().build, archive, None)
+    with pytest.raises(
+        ValidationError, match="ReferencePointComparisonSet requires a comparator"
+    ):
+        _call_dynamic(ReferencePointComparisonSet().build, archive, None)
 
 
 def test_optimization_state_stays_exported():

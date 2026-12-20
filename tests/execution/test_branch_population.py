@@ -783,9 +783,7 @@ def test_population_start_reports_an_empty_archive_at_the_first_fit() -> None:
     ).algorithm
     surrogate_strategy = GenerationBasedStrategy(1)._for_driver(
         algorithm=algorithm,
-        surrogate_manager=GlobalSurrogateManager(
-            RBFSurrogate(GaussianKernel())
-        )._for_driver(),
+        surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         acquisition=MeanPrediction(),
     )
     inner = Optimizer(
@@ -1084,7 +1082,7 @@ def _algorithm(kind: str) -> Any:
 
 
 def _surrogate_manager() -> Any:
-    return GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))._for_driver()
+    return GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
 
 
 class _GenerationBasedFlow(OptimizationStrategy):
@@ -1094,7 +1092,7 @@ class _GenerationBasedFlow(OptimizationStrategy):
         self.algorithm = algorithm
         self.inner = inner
         self.surrogate_manager = _surrogate_manager()
-        self.planner = EvaluateAll()._for_driver()
+        self.planner = EvaluateAll()
         self.feedback = TrueOnlyFeedback()
 
     def propose(

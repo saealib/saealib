@@ -54,7 +54,6 @@ from saealib import (
     PreSelectionStrategy,
     SequentialSelection,
     SerialEvaluator,
-    TopKEvaluation,
     TruncationSelection,
     max_gen,
 )
@@ -91,8 +90,8 @@ from saealib.execution.ledger import EvaluationPlan as LedgerEvaluationPlan
 from saealib.execution.ledger import PlannedEvaluation
 from saealib.policies.evaluation import (
     EvaluateAll,
+    TopKEvaluation,
     _StrategyTopKPlanner,
-    _TopKEvaluationComponent,
 )
 from saealib.policies.feedback import (
     MixedFeedback,
@@ -187,13 +186,13 @@ def test_topk_component_validates_selects_stable_ties_and_empty_plans() -> None:
         candidates = run.optimization.observation.archive.extract(np.arange(5))
     for bad in (-1, True, np.bool_(True), 1.5, "3", None):
         with pytest.raises(ValidationError):
-            _TopKEvaluationComponent(bad)
+            TopKEvaluation(bad)
         with pytest.raises(ValidationError):
-            TopKEvaluation(bad)._for_driver()
-    normalized = TopKEvaluation(np.int64(2))._for_driver()
+            TopKEvaluation(bad)
+    normalized = TopKEvaluation(np.int64(2))
     assert normalized.k == 2 and type(normalized.k) is int
-    assert TopKEvaluation(0)._for_driver().k == 0
-    planner = TopKEvaluation(2, sanitize_nonfinite=True)._for_driver()
+    assert TopKEvaluation(0).k == 0
+    planner = TopKEvaluation(2, sanitize_nonfinite=True)
     assert planner.sanitize_nonfinite is True
     scores = AcquisitionResult(
         scores=np.array([1.0, np.nan, 3.0, 2.0, 0.5], dtype=np.float64)
@@ -219,11 +218,11 @@ def test_topk_component_validates_selects_stable_ties_and_empty_plans() -> None:
         _ids(candidates)[1],
         _ids(candidates)[2],
     ]
-    assert TopKEvaluation(0)._for_driver().plan(candidates, tied).requests == ()
+    assert TopKEvaluation(0).plan(candidates, tied).requests == ()
     with pytest.raises(ValidationError):
-        _TopKEvaluationComponent(2, sanitize_nonfinite=False).plan(candidates, scores)
+        TopKEvaluation(2, sanitize_nonfinite=False).plan(candidates, scores)
     with pytest.raises(ValidationError, match="within the score vector"):
-        TopKEvaluation(6)._for_driver().plan(candidates, tied)
+        TopKEvaluation(6).plan(candidates, tied)
     empty = candidates.empty_like(capacity=0)
     assert planner.plan(empty, None).requests == ()
     assert _StrategyTopKPlanner(2).plan(empty, None).requests == ()
@@ -243,13 +242,11 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     with pytest.raises(ConfigurationError, match="PreSelectionStrategy"):
         PreSelectionStrategy(10, 3)._for_driver(
             algorithm=_ga(problem),
-            surrogate_manager=GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
+            surrogate_manager=object(),
             acquisition=MeanPrediction(),
         )
     with pytest.raises(ConfigurationError, match="evaluation_planner"):
-        build(planner=TopKEvaluation(2))
-    with pytest.raises(ConfigurationError, match="evaluation_planner"):
-        build(planner=EvaluateAll())
+        build(planner=object())
     with pytest.raises(ConfigurationError, match="algorithm"):
         PreSelectionStrategy(10, 3)._for_driver(
             algorithm=GA(
@@ -280,9 +277,9 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
         with pytest.raises(ValidationError):
             build(n_select=bad)
         with pytest.raises(ValidationError):
-            build(n_candidates=bad, planner=TopKEvaluation(2)._for_driver())
+            build(n_candidates=bad, planner=TopKEvaluation(2))
         with pytest.raises(ValidationError):
-            build(n_select=bad, planner=TopKEvaluation(2)._for_driver())
+            build(n_select=bad, planner=TopKEvaluation(2))
     normalized = build(n_candidates=np.int64(5), n_select=np.int64(2))
     assert normalized.n_candidates == 5 and type(normalized.n_candidates) is int
     assert normalized.n_select == 2 and type(normalized.n_select) is int
@@ -298,7 +295,7 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
     assert first.supports_async_refill is False
     assert first.completion == "complete_batch"
     assert not hasattr(first, "contract")
-    planner, builder = EvaluateAll()._for_driver(), _RecordingFeedback()
+    planner, builder = EvaluateAll(), _RecordingFeedback()
     kept = build(planner=planner)
     assert kept.evaluation_planner is planner
     kept_feedback = PreSelectionStrategy(10, 3)._for_driver(
@@ -321,8 +318,8 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
             surrogate_manager=_manager(),
             acquisition=MeanPrediction(),
         )
-    with pytest.raises(ConfigurationError, match="_for_driver"):
-        DerivedPlanner(2)._for_driver()
+    planner = DerivedPlanner(2)
+    assert build(planner=planner).evaluation_planner is planner
 
 
 def test_builtin_ga_rbf_run_completes_with_counts_and_generation_end() -> None:
@@ -382,9 +379,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
         assert (obs.gen, obs.fe, obs.decision_count) == (4, 12, 4)
         assert all(source == _TRUE for source in _sources(obs.archive))
     assert acquisition.prepared == [(0, 0.9), (1, 0.4), (2, 0.0), (3, 0.9)]
-    local = LocalSurrogateManager(
-        RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3)
-    )._for_driver()
+    local = LocalSurrogateManager(RBFSurrogate(GaussianKernel()), KNNObjectiveSet(3))
     with _runtime(
         problem,
         _ps(problem, manager=local),
@@ -408,7 +403,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
                 FeasibilityClassificationSet(),
             ),
         }
-    )._for_driver()
+    )
     combined = CompositeAcquisition(
         {
             "objective": MeanPrediction(),
@@ -433,7 +428,7 @@ def test_cors_local_composite_and_pairwise_managers_complete() -> None:
                 assert collection.get_array("cv")[row] == pytest.approx(
                     max(0.0, expected)
                 )
-    pairwise = PairwiseSurrogateManager(RecordingComparison())._for_driver()
+    pairwise = PairwiseSurrogateManager(RecordingComparison())
     with _runtime(
         problem,
         _ps(
@@ -565,7 +560,7 @@ def test_topk_selection_cap_zero_plan_and_nonfinite_scores() -> None:
         n_candidates=6,
         n_select=2,
         acquisition=_ScoreAcquisition(nan_scores),
-        evaluation_planner=TopKEvaluation(2, sanitize_nonfinite=False)._for_driver(),
+        evaluation_planner=TopKEvaluation(2, sanitize_nonfinite=False),
     )
     with _runtime(problem, strict, termination=max_gen(2), seed=11) as run:
         assert run.step() is StepStatus.ADVANCED
@@ -581,7 +576,7 @@ def test_topk_selection_cap_zero_plan_and_nonfinite_scores() -> None:
         n_candidates=6,
         n_select=2,
         manager=manager,
-        evaluation_planner=TopKEvaluation(0)._for_driver(),
+        evaluation_planner=TopKEvaluation(0),
     )
     with _runtime(problem, zero, evaluator, termination=max_gen(1), seed=11) as run:
         assert _drive(run)[-1] is StepStatus.FINISHED
@@ -595,7 +590,7 @@ def test_topk_selection_cap_zero_plan_and_nonfinite_scores() -> None:
         problem,
         n_candidates=4,
         n_select=2,
-        evaluation_planner=TopKEvaluation(5)._for_driver(),
+        evaluation_planner=TopKEvaluation(5),
     )
     with _runtime(problem, too_large, termination=max_gen(2), seed=11) as run:
         assert run.step() is StepStatus.ADVANCED
@@ -749,7 +744,7 @@ def test_explicit_planner_refusals_before_issuing() -> None:
     evaluator = ScriptedEvaluator()
     explicit = _ps(
         problem,
-        evaluation_planner=TopKEvaluation(3)._for_driver(),
+        evaluation_planner=TopKEvaluation(3),
     )
     with _runtime(
         problem,
@@ -974,7 +969,7 @@ def test_count_parameter_updates_and_explicit_planner_interaction() -> None:
         assert run.ledger.charged == 21 and algorithm.asks == [10, 6, 8, 8, 12, 7]
         assert strategy.n_candidates == 7 and type(strategy.n_candidates) is int
         assert strategy.n_select == 1 and type(strategy.n_select) is int
-    explicit = TopKEvaluation(2)._for_driver()
+    explicit = TopKEvaluation(2)
     algorithm = _ga(problem, cls=_RecordingGA)
     strategy = _ps(
         problem,
@@ -1057,7 +1052,7 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         replacement_algorithm = _ga(problem, cls=_RecordingGA)
         replacement_manager = _manager(recording=True)
         replacement_acquisition = MeanPrediction(direction=problem.direction)
-        replacement_planner = TopKEvaluation(4)._for_driver()
+        replacement_planner = TopKEvaluation(4)
         replacement_feedback = _RecordingFeedback()
         for old, new in (
             (strategy.algorithm, replacement_algorithm),
@@ -1298,7 +1293,7 @@ def test_acquisition_direction_reads_bound_problem_and_runtime_replacement() -> 
             "a": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
             "b": GlobalSurrogateManager(RBFSurrogate(GaussianKernel())),
         }
-    )._for_driver()
+    )
     copied = _ps(problem, acquisition=composite, manager=manager)
     assert copied.acquisition is composite
     assert composite.acquisitions["a"] is child_a
@@ -1469,7 +1464,7 @@ def test_surrogate_predict_receives_population_and_progress() -> None:
     surrogate = _FaultyRBF(GaussianKernel(), progress_log=seen)
     manager = GlobalSurrogateManager(
         surrogate, TopKBipartitionSet(source="population", top_ratio=0.5)
-    )._for_driver()
+    )
     with _runtime(
         problem,
         _ps(problem, manager=manager),

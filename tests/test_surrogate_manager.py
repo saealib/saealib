@@ -27,12 +27,11 @@ from saealib.acquisition.archive_based import (
 from saealib.acquisition.base import AcquisitionResult
 from saealib.acquisition.winrate import WinRateAcquisition
 from saealib.comparators import SingleObjectiveComparator
-from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
+from saealib.execution.component_streams import _standalone
 from saealib.execution.driving import Progress
-from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
+from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
-from saealib.stages import AcquisitionStage, SurrogatePredictStage
 from saealib.surrogate.accuracy import (
     KFoldAccuracyEvaluator,
     SpearmanCorrelation,
@@ -377,7 +376,8 @@ class TestGlobalSurrogateManager:
         candidates: np.ndarray,
     ) -> None:
         manager = GlobalSurrogateManager(surrogate_1obj)
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         assert isinstance(prediction, SurrogatePrediction)
 
     def test_prediction_value_shape(
@@ -387,7 +387,8 @@ class TestGlobalSurrogateManager:
         candidates: np.ndarray,
     ) -> None:
         manager = GlobalSurrogateManager(surrogate_1obj)
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         assert prediction.value.shape == (len(candidates), N_OBJ)
 
     def test_scores_shape_via_acquisition(
@@ -398,7 +399,8 @@ class TestGlobalSurrogateManager:
     ) -> None:
         manager = GlobalSurrogateManager(surrogate_1obj)
         acquisition = MeanPrediction()
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -414,7 +416,8 @@ class TestGlobalSurrogateManager:
     ) -> None:
         manager = GlobalSurrogateManager(surrogate_1obj)
         acquisition = MeanPrediction()
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -432,7 +435,8 @@ class TestGlobalSurrogateManager:
         weights = np.array([-1.0, -1.0])
         manager = GlobalSurrogateManager(surrogate_2obj)
         acquisition = MeanPrediction(weights=weights)
-        prediction = manager.predict(candidates, archive_2obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_2obj)
         scores = _scores(
             acquisition.evaluate(
                 candidates, prediction, archive_2obj, **_acquisition_arguments()
@@ -457,7 +461,8 @@ class TestLocalSurrogateManager:
         manager = LocalSurrogateManager(
             surrogate_1obj, training_set=KNNObjectiveSet(10)
         )
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         assert isinstance(prediction, SurrogatePrediction)
 
     def test_scores_shape_via_acquisition(
@@ -470,7 +475,8 @@ class TestLocalSurrogateManager:
             surrogate_1obj, training_set=KNNObjectiveSet(10)
         )
         acquisition = MeanPrediction()
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -487,7 +493,8 @@ class TestLocalSurrogateManager:
         manager = LocalSurrogateManager(
             surrogate_1obj, training_set=KNNObjectiveSet(10)
         )
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         assert prediction.value.shape == (len(candidates), N_OBJ)
 
     def test_n_neighbors_default(
@@ -501,7 +508,8 @@ class TestLocalSurrogateManager:
         assert isinstance(manager.training_set, KNNObjectiveSet)
         assert manager.training_set.n_neighbors == 50
         # archive has only 20 points, get_knn should still work
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             MeanPrediction().evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -519,7 +527,8 @@ class TestLocalSurrogateManager:
             surrogate_1obj, training_set=KNNObjectiveSet(10)
         )
         acquisition = MeanPrediction()
-        prediction = manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_1obj)
         scores = _scores(
             acquisition.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -554,15 +563,18 @@ class TestCompositeSurrogateManager:
             training_set=KNNObjectiveSet(5),
         )
         mgr = CompositeSurrogateManager({"a": m1, "b": m2})
-        composite_pred = mgr.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(mgr, _manager_problem(), seed=0):
+            composite_pred = mgr.predict(candidates, archive_1obj)
 
         m1_standalone = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
         m2_standalone = LocalSurrogateManager(
             RBFSurrogate(GaussianKernel()),
             training_set=KNNObjectiveSet(5),
         )
-        m1_pred = m1_standalone.predict(candidates, archive_1obj, ctx=None)
-        m2_pred = m2_standalone.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(m1_standalone, _manager_problem(), seed=0):
+            m1_pred = m1_standalone.predict(candidates, archive_1obj)
+        with _standalone(m2_standalone, _manager_problem(), seed=0):
+            m2_pred = m2_standalone.predict(candidates, archive_1obj)
 
         np.testing.assert_array_equal(composite_pred.channels["a"].value, m1_pred.value)
         np.testing.assert_array_equal(composite_pred.channels["b"].value, m2_pred.value)
@@ -583,7 +595,8 @@ class TestCompositeSurrogateManager:
             {"objective": MeanPrediction()}, combine_fn=product_combine
         )
         mgr = CompositeSurrogateManager({"objective": m})
-        prediction = mgr.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(mgr, _manager_problem(), seed=0):
+            prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -600,7 +613,8 @@ class TestCompositeSurrogateManager:
             {"a": MeanPrediction(), "b": MeanPrediction()}, combine_fn=product_combine
         )
         mgr = CompositeSurrogateManager({"a": m1, "b": m2})
-        prediction = mgr.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(mgr, _manager_problem(), seed=0):
+            prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -618,7 +632,8 @@ class TestCompositeSurrogateManager:
             combine_fn=rank_weighted_combine(),
         )
         mgr = CompositeSurrogateManager({"a": m1, "b": m2})
-        prediction = mgr.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(mgr, _manager_problem(), seed=0):
+            prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -637,7 +652,8 @@ class TestCompositeSurrogateManager:
             combine_fn=rank_weighted_combine(np.array([1.0, 3.0])),
         )
         mgr = CompositeSurrogateManager({"a": m1, "b": m2})
-        prediction = mgr.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(mgr, _manager_problem(), seed=0):
+            prediction = mgr.predict(candidates, archive_1obj)
         scores = _scores(
             composite_acq.evaluate(
                 candidates, prediction, archive_1obj, **_acquisition_arguments()
@@ -867,7 +883,7 @@ class TestSurrogateHooks:
     ) -> None:
         train_x, train_y = archive_1obj.x, archive_1obj.f
         surrogate_1obj.fit(train_x, train_y)
-        result = surrogate_1obj.post_fit(train_x, train_y, ctx=None)
+        result = surrogate_1obj.post_fit(train_x, train_y)
         assert result is None
 
     def test_with_post_fit_fn_is_called(
@@ -881,7 +897,7 @@ class TestSurrogateHooks:
         surrogate = surrogate_1obj.with_post_fit(hook)
         train_x, train_y = archive_1obj.x, archive_1obj.f
         surrogate.fit(train_x, train_y)
-        surrogate.post_fit(train_x, train_y, ctx=None)
+        surrogate.post_fit(train_x, train_y)
         assert called[0]
 
     def test_with_post_fit_fn_receives_correct_args(
@@ -895,7 +911,7 @@ class TestSurrogateHooks:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         train_x, train_y = archive_1obj.x, archive_1obj.f
-        surrogate.post_fit(train_x, train_y, ctx=None)
+        surrogate.post_fit(train_x, train_y)
         assert received["train_x_shape"] == train_x.shape
         assert received["train_y_shape"] == train_y.shape
 
@@ -907,7 +923,7 @@ class TestSurrogateHooks:
             lambda tx, ty, ctx: log.append(1)
         ).with_post_fit(lambda tx, ty, ctx: log.append(2))
         train_x, train_y = archive_1obj.x, archive_1obj.f
-        surrogate.post_fit(train_x, train_y, ctx=None)
+        surrogate.post_fit(train_x, train_y)
         assert log == [1, 2]
 
     def test_with_post_fit_does_not_mutate_original(
@@ -920,7 +936,7 @@ class TestSurrogateHooks:
 
         _ = surrogate_1obj.with_post_fit(hook)
         train_x, train_y = archive_1obj.x, archive_1obj.f
-        surrogate_1obj.post_fit(train_x, train_y, ctx=None)
+        surrogate_1obj.post_fit(train_x, train_y)
         assert not called[0]
 
 
@@ -951,7 +967,8 @@ class TestSurrogateManagerPostFitViaPredict:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         manager = GlobalSurrogateManager(surrogate)
-        manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj)
         assert called[0]
 
     def test_post_fit_called_per_candidate_in_local_manager(
@@ -967,17 +984,18 @@ class TestSurrogateManagerPostFitViaPredict:
 
         surrogate = surrogate_1obj.with_post_fit(hook)
         manager = LocalSurrogateManager(surrogate, training_set=KNNObjectiveSet(10))
-        manager.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj)
         assert call_count[0] == len(candidates)
 
 
 # ===========================================================================
-# SurrogateManager.on_generation_end / with_on_generation_end
+# SurrogateManager.on_generation_end
 # ===========================================================================
 
 
 class TestSurrogateManagerGenerationHook:
-    """Tests for SurrogateManager.on_generation_end and with_on_generation_end."""
+    """Tests for SurrogateManager.on_generation_end."""
 
     def test_on_generation_end_default_is_noop(
         self,
@@ -985,55 +1003,9 @@ class TestSurrogateManagerGenerationHook:
         archive_1obj: Archive,
     ) -> None:
         manager = GlobalSurrogateManager(surrogate_1obj)
-        assert manager.on_generation_end(0, archive_1obj, ctx=None) is None
-
-    def test_with_on_generation_end_fn_is_called(
-        self,
-        surrogate_1obj: RBFSurrogate,
-        archive_1obj: Archive,
-    ) -> None:
-        calls: list[tuple] = []
-
-        def hook(gen, archive, ctx):
-            calls.append((gen, archive, ctx))
-
-        manager = GlobalSurrogateManager(surrogate_1obj).with_on_generation_end(hook)
-        manager.on_generation_end(3, archive_1obj, ctx=None)
-
-        assert len(calls) == 1
-        assert calls[0] == (3, archive_1obj, None)
-
-    def test_with_on_generation_end_chains_in_order(
-        self,
-        surrogate_1obj: RBFSurrogate,
-        archive_1obj: Archive,
-    ) -> None:
-        order: list[int] = []
-        manager = (
-            GlobalSurrogateManager(surrogate_1obj)
-            .with_on_generation_end(lambda g, a, ctx: order.append(1))
-            .with_on_generation_end(lambda g, a, ctx: order.append(2))
-        )
-        manager.on_generation_end(0, archive_1obj)
-        assert order == [1, 2]
-
-    def test_with_on_generation_end_does_not_mutate_original(
-        self,
-        surrogate_1obj: RBFSurrogate,
-        archive_1obj: Archive,
-    ) -> None:
-        called = [False]
-
-        def hook(g, a, ctx):
-            called[0] = True
-
-        original = GlobalSurrogateManager(surrogate_1obj)
-        _ = original.with_on_generation_end(hook)
-        original.on_generation_end(0, archive_1obj)
-        assert not called[0]
+        assert manager.on_generation_end(0, archive_1obj) is None
 
 
-# ---------------------------------------------------------------------------
 # last_accuracy
 # ---------------------------------------------------------------------------
 
@@ -1049,7 +1021,8 @@ class TestLastAccuracy:
         self, surrogate_1obj: RBFSurrogate, archive_1obj: Archive
     ) -> None:
         manager = GlobalSurrogateManager(surrogate_1obj)
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         assert manager.last_accuracy is None
 
     def test_last_accuracy_set_after_fit_with_evaluator(
@@ -1057,7 +1030,8 @@ class TestLastAccuracy:
     ) -> None:
         evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=5)
         manager = GlobalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         assert isinstance(manager.last_accuracy, SurrogateAccuracy)
         assert "spearman" in manager.last_accuracy.metrics
 
@@ -1068,7 +1042,8 @@ class TestLastAccuracy:
         manager = GlobalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
         rng = np.random.default_rng(0)
         candidates = rng.uniform(-2.0, 2.0, size=(5, DIM))
-        manager.predict(candidates, archive_1obj, refit=True, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj, refit=True)
         assert manager.last_accuracy is not None
 
     def test_last_accuracy_not_updated_when_refit_false(
@@ -1076,12 +1051,14 @@ class TestLastAccuracy:
     ) -> None:
         evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=3)
         manager = GlobalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         first = manager.last_accuracy
 
         rng = np.random.default_rng(1)
         candidates = rng.uniform(-2.0, 2.0, size=(5, DIM))
-        manager.predict(candidates, archive_1obj, refit=False, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj, refit=False)
         assert manager.last_accuracy is first  # same object, not updated
 
     def test_composite_propagates_last_accuracy_from_first_manager(
@@ -1089,9 +1066,10 @@ class TestLastAccuracy:
     ) -> None:
         evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=3)
         m1 = GlobalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
-        m2 = GlobalSurrogateManager(surrogate_1obj)
+        m2 = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
         composite = CompositeSurrogateManager({"a": m1, "b": m2})
-        composite.fit(archive_1obj, ctx=None)
+        with _standalone(composite, _manager_problem(), seed=0):
+            composite.fit(archive_1obj)
         assert composite.last_accuracy is m1.last_accuracy
         assert composite.last_accuracy is not None
 
@@ -1108,7 +1086,8 @@ class TestLocalSurrogateManagerAccuracy:
     ) -> None:
         evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=3)
         manager = LocalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         assert isinstance(manager.last_accuracy, SurrogateAccuracy)
         assert "spearman" in manager.last_accuracy.metrics
 
@@ -1116,7 +1095,8 @@ class TestLocalSurrogateManagerAccuracy:
         self, surrogate_1obj: RBFSurrogate, archive_1obj: Archive
     ) -> None:
         manager = LocalSurrogateManager(surrogate_1obj)
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         assert manager.last_accuracy is None
 
     def test_last_accuracy_set_after_predict_with_refit(
@@ -1126,7 +1106,8 @@ class TestLocalSurrogateManagerAccuracy:
         manager = LocalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
         rng = np.random.default_rng(0)
         candidates = rng.uniform(-2.0, 2.0, size=(5, DIM))
-        manager.predict(candidates, archive_1obj, refit=True, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj, refit=True)
         assert isinstance(manager.last_accuracy, SurrogateAccuracy)
         assert "spearman" in manager.last_accuracy.metrics
         # n_samples = number of candidates for which validation was possible
@@ -1139,9 +1120,11 @@ class TestLocalSurrogateManagerAccuracy:
         manager = LocalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
         rng = np.random.default_rng(0)
         candidates = rng.uniform(-2.0, 2.0, size=(5, DIM))
-        manager.predict(candidates, archive_1obj, refit=True, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj, refit=True)
         first = manager.last_accuracy
-        manager.predict(candidates, archive_1obj, refit=False, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj, refit=False)
         assert manager.last_accuracy is first  # not updated
 
     def test_generation_based_pattern_sets_last_accuracy(
@@ -1152,11 +1135,13 @@ class TestLocalSurrogateManagerAccuracy:
         manager = LocalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
         rng = np.random.default_rng(0)
         candidates = rng.uniform(-2.0, 2.0, size=(5, DIM))
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         assert isinstance(manager.last_accuracy, SurrogateAccuracy)
         accuracy_after_fit = manager.last_accuracy
         # inner loop: refit=False should not update last_accuracy
-        manager.predict(candidates, archive_1obj, refit=False, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.predict(candidates, archive_1obj, refit=False)
         assert manager.last_accuracy is accuracy_after_fit
 
     def test_nearest_neighbor_excluded_from_training(
@@ -1170,8 +1155,10 @@ class TestLocalSurrogateManagerAccuracy:
         manager_without = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
         rng = np.random.default_rng(99)
         candidates = rng.uniform(-2.0, 2.0, size=(5, DIM))
-        pred_with = manager_with.predict(candidates, archive_1obj, ctx=None)
-        pred_without = manager_without.predict(candidates, archive_1obj, ctx=None)
+        with _standalone(manager_with, _manager_problem(), seed=0):
+            pred_with = manager_with.predict(candidates, archive_1obj)
+        with _standalone(manager_without, _manager_problem(), seed=0):
+            pred_without = manager_without.predict(candidates, archive_1obj)
         scores_with = _scores(
             MeanPrediction().evaluate(
                 candidates, pred_with, archive_1obj, **_acquisition_arguments()
@@ -1193,7 +1180,8 @@ class TestLocalSurrogateManagerAccuracy:
         """_update_accuracy uses LOO self-exclusion; RBF no longer gives perfect score."""  # noqa: E501
         evaluator = KFoldAccuracyEvaluator(metrics=[SpearmanCorrelation()], n_splits=3)
         manager = LocalSurrogateManager(surrogate_1obj, accuracy_evaluator=evaluator)
-        manager.fit(archive_1obj, ctx=None)
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
         assert manager.last_accuracy is not None
         # With self-exclusion, RBF accuracy is < 1.0 (not perfectly interpolated)
         spearman = manager.last_accuracy.get("spearman")
@@ -1224,9 +1212,7 @@ def archive_pairwise() -> Archive:
     return arc
 
 
-@pytest.fixture
-def ctx_pairwise(archive_pairwise: Archive) -> OptimizationState:
-    """OptimizationState with a single-objective comparator."""
+def _manager_problem() -> Problem:
     problem = Problem(
         func=lambda x: np.array([np.sum(x**2)]),
         dim=DIM,
@@ -1234,26 +1220,9 @@ def ctx_pairwise(archive_pairwise: Archive) -> OptimizationState:
         direction=np.array([-1.0]),
         lb=[-5.0] * DIM,
         ub=[5.0] * DIM,
-        eps_cv=1e-6,
-        comparator=SingleObjectiveComparator(),
     )
     problem.space.services.register("FeatureEncoder", _IdentityFeatureEncoder())
-    pop_attrs = _PAIRWISE_ATTRS
-    pop = Population(pop_attrs, init_capacity=10)
-    rng = np.random.default_rng(0)
-    xs = rng.uniform(-2.0, 2.0, size=(5, DIM))
-    fs = np.array([[np.sum(x**2)] for x in xs])
-    pop.extend({"x": xs, "f": fs, "cv": np.zeros(5)})
-    pareto_arc = ParetoArchive(pop_attrs, init_capacity=20, direction=np.array([-1.0]))
-    return OptimizationState(
-        problem=problem,
-        population=pop,
-        archive=archive_pairwise,
-        pareto_archive=pareto_arc,
-        rng=np.random.default_rng(1),
-        fe=20,
-        gen=1,
-    )
+    return problem
 
 
 class TestPairwiseSurrogateManager:
@@ -1262,14 +1231,16 @@ class TestPairwiseSurrogateManager:
     def test_predict_returns_correct_shape(
         self,
         archive_pairwise: Archive,
-        ctx_pairwise: OptimizationState,
         candidates: np.ndarray,
     ) -> None:
         manager = PairwiseSurrogateManager(
             SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0),
             n_ref=5,
         )
-        prediction = manager.predict(candidates, archive_pairwise, ctx=ctx_pairwise)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(
+                candidates, archive_pairwise, comparator=SingleObjectiveComparator()
+            )
         scores = _scores(
             WinRateAcquisition().evaluate(
                 candidates, prediction, archive_pairwise, **_acquisition_arguments()
@@ -1281,7 +1252,6 @@ class TestPairwiseSurrogateManager:
     def test_fit_then_predict_refit_false(
         self,
         archive_pairwise: Archive,
-        ctx_pairwise: OptimizationState,
         candidates: np.ndarray,
     ) -> None:
         """fit() + predict(refit=False) pattern works without error."""
@@ -1289,16 +1259,15 @@ class TestPairwiseSurrogateManager:
             SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0),
             n_ref=5,
         )
-        manager.fit(archive_pairwise, ctx=ctx_pairwise)
-        prediction = manager.predict(
-            candidates, archive_pairwise, refit=False, ctx=ctx_pairwise
-        )
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_pairwise, comparator=SingleObjectiveComparator())
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(candidates, archive_pairwise, refit=False)
         assert prediction.channels["win_rate"].value.shape == (len(candidates), 1)
 
     def test_predictions_keep_relational_channel(
         self,
         archive_pairwise: Archive,
-        ctx_pairwise: OptimizationState,
         candidates: np.ndarray,
     ) -> None:
         """Relational predictions are not objective predictions."""
@@ -1306,13 +1275,15 @@ class TestPairwiseSurrogateManager:
             SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0),
             n_ref=5,
         )
-        prediction = manager.predict(candidates, archive_pairwise, ctx=ctx_pairwise)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(
+                candidates, archive_pairwise, comparator=SingleObjectiveComparator()
+            )
         assert "objective" not in prediction.channels
 
     def test_scores_in_0_1_range(
         self,
         archive_pairwise: Archive,
-        ctx_pairwise: OptimizationState,
         candidates: np.ndarray,
     ) -> None:
         """Win probabilities from predict_proba are always in [0, 1]."""
@@ -1320,7 +1291,10 @@ class TestPairwiseSurrogateManager:
             SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0),
             n_ref=5,
         )
-        prediction = manager.predict(candidates, archive_pairwise, ctx=ctx_pairwise)
+        with _standalone(manager, _manager_problem(), seed=0):
+            prediction = manager.predict(
+                candidates, archive_pairwise, comparator=SingleObjectiveComparator()
+            )
         scores = _scores(
             WinRateAcquisition().evaluate(
                 candidates, prediction, archive_pairwise, **_acquisition_arguments()
@@ -1335,43 +1309,6 @@ class TestPairwiseSurrogateManager:
             SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0)
         )
         assert isinstance(manager.training_set, PairwiseComparisonSet)
-
-    def test_runs_through_strategy_stage_wiring(
-        self,
-        archive_pairwise: Archive,
-        ctx_pairwise: OptimizationState,
-        candidates: np.ndarray,
-    ) -> None:
-        """Pairwise predictions can be scored by a separately supplied acquisition."""
-        manager = PairwiseSurrogateManager(
-            SklearnRFCClassificationSurrogate(n_estimators=5, random_state=0),
-            n_ref=5,
-        )
-        attrs = [
-            PopulationAttribute(name="x", dtype=np.float64, shape=(DIM,)),
-            PopulationAttribute(name="f", dtype=np.float64, shape=(N_OBJ,)),
-            PopulationAttribute(name="g", dtype=np.float64, shape=(0,)),
-            PopulationAttribute(name="cv", dtype=np.float64, shape=()),
-        ]
-        offspring = Population(attrs, init_capacity=len(candidates))
-        offspring.extend(
-            {
-                "x": candidates,
-                "f": np.full((len(candidates), N_OBJ), np.nan),
-                "g": np.zeros((len(candidates), 0)),
-                "cv": np.zeros(len(candidates)),
-            }
-        )
-        state = ctx_pairwise.replace(offspring=offspring)
-
-        predict_stage = SurrogatePredictStage(manager, cbmanager=None)
-        state = predict_stage.execute(state)
-        acquisition_stage = AcquisitionStage(WinRateAcquisition(), cbmanager=None)
-        state = acquisition_stage.execute(state)
-
-        assert state.scores is not None
-        assert state.scores.shape == (len(candidates),)
-        assert np.all(state.scores >= 0.0) and np.all(state.scores <= 1.0)
 
 
 class _IdentityFeatureEncoder:

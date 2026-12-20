@@ -27,9 +27,7 @@ rank_weighted_combine
 from __future__ import annotations
 
 import copy
-from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
@@ -43,21 +41,8 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PartSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
-    StateContract,
-)
-from saealib.core.state import POPULATIONS_MAIN, RUNTIME_RNG
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import ValidationError
 from saealib.registry import register
-from saealib.space.representation import Var
 from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
@@ -68,375 +53,10 @@ from saealib.surrogate.training_set import (
     TrainingData,
     TrainingSet,
     _collection_features,
-    _require_own_for_driver,
-    _TrainingSetComponent,
 )
 
 if TYPE_CHECKING:
-    from saealib.context import OptimizationState
     from saealib.population import Archive
-
-
-class SurrogateManager(ABC):
-    """
-    Abstract base class for surrogate managers.
-
-    A SurrogateManager is narrowed to training and prediction management
-    It coordinates ``TrainingSet`` construction, model fitting, and prediction,
-    and returns a ``SurrogatePrediction`` for callers.
-
-    Attributes
-    ----------
-    last_accuracy : SurrogateAccuracy or None
-        Accuracy metrics computed after the most recent :meth:`fit` call.
-        ``None`` until the first fit or when no evaluator is configured.
-    """
-
-    last_accuracy: SurrogateAccuracy | None = None
-
-    def contract(self) -> ComponentContract:
-        """Return the surrogate-manager contract."""
-        feature_schema = Var(name="F")
-        objective_schema = Var(name="O")
-        return ComponentContract(
-            required_services=(ServiceRequirement(name="FeatureEncoder"),),
-            ports={
-                "fitter": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="archive",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                    )
-                ),
-                "predictor": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="candidates",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="FeatureBatch",
-                                bindings={"feature_schema": feature_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="archive",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="prediction",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(
-                                kind="SurrogatePrediction",
-                                bindings={"objective_schema": objective_schema},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                ),
-            },
-        )
-
-    def fit(self, archive: Archive, *, ctx: OptimizationState | None) -> None:
-        """
-        Pre-fit the surrogate on the archive.
-
-        Call once before a sequence of ``predict(..., refit=False)``
-        calls when the archive does not change between calls (e.g. the
-        surrogate-only inner loop of ``GenerationBasedStrategy``).
-        The default implementation is a no-op; override in managers that
-        maintain a fitted surrogate model.
-
-        Parameters
-        ----------
-        archive : Archive
-            Archive of evaluated solutions used for surrogate training.
-        ctx : OptimizationState or None
-            Current optimization context.
-        """
-
-    @abstractmethod
-    def predict(
-        self,
-        candidates_x: np.ndarray,
-        archive: Archive,
-        *,
-        refit: bool = True,
-        ctx: OptimizationState | None,
-    ) -> SurrogatePrediction:
-        """
-        Predict candidate solutions using the surrogate model.
-
-        Parameters
-        ----------
-        candidates_x : np.ndarray
-            Candidate design variable matrix. shape: (n_candidates, dim)
-        archive : Archive
-            Archive of evaluated solutions used for surrogate training.
-        ctx : OptimizationState or None
-            Current optimization context. Passed to ``TrainingSet.build``
-            for strategies that require comparator or population access.
-        refit : bool, optional
-            If ``True`` (default), fit the surrogate before predicting.
-            Pass ``False`` after an explicit :meth:`fit` call to skip
-            redundant re-fitting when the archive has not changed.
-
-        Returns
-        -------
-        SurrogatePrediction
-            One batched prediction covering every row of ``candidates_x``.
-            Acquisition scoring is not performed here — pass the result to
-            an :class:`~saealib.acquisition.base.AcquisitionFunction`.
-        """
-        ...
-
-    def on_generation_end(
-        self, gen: int, archive: Archive, ctx: OptimizationState | None = None
-    ) -> None:
-        """End-of-generation hook; override to update internal state."""
-
-    def with_on_generation_end(
-        self, fn: Callable[[int, Archive, OptimizationState | None], None]
-    ) -> SurrogateManager:
-        """Return a copy of this manager with ``fn`` appended to the hook.
-
-        Parameters
-        ----------
-        fn : callable
-            ``fn(gen, archive, ctx) -> None``
-
-        Returns
-        -------
-        SurrogateManager
-            Shallow copy with the hook registered.
-        """
-        new = copy.copy(self)
-        prev = self.on_generation_end
-
-        def _chained(
-            gen: int, archive: Archive, ctx: OptimizationState | None = None
-        ) -> None:
-            prev(gen, archive, ctx)
-            fn(gen, archive, ctx)
-
-        new.on_generation_end = _chained
-        return new
-
-    def _for_driver(self) -> _SurrogateManagerComponent:
-        _require_own_for_driver(self)
-        raise ConfigurationError(
-            f"{type(self).__name__} does not provide a driven surrogate-manager "
-            "component"
-        )
-
-
-class GlobalSurrogateManager(SurrogateManager):
-    """
-    Surrogate manager that fits once on the full archive.
-
-    Fits the surrogate on all archived solutions, then predicts and scores
-    all candidates in a single batch. Suitable when global approximation
-    quality is sufficient.
-
-    Parameters
-    ----------
-    surrogate : Surrogate
-        Surrogate model instance.
-    training_set : TrainingSet or None
-        Strategy object for building training data. Defaults to
-        ``ArchiveObjectiveSet()``.
-    accuracy_evaluator : AccuracyEvaluator or None
-        If provided, :meth:`fit` computes accuracy metrics after each fit
-        and stores them in :attr:`last_accuracy`.
-    """
-
-    def __init__(
-        self,
-        surrogate: Surrogate,
-        training_set: TrainingSet | None = None,
-        accuracy_evaluator: AccuracyEvaluator | None = None,
-    ):
-        self.surrogate = surrogate
-        self.training_set: TrainingSet = (
-            training_set if training_set is not None else ArchiveObjectiveSet()
-        )
-        self.accuracy_evaluator = accuracy_evaluator
-
-    def contract(self) -> ComponentContract:
-        """Return the global-manager contract."""
-        parts = [
-            PartSpec(name="surrogate", contract=self.surrogate.contract()),
-            PartSpec(name="training_set", contract=self.training_set.contract()),
-        ]
-        return replace(super().contract(), parts=tuple(parts))
-
-    def fit(self, archive: Archive, *, ctx: OptimizationState | None) -> None:
-        """Fit the surrogate on the full archive.
-
-        If an ``accuracy_evaluator`` was supplied at construction, accuracy
-        metrics are computed immediately after fitting and stored in
-        :attr:`last_accuracy`.
-        """
-        population = ctx.population if ctx is not None else None
-        data = self.training_set.build(archive, population, candidate_x=None, ctx=ctx)
-        self.surrogate.fit(data.train_x, data.train_y)
-        self.surrogate.post_fit(data.train_x, data.train_y, ctx)
-        if self.accuracy_evaluator is not None:
-            self.last_accuracy = self.accuracy_evaluator.evaluate(
-                self.surrogate, data.train_x, data.train_y
-            )
-
-    def predict(
-        self,
-        candidates_x: np.ndarray,
-        archive: Archive,
-        *,
-        refit: bool = True,
-        ctx: OptimizationState | None,
-    ) -> SurrogatePrediction:
-        """Fit on full archive, then predict all candidates at once."""
-        if refit:
-            self.fit(archive, ctx=ctx)
-        return self.surrogate.predict(candidates_x)  # mean: (n_candidates, n_obj)
-
-    def _for_driver(self) -> _GlobalSurrogateManagerComponent:
-        _require_own_for_driver(self)
-        _refuse_generation_hook(self)
-        return _GlobalSurrogateManagerComponent(
-            surrogate=_convert_driver_child(self.surrogate),
-            training_set=_convert_driver_child(self.training_set),
-            accuracy_evaluator=self.accuracy_evaluator,
-        )
-
-
-@register()
-class LocalSurrogateManager(SurrogateManager):
-    """
-    Surrogate manager that fits a local model per candidate (pre-selection).
-
-    For each candidate, retrieves the k nearest neighbors from the archive,
-    fits the surrogate on that local neighborhood, and predicts the
-    candidate's objective value. This corresponds to the individual-based
-    local modeling strategy common in SAEA literature.
-
-    NOTE: The same surrogate instance is reused across candidates (re-fit
-    each iteration). This is not thread-safe. For parallel use, provide a
-    surrogate factory instead (future work).
-
-    Parameters
-    ----------
-    surrogate : Surrogate
-        Surrogate model instance (re-fit per candidate).
-    training_set : TrainingSet or None
-        Strategy object for building training data per candidate. Defaults to
-        ``KNNObjectiveSet(n_neighbors=50)``.
-    accuracy_evaluator : AccuracyEvaluator or None
-        If provided, :meth:`predict` computes accuracy metrics when
-        ``refit=True`` and stores them in :attr:`last_accuracy`.  Accuracy is
-        estimated by fitting a local model for each archive point via the same
-        ``training_set`` and comparing the prediction against the true value.
-    """
-
-    def __init__(
-        self,
-        surrogate: Surrogate,
-        training_set: TrainingSet | None = None,
-        accuracy_evaluator: AccuracyEvaluator | None = None,
-    ):
-        self.surrogate = surrogate
-        self.training_set: TrainingSet = (
-            training_set
-            if training_set is not None
-            else KNNObjectiveSet(n_neighbors=50)
-        )
-        self.accuracy_evaluator = accuracy_evaluator
-
-    def contract(self) -> ComponentContract:
-        """Return the local-manager contract."""
-        parts = [
-            PartSpec(name="surrogate", contract=self.surrogate.contract()),
-            PartSpec(name="training_set", contract=self.training_set.contract()),
-        ]
-        return replace(super().contract(), parts=tuple(parts))
-
-    def fit(self, archive: Archive, *, ctx: OptimizationState | None) -> None:
-        """Compute accuracy metrics from the archive (no global model is fitted).
-
-        For ``LocalSurrogateManager``, there is no persistent global surrogate
-        to pre-fit; local models are always built per candidate inside
-        :meth:`predict`.  However, calling :meth:`fit` explicitly
-        (as ``GenerationBasedStrategy`` does before its inner loop) still
-        triggers accuracy evaluation so that :attr:`last_accuracy` is available
-        regardless of which strategy is used.
-        """
-        evaluator = self.accuracy_evaluator
-        if evaluator is not None:
-            self.last_accuracy = _loo_accuracy(
-                self.surrogate, archive.x, archive, self.training_set, evaluator
-            )
-
-    def predict(
-        self,
-        candidates_x: np.ndarray,
-        archive: Archive,
-        *,
-        refit: bool = True,
-        ctx: OptimizationState | None,
-    ) -> SurrogatePrediction:
-        """Fit a local model per candidate and predict each individually.
-
-        When ``refit=True`` and an ``accuracy_evaluator`` is configured,
-        accuracy is estimated inline using a nearest-neighbor holdout method:
-        for each candidate, the closest archive neighbor is reserved as a
-        validation point and excluded from training.  Metrics are averaged
-        over all candidates and stored in :attr:`last_accuracy`.
-
-        Because the holdout point is excluded from training, the effective
-        training-set size is ``n_neighbors - 1`` when an accuracy evaluator is
-        active.  Without an accuracy evaluator the full ``n_neighbors`` points
-        are always used.
-
-        A different local model is fit per candidate, but the per-candidate
-        single-row predictions are stacked (see :func:`_stack_predictions`)
-        into one batched ``SurrogatePrediction`` covering every row of
-        ``candidates_x``, matching the base class contract.
-        """
-        population = ctx.population if ctx is not None else None
-        compute_accuracy = refit and self.accuracy_evaluator is not None
-
-        def build_data(x: np.ndarray) -> TrainingData:
-            return self.training_set.build(archive, population, candidate_x=x, ctx=ctx)
-
-        def after_fit(train_x: np.ndarray, train_y: np.ndarray) -> None:
-            self.surrogate.post_fit(train_x, train_y, ctx)
-
-        prediction, accuracy = _local_predict(
-            self.surrogate,
-            candidates_x,
-            build_data,
-            after_fit,
-            self.accuracy_evaluator,
-            compute_accuracy=compute_accuracy,
-        )
-        if accuracy is not None:
-            self.last_accuracy = accuracy
-        return prediction
-
-    def _for_driver(self) -> _LocalSurrogateManagerComponent:
-        _require_own_for_driver(self)
-        _refuse_generation_hook(self)
-        return _LocalSurrogateManagerComponent(
-            surrogate=_convert_driver_child(self.surrogate),
-            training_set=_convert_driver_child(self.training_set),
-            accuracy_evaluator=self.accuracy_evaluator,
-        )
 
 
 def product_combine(scores: list[np.ndarray]) -> np.ndarray:
@@ -486,245 +106,7 @@ def rank_weighted_combine(
     return _combine
 
 
-class CompositeSurrogateManager(SurrogateManager):
-    """Surrogate manager that composes predictions from multiple named sub-managers.
-
-    This manager owns named child managers, calls each child's :meth:`predict`, and
-    returns a single :class:`~saealib.surrogate.prediction.SurrogatePrediction`
-    whose ``channels`` mapping contains one named
-    :class:`~saealib.surrogate.prediction.PredictionChannel` per child. It
-    never combines acquisition scores itself -- pair it with
-    :class:`~saealib.acquisition.base.CompositeAcquisition`, which evaluates
-    each configured channel's acquisition and combines the resulting score
-    arrays::
-
-        ei_manager = GlobalSurrogateManager(GP())
-        pof_manager = GlobalSurrogateManager(
-            PerObjectiveSurrogate([GP()] * n_constraints)
-        )
-        composite_acq = CompositeAcquisition(
-            {
-                "objective": ExpectedImprovement(),
-                "feasibility": ProductOfFeasibility()
-            },
-            combine_fn=product_combine
-        )
-        surrogate_manager = CompositeSurrogateManager(
-            {"objective": ei_manager, "feasibility": pof_manager}
-        )
-
-    Parameters
-    ----------
-    managers : dict[str, SurrogateManager]
-        Named sub-managers to compose. Must be non-empty. Each key becomes
-        the corresponding ``PredictionChannel``'s name in :meth:`predict`'s
-        result.
-    """
-
-    def __init__(self, managers: dict[str, SurrogateManager]):
-        if not managers:
-            raise ValidationError(
-                "CompositeSurrogateManager requires at least one manager."
-            )
-        self.managers = managers
-
-    def fit(self, archive: Archive, *, ctx: OptimizationState | None) -> None:
-        """Pre-fit all sub-managers.
-
-        :attr:`last_accuracy` is propagated from the first sub-manager (in
-        configuration insertion order) so callers can read a representative
-        accuracy value from this composite manager.
-        """
-        for manager in self.managers.values():
-            manager.fit(archive, ctx=ctx)
-        self.last_accuracy = next(iter(self.managers.values())).last_accuracy
-
-    def predict(
-        self,
-        candidates_x: np.ndarray,
-        archive: Archive,
-        *,
-        refit: bool = True,
-        ctx: OptimizationState | None,
-    ) -> SurrogatePrediction:
-        """Predict via every sub-manager, one named channel each.
-
-        Returns
-        -------
-        SurrogatePrediction
-            ``channels`` maps each configuration key to a
-            ``PredictionChannel`` built from that sub-manager's own
-            ``value``/``std`` (i.e. its own primary/objective channel). If a
-            sub-manager's ``predict()`` exposes no ``"objective"`` channel,
-            accessing ``.value``/``.std`` raises ``KeyError`` -- a genuine
-            misconfiguration, not handled defensively here.
-        """
-        channels: dict[str, PredictionChannel] = {}
-        for name, manager in self.managers.items():
-            child_pred = manager.predict(candidates_x, archive, refit=refit, ctx=ctx)
-            channels[name] = PredictionChannel(
-                value=child_pred.value, std=child_pred.std
-            )
-        return SurrogatePrediction(channels=channels)
-
-    def _for_driver(self) -> _CompositeSurrogateManagerComponent:
-        _require_own_for_driver(self)
-        _refuse_generation_hook(self)
-        return _CompositeSurrogateManagerComponent(
-            managers={
-                name: _convert_driver_child(manager)
-                for name, manager in self.managers.items()
-            }
-        )
-
-
-class PairwiseSurrogateManager(SurrogateManager):
-    """Surrogate manager for pairwise comparison surrogates.
-
-    :meth:`predict` pairs each candidate with reference points sampled once
-    per call from the archive and averages the predicted win probability
-    over all pairs, returning the result as a ``"win_rate"`` prediction
-    channel. Pair with :class:`~saealib.acquisition.winrate.WinRateAcquisition`
-    This manager performs the
-    full reference-sampling + pair-construction + ``predict_proba()`` +
-    per-candidate win-rate-aggregation sequence itself, rather than the usual
-    "manager predicts, then acquisition scores" split -- the
-    ``(candidate, reference)`` pairs are not known until this manager's own
-    reference-sampling logic runs, and ``AcquisitionFunction`` deliberately
-    has no ``Surrogate``/``SurrogateManager`` access to construct and predict
-    on them itself.
-
-    The surrogate must be a :class:`~saealib.surrogate.base.ComparisonSurrogate`
-    that implements ``predict_proba()``.
-
-    Parameters
-    ----------
-    surrogate : ComparisonSurrogate
-        Pairwise comparison surrogate (e.g. ``SklearnRFCClassificationSurrogate``).
-    training_set : TrainingSet or None
-        Training data builder.  Defaults to ``PairwiseComparisonSet()``.
-        ``ctx`` is required when using ``PairwiseComparisonSet``.
-    n_ref : int
-        Number of archive points sampled, once per :meth:`predict` call, as
-        the shared reference set every candidate in that call is compared
-        against. When the archive has fewer than ``n_ref`` points all are
-        used.
-    """
-
-    def __init__(
-        self,
-        surrogate: ComparisonSurrogate,
-        training_set: TrainingSet | None = None,
-        n_ref: int = 10,
-    ):
-        self.surrogate = surrogate
-        self.training_set: TrainingSet = (
-            training_set if training_set is not None else PairwiseComparisonSet()
-        )
-        self.n_ref = n_ref
-
-    def contract(self) -> ComponentContract:
-        """Return the pairwise-manager contract."""
-        return replace(
-            super().contract(),
-            parts=(
-                PartSpec(name="surrogate", contract=self.surrogate.contract()),
-                PartSpec(name="training_set", contract=self.training_set.contract()),
-            ),
-            state=StateContract(
-                reads=(POPULATIONS_MAIN, RUNTIME_RNG), writes=(RUNTIME_RNG,)
-            ),
-        )
-
-    def fit(self, archive: Archive, *, ctx: OptimizationState | None) -> None:
-        """Fit the surrogate on pairwise comparison training data.
-
-        Parameters
-        ----------
-        archive : Archive
-            Archive of evaluated solutions.
-        ctx : OptimizationState or None
-            Required when the training set is ``PairwiseComparisonSet``
-            (provides the comparator and rng).
-        """
-        population = ctx.population if ctx is not None else None
-        data = self.training_set.build(archive, population, candidate_x=None, ctx=ctx)
-        self.surrogate.fit(data.train_x, data.train_y)
-        self.surrogate.post_fit(data.train_x, data.train_y, ctx)
-
-    def predict(
-        self,
-        candidates_x: np.ndarray,
-        archive: Archive,
-        *,
-        refit: bool = True,
-        ctx: OptimizationState | None,
-    ) -> SurrogatePrediction:
-        """Predict per-candidate mean win rate against archive reference points.
-
-        Draws a reference subset from the archive exactly once per call
-        (not once per candidate) -- this RNG-consumption timing is a
-        once per candidate batch.
-
-        Parameters
-        ----------
-        candidates_x : np.ndarray
-            Candidate design variable matrix. shape: (n_candidates, dim)
-        archive : Archive
-            Archive of evaluated solutions.
-        ctx : OptimizationState or None
-            Optimization context.  Required when ``refit=True`` and the
-            training set is ``PairwiseComparisonSet``, and to supply
-            ``ctx.rng`` for reference sampling (falls back to a fresh
-            unseeded generator when ``ctx`` is ``None``).
-        refit : bool, optional
-            If ``True`` (default), fit the surrogate before predicting.
-
-        Returns
-        -------
-        SurrogatePrediction
-            A single ``"win_rate"`` channel, deliberately not named
-            ``"objective"``: naming it ``"objective"`` would make
-            predicted objective. ``value`` shape: ``(n_candidates, 1)``.
-        """
-        if refit:
-            self.fit(archive, ctx=ctx)
-
-        rng = ctx.rng if ctx is not None else np.random.default_rng()
-        win_rates = _pairwise_win_rates(
-            self.surrogate, candidates_x, archive.x, self.n_ref, rng
-        )
-        return SurrogatePrediction(
-            channels={"win_rate": PredictionChannel(value=win_rates[:, None])}
-        )
-
-    def _for_driver(self) -> _PairwiseSurrogateManagerComponent:
-        _require_own_for_driver(self)
-        _refuse_generation_hook(self)
-        return _PairwiseSurrogateManagerComponent(
-            surrogate=_convert_driver_child(self.surrogate),
-            training_set=_convert_driver_child(self.training_set),
-            n_ref=self.n_ref,
-        )
-
-
 _MANAGER_OWNER = "a driven surrogate manager"
-
-
-def _convert_driver_child(child: Any) -> Any:
-    """Convert a child when it offers a callable ``_for_driver``."""
-    convert = getattr(child, "_for_driver", None)
-    return convert() if callable(convert) else child
-
-
-def _refuse_generation_hook(manager: SurrogateManager) -> None:
-    """Refuse an instance on_generation_end hook driven managers do not carry."""
-    if "on_generation_end" in getattr(manager, "__dict__", {}):
-        raise ConfigurationError(
-            f"{type(manager).__name__} carries an on_generation_end hook from "
-            "with_on_generation_end(); the driven surrogate manager does not "
-            "carry that hook"
-        )
 
 
 def _call_post_fit(
@@ -861,7 +243,7 @@ def _pairwise_win_rates(
     return win_rates
 
 
-class _SurrogateManagerComponent(Component):
+class SurrogateManager(Component):
     """Fit surrogates and predict candidates for a driven run.
 
     Attributes
@@ -949,7 +331,7 @@ class _SurrogateManagerComponent(Component):
 _KW = ParameterKind.KEYWORD_ONLY
 
 register_role(
-    _SurrogateManagerComponent,
+    SurrogateManager,
     Role(
         name="surrogate_manager",
         methods=(
@@ -987,28 +369,42 @@ register_role(
 )
 
 
-class _SingleSurrogateManagerComponent(_SurrogateManagerComponent):
+class _SingleSurrogateManagerComponent(SurrogateManager):
     """Hold one surrogate and one training set at their child positions."""
 
     def __init__(
         self,
         *,
         surrogate: Surrogate,
-        training_set: _TrainingSetComponent,
+        training_set: TrainingSet,
         accuracy_evaluator: AccuracyEvaluator | None,
     ) -> None:
         self.surrogate = cast(
             Surrogate, _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
         )
         self.training_set = cast(
-            _TrainingSetComponent,
+            TrainingSet,
             _require_role(training_set, "training_set", owner=_MANAGER_OWNER),
         )
         self.accuracy_evaluator = accuracy_evaluator
 
 
-class _GlobalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
+class GlobalSurrogateManager(_SingleSurrogateManagerComponent):
     """Fit once on the full archive and predict all candidates in one batch."""
+
+    def __init__(
+        self,
+        surrogate: Surrogate,
+        training_set: TrainingSet | None = None,
+        accuracy_evaluator: AccuracyEvaluator | None = None,
+    ) -> None:
+        super().__init__(
+            surrogate=surrogate,
+            training_set=training_set
+            if training_set is not None
+            else ArchiveObjectiveSet(),
+            accuracy_evaluator=accuracy_evaluator,
+        )
 
     def _fit(self, archive, population, comparator, feature_encoder, progress):
         data = self._fit_batch(
@@ -1024,8 +420,23 @@ class _GlobalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
         return self.surrogate.predict(xs)
 
 
-class _LocalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
+@register()
+class LocalSurrogateManager(_SingleSurrogateManagerComponent):
     """Fit one local model per candidate and predict each individually."""
+
+    def __init__(
+        self,
+        surrogate: Surrogate,
+        training_set: TrainingSet | None = None,
+        accuracy_evaluator: AccuracyEvaluator | None = None,
+    ) -> None:
+        super().__init__(
+            surrogate=surrogate,
+            training_set=training_set
+            if training_set is not None
+            else KNNObjectiveSet(n_neighbors=50),
+            accuracy_evaluator=accuracy_evaluator,
+        )
 
     def _fit(self, archive, population, comparator, feature_encoder, progress):
         if self.accuracy_evaluator is not None:
@@ -1063,17 +474,17 @@ class _LocalSurrogateManagerComponent(_SingleSurrogateManagerComponent):
         return prediction
 
 
-class _CompositeSurrogateManagerComponent(_SurrogateManagerComponent):
+class CompositeSurrogateManager(SurrogateManager):
     """Compose named prediction channels from several child managers."""
 
-    def __init__(self, managers: dict[str, _SurrogateManagerComponent]) -> None:
+    def __init__(self, managers: dict[str, SurrogateManager]) -> None:
         if not managers:
             raise ValidationError(
                 "CompositeSurrogateManager requires at least one manager."
             )
         self.managers = {
             name: cast(
-                _SurrogateManagerComponent,
+                SurrogateManager,
                 _require_role(manager, "surrogate_manager", owner=_MANAGER_OWNER),
             )
             for name, manager in managers.items()
@@ -1108,27 +519,29 @@ class _CompositeSurrogateManagerComponent(_SurrogateManagerComponent):
         return SurrogatePrediction(channels=channels)
 
     def on_generation_end(self, gen: int, archive: Archive) -> None:
+        """Notify each child manager after a generation."""
         for manager in self.managers.values():
             manager.on_generation_end(gen, archive)
 
 
-class _PairwiseSurrogateManagerComponent(_SurrogateManagerComponent):
+class PairwiseSurrogateManager(SurrogateManager):
     """Fit a pairwise comparison surrogate and predict mean win rates."""
 
     def __init__(
         self,
-        *,
         surrogate: ComparisonSurrogate,
-        training_set: _TrainingSetComponent,
-        n_ref: int,
+        training_set: TrainingSet | None = None,
+        n_ref: int = 10,
     ) -> None:
+        if training_set is None:
+            training_set = PairwiseComparisonSet()
         checked = _require_role(surrogate, "surrogate", owner=_MANAGER_OWNER)
         self.surrogate = cast(
             ComparisonSurrogate,
             _require_role(checked, "comparison_surrogate", owner=_MANAGER_OWNER),
         )
         self.training_set = cast(
-            _TrainingSetComponent,
+            TrainingSet,
             _require_role(training_set, "training_set", owner=_MANAGER_OWNER),
         )
         self.n_ref = n_ref

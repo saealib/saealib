@@ -1,14 +1,7 @@
-"""Direct strategy expressed as a flow template.
-
-The strategy's flow is a declaration whose Stages reference components by
-``(slot, role)``; preparation resolves the references from the binding
-snapshot of each plan, so Direct lowers to the same structured plan shape
-as the other built-in strategies (a structured plan without regions).
-"""
+"""Direct evaluation of proposed candidates."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -17,24 +10,13 @@ from saealib.algorithms.base import _require_role
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
 from saealib.execution.evaluator import EvaluationResult
-from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import EvaluateAll
 from saealib.policies.feedback import TrueOnlyFeedback, _set_objective_source
 from saealib.registry import register
-from saealib.stages import (
-    ArchiveUpdateStage,
-    AskStage,
-    CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
-    FeedbackStage,
-    TellStage,
+from saealib.strategies.base import (
+    OptimizationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.base import (
-    TemplateStrategy,
     _driver_children,
     _driver_kwargs,
 )
@@ -48,35 +30,8 @@ _REFILL_ALGORITHM_REFUSAL = (
 )
 
 
-def build_direct_template(n_offspring: int | None = None) -> Pipeline:
-    """Build the direct flow declaration for ``n_offspring`` per step.
-
-    The declaration holds :class:`~saealib.pipeline.ComponentRef` references
-    only; components are resolved per plan at preparation time.  Its Stages
-    declare the optimization-state execution boundary: every Stage runs with
-    the run's own state as ctx, so component code and callback handlers see
-    the run state (callback events carry the state ctx, not the
-    declared-reads transaction ctx).
-    """
-    steps = [
-        CountGenerationStage(),
-        AskStage(ComponentRef("proposer"), n_offspring=n_offspring),
-        EvaluationPlanStage(ComponentRef("evaluation_planner")),
-        EvaluationSubmitStage(ComponentRef("evaluator")),
-        EvaluationCollectStage(ComponentRef("evaluator")),
-        EvaluationApplyStage(),
-        ArchiveUpdateStage(),
-        FeedbackStage(ComponentRef("feedback_builder")),
-        TellStage(ComponentRef("feedback_consumer")),
-        EvaluationAcknowledgeStage(ComponentRef("evaluator")),
-    ]
-    for stage in steps:
-        stage.execution_boundary = "state"
-    return Pipeline(name="direct", steps=steps)
-
-
 @register()
-class DirectStrategy(TemplateStrategy):
+class DirectStrategy(DeclarationStrategy):
     """Plain EA strategy without surrogate scoring.
 
     Every candidate produced by :meth:`~saealib.algorithms.Algorithm.ask` is
@@ -84,19 +39,13 @@ class DirectStrategy(TemplateStrategy):
     required.
     """
 
-    requires_surrogate: bool = False  # ty: ignore[incompatible-mutable-override]
+    requires_surrogate: bool = False
 
     evaluation_planner = EvaluateAll()
     feedback_builder = TrueOnlyFeedback()
 
     _node_namespace = ""
     _DRIVER_CHILD_NAMES = ("algorithm", "evaluation_planner", "feedback_builder")
-
-    def _default_components(self) -> Mapping[str, object]:
-        return {
-            "evaluation_planner": self.evaluation_planner,
-            "feedback_builder": self.feedback_builder,
-        }
 
     def __init__(self, n_offspring: int | None = None, **children: Any) -> None:
         if n_offspring is not None and n_offspring < 1:
@@ -105,20 +54,6 @@ class DirectStrategy(TemplateStrategy):
         self.children = _driver_children(
             type(self).__name__, self._DRIVER_CHILD_NAMES, children
         )
-        super().__init__(build_direct_template(n_offspring))
-        self._generated_ask = self.declaration.find("ask")
-
-    def _restore_missing_declaration(self) -> Pipeline:
-        return build_direct_template(getattr(self, "n_offspring", None))
-
-    def _restore_generated_node_references(self, declaration: Pipeline) -> None:
-        self.__dict__.setdefault("_generated_ask", declaration.find("ask"))
-
-    def build_template(self) -> Pipeline:
-        """Return the declaration with the current offspring count."""
-        if isinstance(self._generated_ask, AskStage):
-            self._generated_ask._set_n_offspring(self.n_offspring)
-        return self.declaration
 
     def _for_driver(
         self,
@@ -152,18 +87,6 @@ class SteadyStateStrategy(DirectStrategy):
 
     def __init__(self, **children: Any) -> None:
         super().__init__(n_offspring=1, **children)
-
-    def _restore_missing_declaration(self) -> Pipeline:
-        return build_direct_template(1)
-
-    def _restore_generated_node_references(self, declaration: Pipeline) -> None:
-        self.__dict__.setdefault("_generated_ask", declaration.find("ask"))
-
-    def build_template(self) -> Pipeline:
-        """Keep the flow at one candidate per step."""
-        if isinstance(self._generated_ask, AskStage):
-            self._generated_ask._set_n_offspring(1)
-        return self.declaration
 
     def _for_driver(
         self,
@@ -355,7 +278,7 @@ def _direct_component(
     provenance: list[tuple[str, str, str, int]] = []
     algorithm = _require_role(algorithm, "algorithm", owner=_OWNER)
     if evaluation_planner is None:
-        evaluation_planner = EvaluateAll()._for_driver()
+        evaluation_planner = EvaluateAll()
         provenance.append(
             (
                 "evaluation_planner",

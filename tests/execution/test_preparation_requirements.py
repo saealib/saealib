@@ -25,11 +25,11 @@ from saealib.execution.preparation import (
 )
 from saealib.operators import PostCrossover, PostMutation
 from saealib.policies.evaluation import (
+    EvaluationPlanner,
     FidelityEvaluation,
     RatioEvaluation,
     RepeatedEvaluation,
     TopKEvaluation,
-    _EvaluationPlannerComponent,
 )
 from saealib.policies.feedback import (
     ComparatorWorstFallback,
@@ -81,7 +81,7 @@ class _UnreadableStrategy(OptimizationStrategy):
         raise RuntimeError("requirement lookup failed")
 
 
-class _UndeclaredPlanner(_EvaluationPlannerComponent):
+class _UndeclaredPlanner(EvaluationPlanner):
     """A planner component that declares no score requirement."""
 
 
@@ -190,13 +190,13 @@ def test_builtin_roots_have_no_requirement_or_vocabulary_diagnostics() -> None:
         _root(
             _direct(
                 problem,
-                evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+                evaluation_planner=RepeatedEvaluation(2),
             )
         ),
         _root(
             _direct(
                 problem,
-                evaluation_planner=FidelityEvaluation(0)._for_driver(),
+                evaluation_planner=FidelityEvaluation(0),
             )
         ),
         _root(_ib(problem)),
@@ -259,7 +259,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
             _root(
                 _direct(
                     problem,
-                    evaluation_planner=RepeatedEvaluation(2)._for_driver(),
+                    evaluation_planner=RepeatedEvaluation(2),
                 )
             ),
             explicit_planner_expected,
@@ -268,7 +268,7 @@ def test_builtin_and_wrapped_roots_keep_their_full_diagnostic_lists() -> None:
             _root(
                 _direct(
                     problem,
-                    evaluation_planner=FidelityEvaluation(0)._for_driver(),
+                    evaluation_planner=FidelityEvaluation(0),
                 )
             ),
             explicit_planner_expected,
@@ -531,8 +531,8 @@ def test_undeclared_planner_and_feedback_requirements_are_warnings() -> None:
 @pytest.mark.parametrize(
     "planner",
     (
-        RatioEvaluation(0.5)._for_driver(),
-        TopKEvaluation(2)._for_driver(),
+        RatioEvaluation(0.5),
+        TopKEvaluation(2),
     ),
     ids=("ratio", "top-k"),
 )
@@ -562,8 +562,8 @@ def test_unresolved_input_for_planner_without_acquisition_producer(
 @pytest.mark.parametrize(
     "planner",
     (
-        RepeatedEvaluation(2)._for_driver(),
-        FidelityEvaluation(0)._for_driver(),
+        RepeatedEvaluation(2),
+        FidelityEvaluation(0),
     ),
     ids=("repeated", "fidelity"),
 )
@@ -799,7 +799,7 @@ def test_missing_surrogate_manager_suppresses_feedback_unresolved_input() -> Non
 
 def test_missing_acquisition_suppresses_planner_unresolved_input() -> None:
     problem = _problem()
-    strategy = _gb(problem, evaluation_planner=TopKEvaluation(2)._for_driver())
+    strategy = _gb(problem, evaluation_planner=TopKEvaluation(2))
     strategy.acquisition = None
     root = _root(strategy)
 

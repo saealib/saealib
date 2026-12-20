@@ -143,9 +143,7 @@ def test_containers_and_driven_component_attributes_are_converted() -> None:
 
     strategy = IndividualBasedStrategy(0.1)._for_driver(
         algorithm=driven,
-        surrogate_manager=LocalSurrogateManager(
-            RBFSurrogate(GaussianKernel())
-        )._for_driver(),
+        surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
         acquisition=MeanPrediction(),
     )
     old_algorithm = _ga()
@@ -167,10 +165,16 @@ def test_conversion_preserves_shared_objects_and_cycles() -> None:
     manager = LocalSurrogateManager(RBFSurrogate(GaussianKernel()))
     acquisition = MeanPrediction()
     first = IndividualBasedStrategy(
-        0.1, algorithm=_ga(), surrogate_manager=manager, acquisition=acquisition
+        0.1,
+        algorithm=_ga(),
+        surrogate_manager=manager,
+        acquisition=acquisition,
     )
     second = IndividualBasedStrategy(
-        0.1, algorithm=_ga(), surrogate_manager=manager, acquisition=acquisition
+        0.1,
+        algorithm=_ga(),
+        surrogate_manager=manager,
+        acquisition=acquisition,
     )
     strategies = _convert_components([first, second])
     assert strategies[0].surrogate_manager is strategies[1].surrogate_manager

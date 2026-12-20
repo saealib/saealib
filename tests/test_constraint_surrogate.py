@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from saealib import (
     InequalityConstraint,
 )
+from saealib.execution.component_streams import _standalone
+from saealib.space import VectorSpace
 from saealib.surrogate.training_set import ConstraintObjectiveSet
 
 # ---------------------------------------------------------------------------
@@ -69,5 +73,11 @@ class TestConstraintSurrogateBackwardCompat:
             arc.add(x=rng.uniform(size=3), f=np.array([1.0]), cv=0.0)
 
         ts = ConstraintObjectiveSet()
-        with pytest.raises(ValueError, match="0 columns"):
-            ts.build(arc, None, ctx=None)
+        problem = SimpleNamespace(
+            space=VectorSpace(3, [-1.0] * 3, [1.0] * 3), direction=(-1.0,), n_obj=1
+        )
+        with (
+            _standalone(ts, problem, seed=0),
+            pytest.raises(ValueError, match="0 columns"),
+        ):
+            ts.build(arc, None)

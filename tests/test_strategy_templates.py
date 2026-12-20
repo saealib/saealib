@@ -20,14 +20,10 @@ from saealib.pipeline import (
     Repeat,
     Stage,
 )
-from saealib.policies.evaluation import (
-    RatioEvaluation,
-)
 from saealib.registry import build, to_spec
 from saealib.stages import (
     AskStage,
     CountGenerationStage,
-    EvaluationPlanStage,
 )
 from saealib.strategies import (
     DirectStrategy,
@@ -125,7 +121,7 @@ def test_declaration_spec_preserves_controls_components_and_references():
     declaration = Pipeline(
         [
             AskStage(reference),
-            EvaluationPlanStage(RatioEvaluation(0.5, sanitize_nonfinite=True)),
+            CountGenerationStage(),
             Branch(
                 DeclarationCondition(2),
                 then=Pipeline([Repeat(DeclarationStage("then"), 2)]),
@@ -144,7 +140,7 @@ def test_declaration_spec_preserves_controls_components_and_references():
     assert isinstance(restored.declaration, Pipeline)
     assert isinstance(restored.declaration.stages[0], AskStage)
     assert restored.declaration.stages[0]._refs == (("_algorithm", reference),)
-    assert isinstance(restored.declaration.stages[1]._planner, RatioEvaluation)
+    assert isinstance(restored.declaration.stages[1], CountGenerationStage)
     assert isinstance(restored.declaration.stages[2], Branch)
     assert isinstance(restored.declaration.stages[2].then, Pipeline)
     assert isinstance(restored.declaration.stages[2].then.stages[0], Repeat)

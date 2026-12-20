@@ -15,7 +15,7 @@ def _run(*, fail_second: bool):
     from sklearn.ensemble import RandomForestRegressor
 
     surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
-    manager = GlobalSurrogateManager(surrogate)._for_driver()
+    manager = GlobalSurrogateManager(surrogate)
     archive = _arch(_X4, f=_F4)
     candidates = np.array([[0.25, 0.25], [1.5, 0.5]])
     predictions: list[np.ndarray] = []

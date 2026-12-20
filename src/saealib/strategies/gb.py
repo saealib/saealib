@@ -1,27 +1,17 @@
-"""Generation-based strategy expressed as a flow template.
-
-Each call to ``step`` runs ``gen_ctrl`` surrogate-only generations followed
-by one generation of true objective evaluations.  The strategy's flow is a
-declaration whose Stages reference components by ``(slot, role)``; only the
-inner-loop feedback builder stays a Stage-local explicit component, so it
-never competes with the shared ``feedback_builder`` slot.
-"""
+"""Run surrogate-only generations followed by a true evaluation generation."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from saealib._observations import SURROGATE
 from saealib.algorithms.base import _require_role
 from saealib.component.parameters import updates
 from saealib.diagnostics import Diagnostic
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
-from saealib.pipeline import ComponentRef, Pipeline, PipelineEntry, Repeat
 from saealib.policies.evaluation import EvaluateAll, _validate_non_negative_int
 from saealib.policies.feedback import (
     MixedFeedback,
@@ -30,23 +20,10 @@ from saealib.policies.feedback import (
 )
 from saealib.registry import register
 from saealib.space.space import _encode_features
-from saealib.stages import (
-    AcquisitionStage,
-    ArchiveUpdateStage,
-    AskStage,
-    CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
-    FeedbackStage,
-    SurrogateFitStage,
-    SurrogatePredictStage,
-    TellStage,
+from saealib.strategies.base import (
+    OptimizationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.base import (
-    TemplateStrategy,
     _driver_children,
     _driver_kwargs,
 )
@@ -63,62 +40,11 @@ from saealib.strategies.ib import (
 from saealib.surrogate.training_set import _require_own_for_driver
 
 if TYPE_CHECKING:
-    from saealib.optimizer import ComponentProvider
     from saealib.problem.view import ProblemView
 
 
-def build_gb_template(gen_ctrl: int) -> Pipeline:
-    """Build the generation-based flow declaration for ``gen_ctrl``.
-
-    The declaration holds :class:`~saealib.pipeline.ComponentRef` references
-    only.  The ``PredictedFeedback`` of the surrogate-only inner loop is a
-    Stage-local explicit component; it never competes with the shared
-    ``feedback_builder`` slot.
-    """
-    surrogate_generation = Pipeline(
-        name="surrogate_generation",
-        steps=[
-            CountGenerationStage(),
-            AskStage(ComponentRef("proposer")),
-            SurrogatePredictStage(ComponentRef("predictor"), refit=False),
-            AcquisitionStage(ComponentRef("acquisition")),
-            FeedbackStage(PredictedFeedback()),
-            TellStage(ComponentRef("feedback_consumer"), channel=SURROGATE),
-        ],
-    )
-    true_generation = Pipeline(
-        name="true_generation",
-        steps=[
-            CountGenerationStage(),
-            AskStage(ComponentRef("proposer")),
-            EvaluationPlanStage(ComponentRef("evaluation_planner")),
-            EvaluationSubmitStage(ComponentRef("evaluator")),
-            EvaluationCollectStage(ComponentRef("evaluator")),
-            EvaluationApplyStage(),
-            ArchiveUpdateStage(),
-            FeedbackStage(ComponentRef("feedback_builder")),
-            TellStage(ComponentRef("feedback_consumer")),
-            EvaluationAcknowledgeStage(ComponentRef("evaluator")),
-        ],
-    )
-    steps: list[PipelineEntry] = []
-    if gen_ctrl:
-        steps.extend(
-            (
-                SurrogateFitStage(ComponentRef("fitter")),
-                Repeat(
-                    surrogate_generation,
-                    count=gen_ctrl,
-                    name="surrogate_generations",
-                ),
-            )
-        )
-    steps.append(true_generation)
-    return Pipeline(name="generation_based", steps=steps)
-
-
 @register()
-class GenerationBasedStrategy(TemplateStrategy):
+class GenerationBasedStrategy(DeclarationStrategy):
     """Generation-based strategy.
 
     Parameters
@@ -160,73 +86,11 @@ class GenerationBasedStrategy(TemplateStrategy):
             **values,
         )
 
-    def _default_components(self) -> Mapping[str, object]:
-        """Slot defaults when the Optimizer leaves them empty.
-
-        The shared true-generation flow resolves ``feedback_builder`` from
-        ``true_feedback_builder``; the strategy's ``feedback_builder`` stays
-        a bundled class default and the inner loop's ``PredictedFeedback``
-        remains a Stage-local explicit component.
-        """
-        return {
-            "evaluation_planner": self.evaluation_planner,
-            "feedback_builder": self.true_feedback_builder,
-        }
-
-    def snapshot_bindings(self, provider: ComponentProvider) -> dict[str, object]:
-        """Keep the true-generation policy for compatibility providers."""
-        bindings = super().snapshot_bindings(provider)
-        if getattr(provider, "_component_resolution", None) is None and not getattr(
-            provider, "feedback_builder_explicit", False
-        ):
-            bindings["feedback_builder"] = self.true_feedback_builder
-        return bindings
-
     def __init__(self, gen_ctrl: int, **children: Any) -> None:
         self.gen_ctrl = gen_ctrl
         self.children = _driver_children(
             type(self).__name__, self._DRIVER_CHILD_NAMES, children
         )
-        super().__init__(build_gb_template(gen_ctrl))
-        self._built_with_surrogate_generations = gen_ctrl > 0
-        self._generated_repeat = (
-            self.declaration.find("surrogate_generations")
-            if self._built_with_surrogate_generations
-            else None
-        )
-
-    def _restore_missing_declaration(self) -> Pipeline:
-        return build_gb_template(int(getattr(self, "gen_ctrl")))
-
-    def _restore_generated_node_references(self, declaration: Pipeline) -> None:
-        try:
-            generated_repeat = declaration.find("surrogate_generations")
-        except KeyError:
-            generated_repeat = None
-        self.__dict__.setdefault(
-            "_built_with_surrogate_generations", generated_repeat is not None
-        )
-        self.__dict__.setdefault("_generated_repeat", generated_repeat)
-
-    def build_template(self) -> Pipeline:
-        """Return the declaration with the current surrogate loop count."""
-        wants_surrogates = self.gen_ctrl > 0
-        if wants_surrogates == self._built_with_surrogate_generations:
-            if wants_surrogates and isinstance(self._generated_repeat, Repeat):
-                self._generated_repeat.count = self.gen_ctrl
-            return self.declaration
-
-        true_generation = self.declaration.steps[-1]
-        if wants_surrogates:
-            declaration = build_gb_template(self.gen_ctrl)
-            declaration.replace("true_generation", true_generation)
-            self.declaration = declaration
-            self._generated_repeat = self.declaration.find("surrogate_generations")
-        else:
-            self.declaration.steps[:] = [true_generation]
-            self._generated_repeat = None
-        self._built_with_surrogate_generations = wants_surrogates
-        return self.declaration
 
 
 _OWNER = "a driven GenerationBasedStrategy"
@@ -268,7 +132,7 @@ class _GenerationBasedStrategyComponent(OptimizationStrategy):
         )
         provenance: list[tuple[str, str, str, int]] = []
         if evaluation_planner is None:
-            evaluation_planner = EvaluateAll()._for_driver()
+            evaluation_planner = EvaluateAll()
             provenance.append(
                 (
                     "evaluation_planner",

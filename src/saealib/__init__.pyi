@@ -23,7 +23,6 @@ __all__ = [
     "ArchiveUpdateStage",
     "AskStage",
     "AskTellAlgorithm",
-    "AsyncEvaluationSubmitStage",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
     "Branch",
@@ -239,10 +238,7 @@ __all__ = [
     "SurrogateAccuracy",
     "SurrogateAccuracyMetric",
     "SurrogateEndEvent",
-    "SurrogateFitStage",
     "SurrogateManager",
-    "SurrogateOnlyLoopStage",
-    "SurrogatePredictStage",
     "SurrogatePrediction",
     "SurrogateStartEvent",
     "SurvivorSelection",
@@ -580,17 +576,8 @@ from saealib.result import Result as Result
 from saealib.stages import AcquisitionStage as AcquisitionStage
 from saealib.stages import ArchiveUpdateStage as ArchiveUpdateStage
 from saealib.stages import AskStage as AskStage
-from saealib.stages import AsyncEvaluationSubmitStage as AsyncEvaluationSubmitStage
 from saealib.stages import CountGenerationStage as CountGenerationStage
-from saealib.stages import EvaluationAcknowledgeStage as EvaluationAcknowledgeStage
-from saealib.stages import EvaluationApplyStage as EvaluationApplyStage
-from saealib.stages import EvaluationCollectStage as EvaluationCollectStage
-from saealib.stages import EvaluationPlanStage as EvaluationPlanStage
-from saealib.stages import EvaluationSubmitStage as EvaluationSubmitStage
 from saealib.stages import FeedbackStage as FeedbackStage
-from saealib.stages import SurrogateFitStage as SurrogateFitStage
-from saealib.stages import SurrogateOnlyLoopStage as SurrogateOnlyLoopStage
-from saealib.stages import SurrogatePredictStage as SurrogatePredictStage
 from saealib.stages import TellStage as TellStage
 from saealib.stages import stage_component as stage_component
 from saealib.strategies import DirectStrategy as DirectStrategy

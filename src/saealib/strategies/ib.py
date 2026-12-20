@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -17,7 +16,6 @@ from saealib.execution.bindings import (
 )
 from saealib.execution.driving import _OMITTED, OptimizationStrategy, Proposal
 from saealib.execution.evaluator import EvaluationResult
-from saealib.pipeline import ComponentRef, Pipeline
 from saealib.policies.evaluation import (
     RatioEvaluation,
     _StrategyRatioPlanner,
@@ -26,22 +24,10 @@ from saealib.policies.evaluation import (
 from saealib.policies.feedback import MixedFeedback
 from saealib.registry import register
 from saealib.space.space import _encode_features
-from saealib.stages import (
-    AcquisitionStage,
-    ArchiveUpdateStage,
-    AskStage,
-    CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
-    FeedbackStage,
-    SurrogatePredictStage,
-    TellStage,
+from saealib.strategies.base import (
+    OptimizationStrategy as DeclarationStrategy,
 )
 from saealib.strategies.base import (
-    TemplateStrategy,
     _driver_children,
     _driver_kwargs,
 )
@@ -57,29 +43,8 @@ if TYPE_CHECKING:
     from saealib.problem.view import ProblemView
 
 
-def build_ib_template() -> Pipeline:
-    """Build the individual-based flow declaration."""
-    steps = [
-        CountGenerationStage(),
-        AskStage(ComponentRef("proposer")),
-        SurrogatePredictStage(ComponentRef("predictor")),
-        AcquisitionStage(ComponentRef("acquisition")),
-        EvaluationPlanStage(ComponentRef("evaluation_planner")),
-        EvaluationSubmitStage(ComponentRef("evaluator")),
-        EvaluationCollectStage(ComponentRef("evaluator")),
-        EvaluationApplyStage(),
-        ArchiveUpdateStage(),
-        FeedbackStage(ComponentRef("feedback_builder")),
-        TellStage(ComponentRef("feedback_consumer")),
-        EvaluationAcknowledgeStage(ComponentRef("evaluator")),
-    ]
-    for stage in steps:
-        stage.execution_boundary = "state"
-    return Pipeline(name="individual_based", steps=steps)
-
-
 @register()
-class IndividualBasedStrategy(TemplateStrategy):
+class IndividualBasedStrategy(DeclarationStrategy):
     """Individual-based strategy with surrogate scoring of every offspring.
 
     Parameters
@@ -96,7 +61,7 @@ class IndividualBasedStrategy(TemplateStrategy):
     configured on the :class:`~saealib.surrogate.manager.SurrogateManager`.
     """
 
-    requires_surrogate: bool = True  # ty: ignore[incompatible-mutable-override]
+    requires_surrogate: bool = True
     feedback_builder = MixedFeedback()
     _node_namespace = ""
 
@@ -105,26 +70,11 @@ class IndividualBasedStrategy(TemplateStrategy):
         self.children = _driver_children(
             type(self).__name__, self._DRIVER_CHILD_NAMES, children
         )
-        super().__init__(build_ib_template())
-
-    def _restore_missing_declaration(self) -> Pipeline:
-        return build_ib_template()
-
-    def _restore_generated_node_references(self, declaration: Pipeline) -> None:
-        """Individual-based declarations do not cache generated nodes."""
-        return None
 
     @property
     def evaluation_planner(self) -> RatioEvaluation:  # ty: ignore[incompatible-property-override]
         """Return the ratio planner for the current evaluation ratio."""
         return RatioEvaluation(self.evaluation_ratio, sanitize_nonfinite=True)
-
-    def _default_components(self) -> Mapping[str, object]:
-        """Return policy components used when their Optimizer slots are empty."""
-        return {
-            "evaluation_planner": self.evaluation_planner,
-            "feedback_builder": self.feedback_builder,
-        }
 
     def _for_driver(
         self,
@@ -154,10 +104,6 @@ class IndividualBasedStrategy(TemplateStrategy):
             evaluation_ratio=self.evaluation_ratio,
             **values,
         )
-
-    def build_template(self) -> Pipeline:
-        """Return the declaration used to prepare the current flow."""
-        return self.declaration
 
 
 _OWNER = "a driven IndividualBasedStrategy"

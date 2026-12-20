@@ -73,7 +73,7 @@ class _CooperativeSearch(OptimizationStrategy):
     def __init__(self, groups: list[np.ndarray], search: Optimizer) -> None:
         self.groups = groups
         self.search = search
-        self.evaluation_planner = EvaluateAll()._for_driver()
+        self.evaluation_planner = EvaluateAll()
 
     def propose(
         self, population, archive, *, progress, limit, comparator=None
@@ -163,10 +163,8 @@ class _SearchPerWeight(OptimizationStrategy):
         self.weights = weights
         self.ideal = ideal
         self.search = search
-        self.surrogate_manager = GlobalSurrogateManager(
-            RBFSurrogate(GaussianKernel())
-        )._for_driver()
-        self.evaluation_planner = EvaluateAll()._for_driver()
+        self.surrogate_manager = GlobalSurrogateManager(RBFSurrogate(GaussianKernel()))
+        self.evaluation_planner = EvaluateAll()
 
     def propose(
         self, population, archive, *, progress, limit, comparator=None

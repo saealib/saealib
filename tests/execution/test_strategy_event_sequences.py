@@ -79,9 +79,7 @@ def _driven_surrogate(strategy: Any, problem: Any, algorithm: Any) -> Any:
     del problem
     return strategy._for_driver(
         algorithm=algorithm,
-        surrogate_manager=LocalSurrogateManager(
-            RBFSurrogate(GaussianKernel())
-        )._for_driver(),
+        surrogate_manager=LocalSurrogateManager(RBFSurrogate(GaussianKernel())),
         acquisition=MeanPrediction(),
     )
 

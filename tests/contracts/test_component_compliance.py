@@ -29,9 +29,7 @@ from saealib.core.contracts import (
     PortDirection,
     PortSpec,
     ServiceRequirement,
-    StateContract,
 )
-from saealib.core.state import SURROGATES_DEFAULT
 from saealib.pipeline import Stage
 from saealib.registry import build, to_spec
 from saealib.space.representation import (
@@ -45,20 +43,11 @@ from saealib.stages import (
     AcquisitionStage,
     ArchiveUpdateStage,
     AskStage,
-    AsyncEvaluationSubmitStage,
     CountGenerationStage,
-    EvaluationAcknowledgeStage,
-    EvaluationApplyStage,
-    EvaluationCollectStage,
-    EvaluationPlanStage,
-    EvaluationSubmitStage,
     FeedbackStage,
     PendingEvaluationContextStage,
     SortByScoreStage,
     StageStateViewAdapter,
-    SurrogateFitStage,
-    SurrogateOnlyLoopStage,
-    SurrogatePredictStage,
     TellStage,
     TopKSelectionStage,
     TrueEvaluationStage,
@@ -146,23 +135,14 @@ def _operational_stage_instances() -> tuple[Stage, ...]:
     return (
         CountGenerationStage(),
         AskStage(held()),
-        SurrogatePredictStage(held()),
         PendingEvaluationContextStage(held()),
         AcquisitionStage(held()),
-        SurrogateFitStage(held()),
         TopKSelectionStage(k=1),
         SortByScoreStage(),
-        EvaluationPlanStage(),
-        AsyncEvaluationSubmitStage(held(), held()),
-        EvaluationSubmitStage(held()),
-        EvaluationCollectStage(held()),
-        EvaluationApplyStage(),
-        EvaluationAcknowledgeStage(held()),
         TrueEvaluationStage(held()),
         ArchiveUpdateStage(),
         FeedbackStage(held()),
         TellStage(held()),
-        SurrogateOnlyLoopStage(held(), held(), 0, acquisition=held()),
     )
 
 
@@ -243,57 +223,12 @@ def _recipe_rbf_surrogate() -> Any:
     )
 
 
-def _recipe_global_surrogate_manager() -> Any:
-    from saealib.surrogate.manager import GlobalSurrogateManager
-
-    return GlobalSurrogateManager(_recipe_rbf_surrogate())
-
-
-def _recipe_composite_surrogate_manager() -> Any:
-    from saealib.surrogate.manager import CompositeSurrogateManager
-
-    return CompositeSurrogateManager({"default": _recipe_global_surrogate_manager()})
-
-
-def _recipe_pairwise_surrogate_manager() -> Any:
-    from sklearn.svm import SVC
-
-    from saealib.surrogate.manager import PairwiseSurrogateManager
-    from saealib.surrogate.sklearn_surrogate import SklearnClassificationSurrogate
-
-    return PairwiseSurrogateManager(
-        SklearnClassificationSurrogate(SVC(probability=True))
-    )
-
-
-def _recipe_per_objective_surrogate() -> Any:
-    from saealib.surrogate.per_objective import PerObjectiveSurrogate
-
-    return PerObjectiveSurrogate([_recipe_rbf_surrogate()])
-
-
-def _recipe_sklearn_surrogate() -> Any:
-    from sklearn.svm import SVR
-
-    from saealib.surrogate.sklearn_surrogate import SklearnSurrogate
-
-    return SklearnSurrogate(SVR())
-
-
 def _recipe_sklearn_classification_surrogate() -> Any:
     from sklearn.svm import SVC
 
     from saealib.surrogate.sklearn_surrogate import SklearnClassificationSurrogate
 
     return SklearnClassificationSurrogate(SVC(probability=True))
-
-
-def _recipe_torch_surrogate() -> Any:
-    import torch
-
-    from saealib.surrogate.torch_surrogate import TorchSurrogate
-
-    return TorchSurrogate(torch.nn.Linear(5, 1))
 
 
 def _recipe_composite_acquisition() -> Any:
@@ -303,21 +238,6 @@ def _recipe_composite_acquisition() -> Any:
     return CompositeAcquisition(
         {"objective": MeanPrediction()}, lambda scores: scores[0]
     )
-
-
-def _recipe_manager_switcher() -> Any:
-    from saealib.surrogate.switching import ManagerSwitcher
-
-    manager = _recipe_global_surrogate_manager()
-    return ManagerSwitcher(manager, manager)
-
-
-def _recipe_strategy_switcher() -> Any:
-    from saealib.strategies.ib import IndividualBasedStrategy
-    from saealib.surrogate.switching import StrategySwitcher
-
-    strategy = IndividualBasedStrategy()
-    return StrategySwitcher(strategy, strategy)
 
 
 def _recipe_ga() -> Any:
@@ -420,43 +340,12 @@ def _recipe_post_mutation() -> Any:
     return PostMutation(MutationUniform(prob=0.5))
 
 
-def _recipe_post_fit_surrogate() -> Any:
-    from saealib.surrogate import PostFitSurrogate
-
-    return PostFitSurrogate(_recipe_rbf_surrogate())
-
-
-def _recipe_post_fit_comparison_surrogate() -> Any:
-    from saealib.surrogate import PostFitComparisonSurrogate
-
-    return PostFitComparisonSurrogate(_recipe_sklearn_classification_surrogate())
-
-
 _RECIPES: dict[str, Callable[[], Any]] = {
     _qualified_name(
         _REGISTRY["LocalSurrogateManager"]
     ): _recipe_local_surrogate_manager,
     _qualified_name(_REGISTRY["RBFSurrogate"]): _recipe_rbf_surrogate,
     "saealib.acquisition.base.CompositeAcquisition": _recipe_composite_acquisition,
-    (
-        "saealib.surrogate.manager.CompositeSurrogateManager"
-    ): _recipe_composite_surrogate_manager,
-    (
-        "saealib.surrogate.manager.GlobalSurrogateManager"
-    ): _recipe_global_surrogate_manager,
-    (
-        "saealib.surrogate.manager.PairwiseSurrogateManager"
-    ): _recipe_pairwise_surrogate_manager,
-    (
-        "saealib.surrogate.per_objective.PerObjectiveSurrogate"
-    ): _recipe_per_objective_surrogate,
-    (
-        "saealib.surrogate.sklearn_surrogate.SklearnClassificationSurrogate"
-    ): _recipe_sklearn_classification_surrogate,
-    ("saealib.surrogate.sklearn_surrogate.SklearnSurrogate"): _recipe_sklearn_surrogate,
-    "saealib.surrogate.switching.ManagerSwitcher": _recipe_manager_switcher,
-    "saealib.surrogate.switching.StrategySwitcher": _recipe_strategy_switcher,
-    "saealib.surrogate.torch_surrogate.TorchSurrogate": _recipe_torch_surrogate,
     _qualified_name(_REGISTRY["CrossoverBLXAlpha"]): lambda: build(
         {
             "type": "CrossoverBLXAlpha",
@@ -477,10 +366,6 @@ _RECIPES: dict[str, Callable[[], Any]] = {
     "saealib.strategies.base.TemplateStrategy": _recipe_template_strategy,
     "saealib.operators.crossover.PostCrossover": _recipe_post_crossover,
     "saealib.operators.mutation.PostMutation": _recipe_post_mutation,
-    "saealib.surrogate.base.PostFitSurrogate": _recipe_post_fit_surrogate,
-    (
-        "saealib.surrogate.base.PostFitComparisonSurrogate"
-    ): _recipe_post_fit_comparison_surrogate,
     _qualified_name(_REGISTRY["GenerationBasedStrategy"]): lambda: build(
         {"type": "GenerationBasedStrategy", "params": {"gen_ctrl": 5}}
     ),
@@ -1079,11 +964,6 @@ def test_every_recipe_is_reached_after_no_arg_construction_attempt() -> None:
 def test_discovered_contract_is_state_free(name: str, instance: Any) -> None:
     del name
     _check_state_free(instance)
-
-
-def test_surrogate_contract_exports_model_state_only() -> None:
-    contract = _recipe_rbf_surrogate().contract()
-    assert contract.state == StateContract(exports=(SURROGATES_DEFAULT,))
 
 
 @pytest.mark.parametrize(

@@ -177,7 +177,7 @@ def test_outer_delivery_ignores_inner_evaluation_planner() -> None:
     inner_strategy = _InnerStrategy(
         algorithm=_ga(problem),
     )
-    inner_strategy.evaluation_planner = RepeatedEvaluation(2)._for_driver()
+    inner_strategy.evaluation_planner = RepeatedEvaluation(2)
     root = _nested(
         inner_strategy,
         algorithm=_RequiringRuntimeCapability(),

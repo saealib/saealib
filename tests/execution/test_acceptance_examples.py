@@ -53,7 +53,7 @@ from saealib.surrogate import (
     RBFSurrogate,
 )
 from saealib.surrogate.rbf_kernels import GaussianKernel
-from saealib.surrogate.training_set import _ArchiveObjectiveSetComponent
+from saealib.surrogate.training_set import ArchiveObjectiveSet
 
 _TRUE = int(OBJECTIVE_SOURCE_CODES[TRUE])
 _SURROGATE = int(OBJECTIVE_SOURCE_CODES[SURROGATE])
@@ -164,7 +164,7 @@ class _PlainCMAES(_AlgorithmComponent):
         population._extend_internal(offspring, preserve_ids=True)
 
 
-class _RecordingTrainingSet(_ArchiveObjectiveSetComponent):
+class _RecordingTrainingSet(ArchiveObjectiveSet):
     def __init__(self) -> None:
         self.comparators: list[Any] = []
 
@@ -405,7 +405,7 @@ def test_a_bo_run_lends_the_root_comparator_to_selection_prediction_and_feedback
     )._for_driver()
     manager = GlobalSurrogateManager(
         RBFSurrogate(GaussianKernel()), training_set=training_set
-    )._for_driver()
+    )
     strategy = _ib(
         problem,
         algorithm=algorithm,

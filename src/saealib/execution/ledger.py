@@ -1173,14 +1173,20 @@ class _EvaluationLedger:
         """Return the cumulative submitted rows charged to *problem*."""
         return self._record_for(problem).charged
 
-    def charged_for_problems(self, problems: Iterable[Any]) -> int:
-        """Return unique charges across problem records and their sources."""
-        selected = {self._record_for(problem) for problem in problems}
+    def published_charges(self, holder: Any, children: Iterable[Any]) -> int:
+        """Count published charges once per independent evaluation ledger."""
+        parent = self._record_for(holder.problem)
+        counts: dict[_ProblemRecord, int] = {}
+        for child in children:
+            record = self._record_for(child.problem)
+            counts[record] = max(counts.get(record, 0), int(child.fe))
+        if all(parent in self._chain(record) for record in counts):
+            return int(holder.fe)
         return sum(
-            record.charged
-            for record in selected
+            count
+            for record, count in counts.items()
             if not any(
-                ancestor in selected
+                ancestor in counts
                 for ancestor in self._chain(record)
                 if ancestor is not record
             )

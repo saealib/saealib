@@ -17,8 +17,11 @@ from saealib import (
     CategoricalVariable,
     ConfigurationError,
     ContinuousVariable,
+    DirectStrategy,
+    EvaluateAll,
     IntegerVariable,
     Problem,
+    TrueOnlyFeedback,
 )
 from saealib.algorithms.ga import _route_crossover, _route_mutation
 from saealib.operators import (
@@ -551,16 +554,7 @@ class TestMutateCandidatesInterleaveOrder:
         ref_rng = np.random.default_rng(2024)
         expected = cand.copy()
         for i in range(len(expected)):
-            expected[i] = _route_mutation(
-                expected[i],
-                lb,
-                ub,
-                ref_rng,
-                problem,
-                mutation,
-                ga.integer_mutation,
-                ga.categorical_mutation,
-            )
+            expected[i] = mutation.mutate(expected[i], (lb, ub), rng=ref_rng)
             expected[i] = mutation.post_mutation(expected[i], (lb, ub), ref_rng, ctx)
 
         np.testing.assert_allclose(actual, expected)
@@ -576,16 +570,7 @@ class TestMutateCandidatesInterleaveOrder:
         wrong_rng = np.random.default_rng(2024)
         wrong_order = cand.copy()
         for i in range(len(wrong_order)):
-            wrong_order[i] = _route_mutation(
-                wrong_order[i],
-                lb,
-                ub,
-                wrong_rng,
-                problem,
-                mutation,
-                ga.integer_mutation,
-                ga.categorical_mutation,
-            )
+            wrong_order[i] = mutation.mutate(wrong_order[i], (lb, ub), rng=wrong_rng)
         for i in range(len(wrong_order)):
             wrong_order[i] = mutation.post_mutation(
                 wrong_order[i], (lb, ub), wrong_rng, ctx
@@ -679,3 +664,122 @@ class TestGASequentialDispatch:
         pop_x = ctx.population.get_array("x")
         for row in x:
             assert np.any(np.all(np.isclose(pop_x, row), axis=1))
+
+
+@pytest.mark.parametrize("mode", ["batch", "sequential"])
+@pytest.mark.parametrize("wrapped", [True, False])
+def test_mixed_post_hooks_process_only_produced_columns(mode, wrapped):
+    from saealib.operators import PostCrossover, PostMutation
+
+    problem = _make_problem_mixed()
+    ctx = _make_ctx_for(problem)
+    ga = _make_ga(variation_execution=mode)
+    calls = []
+
+    context_rng = ctx.rng
+
+    def hook(name, value):
+        def apply(rows, inputs, rng, ctx=None):
+            assert rows.shape[-1] == 1
+            assert np.asarray(inputs).shape[-1] == 1
+            assert rng is context_rng
+            rng.random()
+            calls.append(name)
+            return np.full_like(rows, value)
+
+        return apply
+
+    for role, wrapper in (("crossover", PostCrossover), ("mutation", PostMutation)):
+        for prefix, value in zip(
+            ("", "integer_", "categorical_"), (0.25, 6, 2), strict=True
+        ):
+            name = prefix + role
+            op = getattr(ga, name)
+            fn = hook(name, value)
+            setattr(ga, name, wrapper(op, [fn]) if wrapped else op.with_post(fn))
+    parents = np.zeros((2, 2, 3))
+    expected = np.tile([0.25, 6, 2], (4, 1))
+    bounds = problem.lb, problem.ub
+    crossed = ga._crossover_pairs(ctx, parents, *bounds, mixed=True)
+    np.testing.assert_array_equal(crossed, expected)
+    mutated = ga._mutate_candidates(ctx, np.zeros_like(crossed), *bounds, mixed=True)
+    np.testing.assert_array_equal(mutated, expected)
+    for role, count in (("crossover", 2), ("mutation", 4)):
+        names = [prefix + role for prefix in ("", "integer_", "categorical_")]
+        order = (
+            [name for name in names for _ in range(count)]
+            if mode == "batch"
+            else names * count
+        )
+        assert [name for name in calls if name.endswith(role)] == order
+    calls.clear()
+    gate = ga.crossover.inner if wrapped else ga.crossover
+    gate.prob = 0
+    np.testing.assert_array_equal(
+        ga._crossover_pairs(ctx, parents, *bounds, mixed=True), parents.reshape(-1, 3)
+    )
+    assert not calls
+
+
+def test_mixed_batch_override_delegates_hooks_to_archived_rows():
+    from saealib import LHSInitializer, Optimizer, max_gen
+
+    class Delegating(MutationIntegerUniform):
+        def post_mutation_batch(self, rows, bounds, rng, ctx=None):
+            return super().post_mutation_batch(rows, bounds, rng, ctx)
+
+    calls = []
+
+    def post(row, bounds, rng, ctx):
+        calls.append(row.shape)
+        return np.full_like(row, 8)
+
+    ga = _make_ga(integer_mutation=Delegating().with_post(post))
+    optimizer = Optimizer(
+        _make_problem_mixed(),
+        strategy=DirectStrategy(
+            algorithm=ga,
+            evaluation_planner=EvaluateAll(),
+            feedback_builder=TrueOnlyFeedback(),
+        ),
+        initializer=LHSInitializer(10, 5),
+        termination=max_gen(1),
+    )
+    with optimizer.create_runtime(seed=7) as runtime:
+        archive = runtime.run().archive
+        offspring = archive.get_array("x")[10:]
+        assert len(offspring) > 0
+        assert np.all(offspring[:, 1] == 8)
+        # Five requested offspring require three pairs before truncation.
+        assert calls == [(1,)] * 6
+
+
+def test_unused_integer_hook_is_refused_at_configuration():
+    from saealib import Optimizer, max_gen
+
+    ga = _make_ga(
+        integer_mutation=MutationIntegerUniform().with_post(lambda row, *args: row)
+    )
+    with (
+        pytest.raises(ConfigurationError, match="integer_mutation"),
+        Optimizer(
+            _make_problem_continuous(),
+            strategy=DirectStrategy(
+                algorithm=ga,
+                evaluation_planner=EvaluateAll(),
+                feedback_builder=TrueOnlyFeedback(),
+            ),
+            termination=max_gen(1),
+        ).create_runtime(seed=7),
+    ):
+        pass
+
+
+@pytest.mark.parametrize("role", ["crossover", "mutation"])
+def test_inner_lifecycle_hooks_cannot_be_hidden_by_wrapper(role):
+    from saealib.operators import PostCrossover, PostMutation
+
+    operator = getattr(_make_ga(), role).with_post(lambda rows, *args: rows)
+    wrapper = PostCrossover if role == "crossover" else PostMutation
+    with pytest.raises(ConfigurationError, match="with_post"):
+        wrapper(operator)

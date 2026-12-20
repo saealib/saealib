@@ -136,7 +136,7 @@ class PymooCrossover(Crossover):
         self, dim: int, bounds: tuple[np.ndarray, np.ndarray] | None
     ) -> object:
         """Return a cached pymoo ``Problem`` shim, rebuilt when dim/bounds change."""
-        from pymoo.core.problem import Problem as PymooProblem
+        from saealib._pymoo_problem import _MetadataProblem
 
         if bounds is not None:
             lb = np.asarray(bounds[0], dtype=float)
@@ -147,13 +147,6 @@ class PymooCrossover(Crossover):
             key = (dim, b"", b"")
 
         if key != self._problem_key:
-
-            class _MetadataProblem(PymooProblem):
-                def _evaluate(
-                    self, x: Any, out: Any, *args: Any, **kwargs: Any
-                ) -> None:
-                    pass
-
             self._problem = _MetadataProblem(n_var=dim, n_obj=1, xl=lb, xu=ub)
             self._problem_key = key
         return self._problem

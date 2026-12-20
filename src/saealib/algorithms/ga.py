@@ -153,30 +153,22 @@ def _route_crossover(
     cont_op: Crossover,
     int_op: Crossover,
     cat_op: Crossover,
+    context: Any = None,
 ) -> np.ndarray:
-    i_mask = problem.integer_mask
-    cat_mask = problem.categorical_mask
-    if not i_mask.any() and not cat_mask.any():
-        return cont_op.crossover(parent, (lb, ub), rng=rng)
-
-    n_children = cont_op.n_children
-    dim = parent.shape[1]
-    offspring = np.empty((n_children, dim))
-    c_mask = problem.continuous_mask
-
-    if c_mask.any():
-        offspring[:, c_mask] = cont_op.crossover(
-            parent[:, c_mask], (lb[c_mask], ub[c_mask]), rng=rng
-        )
-    if i_mask.any():
-        offspring[:, i_mask] = int_op.crossover(
-            parent[:, i_mask], (lb[i_mask], ub[i_mask]), rng=rng
-        )
-    if cat_mask.any():
-        offspring[:, cat_mask] = cat_op.crossover(
-            parent[:, cat_mask], (lb[cat_mask], ub[cat_mask]), rng=rng
-        )
-
+    batch = parent.ndim == 3
+    offspring = np.empty((*parent.shape[:-2], cont_op.n_children, parent.shape[-1]))
+    for mask, op in (
+        (problem.continuous_mask, cont_op),
+        (problem.integer_mask, int_op),
+        (problem.categorical_mask, cat_op),
+    ):
+        if mask.any():
+            parents = parent[..., mask]
+            cross = op.crossover_batch if batch else op.crossover
+            values = cross(parents, (lb[mask], ub[mask]), rng=rng)
+            offspring[..., mask] = _applied_crossover(
+                op, values, parents, rng, context, batch=batch
+            )
     return offspring
 
 
@@ -189,24 +181,22 @@ def _route_mutation(
     cont_op: Mutation,
     int_op: Mutation,
     cat_op: Mutation,
+    context: Any = None,
 ) -> np.ndarray:
-    i_mask = problem.integer_mask
-    cat_mask = problem.categorical_mask
-    if not i_mask.any() and not cat_mask.any():
-        return cont_op.mutate(p, (lb, ub), rng=rng)
-
+    batch = p.ndim == 2
     result = p.copy()
-    c_mask = problem.continuous_mask
-
-    if c_mask.any():
-        result[c_mask] = cont_op.mutate(p[c_mask], (lb[c_mask], ub[c_mask]), rng=rng)
-    if i_mask.any():
-        result[i_mask] = int_op.mutate(p[i_mask], (lb[i_mask], ub[i_mask]), rng=rng)
-    if cat_mask.any():
-        result[cat_mask] = cat_op.mutate(
-            p[cat_mask], (lb[cat_mask], ub[cat_mask]), rng=rng
-        )
-
+    for mask, op in (
+        (problem.continuous_mask, cont_op),
+        (problem.integer_mask, int_op),
+        (problem.categorical_mask, cat_op),
+    ):
+        if mask.any():
+            bounds = (lb[mask], ub[mask])
+            mutate = op.mutate_batch if batch else op.mutate
+            values = mutate(p[..., mask], bounds, rng=rng)
+            result[..., mask] = _applied_mutation(
+                op, values, bounds, rng, context, batch=batch
+            )
     return result
 
 
@@ -315,35 +305,17 @@ def _crossover_pairs(
         gate = gate_rng().random(n_pair) < crossover().prob
         cand = parents_batch[:, :n_children].copy()
         if gate.any():
-            gated_parents = parents_batch[gate]
-            gated_offspring = np.empty((int(gate.sum()), n_children, dim))
-            c_mask = problem.continuous_mask
-            i_mask = problem.integer_mask
-            cat_mask = problem.categorical_mask
-            if c_mask.any():
-                gated_offspring[:, :, c_mask] = crossover().crossover_batch(
-                    gated_parents[:, :, c_mask],
-                    (lb[c_mask], ub[c_mask]),
-                    rng=operator_rng(),
-                )
-            if i_mask.any():
-                gated_offspring[:, :, i_mask] = integer_crossover().crossover_batch(
-                    gated_parents[:, :, i_mask],
-                    (lb[i_mask], ub[i_mask]),
-                    rng=operator_rng(),
-                )
-            if cat_mask.any():
-                gated_offspring[:, :, cat_mask] = (
-                    categorical_crossover().crossover_batch(
-                        gated_parents[:, :, cat_mask],
-                        (lb[cat_mask], ub[cat_mask]),
-                        rng=operator_rng(),
-                    )
-                )
-            cand[gate] = gated_offspring
-        cand = _applied_crossover(
-            crossover(), cand, parents_batch, operator_rng(), context, batch=True
-        )
+            cand[gate] = _route_crossover(
+                parents_batch[gate],
+                lb,
+                ub,
+                operator_rng(),
+                problem,
+                crossover(),
+                integer_crossover(),
+                categorical_crossover(),
+                context,
+            )
         return cand.reshape(n_pair * n_children, dim)
 
     cand = np.empty((n_pair * n_children, dim))
@@ -359,12 +331,15 @@ def _crossover_pairs(
                 crossover(),
                 integer_crossover(),
                 categorical_crossover(),
+                context,
             )
         else:
             c = parent[:n_children].copy()
-        cand[i * n_children : (i + 1) * n_children] = _applied_crossover(
-            crossover(), c, parent, operator_rng(), context, batch=False
-        )
+            if not mixed:
+                c = _applied_crossover(
+                    crossover(), c, parent, operator_rng(), context, batch=False
+                )
+        cand[i * n_children : (i + 1) * n_children] = c
     return cand
 
 
@@ -398,30 +373,9 @@ def _mutate_candidates(
             mutation(), cand, (lb, ub), operator_rng(), context, batch=True
         )
 
-    if mixed and mode == "batch":
-        result = cand.copy()
-        c_mask = problem.continuous_mask
-        i_mask = problem.integer_mask
-        cat_mask = problem.categorical_mask
-        if c_mask.any():
-            result[:, c_mask] = mutation().mutate_batch(
-                cand[:, c_mask], (lb[c_mask], ub[c_mask]), rng=operator_rng()
-            )
-        if i_mask.any():
-            result[:, i_mask] = integer_mutation().mutate_batch(
-                cand[:, i_mask], (lb[i_mask], ub[i_mask]), rng=operator_rng()
-            )
-        if cat_mask.any():
-            result[:, cat_mask] = categorical_mutation().mutate_batch(
-                cand[:, cat_mask], (lb[cat_mask], ub[cat_mask]), rng=operator_rng()
-            )
-        return _applied_mutation(
-            mutation(), result, (lb, ub), operator_rng(), context, batch=True
-        )
-
-    for i in range(len(cand)):
-        cand[i] = _route_mutation(
-            cand[i],
+    def mutate(rows: np.ndarray) -> np.ndarray:
+        return _route_mutation(
+            rows,
             lb,
             ub,
             operator_rng(),
@@ -429,11 +383,13 @@ def _mutate_candidates(
             mutation(),
             integer_mutation(),
             categorical_mutation(),
-        )
-        cand[i] = _applied_mutation(
-            mutation(), cand[i], (lb, ub), operator_rng(), context, batch=False
+            context,
         )
 
+    if mode == "batch":
+        return mutate(cand)
+    for i in range(len(cand)):
+        cand[i] = mutate(cand[i])
     return cand
 
 
@@ -1060,6 +1016,20 @@ class _GAComponent(_AlgorithmComponent):
         """Check the bound problem's bounds before the component enters."""
         del population_size
         _driver_bounds(cast(Any, problem))
+        for prefix, mask in (
+            ("", problem.continuous_mask),
+            ("integer_", problem.integer_mask),
+            ("categorical_", problem.categorical_mask),
+        ):
+            if mask.any():
+                continue
+            for role in ("crossover", "mutation"):
+                name = prefix + role
+                operator = getattr(self, name)
+                if f"post_{role}" in vars(operator) or getattr(operator, "hooks", ()):
+                    raise ConfigurationError(
+                        f"{name} has post hooks but no matching variables"
+                    )
         return ()
 
     def ask(

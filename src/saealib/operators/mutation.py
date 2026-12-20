@@ -239,6 +239,9 @@ class Mutation(Component):
 
         Notes
         -----
+        GA rejects configured hooks on operators without matching variables.
+        For mixed variables each hook receives only its operator's columns.
+        GA cannot check how a custom batch override delegates to scalar hooks.
         :meth:`with_post` reassigns only the instance's
         :meth:`post_mutation` hook. A subclass override of this method is
         responsible for composing that hook itself. If the override does not
@@ -1030,6 +1033,13 @@ class PostMutation(Mutation):
         inner: Mutation,
         hooks: Sequence[_MutationHook] = (),
     ) -> None:
+        if "post_mutation" in vars(inner):
+            from saealib.exceptions import ConfigurationError
+
+            raise ConfigurationError(
+                "Apply with_post to the wrapper, since the inner mutation "
+                "does not receive lifecycle hooks"
+            )
         self.inner = inner
         self.hooks = tuple(hooks)
         _copy_declarations(self, inner)

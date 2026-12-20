@@ -792,3 +792,17 @@ class TestGABatchDispatch:
         ctx = _make_continuous_ctx(n_pop=10, identical=True)
         offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
         assert len(offspring) == 10
+
+
+def test_used_mutation_round_trips_with_cached_bounds():
+    import pickle
+
+    mutation = PymooMutation(PM())
+    values = np.array([[0.5, 0.7]])
+    bounds = (np.zeros(2), np.ones(2))
+    mutation.mutate_batch(values, bounds, rng=np.random.default_rng(1))
+    restored = pickle.loads(pickle.dumps(mutation))
+    np.testing.assert_array_equal(
+        restored.mutate_batch(values, bounds, rng=np.random.default_rng(2)),
+        mutation.mutate_batch(values, bounds, rng=np.random.default_rng(2)),
+    )

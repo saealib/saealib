@@ -441,8 +441,29 @@ def test_islands_same_seed_repeats_rows_and_migration_events() -> None:
     )
 
 
-def test_pso_migration_transfers_shared_algorithm_columns() -> None:
-    base = _problem(func=lambda x: np.asarray([float(np.sum(np.asarray(x) ** 2))]))
+def test_pso_migration_transfers_shared_algorithm_columns(monkeypatch) -> None:
+    from saealib.execution import islands
+
+    base = _problem(constraints=[InequalityConstraint(lambda x: float(x[0]) + 1)])
+    make_command = islands.ReplaceInPopulation
+    sent = []
+
+    def migration(*, ids, rows):
+        # Give the migrant distinct swarm state and no objective provenance.
+        migrant = Population(
+            [attr for attr in rows.attrs if attr.name != OBJECTIVE_SOURCE_COLUMN],
+            len(rows),
+        )
+        migrant._extend_internal(
+            {name: rows.get_array(name).copy() for name in migrant.schema},
+            preserve_ids=True,
+        )
+        migrant.update_array("velocity", np.full_like(rows.velocity, 2.5))
+        migrant.update_array("pbest_cv", np.full_like(rows.pbest_cv, 0.25))
+        sent.append(migrant)
+        return make_command(ids=ids, rows=migrant)
+
+    monkeypatch.setattr(islands, "ReplaceInPopulation", migration)
 
     def pso_island(rows: Any) -> Optimizer:
         return Optimizer(
@@ -464,24 +485,17 @@ def test_pso_migration_transfers_shared_algorithm_columns() -> None:
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=7)
     try:
         runtime.run()
-        source = root.islands[0].observation.population
         target = root.islands[1].observation.population
     finally:
         runtime.close()
 
-    matches = [
-        (source_index, target_index)
-        for source_index in range(len(source))
-        for target_index in range(len(target))
-        if np.array_equal(source.x[source_index], target.x[target_index])
-    ]
-    assert matches
-    source_index, target_index = matches[0]
-    for column in ("pbest_x", "pbest_f", "pbest_cv", "velocity"):
+    (source,) = sent
+    (index,) = np.flatnonzero(np.all(target.x == source.x[0], axis=1))
+    for column in ("f", "g", "cv", "pbest_x", "pbest_f", "pbest_cv", "velocity"):
         np.testing.assert_array_equal(
-            target.get_array(column)[target_index],
-            source.get_array(column)[source_index],
+            target.get_array(column)[index], source.get_array(column)[0]
         )
+    assert target.get_array(OBJECTIVE_SOURCE_COLUMN)[index] == 255
 
 
 def test_islands_end_at_different_times_and_finished_island_skips_later_edges() -> None:

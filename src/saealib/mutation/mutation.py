@@ -659,6 +659,19 @@ class _MutationDiscreteUniform(Mutation):
     from ``[lb[i], ub[i]]`` (both inclusive).
     """
 
+    @property
+    def prob_var(self) -> float | None:
+        """Return the stored rate or the followed mutation's rate."""
+        followed = self.__dict__.get("_followed")
+        if followed is not None:
+            return followed.get()
+        return self.__dict__.get("prob_var", None)
+
+    @prob_var.setter
+    def prob_var(self, value: float | None) -> None:
+        self.__dict__.pop("_followed", None)
+        self.__dict__["prob_var"] = value
+
     def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
         super().__init__()
         self.prob = prob

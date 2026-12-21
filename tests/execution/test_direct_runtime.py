@@ -2331,6 +2331,43 @@ def test_a_changed_crossover_probability_gates_the_next_proposal() -> None:
         runtime.close()
 
 
+def test_set_parameter_updates_default_typed_rates_without_rekeying_streams() -> None:
+    problem = _mixed_problem()
+    ga = GA(
+        crossover=CrossoverBLXAlpha(prob=0.9, alpha=0.4),
+        mutation=MutationUniform(prob_var=0.4),
+        parent_selection=SequentialSelection(),
+        survivor_selection=TruncationSelection(),
+    )
+    strategy = DirectStrategy(n_offspring=3, algorithm=ga)
+    runtime = _driven_runtime(
+        problem, SerialEvaluator(), strategy, initializer=FixedRows(_mixed_rows())
+    )
+    try:
+        assert runtime.step() is StepStatus.ADVANCED
+        strategy = runtime.optimization.root.strategy
+        assert isinstance(strategy, DirectStrategy)
+        bound = strategy.algorithm
+        tree = runtime.tree
+        crossover_position = tree.position_of(bound.crossover)
+        integer_crossover = bound.integer_crossover
+        integer_position = tree.position_of(integer_crossover)
+        stream = runtime.streams.stream(integer_position)
+
+        runtime.request(SetParameter(crossover_position, "prob", 0.0))
+        assert runtime.step() is StepStatus.ADVANCED
+
+        assert bound.crossover.prob == 0.0
+        assert bound.integer_crossover.prob == 0.0
+        assert bound.categorical_crossover.prob == 0.0
+        assert bound.integer_mutation.prob_var == pytest.approx(0.4)
+        assert bound.categorical_mutation.prob_var == pytest.approx(0.4)
+        assert bound.integer_crossover is integer_crossover
+        assert runtime.streams.stream(integer_position) is stream
+    finally:
+        runtime.close()
+
+
 class WatchingParentSelection(SequentialSelection):
     """Record the comparator each parent selection receives."""
 

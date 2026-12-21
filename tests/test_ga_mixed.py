@@ -156,6 +156,45 @@ class TestGADefaults:
         ga = _make_ga()
         assert ga.categorical_mutation.prob_var == pytest.approx(0.1)
 
+    def test_default_typed_operators_follow_source_rate_changes(self):
+        ga = _make_ga()
+        ga.crossover.prob = 0.25
+        ga.mutation.prob_var = 0.2
+
+        assert ga.integer_crossover.prob == pytest.approx(0.25)
+        assert ga.categorical_crossover.prob == pytest.approx(0.25)
+        assert ga.integer_mutation.prob_var == pytest.approx(0.2)
+        assert ga.categorical_mutation.prob_var == pytest.approx(0.2)
+
+    def test_explicit_typed_operators_keep_their_own_rates(self):
+        integer_crossover = CrossoverIntegerSBX(0.4, eta=10.0)
+        categorical_crossover = CrossoverCategorical(0.3)
+        integer_mutation = MutationIntegerUniform(0.8, prob_var=0.6)
+        categorical_mutation = MutationCategorical(0.7, prob_var=0.5)
+        ga = _make_ga(
+            integer_crossover=integer_crossover,
+            categorical_crossover=categorical_crossover,
+            integer_mutation=integer_mutation,
+            categorical_mutation=categorical_mutation,
+        )
+
+        ga.crossover.prob = 0.1
+        ga.mutation.prob_var = 0.05
+
+        assert ga.integer_crossover is integer_crossover
+        assert ga.integer_crossover.prob == pytest.approx(0.4)
+        assert ga.categorical_crossover is categorical_crossover
+        assert ga.categorical_crossover.prob == pytest.approx(0.3)
+        assert ga.integer_mutation is integer_mutation
+        assert ga.integer_mutation.prob_var == pytest.approx(0.6)
+        assert ga.categorical_mutation is categorical_mutation
+        assert ga.categorical_mutation.prob_var == pytest.approx(0.5)
+
+        partial = _make_ga(integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0))
+        partial.crossover.prob = 0.25
+        assert partial.integer_crossover.prob == pytest.approx(0.4)
+        assert partial.categorical_crossover.prob == pytest.approx(0.25)
+
     def test_custom_integer_crossover(self):
         custom = CrossoverIntegerSBX(0.5, eta=5.0)
         ga = _make_ga(integer_crossover=custom)

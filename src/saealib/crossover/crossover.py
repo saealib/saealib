@@ -771,6 +771,19 @@ class CrossoverIntegerSBX(Crossover):
 
     _representation_requirement = RepresentationSpec(kind="vector")
 
+    @property
+    def prob(self) -> float:
+        """Return the stored probability or the followed crossover's value."""
+        followed = self.__dict__.get("_followed")
+        if followed is not None:
+            return followed.get()
+        return self.__dict__.get("prob", 1.0)
+
+    @prob.setter
+    def prob(self, value: float) -> None:
+        self.__dict__.pop("_followed", None)
+        self.__dict__["prob"] = value
+
     def __init__(self, prob: float, eta: float, *, prob_var: float = 0.5):
         """
         Initialize integer SBX crossover operator.
@@ -896,6 +909,19 @@ class CrossoverCategorical(Crossover):
     """
 
     _representation_requirement = RepresentationSpec(kind="vector")
+
+    @property
+    def prob(self) -> float:
+        """Return the stored probability or the followed crossover's value."""
+        followed = self.__dict__.get("_followed")
+        if followed is not None:
+            return followed.get()
+        return self.__dict__.get("prob", 1.0)
+
+    @prob.setter
+    def prob(self, value: float) -> None:
+        self.__dict__.pop("_followed", None)
+        self.__dict__["prob"] = value
 
     def __init__(self, prob: float):
         """

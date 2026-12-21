@@ -24,7 +24,7 @@ Classes that inherit ``object.__init__`` have no constructor parameters and
 serialize with empty ``params``. A ``*args``
 parameter is a params list; a ``**kwargs`` parameter's same-named mapping
 attribute is merged into ``params`` key by key. A plain dictionary that
-contains a key a spec uses is written as ``{"type": "$literal", "value": mapping}`` so it is
+with a spec key is written as ``{"type": "$literal", "value": mapping}`` so it is
 rebuilt as data, and ``build()`` still reads the unwrapped form in existing
 presets. A class opts out of this generic serialization by exposing a
 ``_registry_spec`` attribute (a spec, or ``None`` if it cannot be serialized)
@@ -57,7 +57,6 @@ from typing import Any, Protocol, TypeVar, cast
 
 import numpy as np
 
-from saealib._followed_rate import UnrepresentableFollowedDefaultError
 from saealib.component.base import _RESERVED_DESCRIPTORS, Component
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
@@ -283,6 +282,10 @@ _MISSING = object()
 _RESERVED = object()
 
 
+class _UnrepresentableSpecError(ValidationError):
+    """A configuration that must be refused even when unknown markers are allowed."""
+
+
 def _constructor_value(obj: Any, name: str) -> Any:
     if (
         name in _RESERVED_DESCRIPTORS
@@ -355,15 +358,14 @@ def _constructor_spec(
     if callable(skip_parameter):
         parameters = [p for p in parameters if not skip_parameter(p.name)]
 
-    def parameter_value(parameter: inspect.Parameter) -> Any:
+    def parameter_value(parameter: inspect.Parameter) -> tuple[Any, bool]:
         name = parameter.name
         live = _constructor_value(obj, name)
-        if live is _RESERVED:
-            return _MISSING
-        if live is not _MISSING:
-            return live
+        reserved = live is _RESERVED
+        if not reserved and live is not _MISSING:
+            return live, False
         if recorded is None or name not in recorded:
-            return _MISSING
+            return _MISSING, reserved
         argument = recorded[name]
         if not argument.recorded:
             raise ValidationError(
@@ -371,13 +373,41 @@ def _constructor_spec(
                 f"the recorded value of parameter {name!r} is unavailable"
             )
         value = argument.value
+        if reserved:
+            from saealib.problem.problem import Problem
+
+            if isinstance(value, Problem):
+                return _MISSING, True
         if (
-            parameter.default is not parameter.empty
+            not reserved
+            and parameter.default is not parameter.empty
             and value is parameter.default
             and type(value) is object
         ):
-            return _MISSING
-        return value
+            return _MISSING, False
+        return value, reserved
+
+    def parameter_spec(parameter: inspect.Parameter, value: Any, reserved: bool) -> Any:
+        value_path = (*path, parameter.name)
+        value_position = _attribute_position(position, parameter.name)
+        try:
+            return _to_spec(
+                value,
+                value_path,
+                active,
+                seen,
+                root,
+                position=value_position,
+                policy=None if reserved else policy,
+            )
+        except ValidationError as error:
+            if not reserved:
+                raise
+            raise _UnrepresentableSpecError(
+                f"Cannot serialize {_path_text(value_path, root)} ({type_name!r}): "
+                f"the recorded value of parameter {parameter.name!r} cannot be "
+                f"represented: {error}"
+            ) from error
 
     variable_positional = next(
         (p for p in parameters if p.kind is p.VAR_POSITIONAL), None
@@ -388,7 +418,7 @@ def _constructor_spec(
         for other in parameters:
             if other is parameter or other.kind is other.VAR_KEYWORD:
                 continue
-            other_value = parameter_value(other)
+            other_value, _ = parameter_value(other)
             if policy is not None and policy.skip_parameter(other.name, other_value):
                 continue
             if other_value is _MISSING and other.default is not other.empty:
@@ -398,14 +428,14 @@ def _constructor_spec(
                 "constructor parameter cannot be represented alongside "
                 f"*{parameter.name}; define _registry_spec."
             )
-        value = parameter_value(parameter)
+        value, _ = parameter_value(parameter)
         if value is _MISSING:
             unavailable(parameter.name, True)
         variable_keyword = next(
             (p for p in parameters if p.kind is p.VAR_KEYWORD), None
         )
         if variable_keyword is not None:
-            mapping = parameter_value(variable_keyword)
+            mapping, _ = parameter_value(variable_keyword)
             if isinstance(mapping, Mapping) and mapping:
                 raise ValidationError(
                     f"Cannot serialize "
@@ -434,7 +464,7 @@ def _constructor_spec(
         params: dict[str, Any] = {}
         for parameter in parameters:
             name = parameter.name
-            value = parameter_value(parameter)
+            value, reserved = parameter_value(parameter)
             if policy is not None and policy.skip_parameter(name, value):
                 continue
             if parameter.kind is parameter.VAR_KEYWORD:
@@ -468,15 +498,7 @@ def _constructor_spec(
                 if parameter.default is not parameter.empty:
                     continue
                 unavailable(name, True)
-            params[name] = _to_spec(
-                value,
-                (*path, name),
-                active,
-                seen,
-                root,
-                position=_attribute_position(position, name),
-                policy=policy,
-            )
+            params[name] = parameter_spec(parameter, value, reserved)
         spec = {"type": type_name, "params": params}
 
     return spec
@@ -496,7 +518,7 @@ def _to_spec(
 
     Primitives, ``None``, lists/tuples, and dicts pass through structurally
     (numpy arrays become lists); a dictionary whose keys could be read as a
-    spec marker is wrapped under ``{"type": "$literal", "value": mapping}``. Functions and
+    spec marker is wrapped in ``{"type": "$literal", "value": mapping}``. Functions and
     builtins become a ``{"callable": "dotted.path"}`` marker.
     Components serialize their recorded construction arguments; other objects
     are reflected via their constructor signature. A ``*args`` parameter
@@ -627,10 +649,10 @@ def _to_spec(
             return _to_spec_reflected(
                 obj, path, active, seen, root, position=position, policy=policy
             )
+        except _UnrepresentableSpecError:
+            raise
         except ValidationError as error:
-            if policy is not None and not isinstance(
-                error, UnrepresentableFollowedDefaultError
-            ):
+            if policy is not None:
                 return policy.unknown_component(obj, position, str(error))
             raise
     finally:

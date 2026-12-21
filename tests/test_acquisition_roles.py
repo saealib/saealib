@@ -42,7 +42,7 @@ from saealib.component._bindings import (
 )
 from saealib.component.position import Position
 from saealib.component.roles import ParameterKind, role_method, roles_of
-from saealib.exceptions import ConfigurationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.registry import build, to_spec
@@ -111,9 +111,7 @@ def _concrete_acquisitions() -> list:
         WinRateAcquisition(),
         BatchExpectedImprovement(n_draws=8),
         EHVIAcquisition(n_samples=8),
-        EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
         ParEGOAcquisition(alpha=0.1),
-        ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
         CompositeAcquisition({"objective": MeanPrediction()}, _first_score),
     ]
 
@@ -425,24 +423,54 @@ def test_an_acquisition_copy_pickles_and_serializes() -> None:
     "acquisition",
     [
         pytest.param(lambda: EHVIAcquisition(n_samples=8), id="ehvi"),
-        pytest.param(
-            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
-            id="ehvi-generated",
-        ),
         pytest.param(lambda: ParEGOAcquisition(alpha=0.1), id="parego"),
-        pytest.param(
-            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
-            id="parego-generated",
-        ),
     ],
 )
 def test_a_constructor_generator_keeps_a_serializable_spec(acquisition) -> None:
     instance = acquisition()
     spec = to_spec(instance)
-    assert "rng" not in spec["params"]
+    assert spec["params"]["rng"] is None
     rebuilt = build(spec)
     assert to_spec(rebuilt) == spec
     assert isinstance(instance._rng, np.random.Generator)
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [
+        pytest.param(
+            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+            id="ehvi",
+        ),
+        pytest.param(
+            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+            id="parego",
+        ),
+    ],
+)
+def test_an_explicit_constructor_generator_is_refused(acquisition) -> None:
+    with pytest.raises(ValidationError, match="rng"):
+        to_spec(acquisition())
+
+
+def test_a_bound_runtime_generator_is_not_serialized() -> None:
+    acquisition = EHVIAcquisition(n_samples=8)
+    store = _BindingStore()
+    bound_rng = np.random.default_rng(5)
+    store.bind(
+        acquisition,
+        position=Position.root(),
+        rng=bound_rng,
+        problem=_ProblemDouble(),
+    )
+    try:
+        spec = to_spec(acquisition)
+    finally:
+        store.close()
+
+    assert spec["params"]["rng"] is None
+    rebuilt = build(spec)
+    assert to_spec(rebuilt) == spec
 
 
 def test_an_ordinary_attribute_named_rng_is_still_serialized() -> None:

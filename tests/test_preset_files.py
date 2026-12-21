@@ -32,6 +32,7 @@ from saealib import (
     save_preset,
 )
 from saealib.acquisition import MeanPrediction, NoveltyAcquisition
+from saealib.acquisition.ehvi import EHVIAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
 from saealib.exceptions import ValidationError
@@ -192,6 +193,22 @@ def test_saved_preset_with_spec_like_user_dictionary_uses_schema_version_three(
     assert saved["schema_version"] == 3
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert reloaded.strategy.settings == {"type": "custom", "x": 1}
+
+
+def test_save_preset_refuses_explicit_generator_for_reserved_argument(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        acquisition=EHVIAcquisition(n_samples=8, rng=np.random.default_rng(22)),
+    )
+    destination = tmp_path / "generator.yaml"
+
+    with pytest.raises(ValidationError, match="rng"):
+        save_preset(optimizer, destination)
+
+    assert not destination.exists()
 
 
 def test_schema_two_preset_reads_literal_marker_dictionary_as_user_data(

@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 
 from saealib._followed_rate import (
-    UnrepresentableFollowedDefaultError,
     _follows_default,
     _freeze_followed_copy,
     _mark_following,
@@ -35,7 +34,7 @@ from saealib.mutation.mutation import (
 from saealib.population import Archive, Population
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem, ProblemView
-from saealib.registry import register
+from saealib.registry import _UnrepresentableSpecError, register
 from saealib.selection.dedup import DuplicateElimination
 from saealib.space.representation import RepresentationSpec
 
@@ -758,7 +757,7 @@ class GA(Algorithm):
             for attribute, value in defaults.items()
         ):
             return True
-        raise UnrepresentableFollowedDefaultError(
+        raise _UnrepresentableSpecError(
             f"Cannot serialize GA parameter {name!r}: its default operator follows "
             "the current rate and has other changed settings. Restore those "
             "settings or give the parameter an explicit operator."

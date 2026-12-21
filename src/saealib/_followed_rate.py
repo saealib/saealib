@@ -5,13 +5,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from saealib.exceptions import ValidationError
-
 FOLLOW_OWNED = "_follow_owned"
-
-
-class UnrepresentableFollowedDefaultError(ValidationError):
-    """Raised when a changed following default operator cannot be saved."""
 
 
 def _state(operator: Any) -> dict[str, Any] | None:

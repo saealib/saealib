@@ -85,6 +85,13 @@ class SettingsHolder(Component):
         self.settings = settings
 
 
+class ReservedRngHolder(Component):
+    def __init__(self, child, ratio=0.5, rng=None):
+        self._child = child
+        self._ratio = ratio
+        self._rng = rng
+
+
 class ComponentWithoutSerializableState:
     def __init__(self, required):
         self._required = required
@@ -311,6 +318,18 @@ class TestToSpec:
         spec = to_spec(SettingsHolder(settings))
         rebuilt = build(spec)
         assert rebuilt.settings == settings
+
+    def test_reserved_rng_argument_serializes_the_construction_record(self):
+        register("RegistryReservedRngHolder")(ReservedRngHolder)
+        child = CrossoverSBX(prob=0.9, eta=15.0)
+        alias = ReservedRngHolder(child, ratio=0.42, rng=17)
+        spec = to_spec(alias)
+        assert spec["params"]["ratio"] == pytest.approx(0.42)
+        assert spec["params"]["rng"] == 17
+        rebuilt = build(spec)
+        assert rebuilt._ratio == pytest.approx(0.42)
+        assert rebuilt._rng == 17
+        assert to_spec(rebuilt) == spec
 
     def test_build_reads_existing_stage_metadata(self):
         obj = build(

@@ -14,7 +14,6 @@ from test_driver import ScriptedEvaluator
 from test_injection import _genomes, _values
 
 from saealib.component.position import Position
-from saealib.core.contracts import AssumptionSet
 from saealib.exceptions import (
     ConfigurationError,
     ReplacementRejectedError,
@@ -36,9 +35,9 @@ class Unsavable(Leaf):
 class ClosedPopulation(Leaf):
     """Declare that its population does not accept injected rows."""
 
-    _assumptions: ClassVar[AssumptionSet] = AssumptionSet(
-        {"population.accepts_injected_rows": False}
-    )
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "population.accepts_injected_rows": False
+    }
 
 
 def _evaluated(target: str) -> _AppendEvaluatedRows:

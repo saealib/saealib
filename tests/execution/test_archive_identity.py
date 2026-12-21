@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -145,21 +144,6 @@ class _ObjectCrossover(Crossover):
 
 class _ObjectMutation(Mutation):
     """Keep the offspring unchanged while dropping bounds requirements."""
-
-    def contract(self) -> Any:
-        base = super().contract()
-        role = base.ports["mutation"]
-        return replace(
-            base,
-            ports={
-                "mutation": replace(
-                    role,
-                    inputs=tuple(
-                        replace(port, required_services=()) for port in role.inputs
-                    ),
-                )
-            },
-        )
 
     def mutate_batch(
         self, candidates_batch: Any, mutate_range: Any = None, rng: Any = None

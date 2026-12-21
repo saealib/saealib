@@ -17,11 +17,11 @@ from typing import cast
 
 import numpy as np
 import pytest
+from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
 from saealib import GA, SequentialSelection, TruncationSelection, minimize
 from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
-from saealib.context import OptimizationState
 from saealib.operators.crossover import (
     Crossover,
     CrossoverBLXAlpha,
@@ -74,7 +74,7 @@ def _make_problem() -> Problem:
     )
 
 
-def _make_ctx(n_pop: int = 10, rng_seed: int = 0) -> OptimizationState:
+def _make_ctx(n_pop: int = 10, rng_seed: int = 0) -> StandaloneState:
     problem = _make_problem()
     rng = np.random.default_rng(rng_seed)
     pop = Population(_ATTRS, init_capacity=n_pop + 5)
@@ -85,7 +85,7 @@ def _make_ctx(n_pop: int = 10, rng_seed: int = 0) -> OptimizationState:
     pop.extend({"x": xs, "f": fs, "g": gs, "cv": cvs})
     arc = Archive(_ATTRS, init_capacity=5)
     pareto_arc = ParetoArchive(_ATTRS, init_capacity=5, direction=np.array([-1.0]))
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=arc,
@@ -768,7 +768,7 @@ class TestLinearRankSelection:
 # ---------------------------------------------------------------------------
 
 
-def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> OptimizationState:
+def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> StandaloneState:
     """MOO context with an NSGA2Comparator and explicit objective values."""
     n, n_obj = f_values.shape
     attrs = [
@@ -792,7 +792,7 @@ def _make_moo_ctx(f_values: np.ndarray, rng_seed: int = 0) -> OptimizationState:
     )
     arc = Archive(attrs, init_capacity=5)
     pareto_arc = ParetoArchive(attrs, init_capacity=5, direction=direction)
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=arc,

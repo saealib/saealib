@@ -450,12 +450,12 @@ def _slice_feedback(result: Any, index: slice) -> Any:
     )
 
 
-class _ContractFeedback(TrueOnlyFeedback):
+class _TransformingFeedback(TrueOnlyFeedback):
     """Return the feedback a test builds from the successful rows and candidates."""
 
-    def __init__(self, contract: Any) -> None:
+    def __init__(self, transform: Any) -> None:
         super().__init__()
-        self.contract = contract
+        self.transform = transform
 
     def build(
         self,
@@ -477,7 +477,7 @@ class _ContractFeedback(TrueOnlyFeedback):
             population=population,
             comparator=comparator,
         )
-        return self.contract(result, candidates)
+        return self.transform(result, candidates)
 
 
 class _RecordingSwarm(PSO):
@@ -1026,7 +1026,7 @@ def test_a_split_plan_with_a_reversed_builder_keeps_the_particle_order() -> None
         )
         return reversed_result
 
-    builder = _ContractFeedback(reverse)
+    builder = _TransformingFeedback(reverse)
     evaluator = _ReversedDelivery()
     runtime = _runtime(
         problem,
@@ -1186,7 +1186,7 @@ def test_a_builder_that_returns_less_than_the_swarm_leaves_it_unchanged(
 ) -> None:
     problem = _sphere_problem()
     feedback = (
-        _ContractFeedback(
+        _TransformingFeedback(
             lambda result, _candidates: _slice_feedback(result, slice(0, -1))
         )
         if builder == "subset"
@@ -1231,7 +1231,7 @@ def test_a_short_feedback_with_an_unevaluated_id_is_refused(wrong_id: str) -> No
         _strategy(
             swarm,
             evaluation_planner=_SplitPlanner() if wrong_id == "failed_row" else None,
-            feedback_builder=_ContractFeedback(build),
+            feedback_builder=_TransformingFeedback(build),
         ),
         hard_max_fe=13,
         on_failure="skip",

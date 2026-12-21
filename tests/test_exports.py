@@ -10,7 +10,6 @@ import importlib
 import importlib.util
 import logging
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 
@@ -155,13 +154,6 @@ def test_removed_aliases_are_not_importable():
 def test_removed_names_fail_import(module_name, name):
     with pytest.raises(ImportError):
         exec(f"from {module_name} import {name}", {})
-
-
-def test_removed_parameter_names_fail_construction():
-    from saealib.stages import FeedbackStage
-
-    with pytest.raises(TypeError):
-        cast(Any, FeedbackStage)(policy=None)
 
 
 def test_namespace_exports_resolve_independently_from_root_surface():

@@ -26,7 +26,6 @@ from saealib.policies.feedback import (
     MixedFeedback,
     PredictedFeedback,
     TrueOnlyFeedback,
-    _feedback_batch_from_result,
 )
 from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import PredictionChannel, SurrogatePrediction
@@ -92,23 +91,7 @@ def _record(candidate: int, kind: str, value: float) -> ObservationRecord:
     )
 
 
-def test_unknown_feedback_source_round_trips_and_unknown_fallback_uses_255() -> None:
-    result = FeedbackResult(
-        np.array([10], dtype=np.int64),
-        np.array([[1.0]]),
-        np.array([[0.5]]),
-        np.array([0.0]),
-        np.array([True]),
-        np.array([255], dtype=np.uint8),
-    )
-    batch = _feedback_batch_from_result(
-        result, proposal_id=0, channel="true", final=True, sequence=0
-    )
-    observations = batch.observations
-    assert np.unique(observations.records.column("source")).tolist() == ["unknown"]
-    np.testing.assert_array_equal(observations.f, result.f)
-    np.testing.assert_array_equal(observations.g, result.g)
-    np.testing.assert_array_equal(observations.cv, result.cv)
+def test_unknown_feedback_source_maps_to_255_in_fallbacks() -> None:
     fallback = FallbackPolicy(source="unknown").initialize(2, 1)
     np.testing.assert_array_equal(fallback[1], [255, 255])
     default = FallbackPolicy().initialize(2, 1)

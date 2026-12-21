@@ -10,13 +10,13 @@ import pytest
 
 deap = pytest.importorskip("deap")
 
+from _algorithm_boundary import StandaloneState  # noqa: E402
 from _algorithm_boundary import ask as algorithm_ask  # noqa: E402
 from _algorithm_boundary import tell as algorithm_tell  # noqa: E402
 from deap import cma  # noqa: E402
 
 from saealib.algorithms import DeapGenerateUpdateAlgorithm  # noqa: E402
 from saealib.comparators import SingleObjectiveComparator  # noqa: E402
-from saealib.context import OptimizationState  # noqa: E402
 from saealib.exceptions import ConfigurationError  # noqa: E402
 from saealib.population import (  # noqa: E402
     Archive,
@@ -46,7 +46,7 @@ def _problem(dim: int = 3) -> Problem:
 
 def _state(
     algo: DeapGenerateUpdateAlgorithm, problem: Problem, seed: int
-) -> OptimizationState:
+) -> StandaloneState:
     attrs = [
         PopulationAttribute("x", float, (problem.dim,), default=np.nan),
         PopulationAttribute("f", float, (1,), default=np.nan),
@@ -61,7 +61,7 @@ def _state(
     population.extend({"x": x, "f": np.array([[problem.func(row)[0]] for row in x])})
     archive = Archive(attrs, init_capacity=8)
     pareto_archive = ParetoArchive(attrs, init_capacity=8, direction=problem.direction)
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=population,
         archive=archive,

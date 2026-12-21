@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import cache
 from typing import TYPE_CHECKING, Any
 
@@ -32,18 +32,6 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    FeedbackBatch,
-    PartSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
-)
-from saealib.core.state import POPULATIONS_MAIN
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import EvaluationResult
 from saealib.population.population import (
@@ -350,99 +338,6 @@ def _set_objectives_true(
 ) -> None:
     """Mark the rows of an ``update_rows`` mapping as truly evaluated."""
     _set_objective_source(population, values, OBJECTIVE_SOURCE_CODES[TRUE], n_rows)
-
-
-def _feedback_batch_from_result(
-    result: FeedbackResult,
-    *,
-    proposal_id: int,
-    channel: str,
-    final: bool,
-    sequence: int,
-) -> FeedbackBatch:
-    """Wrap a materialized legacy result in the columnar feedback contract.
-
-    ``FeedbackResult.source`` is row-level provenance, while ``channel`` is
-    the delivery path.  Dense groups are built through ``from_dense`` so the
-    common-source fast path remains vectorized; mixed provenance groups are
-    concatenated and restored to the original candidate order.
-    """
-    candidate_ids = np.asarray(result.candidate_ids, dtype=np.int64)
-    f = np.asarray(result.f, dtype=np.float64)
-    g = (
-        np.empty((len(candidate_ids), 0), dtype=np.float64)
-        if result.g is None
-        else np.asarray(result.g, dtype=np.float64)
-    )
-    cv = None if result.cv is None else np.asarray(result.cv, dtype=np.float64)
-    if f.ndim != 2 or f.shape[0] != len(candidate_ids):
-        raise ValidationError("feedback objective values are not row-aligned")
-    if g.ndim != 2 or g.shape[0] != len(candidate_ids):
-        raise ValidationError("feedback constraint values are not row-aligned")
-    if cv is not None and (cv.ndim != 1 or len(cv) != len(candidate_ids)):
-        raise ValidationError("feedback cv values are not row-aligned")
-    source_codes = np.asarray(result.source, dtype=np.uint8)
-    if source_codes.shape != (len(candidate_ids),):
-        raise ValidationError("feedback source values are not row-aligned")
-    schema = ObservationSchema(
-        objective_count=f.shape[1],
-        constraint_count=g.shape[1],
-        quantities={CV: (0,)} if cv is not None else {},
-    )
-    source_names = {code: name for name, code in OBJECTIVE_SOURCE_CODES.items()}
-    parts: list[ObservationBatch] = []
-    part_positions: list[np.ndarray] = []
-    for code, source in source_names.items():
-        positions = np.flatnonzero(source_codes == code)
-        if len(positions) == 0:
-            continue
-        parts.append(
-            ObservationBatch.from_dense(
-                schema,
-                candidate_ids[positions],
-                f[positions],
-                g[positions],
-                None if cv is None else cv[positions],
-                source=source,
-                status=OK,
-            )
-        )
-        part_positions.append(positions)
-    if sum(len(positions) for positions in part_positions) != len(candidate_ids):
-        raise ValidationError("feedback contains an unknown legacy source code")
-    if not parts:
-        empty = ObservationBatch.from_dense(
-            schema,
-            candidate_ids,
-            f,
-            g,
-            cv,
-            source=TRUE,
-            status=OK,
-        )
-        return FeedbackBatch(
-            proposal_id=proposal_id,
-            observations=empty,
-            channel=channel,
-            final=final,
-            sequence=sequence,
-        )
-    if len(parts) == 1:
-        observations = parts[0]
-    else:
-        quantity_count = f.shape[1] + g.shape[1] + (cv is not None)
-        records = ObservationRecords.concat([part.records for part in parts])
-        original_positions = np.concatenate(part_positions)
-        record_positions = np.repeat(original_positions, quantity_count)
-        records = records.take(np.argsort(record_positions, kind="stable"))
-        observations = ObservationBatch(schema=schema, records=records)
-    return FeedbackBatch(
-        proposal_id=proposal_id,
-        observations=observations,
-        channel=channel,
-        final=final,
-        sequence=sequence,
-    )
 
 
 @cache
@@ -799,51 +694,6 @@ class FeedbackBuilder(Component):
     selection_policy = DEFAULT_SELECTION_POLICY
     fallback_policy = MISSING_VALUE_FALLBACK_POLICY
 
-    def contract(self) -> ComponentContract:
-        """Return the feedback-builder family contract."""
-        return ComponentContract(
-            ports={
-                "feedback_builder": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="candidates",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Population"),
-                            cardinality=MANY,
-                        ),
-                        PortSpec(
-                            name="prediction",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="SurrogatePrediction"),
-                            cardinality=MANY,
-                            optional=True,
-                        ),
-                        PortSpec(
-                            name="evaluation",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="ObservationBatch"),
-                            cardinality=MANY,
-                            optional=True,
-                        ),
-                        PortSpec(
-                            name="evaluated_indices",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="Ordering"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="feedback",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(kind="FeedbackBatch"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                ),
-            }
-        )
-
     @abstractmethod
     def build(
         self,
@@ -967,22 +817,6 @@ class PredictedFeedback(FeedbackBuilder):
 
     def __init__(self) -> None:
         pass
-
-    def contract(self) -> ComponentContract:
-        """Return the feedback contract requiring objective predictions."""
-        family = super().contract()
-        builder = family.ports["feedback_builder"]
-        inputs = tuple(
-            replace(port, optional=False) if port.name == "prediction" else port
-            for port in builder.inputs
-        )
-        return replace(
-            family,
-            ports={
-                **family.ports,
-                "feedback_builder": replace(builder, inputs=inputs),
-            },
-        )
 
     def build(
         self,
@@ -1129,53 +963,6 @@ class ComparatorWorstFallback(FeedbackBuilder):
         declaration = getattr(self.inner, "_requires_predictions", _NO_DECLARATION)
         if declaration is not _NO_DECLARATION:
             self._requires_predictions = declaration
-
-    def contract(self) -> ComponentContract:
-        """Return the feedback contract requiring population comparison."""
-        family = super().contract()
-        builder = family.ports["feedback_builder"]
-        contract_method = getattr(self.inner, "contract", None)
-        try:
-            inner_contract = contract_method() if callable(contract_method) else None
-        except Exception:
-            inner_contract = None
-        inner_builder = (
-            inner_contract.ports.get("feedback_builder")
-            if isinstance(inner_contract, ComponentContract)
-            else None
-        )
-        required_inputs = (
-            {port.name for port in inner_builder.inputs if not port.optional}
-            if inner_builder is not None
-            else set()
-        )
-        candidates = replace(
-            builder.inputs[0],
-            required_services=(ServiceRequirement(name="ComparisonService"),),
-        )
-        inputs = []
-        for port in builder.inputs:
-            if port.name == "candidates":
-                inputs.append(candidates)
-            elif port.name in required_inputs:
-                inputs.append(replace(port, optional=False))
-            else:
-                inputs.append(port)
-        parts = family.parts
-        if inner_contract is not None:
-            parts = (*parts, PartSpec(name="inner", contract=inner_contract))
-        return replace(
-            family,
-            ports={
-                **family.ports,
-                "feedback_builder": replace(builder, inputs=tuple(inputs)),
-            },
-            parts=parts,
-            state=replace(
-                family.state,
-                reads=(*family.state.reads, POPULATIONS_MAIN),
-            ),
-        )
 
     def build(
         self,

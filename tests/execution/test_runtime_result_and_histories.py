@@ -114,7 +114,7 @@ class _ChildStepStrategy(OptimizationStrategy):
         pass
 
 
-class _NestedTemplateStrategy(OptimizationStrategy):
+class _NestedStrategy(OptimizationStrategy):
     requires_surrogate = False
 
     def __init__(self, child: Optimizer) -> None:
@@ -562,7 +562,7 @@ def test_branch_and_solve_copies_share_call_keys_and_steps_at_every_depth() -> N
     nested = _leaf(_problem(), generations=2)
     template = Optimizer(
         _problem(),
-        strategy=_NestedTemplateStrategy(nested),
+        strategy=_NestedStrategy(nested),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(2),
     )
@@ -620,7 +620,7 @@ def test_failed_outer_step_removes_nested_branch_histories_at_every_depth() -> N
     nested = _leaf(_problem())
     template = Optimizer(
         _problem(),
-        strategy=_NestedTemplateStrategy(nested),
+        strategy=_NestedStrategy(nested),
         initializer=RandomInitializer(2, 2),
         termination=max_gen(2),
     )

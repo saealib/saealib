@@ -3,85 +3,9 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from saealib.context import (
-    OptimizationState,
-    _pending_to_json,
-    _request_from_json,
-    _request_to_json,
-)
 from saealib.exceptions import ValidationError
-from saealib.execution.evaluator import (
-    EvaluationRequest,
-    EvaluationStatus,
-    PendingEvaluation,
-)
-from saealib.identity import IDAllocator
-from saealib.population import (
-    Archive,
-    DenseVectorBatch,
-    ObjectBatch,
-    ParetoArchive,
-    Population,
-    PopulationAttribute,
-)
-from saealib.problem import Problem
-
-
-def _problem() -> Problem:
-    return Problem(
-        func=lambda x: np.array([np.sum(x**2)]),
-        dim=2,
-        n_obj=1,
-        direction=np.array([-1.0]),
-        lb=[-1.0, -1.0],
-        ub=[1.0, 1.0],
-    )
-
-
-def _state() -> OptimizationState:
-    attrs = [
-        PopulationAttribute("x", np.float64, (2,), default=np.nan),
-        PopulationAttribute("f", np.float64, (1,), default=np.nan),
-        PopulationAttribute("g", np.float64, (0,), default=0.0),
-        PopulationAttribute("cv", np.float64, (), default=0.0),
-        PopulationAttribute("id", np.int64, (), default=-1),
-        PopulationAttribute("request_id", np.int64, (), default=-1),
-    ]
-    population = Population(attrs, 4)
-    population._extend_internal(
-        {
-            "x": np.array([[0.1, 0.2], [0.3, 0.4]]),
-            "f": np.array([[1.0], [2.0]]),
-            "g": np.empty((2, 0)),
-            "cv": np.zeros(2),
-            "id": np.array([7, 8], dtype=np.int64),
-            "request_id": np.array([17, 18], dtype=np.int64),
-        },
-        preserve_ids=True,
-    )
-    archive = Archive(attrs, 4, key_attr="x", duplicate_policy="replace")
-    archive._extend_internal(population, preserve_ids=True)
-    pareto = ParetoArchive(attrs, 4, direction=np.array([-1.0]), eps_cv=0.25)
-    pareto._extend_internal(population, preserve_ids=True)
-    return OptimizationState(
-        problem=_problem(),
-        populations={"main": population},
-        archives={"main": archive, "pareto": pareto},
-        rng=np.random.default_rng(3),
-        candidate_id_allocator=IDAllocator(20),
-        request_id_allocator=IDAllocator(30),
-        fe=2,
-        gen=4,
-    )
-
-
-def _object_request(request_id: int = 1) -> EvaluationRequest:
-    return EvaluationRequest(
-        np.int64(request_id),
-        np.array([7, 8], dtype=np.int64),
-        ObjectBatch(["left", "right"]),
-        metadata={"fidelity": 1},
-    )
+from saealib.execution.evaluator import EvaluationRequest
+from saealib.population.genome import ObjectBatch
 
 
 def test_request_normalizes_legacy_dense_x_and_exposes_readonly_view() -> None:
@@ -89,9 +13,8 @@ def test_request_normalizes_legacy_dense_x_and_exposes_readonly_view() -> None:
         np.int64(1), np.array([10, 11]), np.array([[1.0, 2.0], [3.0, 4.0]])
     )
 
-    assert isinstance(request.payload, DenseVectorBatch)
-    np.testing.assert_array_equal(request.x, [[1.0, 2.0], [3.0, 4.0]])
     assert request.x.dtype == np.float64
+    np.testing.assert_array_equal(request.x, [[1.0, 2.0], [3.0, 4.0]])
     assert not request.x.flags.writeable
 
 
@@ -107,28 +30,3 @@ def test_request_rejects_non_genome_payload_and_mismatched_ids() -> None:
         EvaluationRequest(np.int64(1), np.array([10]), cast(Any, object()))
     with pytest.raises(ValidationError, match="match payload"):
         EvaluationRequest(np.int64(1), np.array([10]), ObjectBatch([1, 2]))
-
-
-def test_request_codecs_write_and_read_payload() -> None:
-    object_request = EvaluationRequest(
-        np.int64(1), np.array([10]), ObjectBatch([{"label": "a"}])
-    )
-    encoded = _request_to_json(object_request)
-    assert "payload" in encoded and "x" not in encoded
-    restored = _request_from_json(encoded)
-    assert isinstance(restored.payload, ObjectBatch)
-    assert restored.payload.items == ({"label": "a"},)
-
-
-def test_pending_codec_supports_object_payload_without_x() -> None:
-    request = EvaluationRequest(np.int64(1), np.array([10]), ObjectBatch(["a"]))
-    pending = PendingEvaluation(
-        request,
-        EvaluationStatus.PENDING,
-        np.array([], dtype=np.int64),
-        checkpointable=True,
-    )
-
-    encoded = _pending_to_json(pending)
-    assert encoded["payload"]["kind"] == "object"
-    assert "x" not in encoded

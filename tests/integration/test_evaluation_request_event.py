@@ -26,8 +26,6 @@ def test_the_event_is_exported_from_the_callback_namespace_and_the_root() -> Non
     assert "PostEvaluationRequestEvent" in saealib.callback.__all__
     for module_name in (
         "saealib.execution",
-        "saealib.stages",
-        "saealib.pipeline",
         "saealib.exceptions",
     ):
         module = importlib.import_module(module_name)

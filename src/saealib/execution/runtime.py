@@ -23,7 +23,6 @@ from saealib.execution._optimization_parts import (
 )
 from saealib.execution.bindings import _fill_defaults
 from saealib.execution.commit import same_evaluated_problem
-from saealib.execution.conversion import _convert_components
 from saealib.execution.evaluator import SerialEvaluator
 from saealib.execution.preparation import preparation_diagnostics
 from saealib.problem import Problem
@@ -69,7 +68,7 @@ class Runtime:
     callbacks : CallbackManager
         Manager that receives the run's lifecycle events.
     optimizer : Optimizer
-        The run's converted optimizer copy.
+        The run's prepared optimizer copy.
     """
 
     __slots__ = ("_runtime",)
@@ -84,7 +83,7 @@ class Runtime:
 
     @property
     def optimizer(self) -> Optimizer:
-        """Return the run's converted optimizer copy."""
+        """Return the run's prepared optimizer copy."""
         return self._runtime.optimization.root
 
     def step(self) -> StepStatus:
@@ -392,7 +391,6 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
             continue
         construction: list[tuple[Any, Position | None]] = []
         normal: list[tuple[Any, Position | None]] = []
-        old_style = callable(getattr(type(value), "_for_driver", None))
         attributes, _ = _instance_dictionary(value)
         if attributes:
             for name, attribute in list(attributes.items()):
@@ -402,19 +400,6 @@ def _iter_reachable(root: Any) -> Iterator[tuple[Any, Position | None]]:
                             construction.append((argument.value, None))
                     continue
                 if type(name) is not str or not name.isidentifier():
-                    continue
-                if old_style and name == "children" and type(attribute) is dict:
-                    for key, item in list(attribute.items()):
-                        if type(key) is str and key.isidentifier():
-                            path = (
-                                None
-                                if position is None
-                                else position.child_attribute(key)
-                            )
-                        else:
-                            path = _mapping_child(position, key)
-                        normal.append((item, path))
-                        normal.append((key, path))
                     continue
                 path = None if position is None else position.child_attribute(name)
                 normal.append((attribute, path))
@@ -433,7 +418,7 @@ def _prepared_copy(
     *,
     evaluator: Any = None,
 ) -> Any:
-    """Return a filled and converted deep copy of ``optimizer``."""
+    """Return a filled deep copy of ``optimizer``."""
     memo: dict[int, Any] = {}
     if isinstance(problem, Problem):
         memo[id(problem)] = problem
@@ -445,7 +430,7 @@ def _prepared_copy(
     try:
         copied = copy.deepcopy(optimizer, memo)
     except Exception as error:
-        target = _failing_object(error, copy_failure=True)
+        target = _failing_object(error)
         position = _position_of(optimizer, target)
         message = (
             f"the optimizer cannot be copied at {_where(position)}: "
@@ -465,19 +450,7 @@ def _prepared_copy(
             code=first.code,
             diagnostics=diagnostics,
         ) from error
-    try:
-        return _convert_components(copied, problem=problem)
-    except Exception as error:
-        target = _failing_object(error, copy_failure=False)
-        position = _position_of(copied, target)
-        message = (
-            f"converting the optimizer failed at {_where(position)}: "
-            f"{type(error).__name__}: {error}"
-        )
-        diagnostic = _error_diagnostic(message, position, "component_protocol_mismatch")
-        raise ConfigurationError(
-            message, code=diagnostic.code, diagnostics=(diagnostic,)
-        ) from error
+    return copied
 
 
 def _inspect_diagnostics(
@@ -537,26 +510,18 @@ def _describe_optimizer(optimizer: Component) -> list[dict[str, str | None]]:
         raise ConfigurationError(str(error)) from error
 
 
-def _failing_object(error: BaseException, *, copy_failure: bool) -> Any:
+def _failing_object(error: BaseException) -> Any:
     candidate: Any = None
     traceback = error.__traceback__
     while traceback is not None:
         frame = traceback.tb_frame
         filename = frame.f_code.co_filename.replace("\\", "/")
-        if copy_failure and filename.endswith("/copy.py"):
+        if filename.endswith("/copy.py"):
             value = frame.f_locals.get("x")
             if value is not None:
                 candidate = value
-        if (
-            copy_failure
-            and frame.f_code.co_name == "__deepcopy__"
-            and "self" in frame.f_locals
-        ):
+        if frame.f_code.co_name == "__deepcopy__" and "self" in frame.f_locals:
             candidate = frame.f_locals["self"]
-        if not copy_failure and filename.endswith("/execution/conversion.py"):
-            value = frame.f_locals.get("value")
-            if value is not None:
-                candidate = value
         traceback = traceback.tb_next
     return candidate
 

@@ -19,13 +19,6 @@ from saealib.component.roles import ParameterSpec as _ParameterSpec
 from saealib.component.roles import Role as _Role
 from saealib.component.roles import RoleMethod as _RoleMethod
 from saealib.component.roles import register_role as _register_role
-from saealib.core.contracts import ComponentContract, StateContract
-from saealib.core.state import (
-    ARCHIVES_MAIN,
-    EVALUATIONS_COUNT,
-    RUNTIME_GENERATION,
-    RUNTIME_STEP,
-)
 from saealib.exceptions import ValidationError
 from saealib.registry import register, to_spec
 
@@ -352,37 +345,6 @@ class Termination(_Component):
     def condition(self) -> TerminationCondition:
         """Return the composed termination condition (read-only)."""
         return reduce(_OrCondition, self.conditions)
-
-    def contract(self) -> ComponentContract:
-        """Return the termination contract inferred from registered conditions."""
-        state_keys = {
-            "max_fe": (EVALUATIONS_COUNT,),
-            "max_gen": (RUNTIME_GENERATION,),
-            "max_steps": (RUNTIME_STEP,),
-            "f_target": (ARCHIVES_MAIN,),
-            "stalled": (ARCHIVES_MAIN, RUNTIME_GENERATION),
-        }
-        conservative = (
-            EVALUATIONS_COUNT,
-            RUNTIME_GENERATION,
-            RUNTIME_STEP,
-            ARCHIVES_MAIN,
-        )
-        reads: list = []
-        reads_enumerable = True
-        for condition in self.conditions:
-            spec = getattr(condition, "_registry_spec", None)
-            condition_reads = (
-                state_keys.get(spec.get("type")) if isinstance(spec, dict) else None
-            )
-            reads.extend(conservative if condition_reads is None else condition_reads)
-            reads_enumerable = reads_enumerable and condition_reads is not None
-        return ComponentContract(
-            state=StateContract(
-                reads=tuple(dict.fromkeys(reads)),
-                reads_enumerable=reads_enumerable,
-            ),
-        )
 
     @classmethod
     def any_of(cls, *conditions: ConditionFunc | TerminationCondition) -> Termination:

@@ -10,11 +10,11 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import numpy as np
+from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
-from saealib.context import OptimizationState
 from saealib.operators.crossover import CrossoverSBX
 from saealib.operators.mutation import MutationPolynomial
 from saealib.operators.selection import TournamentSelection, TruncationSelection
@@ -43,8 +43,8 @@ def _setup_state(
     popsize: int,
     seed: int,
     extra_attrs: list[PopulationAttribute] | None = None,
-) -> OptimizationState:
-    """Helper to construct an OptimizationState with initialized population."""
+) -> StandaloneState:
+    """Helper to construct an StandaloneState with initialized population."""
     from _algorithm_boundary import evaluated_state
 
     return evaluated_state(prob, popsize, seed, extra_attrs)

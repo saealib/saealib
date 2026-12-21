@@ -33,7 +33,7 @@ from saealib.wrappers import (
 )
 
 if TYPE_CHECKING:
-    from saealib.core.state import ExecutionContext
+    from typing import Any
 
 
 class Mutation(Component):
@@ -138,7 +138,7 @@ class Mutation(Component):
         offspring: np.ndarray,
         mutate_range: tuple,
         rng: np.random.Generator,
-        ctx: ExecutionContext | None = None,
+        ctx: Any = None,
     ) -> np.ndarray:
         """Post-mutation lifecycle hook; override to inject custom processing.
 
@@ -165,7 +165,7 @@ class Mutation(Component):
         offspring_batch: np.ndarray,
         mutate_range: tuple,
         rng: np.random.Generator,
-        ctx: ExecutionContext | None = None,
+        ctx: Any = None,
     ) -> np.ndarray:
         """Run the post-mutation lifecycle hook for a batch.
 
@@ -209,7 +209,7 @@ class Mutation(Component):
     def with_post(
         self,
         fn: Callable[
-            [np.ndarray, tuple, np.random.Generator, ExecutionContext | None],
+            [np.ndarray, tuple, np.random.Generator, Any],
             np.ndarray,
         ],
     ) -> Self:

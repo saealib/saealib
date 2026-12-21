@@ -34,7 +34,7 @@ from saealib.wrappers import (
 )
 
 if TYPE_CHECKING:
-    from saealib.core.state import ExecutionContext
+    from typing import Any
 
 
 @runtime_parameters("prob")
@@ -142,7 +142,7 @@ class Crossover(Component):
         offspring: np.ndarray,
         parents: np.ndarray,
         rng: np.random.Generator,
-        ctx: ExecutionContext | None = None,
+        ctx: Any = None,
     ) -> np.ndarray:
         """Post-crossover lifecycle hook; override to inject custom processing.
 
@@ -169,7 +169,7 @@ class Crossover(Component):
         offspring_batch: np.ndarray,
         parents_batch: np.ndarray,
         rng: np.random.Generator,
-        ctx: ExecutionContext | None = None,
+        ctx: Any = None,
     ) -> np.ndarray:
         """Run the post-crossover lifecycle hook for a batch.
 
@@ -216,7 +216,7 @@ class Crossover(Component):
     def with_post(
         self,
         fn: Callable[
-            [np.ndarray, np.ndarray, np.random.Generator, ExecutionContext | None],
+            [np.ndarray, np.ndarray, np.random.Generator, Any],
             np.ndarray,
         ],
     ) -> Self:

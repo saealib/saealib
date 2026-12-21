@@ -12,8 +12,8 @@ from saealib.exceptions import ValidationError
 
 if TYPE_CHECKING:
     from saealib.comparators import Comparator
-    from saealib.context import OptimizationState
     from saealib.execution.history import History
+    from saealib.execution.observation import OptimizationState
 
 
 _HISTORY_X_NAMES = {
@@ -275,8 +275,7 @@ class Result:
     def population(self):
         """Return the population referenced by the optimization state.
 
-        The ``objective_source`` column tells true from predicted rows; see
-        :class:`~saealib.context.OptimizationState` for its codes.
+        The ``objective_source`` column tells true from predicted rows.
         """
         return self.ctx.population
 

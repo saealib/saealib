@@ -73,11 +73,6 @@ class _RefusesCopy(RandomInitializer):
         raise RuntimeError("cannot copy this component")
 
 
-class _RefusesConversion:
-    def _for_driver(self) -> Any:
-        raise RuntimeError("broken conversion")
-
-
 class _UncopyableEvaluator(SerialEvaluator):
     def __deepcopy__(self, memo: Any) -> Any:
         del memo
@@ -331,31 +326,6 @@ def test_an_uncopyable_component_is_refused_with_its_position_and_reason() -> No
     with pytest.raises(ConfigurationError, match="cannot copy this component"):
         optimizer.describe()
     assert optimizer.initializer is initializer
-
-
-def test_a_refused_conversion_is_refused_at_its_position_and_reported() -> None:
-    strategy = IndividualBasedStrategy(0.1)
-    strategy.algorithm = _RefusesConversion()
-    optimizer = _configured(
-        _problem(),
-        strategy=strategy,
-    )
-
-    with pytest.raises(ConfigurationError) as refused:
-        optimizer.create_runtime(seed=1)
-    assert "strategy.algorithm" in str(refused.value)
-    assert "broken conversion" in str(refused.value)
-
-    errors = optimizer.validate()
-    assert any(
-        "strategy.algorithm" in issue and "broken conversion" in issue
-        for issue in errors
-    )
-    diagnostics = [
-        item for item in optimizer.diagnose() if item.severity is Severity.ERROR
-    ]
-    assert diagnostics
-    assert str(diagnostics[0].path) == "strategy.algorithm"
 
 
 def test_validate_and_diagnose_report_a_refused_fill_at_its_position() -> None:

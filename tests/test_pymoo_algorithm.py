@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _algorithm_boundary import tell as algorithm_tell
 from pymoo.algorithms.moo.nsga2 import NSGA2
@@ -18,7 +19,6 @@ from saealib.algorithms.pymoo_algorithm import (
     _mirror_engine_population,
 )
 from saealib.comparators import NSGA2Comparator, SingleObjectiveComparator
-from saealib.context import OptimizationState
 from saealib.exceptions import ConfigurationError
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
@@ -36,7 +36,7 @@ class _DummyProvider:
 
 
 class _CountingContext:
-    def __init__(self, ctx: OptimizationState) -> None:
+    def __init__(self, ctx: StandaloneState) -> None:
         self._ctx = ctx
         self.population_lookups = 0
 
@@ -91,7 +91,7 @@ def _make_ctx(
     rng_seed: int = 0,
     with_ids: bool = False,
     with_objective_source: bool = False,
-) -> OptimizationState:
+) -> StandaloneState:
     rng = np.random.default_rng(rng_seed)
     attrs = [
         PopulationAttribute("x", float, (problem.dim,), default=np.nan),
@@ -120,7 +120,7 @@ def _make_ctx(
     pareto_arc = ParetoArchive(
         attrs, init_capacity=n_pop + 5, direction=problem.direction
     )
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=arc,
@@ -154,7 +154,7 @@ class TestPymooAlgorithmAskTell:
         algorithm_ask(algo, ctx, _DummyProvider())
 
         counting_ctx = _CountingContext(ctx)
-        algorithm_ask(algo, cast(OptimizationState, counting_ctx), _DummyProvider())
+        algorithm_ask(algo, cast(StandaloneState, counting_ctx), _DummyProvider())
         assert counting_ctx.population_lookups == 1
         _mirror_engine_population(
             counting_ctx.population,
@@ -317,14 +317,13 @@ class TestPymooSyncPopulationIdContinuity:
         pareto_arc = ParetoArchive(
             attrs, init_capacity=N_POP + 5, direction=problem.direction
         )
-        ctx = OptimizationState(
+        ctx = StandaloneState(
             problem=problem,
             population=pop,
             archive=arc,
             pareto_archive=pareto_arc,
             rng=np.random.default_rng(0),
         )
-        ctx.candidate_id_allocator.allocate(N_POP)  # keep ahead of seeded ids
 
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.array([problem.func(x) for x in cand.x]))
@@ -356,7 +355,6 @@ class TestPymooSyncPopulationIdContinuity:
         algo = PymooAlgorithm(PymooGA(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True)
         ctx.population.update_array("x", np.zeros_like(ctx.population.x))
-        ctx.candidate_id_allocator.allocate(N_POP)
 
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.array([problem.func(x) for x in cand.x]))
@@ -377,7 +375,6 @@ class TestPymooSyncPopulationIdContinuity:
         problem = _make_problem()
         algo = PymooAlgorithm(NSGA2(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True)
-        ctx.candidate_id_allocator.allocate(N_POP)
         parent_ids = ctx.population.get_array("id").copy()
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         offspring_ids = cand.get_array("id").copy()
@@ -401,7 +398,6 @@ class TestPymooSyncPopulationIdContinuity:
         problem = _make_problem()
         algo = PymooAlgorithm(NSGA2(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True, with_objective_source=True)
-        ctx.candidate_id_allocator.allocate(N_POP)
         parent_sources = (np.arange(N_POP) % 2).astype(np.uint8)
         ctx.population.update_array("objective_source", parent_sources)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
@@ -429,7 +425,6 @@ class TestPymooSyncPopulationIdContinuity:
         problem = _make_problem()
         algo = PymooAlgorithm(NSGA2(pop_size=N_POP), allow_partial_tell=True)
         ctx = _make_ctx(algo, problem, with_ids=True)
-        ctx.candidate_id_allocator.allocate(N_POP)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         infill_ids = cand.get_array("id").copy()
         selected_idx = np.array([1, 3, 6, 9], dtype=np.intp)
@@ -447,7 +442,6 @@ class TestPymooSyncPopulationIdContinuity:
         problem = _make_problem()
         algo = PymooAlgorithm(NSGA2(pop_size=N_POP))
         ctx = _make_ctx(algo, problem, with_ids=True)
-        ctx.candidate_id_allocator.allocate(N_POP)
         cand = algorithm_ask(algo, ctx, _DummyProvider())
         cand.update_array("f", np.zeros((len(cand), 1), dtype=np.float64))
         algorithm_tell(algo, ctx, cand, _DummyProvider())

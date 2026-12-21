@@ -3,9 +3,12 @@
 import numpy as np
 import pytest
 
+from saealib.component import Component
+from saealib.crossover import CrossoverSBX
 from saealib.exceptions import ValidationError
 from saealib.planning import RatioEvaluation
 from saealib.registry import (
+    _REGISTRY,
     _inject_params,
     _strip_params,
     build,
@@ -70,6 +73,24 @@ class KwargsWithNamed:
 class ModuleLevelFallback:
     def __init__(self, note: str = "default"):
         self.note = note
+
+
+class RenamedParameterComponent(Component):
+    def __init__(self, label: str = "default", scale: float = 2.0):
+        self._label = label
+        self.scale = scale * 2
+
+
+class SettingsHolder(Component):
+    def __init__(self, settings=None):
+        self.settings = settings
+
+
+class ReservedRngHolder(Component):
+    def __init__(self, child, ratio=0.5, rng=None):
+        self._child = child
+        self._ratio = ratio
+        self._rng = rng
 
 
 class ComponentWithoutSerializableState:
@@ -169,6 +190,32 @@ class TestBuild:
         assert obj.wheels == 3
         assert obj.engine is None
 
+    def test_build_preserves_plain_literal_marker_dictionary_as_data(self):
+        payload = {"$literal": {"a": 1}}
+        assert build(payload) == payload
+        obj = build({"type": "Car", "params": {"engine": payload}})
+        assert obj.engine == payload
+
+    def test_builds_a_component_registered_under_literal_type_name(self):
+        class LiteralNamed:
+            def __init__(self, n: int = 42):
+                self.n = n
+
+        existing = _REGISTRY.get("$literal")
+        register("$literal")(LiteralNamed)
+        try:
+            spec = to_spec(LiteralNamed())
+            assert spec == {"type": "$literal", "params": {"n": 42}}
+            rebuilt = build(spec)
+            assert isinstance(rebuilt, LiteralNamed)
+            assert rebuilt.n == 42
+            assert build({"type": "$literal", "value": {"x": 1}}) == {"x": 1}
+        finally:
+            if existing is None:
+                _REGISTRY.pop("$literal", None)
+            else:
+                _REGISTRY["$literal"] = existing
+
     def test_build_unknown_type_raises_validation_error(self):
         with pytest.raises(ValidationError):
             build({"type": "NoSuchThing", "params": {}})
@@ -256,6 +303,65 @@ class TestToSpec:
     def test_registered_instance_reflects_constructor_params(self):
         obj = Engine(power=42)
         assert to_spec(obj) == {"type": "Engine", "params": {"power": 42}}
+
+    def test_component_arguments_prefer_live_same_named_attributes(self):
+        component = RenamedParameterComponent(label="kept", scale=1.5)
+        spec = to_spec(component)
+        assert spec["params"] == {"label": "kept", "scale": 3.0}
+        rebuilt = build(spec)
+        assert rebuilt._label == "kept"
+        assert rebuilt.scale == 6.0
+
+    def test_live_crossover_probability_is_serialized(self):
+        operator = CrossoverSBX(prob=0.9, eta=15.0)
+        operator.prob = 0.5
+        spec = to_spec(operator)
+        assert spec["params"]["prob"] == pytest.approx(0.5)
+        rebuilt = build(spec)
+        assert rebuilt.prob == pytest.approx(0.5)
+
+    def test_component_without_a_construction_record_is_refused(self):
+        component = RenamedParameterComponent.__new__(RenamedParameterComponent)
+        component._label = "raw"
+        with pytest.raises(ValidationError, match="no construction record"):
+            to_spec(component)
+
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            {"type": "custom", "x": 1},
+            {"callable": "math.isnan"},
+            {"nested": {"type": "custom"}, "items": [{"callable": "math.isnan"}]},
+        ],
+        ids=["type_key", "callable_key", "nested"],
+    )
+    def test_user_dictionaries_survive_a_spec_round_trip(self, settings):
+        spec = to_spec(SettingsHolder(settings))
+        rebuilt = build(spec)
+        assert rebuilt.settings == settings
+
+    def test_reserved_rng_argument_serializes_the_construction_record(self):
+        register("RegistryReservedRngHolder")(ReservedRngHolder)
+        child = CrossoverSBX(prob=0.9, eta=15.0)
+        alias = ReservedRngHolder(child, ratio=0.42, rng=17)
+        spec = to_spec(alias)
+        assert spec["params"]["ratio"] == pytest.approx(0.42)
+        assert spec["params"]["rng"] == 17
+        rebuilt = build(spec)
+        assert rebuilt._ratio == pytest.approx(0.42)
+        assert rebuilt._rng == 17
+        assert to_spec(rebuilt) == spec
+
+    def test_build_reads_existing_stage_metadata(self):
+        obj = build(
+            {
+                "type": "Engine",
+                "params": {"power": 3},
+                "_registry_stage_metadata": {"label": "stored"},
+            }
+        )
+        assert obj.power == 3
+        assert obj.label == "stored"
 
     def test_nested_registered_instance_recurses(self):
         car = Car(engine=Engine(power=7), wheels=3)
@@ -582,6 +688,10 @@ class TestStripParams:
         _strip_params(spec, "dim")
         assert spec == {"type": "Engine", "params": {"power": 1, "dim": 3}}
 
+    def test_leaves_literal_control_mapping_untouched(self):
+        spec = {"type": "$literal", "value": {"dim": 3}}
+        assert _strip_params(spec, "dim") == spec
+
 
 class TestTopLevelExport:
     def test_register_importable_from_top_level(self):
@@ -646,3 +756,7 @@ class TestInjectParams:
         spec = {"type": "Engine", "params": {}}
         _inject_params(spec, power=250)
         assert spec == {"type": "Engine", "params": {}}
+
+    def test_leaves_literal_control_mapping_untouched(self):
+        spec = {"type": "$literal", "value": {"power": 1}}
+        assert _inject_params(spec, power=250) == spec

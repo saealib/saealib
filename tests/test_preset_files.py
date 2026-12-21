@@ -14,6 +14,7 @@ import yaml
 from saealib import (
     GA,
     CrossoverBLXAlpha,
+    CrossoverSBX,
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
@@ -31,7 +32,9 @@ from saealib import (
     save_preset,
 )
 from saealib.acquisition import MeanPrediction, NoveltyAcquisition
+from saealib.acquisition.ehvi import EHVIAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.crossover import CrossoverCategorical, CrossoverIntegerSBX
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
 from saealib.registry import register, to_spec
@@ -93,6 +96,166 @@ def test_saved_preset_round_trips_each_strategy_composition(
     assert to_spec(reloaded) == to_spec(optimizer)
 
 
+def test_saved_preset_writes_live_value_when_same_named_attribute_exists(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_RecordedArgumentStrategy(ratio=0.42)
+    )
+
+    path = save_preset(optimizer, tmp_path / "live_argument.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["ratio"] == pytest.approx(0.84)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy.ratio == pytest.approx(1.68)
+
+    assert optimizer.strategy.ratio == pytest.approx(0.84)
+
+
+def test_saved_preset_uses_recorded_value_when_attribute_has_another_name(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_PrivateArgumentStrategy(ratio=0.42)
+    )
+
+    path = save_preset(optimizer, tmp_path / "private_argument.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["ratio"] == pytest.approx(0.42)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy._r == pytest.approx(0.42)
+
+    assert optimizer.strategy._r == pytest.approx(0.42)
+    assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_saved_preset_writes_live_crossover_probability(tmp_path: Path) -> None:
+    problem = _problem()
+    crossover = CrossoverSBX(prob=0.9, eta=15.0)
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                crossover,
+                MutationUniform(prob_var=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        ),
+    )
+    crossover.prob = 0.5
+
+    path = save_preset(optimizer, tmp_path / "crossover_probability.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    crossover_spec = saved["strategy"]["params"]["algorithm"]["params"]["crossover"]
+    assert crossover_spec["params"]["prob"] == pytest.approx(0.5)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    reloaded_crossover = reloaded.strategy.algorithm.crossover
+    assert reloaded_crossover.prob == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"type": "custom", "x": 1},
+        {"callable": "math.isnan"},
+        {"nested": {"type": "custom"}, "items": [{"callable": "math.isnan"}]},
+        {"$literal": {"x": 1}},
+    ],
+    ids=["type_key", "callable_key", "nested", "literal_key"],
+)
+def test_saved_preset_keeps_user_dictionaries_apart_from_specs(
+    tmp_path: Path, settings: dict[str, Any]
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(problem, strategy=_SettingsStrategy(settings))
+
+    path = save_preset(optimizer, tmp_path / "settings.yaml")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+
+    assert reloaded.strategy.settings == settings
+    assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_saved_preset_with_spec_like_user_dictionary_uses_schema_version_three(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_SettingsStrategy({"type": "custom", "x": 1})
+    )
+
+    path = save_preset(optimizer, tmp_path / "settings.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+
+    assert saved["schema_version"] == 3
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy.settings == {"type": "custom", "x": 1}
+
+
+def test_save_preset_refuses_explicit_generator_for_reserved_argument(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        acquisition=EHVIAcquisition(n_samples=8, rng=np.random.default_rng(22)),
+    )
+    destination = tmp_path / "generator.yaml"
+
+    with pytest.raises(ValidationError, match="rng"):
+        save_preset(optimizer, destination)
+
+    assert not destination.exists()
+
+
+def test_schema_two_preset_reads_literal_marker_dictionary_as_user_data(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "schema_two.yaml"
+    path.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 2
+            strategy:
+              type: PresetSettingsStrategy
+              params:
+                settings:
+                  $literal:
+                    x: 1
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_preset(path)
+
+    assert loaded["strategy"].settings == {"$literal": {"x": 1}}
+
+
+def test_load_preset_keeps_reading_component_stage_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "metadata.yaml"
+    path.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 2
+            strategy:
+              type: DirectStrategy
+              params: {}
+              _registry_stage_metadata:
+                label: stored
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_preset(path)
+
+    assert loaded["strategy"].label == "stored"
+
+
 def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     problem = _problem()
     optimizer = driving.Optimizer(
@@ -118,6 +281,63 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
         or saved["strategy"]["params"]["evaluation_planner"]["type"]
         == "saealib.planning._StrategyRatioPlanner"
     )
+
+
+@register("PresetRecordedArgumentStrategy")
+class _RecordedArgumentStrategy(DirectStrategy):
+    def __init__(
+        self,
+        ratio: float = 0.5,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            None,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+        )
+        self.ratio = ratio * 2
+
+
+@register("PresetPrivateArgumentStrategy")
+class _PrivateArgumentStrategy(DirectStrategy):
+    def __init__(
+        self,
+        ratio: float = 0.5,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            None,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+        )
+        self._r = ratio
+
+
+@register("PresetSettingsStrategy")
+class _SettingsStrategy(DirectStrategy):
+    def __init__(
+        self,
+        settings: Any = None,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            None,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+        )
+        self.settings = settings
 
 
 @register("PresetTemplateHolderStrategy")
@@ -578,6 +798,87 @@ def test_explicit_none_components_round_trip(tmp_path: Path) -> None:
     reloaded = driving.Optimizer(problem, **loaded)
     assert to_spec(reloaded) == to_spec(optimizer)
     assert reloaded._omitted_components == set()
+
+
+def test_saved_preset_keeps_construction_time_default_typed_rates(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=_ga()))
+    path = save_preset(optimizer, tmp_path / "default_typed.yaml")
+
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
+    assert algorithm_params["integer_crossover"]["params"]["prob"] == pytest.approx(0.7)
+    assert algorithm_params["categorical_crossover"]["params"]["prob"] == pytest.approx(
+        0.7
+    )
+    assert algorithm_params["integer_mutation"]["params"]["prob_var"] == (
+        pytest.approx(0.3)
+    )
+    assert algorithm_params["categorical_mutation"]["params"]["prob_var"] == (
+        pytest.approx(0.3)
+    )
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    algorithm = reloaded.strategy.algorithm
+    algorithm.crossover.prob = 0.25
+    algorithm.mutation.prob_var = 0.2
+    assert algorithm.integer_crossover.prob == pytest.approx(0.7)
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.7)
+    assert algorithm.integer_mutation.prob_var == pytest.approx(0.3)
+    assert algorithm.categorical_mutation.prob_var == pytest.approx(0.3)
+
+
+def test_saved_preset_serializes_changed_default_typed_operator(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    ga = _ga()
+    ga.integer_crossover.eta = 42.0
+    ga.integer_mutation.prob = 0.6
+    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
+    path = tmp_path / "changed_typed.yaml"
+
+    save_preset(optimizer, path)
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
+    assert algorithm_params["integer_crossover"]["params"]["eta"] == pytest.approx(42.0)
+    assert algorithm_params["integer_mutation"]["params"]["prob"] == pytest.approx(0.6)
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    algorithm = reloaded.strategy.algorithm
+    assert algorithm.integer_crossover.eta == pytest.approx(42.0)
+    assert algorithm.integer_mutation.prob == pytest.approx(0.6)
+
+
+def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
+    problem = _problem()
+    ga = GA(
+        CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+        MutationUniform(prob_var=0.3),
+        SequentialSelection(),
+        TruncationSelection(),
+        integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0),
+        categorical_crossover=CrossoverCategorical(0.3),
+    )
+    optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
+    path = save_preset(optimizer, tmp_path / "explicit_typed.yaml")
+
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
+    assert algorithm_params["integer_crossover"]["params"]["prob"] == (
+        pytest.approx(0.4)
+    )
+    assert algorithm_params["categorical_crossover"]["params"]["prob"] == (
+        pytest.approx(0.3)
+    )
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    algorithm = reloaded.strategy.algorithm
+    algorithm.crossover.prob = 0.1
+    assert algorithm.integer_crossover.prob == pytest.approx(0.4)
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.3)
 
 
 def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> None:

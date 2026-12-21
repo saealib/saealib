@@ -942,9 +942,13 @@ def test_pymoo_operators_run_in_driven_ga_and_crossover_prob_is_settable() -> No
         run.request(SetParameter(run.tree.position_of(crossover), "prob", 0.25))
         assert run.step() is StepStatus.ADVANCED
         assert crossover.prob == 0.25
-        with pytest.raises(ConfigurationError) as refused:
-            run.request(SetParameter(run.tree.position_of(mutation), "prob", 0.5))
-        assert refused.value.code == "parameter_not_settable"
+        old_mutation = algorithm.mutation
+        run.request(SetParameter(run.tree.position_of(old_mutation), "prob", 0.5))
+        assert run.step() is StepStatus.ADVANCED
+        assert algorithm.mutation is not old_mutation
+        assert algorithm.mutation.prob == 0.5
+        assert algorithm.mutation.prob_var is None
+        assert old_mutation.prob == 1.0
         assert _drive(run)[-1] is StepStatus.FINISHED
         obs = run.optimization.observation
         assert (obs.gen, obs.fe) == (2, 12)

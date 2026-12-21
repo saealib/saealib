@@ -63,7 +63,12 @@ from saealib.component.bindings import (
     _data_descriptor,
     _stored_binding,
 )
-from saealib.component.config import capture_configuration
+from saealib.component.config import (
+    _construction_argument_names,
+    _construction_argument_value,
+    _rebuild_construction,
+    capture_configuration,
+)
 from saealib.component.parameters import (
     _RESERVED_PARAMETER_NAMES,
     _parameter_advice,
@@ -382,6 +387,7 @@ class _Record:
     name: str | None = None
     source: str | None = None
     transition: Any = None
+    arguments: tuple[str, ...] = ()
 
     def key(self) -> tuple[Any, ...]:
         """Return the key the record deduplicates under."""
@@ -2097,10 +2103,18 @@ def _accept_command(
                 f"{position} is not a position of the run's component tree",
                 _NOT_PLACED,
             )
-        _check_value_target(component, position, command.name)
-        return _value_record(
-            runtime, position, component, command.name, command.value, source
+        record = _parameter_change_record(
+            runtime,
+            position,
+            component,
+            command.name,
+            command.value,
+            source,
+            earlier,
+            pending=False,
         )
+        assert record is not None
+        return record
     position = command.parsed
     return _place_record(
         runtime,
@@ -2110,6 +2124,182 @@ def _accept_command(
         earlier,
         command.transition,
     )
+
+
+def _is_plain_value(value: Any) -> bool:
+    """Return whether a value is neither a component nor a container of them."""
+    return not _is_component(value) and not _holds_component(value, set())
+
+
+def _is_child_position(
+    runtime: Any, position: Position, component: Any, name: str
+) -> bool:
+    """Return whether a component attribute name is a child position or slot."""
+    prefix = position.child_attribute(name)
+    for placed in runtime._tables.tree:
+        if len(placed.parts) >= len(prefix.parts) and (
+            placed.parts[: len(prefix.parts)] == prefix.parts
+        ):
+            return True
+    if name in _declared_children(type(component)):
+        return True
+    live = _raw_value(component, name)
+    return live is not MISSING and _holds_component(live, set())
+
+
+def _rebuild_component_or_error(
+    component: Any, name: str, value: Any, position: Position
+) -> Any:
+    """Rebuild one component, refusing a constructor failure at the position."""
+    try:
+        return _rebuild_construction(component, name, value)
+    except ConfigurationError:
+        raise
+    except Exception as error:
+        raise _config_error(
+            position,
+            f"rebuilding {type(component).__name__} for {name!r} failed: "
+            f"{type(error).__name__}: {error}",
+            _REFUSED,
+        ) from error
+
+
+def _pending_rebuild_record(
+    runtime: Any,
+    position: Position,
+    component: Any,
+    changes: tuple[tuple[str, Any], ...],
+    names: tuple[str, ...],
+    source: str | None,
+    earlier: Callable[[], list[Position]],
+) -> _Record:
+    """Build one pending replacement applying the named constructor changes."""
+    if not position.parts:
+        raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
+    rebuilt = component
+    for changed_name, changed_value in changes:
+        rebuilt = _rebuild_component_or_error(
+            rebuilt, changed_name, changed_value, position
+        )
+    record = _accept_command(
+        runtime, ReplaceComponent(position, rebuilt), source, earlier
+    )
+    return replace(record, arguments=names)
+
+
+def _rebuild_parameter_record(
+    runtime: Any,
+    position: Position,
+    component: Any,
+    name: str,
+    value: Any,
+    source: str | None,
+    earlier: Callable[[], list[Position]],
+) -> _Record:
+    """Rebuild the owner with one constructor argument and place it by replacement."""
+    commit = runtime._commit
+    key = _place_key(position)
+    held_record = (
+        commit.lookup(key) if commit is not None else runtime._records.get(key)
+    )
+    held_names = (
+        held_record.arguments
+        if held_record is not None
+        and held_record.kind is _PLACE
+        and held_record.arguments
+        else ()
+    )
+    base = held_record.value if held_names else component
+    names = held_names if name in held_names else (*held_names, name)
+    return _pending_rebuild_record(
+        runtime,
+        position,
+        base,
+        ((name, value),),
+        names,
+        source,
+        earlier,
+    )
+
+
+def _cancel_rebuilt_argument_record(
+    runtime: Any,
+    position: Position,
+    component: Any,
+    held_record: _Record,
+    name: str,
+    source: str | None,
+    earlier: Callable[[], list[Position]],
+) -> _Record | None:
+    """Cancel one pending constructor argument, or return None for the last."""
+    remaining = tuple(item for item in held_record.arguments if item != name)
+    if not remaining:
+        return None
+    changes: list[tuple[str, Any]] = []
+    for item in remaining:
+        found, held = _construction_argument_value(held_record.value, item)
+        if not found:
+            raise _config_error(
+                position,
+                f"the pending value of {item!r} cannot be kept while cancelling "
+                f"{name!r}",
+                _REFUSED,
+            )
+        changes.append((item, held))
+    return _pending_rebuild_record(
+        runtime,
+        position,
+        component,
+        tuple(changes),
+        remaining,
+        source,
+        earlier,
+    )
+
+
+def _parameter_change_record(
+    runtime: Any,
+    position: Position,
+    component: Any,
+    name: str,
+    value: Any,
+    source: str | None,
+    earlier: Callable[[], list[Position]],
+    *,
+    pending: bool,
+) -> _Record | None:
+    """Resolve one pending or SetParameter change at a bound component.
+
+    Declared settable names become value records.  A plain value for another
+    constructor argument rebuilds the owner and places it as an ordinary
+    replacement.  A pending write returns ``None`` for the child placement
+    path the caller already uses; a ``SetParameter`` command refuses the name
+    as it did for an undeclared parameter.
+    """
+    if _binding_of(component) is None:
+        raise _config_error(
+            position,
+            f"{type(component).__name__} is not bound to a run",
+            _UNBOUND,
+        )
+    if name in _RESERVED_PARAMETER_NAMES:
+        raise _reserved_error(component, name)
+    if name in settable_parameters(type(component)):
+        return _value_record(runtime, position, component, name, value, source)
+    argument_names = _construction_argument_names(component)
+    if (
+        argument_names is not None
+        and name in argument_names
+        and _is_plain_value(value)
+        and not _is_child_position(runtime, position, component, name)
+    ):
+        return _rebuild_parameter_record(
+            runtime, position, component, name, value, source, earlier
+        )
+    if pending:
+        return None
+    _check_declared_parameter(component, position, name)
+    raise AssertionError("an undeclared parameter refusal must raise")
 
 
 def _owning_problem(runtime: Any, position: Position) -> Any:
@@ -2150,16 +2340,25 @@ def _record_pending(
         ) from None
     if name in _RESERVED_PARAMETER_NAMES:
         raise _reserved_error(component, name)
-    if name in settable_parameters(type(component)):
-        command: SetParameter | ReplaceComponent = SetParameter(position, name, value)
-    elif not name.isidentifier():
+    if not name.isidentifier():
         raise _config_error(
             position,
             f"{name!r} is not a Python identifier, so no position can name it",
             _PLACEMENT,
         )
-    else:
-        command = ReplaceComponent(position.child_attribute(name), value)
+    record = _parameter_change_record(
+        runtime,
+        position,
+        component,
+        name,
+        value,
+        source,
+        runtime._earlier,
+        pending=True,
+    )
+    if record is not None:
+        return record
+    command = ReplaceComponent(position.child_attribute(name), value)
     return _accept_command(runtime, command, source, runtime._earlier)
 
 

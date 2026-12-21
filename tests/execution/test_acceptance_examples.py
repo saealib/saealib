@@ -37,7 +37,7 @@ from saealib.acquisition import MeanPrediction
 from saealib.algorithms.base import Algorithm
 from saealib.algorithms.genome_ga import GenomeGA
 from saealib.component.parameters import runtime_parameters
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import ValidationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import Optimizer, StepStatus
 from saealib.execution.evaluator import SerialEvaluator
@@ -683,7 +683,9 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
         assert changed_spread > unchanged_spread
 
 
-def test_a_population_size_change_is_refused_and_keeps_the_published_config() -> None:
+def test_a_population_size_change_rebuilds_the_algorithm_and_recomputes_weights() -> (
+    None
+):
     problem = _problem()
     bounds = problem.space.services.require("BoundsService")
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
@@ -697,19 +699,18 @@ def test_a_population_size_change_is_refused_and_keeps_the_published_config() ->
         assert runtime.step() is StepStatus.ADVANCED
         position = runtime.tree.position_of(algorithm)
         version = runtime.configuration_version
-        published = runtime.optimization.published
         weights = algorithm.weights.copy()
-        with pytest.raises(ConfigurationError) as refused:
-            runtime.request(SetParameter(position, "pop_size", 8))
-        assert refused.value.code == "parameter_not_settable"
-        message = refused.value.diagnostics[0].message
-        assert "_PlainCMAES" in message
-        assert "@runtime_parameters" in message
-        assert "@updates" in message
-        assert runtime.configuration_version == version
-        assert runtime.optimization.published is published
+        runtime.request(SetParameter(position, "pop_size", 8))
+        assert runtime.step() is StepStatus.ADVANCED
+        rebuilt = runtime.optimization.root.strategy.algorithm
+        assert rebuilt is not algorithm
+        assert rebuilt.pop_size == 8
+        assert rebuilt.sigma == pytest.approx(0.5)
+        np.testing.assert_array_equal(rebuilt.bounds.bounds[0], bounds.bounds[0])
+        np.testing.assert_array_equal(rebuilt.bounds.bounds[1], bounds.bounds[1])
+        assert rebuilt.mu == 4
+        assert rebuilt.weights.shape == (4,)
+        assert rebuilt.weights.sum() == pytest.approx(1.0)
         assert algorithm.pop_size == 6
         np.testing.assert_array_equal(algorithm.weights, weights)
-        assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.configuration_version == version
-        assert algorithm.pop_size == 6
+        assert runtime.configuration_version > version

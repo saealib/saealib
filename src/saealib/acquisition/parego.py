@@ -76,7 +76,11 @@ class ParEGOAcquisition(PointwiseAcquisition):
         direction: np.ndarray | None = None,
     ) -> None:
         self.alpha = alpha
-        self._rng = rng if rng is not None else np.random.default_rng()
+        if rng is None:
+            from saealib.execution._random_streams import _standalone_generator
+
+            rng = _standalone_generator()
+        self._rng = rng
         self.direction = direction
 
     def _scalarize(

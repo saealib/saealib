@@ -7,6 +7,7 @@ import pickle
 import numpy as np
 import pytest
 
+import saealib.initializers.initializer as initializer_module
 from saealib import (
     GA,
     CrossoverBLXAlpha,
@@ -60,6 +61,42 @@ class TestInitializerSizeValidation:
 
     def test_equal_sizes_are_allowed(self, initializer_class):
         initializer_class(5, 5)
+
+
+def test_lhs_samples_use_managed_qmc_entry(monkeypatch) -> None:
+    from saealib.execution import _random_streams
+
+    calls: list[tuple[int, int, int]] = []
+
+    def samples(dim: int, seed: int, count: int) -> np.ndarray:
+        calls.append((dim, seed, count))
+        return np.zeros((count, dim))
+
+    monkeypatch.setattr(_random_streams, "_qmc_latin_hypercube", samples)
+    problem = _make_problem()
+    result = initializer_module._lhs_samples(problem, 123, 4)
+    assert calls == [(DIM, 123, 4)]
+    assert result.shape == (4, DIM)
+    assert np.all(result >= np.asarray(LB))
+    assert np.all(result <= np.asarray(UB))
+
+
+def test_sobol_samples_use_managed_qmc_entry(monkeypatch) -> None:
+    from saealib.execution import _random_streams
+
+    calls: list[tuple[int, int, int]] = []
+
+    def samples(dim: int, seed: int, count: int) -> np.ndarray:
+        calls.append((dim, seed, count))
+        return np.zeros((count, dim))
+
+    monkeypatch.setattr(_random_streams, "_qmc_sobol_samples", samples)
+    problem = _make_problem()
+    result = initializer_module._sobol_samples(problem, 123, 4)
+    assert calls == [(DIM, 123, 4)]
+    assert result.shape == (4, DIM)
+    assert np.all(result >= np.asarray(LB))
+    assert np.all(result <= np.asarray(UB))
 
 
 # ---------------------------------------------------------------------------

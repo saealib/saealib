@@ -78,17 +78,39 @@ def _fresh_entropy() -> int:
     return cast(int, np.random.SeedSequence().entropy)
 
 
-def _standalone_generator() -> np.random.Generator:
-    """Return a generator seeded from fresh operating-system entropy.
+def _standalone_generator(seed: int | None = None) -> np.random.Generator:
+    """Return a generator seeded from fresh entropy or an explicit seed.
+
+    Parameters
+    ----------
+    seed : int or None, optional
+        Explicit seed for a standalone call, or ``None`` for fresh operating
+        system entropy.
 
     Returns
     -------
     numpy.random.Generator
-        Generator in the initial state of fresh entropy.
+        Generator in the initial state of the seed or fresh entropy.
     """
-    return np.random.Generator(
-        np.random.PCG64(np.random.SeedSequence(_fresh_entropy()))
-    )
+    if seed is None:
+        return np.random.Generator(
+            np.random.PCG64(np.random.SeedSequence(_fresh_entropy()))
+        )
+    return np.random.Generator(np.random.PCG64(np.random.SeedSequence(seed)))
+
+
+def _qmc_latin_hypercube(dim: int, seed: int, count: int) -> np.ndarray:
+    """Return Latin-hypercube samples from a stream-drawn integer seed."""
+    from scipy.stats import qmc
+
+    return qmc.LatinHypercube(d=dim, rng=seed).random(count)
+
+
+def _qmc_sobol_samples(dim: int, seed: int, count: int) -> np.ndarray:
+    """Return scrambled Sobol samples from a stream-drawn integer seed."""
+    from scipy.stats import qmc
+
+    return qmc.Sobol(d=dim, scramble=True, seed=seed).random(count)
 
 
 def _prefixes(position: Position) -> tuple[Position, ...]:

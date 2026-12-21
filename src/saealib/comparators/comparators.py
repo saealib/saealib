@@ -1721,7 +1721,12 @@ class NSGA3Comparator(ParetoComparator):
         )
         self._reference_points = np.asarray(reference_points, dtype=float)
         self.seed = seed
-        self._rng = np.random.default_rng(seed) if seed is not None else None
+        if seed is None:
+            self._rng = None
+        else:
+            from saealib.execution._random_streams import _standalone_generator
+
+            self._rng = _standalone_generator(seed)
         self._cache_token = object()
 
     @property
@@ -1736,7 +1741,9 @@ class NSGA3Comparator(ParetoComparator):
         if _binding_of(self) is not None:
             return self.rng
         if self._rng is None:
-            self._rng = np.random.default_rng()
+            from saealib.execution._random_streams import _standalone_generator
+
+            self._rng = _standalone_generator()
         return self._rng
 
     def rank_population(self, population: Population) -> np.ndarray:

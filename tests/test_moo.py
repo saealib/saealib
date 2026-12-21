@@ -2893,6 +2893,48 @@ class TestNSGA3Comparator:
         assert isinstance(rng, np.random.Generator)
         assert comp._tie_rng() is rng
 
+    def test_explicit_seed_uses_standalone_generator(self, monkeypatch) -> None:
+        from saealib.execution import _random_streams
+
+        calls: list[int | None] = []
+
+        def generator(seed: int | None = None) -> np.random.Generator:
+            calls.append(seed)
+            assert seed is not None
+            return np.random.default_rng(seed)
+
+        monkeypatch.setattr(_random_streams, "_standalone_generator", generator)
+        ref = np.array([[0.0, 1.0], [1.0, 0.0]])
+        comp = NSGA3Comparator(ref, seed=7)
+        assert calls == [7]
+        assert comp._rng is not None
+        assert (
+            comp._rng.bit_generator.state
+            == np.random.default_rng(7).bit_generator.state
+        )
+
+    def test_unseeded_comparator_generators_use_standalone_entry(
+        self, monkeypatch
+    ) -> None:
+        from saealib.execution import _random_streams
+
+        calls: list[int | None] = []
+        sentinel = np.random.default_rng(5)
+
+        def generator(seed: int | None = None) -> np.random.Generator:
+            calls.append(seed)
+            return sentinel
+
+        monkeypatch.setattr(_random_streams, "_standalone_generator", generator)
+        ref = np.array([[0.0, 1.0], [1.0, 0.0]])
+        comp = NSGA3Comparator(ref)
+        assert comp._rng is None
+        assert calls == []
+        assert comp._tie_rng() is sentinel
+        assert calls == [None]
+        assert comp._tie_rng() is sentinel
+        assert calls == [None]
+
     def test_seed_none_standalone_sort_population_still_works(self) -> None:
         """A standalone comparator (seed=None, never attached to an Optimizer)
         can still call sort_population without error."""

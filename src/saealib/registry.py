@@ -120,7 +120,7 @@ def _is_spec(value: Any) -> bool:
     return (
         isinstance(value, dict)
         and "type" in value
-        and value["type"] != _LITERAL_DICT_TYPE
+        and _literal_dict_payload(value) is None
     )
 
 

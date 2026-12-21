@@ -8,6 +8,7 @@ from saealib.crossover import CrossoverSBX
 from saealib.exceptions import ValidationError
 from saealib.planning import RatioEvaluation
 from saealib.registry import (
+    _REGISTRY,
     _inject_params,
     _strip_params,
     build,
@@ -194,6 +195,26 @@ class TestBuild:
         assert build(payload) == payload
         obj = build({"type": "Car", "params": {"engine": payload}})
         assert obj.engine == payload
+
+    def test_builds_a_component_registered_under_literal_type_name(self):
+        class LiteralNamed:
+            def __init__(self, n: int = 42):
+                self.n = n
+
+        existing = _REGISTRY.get("$literal")
+        register("$literal")(LiteralNamed)
+        try:
+            spec = to_spec(LiteralNamed())
+            assert spec == {"type": "$literal", "params": {"n": 42}}
+            rebuilt = build(spec)
+            assert isinstance(rebuilt, LiteralNamed)
+            assert rebuilt.n == 42
+            assert build({"type": "$literal", "value": {"x": 1}}) == {"x": 1}
+        finally:
+            if existing is None:
+                _REGISTRY.pop("$literal", None)
+            else:
+                _REGISTRY["$literal"] = existing
 
     def test_build_unknown_type_raises_validation_error(self):
         with pytest.raises(ValidationError):
@@ -667,6 +688,10 @@ class TestStripParams:
         _strip_params(spec, "dim")
         assert spec == {"type": "Engine", "params": {"power": 1, "dim": 3}}
 
+    def test_leaves_literal_control_mapping_untouched(self):
+        spec = {"type": "$literal", "value": {"dim": 3}}
+        assert _strip_params(spec, "dim") == spec
+
 
 class TestTopLevelExport:
     def test_register_importable_from_top_level(self):
@@ -731,3 +756,7 @@ class TestInjectParams:
         spec = {"type": "Engine", "params": {}}
         _inject_params(spec, power=250)
         assert spec == {"type": "Engine", "params": {}}
+
+    def test_leaves_literal_control_mapping_untouched(self):
+        spec = {"type": "$literal", "value": {"power": 1}}
+        assert _inject_params(spec, power=250) == spec

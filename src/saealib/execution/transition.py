@@ -35,7 +35,6 @@ from saealib.evaluators import (
     ORIGIN_KIND_APPENDED_ROWS,
     ORIGIN_KIND_METADATA,
     ORIGIN_KIND_TRANSITION,
-    EvaluationStatus,
     request_origin_kind,
 )
 from saealib.exceptions import (
@@ -602,16 +601,6 @@ def _outcome(population: Any, candidate_ids: np.ndarray) -> EvaluationOutcome:
         f=column("f", np.empty((width, 0))),
         g=column("g", np.empty((width, 0))),
         cv=column("cv", np.empty(width)),
-    )
-
-
-def _failed(arrival: Any) -> bool:
-    """Return whether one final arrival reports a failed evaluation."""
-    if not arrival.final:
-        return False
-    return arrival.block_status in (
-        EvaluationStatus.FAILED,
-        EvaluationStatus.CANCELLED,
     )
 
 

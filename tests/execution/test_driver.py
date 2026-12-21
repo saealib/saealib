@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import collections.abc
 import random
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pytest
@@ -699,12 +699,12 @@ def test_a_refilling_run_with_no_budget_left_finishes_with_hard_max_fe() -> None
         runtime.close()
 
 
+_PublishedFailure = Literal["apply", "propose", "collect", "pending_collect"]
+
+
 def _published_deltas(
     *,
-    apply_failure: bool = False,
-    propose_failure: bool = False,
-    collect_failure: bool = False,
-    pending_collect: bool = False,
+    failure_site: _PublishedFailure | None = None,
     target: int = 3,
 ) -> list[tuple[int, list[int], list[float], list[int], int, int, int]]:
     """Run to *target* published steps and return each step's published delta.
@@ -719,7 +719,7 @@ def _published_deltas(
         def _propose(self, population, progress, limit):
             proposal = super()._propose(population, progress, limit)
             attempts.append(1)
-            if propose_failure and len(attempts) == 1:
+            if failure_site == "propose" and len(attempts) == 1:
                 ids = np.insert(
                     np.asarray(proposal.plan.requests[0].candidate_ids), 0, 10_000
                 )
@@ -732,13 +732,13 @@ def _published_deltas(
             return proposal
 
     node = Naming(n=2)
-    if apply_failure:
+    if failure_site == "apply":
         node.fail_apply_on[1] = RuntimeError("the delivery refused")
     evaluator = ScriptedEvaluator()
-    if collect_failure:
+    if failure_site == "collect":
         evaluator.delays[1] = 1
         evaluator.fail_collect = ValueError("the collector refused")
-    if pending_collect:
+    elif failure_site == "pending_collect":
         evaluator.script[1] = [("partial", 1)]
         evaluator.fail_collect = ValueError("the collector refused")
     runtime = _make(node, evaluator, seed=41)
@@ -803,10 +803,10 @@ def _published_deltas(
                 or status is StepStatus.FINISHED
             ):
                 break
-        assert open_at_raise or not (
-            apply_failure or propose_failure or collect_failure or pending_collect
-        ), "an injected failure did not raise"
-        if collect_failure or pending_collect:
+        assert open_at_raise or failure_site is None, (
+            "an injected failure did not raise"
+        )
+        if failure_site in ("collect", "pending_collect"):
             assert all(open_at_raise), (
                 "a collect failure keeps the step waiting",
                 open_at_raise,
@@ -824,10 +824,10 @@ def _published_deltas(
 def test_a_rolled_back_run_publishes_what_the_uninterrupted_run_publishes() -> None:
     base = _published_deltas()
     assert base
-    assert _published_deltas(apply_failure=True) == base
-    assert _published_deltas(propose_failure=True) == base
-    assert _published_deltas(collect_failure=True) == base
-    assert _published_deltas(pending_collect=True) == base
+    assert _published_deltas(failure_site="apply") == base
+    assert _published_deltas(failure_site="propose") == base
+    assert _published_deltas(failure_site="collect") == base
+    assert _published_deltas(failure_site="pending_collect") == base
 
 
 def test_an_unsettled_trial_waits_and_the_next_call_continues_it() -> None:

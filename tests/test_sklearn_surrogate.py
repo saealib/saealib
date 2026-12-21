@@ -446,6 +446,64 @@ class TestSklearnSurrogate:
             assert steps["forest"].random_state == expected
             assert surrogate.rng.bit_generator.state == reference.bit_generator.state
 
+    def test_pipeline_ignores_disabled_step_named_like_random_state(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.pipeline import Pipeline
+
+        X, y = train_data_1obj
+        surrogate = SklearnSurrogate(
+            Pipeline(
+                [
+                    ("optional_random_state", None),
+                    ("random_state", None),
+                    (
+                        "forest",
+                        RandomForestRegressor(n_estimators=5, random_state=11),
+                    ),
+                ]
+            )
+        )
+        with _standalone(surrogate, _ProblemDouble(), seed=19):
+            before = surrogate.rng.bit_generator.state
+            surrogate.fit(X, y)
+            models = surrogate._models
+            assert models is not None
+            assert models[0].named_steps["optional_random_state"] is None
+            assert models[0].named_steps["random_state"] is None
+            assert models[0].named_steps["forest"].random_state == 11
+            assert surrogate.rng.bit_generator.state == before
+
+    def test_parameter_merely_suffixed_with_random_state_is_not_seeded(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.base import BaseEstimator, RegressorMixin
+
+        class SuffixEstimator(BaseEstimator, RegressorMixin):
+            def __init__(self, random_state=None, custom_random_state=None):
+                self.random_state = random_state
+                self.custom_random_state = custom_random_state
+
+            def fit(self, x, y):
+                self.fitted_ = True
+                return self
+
+            def predict(self, x):
+                return np.zeros(len(x))
+
+        X, y = train_data_1obj
+        reference = _RandomStreams(seed=23).stream(Position.root())
+        expected = _external_seed(reference)
+        surrogate = SklearnSurrogate(SuffixEstimator())
+        with _standalone(surrogate, _ProblemDouble(), seed=23):
+            surrogate.fit(X, y)
+            models = surrogate._models
+            assert models is not None
+            assert models[0].random_state == expected
+            assert models[0].custom_random_state is None
+            assert surrogate.rng.bit_generator.state == reference.bit_generator.state
+
     def test_estimator_without_random_state_draws_nothing(
         self, train_data_1obj
     ) -> None:
@@ -945,6 +1003,37 @@ class TestSklearnClassificationSurrogate:
             assert model is not None
             assert model.named_steps["forest"].random_state == 3
             assert sur.rng.bit_generator.state == before
+
+    def test_pipeline_ignores_disabled_step_named_like_random_state_in_classification(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.pipeline import Pipeline
+
+        X, _ = train_data_1obj
+        surrogate = SklearnClassificationSurrogate(
+            Pipeline(
+                [
+                    ("optional_random_state", None),
+                    ("random_state", None),
+                    (
+                        "forest",
+                        RandomForestClassifier(n_estimators=5, random_state=11),
+                    ),
+                ]
+            )
+        )
+        with _standalone(surrogate, _ProblemDouble(), seed=19):
+            before = surrogate.rng.bit_generator.state
+            surrogate.fit(X, binary_labels)
+            model = surrogate._model
+            assert model is not None
+            assert model.named_steps["optional_random_state"] is None
+            assert model.named_steps["random_state"] is None
+            assert model.named_steps["forest"].random_state == 11
+            assert surrogate.rng.bit_generator.state == before
 
     def test_unbound_fit_does_not_seed_and_uses_global_randomness(
         self,

@@ -27,17 +27,23 @@ def _estimator_params(value: Any, *, deep: bool) -> Mapping[str, Any] | None:
 
 
 def _unset_random_state_params(value: Any) -> tuple[str, ...]:
-    """Return sorted parameter names whose ``random_state`` value is unset."""
+    """Return sorted unset ``random_state`` parameter names, including nested ones."""
     params = _estimator_params(value, deep=True)
     if params is None:
         return ()
-    return tuple(
-        sorted(
-            name
-            for name, item in params.items()
-            if isinstance(name, str) and name.endswith("random_state") and item is None
-        )
-    )
+    unset = []
+    for name, item in params.items():
+        if not isinstance(name, str) or item is not None:
+            continue
+        prefix, _, parameter = name.rpartition("__")
+        if parameter != "random_state":
+            continue
+        # Deep parameters also include step names, including disabled steps.
+        owner = params.get(prefix) if prefix else value
+        declared = _estimator_params(owner, deep=False)
+        if declared is not None and parameter in declared:
+            unset.append(name)
+    return tuple(sorted(unset))
 
 
 def _external_parts(value: Any, active: set[int]) -> tuple[Any, Any]:
@@ -141,8 +147,8 @@ class SklearnSurrogate(RegressionSurrogate):
     without a plain rebuild descriptor, such as a ``RandomState`` instance or
     a callable that cannot be imported.
 
-    On a bound component, a fit seeds every parameter whose name ends in
-    ``random_state`` and whose template value is ``None`` in
+    On a bound component, a fit seeds every parameter named ``random_state``
+    or ending in ``__random_state`` whose template value is ``None`` in
     ``get_params(deep=True)``: one draw per unset parameter per working model
     per fit, in objective order and sorted parameter-name order. Explicit
     values are kept unchanged, and an estimator with no unset parameter draws
@@ -437,8 +443,9 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
     Notes
     -----
     On a bound component, a fit seeds the working estimator at every parameter
-    whose name ends in ``random_state`` and whose template value is ``None`` in
-    ``get_params(deep=True)``, drawing one seed per unset parameter from the
+    whose name is ``random_state`` or ends in ``__random_state`` and whose
+    template value is ``None`` in ``get_params(deep=True)``, drawing one seed
+    per unset parameter from the
     component's position stream in sorted parameter-name order. Explicit values
     are kept unchanged, and an estimator with no unset parameter draws nothing.
     An unbound fit draws nothing.

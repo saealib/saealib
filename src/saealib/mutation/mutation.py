@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
-from saealib._followed_rate import FOLLOW_OWNED
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -659,16 +658,6 @@ class _MutationDiscreteUniform(Mutation):
     Replaces each dimension's value with a uniform random integer draw
     from ``[lb[i], ub[i]]`` (both inclusive).
     """
-
-    @property
-    def prob_var(self) -> float | None:
-        """Return the per-variable mutation probability."""
-        return self.__dict__.get("prob_var")
-
-    @prob_var.setter
-    def prob_var(self, value: float | None) -> None:
-        self.__dict__.pop(FOLLOW_OWNED, None)
-        self.__dict__["prob_var"] = value
 
     def __init__(self, prob: float = 1.0, *, prob_var: float | None = None):
         super().__init__()

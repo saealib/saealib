@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from typing_extensions import Self
 
-from saealib._followed_rate import FOLLOW_OWNED
 from saealib._rng import _operator_rng
 from saealib._wrappers import (
     _checked_hook_result,
@@ -58,16 +57,7 @@ class Crossover(Component):
 
     n_parents: int = 2
     n_children: int = 2
-
-    @property
-    def prob(self) -> float:
-        """Return the individual-level crossover probability."""
-        return self.__dict__.get("prob", 1.0)
-
-    @prob.setter
-    def prob(self, value: float) -> None:
-        self.__dict__.pop(FOLLOW_OWNED, None)
-        self.__dict__["prob"] = value
+    prob: float = 1.0
 
     def crossover(
         self,

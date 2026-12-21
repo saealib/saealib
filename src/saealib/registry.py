@@ -28,9 +28,7 @@ with a spec key is written as ``{"type": "$literal", "value": mapping}`` so it i
 rebuilt as data, and ``build()`` still reads the unwrapped form in existing
 presets. A class opts out of this generic serialization by exposing a
 ``_registry_spec`` attribute (a spec, or ``None`` if it cannot be serialized)
-which ``to_spec()`` uses directly instead. A component may define
-``_registry_skip_parameter(name)`` to leave a defaulted constructor parameter
-out of its spec.
+which ``to_spec()`` uses directly instead.
 
 Custom components are registered the same way as builtins, which lets them be
 referenced by a short name from preset YAML files just like ``GA`` or
@@ -353,10 +351,6 @@ def _constructor_spec(
             f"no attribute {name!r} matching "
             f"{'required' if required else 'optional'} constructor parameter."
         )
-
-    skip_parameter = getattr(obj, "_registry_skip_parameter", None)
-    if callable(skip_parameter):
-        parameters = [p for p in parameters if not skip_parameter(p.name)]
 
     def parameter_value(parameter: inspect.Parameter) -> tuple[Any, bool]:
         name = parameter.name

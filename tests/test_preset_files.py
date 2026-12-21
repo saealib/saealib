@@ -800,31 +800,37 @@ def test_explicit_none_components_round_trip(tmp_path: Path) -> None:
     assert reloaded._omitted_components == set()
 
 
-def test_saved_preset_keeps_default_typed_operators_following(tmp_path: Path) -> None:
+def test_saved_preset_keeps_construction_time_default_typed_rates(
+    tmp_path: Path,
+) -> None:
     problem = _problem()
     optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=_ga()))
     path = save_preset(optimizer, tmp_path / "default_typed.yaml")
 
     saved = yaml.safe_load(path.read_text("utf-8"))
     algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
-    assert not {
-        "integer_crossover",
-        "integer_mutation",
-        "categorical_crossover",
-        "categorical_mutation",
-    } & set(algorithm_params)
+    assert algorithm_params["integer_crossover"]["params"]["prob"] == pytest.approx(0.7)
+    assert algorithm_params["categorical_crossover"]["params"]["prob"] == pytest.approx(
+        0.7
+    )
+    assert algorithm_params["integer_mutation"]["params"]["prob_var"] == (
+        pytest.approx(0.3)
+    )
+    assert algorithm_params["categorical_mutation"]["params"]["prob_var"] == (
+        pytest.approx(0.3)
+    )
 
     reloaded = driving.Optimizer(problem, **load_preset(path))
     algorithm = reloaded.strategy.algorithm
     algorithm.crossover.prob = 0.25
     algorithm.mutation.prob_var = 0.2
-    assert algorithm.integer_crossover.prob == pytest.approx(0.25)
-    assert algorithm.categorical_crossover.prob == pytest.approx(0.25)
-    assert algorithm.integer_mutation.prob_var == pytest.approx(0.2)
-    assert algorithm.categorical_mutation.prob_var == pytest.approx(0.2)
+    assert algorithm.integer_crossover.prob == pytest.approx(0.7)
+    assert algorithm.categorical_crossover.prob == pytest.approx(0.7)
+    assert algorithm.integer_mutation.prob_var == pytest.approx(0.3)
+    assert algorithm.categorical_mutation.prob_var == pytest.approx(0.3)
 
 
-def test_saved_preset_refuses_changed_following_default_typed_operator(
+def test_saved_preset_serializes_changed_default_typed_operator(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
@@ -834,9 +840,16 @@ def test_saved_preset_refuses_changed_following_default_typed_operator(
     optimizer = driving.Optimizer(problem, strategy=DirectStrategy(algorithm=ga))
     path = tmp_path / "changed_typed.yaml"
 
-    with pytest.raises(ValidationError, match="follows the current rate"):
-        save_preset(optimizer, path)
-    assert not path.exists()
+    save_preset(optimizer, path)
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    algorithm_params = saved["strategy"]["params"]["algorithm"]["params"]
+    assert algorithm_params["integer_crossover"]["params"]["eta"] == pytest.approx(42.0)
+    assert algorithm_params["integer_mutation"]["params"]["prob"] == pytest.approx(0.6)
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    algorithm = reloaded.strategy.algorithm
+    assert algorithm.integer_crossover.eta == pytest.approx(42.0)
+    assert algorithm.integer_mutation.prob == pytest.approx(0.6)
 
 
 def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
@@ -860,8 +873,6 @@ def test_saved_preset_keeps_explicit_typed_operators(tmp_path: Path) -> None:
     assert algorithm_params["categorical_crossover"]["params"]["prob"] == (
         pytest.approx(0.3)
     )
-    assert "integer_mutation" not in algorithm_params
-    assert "categorical_mutation" not in algorithm_params
 
     reloaded = driving.Optimizer(problem, **load_preset(path))
     algorithm = reloaded.strategy.algorithm

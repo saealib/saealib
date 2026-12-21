@@ -327,27 +327,15 @@ def _accuracy_copy(surrogate: Surrogate, fold: int) -> Generator[Surrogate]:
         return
     from saealib.component.position import Position
     from saealib.component.tree import build_tree
-    from saealib.exceptions import ConfigurationError
     from saealib.execution._component_streams import _bind_tree
 
     store = _BindingStore()
     position = binding.position if binding.position is not None else Position.root()
     streams = _accuracy_streams(binding.rng, fold)
     try:
-        try:
-            tree = build_tree(copied)
-        except ConfigurationError:
-            store.bind(
-                copied,
-                position=position,
-                rng=streams.stream(
-                    position, explicit_seed=getattr(copied, "seed", None)
-                ),
-                problem=binding.problem,
-            )
-        else:
-            problems = {item: binding.problem for item in tree}
-            _bind_tree(store, tree, streams, problems, at=position)
+        tree = build_tree(copied)
+        problems = {item: binding.problem for item in tree}
+        _bind_tree(store, tree, streams, problems, at=position)
         yield copied
     finally:
         store.close()
@@ -383,14 +371,14 @@ def _cv_loop(
         if len(train_idx) < 2:
             continue
 
-        try:
-            with _accuracy_copy(surrogate, fold) as surrogate_copy:
+        with _accuracy_copy(surrogate, fold) as surrogate_copy:
+            try:
                 surrogate_copy.fit(train_x[train_idx], train_y[train_idx])
                 pred = surrogate_copy.predict(train_x[val_idx])
                 for m in metrics:
                     accumulator[m.name].append(m.compute(train_y[val_idx], pred.value))
-        except Exception:
-            continue
+            except Exception:
+                continue
 
     averaged = {
         name: float(np.mean(vals)) if vals else float("nan")

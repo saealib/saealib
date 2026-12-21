@@ -159,18 +159,18 @@ def _loo_accuracy(
         dists = np.sum((loo_x - archive_x[i]) ** 2, axis=1)
         k = min(n_neighbors, len(loo_x))
         idx = np.argsort(dists)[:k]
-        try:
-            with _accuracy_copy(surrogate, i) as surrogate_copy:
+        with _accuracy_copy(surrogate, i) as surrogate_copy:
+            try:
                 surrogate_copy.fit(loo_x[idx], loo_y[idx])
-                _record_accuracy_prediction(
-                    surrogate_copy,
-                    archive_x[i : i + 1],
-                    archive_y[i : i + 1],
-                    y_true_list,
-                    y_pred_list,
-                )
-        except Exception:
-            continue
+            except Exception:
+                continue
+            _record_accuracy_prediction(
+                surrogate_copy,
+                archive_x[i : i + 1],
+                archive_y[i : i + 1],
+                y_true_list,
+                y_pred_list,
+            )
     if not y_true_list:
         return SurrogateAccuracy(n_samples=n)
     y_true = np.stack(y_true_list)

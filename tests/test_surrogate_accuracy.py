@@ -1,6 +1,6 @@
 """Tests for surrogate/accuracy.py."""
 
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -59,6 +59,27 @@ class _DrawingHolder(Component):
     def __init__(self, left: _DrawingSurrogate, right: _DrawingSurrogate) -> None:
         self.left = left
         self.right = right
+
+
+class _CopyFailingSurrogate(Surrogate):
+    def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
+        del memo
+        raise RuntimeError("copy failed")
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _FitFailingSurrogate(Surrogate):
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+        raise RuntimeError("fit failed")
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
 
 
 def _make_surrogate() -> RBFSurrogate:
@@ -209,6 +230,21 @@ class TestKFoldAccuracyEvaluator:
         x, y = _sphere_data(1)
         acc = KFoldAccuracyEvaluator(n_splits=5).evaluate(_make_surrogate(), x, y)
         assert acc.metrics == {}
+
+    def test_fit_failure_is_skipped(self):
+        x, y = _sphere_data(6)
+        acc = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+            _FitFailingSurrogate(), x, y
+        )
+        assert np.isnan(acc.metrics["rmse"])
+        assert acc.n_samples == 6
+
+    def test_copy_failure_propagates(self):
+        x, y = _sphere_data(6)
+        with pytest.raises(RuntimeError, match="copy failed"):
+            KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+                _CopyFailingSurrogate(), x, y
+            )
 
 
 def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:

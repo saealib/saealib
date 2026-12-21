@@ -6,56 +6,75 @@ page_type: concept
 
 # Component
 
-最適化の処理を実行するコンポーネントは、実行内容と静的な契約を分けて扱います。 `Component` Protocolは、そのコンポーネントが`ComponentContract`を返す境界だけを定めます。
+コンポーネントは通常のPythonオブジェクトで、実行時の振る舞いを、それを結び付ける実行から分けます。
+`Component`基底クラスは予約済みの実行時属性を定義し、インスタンスがどのように構築されたかを記録します。
 
 ## Componentの役割
 
-Componentは、実行内容と静的な契約の境界を所有します。 `Component` Protocolが定めるのは、コンパイル時に`ComponentContract`を返す責務だけであり、ポート互換性や状態ストアの更新は担当しません。
+Componentは、設定可能なオブジェクトと、それを駆動する実行との境界を担います。
+実行のコレクションやコールバックは所有しません。オプティマイザーが作業を記述し、ランタイムが公開するPopulation、Archive、ParetoArchive、観測を保持します。
 
-## Component Protocolと`contract()`
+`Component`は3つの属性名を予約します。`rng`と`problem`は実行が結び付ける読み取り専用の値で、結び付けられていないコンポーネントで読むと`component_unbound`コードの`ConfigurationError`になります。`pending`は次のコミットポイント向けの変更を保持するビューです。実行ツリーに結び付けられていないコンポーネントでは読み取りは通常の属性読み取りになり、書き込みは`component_unbound`で拒否されます。実行中は`component.pending.name = value`と`del component.pending.name`で保留値の変更や取消ができます。
 
-`Component`は`contract() -> ComponentContract`を提供します。 `contract()`はコンパイル時に読み取る純粋な契約のスナップショットを返し、実行中の可変状態を返す場所ではありません。
+サブクラスは設定を通常の属性に保持し、`super().__init__()`を呼ぶ必要はありません。
+実行中に変更できる設定は`@runtime_parameters(...)`で宣言します。複数の値を整合させるメソッドは`@updates(...)`で宣言します。
+宣言のないコンポーネントは、実行中すべての設定を固定したままにします。
 
-`Component` Protocol自体は`execute()`を定義しません。 Graph-nativeの実行コンポーネントが`execute(StateView)`を提供することは、Runtimeが利用する別の実行境界です。
+## ロールと振る舞い
 
-ComponentContractはComponentの基底クラスでも派生型でもありません。 Componentがコンポーネントを保持する場合、各コンポーネントの契約を`PartSpec`として親契約に包含します。
+振る舞いは、`Algorithm`、`OptimizationStrategy`、`Initializer`、`Surrogate`、`AcquisitionFunction`、`Evaluator`、`Comparator`などのコンポーネント基底クラスが定義するロールメソッドが担います。
+`saealib.component`の`role_method`、`roles_of`、`register_role`がロール表を公開しますが、利用者は通常、新しいロールを登録せず基底クラスを継承します。
+ロールメソッドは互換性のある上書きかを検査され、ロール境界を通る呼び出しはランタイムに観測されます。
+
+コンポーネントは、`Population`引数を通して更新する作業中のコレクションを保持しません。戦略はステップの作業用PopulationとArchiveを受け取り、`Proposal`を返すか、文書化された契約に従ってPopulationを直接更新します。
 
 ```python
-from saealib.core import Component, ComponentContract
+import numpy as np
+from saealib import Mutation
+from saealib.component import runtime_parameters
 
 
-class Normalize(Component):
-    def contract(self) -> ComponentContract:
-        return ComponentContract()
+@runtime_parameters("step_scale")
+class ScaledMutation(Mutation):
+    def __init__(self, base_scale=0.1):
+        self.base_scale = base_scale
+        self.step_scale = 1.0
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        rng = rng if rng is not None else np.random.default_rng()
+        span = np.asarray(mutate_range[1]) - np.asarray(mutate_range[0])
+        noise = rng.normal(0.0, self.base_scale * self.step_scale * span, candidates_batch.shape)
+        return np.clip(candidates_batch + noise, *mutate_range)
 ```
 
-この例はProtocolの最小境界だけを示します。実際の入力、出力、状態、サービスは[ComponentContract](contract.md)と[Specs](specs.md)で宣言します。
+実行はコンポーネントを有効にしている間`rng`と`problem`を結び付け、`step_scale`への`pending`または`SetParameter`による変更は次のコミットポイントで適用されます。
 
-## PartSpecの包含
+## 構築時と利用時
 
-`PartSpec`は、Componentがコンストラクターなどで保持する別のComponentの契約を名前付きで宣言します。 親Componentは子Componentを継承するのではなく、`parts`に子の契約を含めます。 `optional=True`は、そのコンポーネントが構成上省略可能であることを表します。
+メタクラスは各構築呼び出しを`__init__`のシグネチャに対してスナップショットし、その引数を内部の構築記録に保存します。コピー、ディープコピー、pickleはこの記録を運び、宣言されていない引数が変更されたコンポーネントを再構築するとき、ランタイムはこの記録から部品を作り直します。
 
-この包含により、Compilerは親のポートや状態効果と、保持コンポーネントの契約を同じ計画上で検証できます。 実行時のコンポーネントインスタンスの所有者はComponentであり、契約の不変性は`ComponentContract`が担保します。
-
-保持する子コンポーネントはすべて宣言します。 コンポーネント属性が`parts`に宣言されていない子コンポーネントを保持する場合、契約検査は親型と属性名を示す非ブロッキングの`undeclared_part` WARNINGを出します。 この警告は子を登録したり`parts`を変更したり実行を停止したりすることはなく、欠けた宣言を指し示すだけです。 コンポーネントではない協調オブジェクトのような通常のデータ属性は警告を出しません。
-
-## 生成時点と利用時点
-
-ComponentのインスタンスはGraph構築時に`ComponentNode`へ配置されます。 Compilerはコンパイル開始時に`contract()`を読み取り、同じコンパイルの解決と検証ではそのスナップショットを使います。 Runtimeは契約を再解釈せず、ExecutablePlanが指定したポート、サービス、状態境界を使います。
+コンポーネントは`Optimizer.create_runtime()`が実行用のコピーを準備するときに結び付けられます。その後、コンポーネント自身のロール実行の外から結び付け済みコンポーネントの属性を書くと拒否されます。ルートでは`runtime.optimizer.pending`を、子では位置付きの`SetParameter`または`ReplaceComponent`リクエストを示します。受け付けられた変更は次のコミットポイントで適用されます。
 
 ## 不変条件と診断
 
-Componentは任意のStateStoreを直接変更せず、宣言したStateKeyのStateViewを読み、StatePatchまたはNodeResultを返します。 Componentはポートの互換性を自分で決めず、接続後の判定をCompilerへ委譲します。 `contract()`がComponentContractを返さない場合、Graph構築またはCompilerの契約スナップショット取得で`contract_unavailable`診断になります。
+予約名はサブクラスで宣言できず、インスタンスにも代入できません。違反は`reserved_attribute`コードの`ConfigurationError`になります。列宣言の実行中に`rng`または`problem`を読むと`declaration_reads_bound_name`になります。宣言されていない設定への書き込みは`parameter_not_settable`で拒否されます。
+
+コンポーネントがロールメソッドの中で設定を変えると通常の属性が変わります。ロールバック可能な変更を求める呼び出し側は、`pending`またはランタイムコマンドを使い、検証とコミットポイントでの記録を行います。
 
 ## 拡張点
 
-新しいComponentを作る最小の拡張は、`contract()`とRuntimeが利用する実行境界を実装し、必要な契約を返すことです。
+必要な振る舞いを実装するロールの基底クラスを継承し、文書化されたメソッドを実装します。
+新しい種類のコンポーネント基底クラスをライブラリ拡張として定義する場合だけ`register_role`を使います。通常のアプリケーションは既存のロールを使います。
+置換と同時にPopulationの列を準備したり真の評価を要求したりする場合は、`ReplaceComponent`に`Transition`を渡します。
 
 ## 関連ページ
 
-未宣言の状態アクセスやコンポーネント間の不整合は、[Contract](contract.md)、[Graph](graph.md)、[Compiler](compiler.md)の検証対象です。 拡張手順は[フレームワーク拡張](extensions.md)を、公開import経路は[APIリファレンス](../api/index.md)で確認してください。
+実行のライフサイクルとコミットポイントは[Runtime](runtime.md)、拡張手順は[フレームワーク拡張](extensions.md)を参照してください。
+公開型のimport経路は[APIリファレンス](../api/index.md)で確認します。
 
 ## 参照
 
-- {py:class}`saealib.core.Component`
-- {py:class}`saealib.core.ComponentContract`
+- {py:class}`saealib.component.Component`
+- {py:class}`saealib.component.Role`
+- {py:class}`saealib.component.RoleMethod`
+- {py:class}`saealib.component.runtime_parameters`

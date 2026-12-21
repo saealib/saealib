@@ -8,7 +8,6 @@ from saealib import (
     Optimizer,
     RepeatedEvaluation,
     SerialEvaluator,
-    Termination,
     max_fe,
 )
 
@@ -50,16 +49,16 @@ def main():
     """Run repeated evaluations through the standard evaluation plan."""
     problem = reference_problem()
     evaluator = SeededNoiseEvaluator(seed=17, scale=0.02)
-    state = (
-        Optimizer(problem, seed=17)
-        .set_initializer(LHSInitializer(2, 2, 17))
-        .set_algorithm(PSO())
-        .set_strategy(DirectStrategy(n_offspring=2))
-        .set_evaluator(evaluator)
-        .set_evaluation_planner(RepeatedEvaluation(3))
-        .set_termination(Termination(max_fe(8)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(2, 2, 17),
+        strategy=DirectStrategy(
+            n_offspring=2, algorithm=PSO(), evaluation_planner=RepeatedEvaluation(3)
+        ),
+        termination=max_fe(8),
     )
+    with optimizer.create_runtime(seed=17, evaluator=evaluator) as runtime:
+        state = runtime.run()
     return {"state": state, "requests": tuple(evaluator.requests)}
 
 

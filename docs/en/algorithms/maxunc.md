@@ -78,11 +78,11 @@ from saealib import (
     SklearnGPRSurrogate,
     MaxUncertainty,
 )
-from saealib.operators.crossover import CrossoverBLXAlpha
-from saealib.operators.mutation import MutationUniform
-from saealib.operators.selection import SequentialSelection, TruncationSelection
+from saealib.crossover import CrossoverBLXAlpha
+from saealib.mutation import MutationUniform
+from saealib.selection import SequentialSelection, TruncationSelection
 from saealib.surrogate import GlobalSurrogateManager
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 def sphere(x: np.ndarray) -> float:
@@ -100,15 +100,17 @@ algorithm = GA(
 surrogate_manager = GlobalSurrogateManager(SklearnGPRSurrogate())
 strategy = IndividualBasedStrategy(evaluation_ratio=0.2)
 
-opt = (
-    Optimizer(problem)
-    .set_algorithm(algorithm)
-    .set_surrogate_manager(surrogate_manager)
-    .set_acquisition(MaxUncertainty())
-    .set_strategy(strategy)
-    .set_termination(Termination(max_fe(200)))
+opt = Optimizer(
+    problem,
+    algorithm=algorithm,
+    surrogate=surrogate_manager,
+    acquisition=MaxUncertainty(),
+    strategy=strategy,
+    termination=max_fe(200),
 )
-ctx = opt.run()
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
 ```
 
 Running this example with the same 200-FE evaluation budget as the EGO/GP-UCB examples, the best value may improve less than with EI/LCB, precisely because MaxUnc is exploration-only.

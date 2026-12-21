@@ -8,7 +8,9 @@ from saealib import (
     CrossoverBLXAlpha,
     GaussianKernel,
     IndividualBasedStrategy,
+    KNNObjectiveSet,
     LHSInitializer,
+    LocalSurrogateManager,
     MutationUniform,
     Optimizer,
     Problem,
@@ -47,7 +49,6 @@ def main():
     initializer = LHSInitializer(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
-        seed=seed,
     )
     algorithm = GA(
         crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
@@ -59,15 +60,18 @@ def main():
     surrogate = RBFSurrogate(kernel=GaussianKernel())
     strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
 
-    opt = (
-        Optimizer(problem)
-        .set_initializer(initializer)
-        .set_algorithm(algorithm)
-        .set_termination(termination)
-        .set_surrogate(surrogate, n_neighbors=knn)
-        .set_strategy(strategy)
+    optimizer = Optimizer(
+        problem,
+        initializer=initializer,
+        algorithm=algorithm,
+        termination=termination,
+        surrogate=LocalSurrogateManager(
+            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        ),
+        strategy=strategy,
     )
-    opt.run()
+    with optimizer.create_runtime(seed=seed) as runtime:
+        runtime.run()
 
 
 if __name__ == "__main__":

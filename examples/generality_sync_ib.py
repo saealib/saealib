@@ -5,7 +5,6 @@ from saealib import (
     LHSInitializer,
     Optimizer,
     SklearnGPRSurrogate,
-    Termination,
     max_fe,
 )
 
@@ -18,16 +17,17 @@ except ModuleNotFoundError:
 def main():
     """Run synchronous individual-based optimization."""
     problem = reference_problem()
-    return (
-        Optimizer(problem, seed=19)
-        .set_initializer(LHSInitializer(2, 2, 19))
-        .set_algorithm(PSO())
-        .set_surrogate(SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=19))
-        .set_acquisition(ExpectedImprovement())
-        .set_strategy(IndividualBasedStrategy(0.5))
-        .set_termination(Termination(max_fe(6)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(2, 2, 19),
+        algorithm=PSO(),
+        surrogate=SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=19),
+        acquisition=ExpectedImprovement(),
+        strategy=IndividualBasedStrategy(0.5),
+        termination=max_fe(6),
     )
+    with optimizer.create_runtime(seed=19) as runtime:
+        return runtime.run()
 
 
 if __name__ == "__main__":

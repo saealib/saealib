@@ -1,5 +1,6 @@
 ---
 primary_layer: cross
+page_type: reference
 ---
 
 # 例外
@@ -11,10 +12,15 @@ primary_layer: cross
 
    saealib.SaealibError
    saealib.ValidationError
-   saealib.ConfigurationError
    saealib.CheckpointError
    saealib.EvaluationProtocolError
    saealib.EvaluationSubmissionError
    saealib.EvaluationFatalError
 ```
 
+## ConfigurationError
+
+```{eval-rst}
+.. autoexception:: saealib.ConfigurationError
+   :no-members:
+```

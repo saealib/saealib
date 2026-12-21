@@ -15,7 +15,9 @@ from saealib import (
     PSO,
     GaussianKernel,
     IndividualBasedStrategy,
+    KNNObjectiveSet,
     LHSInitializer,
+    LocalSurrogateManager,
     Optimizer,
     Problem,
     RBFSurrogate,
@@ -53,28 +55,31 @@ def main():
     initializer = LHSInitializer(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
-        seed=seed,
     )
     algorithm = PSO(w=0.7, c1=1.5, c2=1.5)
     termination = Termination(max_fe(200 * dim))
     surrogate = RBFSurrogate(kernel=GaussianKernel())
     strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
 
-    opt = (
-        Optimizer(problem)
-        .set_initializer(initializer)
-        .set_algorithm(algorithm)
-        .set_termination(termination)
-        .set_surrogate(surrogate, n_neighbors=knn)
-        .set_strategy(strategy)
+    optimizer = Optimizer(
+        problem,
+        initializer=initializer,
+        algorithm=algorithm,
+        termination=termination,
+        surrogate=LocalSurrogateManager(
+            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        ),
+        strategy=strategy,
     )
-    ctx = opt.run()
+    with optimizer.create_runtime(seed=seed) as runtime:
+        runtime.run()
+        result = runtime.result()
 
-    archive_f = ctx.archive.get_array("f")  # (n_archive, 1)
-    archive_x = ctx.archive.get_array("x")  # (n_archive, dim)
+    archive_f = result.archive.get_array("f")  # (n_archive, 1)
+    archive_x = result.archive.get_array("x")  # (n_archive, dim)
     best_idx = int(np.argmin(archive_f[:, 0]))
 
-    print(f"\n=== Results (FE={ctx.fe}) ===")
+    print(f"\n=== Results (FE={result.fe}) ===")
     print(f"Archive size : {len(archive_f)}")
     print(f"Best f       : {archive_f[best_idx, 0]:.6f}")
     print(f"Best x       : {archive_x[best_idx]}")

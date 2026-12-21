@@ -153,7 +153,8 @@ subpackage's `__all__` remains public at that namespace; it does not
 automatically become a root export. Root additions must be intentional,
 represented in `src/saealib/__init__.pyi`, and covered by the export tests.
 
-Use `saealib.core` for framework extension contracts and graph/state
-vocabulary. Use `saealib.execution` for runtime provider registration. Modules
-such as `saealib.core.compiler.compiler` are implementation paths rather than
-canonical extension imports and carry no compatibility guarantee.
+Use `saealib` or its public subpackages as the canonical import surface. Use
+`saealib.component` for component base classes, roles, parameters, and
+positions, and `saealib.execution` for runtime handles and commit commands.
+Modules beginning with an underscore, such as `saealib.execution._driver`, are
+private implementation paths and carry no compatibility guarantee.

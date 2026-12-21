@@ -32,12 +32,12 @@ page_type: concept
 
 | フィールド | 内容 |
 |---|---|
-| `value` | 予測値。形状 `(n_samples, n_obj)` |
-| `std` | 不確実性（標準偏差）。提供しないサロゲートでは`None` |
+| `channels` | 名前付き`PredictionChannel`の辞書。各チャンネルは形状`(n_samples, n_output)`の`value`と任意の`std`を保持します |
 | `label` | 分類モデルのみが持つクラスラベル |
 | `metadata` | SHAP値など実装固有の付加情報を格納する`dict` |
+| `x` | 任意のクエリ点。形状`(n_samples, n_features)` |
 
-`value`と`std`は目的関数チャンネル向けの便利なプロパティです。
+`value`と`std`は`"objective"`チャンネル向けの便利なプロパティです。`SurrogatePrediction.objective(value, std=None)`で単一目的の予測を作れます。
 サロゲートの予測が目的関数値ではない量（新規性スコアなど）を表す場合、この仕組みによってpbestのような値が汚染されるのを防ぎます。
 `NoveltyAcquisition`などのアーカイブベースの基準は、候補とアーカイブの設計点を直接受け取ります。
 
@@ -127,7 +127,7 @@ base = RBFSurrogate(kernel=GaussianKernel())
 logged = base.with_post_fit(log_fit)
 ```
 
-`fn`のシグネチャは`fn(train_x, train_y, ctx) -> None`です。
+`fn`のシグネチャは`fn(train_x, train_y, progress) -> None`で、`progress`は判断のカウンターまたは`None`です。
 
 ## 独自Surrogateの実装方法
 
@@ -153,7 +153,7 @@ class NearestNeighborSurrogate(RegressionSurrogate):
         dists = np.linalg.norm(self.train_x[None, :, :] - test_x[:, None, :], axis=2)
         nearest = dists.argmin(axis=1)
         value = self.train_y[nearest]
-        return SurrogatePrediction(value=value)
+        return SurrogatePrediction.objective(value)
 ```
 
 ## 不確実性対応表

@@ -40,10 +40,10 @@ They are required when neither `variables` nor `space` supplies the representati
 When `variables` is provided, the bounds are derived from the variables' ranges.
 
 **`comparator`**: Deprecated.
-Configure the [Comparator](comparators.md) that compares solutions with `Optimizer.set_comparator()`, which keeps it on the optimizer rather than on the problem.
-A value passed here emits a `DeprecationWarning` and is adopted as an explicit comparator of the `Optimizer` created for this problem; a comparator set with `set_comparator()` takes precedence over it.
+Configure the [Comparator](comparators.md) that compares solutions with the `comparator` argument of `Optimizer`, which keeps it on the optimizer rather than on the problem.
+A value passed here emits a `DeprecationWarning` and is adopted as an explicit comparator of the `Optimizer` created for this problem; a comparator passed to `Optimizer` takes precedence over it.
 Without an explicit comparator, `Optimizer` selects one from the number of objectives (`SingleObjectiveComparator` when `n_obj == 1`, `NSGA2Comparator` when `n_obj > 1`) and records that choice as a framework default.
-`Problem` keeps its own `comparator` attribute as the default derived from this problem; it is what a standalone `OptimizationState.load()` uses, and it is not the object a run compares with.
+`Problem` keeps its own `comparator` attribute as the default derived from this problem; it is not the object a run compares with.
 A comparator with an unset (`None`) `direction` receives this problem's `direction` when it enters the optimizer slot.
 
 **`constraints`**: A list of inequality constraints (`InequalityConstraint`).
@@ -55,7 +55,7 @@ Passing a value as `eps_cv` emits a `DeprecationWarning` recommending constraint
 The value is set as the default handler's search-time relaxation, and the runtime copies it to the comparator's `eps_cv` each generation.
 This widens the region the search treats as feasible, but does not change reported feasibility.
 Without it the default is `0.0`, which matches the constraint-based decision. Its concrete running value is `handler.feasibility_threshold`.
-`eps_obj` likewise only seeds the default comparator; pass the tolerance to the comparator you configure with `Optimizer.set_comparator()` instead.
+`eps_obj` likewise only seeds the default comparator; pass the tolerance to the comparator you pass to `Optimizer(problem, comparator=...)` instead.
 
 **`handler`**: The [ConstraintHandler](constraints.md) responsible for aggregating constraint violations and correcting the objective function.
 If omitted, `StaticToleranceHandler` is used.
@@ -146,7 +146,7 @@ See [Installation](../../getting_started/installation.md) for the `pymoo` extra.
 
 ## Related components
 
-- [Comparator](comparators.md): Swaps out how solutions are compared, via `Optimizer.set_comparator()`
+- [Comparator](comparators.md): Swaps out how solutions are compared, via the `comparator` argument of `Optimizer`
 - [ConstraintHandler](constraints.md): The `handler` and `cv_aggregator` arguments, and the feasibility decision
 - [ConstraintHandler](constraints.md): Swaps out how constraint violations are handled, via the `handler` argument
 - [Crossover](../search_algorithms/crossover.md) / [Mutation](../search_algorithms/mutation.md): Operators applied per variable type as defined in `variables`

@@ -5,7 +5,6 @@ from saealib import (
     Optimizer,
     ParEGOAcquisition,
     SklearnGPRSurrogate,
-    Termination,
     max_fe,
 )
 
@@ -18,16 +17,17 @@ except ModuleNotFoundError:
 def main():
     """Run ParEGO global optimization."""
     problem = reference_problem()
-    return (
-        Optimizer(problem, seed=23)
-        .set_initializer(LHSInitializer(2, 2, 23))
-        .set_algorithm(PSO())
-        .set_surrogate(SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=23))
-        .set_acquisition(ParEGOAcquisition())
-        .set_strategy(IndividualBasedStrategy(0.5))
-        .set_termination(Termination(max_fe(6)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(2, 2, 23),
+        algorithm=PSO(),
+        surrogate=SklearnGPRSurrogate(alpha=1e-6, optimizer=None, random_state=23),
+        acquisition=ParEGOAcquisition(),
+        strategy=IndividualBasedStrategy(0.5),
+        termination=max_fe(6),
     )
+    with optimizer.create_runtime(seed=23) as runtime:
+        return runtime.run()
 
 
 if __name__ == "__main__":

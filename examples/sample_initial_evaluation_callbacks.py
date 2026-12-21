@@ -3,10 +3,11 @@
 Demonstrates how to hook into the initial archive evaluation phase via
 ``InitialEvaluationStartEvent`` and ``InitialEvaluationEndEvent``.
 
-Two callbacks are registered:
+Two callbacks are registered on the runtime:
 - Start: logs the number and range of sampled candidates.
-- End:   logs initial archive statistics and removes outliers whose
-         objective value exceeds mean + 2 * std (outlier trimming).
+- End:   logs initial archive statistics and counts the outliers whose
+         objective value exceeds mean + 2 * std. The archive an event
+         carries is read-only, so the callback observes it.
 
 A ``JoblibEvaluator`` is used so the initial batch evaluation runs in
 parallel across all available cores.
@@ -23,13 +24,15 @@ from saealib import (
     CrossoverBLXAlpha,
     GaussianKernel,
     IndividualBasedStrategy,
+    JoblibEvaluator,
+    KNNObjectiveSet,
     LHSInitializer,
+    LocalSurrogateManager,
     MutationUniform,
     Optimizer,
     Problem,
     RBFSurrogate,
     SequentialSelection,
-    Termination,
     TruncationSelection,
     max_fe,
 )
@@ -53,9 +56,12 @@ def on_initial_evaluation_start(event: InitialEvaluationStartEvent) -> None:
 
 
 def on_initial_evaluation_end(event: InitialEvaluationEndEvent) -> None:
-    """Log archive statistics and remove outliers beyond mean + 2*std."""
-    archive = event.archive
-    f_vals = np.array([archive[i].f[0] for i in range(len(archive))])
+    """Log archive statistics and count outliers beyond mean + 2*std.
+
+    The archive an event carries is read-only; read a column with
+    ``get_array()``.
+    """
+    f_vals = event.archive.get_array("f")[:, 0]
 
     logger.info(
         "Initial archive: best=%.4f  worst=%.4f  mean=%.4f",
@@ -64,17 +70,12 @@ def on_initial_evaluation_end(event: InitialEvaluationEndEvent) -> None:
         f_vals.mean(),
     )
 
-    # Remove outliers: keep individuals within mean + 2*std
     threshold = f_vals.mean() + 2.0 * f_vals.std()
-    keep_idx = [i for i, v in enumerate(f_vals) if v <= threshold]
-    if len(keep_idx) < len(archive):
-        archive.delete([i for i, v in enumerate(f_vals) if v > threshold])
-        logger.info(
-            "Trimmed %d outlier(s); archive size: %d -> %d",
-            len(f_vals) - len(keep_idx),
-            len(f_vals),
-            len(archive),
-        )
+    logger.info(
+        "Outliers beyond mean + 2*std: %d of %d",
+        int(np.sum(f_vals > threshold)),
+        len(f_vals),
+    )
 
 
 def main():
@@ -97,29 +98,29 @@ def main():
         ub=ub,
     )
 
-    opt = (
-        Optimizer(problem)
-        .set_initializer(
-            LHSInitializer(n_init_archive=5 * dim, n_init_population=4 * dim, seed=seed)
-        )
-        .set_algorithm(
-            GA(
-                crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
-                mutation=MutationUniform(prob=0.3),
-                parent_selection=SequentialSelection(),
-                survivor_selection=TruncationSelection(),
-            )
-        )
-        .set_termination(Termination(max_fe(200 * dim)))
-        .set_surrogate(RBFSurrogate(kernel=GaussianKernel()), n_neighbors=knn)
-        .set_strategy(IndividualBasedStrategy(evaluation_ratio=rsm))
-        .set_evaluator(JoblibEvaluator())
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(n_init_archive=5 * dim, n_init_population=4 * dim),
+        algorithm=GA(
+            crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
+            mutation=MutationUniform(prob=0.3),
+            parent_selection=SequentialSelection(),
+            survivor_selection=TruncationSelection(),
+        ),
+        termination=max_fe(200 * dim),
+        surrogate=LocalSurrogateManager(
+            RBFSurrogate(kernel=GaussianKernel()),
+            training_set=KNNObjectiveSet(n_neighbors=knn),
+        ),
+        strategy=IndividualBasedStrategy(evaluation_ratio=rsm),
     )
 
-    opt.cbmanager.register(InitialEvaluationStartEvent, on_initial_evaluation_start)
-    opt.cbmanager.register(InitialEvaluationEndEvent, on_initial_evaluation_end)
-
-    opt.run()
+    with optimizer.create_runtime(seed=seed, evaluator=JoblibEvaluator()) as runtime:
+        runtime.callbacks.register(
+            InitialEvaluationStartEvent, on_initial_evaluation_start
+        )
+        runtime.callbacks.register(InitialEvaluationEndEvent, on_initial_evaluation_end)
+        runtime.run()
 
 
 if __name__ == "__main__":

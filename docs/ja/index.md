@@ -44,7 +44,7 @@ page_type: entry
 :::{grid-item-card} {fa}`sitemap;sd-mr-1` フレームワーク
 :link: framework/index
 :link-type: doc
-契約、ComponentGraph、Compiler、Runtimeを確認します。
+コンポーネント、Runtime、コントローラー、拡張点を確認します。
 :::
 :::{grid-item-card} {fa}`diagram-project;sd-mr-1` アルゴリズム
 :link: algorithms/index

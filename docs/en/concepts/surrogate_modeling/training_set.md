@@ -10,14 +10,26 @@ Pass it via the `training_set` argument.
 
 ## TrainingSet's role
 
-`TrainingSet` requires only one method, `build(archive, population, candidate_x=None, *, ctx) -> TrainingData`, to be implemented.
-`candidate_x` is an argument `LocalSurrogateManager` passes as the k-NN query center per candidate; `GlobalSurrogateManager` calls it with `None`.
+The implementation boundary for `TrainingSet` is:
 
-When `ctx` provides no prepared `FeatureEncoder` and the space registers none, `ArchiveObjectiveSet` uses the same supported default encoder as optimizer preparation and emits a Python `UserWarning`; a prepared or explicitly registered encoder keeps priority without the default warning.
+```python
+build(
+    archive,
+    population,
+    candidate_x=None,
+    *,
+    comparator=None,
+    feature_encoder=None,
+) -> TrainingData
+```
+
+`candidate_x` is the k-NN query center per candidate that `LocalSurrogateManager` passes; `GlobalSurrogateManager` calls it with `None`.
+`comparator` is needed by ranking-based sets and `feature_encoder` is supplied by the prepared manager when it encodes features.
+`TrainingSet` is a component bound to the problem, so it reads the problem's constraints and space when building labels and features.
 
 `TrainingData` is a dataclass holding `train_x` (normally shape `(n_train, dim)`; only `PairwiseComparisonSet` uses `(n_train, 2*dim)`) and `train_y` (`(n_train, n_obj)` for regression, `(n_train,)` for classification or ranking).
 
-The 8 built-in classes are organized along two orthogonal axes.
+The 9 built-in classes are organized along two orthogonal axes.
 
 - **Data-source axis**: Where training data is drawn from — archive / population / k nearest neighbors / pairs / reference point
 - **Labeling axis**: How values are assigned — raw objective value (regression) / binary classification / multi-level ranking / pairwise comparison
@@ -44,17 +56,18 @@ The 8 built-in classes are organized along two orthogonal axes.
 | `FeasibilityClassificationSet` | `source="archive"` | Binary classification labels from the per-constraint feasibility decision |
 | `TopKBipartitionSet` | `source="archive", top_ratio=0.5` | After sorting, labels the top `floor(n * top_ratio)` as label=1 and the rest as label=0 |
 | `LevelBasedSet` | `source="population", n_levels=5` | After sorting, assigns multi-level labels across `n_levels` equally divided groups |
-| `PairwiseComparisonSet` | `source="archive", n_pairs=None, rng=None` | Pairs up two points and labels the win/loss of their comparison |
+| `PairwiseComparisonSet` | `source="archive", n_pairs=None` | Pairs up two points and labels the win/loss of their comparison |
 | `ReferencePointComparisonSet` | `ref_source="population_best"` | A binary label for whether an archive point dominates a reference point |
 
-`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet` raise `ValueError` if the problem has no constraints (`archive.g` has 0 columns).
+`ConstraintObjectiveSet`/`KNNConstraintObjectiveSet` raise `ValidationError` if the problem has no constraints (`archive.g` has 0 columns).
 
-`FeasibilityClassificationSet` labels a sample feasible when every per-constraint violation in `g` is zero after its own tolerance, the same decision `Result` and the summary history use. Without `ctx` the constraints are unknown, so it falls back to `cv <= 0`.
+`FeasibilityClassificationSet` labels a sample feasible when every per-constraint violation in `g` is zero after its own tolerance, the same decision `Result` and the summary history use. When the bound problem exposes no constraints, it falls back to `cv <= 0`.
 
-Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`) all share the behavior of raising `ValueError` if `source="population"` is specified while `population=None`.
+Classes with a `source` argument (`FeasibilityClassificationSet`/`TopKBipartitionSet`/`LevelBasedSet`/`PairwiseComparisonSet`) all raise `ValidationError` if `source="population"` is specified while `population=None`.
+Ranking-based sets also raise `ValidationError` when no comparator is available.
 
 `PairwiseComparisonSet` builds an array of shape `(n_pairs, 2*dim)` by concatenating `train_x = [x_a, x_b]` for each pair `(a, b)`, labeling it `1` if `comparator.compare(f_a, cv_a, f_b, cv_b) <= 0` (a beats or ties b), and `0` otherwise.
-If `n_pairs=None`, every pair, `n*(n-1)/2` of them, is used.
+If `n_pairs=None`, every pair, `n*(n-1)/2` of them, is used; when `n_pairs` is smaller, pairs are sampled with the component's bound random stream.
 
 ```{warning}
 `PairwiseComparisonSet`'s `train_x` has the special shape `(n_pairs, 2*dim)`, incompatible in shape with a standard regression surrogate such as `RBFSurrogate`.
@@ -65,11 +78,11 @@ Unlike `PairwiseComparisonSet`, `ReferencePointComparisonSet`'s `train_x` is onl
 
 ## Implementing a custom TrainingSet
 
-If you need a custom training-data extraction scheme, subclass `TrainingSet` and implement only `build()`.
+If you need a custom training-data extraction scheme, subclass `TrainingSet` and implement `build()`.
 The following example is an implementation that uses only the most recently added `k` entries as training data.
 
 ```python
-from saealib import OptimizationState, TrainingData, TrainingSet
+from saealib import TrainingData, TrainingSet
 
 
 class RecentKSet(TrainingSet):
@@ -84,7 +97,8 @@ class RecentKSet(TrainingSet):
         population,
         candidate_x=None,
         *,
-        ctx: OptimizationState | None,
+        comparator=None,
+        feature_encoder=None,
     ):
         x = archive.get_array("x")[-self.k :]
         y = archive.get_array("f")[-self.k :]

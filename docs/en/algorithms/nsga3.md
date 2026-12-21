@@ -76,11 +76,11 @@ flowchart TD
 ```python
 from saealib import GA, NSGA3Comparator, Optimizer, uniform_weight_vectors
 from saealib.benchmarks import dtlz2
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
 from saealib.strategies import DirectStrategy
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 problem = dtlz2(n_obj=3)
@@ -93,18 +93,20 @@ algorithm = GA(
     TruncationSelection(),
 )
 
-opt = (
-    Optimizer(problem)
-    .set_comparator(NSGA3Comparator(reference_points))
-    .set_algorithm(algorithm)
-    .set_strategy(DirectStrategy())
-    .set_termination(Termination(max_fe(3000)))
+opt = Optimizer(
+    problem,
+    comparator=NSGA3Comparator(reference_points),
+    algorithm=algorithm,
+    strategy=DirectStrategy(),
+    termination=max_fe(3000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
-The `set_comparator(NSGA3Comparator(reference_points))` call cannot be omitted.
+The `comparator=NSGA3Comparator(reference_points)` argument cannot be omitted.
 In NSGA-II, `NSGA2Comparator` is the default for `n_obj > 1`, so the same call could be omitted, but in NSGA-III, as with SPEA2, an explicit comparator is required.
 
 The example uses the three-objective DTLZ2 rather than a two-objective ZDT benchmark because NSGA-III primarily targets many-objective optimization while still exposing reference-direction niche preservation with three objectives.

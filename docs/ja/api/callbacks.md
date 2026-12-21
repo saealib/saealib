@@ -1,5 +1,6 @@
 ---
 primary_layer: layer2
+page_type: reference
 ---
 
 # コールバック
@@ -27,6 +28,9 @@ primary_layer: layer2
    saealib.PostAskEvent
    saealib.PostSurrogateFitEvent
    saealib.PostEvaluationEvent
+   saealib.PostEvaluationRequestEvent
+   saealib.ConfigurationCommittedEvent
+   saealib.ConfigurationChange
 ```
 
 ## コールバックマネージャー
@@ -59,3 +63,4 @@ primary_layer: layer2
    saealib.CheckpointCallback
 ```
 
+`CheckpointCallback`は互換性のために公開されていますが、現在のランタイムは実行の保存と再開に対応しておらず、構築すると`ConfigurationError`を送出します。

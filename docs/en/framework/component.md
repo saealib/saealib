@@ -6,73 +6,75 @@ page_type: concept
 
 # Component
 
-Components that execute optimization work keep execution behavior separate from the static contract.
-The `Component` Protocol defines only the boundary at which a component returns a `ComponentContract`.
+A component is an ordinary Python object whose execution behavior stays separate from the run that binds it.
+The `Component` base class defines the reserved runtime attributes and records how each instance was constructed.
 
 ## Component's role
 
-Component owns the boundary between execution behavior and its static contract.
-The `Component` Protocol requires only returning a `ComponentContract` at compile time; it does not handle port compatibility or StateStore updates.
+Component owns the boundary between a configurable object and the run that drives it.
+It does not own the run's collections or callbacks: an optimizer describes the work, while the runtime holds the published population, archive, Pareto archive, and observation.
 
-## Component Protocol and `contract()`
+`Component` reserves three attribute names. `rng` and `problem` are read-only facts the run binds; reading them outside a bound run raises `ConfigurationError` with code `component_unbound`. `pending` is a view that holds a change for the run's next commit point. On a component no running tree binds, reads are ordinary attribute reads and writes are refused with `component_unbound`; inside a run, `component.pending.name = value` and `del component.pending.name` change or cancel a pending value.
 
-`Component` provides `contract() -> ComponentContract`.
-`contract()` returns a pure contract snapshot read at compile time; it is not a place to return mutable execution state.
+Subclasses keep settings in ordinary attributes and do not need to call `super().__init__()`.
+A component declares which settings may change during a run with `@runtime_parameters(...)`; a method that must keep several values consistent is declared with `@updates(...)`.
+A component without declarations keeps every setting fixed for the run.
 
-The `Component` Protocol itself does not define `execute()`.
-A graph-native execution component may provide `execute(StateView)` as a separate execution boundary used by the Runtime.
+## Roles and behavior
 
-ComponentContract is neither a Component base class nor a derived type.
-When a Component holds other components, it includes their contracts in the parent contract as `PartSpec` values.
+Behavior is carried by role methods defined on a component base class such as `Algorithm`, `OptimizationStrategy`, `Initializer`, `Surrogate`, `AcquisitionFunction`, `Evaluator`, or `Comparator`.
+`role_method`, `roles_of`, and `register_role` in `saealib.component` expose the role table; a user normally subclasses the base class instead of registering a new role.
+Role methods are validated for compatible overrides, and calls made through a role boundary are observed by the runtime.
+
+Components do not hold the working collections they update through `Population` arguments; a strategy receives the step's working population and archive and returns a `Proposal` or modifies the population in place through its documented contract.
 
 ```python
-from saealib.core import Component, ComponentContract
+import numpy as np
+from saealib import Mutation
+from saealib.component import runtime_parameters
 
 
-class Normalize(Component):
-    def contract(self) -> ComponentContract:
-        return ComponentContract()
+@runtime_parameters("step_scale")
+class ScaledMutation(Mutation):
+    def __init__(self, base_scale=0.1):
+        self.base_scale = base_scale
+        self.step_scale = 1.0
+
+    def mutate_batch(self, candidates_batch, mutate_range, rng=None):
+        rng = rng if rng is not None else np.random.default_rng()
+        span = np.asarray(mutate_range[1]) - np.asarray(mutate_range[0])
+        noise = rng.normal(0.0, self.base_scale * self.step_scale * span, candidates_batch.shape)
+        return np.clip(candidates_batch + noise, *mutate_range)
 ```
 
-This example shows only the minimal Protocol boundary.
-Declare actual inputs, outputs, state, and services in [ComponentContract](contract.md) and [Specs](specs.md).
-
-## PartSpec inclusion
-
-`PartSpec` declares the named contract of another Component held by a Component through a constructor or similar mechanism.
-The parent Component includes the child contract in `parts` rather than inheriting from the child Component.
-`optional=True` means that the component may be omitted from the configuration.
-
-This inclusion lets the Compiler verify the parent ports and state effects together with the held component's contract in the same plan.
-The Component owns component instances at runtime, while `ComponentContract` preserves contract immutability.
-
-Declare every held child component.
-When a component attribute holds a child component that is not declared in `parts`, contract checking reports a non-blocking `undeclared_part` WARNING naming the parent type and the attribute.
-The warning never registers the child, changes `parts`, or stops execution; it only points at the missing declaration.
-Attributes that hold ordinary data — including collaborators that are not components — produce no warning.
+A run binds `rng` and `problem` while the component is active, and a change to `step_scale` through `pending` or `SetParameter` is applied at the next commit point.
 
 ## Construction time and use time
 
-Component instances are placed in `ComponentNode` when the Graph is built.
-The Compiler reads `contract()` at the start of compilation and uses that snapshot for Resolution and Verification in the same compilation.
-The Runtime does not reinterpret contracts; it uses the ports, services, and state boundaries specified by the ExecutablePlan.
+The metaclass snapshots each construction call against the signature of `__init__` and stores the arguments in an internal construction record. Copy, deepcopy, and pickle carry that record, and rebuilding a component from it is how the runtime reconstructs a component whose non-declared argument changed.
+
+Components are bound when `Optimizer.create_runtime()` prepares the run's copy. After that, writing a bound component's attribute from outside its own role execution is refused: the root message points to `runtime.optimizer.pending`, and a descendant message points to a positioned `SetParameter` or `ReplaceComponent` request. The run applies accepted changes at the next commit point.
 
 ## Invariants and diagnostics
 
-Component does not directly modify an arbitrary StateStore; it reads a StateView of declared StateKeys and returns a StatePatch or NodeResult.
-Component does not decide port compatibility; it delegates that decision to the Compiler after connection.
-If `contract()` does not return a ComponentContract, Graph construction or Compiler snapshotting reports `contract_unavailable`.
+Reserved names cannot be declared by a subclass or assigned on an instance; violations raise `ConfigurationError` with code `reserved_attribute`. Reading `rng` or `problem` while a column declaration runs raises `declaration_reads_bound_name`. A write to an undeclared setting is refused with `parameter_not_settable`.
+
+A component that changes a setting inside its own role method changes its ordinary attribute; a caller that wants a rollback-safe change uses `pending` or a runtime command so it is validated and recorded at the commit point.
 
 ## Extension points
 
-The minimal extension for a new Component is to implement `contract()` and the execution boundary used by the Runtime, then return the required contract.
+Subclass the component base whose role implements the behavior you need and implement its documented methods.
+Use `register_role` only when defining a new kind of component base for a library extension; ordinary applications should use the existing roles.
+Use `Transition` on `ReplaceComponent` when a replacement also needs to stage population columns or request true evaluations.
 
 ## Related pages
 
-Undeclared state access and inconsistencies between components are verified by [Contract](contract.md), [Graph](graph.md), and [Compiler](compiler.md).
-See [Framework extensions](extensions.md) for extension procedures and the [API reference](../api/index.md) for public import paths.
+See [Runtime](runtime.md) for the run lifecycle and commit point, and [Framework extensions](extensions.md) for extension procedures.
+See the [API reference](../api/index.md) for public import paths.
 
 ## References
 
-- {py:class}`saealib.core.Component`
-- {py:class}`saealib.core.ComponentContract`
+- {py:class}`saealib.component.Component`
+- {py:class}`saealib.component.Role`
+- {py:class}`saealib.component.RoleMethod`
+- {py:class}`saealib.component.runtime_parameters`

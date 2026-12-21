@@ -71,11 +71,11 @@ flowchart TD
 ```python
 from saealib import GA, NSGA3Comparator, Optimizer, uniform_weight_vectors
 from saealib.benchmarks import dtlz2
-from saealib.operators.crossover import CrossoverSBX
-from saealib.operators.mutation import MutationPolynomial
-from saealib.operators.selection import TournamentSelection, TruncationSelection
+from saealib.crossover import CrossoverSBX
+from saealib.mutation import MutationPolynomial
+from saealib.selection import TournamentSelection, TruncationSelection
 from saealib.strategies import DirectStrategy
-from saealib.termination import Termination, max_fe
+from saealib.termination import max_fe
 
 
 problem = dtlz2(n_obj=3)
@@ -88,18 +88,20 @@ algorithm = GA(
     TruncationSelection(),
 )
 
-opt = (
-    Optimizer(problem)
-    .set_comparator(NSGA3Comparator(reference_points))
-    .set_algorithm(algorithm)
-    .set_strategy(DirectStrategy())
-    .set_termination(Termination(max_fe(3000)))
+opt = Optimizer(
+    problem,
+    comparator=NSGA3Comparator(reference_points),
+    algorithm=algorithm,
+    strategy=DirectStrategy(),
+    termination=max_fe(3000),
 )
-ctx = opt.run()
-pareto_f = ctx.pareto_archive.get_array("f")
+with opt.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+pareto_f = result.pareto_archive.get_array("f")
 ```
 
-`set_comparator(NSGA3Comparator(reference_points))`の呼び出しは省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。
+`comparator=NSGA3Comparator(reference_points)`の指定は省略できません。 NSGA-IIでは`NSGA2Comparator`が`n_obj > 1`のときの既定値なので同じ呼び出しを省略できましたが、NSGA-IIIではSPEA2と同様に明示的なcomparatorの設定が必要になります。
 
 2目的のZDTベンチマークではなく3目的のDTLZ2を使うのは、NSGA-IIIが多数目的最適化を主対象としつつ、3目的でも参照方向によるニッチ保持の挙動を観察できるためです。
 

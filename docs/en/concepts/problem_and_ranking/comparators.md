@@ -7,11 +7,11 @@ page_type: concept
 # Comparator
 
 `Optimizer` delegates deciding the relative superiority of solutions to `Comparator`, a swappable top-level component.
-Pass it with `Optimizer.set_comparator()`.
+Pass it with `Optimizer(problem, comparator=...)` or replace it at runtime with `ReplaceComponent("comparator", comparator)`.
 
 ```python
 import numpy as np
-from saealib import Optimizer, Problem
+from saealib import Optimizer, Problem, max_fe
 from saealib.comparators import HypervolumeComparator
 
 problem = Problem(
@@ -22,22 +22,27 @@ problem = Problem(
     lb=[0.0],
     ub=[1.0],
 )
-optimizer = Optimizer(problem, seed=0).set_comparator(HypervolumeComparator())
-ctx = optimizer.run()
-print(ctx.comparator is optimizer.comparator)  # True
+optimizer = Optimizer(
+    problem,
+    comparator=HypervolumeComparator(),
+    termination=max_fe(5),
+)
+with optimizer.create_runtime(seed=0) as runtime:
+    state = runtime.run()
+print(state.comparator is not None)
 ```
 
 The comparator is an optimizer binding slot, not part of the problem.
 When no comparator is set, `Optimizer` selects one from the number of objectives (`SingleObjectiveComparator` when `n_obj == 1`, `NSGA2Comparator` when `n_obj > 1`) and records that origin as a framework default; a comparator set explicitly always wins.
 The comparator receives the problem's `direction` when it enters the slot if its own `direction` is unset.
-A comparator whose direction, per-objective weights, or reference points do not match the problem's objective count is reported by `Optimizer.validate()` or `contract_diagnostics()` with diagnostic codes `direction_length_mismatch`, `objective_count_mismatch`, and `reference_points_dimension_mismatch`.
+A comparator whose direction, per-objective weights, or reference points do not match the problem's objective count is reported by `Optimizer.validate()` or `Optimizer.diagnose()` with diagnostic codes `direction_length_mismatch`, `objective_count_mismatch`, and `reference_points_dimension_mismatch`.
 During a run every component reads the active comparator through `state.comparator`, so the epsilon threshold a constraint handler writes each generation reaches the same object the search orders solutions with.
 
 `Problem(comparator=...)` and `Problem(eps_obj=...)` are deprecated.
 A comparator passed to `Problem` emits a `DeprecationWarning` and is adopted as an explicit optimizer comparator; `eps_obj` only seeds the default comparator's tolerance.
-A `Problem` still exposes the default comparator it derives from its objective count, and `OptimizationState` uses it when a state is created or loaded without an optimizer; resume a run with `Optimizer.run_from()` or `Optimizer.iterate_from()` to keep using that optimizer's comparator.
+A `Problem` still exposes the default comparator it derives from its objective count, while the run uses the comparator resolved for its Optimizer.
 
-Islands each keep their own comparator: the default is created per `Optimizer`, so two islands do not share one. A comparator instance passed to `set_comparator()` on several islands stays shared deliberately, and because the runtime writes the handler threshold into that instance, sharing one across islands with different handlers is not recommended.
+Islands each keep their own comparator: the default is created per `Optimizer`, so two islands do not share one. A comparator instance passed to the `comparator` argument of several Optimizers stays shared deliberately, and because the runtime writes the handler threshold into that instance, sharing one across islands with different handlers is not recommended.
 
 ## Comparator's role
 
@@ -120,9 +125,8 @@ See [Utils](../../api/utils.md) for details.
 ### Comparators using reference points
 
 `NSGA3Comparator(reference_points, direction=None, *, ...)` requires `reference_points` (`shape (n_ref, n_obj)`, points on the unit simplex).
-Normally, you pass points generated uniformly via `saealib.utils.weight_vectors.uniform_weight_vectors(n_obj, n_divisions)`.
-The `rng` property is lazily generated; during an `Optimizer` run, `Runner` injects a random number generator spawned from `ctx.rng`.
-This internal rng is not included when a checkpoint is saved, and is re-spawned on resume.
+Normally, you pass points generated uniformly via `saealib.uniform_weight_vectors(n_obj, n_divisions)`.
+Pass `seed=` to control the random stream used for niche tie-breaking; when omitted, the run provides a stream.
 
 Unlike `NSGA3Comparator`, `RNSGA2Comparator(reference_points, epsilon=0.001, direction=None, *, ...)` doesn't require the reference points to lie on the unit simplex — you can specify the objective values you actually want (an aspiration point) directly.
 `epsilon` is the radius of the ε-clearing that thins out solutions close to the same reference point.

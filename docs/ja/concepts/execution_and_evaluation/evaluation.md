@@ -6,50 +6,68 @@ page_type: concept
 
 # Evaluator
 
-`OptimizationStrategy` は `EvaluationPlan` を作り、Evaluatorへ評価を委譲します。
+`OptimizationStrategy`が`EvaluationPlan`を作り、Runtimeが選択されたEvaluatorへ評価を委譲します。
 
 ## Evaluatorの役割
 
-同期・非同期の二つの評価境界で受け取る値と返す値は次のとおりです。
+Evaluatorは`EvaluationRequest`を受け取り、`EvaluationResult`を返します。
+リクエストはリクエストID、候補ID、payload（`GenomeBatch`または密な配列）、要求する出力、メタデータを持ちます。Runtimeは返された行を候補IDで対応付けます。`EvaluationResult`の`f`、`g`、`cv`は行数が一致する必要があり、`candidate_ids`を指定する場合は一意で結果の行数と一致しなければなりません。
 
-| 境界 | 受け取る値 | 返す値 | 主な利用者 |
-|---|---|---|---|
-| graph-native境界 | 評価プランナーの`EvaluationRequestBatch`で選ばれた`GenomeBatch`、候補ID、提案関係、メタデータ | 部分的・順不同・反復を含む `ObservationBatch` | Evaluator、非同期Scheduler、構造化ランタイム |
-| Stage互換境界 | `x`、`Problem`、`EvaluationRequest` | `EvaluationResult`（`f`、`g`、`cv`、任意の `candidate_ids`） | 互換Stage、sequential compatibility ランタイム |
+`Problem.evaluation_adapter`が設定されている場合、`SerialEvaluator`は`EvaluationAdapter.transform(genomes, request)`を呼び、その戻り値を`Problem.evaluate_batch()`に渡します。未設定でpayloadが`DenseVectorBatch`の場合は`DenseVectorBatch.array`をpayloadとして渡します。
 
-Evaluatorまたは非同期Schedulerへ渡されるRequestは、候補IDと評価対象を識別する情報を持ちます。
-評価が同期か非同期かは、パイプライン側の候補生成契約を変えずにEvaluatorとランタイムプロバイダーで切り替えられます。
-`EvaluationRequestBatch`は、評価プランナーの出力ポートに宣言された`DataSpec`のkindです。
-Evaluatorは選択された`GenomeBatch`を受け取ります。`Problem.evaluation_adapter`が設定されている場合は`EvaluationAdapter.transform()`の戻り値を`Problem.evaluate_batch()`に渡し、未設定で入力が`DenseVectorBatch`の場合は`SerialEvaluator`が`DenseVectorBatch.array`をpayloadとして使います。
-Evaluatorの出力は`ObservationBatch`で、候補ID、提案関係、順序、状態、出所、完了の意味論で観測を対応付け、行位置を前提にしません。
+`EvaluationResult`は次の値を保持するデータクラスです。
 
-Stage互換経路では`Evaluator.evaluate_batch(...) -> EvaluationResult`を使います。`EvaluationRequest`はRequest ID、候補ID、GenomeBatch、メタデータを保持します。互換性境界でのみ、`EvaluationResult`は`f`、`g`、`cv`の形状と行数の規則を満たす必要があります。`candidate_ids`を指定した場合は一意で、結果の行数と一致しなければなりません。`Evaluator.submit`が`candidate_ids`を返す場合、それらはリクエストの候補IDと完全に一致しなければなりません。外部の`ObservationBatch`に行順を使わせる必要はありません。
-
-`EvaluationResult` は、評価結果の配列と候補IDを保持するデータクラスです。
-
-- **`f`**：目的値。形状は `(n, n_obj)`。
-- **`g`**：生の制約値。形状は `(n, n_constraints)`。制約がない場合は `(n, 0)`。
-- **`cv`**：候補ごとの集約制約違反。形状は `(n,)`。制約がない場合はすべて `0`。
-- **`candidate_ids`**：結果の各行に対応する候補ID。
+- **`f`**：目的値。形状は`(n, n_obj)`。
+- **`g`**：生の制約値。形状は`(n, n_constraints)`。制約がない場合は`(n, 0)`。
+- **`cv`**：候補ごとの集約制約違反。形状は`(n,)`。制約がない場合はすべて`0`。
+- **`candidate_ids`**：指定した場合の結果各行の候補ID。
+- **`cost`**、**`noise`**、**`outputs`**：任意の評価コスト、ノイズ、追加出力配列。
 
 ## 組み込みEvaluator
 
 | クラス | パラメータ | 特徴 |
 |---|---|---|
-| `SerialEvaluator` | なし | 候補を1件ずつ逐次評価する。既定値 |
-| `JoblibEvaluator` | `n_jobs=-1, backend="loky", **joblib_kwargs` | `joblib.Parallel`経由で候補を並列評価する |
-| `ThreadPoolEvaluator` | Executorのオプション | スレッドプールを使った同期バッチ評価 |
-| `AsyncEvaluator` | アダプターとスケジューラーのオプション | リクエストを送信し、ノンブロッキングなライフサイクル操作を公開します |
+| `SerialEvaluator` | `retry_limit=0, on_failure="raise"` | 候補を逐次評価する。既定値 |
+| `JoblibEvaluator` | `n_jobs=-1, backend="loky", retry_limit=0, on_failure="raise", **joblib_kwargs` | `joblib.Parallel`経由で候補を並列評価する |
+| `AsyncEvaluator` | `evaluator=None, *, max_workers=1, max_pending=None, timeout=None, max_reserved_fe=None, max_reserved_cost=None, retry_limit=0, on_failure="raise"` | リクエストを送信し、ノンブロッキングなライフサイクル操作を公開する |
 
-`JoblibEvaluator`を使うには`parallel`追加機能（`pip install saealib[parallel]`）が必要で、未インストールなら構築時に`ImportError`が発生します。`backend`の既定値`"loky"`はcloudpickleでシリアライズするプロセスプールですが、1つのパラメータ変更で`"dask"`/`"ray"`などのサードパーティ製バックエンドに切り替えられます（対応パッケージとクラスタは別途必要です）。複数の`JoblibEvaluator`を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。各アイランドの`n_jobs`を`1`に制限してアイランド間の並列性で全体を制御するか、`joblib.parallel_backend`をコンテキストマネージャとして使って内部ワーカー数を制限してください。完了時刻が独立している場合は、`AsyncEvaluator`、`SteadyStateStrategy`、`AsyncEvaluationScheduler`、`Optimizer.set_async_evaluation_scheduler()`を組み合わせます。各候補は保留中のRequestとして管理され、Schedulerは容量、予算、Requestの状態を管理します。`collect(wait=False)`は完了を待たずに進捗を返し、PopulationとArchiveの更新順序はRuntimeが管理します。
+`JoblibEvaluator`を使うには`parallel`追加機能（`pip install saealib[parallel]`）が必要で、未インストールなら構築時に`ImportError`が発生します。`backend`の既定値`"loky"`はcloudpickleでシリアライズするプロセスプールですが、1つのパラメータ変更で`"dask"`/`"ray"`などのサードパーティ製バックエンドに切り替えられます（対応パッケージとクラスタは別途必要です）。複数の`JoblibEvaluator`を同時に使う構成（アイランドモデルなど）ではCPUコアを過剰予約することがあります。各アイランドの`n_jobs`を`1`に制限してアイランド間の並列性で全体を制御するか、`joblib.parallel_backend`をコンテキストマネージャとして使って内部ワーカー数を制限してください。
 
-同期Evaluatorは`Optimizer.set_evaluator(evaluator)`で差し替えます。
+非同期評価では、バッチEvaluatorを包んだ`AsyncEvaluator`を`Optimizer.create_runtime(evaluator=...)`に渡し、`SteadyStateStrategy`のような補充対応の戦略と組み合わせます。
+各候補は保留中のリクエストとして管理され、RuntimeがPopulationとArchiveへの更新順序を管理します。
+Evaluatorは独自の非同期統合のために`submit`、`collect`、`acknowledge`、`cancel`、`detach`、`evaluation_limits`を公開します。
 
-`EvaluationRequest.metadata`は、明示的な実行プランナーを公開するEvaluatorが消費します。 `RepeatedEvaluation`は、安定した候補IDを持つリクエストを複製ごとに1つずつ含む`EvaluationPlan`を返します。 Schedulerが容量、予算、リクエストのライフサイクルを管理します。
+Evaluatorは`Optimizer.create_runtime(evaluator=...)`で選択します。
+
+```python
+from saealib import Optimizer, Problem, max_fe
+from saealib.evaluators import AsyncEvaluator, SerialEvaluator
+
+problem = Problem(
+    lambda x: float((x[0] - 1.0) ** 2),
+    dim=1,
+    n_obj=1,
+    direction=[-1.0],
+    lb=[-2.0],
+    ub=[2.0],
+)
+optimizer = Optimizer(problem, termination=max_fe(12))
+with optimizer.create_runtime(
+    seed=0,
+    evaluator=AsyncEvaluator(SerialEvaluator(), max_workers=2, max_pending=2),
+) as runtime:
+    runtime.run()
+    result = runtime.result()
+print(result.fe)
+```
+
+`RepeatedEvaluation`は各複製について安定した候補IDを持つリクエストを1つずつ含む`EvaluationPlan`を返します。
+リクエストの容量、予算、ライフサイクルはRuntimeが所有し、`EvaluationLimits`はEvaluatorがRuntimeに適用を求める上限を表します。
 
 ## 独自Evaluatorの実装方法
 
-次の例は、`evaluate_batch()`を実装するStage互換の同期Evaluatorです。ベクトルでないGenomeでは、評価関数に渡すペイロードを`EvaluationAdapter`で定義します。
+次の例は、`evaluate_batch()`を実装する同期Evaluatorです。
+ベクトルでないGenomeでは、評価関数に渡すpayloadを`EvaluationAdapter`で定義します。
 
 ```python
 import numpy as np
@@ -73,14 +91,15 @@ class ReversedOrderEvaluator(Evaluator):
         return EvaluationResult(f=f, g=g, cv=cv)
 ```
 
-`problem.evaluate_constraints(xi)` を `problem.evaluate(xi, g_i)` より先に呼び出す順序を維持します。[ConstraintHandler](../problem_and_ranking/constraints.md) は制約値を使って目的値を補正するため、この順序を逆にすると補正が正しく適用されません。
+`problem.evaluate_constraints(xi)`を`problem.evaluate(xi, g_i)`より先に呼び出す順序を維持します。
+[ConstraintHandler](../problem_and_ranking/constraints.md)は制約値を使って目的値を補正するため、この順序を逆にすると補正が正しく適用されません。
 
 ## 関連コンポーネント
 
-- [Problem](../problem_and_ranking/problem.md)：`evaluate_batch` が評価する目的関数と制約関数の定義
+- [Problem](../problem_and_ranking/problem.md)：`evaluate_batch`が評価する目的関数と制約関数の定義
 - [ConstraintHandler](../problem_and_ranking/constraints.md)：`problem.evaluate`内で制約違反を集約し、目的値を補正します
-- [Initializer](initialization.md)：初期個体群の評価に`Evaluator`を使う
-- [strategies](strategies.md)：各世代の候補評価に`Evaluator`を使う
+- [Initializer](initialization.md)：Runtimeが評価する初期候補を提案します
+- [strategies](strategies.md)：各ステップで評価計画と選択されたEvaluatorを使います
 - [Feedback](../observation_and_state/feedback.md)：評価結果をAlgorithmへ渡すFeedbackの構成
 
 ## 参照
@@ -89,5 +108,6 @@ class ReversedOrderEvaluator(Evaluator):
 - {py:class}`saealib.SerialEvaluator`
 - {py:class}`saealib.JoblibEvaluator`
 - {py:class}`saealib.AsyncEvaluator`
-- {py:class}`saealib.AsyncEvaluationScheduler`
+- {py:class}`saealib.EvaluationRequest`
 - {py:class}`saealib.EvaluationResult`
+- {py:class}`saealib.EvaluationLimits`

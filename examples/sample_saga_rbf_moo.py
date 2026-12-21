@@ -24,7 +24,9 @@ from saealib import (
     CrossoverBLXAlpha,
     GaussianKernel,
     IndividualBasedStrategy,
+    KNNObjectiveSet,
     LHSInitializer,
+    LocalSurrogateManager,
     MutationUniform,
     Optimizer,
     Problem,
@@ -70,7 +72,6 @@ def main():
     initializer = LHSInitializer(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
-        seed=seed,
     )
     algorithm = GA(
         crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
@@ -82,24 +83,28 @@ def main():
     surrogate = RBFSurrogate(kernel=GaussianKernel())
     strategy = IndividualBasedStrategy(evaluation_ratio=rsm)
 
-    opt = (
-        Optimizer(problem)
-        .set_initializer(initializer)
-        .set_algorithm(algorithm)
-        .set_termination(termination)
-        .set_surrogate(surrogate, n_neighbors=knn)
-        .set_strategy(strategy)
+    optimizer = Optimizer(
+        problem,
+        initializer=initializer,
+        algorithm=algorithm,
+        termination=termination,
+        surrogate=LocalSurrogateManager(
+            surrogate, training_set=KNNObjectiveSet(n_neighbors=knn)
+        ),
+        strategy=strategy,
     )
-    ctx = opt.run()
+    with optimizer.create_runtime(seed=seed) as runtime:
+        runtime.run()
+        result = runtime.result()
 
     # --- post-processing: extract the Pareto front ---
-    archive_f = ctx.archive.get("f")  # (n_archive, 2)
+    archive_f = result.archive.get_array("f")  # (n_archive, 2)
     _ranks, fronts = non_dominated_sort(archive_f)
 
     pareto_f = archive_f[fronts[0]]  # front 0 = non-dominated solutions
     pareto_f_sorted = pareto_f[np.argsort(pareto_f[:, 0])]
 
-    print(f"\n=== Results (FE={ctx.fe}) ===")
+    print(f"\n=== Results (FE={result.fe}) ===")
     print(f"Archive size       : {len(archive_f)}")
     print(f"Pareto front size  : {len(pareto_f)}")
     print(f"Best f1            : {pareto_f[:, 0].min():.4f}")

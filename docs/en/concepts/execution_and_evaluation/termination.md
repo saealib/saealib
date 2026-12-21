@@ -7,8 +7,8 @@ page_type: concept
 # Termination
 
 `Optimizer` delegates the decision of when to stop optimizing to `Termination`, a swappable top-level component.
-Pass it via `Optimizer.set_termination(termination)`.
-On the Stage compatibility path (the synchronous Pipeline), `is_terminated(state) -> bool` is called at the end of each generation.
+Pass it via `Optimizer(problem, termination=...)` or `minimize(..., termination=...)`.
+A plain callable is wrapped in `Termination` when it enters the slot. The runtime evaluates the condition on each published observation while the run may still propose.
 
 ## Termination's role
 
@@ -33,7 +33,6 @@ Class methods are also available.
 A condition reads the current `OptimizationState` through its role method `is_terminated(state)`, which is what a run calls; the `condition(ctx)` call form is an ordinary entry that forwards the same state to it.
 `Termination.conditions` holds the children in the order they were given, the run evaluates them left to right, and it stops at the first one that holds.
 The read-only `condition` property returns that one child, or, with several conditions, an equivalent left-associative OR view built when it is read; its value and type are stable, but each read returns a new view.
-Passing several conditions to the constructor and reading `condition` both take the plain OR over the children, so the `__or__` method of a condition subclass is not called by either, while the conditions themselves are still evaluated left to right with short-circuit; write `Termination(a | b)` where that override has to apply.
 
 ## Built-in termination conditions
 
@@ -41,31 +40,30 @@ Each condition passed to `Termination` is a component that derives from `Termina
 
 | Function | Termination condition |
 |---|---|
-| `max_fe(value)` | The evaluation count reaches `value` (`ctx.fe >= value`) |
-| `max_gen(value)` | The generation count reaches `value` (`ctx.gen >= value`) |
-| `max_steps(value)` | The number of completed flow executions reaches `value` (`ctx.step >= value`) |
-| `f_target(value)` | The archive's best objective value reaches `value`. For single-objective use; automatically determines minimize/maximize from `ctx.direction`. Doesn't trigger while the archive is empty |
+| `max_fe(value)` | The evaluation count reaches `value` (`state.fe >= value`) |
+| `max_gen(value)` | The generation count reaches `value` (`state.gen >= value`) |
+| `max_steps(value)` | The number of completed steps reaches `value` (`state.step >= value`) |
+| `f_target(value)` | The archive's best objective value reaches `value`. For single-objective use; uses `state.direction` to handle minimize and maximize. Doesn't trigger while the archive is empty |
 | `stalled(window, tol=1e-8)` | Stops if no improvement exceeding `tol` occurs for `window` consecutive generations |
 
 `stalled` is the one stateful built-in condition: it keeps the best score so far, and the generation it was seen at, in its own attributes.
-It's meant to be used as one instance per `run` — reusing it across multiple `run`s leaves the previous state behind.
+It's meant to be used as one instance per run — reusing it across multiple runs leaves the previous state behind.
 Its history is internal, not a runtime parameter, so a parameter write neither exposes nor resets it; the decision it makes after a `window` or `tol` change uses the history it already has.
 
 ## Changing a threshold during a run
 
-`value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or the optimizer can change them at a commit point, and the change applies from the next observation the run consults.
-This is the position/name `SetParameter` of the 0.2 driver, which places the conditions in the run's component tree and names their position; the slot/path `SetParameter` of the 0.1 runtime does not cover termination.
+`value` (on `max_fe`, `max_gen`, `max_steps`, `f_target`) and `window`/`tol` (on `stalled`) are runtime parameters: a controller or `runtime.request` can change them at a commit point, and the change applies from the next observation the run consults.
 
 ```python
-from saealib.execution.commit import SetParameter
+from saealib import SetParameter
 
 # Termination(max_fe(100) | stalled(10)) placed on the root optimizer
 SetParameter("termination.conditions[0].left", "value", 200)
 SetParameter("termination.conditions[0].right", "window", 20)
 ```
 
-The construction configuration and the registry spec of the condition follow the change; a write to any other name is refused and leaves the values and the history untouched.
-The root's own `termination` update is unchanged: it replaces a plain function by another plain function, and a whole condition component placed in the tree is not replaced through it.
+Queue the command with `runtime.request(...)` or return it from a `Controller.decide()` method. The construction configuration and the registry spec of the condition follow the change; a write to any other name is refused and leaves the values and the history untouched.
+A replacement of the root termination uses `ReplaceComponent("termination", Termination(...))` or `runtime.optimizer.pending.termination = Termination(...)`.
 
 ## Extending Termination
 
@@ -84,10 +82,8 @@ def my_condition(ctx):
 termination = Termination(max_fe(2000), my_condition)
 ```
 
-Wrap it explicitly with `TerminationCondition(func, name=..., doc=...)` to give it an explicit name or description, or when the construction configuration has to be exported (see "Copies, registry specs, and checkpoints" below).
-
-A `TerminationCondition` subclass that declares its own `is_terminated(self, state)` decides through that method, because a condition is evaluated through its role method `is_terminated` and the subclass method matches it; the callable the wrapper holds is then not consulted. Rename that method, or wrap the function directly in `TerminationCondition(func)`, when the callable has to decide.
-
+Wrap it explicitly with `TerminationCondition(func, name=..., doc=...)` to give it an explicit name or description, or when the construction configuration has to be exported.
+A `TerminationCondition` subclass that declares its own `is_terminated(self, state)` decides through that method; the callable the wrapper holds is then not consulted. Rename that method, or wrap the function directly in `TerminationCondition(func)`, when the callable has to decide.
 `TerminationCondition` and `Termination` are components, so they reserve `rng`, `problem` and `pending` like every other component: a subclass keeps its own values under other names.
 
 Multiple conditions can be combined declaratively via operators.
@@ -102,9 +98,9 @@ not_stalled = ~stalled(20)  # while not stalled
 ```
 
 OR evaluates the right operand when the left is false, and AND evaluates it when the left is true, so an operand shared by two positions (for example `condition | condition`) is evaluated in the left position first and in the right position only when OR finds the left false or AND finds it true.
-The 0.2 component runtime refuses such a tree when it builds it, because one component cannot occupy two positions; a registry spec of it is refused as well. Neither rule applies to the plain `condition(state)` call on an unbound condition, where the short-circuit is all that happens.
+The component tree refuses such a tree when it builds it, because one component cannot occupy two positions; a registry spec of it is refused as well.
 
-## Copies, registry specs, and checkpoints
+## Copies, registry specs, and pickling
 
 The conditions follow the ordinary component rules.
 
@@ -113,7 +109,6 @@ The conditions follow the ordinary component rules.
 - A combination of such conditions can be written as a registry spec as well; a combination that shares an operand, and a condition built from a plain function or a lambda, cannot, because the registry refuses a spec it cannot rebuild faithfully.
 - Built-in conditions, including `f_target` and `stalled`, and their combinations can be pickled; a pickled `stalled` keeps its history and gives the same next decision.
 - A `Termination` built from a plain function wraps it inside the constructor, so the component configuration export (`Configuration.to_spec`) cannot express that one form; build the wrapper yourself with `Termination(TerminationCondition(func))` when the configuration must be exported.
-- NPZ checkpoints do not store the condition history; a checkpoint that resumes in a new optimizer starts `stalled` without a history.
 
 ```{note}
 The `spec` argument on `TerminationCondition`'s constructor is an internal field used when the [Registry](../extension_guidelines.md) serializes a wrapped callable to a preset, and normal user code doesn't need to be aware of it.

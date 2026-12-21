@@ -61,7 +61,6 @@ def main():
     initializer = LHSInitializer(
         n_init_archive=5 * dim,
         n_init_population=4 * dim,
-        seed=seed,
     )
     algorithm = GA(
         crossover=CrossoverBLXAlpha(prob=0.7, alpha=0.4),
@@ -88,16 +87,17 @@ def main():
         ),
     )
 
-    opt = (
-        Optimizer(problem)
-        .set_initializer(initializer)
-        .set_algorithm(algorithm)
-        .set_termination(termination)
-        .set_surrogate_manager(surrogate_manager)
-        .set_acquisition(acquisition)
-        .set_strategy(strategy)
+    optimizer = Optimizer(
+        problem,
+        initializer=initializer,
+        algorithm=algorithm,
+        termination=termination,
+        surrogate=surrogate_manager,
+        acquisition=acquisition,
+        strategy=strategy,
     )
-    opt.run()
+    with optimizer.create_runtime(seed=seed) as runtime:
+        runtime.run()
 
 
 if __name__ == "__main__":

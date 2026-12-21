@@ -7,7 +7,7 @@ page_type: reference
 # Optimization Strategies
 
 Built-in Strategies compose candidate generation, evaluation planning, Feedback, and Population updates.
-The canonical extension point for a new Strategy is `TemplateStrategy` with a declared `Pipeline`; overriding `build_graph(provider)` is deprecated and emits a `DeprecationWarning`.
+A custom Strategy subclasses `OptimizationStrategy` and implements `propose()` and `apply_results()`, which return and consume the runtime's proposal types.
 
 ## Base
 
@@ -17,7 +17,6 @@ The canonical extension point for a new Strategy is `TemplateStrategy` with a de
    :nosignatures:
 
    saealib.OptimizationStrategy
-   saealib.strategies.TemplateStrategy
 ```
 
 ## Implementations

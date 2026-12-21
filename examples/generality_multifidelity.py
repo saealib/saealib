@@ -8,7 +8,6 @@ from saealib import (
     FidelityPromotion,
     LHSInitializer,
     Optimizer,
-    Termination,
     max_fe,
 )
 
@@ -66,16 +65,18 @@ def main():
     evaluator = FidelityEvaluator(
         lambda row, fidelity: problem.evaluate(row) + (0.5 if fidelity == 0 else 0.0)
     )
-    state = (
-        Optimizer(problem, seed=13)
-        .set_initializer(LHSInitializer(2, 2, 13))
-        .set_algorithm(PSO())
-        .set_strategy(DirectStrategy(n_offspring=1))
-        .set_evaluator(evaluator)
-        .set_evaluation_planner(FidelityPromotion(0, 1, promotion_count=1))
-        .set_termination(Termination(max_fe(3)))
-        .run()
+    optimizer = Optimizer(
+        problem,
+        initializer=LHSInitializer(2, 2, 13),
+        strategy=DirectStrategy(
+            n_offspring=1,
+            algorithm=PSO(),
+            evaluation_planner=FidelityPromotion(0, 1, promotion_count=1),
+        ),
+        termination=max_fe(3),
     )
+    with optimizer.create_runtime(seed=13, evaluator=evaluator) as runtime:
+        state = runtime.run()
     return {"state": state, "requests": tuple(evaluator.requests)}
 
 

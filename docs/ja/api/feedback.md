@@ -6,24 +6,9 @@ page_type: reference
 
 # フィードバックAPI
 
-フィードバックAPIは、候補への提案、観測、フィードバック方針を公開します。 提案と観測の契約型は `saealib.core.contracts` の公開語彙に属し、ビルダーと方針は `saealib.policies` から利用します。
+Feedback名前空間は、戦略がアルゴリズムの`tell()`呼び出しに渡す値と、その値を埋める観測を選ぶ方針を公開します。
 
-## グラフネイティブ経路の契約
-
-`ProposalBatch`、`ObservationBatch`、`FeedbackBatch`、`FeedbackContract`はグラフネイティブ経路の契約です。対象、提案関係、順序、状態、出所、完了の意味論、および利用側が宣言する順序と完了を扱います。
-
-```{eval-rst}
-.. autosummary::
-   :toctree: _autosummary
-   :nosignatures:
-
-   saealib.core.contracts.ProposalBatch
-   saealib.core.contracts.ObservationBatch
-   saealib.core.contracts.FeedbackBatch
-   saealib.core.contracts.FeedbackContract
-```
-
-## 方針・ビルダー
+## フィードバックビルダー
 
 ```{eval-rst}
 .. autosummary::
@@ -35,11 +20,27 @@ page_type: reference
    saealib.PredictedFeedback
    saealib.MixedFeedback
    saealib.NoFeedback
+   saealib.ComparatorWorstFallback
 ```
 
-## Stage互換型
+`TrueOnlyFeedback`は真の評価だけを使い、`PredictedFeedback`はサロゲートによる目的値予測を使い、`MixedFeedback`は真の値を優先して不足する行を予測で埋め、`NoFeedback`は空のフィードバック結果を返します。`ComparatorWorstFallback`は別のビルダーを包み、利用できる値がない候補にフォールバック方針を適用します。
 
-`FeedbackResult` はStage互換経路で使う密な互換データ型です。配列の行整合性と候補IDの一意性はこの型の境界に属します。
+## 方針
+
+```{eval-rst}
+.. autosummary::
+   :toctree: _autosummary
+   :nosignatures:
+
+   saealib.feedback.SelectionPolicy
+   saealib.feedback.FallbackPolicy
+```
+
+`SelectionPolicy`は同じ量に対する競合する観測レコードを、出所、忠実度、順序、状態、バッチ位置で順序付けます。`FallbackPolicy`は値が欠けた候補に使う出所ラベルとマスクを決めます。
+
+## フィードバック結果
+
+`FeedbackResult`は`Algorithm.tell()`に渡される密な値です。候補IDは一意で、`f`、`g`、`cv`、`evaluated_mask`、`source`、`artifacts`は同じ行数と形状の規則に従います。
 
 ```{eval-rst}
 .. autosummary::
@@ -48,4 +49,3 @@ page_type: reference
 
    saealib.FeedbackResult
 ```
-

@@ -6,81 +6,91 @@ page_type: concept
 
 # Feedback
 
-Feedback is the contract that passes observations associated with candidates in a form the Algorithm can use.
-It matches records by subject, candidate ID, proposal relation, sequence, status, source, and completion semantics rather than by row position.
-Partial, out-of-order, and repeated observations for the same candidate are valid inputs.
+Feedback is the value that passes observations associated with candidates in a form the Algorithm can use.
+It matches records by candidate ID and keeps the source and evaluated mask of each row, rather than assuming that a result row corresponds to a proposal row by position.
 
 ## Feedback's role
 
-Feedback passes observations associated with candidates in a form the Algorithm can use. It does not generate candidate representations or recalculate whether observations are correct.
+`FeedbackBuilder` builds a `FeedbackResult` from the candidates of a proposal, the surrogate prediction (when one exists), and the true evaluation result (when one exists).
+The builder does not generate candidate representations or reevaluate the objective; it selects and materializes the values the algorithm's `tell()` call consumes.
 
-## Proposals and observations
+The build boundary is:
 
-`ProposalBatch` collects candidates, relations among candidates, and the Feedback quantities they require.
-`ObservationBatch` contains an observation schema and records, representing quantities such as objectives, constraints, features, and costs together with their source and status.
-When the quantities requested by a proposal and provided by an observation batch are available, the proposal can proceed to later Feedback processing.
+```python
+build(
+    candidates,
+    prediction,
+    evaluation,
+    evaluated_indices,
+    problem=None,
+    *,
+    population,
+    comparator,
+) -> FeedbackResult
+```
 
-## Feedback on the graph-native path
+`candidates` carries candidate IDs, `evaluation` carries true values with their own candidate IDs, and `evaluated_indices` names rows with true results. `population` and `comparator` give the builder access to the working collection and the active comparison when a fallback needs them.
 
-`FeedbackBatch` is the observation batch delivered for one proposal.
-`ObservationBatch` holds the subject, quantity, status, and source of each observation record, while `FeedbackBatch` adds the proposal ID, channel, sequence, and final flag.
-The consumer declares ordering, completion, multiplicity, and grouping in `FeedbackContract`.
-`FeedbackBuilder` is the boundary that projects observations into the dense `FeedbackResult` form.
+## FeedbackResult
 
-## FeedbackResult on the Stage compatibility path
+`FeedbackResult` is the dense value passed to `Algorithm.tell()`.
+Each row is identified by `candidate_ids`; IDs are unique, and `f`, `g`, `cv`, `evaluated_mask`, `source`, and `artifacts` follow the same row-count and shape rules.
+`evaluated_mask` marks rows with a completed evaluation and `source` records the objective-source code for each row, so later algorithms and training data can distinguish true values from predictions or imputed values.
 
-`FeedbackResult` is the dense compatibility data type passed to the Algorithm's `tell`.
-In this type, `candidate_ids` are unique, and the `f`, `g`, `cv`, `evaluated_mask`, `source`, and artifacts arrays follow the same row-count and shape rules.
-This constrains row consistency within `FeedbackResult`; it does not require row order to match an external `ObservationBatch`.
+| Field | Information held |
+|---|---|
+| `candidate_ids` | Unique candidate ID for each row |
+| `f` | Objective values, shape `(n, n_obj)` |
+| `g` | Raw constraint values, optional |
+| `cv` | Aggregated constraint violations, optional |
+| `evaluated_mask` | Boolean mask of rows with a true evaluation |
+| `source` | Objective-source codes aligned with rows |
+| `artifacts` | Optional per-row arrays carried through feedback |
 
-## What Feedback holds
-
-| Type | Information held | Owning boundary |
-|---|---|---|
-| `ProposalBatch` | Proposal ID, candidates, relations among candidates, Feedback requirements, and metadata | Proposal side |
-| `ObservationBatch` | Observation schema and records | Evaluation or observation side |
-| `FeedbackBatch` | Proposal ID, observations, channel, completion status, and sequence | Delivery side |
-| `FeedbackResult` | Candidate IDs, objective values, constraint values, evaluated mask, and value sources | Algorithm's tell boundary |
-
-Each `FeedbackResult` row is identified by candidate ID, with `evaluated_mask` and `source` kept on the same row.
-This lets later Algorithms and training data distinguish rows filled by predictions from rows directly evaluated.
-
-## True, predicted, and mixed Feedback
+## True, predicted, mixed, and empty feedback
 
 `TrueOnlyFeedback` returns only rows completed by true evaluation.
-`PredictedFeedback` returns the objective prediction channel for all candidates and supports an approximate update when true evaluation is unavailable.
+`PredictedFeedback` returns the objective prediction channel for all candidates and requires an `"objective"` channel in the prediction.
 `MixedFeedback` gives priority to true evaluation and fills the remaining rows with objective predictions.
+`NoFeedback` returns an empty feedback result.
+`ComparatorWorstFallback` wraps another builder and fills missing rows with the comparator's worst population objective.
 
-These three are policies for selecting available observations and placing them in one Feedback result, not functions that decide which value is correct.
+These are policies for selecting available observations and placing them in one `FeedbackResult`, not functions that decide which value is correct.
 Sources such as `true`, `surrogate`, `human`, and `simulator` remain on the observation side, so later contracts and training data can validate usage conditions.
+
+## Policies
+
+`SelectionPolicy` orders competing records for the same quantity by source priority, fidelity, sequence, status, and batch index.
+`FallbackPolicy` decides the value, source label, and evaluated mask for a candidate with no usable observation.
 
 ## Invariants
 
-Feedback is responsible for matching subject, candidate ID, proposal relation, sequence, status, source, and completion semantics.
-It does not generate candidate representations or recalculate whether observations are correct.
-Do not prohibit repeated observations for the same candidate ID as a general Feedback invariant; distinguish quantities requested by proposals from those provided by observations, and preserve each value's source.
-
-`ProposalBatch` and candidates are created when a proposal is made, while `ObservationBatch` is created when evaluation, prediction, or an external observation completes.
-`FeedbackBuilder` matches them immediately before the next Algorithm uses them, and the Runtime passes the result to the next state boundary after collecting asynchronous evaluation.
+Candidate IDs in a `FeedbackResult` are unique and aligned across all arrays; a builder that returns misaligned rows raises `ValidationError`.
+Do not prohibit repeated observations for the same candidate ID in the observation side; keep the requested quantities and provided quantities distinct, and preserve each value's source.
+The runtime prevents the same evaluation result from being applied twice while the run advances.
 
 ## Extending Feedback
 
-The Compiler verifies Feedback-related `PortContract`, schema bindings, required services, and lifecycle Feedback.
-The Runtime checks candidate-ID matching, waits for incomplete observations, and prevents the same result from being applied twice.
-An observation whose subject or proposal relation cannot be resolved, a delivery that violates declared ordering or completion contracts, missing requested quantities, or a choice that overwrites true evaluation with a prediction becomes a diagnostic or Feedback construction error.
-
-When adding a Feedback policy, extend the Builder boundary while preserving observation sources and the evaluated mask.
-For proposal or observation contract changes, see [Specs](../../framework/specs.md) and [Compiler](../../framework/compiler.md); for the asynchronous application boundary, see [Runtime](../../framework/runtime.md).
-See the [API reference](../../api/index.md) for public import paths.
+When adding a Feedback policy, subclass `FeedbackBuilder` and implement `build()`, or compose an existing builder with `ComparatorWorstFallback`.
+Preserve observation sources and the evaluated mask when selecting values.
+For the asynchronous application boundary, see [Runtime](../../framework/runtime.md).
+See the [API reference](../../api/feedback.md) for public import paths.
 
 ## Related components
 
 - [Algorithm](../search_algorithms/algorithm.md): Consumes Feedback with `tell()`.
 - [Evaluator](../execution_and_evaluation/evaluation.md): Produces evaluation results.
 - [OptimizationState](optimization_state.md): Holds execution state.
+- [strategies](../execution_and_evaluation/strategies.md): Selects the feedback builder used by a step.
 
 ## References
 
 - {py:class}`saealib.FeedbackResult`
 - {py:class}`saealib.FeedbackBuilder`
-- {py:class}`saealib.core.StateView`
+- {py:class}`saealib.TrueOnlyFeedback`
+- {py:class}`saealib.PredictedFeedback`
+- {py:class}`saealib.MixedFeedback`
+- {py:class}`saealib.NoFeedback`
+- {py:class}`saealib.ComparatorWorstFallback`
+- {py:class}`saealib.feedback.SelectionPolicy`
+- {py:class}`saealib.feedback.FallbackPolicy`

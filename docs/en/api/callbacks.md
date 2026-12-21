@@ -1,5 +1,6 @@
 ---
 primary_layer: layer2
+page_type: reference
 ---
 
 # Callbacks
@@ -27,6 +28,9 @@ primary_layer: layer2
    saealib.PostAskEvent
    saealib.PostSurrogateFitEvent
    saealib.PostEvaluationEvent
+   saealib.PostEvaluationRequestEvent
+   saealib.ConfigurationCommittedEvent
+   saealib.ConfigurationChange
 ```
 
 ## Callback Manager
@@ -58,3 +62,7 @@ primary_layer: layer2
 
    saealib.CheckpointCallback
 ```
+
+`CheckpointCallback` is exported for compatibility, but the current runtime
+does not support saving or resuming a run and constructing it raises
+`ConfigurationError`.

@@ -3,19 +3,16 @@ primary_layer: layer3
 page_type: concept
 ---
 
-# AccuracyBasedSurrogateSwitcher
+# サロゲート精度に基づく動的切り替え
 
-サロゲートの精度に応じて`SurrogateManager`や`OptimizationStrategy`を動的に切り替える仕組みは、3つの独立した関心事の組み合わせでできています。
+サロゲートの精度に応じて`SurrogateManager`、`OptimizationStrategy`、戦略パラメータを動的に切り替える仕組みは、3つの独立した関心事を組み合わせます。
 
 - **精度指標**（`SurrogateAccuracyMetric`）：1回のfit/predictペアからスカラー値を計算する
-- **精度評価方法**（`AccuracyEvaluator`）：精度指標を使って、サロゲートの汎化性能をどう測るか（交差検証、held-outなど）を決める
-- **切り替え判断**（`AccuracyBasedSurrogateSwitcher`）：評価結果を受けて、次に使うコンポーネントやパラメータを決める
+- **精度評価方法**（`AccuracyEvaluator`）：精度指標を使ってサロゲートの汎化性能をどう測るか（交差検証、held-outなど）を決める
+- **切り替え判断**：`ThresholdController`や`SmoothedController`のような`Controller`、または報告された精度を読む独自の`Controller`
 
-精度評価方法は`GlobalSurrogateManager`などの`accuracy_evaluator`引数として注入され、その結果は`surrogate_manager.last_accuracy`プロパティを経由して切り替え判断へ渡されます。 この一連の仕組みは`iterate()`ループでの利用を前提としています。 高レベルAPI（`minimize`/`maximize`）は実行中のコンポーネント差し替え手段を提供しないため、これらのSwitcherは使えません。
-
-## SurrogateSwitcherの役割
-
-この仕組みは、精度指標、精度評価、切り替え判断を分離して組み合わせ、次に使う`SurrogateManager`または`OptimizationStrategy`の構成を決めます。
+精度評価方法は`GlobalSurrogateManager`などのマネージャーの`accuracy_evaluator`引数として注入されます。その結果は観測の`surrogate_accuracy`マップとマネージャーの`last_accuracy`から参照できます。
+コントローラーが登録されている実行では、世代末に`surrogate_accuracy`が公開されるため、コントローラーは判断前に直近のfit結果を読めます。
 
 ## 精度指標：SurrogateAccuracyMetric
 
@@ -43,20 +40,21 @@ page_type: concept
 
 `SurrogateAccuracy`（`metrics: dict[str, float]`, `n_samples: int`）は、評価結果を保持する単純なコンテナで、`get(name, default=nan)`で指標名から値を取り出します。
 
-## 切り替え判断：AccuracyBasedSurrogateSwitcher
+## コントローラーによる切り替え
 
-`AccuracyBasedSurrogateSwitcher`が実装する必要があるメソッドは`switch(accuracy: SurrogateAccuracy | None) -> T`の1つだけです。精度結果から次のコンポーネントまたはパラメータを選びます。その選択をRuntimeの計画へ適用する操作は別です。
+`ThresholdController(position, levels, metric="spearman", source="strategy.surrogate_manager")`は、指標が昇順の`(lower_bound, component)`レベルを超えたときに`position`のコンポーネントを置き換えます。指標以下で最大の下限が勝ち、指標がないか非有限なら最初のレベルをフォールバックとして選びます。
+`SmoothedController`は指標を平滑化し、`gen_ctrl`のような整数パラメータへ書き込みます。
+コントローラーは`runtime.add_controller(controller)`で登録し、コミット済みステップごとに1回判断して`ReplaceComponent`または`SetParameter`コマンドを返します。
 
-次の例では、`iterate()`と`optimizer.set_*()`で構成を変更します。実行環境が変更を検出して計画を再コンパイルし、次の世代から変更を適用します。この手順は、反復中に構成を変更する他のケースにも使えます。
+次の例は`ThresholdController`でサロゲートマネージャーを置き換えます。
 
 ```python
 import numpy as np
-from saealib import Optimizer, Problem, Termination, max_fe
+from saealib import Optimizer, Problem, ThresholdController, max_fe
 from saealib.surrogate import (
     ArchiveObjectiveSet,
     GlobalSurrogateManager,
     KFoldAccuracyEvaluator,
-    ManagerSwitcher,
     SklearnGPRSurrogate,
 )
 
@@ -73,61 +71,69 @@ primary = GlobalSurrogateManager(
     SklearnGPRSurrogate(), ArchiveObjectiveSet(), accuracy_evaluator=evaluator
 )
 fallback = GlobalSurrogateManager(SklearnGPRSurrogate(), ArchiveObjectiveSet())
-switcher = ManagerSwitcher(primary, fallback)
-optimizer = (
-    Optimizer(problem, seed=0)
-    .set_surrogate_manager(primary)
-    .set_termination(Termination(max_fe(30)))
-)
-
-for ctx in optimizer.iterate():
-    optimizer.set_surrogate_manager(
-        switcher.switch(optimizer.surrogate_manager.last_accuracy)
+optimizer = Optimizer(problem, surrogate=primary, termination=max_fe(30))
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.add_controller(
+        ThresholdController(
+            position="strategy.surrogate_manager",
+            levels=[(0.0, fallback), (0.5, primary)],
+        )
     )
+    runtime.run()
+    result = runtime.result()
+print(result.fe)
 ```
 
-| クラス | パラメータ | 切り替える対象 |
+| コントローラー | パラメータ | 切り替える対象 |
 |---|---|---|
-| `ManagerSwitcher` | `primary, fallback, *, metric="spearman", threshold=0.5` | `SurrogateManager` |
-| `StrategySwitcher` | `primary, fallback, *, metric="spearman", threshold=0.56, mid=None, mid_threshold=None` | `OptimizationStrategy` |
-| `GenCtrlSwitcher` | `*, gm_max=5, gm_min=0, update_rate=0.5, metric="spearman", initial_error=0.5` | `gen_ctrl`（整数） |
+| `ThresholdController` | `position, levels, metric="spearman", source="strategy.surrogate_manager"` | 指標がレベルを超えたときに`position`のコンポーネントを置き換える |
+| `SmoothedController` | `position="strategy", name="gen_ctrl", gm_max=5, gm_min=0, update_rate=0.5, metric="spearman", initial_error=0.5, source="strategy.surrogate_manager"` | 指標を平滑化した整数パラメータ |
+| `StagnationController` | `patience, commands, measure` | 改善のないステップ後に任意のコマンド |
+| `FixedSchedule` | `schedule, key="step"` | 指定したステップまたは世代の固定コマンド |
 
-`ManagerSwitcher`は、指定した指標が閾値以上なら`primary`、そうでなければ`fallback`を返します。`StrategySwitcher`もこの二分岐で動作し、`mid`と`mid_threshold`を両方指定すると、`threshold`未満では`fallback`、`threshold`以上`mid_threshold`未満では`mid`、それ以上では`primary`を返します。
-三分岐を使う場合は`mid`と`mid_threshold`を両方指定し、片方だけ指定すると`ValidationError`になります。
-`StrategySwitcher`の既定閾値`0.56`は、{cite}`hanawa2025switching`によるPS/IB-GB切り替えの設定値に基づきます。
+`ThresholdController`はレベル2つで二値切り替え、3つ以上で多分岐になります。戦略の切り替えでは`position="strategy"`と、フォールバックとプライマリの戦略インスタンスをレベルとして渡します。
+`SmoothedController`は指数平滑化で`gen_ctrl`を連続的に調整します{cite}`repicky2017genctrl`。平滑化済みの誤差をコントローラーインスタンスに保持するため、1回の実行につき1つのインスタンスを使います。
 
-`GenCtrlSwitcher`は、二値切り替えではなく`gen_ctrl`を指数平滑化で連続的に調整します{cite}`repicky2017genctrl`。 公開属性`smoothed_error`に平滑化済みの誤差推定値を保持する状態を持つため、1回の`run`につき1つのインスタンスを使います。 `GenCtrlSwitcher.switch()`が返す`int`は、そのまま[GenerationBasedStrategy](../execution_and_evaluation/strategies.md)の`gen_ctrl`引数に渡す想定です。
+Switcherクラス`ManagerSwitcher`、`StrategySwitcher`、`GenCtrlSwitcher`は互換性のために公開されていますが`DeprecationWarning`を出すため、新しい実行では対応するコントローラーを使います。
 
-コンポーネント側から再コンパイルを要求する経路については、[OptimizationStrategy](../execution_and_evaluation/strategies.md)の「ランタイム差し替えの動作」を参照してください。
+## 独自Controllerの実装方法
 
-## 独自Switcherの実装方法
-
-独自の切り替えロジックが必要な場合は、`AccuracyBasedSurrogateSwitcher`を継承して`switch()`だけを実装すればよいです。
+独自の切り替えロジックが必要な場合は`Controller`を継承し、`decide(observation)`が`SetParameter`または`ReplaceComponent`コマンドを返すように実装します。
 
 ```python
-from saealib import AccuracyBasedSurrogateSwitcher
+from saealib import Controller, ReplaceComponent
 
 
-class ThresholdIntSwitcher(AccuracyBasedSurrogateSwitcher):
-    """A custom integer-parameter switch: increase n_neighbors if the Spearman correlation is at or above 0.7."""
+class SpearmanIntController(Controller):
+    """Replace a component when Spearman correlation crosses a threshold."""
 
-    def switch(self, accuracy):
-        if accuracy is None:
-            return 20
-        return 50 if accuracy.get("spearman") >= 0.7 else 20
+    def __init__(self, position, fallback, primary, threshold=0.7):
+        self.position = position
+        self.fallback = fallback
+        self.primary = primary
+        self.threshold = threshold
+
+    def decide(self, observation):
+        accuracy = observation.surrogate_accuracy.get("strategy.surrogate_manager")
+        value = float(accuracy.get("spearman", float("nan"))) if accuracy else float("nan")
+        chosen = self.primary if value >= self.threshold else self.fallback
+        return (ReplaceComponent(self.position, chosen),)
 ```
+
+`AccuracyBasedSurrogateSwitcher`は再利用可能な`switch(accuracy)`方針の基底として引き続き利用できます。結果をコミットポイントで適用する境界はコントローラーです。
 
 ## 関連コンポーネント
 
-- [SurrogateManager](surrogate_manager.md)：`accuracy_evaluator`引数と`last_accuracy`プロパティ
-- [strategies](../execution_and_evaluation/strategies.md)：`StrategySwitcher`/`GenCtrlSwitcher`が切り替える対象
+- [SurrogateManager](surrogate_manager.md)：`accuracy_evaluator`引数と`last_accuracy`
+- [Runtime](../../framework/runtime.md)：コントローラー登録とコミットポイント
+- [strategies](../execution_and_evaluation/strategies.md)：`gen_ctrl`のような戦略パラメータ
 
 ## 参照
 
+- {py:class}`saealib.ThresholdController`
+- {py:class}`saealib.SmoothedController`
+- {py:class}`saealib.Controller`
 - {py:class}`saealib.AccuracyBasedSurrogateSwitcher`
-- {py:class}`saealib.ManagerSwitcher`
-- {py:class}`saealib.StrategySwitcher`
-- {py:class}`saealib.GenCtrlSwitcher`
 - {py:class}`saealib.SurrogateAccuracyMetric`
 - {py:class}`saealib.SpearmanCorrelation`
 - {py:class}`saealib.RMSE`

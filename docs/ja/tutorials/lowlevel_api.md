@@ -3,25 +3,29 @@ primary_layer: layer2
 page_type: guide
 ---
 
-# Optimizerを低レベルAPIで組み立てる
+# 低レベルAPIでOptimizerを組み立てる
 
-前提は、目的関数を `Problem` として表現できることです。
+このページは、目的関数を`Problem`として表現できることを前提にします。
 
-:::{admonition} このページでできるようになること
+:::{admonition} このページでできること
 :class: tip
 
-このページを終えると、既定値では足りないコンポーネントを `Optimizer` に登録し、`run()` または `iterate()` で実行できます。
+このページを終えると、既定値で足りないコンポーネントを`Optimizer`に渡し、`Runtime`で実行して、各ステップの観測値を読めるようになります。
 :::
 
-高レベルAPIの一回実行で足りない場合に低レベルAPIへ移ります。 ビルトインコンポーネントの個別選択だけなら [ビルトインコンポーネントの差し替え](component_swap.md) を先に使い、世代ごとの状態取得や実行中の交換が必要ならこのページの構成にします。 importの方針は [Canonical Imports](../api/imports.md) にまとめています。
+高レベルAPIの1回の実行では足りないときに、低レベルAPIへ移ります。
+組み込みコンポーネントを個別に選ぶだけなら[組み込みコンポーネントの差し替え](component_swap.md)から始めてください。ステップごとの状態が必要なとき、または実行中にコンポーネントを変えたいときにこのページへ進みます。
+import方針は[標準import](../api/imports.md)にまとめています。
 
-## Optimizerを構成する
+## Optimizerを構築する
 
-`Optimizer(problem)` を作り、`set_*()` をチェーンして実行コンポーネントを設定します。 `set_*()` は連結可能な設定APIであり、設定だけを行います。 `run()` または `iterate()` が既定値解決、実行計画の構築、構成の検証を行ってから実行を始めます。
+`Optimizer`は、問題とコンポーネントをコンストラクタ引数として受け取ります。
+コンポーネントはすべて省略できます。
+`Optimizer`を作った時点では何も実行されません。`create_runtime()`がそれをコピーし、足りないものを補い、設定を検証して、runtimeを進めると実行が始まります。
 
 ```python
 import numpy as np
-from saealib import Optimizer, Problem, Termination, max_fe
+from saealib import Optimizer, Problem, max_fe
 
 
 def objective(x):
@@ -37,16 +41,21 @@ problem = Problem(
     ub=[5.0] * 3,
 )
 
-optimizer = Optimizer(problem, seed=0).set_termination(Termination(max_fe(100)))
+optimizer = Optimizer(problem, termination=max_fe(100))
 ```
 
-必要なコンポーネントだけを `set_initializer()`、`set_algorithm()`、`set_surrogate_manager()`、`set_acquisition()`、`set_strategy()`、`set_evaluator()` などで追加します。 `set_*()` は `Optimizer` 自身を返すため、設定を連結できます。
+コンストラクタは`strategy`、`initializer`、`termination`、`comparator`を受け取ります。
+さらに`algorithm`、`surrogate`、`acquisition`も受け取り、これらは戦略の対応する位置に置きます。
+戦略がすでにその子を持っている場合や、その位置を持たない戦略の場合、同じ引数は拒否されます。
 
-## サロゲート込みで完全に構成する
+## サロゲートを使う完全な構成を組み立てる
 
-`minimize` は各コンポーネントを既定の組み合わせで結線しますが、個別のパラメータは調整できません。 コンポーネントを個別に生成して `Optimizer` へ組み立てると、この制約がなくなります。
+`minimize`は各コンポーネントを既定の組み合わせで配線しますが、個々のパラメータは調整できません。
+コンポーネントを個別にインスタンス化して`Optimizer`に渡せば、この制約は外れます。
 
-`LocalSurrogateManager` にはSurrogateと学習データの作り方を渡し、AcquisitionFunctionは `Optimizer.set_acquisition()` で別に設定します。 この二つを同じコンストラクタ引数として扱わないでください。
+`surrogate`は`Surrogate`または`SurrogateManager`を受け取ります。
+素の`Surrogate`は、問題に合わせた既定のmanagerで包まれます。学習データの作り方を選ぶには`LocalSurrogateManager`または`GlobalSurrogateManager`を渡してください。
+獲得関数は別の引数です。両者を同じコンストラクタ引数として扱わないでください。
 
 ```python
 import numpy as np
@@ -57,20 +66,20 @@ from saealib import (
     LHSInitializer,
     Optimizer,
     Problem,
-    Termination,
     max_fe,
 )
 from saealib.acquisition import MeanPrediction
-from saealib.operators import (
-    CrossoverBLXAlpha,
-    MutationUniform,
-    SequentialSelection,
-    TruncationSelection,
+from saealib.crossover import CrossoverBLXAlpha
+from saealib.mutation import MutationUniform
+from saealib.selection import SequentialSelection, TruncationSelection
+from saealib.surrogate import (
+    GaussianKernel,
+    KNNObjectiveSet,
+    LocalSurrogateManager,
+    RBFSurrogate,
 )
-from saealib.surrogate import GaussianKernel, LocalSurrogateManager, RBFSurrogate
 
 DIM = 10
-SEED = 0
 
 problem = Problem(
     objective,
@@ -90,45 +99,37 @@ algorithm = GA(
 
 surrogate_manager = LocalSurrogateManager(
     RBFSurrogate(kernel=GaussianKernel()),
-)
-strategy = IndividualBasedStrategy(evaluation_ratio=0.1)
-initializer = LHSInitializer(
-    n_init_archive=5 * DIM,
-    n_init_population=4 * DIM,
-    seed=SEED,
-)
-termination = Termination(max_fe(500))
-
-optimizer = (
-    Optimizer(problem, seed=SEED)
-    .set_initializer(initializer)
-    .set_algorithm(algorithm)
-    .set_surrogate_manager(surrogate_manager)
-    .set_acquisition(MeanPrediction())
-    .set_strategy(strategy)
-    .set_termination(termination)
+    training_set=KNNObjectiveSet(n_neighbors=50),
 )
 
-ctx = optimizer.run()
-archive_x = ctx.archive.get_array("x")
-archive_f = ctx.archive.get_array("f")[:, 0]
-best_idx = int(np.argmin(archive_f))
-print("Best solution:", archive_x[best_idx])
-print("Objective value:", archive_f[best_idx])
-print("Evaluations:", ctx.fe)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(n_init_archive=5 * DIM, n_init_population=4 * DIM),
+    algorithm=algorithm,
+    surrogate=surrogate_manager,
+    acquisition=MeanPrediction(),
+    strategy=IndividualBasedStrategy(evaluation_ratio=0.1),
+    termination=max_fe(500),
+)
+
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.run()
+    result = runtime.result()
+
+x, f = result.best()
+print("Best solution:", x)
+print("Objective value:", f[0])
+print("Evaluations:", result.fe)
 ```
 
-乱数シードは、`Optimizer(problem, seed=SEED)` と `LHSInitializer(..., seed=SEED)` の両方へ同じ値を渡します。
-
-`Optimizer` の `seed` が既定の `LHSInitializer` へ自動的に伝播するのは、`set_initializer()` を自分で呼ばない場合（`minimize`/`maximize` 経由など）だけです。
-
-`Initializer` を自分で組み立てる場合は、明示的に渡す必要があります。
+乱数シードはoptimizerではなく実行に属します。`create_runtime(seed=...)`に渡してください。
+`LHSInitializer`にも省略可能な`seed`があります。
 
 ## 終了条件を組み合わせる
 
-`Termination` は複数の条件を受け取ります。
+`Termination`は複数の条件を受け取れます。
 
-列挙した条件のいずれかが満たされた時点で実行を終了します（論理OR）。
+列挙した条件のうち1つでも満たされた時点で実行が終わります（論理和）。
 
 ```python
 from saealib import Termination, max_fe, max_gen
@@ -137,51 +138,62 @@ termination = Termination(max_fe(500), max_gen(200))
 ```
 
 lambdaで独自の条件を追加することもできます。
+条件は、実行が公開した観測値を受け取ります。
 
 ```python
 termination = Termination(
     max_fe(500),
-    lambda ctx: ctx.archive.get_array("f")[:, 0].min() < 1e-4,
+    lambda state: state.archive.get_array("f")[:, 0].min() < 1e-4,
 )
 ```
 
-## runとiterateを使い分ける
+## run、step、iterateを使い分ける
 
-`run()` は終了まで実行し、最後の `OptimizationState` を返します。 `iterate()` は世代ごとの状態を生成するため、履歴の記録や条件付きのコンポーネント交換、独自の早期打ち切りをループの中で行えます。
+`create_runtime()`は`Runtime`を返します。
+実行のリソースを解放するため、context managerとして使ってください。
+
+| 呼び出し | 動作 |
+|---|---|
+| `runtime.run()` | 終了まで実行し、最後の観測値を返します。 |
+| `runtime.iterate()` | 実行を進めたステップごとに観測値をyieldします。 |
+| `runtime.step()` | 1ステップ進め、その状態を返します。 |
+| `runtime.result()` | 実行の現在および最終の`Result`を返します。 |
 
 ```{mermaid}
 flowchart LR
-    A["Configure the Optimizer"] --> B["run or iterate"]
-    B --> C["Resolve defaults, build plan, validate"]
-    C --> D["Run a generation"]
-    D --> E{"Termination met?"}
-    E -- No --> D
-    E -- Yes --> F["OptimizationState"]
+    A["Optimizerを設定"] --> B["create_runtime"]
+    B --> C["不足を補い、検証"]
+    C --> D["1ステップ実行"]
+    D --> E{"終了条件を満たす?"}
+    E -- いいえ --> D
+    E -- はい --> F["Result"]
 ```
 
 ```python
-ctx = optimizer.run()
-print(ctx.fe, ctx.gen)
+optimizer = Optimizer(problem, termination=max_fe(100))
+with optimizer.create_runtime(seed=0) as runtime:
+    history = []
+    for state in runtime.iterate():
+        best_f = state.archive.get_array("f")[:, 0].min()
+        history.append((state.gen, state.fe, float(best_f)))
+    result = runtime.result()
+
+print("Evaluations:", result.fe)
 ```
 
-世代ごとの状態が必要な場合は `run()` の代わりに `iterate()` を使います。
+`state.archive`は評価済みの解を保持し、`state.fe`と`state.gen`は評価回数と完了した世代数を返します。
+観測値は読み取り専用です。行を添字で取り出さず、`get_array()`で列を読んでください。
 
-```python
-history = []
-for ctx in optimizer.iterate():
-    best_f = ctx.archive.get_array("f")[:, 0].min()
-    history.append((ctx.gen, ctx.fe, float(best_f)))
-    print(f"gen={ctx.gen:4d}  fe={ctx.fe:4d}  best_f={best_f:.6f}")
+実行中にコンポーネントやパラメータを変えるときは、直接書き込まないでください。
+`SetParameter`または`ReplaceComponent`を使って`runtime.request(...)`で依頼するか、`runtime.add_controller(...)`でコントローラを登録します。実行は次のコミット点で変更を適用します。
+ルートのoptimizerでは、`runtime.optimizer.pending.name = value`が同じコミット点まで変更を保持します。
+コマンドは[Runtime](../framework/runtime.md)、実行中の戦略の差し替えは[OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)を参照してください。
+実行の保存と再開は[チェックポイント](checkpoint.md)で扱います。
 
-print("Evaluations:", ctx.fe)
-```
+## 関連する概念とリファレンス
 
-`ctx.archive` は評価済み解を保持し、`ctx.fe` と `ctx.gen` は評価回数と完了世代を示します。 途中でStrategyやSurrogateManagerを交換する場合は、各世代の `ctx` を読んで `optimizer.set_*()` を呼び出します。実行環境が変化を検出してplanを再コンパイルし、次世代から反映します。 この手順はStage互換経路とgraph-native経路のどちらでも利用できます。 Component側から再コンパイルを要求する経路については [OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md) の「Behavior of runtime swapping」を参照してください。 checkpointの保存と再開は [Checkpointing](checkpoint.md) に委ねます。
-
-## 関連するConceptとReference
-
-- [Stage](../concepts/observation_and_state/stage.md)
 - [OptimizationState](../concepts/observation_and_state/optimization_state.md)
+- [Runtime](../framework/runtime.md)
 - [Optimizerリファレンス](../api/optimizer.md)
 - [Terminationリファレンス](../api/termination.md)
 - {py:class}`saealib.LocalSurrogateManager`

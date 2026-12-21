@@ -6,57 +6,90 @@ page_type: concept
 
 # Runtime
 
-ランタイムは、コンパイル済みの計画と状態を受け取り、観測可能な状態境界まで処理を進めます。 計画を作るコンパイラと、計画を進めるランタイムは別の責務を持ちます。
+`Optimizer.create_runtime()`は実行を準備し、`Runtime`を返します。
+ランタイムは最適化を1ステップずつ進め、公開された観測、コールバック、結果を提供します。
 
-## ExecutionRuntimeの役割
+## Runtimeの役割
 
-`ExecutionRuntime`は`ExecutablePlan`を実行位置と状態に結び付け、`StatePatch`値、イベント、待機を順序付けます。契約の互換性とサービスの解決はCompilerの責務であり、Runtimeは未検証のGraphを修正しません。`RuntimeSession`は現在の状態と実行位置を所有し、`StateStore`は永続値を所有します。
+`Runtime`は、オプティマイザーの実行用コピー、評価台帳、公開中の`OptimizationState`、コールバックマネージャーを所有します。
+コンポーネントツリーを駆動します。ルートのOptimizerは戦略、初期化器、終了条件、比較器、子コンポーネントを持ち、ランタイムはロールメソッドを呼び出し、選択されたEvaluatorで提案を評価し、境界ごとに観測を公開します。
 
-## ExecutablePlanとExecutionRuntime
+`Runtime`は、`step()`、`iterate()`、`run()`が前進を求めるまで何も評価しません。
+リソースと結び付けを閉じるためにコンテキストマネージャーとして使います。
 
-`ExecutablePlan` は `ComponentGraph` の検証済み表現であり、必要なランタイム能力と診断情報を持ちます。 `ExecutionRuntime` は計画を初期化し、状態を一段進め、終了や再コンパイルなどの要求を処理するプロトコルです。 ランタイムはノードの結果に含まれる `StatePatch`、イベント、コマンドを順に適用します。
+```python
+import numpy as np
+from saealib import GenerationEndEvent, LHSInitializer, Optimizer, Problem, max_fe
 
-## RuntimeSessionとRuntimeStep
+problem = Problem(
+    lambda x: float(np.sum(np.asarray(x) ** 2)),
+    dim=2,
+    n_obj=1,
+    direction=np.array([-1.0]),
+    lb=[-2.0, -2.0],
+    ub=[2.0, 2.0],
+)
+optimizer = Optimizer(
+    problem,
+    initializer=LHSInitializer(8, 4),
+    termination=max_fe(20),
+)
+seen = []
+with optimizer.create_runtime(seed=0) as runtime:
+    runtime.callbacks.register(GenerationEndEvent, lambda event: seen.append(event.ctx.gen))
+    runtime.run()
+    result = runtime.result()
+print(result.fe, len(seen) > 0)
+```
 
-`RuntimeSession` は計画、現在の状態、実行位置、完了状態をまとめた再開可能なセッションです。 `RuntimeStep` は一回の進行結果であり、次のセッション、状態、観測可能性を返します。 この分離により、チェックポイントや非同期評価の待機を、同じ実行モデルで扱えます。
+## ステップ、反復、実行、結果
 
-StatePatchの適用、イベントの配送、コマンドの処理が完了した境界だけを次のStepとして公開します。
-
-| 値 | 保持する情報 |
+| 呼び出し | 動作 |
 |---|---|
-| `RuntimeSession` | `ExecutablePlan`、現在の`OptimizationState`、実行位置、完了状態、構造化領域のFrame |
-| `RuntimeStep` | 更新後の状態、実行したノード、`NodeResult`、待機状態、次のSession |
+| `runtime.step()` | 1ステップ進め、`StepStatus`（`ADVANCED`、`WAITING`、`FINISHED`）を返します。 |
+| `runtime.iterate()` | 前進する各公開の`OptimizationState`観測を、実行終了まで返します。 |
+| `runtime.run()` | 実行を終了まで進め、最後の観測を返します。 |
+| `runtime.result()` | 最も外側の最適化、または引数で渡した長時間存続する最適化の現在の`Result`を返します。 |
+| `runtime.close()` | 実行のリソースと結び付けを解放します。コンテキストマネージャーが呼びます。 |
 
-`ExecutionRuntime.initialize(plan, state)`はセッションを作り、`advance(session)`は1つの`RuntimeStep`を返します。アプリケーションはstepの`finished`、`observable`、`session`フィールドを使って、次の操作または再開位置を選びます。
+`runtime.optimizer`は実行用に準備されたオプティマイザーのコピーです。`runtime.callbacks`は実行の`CallbackManager`です。`runtime.histories`は実行の記録済み履歴を返します。
 
-## PipelineRuntimeと非同期待機
+## 構築時と利用時
 
-`PipelineRuntime` は通常のパイプラインを順に実行し、`AsyncPipelineRuntime` は非同期評価の提出と回収を含む待機状態を扱います。 非同期評価では、提出した要求がすぐに完了するとは限らないため、ランタイムは状態を保持したまま次のポーリングへ戻ります。 評価の完了時に得た更新をパッチとして適用してから、後続ステージを再開します。
+`Optimizer.create_runtime(seed=..., evaluator=..., history_channels=..., on_rejection=...)`はオプティマイザーをコピーし、省略されたコンポーネントを組み込み構成と戦略の既定値から補い、`rng`と`problem`を結び付け、構成を検証します。
+元のオプティマイザーは実行によって変更されません。シードは実行に属します。同じシードを`create_runtime`（または`minimize`/`maximize`）に渡すと実行を再現できます。
 
-`RuntimeSession` はこの待機位置を保持し、`RuntimeStep` は進捗があったかどうかと次のセッションを返します。 非同期評価の実装は `AsyncEvaluator` とスケジューラーが担い、`AsyncPipelineRuntime` はそれを計画の実行境界へ接続します。
+`Optimizer.validate()`は準備されたコピーのERROR診断を整形して返し、`Optimizer.diagnose()`はすべての重大度の診断を返し、`Optimizer.describe()`は準備済みコンポーネントツリーを位置、クラス、親とともに列挙します。
 
-### ランナー
+## 実行中の構成変更
 
-`Runner` は `Optimizer` から計画と初期状態を取得し、ランタイムを反復して状態の境界だけを公開する薄い内部実装です。 アプリケーションが依存する安定した構成APIではなく、実行ランタイムを駆動するための内部コンポーネントとして扱います。 通常の利用では `minimize()`、`maximize()`、`Optimizer.run()`、`Optimizer.iterate()` を使います。
+実行中の変更は、現在のステップが完了して次の提案が始まるまでのコミットポイントで適用されます。
 
-## 生成時点と利用時点
+- `runtime.request(SetParameter(position, name, value))`はパラメータ書き込みを予約します。
+- `runtime.request(ReplaceComponent(position, component, transition=None))`は構造置換を予約します。`Transition`はPopulation、Archive、ParetoArchiveの列変更を準備し、`EvaluateRequest`でPopulationの行の真の評価を要求できます。
+- `runtime.add_controller(controller)`は`Controller`を登録し、その`decide(state)`がコミット済みステップごとに`SetParameter`と`ReplaceComponent`コマンドを返します。組み込みコントローラーには`FixedSchedule`、`ThresholdController`、`SmoothedController`、`StagnationController`、`EpsilonSchedule`があります。
+- `component.pending.name = value`と`del component.pending.name`は、結び付け済みコンポーネントの変更を保留または取消します。ルートでは`runtime.optimizer.pending.name`を使います。子では、対象パスを明示する位置付きコマンドを使います。
 
-`ExecutionRuntime.initialize(plan, state)`はセッションを作り、`advance(session)`は1つの`RuntimeStep`を返します。`RuntimeSession`は不変の実行スナップショットであり、Runtimeは次のセッションを返して再開位置を明示します。
+どの契約にも宣言されていないパラメータ書き込みは、コンポーネントのロールがその値を直接読む場合、バインディングバージョンを再公開せずに値を変えます。構造置換は新しいバインディングバージョンを公開し、構成が変わったときに`ConfigurationCommittedEvent`を発火します。
+必要なPopulation列を欠く置換は拒否されることがあります。列を準備する遷移を使うか、`Population.add_columns()`で追加します。
+ロールメソッドの外からコンポーネント属性へ直接代入すると、結び付け済みの間は拒否されます。`pending`またはコマンドを使ってください。
 
-## 不変条件と診断
+## コールバックと観測
 
-Runtimeは、環境がPlanに必要な能力を提供すること、`NodeResult`のStatePatchが宣言された状態効果の範囲内にあること、待機要求が二重適用されないことを検証します。ERRORレベルの計画診断、未宣言の状態書き込み、無効な実行位置、回収できない非同期要求は実行を停止し、Diagnosticsまたは失敗結果として報告します。INFOとWARNINGの計画診断では実行を停止しません。ランタイム能力の不足はCompilerの`missing_runtime_capability`診断になります。
-
-## 拡張点
-
-実行能力または待機状態を追加する場合は、`RuntimeSession`の遷移とともに`ComponentContract`の`execution`契約を定義します。既存のStageを統合する場合は、その`OptimizationState`境界をアダプターで接続し、graph-native Componentの`StateView`境界とは別に保ちます。
+`runtime.callbacks.register(EventType, handler)`は、`RunStartEvent`、`RunEndEvent`、`GenerationStartEvent`、`GenerationEndEvent`、`PostEvaluationEvent`、`PostEvaluationRequestEvent`、`ConfigurationCommittedEvent`などのライフサイクルイベントを受け取ります。
+ハンドラーは`event.ctx`を持つイベントを受け取ります。`event.ctx`は`archive`、`comparator`、`n_obj`、`gen`、`fe`、`problem`、`population`を公開する読み取り専用の観測プロトコルです。
+`state.population`、`state.archive`、`state.pareto_archive`のような観測フィールドは読み取り専用ビューです。配列は`get_array()`で読みます。
 
 ## 関連ページ
 
-実行計画の構成は[Compiler](compiler.md)を、状態の所有と変更は[OptimizationState](../concepts/observation_and_state/optimization_state.md)を参照してください。 拡張手順は[フレームワーク拡張](extensions.md)を、具体的なRuntime型の公開import経路は[APIリファレンス](../api/index.md)で確認してください。
+観測フィールドは[OptimizationState](../concepts/observation_and_state/optimization_state.md)、戦略の提案は[OptimizationStrategy](../concepts/execution_and_evaluation/strategies.md)、拡張手順は[フレームワーク拡張](extensions.md)を参照してください。
+公開型のimport経路は[APIリファレンス](../api/index.md)で確認します。
 
 ## 参照
 
-- {py:class}`saealib.core.ExecutionRuntime`・クラス
-- {py:class}`saealib.core.ExecutablePlan`・クラス
-- {py:class}`saealib.core.StatePatch`・クラス
+- {py:class}`saealib.Runtime`
+- {py:class}`saealib.Optimizer`
+- {py:class}`saealib.SetParameter`
+- {py:class}`saealib.ReplaceComponent`
+- {py:class}`saealib.Controller`
+- {py:class}`saealib.Transition`

@@ -6,30 +6,32 @@ page_type: guide
 
 # ビルトインコンポーネントを選んで差し替える
 
-前提は、高レベルAPIまたは `Optimizer` の実行経路を使うことです。
+前提は、高レベルAPIまたは`Optimizer`の実行経路を使うことです。
 :::{admonition} このページでできるようになること
 :class: tip
 
 このページを終えると、変更したい責務に対応するビルトインコンポーネントを選び、適切な差し替え点へ渡せます。
 :::
 
-構成要素の索引は [最適化の構成要素](../concepts/index.md) で、独自コンポーネントが必要な場合は [独自Component](custom_components.md) を参照します。
+構成要素の索引は[最適化の構成要素](../concepts/index.md)で、独自コンポーネントが必要な場合は[独自Component](custom_components.md)を参照します。
 
-importの方針は [Canonical Imports](../api/imports.md) にまとめています。
+importの方針は[Canonical Imports](../api/imports.md)にまとめています。
 
 ## 変更したい責務から選ぶ
 
 コンポーネントは、同じ処理の別実装を選ぶための差し替え点です。`AcquisitionFunction`と`SurrogateManager`は独立した差し替え点であり、一方が他方を内包することはありません。
 
-| このページでできるようになること | このページでできるようになること | 参照先 |
+| 変えたいもの | 差し替えるコンポーネント | 参照先 |
 |---|---|---|
-| このページでできるようになること | `Algorithm` | [Algorithm concept](../concepts/search_algorithms/algorithm.md)、[Algorithm reference](../api/algorithms.md) |
-| このページでできるようになること | `Operator` | [交叉の概念](../concepts/search_algorithms/crossover.md)、[突然変異の概念](../concepts/search_algorithms/mutation.md)、[演算子リファレンス](../api/operators.md) |
-| このページでできるようになること | `Surrogate` | [サロゲートモデルの概念](../concepts/surrogate_modeling/surrogate.md)、[サロゲートモデルの参照](../api/surrogate.md) |
-| このページでできるようになること | `SurrogateManager` | [SurrogateManager concept](../concepts/surrogate_modeling/surrogate_manager.md)、[Reference](../api/surrogate.md) |
-| このページでできるようになること | `AcquisitionFunction` | [AcquisitionFunction concept](../concepts/surrogate_modeling/acquisition_functions.md)、[Reference](../api/acquisition.md) |
-| 真の評価に送るサロゲート候補の割合または順序 | `Strategy` | [Strategyの概念](../concepts/execution_and_evaluation/strategies.md)、[参照](../api/strategies.md) |
-| このページでできるようになること | `Comparator` | [Comparatorの概念](../concepts/problem_and_ranking/comparators.md)、[参照](../api/comparators.md) |
+| 候補を生成する探索手法 | `Algorithm` | [Algorithmの概念](../concepts/search_algorithms/algorithm.md)、[Algorithmリファレンス](../api/algorithms.md) |
+| 交叉、変異、選択 | 演算子 | [交叉の概念](../concepts/search_algorithms/crossover.md)、[変異の概念](../concepts/search_algorithms/mutation.md)、[演算子リファレンス](../api/operators.md) |
+| 予測モデル | `Surrogate` | [サロゲートモデルの概念](../concepts/surrogate_modeling/surrogate.md)、[サロゲートモデルの参照](../api/surrogate.md) |
+| 学習データと予測処理 | `SurrogateManager` | [SurrogateManagerの概念](../concepts/surrogate_modeling/surrogate_manager.md)、[参照](../api/surrogate.md) |
+| 予測を候補スコアへ変換する規則 | `AcquisitionFunction` | [AcquisitionFunctionの概念](../concepts/surrogate_modeling/acquisition_functions.md)、[参照](../api/acquisition.md) |
+| 真の評価に送るサロゲート候補の割合または順序 | `OptimizationStrategy` | [Strategyの概念](../concepts/execution_and_evaluation/strategies.md)、[参照](../api/strategies.md) |
+| ステップ0の初期候補 | `Initializer` | [Initializerの概念](../concepts/execution_and_evaluation/initialization.md)、[参照](../api/initialization.md) |
+| 解の順位付け | `Comparator` | [Comparatorの概念](../concepts/problem_and_ranking/comparators.md)、[参照](../api/comparators.md) |
+| 評価バックエンド | `Evaluator` | [Evaluatorの概念](../concepts/execution_and_evaluation/evaluation.md)、[参照](../api/evaluation.md) |
 
 ## 高レベルAPIで交換する
 
@@ -57,15 +59,15 @@ result = minimize(
 )
 ```
 
-Surrogate単体のインスタンスは内部で`LocalSurrogateManager`にラップされます。ManagerやAcquisitionFunctionを個別に構成する場合は`Optimizer`を使います。
+Surrogate単体のインスタンスは内部で既定のサロゲートマネージャーに包まれます。ManagerやAcquisitionFunctionを個別に構成する場合は`Optimizer`を使います。
 
 ## Optimizerで独立した差し替え点を構成する
 
-`Optimizer.set_*()`はコンポーネントを独立して構成するためのビルダーです。たとえば`set_surrogate_manager()`と`set_acquisition()`は別々に呼び出します。
+`Optimizer`はコンストラクタ引数としてコンポーネントを受け取ります。たとえば`surrogate=`と`acquisition=`は別々の引数で、`surrogate`には`Surrogate`または`SurrogateManager`を渡せます。
 
 ```python
 import numpy as np
-from saealib import MeanPrediction, Optimizer, Problem
+from saealib import MeanPrediction, Optimizer, Problem, max_fe
 from saealib.surrogate import GaussianKernel, GlobalSurrogateManager, RBFSurrogate
 
 
@@ -83,17 +85,20 @@ problem = Problem(
 )
 manager = GlobalSurrogateManager(RBFSurrogate(kernel=GaussianKernel()))
 
-optimizer = (
-    Optimizer(problem, seed=0)
-    .set_surrogate_manager(manager)
-    .set_acquisition(MeanPrediction())
+optimizer = Optimizer(
+    problem,
+    surrogate=manager,
+    acquisition=MeanPrediction(),
+    termination=max_fe(20),
 )
 ```
 
-`Optimizer`に必要な他のコンポーネントは既定値から解決できます。`set_*()`で構成したコンポーネントと省略したコンポーネントは、`run()`または`iterate()`が既定値を解決した後に検証されます。必要なコンポーネントをすべて明示した場合は、実行前に`validate()`を直接呼び出すこともできます。ビルトインコンポーネントで責務を満たせない場合に限り、[独自コンポーネントの実装](custom_components.md)へ進みます。
+省略されたコンポーネントは、`create_runtime()`がコピーを準備するときに組み込み構成と戦略の既定値から補われます。
+`optimizer.validate()`は準備済み構成のERROR所見を整形して返し、`optimizer.diagnose()`はすべての重大度の診断を返し、`optimizer.describe()`は準備済みコンポーネントツリーを位置とともに列挙します。ビルトインコンポーネントで責務を満たせない場合に限り、[独自コンポーネントの実装](custom_components.md)へ進みます。
 
 ## 関連するConceptとReference
 
 - [構成要素の概要](../concepts/index.md)
 - [Optimizerリファレンス](../api/optimizer.md)
+- [Runtime](../framework/runtime.md)
 - [Registryリファレンス](../api/registry.md)

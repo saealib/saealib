@@ -47,14 +47,14 @@ Solve problems that include integer and categorical variables alongside continuo
 :link: dynamic_optimization
 :link-type: doc
 
-Switch the evaluation strategy or `SurrogateManager` at runtime based on the surrogate's prediction accuracy.
+Use controllers to switch the evaluation strategy or `SurrogateManager` based on the surrogate's prediction accuracy.
 :::
 
 :::{grid-item-card} {fa}`floppy-disk;sd-mr-1` Reproducibility and Checkpointing
 :link: checkpoint
 :link-type: doc
 
-Make long-running optimizations reproducible and resumable.
+Make long-running optimizations reproducible and check the current checkpoint status.
 :::
 
 :::{grid-item-card} {fa}`file-lines;sd-mr-1` Logging Progress
@@ -103,10 +103,10 @@ Choose the built-in component for a responsibility.
 :::{grid-item-card} {fa}`sliders;sd-mr-1` Assemble Optimizer with the low-level API
 :link: lowlevel_api
 :link-type: doc
-Assemble a full configuration with a surrogate, combine termination conditions, and inspect each generation with `iterate()`.
+Assemble a full configuration with a surrogate, combine termination conditions, and observe each step with `iterate()`.
 :::
 
-:::{grid-item-card} {fa}`eye;sd-mr-1` Choose a Hook, Stage, or Callback
+:::{grid-item-card} {fa}`eye;sd-mr-1` Choose a Hook, Controller, or Callback
 :link: interface_hooks
 :link-type: doc
 Choose how to extend and observe an execution path.

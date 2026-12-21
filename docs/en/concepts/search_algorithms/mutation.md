@@ -42,7 +42,7 @@ The basic decision is: choose `MutationUniform` if you want the search's coarsen
 `MutationIntegerUniform` and `MutationCategorical` merely share a common private implementation for how the random number is generated (replacement with a uniform random integer within the value range), but are treated as separate classes in the public API.
 
 For problems where design variables mix integer and categorical variables, `GA` uses a different `Mutation` instance per variable type.
-If the `GA` constructor's `integer_mutation`/`categorical_mutation` arguments are omitted, `MutationIntegerUniform`/`MutationCategorical` are supplied automatically (with `prob_var` inherited from the continuous-variable `mutation`).
+If the `GA` constructor's `integer_mutation`/`categorical_mutation` arguments are omitted, `MutationIntegerUniform`/`MutationCategorical` are supplied automatically (with `prob_var` copied from the continuous-variable `mutation` when the `GA` is constructed). Changing the continuous-variable `mutation` probability later, directly or through `SetParameter`, does not update these default operators. Pass per-type operators explicitly to control their probabilities.
 `GA.ask()` splits individuals into columns by variable type, applies each `Mutation` only to its corresponding columns, and then reassembles the results.
 The default batch mode calls each type's `mutate_batch()` on its columns; sequential mode calls each type's `mutate()` and preserves the earlier per-individual routing and random-number sequence.
 The correspondence between variable types and `Mutation` is determined by [Problem](../problem_and_ranking/problem.md)'s `variables` argument.

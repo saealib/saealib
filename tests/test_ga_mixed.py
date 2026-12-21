@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import copy
+import pickle
+import threading
+
 import numpy as np
 import pytest
 from _algorithm_boundary import ask as algorithm_ask
@@ -29,6 +33,7 @@ from saealib.algorithms.ga import (
     _route_crossover,
     _route_mutation,
 )
+from saealib.component import build_tree, capture_configuration
 from saealib.crossover import (
     CrossoverCategorical,
     CrossoverIntegerSBX,
@@ -41,6 +46,7 @@ from saealib.mutation import (
     MutationPolynomial,
     MutationUniform,
 )
+from saealib.registry import build, to_spec
 from saealib.selection import (
     TournamentSelection,
     TruncationSelection,
@@ -155,6 +161,130 @@ class TestGADefaults:
     def test_default_categorical_mutation_rate_inherits(self):
         ga = _make_ga()
         assert ga.categorical_mutation.prob_var == pytest.approx(0.1)
+
+    def test_default_typed_operators_keep_construction_rates(self):
+        ga = _make_ga()
+        ga.crossover.prob = 0.25
+        ga.mutation.prob_var = 0.2
+        ga.crossover = CrossoverSBX(0.4, eta=10.0)
+        ga.mutation = MutationUniform(prob_var=0.35)
+
+        assert ga.integer_crossover.prob == pytest.approx(1.0)
+        assert ga.categorical_crossover.prob == pytest.approx(1.0)
+        assert ga.integer_mutation.prob_var == pytest.approx(0.1)
+        assert ga.categorical_mutation.prob_var == pytest.approx(0.1)
+
+    def test_explicit_typed_operators_keep_their_own_rates(self):
+        integer_crossover = CrossoverIntegerSBX(0.4, eta=10.0)
+        categorical_crossover = CrossoverCategorical(0.3)
+        integer_mutation = MutationIntegerUniform(0.8, prob_var=0.6)
+        categorical_mutation = MutationCategorical(0.7, prob_var=0.5)
+        ga = _make_ga(
+            integer_crossover=integer_crossover,
+            categorical_crossover=categorical_crossover,
+            integer_mutation=integer_mutation,
+            categorical_mutation=categorical_mutation,
+        )
+
+        ga.crossover.prob = 0.1
+        ga.mutation.prob_var = 0.05
+
+        assert ga.integer_crossover is integer_crossover
+        assert ga.integer_crossover.prob == pytest.approx(0.4)
+        assert ga.categorical_crossover is categorical_crossover
+        assert ga.categorical_crossover.prob == pytest.approx(0.3)
+        assert ga.integer_mutation is integer_mutation
+        assert ga.integer_mutation.prob_var == pytest.approx(0.6)
+        assert ga.categorical_mutation is categorical_mutation
+        assert ga.categorical_mutation.prob_var == pytest.approx(0.5)
+
+        partial = _make_ga(integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0))
+        partial.crossover.prob = 0.25
+        assert partial.integer_crossover.prob == pytest.approx(0.4)
+        assert partial.categorical_crossover.prob == pytest.approx(1.0)
+
+    def test_serializing_ga_writes_typed_operators_as_construction_values(self):
+        ga = _make_ga()
+        spec = to_spec(ga)
+        params = spec["params"]
+        assert params["integer_crossover"]["params"]["prob"] == pytest.approx(1.0)
+        assert params["categorical_crossover"]["params"]["prob"] == pytest.approx(1.0)
+        assert params["integer_mutation"]["params"]["prob_var"] == pytest.approx(0.1)
+        assert params["categorical_mutation"]["params"]["prob_var"] == pytest.approx(
+            0.1
+        )
+        assert capture_configuration(build_tree(ga)).unverified == ()
+
+        rebuilt = build(spec)
+        rebuilt.crossover.prob = 0.25
+        rebuilt.mutation.prob_var = 0.2
+        assert rebuilt.integer_crossover.prob == pytest.approx(1.0)
+        assert rebuilt.categorical_crossover.prob == pytest.approx(1.0)
+        assert rebuilt.integer_mutation.prob_var == pytest.approx(0.1)
+        assert rebuilt.categorical_mutation.prob_var == pytest.approx(0.1)
+
+    def test_explicit_typed_operators_and_changed_settings_are_serialized(self):
+        explicit = _make_ga(integer_crossover=CrossoverIntegerSBX(0.4, eta=10.0))
+        explicit_spec = to_spec(explicit)
+        assert explicit_spec["params"]["integer_crossover"]["params"]["prob"] == (
+            pytest.approx(0.4)
+        )
+
+        ga = _make_ga()
+        ga.integer_crossover.eta = 42.0
+        ga.integer_crossover.prob_var = 0.4
+        ga.integer_mutation.prob = 0.6
+        ga.categorical_mutation.prob = 0.6
+        ga.crossover.prob = 0.9
+        spec = to_spec(ga)["params"]
+        assert spec["integer_crossover"]["params"]["eta"] == pytest.approx(42.0)
+        assert spec["integer_crossover"]["params"]["prob_var"] == pytest.approx(0.4)
+        assert spec["integer_crossover"]["params"]["prob"] == pytest.approx(1.0)
+        assert spec["integer_mutation"]["params"]["prob"] == pytest.approx(0.6)
+        assert spec["categorical_mutation"]["params"]["prob"] == pytest.approx(0.6)
+
+    def test_default_typed_operators_copy_and_handoff_keep_fixed_rates(self):
+        ga = _make_ga()
+        ga.parent_selection._lock = threading.Lock()
+        expected = (
+            (ga.integer_crossover, "prob", 1.0),
+            (ga.categorical_crossover, "prob", 1.0),
+            (ga.integer_mutation, "prob_var", 0.1),
+            (ga.categorical_mutation, "prob_var", 0.1),
+        )
+        for operator, attribute, value in expected:
+            assert getattr(copy.deepcopy(operator), attribute) == pytest.approx(value)
+            assert getattr(
+                pickle.loads(pickle.dumps(operator)), attribute
+            ) == pytest.approx(value)
+
+        handed = ga.integer_crossover
+        other = GA(
+            crossover=CrossoverSBX(0.1, eta=20.0),
+            mutation=MutationPolynomial(eta=20.0, prob_var=0.3),
+            parent_selection=TournamentSelection(2),
+            survivor_selection=TruncationSelection(),
+            integer_crossover=handed,
+        )
+        assert other.integer_crossover is handed
+        assert capture_configuration(build_tree(other)).unverified == ()
+        other.crossover.prob = 0.7
+        assert handed.prob == pytest.approx(1.0)
+        assert other.integer_crossover.prob == pytest.approx(1.0)
+
+    def test_ga_copies_keep_construction_time_typed_rates(self):
+        ga = _make_ga()
+        for clone in (
+            copy.deepcopy(ga),
+            pickle.loads(pickle.dumps(ga)),
+            build(to_spec(ga)),
+        ):
+            clone.crossover.prob = 0.31
+            clone.mutation.prob_var = 0.24
+            assert clone.integer_crossover.prob == pytest.approx(1.0)
+            assert clone.categorical_crossover.prob == pytest.approx(1.0)
+            assert clone.integer_mutation.prob_var == pytest.approx(0.1)
+            assert clone.categorical_mutation.prob_var == pytest.approx(0.1)
 
     def test_custom_integer_crossover(self):
         custom = CrossoverIntegerSBX(0.5, eta=5.0)

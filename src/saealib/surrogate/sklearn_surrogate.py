@@ -14,25 +14,29 @@ from saealib.surrogate.base import ComparisonSurrogate, RegressionSurrogate
 from saealib.surrogate.prediction import SurrogatePrediction
 
 
-def _shallow_params(value: Any) -> Mapping[str, Any] | None:
-    """Return the shallow parameters of a configurable object, or ``None``."""
+def _estimator_params(value: Any, *, deep: bool) -> Mapping[str, Any] | None:
+    """Return the parameters of a configurable object, or ``None``."""
     get_params = getattr(value, "get_params", None)
     if not callable(get_params):
         return None
     try:
-        params = get_params(deep=False)
+        params = get_params(deep=deep)
     except Exception:
         return None
     return params if isinstance(params, Mapping) else None
 
 
-def _random_state_is_unset(value: Any) -> bool:
-    """Return whether a configurable object accepts ``random_state=None``."""
-    params = _shallow_params(value)
-    return (
-        params is not None
-        and "random_state" in params
-        and params["random_state"] is None
+def _unset_random_state_params(value: Any) -> tuple[str, ...]:
+    """Return sorted parameter names whose ``random_state`` value is unset."""
+    params = _estimator_params(value, deep=True)
+    if params is None:
+        return ()
+    return tuple(
+        sorted(
+            name
+            for name, item in params.items()
+            if isinstance(name, str) and name.endswith("random_state") and item is None
+        )
     )
 
 
@@ -41,7 +45,7 @@ def _external_parts(value: Any, active: set[int]) -> tuple[Any, Any]:
     identifier = id(value)
     if identifier in active:
         return value, value
-    params = _shallow_params(value)
+    params = _estimator_params(value, deep=False)
     if params is not None:
         active.add(identifier)
         try:
@@ -105,7 +109,7 @@ def _external_configuration_of(name: str, value: Any) -> tuple[Any, Any] | None:
     """Return the comparison and rebuild pair of an estimator argument."""
     if name != "estimator":
         return None
-    params = _shallow_params(value)
+    params = _estimator_params(value, deep=False)
     if params is None:
         return None
     return _describe_estimator(value, params, set())
@@ -137,12 +141,12 @@ class SklearnSurrogate(RegressionSurrogate):
     without a plain rebuild descriptor, such as a ``RandomState`` instance or
     a callable that cannot be imported.
 
-    On a bound component, a fit seeds each working estimator from the
-    component's position stream when the template's ``random_state`` is
-    ``None``: one draw per working model per fit, in objective order. An
-    explicit ``random_state`` is kept unchanged and draws nothing, and an
-    estimator without that parameter draws nothing. An unbound fit draws
-    nothing.
+    On a bound component, a fit seeds every parameter whose name ends in
+    ``random_state`` and whose template value is ``None`` in
+    ``get_params(deep=True)``: one draw per unset parameter per working model
+    per fit, in objective order and sorted parameter-name order. Explicit
+    values are kept unchanged, and an estimator with no unset parameter draws
+    nothing. An unbound fit draws nothing.
 
     Raises
     ------
@@ -189,15 +193,17 @@ class SklearnSurrogate(RegressionSurrogate):
         else:
             working = [copy.deepcopy(model) for model in self._models]
 
-        seeded = (
-            _random_state_is_unset(self.estimator) and _binding_of(self) is not None
+        unset = (
+            _unset_random_state_params(self.estimator)
+            if _binding_of(self) is not None
+            else ()
         )
-        if seeded:
+        if unset:
             from saealib.execution._random_streams import _external_seed
 
         for i, model in enumerate(working):
-            if seeded:
-                model.set_params(random_state=_external_seed(self.rng))
+            if unset:
+                model.set_params(**{name: _external_seed(self.rng) for name in unset})
             model.fit(train_x, arr[:, i])
 
         self._models = working
@@ -430,11 +436,12 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
 
     Notes
     -----
-    On a bound component, a fit seeds the working estimator from the
-    component's position stream when the template's ``random_state`` is
-    ``None``. An explicit ``random_state`` is kept unchanged and draws
-    nothing, and an estimator without that parameter draws nothing. An
-    unbound fit draws nothing.
+    On a bound component, a fit seeds the working estimator at every parameter
+    whose name ends in ``random_state`` and whose template value is ``None`` in
+    ``get_params(deep=True)``, drawing one seed per unset parameter from the
+    component's position stream in sorted parameter-name order. Explicit values
+    are kept unchanged, and an estimator with no unset parameter draws nothing.
+    An unbound fit draws nothing.
 
     Raises
     ------
@@ -476,10 +483,15 @@ class SklearnClassificationSurrogate(ComparisonSurrogate):
         else:
             working = copy.deepcopy(self._model)
 
-        if _random_state_is_unset(self.estimator) and _binding_of(self) is not None:
+        unset = (
+            _unset_random_state_params(self.estimator)
+            if _binding_of(self) is not None
+            else ()
+        )
+        if unset:
             from saealib.execution._random_streams import _external_seed
 
-            working.set_params(random_state=_external_seed(self.rng))
+            working.set_params(**{name: _external_seed(self.rng) for name in unset})
         working.fit(train_x, labels)
         self._model = working
 

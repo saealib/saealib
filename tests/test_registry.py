@@ -182,6 +182,12 @@ class TestBuild:
         assert obj.wheels == 3
         assert obj.engine is None
 
+    def test_build_preserves_plain_literal_marker_dictionary_as_data(self):
+        payload = {"$literal": {"a": 1}}
+        assert build(payload) == payload
+        obj = build({"type": "Car", "params": {"engine": payload}})
+        assert obj.engine == payload
+
     def test_build_unknown_type_raises_validation_error(self):
         with pytest.raises(ValidationError):
             build({"type": "NoSuchThing", "params": {}})

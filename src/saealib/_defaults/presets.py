@@ -14,6 +14,7 @@ from saealib.component.base import Component
 from saealib.component.position import Position
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import (
+    _contains_literal_dict,
     _find_registered_name,
     _strip_params,
     _to_spec_with_unknown,
@@ -351,7 +352,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
     Values that cannot be represented as constructors are written as
     ``{"unknown": "TypeName"}`` with a warning naming their position.
     """
-    preset: dict[str, Any] = {"schema_version": 2}
+    preset: dict[str, Any] = {}
     policy = _PresetWritePolicy()
     from saealib.execution.driving import Optimizer as _DrivenOptimizer
 
@@ -376,17 +377,12 @@ def save_preset(opt: Any, path: str | Path) -> Path:
                 f"Cannot save preset for root optimizer {type(opt).__name__}: {reason}"
             )
         preset["optimizer"] = _strip_params(root_spec, *_STRIPPED_PARAMS)
-        destination = Path(path)
-        if not destination.suffix:
-            destination = destination.with_suffix(".yaml")
-        destination.write_text(
-            yaml.safe_dump(preset, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
-        return destination
-    preset.update(_optimizer_params(opt, Position.root(), policy))
-    for message in policy.events:
-        warnings.warn(message, UserWarning, stacklevel=2)
+    else:
+        preset.update(_optimizer_params(opt, Position.root(), policy))
+        for message in policy.events:
+            warnings.warn(message, UserWarning, stacklevel=2)
+    version = 3 if _contains_literal_dict(preset) else 2
+    preset = {"schema_version": version, **preset}
     destination = Path(path)
     if not destination.suffix:
         destination = destination.with_suffix(".yaml")
@@ -549,7 +545,7 @@ def _read_nested(source: str | Path | Mapping[str, Any]) -> dict[str, Any]:
             )
         flat = {key: value for key, value in data.items() if key != "schema_version"}
         return _nested_from_flat_keys(flat)
-    if version == 2:
+    if version in (2, 3):
         unknown = set(data) - _NESTED_PRESET_KEYS
         if unknown:
             raise ValidationError(
@@ -832,8 +828,9 @@ def load_preset(
     ----------
     source : str, Path, or Mapping
         Path to a YAML preset file, or an already loaded preset mapping.
-        ``schema_version: 2`` files use the nested component form;
-        ``schema_version: 1`` flat files are mapped into that form before
+        Versions 2 and 3 use the nested component form. Version 3 wraps
+        dictionaries containing spec keys as literal values.
+        Version 1 flat files are mapped into that form before
         loading.
     fill : mapping of str to object, optional
         Values or whole components keyed by positions such as

@@ -161,8 +161,9 @@ def test_saved_preset_writes_live_crossover_probability(tmp_path: Path) -> None:
         {"type": "custom", "x": 1},
         {"callable": "math.isnan"},
         {"nested": {"type": "custom"}, "items": [{"callable": "math.isnan"}]},
+        {"$literal": {"x": 1}},
     ],
-    ids=["type_key", "callable_key", "nested"],
+    ids=["type_key", "callable_key", "nested", "literal_key"],
 )
 def test_saved_preset_keeps_user_dictionaries_apart_from_specs(
     tmp_path: Path, settings: dict[str, Any]
@@ -175,6 +176,46 @@ def test_saved_preset_keeps_user_dictionaries_apart_from_specs(
 
     assert reloaded.strategy.settings == settings
     assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_saved_preset_with_spec_like_user_dictionary_uses_schema_version_three(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_SettingsStrategy({"type": "custom", "x": 1})
+    )
+
+    path = save_preset(optimizer, tmp_path / "settings.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+
+    assert saved["schema_version"] == 3
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy.settings == {"type": "custom", "x": 1}
+
+
+def test_schema_two_preset_reads_literal_marker_dictionary_as_user_data(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "schema_two.yaml"
+    path.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 2
+            strategy:
+              type: PresetSettingsStrategy
+              params:
+                settings:
+                  $literal:
+                    x: 1
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_preset(path)
+
+    assert loaded["strategy"].settings == {"$literal": {"x": 1}}
 
 
 def test_load_preset_keeps_reading_component_stage_metadata(tmp_path: Path) -> None:

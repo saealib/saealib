@@ -24,7 +24,7 @@ Classes that inherit ``object.__init__`` have no constructor parameters and
 serialize with empty ``params``. A ``*args``
 parameter is a params list; a ``**kwargs`` parameter's same-named mapping
 attribute is merged into ``params`` key by key. A plain dictionary that
-contains a key a spec uses is written as ``{"$literal": mapping}`` so it is
+contains a key a spec uses is written as ``{"type": "$literal", "value": mapping}`` so it is
 rebuilt as data, and ``build()`` still reads the unwrapped form in existing
 presets. A class opts out of this generic serialization by exposing a
 ``_registry_spec`` attribute (a spec, or ``None`` if it cannot be serialized)
@@ -114,32 +114,48 @@ def get(name: str) -> Any:
     )
 
 
-_LITERAL_DICT_KEY = "$literal"
-_LITERAL_DICT_KEYS = frozenset({_LITERAL_DICT_KEY, "type", "callable"})
+_LITERAL_DICT_TYPE = "$literal"
+_LITERAL_DICT_VALUE_KEY = "value"
+_LITERAL_DICT_KEYS = frozenset({"type", "callable"})
 
 
 def _is_spec(value: Any) -> bool:
-    return isinstance(value, dict) and "type" in value
+    return (
+        isinstance(value, dict)
+        and "type" in value
+        and value["type"] != _LITERAL_DICT_TYPE
+    )
 
 
 def _is_callable_ref(value: Any) -> bool:
     return isinstance(value, dict) and "callable" in value and "type" not in value
 
 
-def _is_literal_dict(value: Any) -> bool:
-    return (
+def _literal_dict_payload(value: Any) -> dict[str, Any] | None:
+    if (
         isinstance(value, dict)
-        and len(value) == 1
-        and _LITERAL_DICT_KEY in value
-        and isinstance(value[_LITERAL_DICT_KEY], dict)
-    )
+        and set(value) == {"type", _LITERAL_DICT_VALUE_KEY}
+        and value["type"] == _LITERAL_DICT_TYPE
+        and isinstance(value[_LITERAL_DICT_VALUE_KEY], dict)
+    ):
+        return value[_LITERAL_DICT_VALUE_KEY]
+    return None
+
+
+def _contains_literal_dict(value: Any) -> bool:
+    if _literal_dict_payload(value) is not None:
+        return True
+    if isinstance(value, Mapping):
+        return any(_contains_literal_dict(item) for item in value.values())
+    if isinstance(value, list | tuple):
+        return any(_contains_literal_dict(item) for item in value)
+    return False
 
 
 def _build_value(value: Any) -> Any:
-    if _is_literal_dict(value):
-        return {
-            key: _build_value(item) for key, item in value[_LITERAL_DICT_KEY].items()
-        }
+    payload = _literal_dict_payload(value)
+    if payload is not None:
+        return {key: _build_value(item) for key, item in payload.items()}
     if _is_callable_ref(value) or _is_spec(value):
         return build(value)
     if isinstance(value, list):
@@ -170,6 +186,9 @@ def build(spec: Any) -> Any:
     A ``{"callable": "dotted.path"}`` node resolves to the referenced
     function/builtin itself, without calling it.
     """
+    payload = _literal_dict_payload(spec)
+    if payload is not None:
+        return {key: _build_value(item) for key, item in payload.items()}
     if _is_callable_ref(spec):
         return get(spec["callable"])
     if isinstance(spec, str):
@@ -477,7 +496,7 @@ def _to_spec(
 
     Primitives, ``None``, lists/tuples, and dicts pass through structurally
     (numpy arrays become lists); a dictionary whose keys could be read as a
-    spec marker is wrapped under ``{"$literal": mapping}``. Functions and
+    spec marker is wrapped under ``{"type": "$literal", "value": mapping}``. Functions and
     builtins become a ``{"callable": "dotted.path"}`` marker.
     Components serialize their recorded construction arguments; other objects
     are reflected via their constructor signature. A ``*args`` parameter
@@ -523,7 +542,10 @@ def _to_spec(
                     for k, v in obj.items()
                 }
                 if any(type(key) is str and key in _LITERAL_DICT_KEYS for key in obj):
-                    return {_LITERAL_DICT_KEY: converted}
+                    return {
+                        "type": _LITERAL_DICT_TYPE,
+                        _LITERAL_DICT_VALUE_KEY: converted,
+                    }
                 return converted
             return [
                 _to_spec(
@@ -674,8 +696,8 @@ def to_spec(obj: Any) -> Any:
     parameter mapping. With ``*args``, other constructor
     parameters cannot be represented; define ``_registry_spec``. The
     ``_registry_spec`` attribute overrides generic serialization. Plain
-    dictionaries that contain a marker key are wrapped as ``{"$literal":
-    mapping}``. Non-importable local classes and shared instances are rejected
+    dictionaries that contain a marker key are wrapped as ``{"type": "$literal",
+    "value": mapping}``. Non-importable local classes and shared instances are rejected
     with a location.
     """
     return _to_spec(obj, (), set(), {}, "value")

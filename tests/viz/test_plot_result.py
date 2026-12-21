@@ -145,7 +145,7 @@ def test_non_result_is_refused_with_runtime_result_hint() -> None:
 
 def test_decision_requires_dense_numeric_view() -> None:
     result = _result()
-    result.ctx.problem.space.services = SimpleNamespace(get=lambda name: None)  # ty: ignore[invalid-assignment]
+    result.ctx.problem.space.services = SimpleNamespace(get=lambda name: None)
 
     with pytest.raises(ValidationError, match="dense numeric view"):
         plot_result(result, space="decision", source="archive")

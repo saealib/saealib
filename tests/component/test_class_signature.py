@@ -37,8 +37,10 @@ class _LateSignatureSettings(Component):
         self.size = size
 
 
-_LateSignatureSettings.__signature__ = Signature(
-    [inspect.Parameter("size", inspect.Parameter.KEYWORD_ONLY)]
+setattr(
+    _LateSignatureSettings,
+    "__signature__",
+    Signature([inspect.Parameter("size", inspect.Parameter.KEYWORD_ONLY)]),
 )
 
 
@@ -138,14 +140,14 @@ class _UnreadableInit(Component):
     pass
 
 
-_UnreadableInit.__init__ = _RaisingConstructor()
+setattr(_UnreadableInit, "__init__", _RaisingConstructor())
 
 
 class _UnreadableNew(Component):
     pass
 
 
-_UnreadableNew.__new__ = _RaisingConstructor()
+setattr(_UnreadableNew, "__new__", _RaisingConstructor())
 
 
 def _metaclass_construction_signature() -> Signature:

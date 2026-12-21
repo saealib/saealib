@@ -330,6 +330,7 @@ def test_public_runtime_invokes_ehvi_acquisition(
                 rng=rng,
                 progress=progress,
             )
+            assert result.scores is not None
             self.calls.append((prediction.value.shape, result.scores.copy()))
             return result
 

@@ -119,7 +119,7 @@ def test_optional_progress_reports_actionable_import_error(
 
 def test_progress_reporter_is_abstract():
     with pytest.raises(TypeError):
-        ProgressReporter()
+        ProgressReporter()  # ty: ignore[abstract-class-instantiation]
 
 
 SLOW_PROBLEM_SOURCE = """

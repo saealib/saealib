@@ -784,8 +784,8 @@ def test_mixed_batch_override_delegates_hooks_to_archived_rows(
     from saealib import LHSInitializer, Optimizer, max_gen
 
     class Delegating(MutationIntegerUniform):
-        def post_mutation_batch(self, rows, bounds, rng, ctx=None):
-            return super().post_mutation_batch(rows, bounds, rng, ctx)
+        def post_mutation_batch(self, offspring_batch, mutate_range, rng, ctx=None):
+            return super().post_mutation_batch(offspring_batch, mutate_range, rng, ctx)
 
     calls = []
 

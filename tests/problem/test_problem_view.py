@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pickle
+from typing import cast
 
 import numpy as np
 import pytest
@@ -68,11 +69,11 @@ def test_arrays_read_through_the_view_are_frozen_and_cannot_be_written() -> None
 
 def test_a_changed_problem_attribute_is_seen_through_the_view() -> None:
     problem = _problem()
-    problem.temperature = 1.0
+    setattr(problem, "temperature", 1.0)
     view = ProblemView(problem)
 
     assert view.temperature == 1.0
-    problem.temperature = 5.0
+    setattr(problem, "temperature", 5.0)
     assert view.temperature == 5.0
     assert view.direction.tolist() == [-1.0]
 
@@ -106,7 +107,8 @@ def test_derive_and_problem_source_unwrap_the_view() -> None:
         direction=np.array([-1.0]),
         lb=[-2.0, 0.0],
         ub=[2.0, 4.0],
-        source=view,
+        # Problem(source=...) unwraps a ProblemView; its annotation names Problem.
+        source=cast(Problem, view),
     )
     assert wrapped.source is problem
     with pytest.raises(ValidationError):
@@ -117,7 +119,7 @@ def test_derive_and_problem_source_unwrap_the_view() -> None:
             direction=np.array([-1.0]),
             lb=[-1.0],
             ub=[1.0],
-            source=object(),
+            source=object(),  # ty: ignore[invalid-argument-type]
         )
 
 

@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 from saealib.component import (
     Component,
@@ -137,7 +138,10 @@ class BadDescriptor(Component):
     def _external_configuration(cls, name: str, value: Any) -> tuple[Any, Any] | None:
         if name != "payload":
             return None
-        return {"payload": value}, _ExternalRebuild(f"{__name__}.Setting", {1: value})
+        return {"payload": value}, _ExternalRebuild(
+            f"{__name__}.Setting",
+            {1: value},  # ty: ignore[invalid-argument-type]
+        )
 
 
 class DescriptorComparison(Component):
@@ -210,6 +214,7 @@ def test_plain_dict_parameters_with_external_keys_round_trip(
     configuration = _capture(Options(Optioned(options)))
     rebuilt = build_from_spec(configuration.to_spec())
 
+    assert isinstance(rebuilt, Options)
     assert type(rebuilt.value) is Optioned
     assert type(rebuilt.value.options) is dict
     assert rebuilt.value.options == options
@@ -457,7 +462,8 @@ def test_torch_model_weights_and_architecture_enter_the_fingerprint() -> None:
     assert first.fingerprint() != _capture(TorchSurrogate(reweighted)).fingerprint()
     assert first.fingerprint() != _capture(TorchSurrogate(wider)).fingerprint()
 
-    comparison, rebuild = TorchSurrogate._external_configuration("model", model)
+    configuration = require(TorchSurrogate._external_configuration("model", model))
+    comparison, rebuild = configuration
     assert set(comparison) == {"modules", "state"}
     assert list(comparison["state"]) == list(model.state_dict())
     assert all(isinstance(value, np.ndarray) for value in comparison["state"].values())
@@ -613,7 +619,8 @@ def test_capturing_a_torch_model_leaves_the_template_unchanged() -> None:
 
     _capture(component)
     assert_unchanged()
-    comparison, _ = TorchSurrogate._external_configuration("model", model)
+    configuration = require(TorchSurrogate._external_configuration("model", model))
+    comparison, _ = configuration
     assert_unchanged()
     for array in comparison["state"].values():
         array[...] = -123.0

@@ -156,7 +156,7 @@ def test_calls_from_test_frames_are_not_recorded():
 
 def test_seeded_factory_wrapper_matches_original():
     wrapper = np.random.default_rng
-    original = wrapper.__wrapped__
+    original = getattr(wrapper, "__wrapped__")
     assert wrapper.__name__ == "default_rng"
     np.testing.assert_array_equal(
         wrapper(2024).integers(0, 1000, 8),
@@ -183,7 +183,7 @@ def test_wrapped_functions_pickle_as_their_original():
     ]
     assert len(wrapped) > 20
     for wrapper in wrapped:
-        original = wrapper.__wrapped__
+        original = getattr(wrapper, "__wrapped__")
         restored = pickle.loads(pickle.dumps(wrapper))
         assert not isinstance(restored, guard._Recording)
         assert callable(restored)
@@ -197,8 +197,8 @@ def test_wrapped_functions_pickle_as_their_original():
 
 def test_global_numpy_wrapper_matches_original():
     wrapper = np.random.seed
-    original = wrapper.__wrapped__
-    get_state = np.random.get_state.__wrapped__
+    original = getattr(wrapper, "__wrapped__")
+    get_state = getattr(np.random.get_state, "__wrapped__")
     wrapper(12345)
     first = get_state()
     original(12345)
@@ -210,8 +210,8 @@ def test_global_numpy_wrapper_matches_original():
 
 def test_stdlib_random_wrapper_matches_original():
     wrapper = random.seed
-    original = wrapper.__wrapped__
-    draw = random.random.__wrapped__
+    original = getattr(wrapper, "__wrapped__")
+    draw = getattr(random.random, "__wrapped__")
     wrapper(99)
     first = draw()
     original(99)

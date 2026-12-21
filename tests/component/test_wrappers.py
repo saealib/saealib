@@ -348,12 +348,12 @@ def test_importable_hooks_round_trip_through_configuration_spec(kind: str) -> No
     assert configuration.unverified == ()
     spec = configuration.to_spec()
     assert spec["params"]["hooks"] == {
-        "tuple": [{"symbol": f"{__name__}.{hook.__name__}"}]
+        "tuple": [{"symbol": f"{__name__}.{getattr(hook, '__name__')}"}]
     }
 
     rebuilt = build_from_spec(spec)
     assert type(rebuilt) is type(wrapper)
-    assert rebuilt.hooks == (hook,)
+    assert getattr(rebuilt, "hooks") == (hook,)
     assert capture_configuration(build_tree(rebuilt)).fingerprint() == (
         configuration.fingerprint()
     )

@@ -1,7 +1,7 @@
 """Integration tests: built-in components self-register and Registry.build
 reproduces objects equivalent to the hardcoded resolvers in saealib.api."""
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -169,7 +169,7 @@ class TestSklearnSurrogateRoundTrip:
         rebuilt = build(to_spec(original))
 
         assert isinstance(rebuilt, SklearnGPRSurrogate)
-        original_estimator = cast(Any, original.estimator)
+        original_estimator = original.estimator
         rebuilt_estimator = rebuilt.estimator
         original_params = original_estimator.get_params()
         rebuilt_params = rebuilt_estimator.get_params()

@@ -33,6 +33,7 @@ Evaluatorは、payloadが`GenomeBatch`（または密な配列）の`EvaluationR
 ```
 
 `AsyncEvaluator`は別のEvaluatorを包む（または自身で評価する）ことができ、`max_workers`、`max_pending`、`timeout`、`retry_limit`、`on_failure`で送信する処理を制限します。
+失敗はリクエスト全体に適用されます。1行の失敗がバッチを失敗させるため、`SerialEvaluator`では`on_failure="skip"`がそのリクエストの計算済みの行も破棄します。
 
 ## 評価ポリシーと計画
 

@@ -2130,7 +2130,7 @@ def _accept_command(
 
 def _is_plain_value(value: Any) -> bool:
     """Return whether a value is neither a component nor a container of them."""
-    return not _is_component(value) and not _holds_component(value, set())
+    return not _holds_component(value, set())
 
 
 def _is_child_position(
@@ -2277,17 +2277,6 @@ def _parameter_change_record(
     raise AssertionError("an undeclared parameter refusal must raise")
 
 
-def _owning_problem(runtime: Any, position: Position) -> Any:
-    """Return the problem of the optimization that owns ``position``."""
-    tree = runtime._tables.tree
-    parts = _optimization_parts(tree)
-    roots = [root for root in parts if root.parts == position.parts[: len(root.parts)]]
-    if not roots:
-        return runtime.optimization.problem
-    owner = max(roots, key=lambda root: len(root.parts))
-    return position_problems(tree, runtime.optimization.problem)[owner]
-
-
 def _outside_tree_message(component: Any) -> str:
     return (
         f"{type(component).__name__} is outside the run's tree, as a copy made by "
@@ -2313,8 +2302,6 @@ def _record_pending(
             _outside_tree_message(component),
             _NOT_PLACED,
         ) from None
-    if name in _RESERVED_PARAMETER_NAMES:
-        raise _reserved_error(component, name)
     if not name.isidentifier():
         raise _config_error(
             position,

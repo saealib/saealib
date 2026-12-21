@@ -396,16 +396,7 @@ def _strategy_accepts_slot(strategy: object, slot: str) -> bool:
 def _wrap_surrogate_argument(surrogate: object, problem: object) -> Any:
     """Wrap a bare ``Surrogate`` in the default surrogate manager."""
     from saealib._defaults.builtin import _default_composition
-    from saealib.surrogate.base import Surrogate
-    from saealib.surrogate.manager import SurrogateManager
 
-    if isinstance(surrogate, SurrogateManager):
-        return surrogate
-    if not isinstance(surrogate, Surrogate):
-        raise ConfigurationError(
-            "surrogate must be a Surrogate or SurrogateManager instance, "
-            f"got {type(surrogate).__name__}."
-        )
     preset = _default_composition()
     manager, _ = _build_components_from_spec_static(
         preset["surrogate_manager"],
@@ -432,9 +423,6 @@ def _place_strategy_children(
     from saealib.surrogate.base import Surrogate
     from saealib.surrogate.manager import SurrogateManager
 
-    if not children:
-        return strategy, {}
-
     strategy_name = type(strategy).__name__
     slot_for_arg = {
         "algorithm": ("algorithm", "algorithm"),
@@ -448,13 +436,15 @@ def _place_strategy_children(
         slot, role = slot_for_arg[arg]
         if not _strategy_accepts_slot(strategy, slot):
             raise ConfigurationError(
-                f"{strategy_name} has no {slot!r} position and {arg} was also "
-                f"given; pass a strategy that accepts {arg} or drop {arg}."
+                f"{strategy_name} has no {slot!r} position and {arg} cannot be "
+                f"added to {strategy_name}; its children are given when it is "
+                f"built; pass a strategy that accepts {arg} or drop {arg}."
             )
         if getattr(strategy, slot, None) is not None:
+            article = "an" if slot[0] in "aeiou" else "a"
             raise ConfigurationError(
-                f"{strategy_name} already provides {slot!r} and {arg} was also "
-                "given; pass one of them."
+                f"{strategy_name}: {arg} was given and the strategy already has "
+                f"{article} {slot} child; pass one of them."
             )
         if arg == "surrogate":
             if isinstance(value, SurrogateManager):

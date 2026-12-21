@@ -5,6 +5,7 @@ from __future__ import annotations
 import textwrap
 import warnings
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -16,6 +17,7 @@ from saealib import (
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
+    Islands,
     LocalSurrogateManager,
     MutationUniform,
     PreSelectionStrategy,
@@ -28,6 +30,7 @@ from saealib import (
     max_fe,
     save_preset,
 )
+from saealib.acquisition import MeanPrediction, NoveltyAcquisition
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
 from saealib.exceptions import ValidationError
 from saealib.execution import driving
@@ -587,3 +590,176 @@ def test_termination_with_multiple_conditions_round_trips(tmp_path: Path) -> Non
     path = save_preset(optimizer, tmp_path / "termination.yaml")
     reloaded = driving.Optimizer(problem, **load_preset(path))
     assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def _ga_variant(prob_var: float = 0.42) -> GA:
+    return GA(
+        CrossoverBLXAlpha(prob=1.0, alpha=0.4),
+        MutationUniform(prob_var=prob_var),
+        SequentialSelection(),
+        TruncationSelection(),
+    )
+
+
+@pytest.mark.parametrize("mode", ("omitted", "deferred"))
+@pytest.mark.parametrize(
+    "acquisition_factory",
+    (
+        pytest.param(lambda: MeanPrediction(), id="default_mean_prediction"),
+        pytest.param(lambda: NoveltyAcquisition(k=3), id="novelty"),
+    ),
+)
+def test_saved_preset_keeps_given_children_for_omitted_or_deferred_strategy(
+    tmp_path: Path, mode: str, acquisition_factory
+) -> None:
+    problem = _problem()
+    algorithm = _ga_variant()
+    surrogate = RBFSurrogate(GaussianKernel(), alpha=0.123)
+    acquisition = acquisition_factory()
+    kwargs: dict[str, Any] = {
+        "algorithm": algorithm,
+        "surrogate": surrogate,
+        "acquisition": acquisition,
+    }
+    if mode == "deferred":
+        kwargs["strategy"] = IndividualBasedStrategy(0.5)
+    optimizer = driving.Optimizer(
+        problem if mode == "omitted" else None,
+        **kwargs,
+    )
+
+    path = save_preset(optimizer, tmp_path / f"{mode}.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["type"] == "IndividualBasedStrategy"
+    if mode == "deferred":
+        assert saved["strategy"]["params"]["evaluation_ratio"] == 0.5
+    if isinstance(acquisition, NoveltyAcquisition):
+        assert saved["strategy"]["params"]["acquisition"]["params"]["k"] == 3
+
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    runtime = reloaded.create_runtime(seed=1)
+    try:
+        placed = runtime.optimizer.strategy
+        assert placed.algorithm.mutation.prob_var == pytest.approx(0.42)
+        assert isinstance(placed.surrogate_manager.surrogate, RBFSurrogate)
+        assert placed.surrogate_manager.surrogate.alpha == pytest.approx(0.123)
+        assert type(placed.acquisition) is type(acquisition)
+        if isinstance(acquisition, NoveltyAcquisition):
+            assert placed.acquisition.k == 3
+        if mode == "deferred":
+            assert placed.evaluation_ratio == pytest.approx(0.5)
+    finally:
+        runtime.close()
+
+
+def test_saved_preset_keeps_pending_children_of_nested_optimizer(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    island = driving.Optimizer(
+        algorithm=_ga_variant(),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+        acquisition=NoveltyAcquisition(k=2),
+    )
+    root = Islands([island, driving.Optimizer()], problem=problem)
+
+    path = save_preset(root, tmp_path / "nested_pending.yaml")
+    loaded = load_preset(path)["optimizer"]
+    placed = loaded.islands[0].strategy
+    assert placed.algorithm.mutation.prob_var == pytest.approx(0.42)
+    assert isinstance(placed.surrogate_manager.surrogate, RBFSurrogate)
+    assert placed.surrogate_manager.surrogate.alpha == pytest.approx(0.123)
+    assert isinstance(placed.acquisition, NoveltyAcquisition)
+    assert placed.acquisition.k == 2
+
+
+def test_pending_value_that_cannot_be_written_is_unknown_with_position(
+    tmp_path: Path,
+) -> None:
+    class _LocalSurrogate(RBFSurrogate):
+        pass
+
+    optimizer = driving.Optimizer(
+        None,
+        algorithm=_ga_variant(),
+        surrogate=_LocalSurrogate(GaussianKernel()),
+    )
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "pending_unknown.yaml")
+
+    assert any(
+        "strategy.surrogate_manager.surrogate" in str(item.message)
+        and "{unknown:" in str(item.message)
+        for item in recorded
+    )
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["surrogate_manager"]["params"]["surrogate"] == {
+        "unknown": "_LocalSurrogate"
+    }
+    with pytest.raises(
+        ValidationError, match=r"strategy\.surrogate_manager\.surrogate"
+    ):
+        load_preset(path)
+
+
+@pytest.mark.parametrize(
+    ("child_arguments", "term"),
+    (
+        pytest.param(
+            {"algorithm": CrossoverBLXAlpha(prob=0.7, alpha=0.4)},
+            "algorithm",
+            id="algorithm_wrong_role",
+        ),
+        pytest.param(
+            {"acquisition": CrossoverBLXAlpha(prob=0.7, alpha=0.4)},
+            "acquisition",
+            id="acquisition_wrong_role",
+        ),
+        pytest.param(
+            {"surrogate": object()},
+            "surrogate",
+            id="surrogate_wrong_type",
+        ),
+    ),
+)
+def test_invalid_pending_child_is_refused_with_position(
+    tmp_path: Path, child_arguments: dict[str, Any], term: str
+) -> None:
+    optimizer = driving.Optimizer(None, **child_arguments)
+
+    with pytest.raises(ValidationError) as refused:
+        save_preset(optimizer, tmp_path / "invalid_pending.yaml")
+
+    message = str(refused.value)
+    assert "strategy" in message
+    assert term in message
+
+
+def test_pending_children_with_explicit_none_strategy_are_refused(
+    tmp_path: Path,
+) -> None:
+    optimizer = driving.Optimizer(strategy=None, algorithm=_ga_variant())
+
+    with pytest.raises(ValidationError, match="strategy"):
+        save_preset(optimizer, tmp_path / "explicit_none_pending.yaml")
+
+
+def test_pending_children_in_nested_holder_optimizer_are_unknown_with_position(
+    tmp_path: Path,
+) -> None:
+    inner = driving.Optimizer(algorithm=_ga_variant())
+    optimizer = driving.Optimizer(
+        _problem(), strategy=_TemplateHolderStrategy(inner, ratio=0.5)
+    )
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        path = save_preset(optimizer, tmp_path / "nested_holder_pending.yaml")
+
+    assert any("strategy.template" in str(item.message) for item in recorded)
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["template"] == {"unknown": "Optimizer"}
+    with pytest.raises(ValidationError, match=r"strategy\.template"):
+        load_preset(path)

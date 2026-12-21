@@ -12,7 +12,7 @@ import yaml
 
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.exceptions import ValidationError
+from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.registry import (
     _find_registered_name,
     _strip_params,
@@ -58,7 +58,7 @@ class _PresetWritePolicy:
         if self._is_problem(value):
             return False
         if isinstance(value, Component):
-            return True
+            return not getattr(value, "_pending_strategy_children", None)
         if hasattr(value, "_registry_spec"):
             return True
         cls = type(value)
@@ -94,6 +94,141 @@ class _PresetWritePolicy:
             "rebuild the component and pass it with fill."
         )
         return {"unknown": type_name}
+
+
+def _bundled_default_strategy(strategy_position: Position, problem: Any) -> Any:
+    """Instantiate the bundled composition's default strategy for ``problem``."""
+    from saealib._defaults.builtin import _default_composition
+    from saealib.registry import _inject_params
+
+    spec = copy.deepcopy(_default_composition().get("strategy"))
+    if spec is None:
+        raise ValidationError(
+            f"Cannot write pending strategy children at {strategy_position}: the "
+            "bundled composition has no strategy specification."
+        )
+    if problem is not None and isinstance(spec, Mapping):
+        spec = _inject_params(spec, dim=problem.dim, direction=problem.direction)
+    try:
+        return build(spec)
+    except (ConfigurationError, ValidationError) as error:
+        raise ValidationError(
+            f"Cannot write pending strategy children at {strategy_position}: {error}"
+        ) from error
+
+
+def _add_deferred_surrogate(
+    spec: Any,
+    deferred: Mapping[str, Any],
+    strategy_position: Position,
+    policy: _PresetWritePolicy,
+) -> Any:
+    """Write a deferred bare surrogate as the minimal default manager spec."""
+    if not deferred:
+        return spec
+    if set(deferred) != {"surrogate"}:
+        raise ValidationError(
+            f"Cannot write pending strategy children at {strategy_position}: "
+            f"unsupported deferred child arguments {sorted(deferred)}."
+        )
+    bare = deferred["surrogate"]
+    from saealib._defaults.builtin import _default_composition
+
+    default = _default_composition().get("surrogate_manager")
+    manager_position = strategy_position.child_attribute("surrogate_manager")
+    if not isinstance(default, Mapping) or not isinstance(default.get("type"), str):
+        raise ValidationError(
+            f"Cannot write deferred surrogate at {manager_position}: the bundled "
+            "default surrogate manager is not a component specification."
+        )
+    surrogate_spec = _to_spec_with_unknown(
+        bare,
+        position=manager_position.child_attribute("surrogate"),
+        policy=policy,
+    )
+    raw_params = spec.get("params") if isinstance(spec, Mapping) else None
+    if _is_unknown(spec) or not isinstance(raw_params, Mapping):
+        raise ValidationError(
+            f"Cannot write pending strategy children at {strategy_position}: "
+            "the strategy cannot be serialized as a component specification."
+        )
+    params = dict(raw_params)
+    params["surrogate_manager"] = {
+        "type": default["type"],
+        "params": {"surrogate": surrogate_spec},
+    }
+    return {**spec, "params": params}
+
+
+def _optimizer_params(
+    opt: Any, position: Position, policy: _PresetWritePolicy
+) -> dict[str, Any]:
+    """Serialize one plain optimizer's top-level component parameters."""
+    omitted = getattr(opt, "_omitted_components", None)
+    omitted_names = omitted if isinstance(omitted, set) else set()
+    has_omitted = isinstance(omitted, set)
+    pending_raw = getattr(opt, "_pending_strategy_children", None)
+    pending = dict(pending_raw) if isinstance(pending_raw, Mapping) else {}
+    params: dict[str, Any] = {}
+    for name in _PRESET_TOP_LEVEL_KEYS:
+        if name == "strategy":
+            strategy = getattr(opt, "strategy", None)
+            strategy_position = position.child_attribute(name)
+            if strategy is None:
+                if not pending:
+                    if has_omitted and name not in omitted_names:
+                        params[name] = None
+                    continue
+                if not (has_omitted and name in omitted_names):
+                    raise ValidationError(
+                        f"Cannot write pending strategy children at "
+                        f"{strategy_position}: the optimizer has no strategy "
+                        "to hold them."
+                    )
+                strategy = _bundled_default_strategy(
+                    strategy_position,
+                    getattr(opt, "_requested_problem", None),
+                )
+            if pending:
+                from saealib.execution._bindings import _place_strategy_children
+
+                try:
+                    placed, deferred = _place_strategy_children(
+                        strategy, pending, problem=None
+                    )
+                except ConfigurationError as error:
+                    raise ValidationError(
+                        f"Cannot write pending strategy children at "
+                        f"{strategy_position}: {error}"
+                    ) from error
+                spec = _to_spec_with_unknown(
+                    placed, position=strategy_position, policy=policy
+                )
+                spec = _add_deferred_surrogate(
+                    spec, deferred, strategy_position, policy
+                )
+            else:
+                spec = _to_spec_with_unknown(
+                    strategy, position=strategy_position, policy=policy
+                )
+            params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
+            continue
+        value = getattr(opt, name, None)
+        if value is None:
+            if (
+                name in {"initializer", "termination"}
+                and has_omitted
+                and name not in omitted_names
+            ):
+                params[name] = None
+            continue
+        spec = _to_spec_with_unknown(
+            value,
+            position=position.child_attribute(name),
+            policy=policy,
+        )
+        params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
+    return params
 
 
 def save_preset(opt: Any, path: str | Path) -> Path:
@@ -151,25 +286,7 @@ def save_preset(opt: Any, path: str | Path) -> Path:
             encoding="utf-8",
         )
         return destination
-    omitted = getattr(opt, "_omitted_components", None)
-    omitted_names = omitted if isinstance(omitted, set) else set()
-    has_omitted_record = isinstance(omitted, set)
-    for name in _PRESET_TOP_LEVEL_KEYS:
-        value = getattr(opt, name, None)
-        if value is None:
-            if (
-                name in {"strategy", "initializer", "termination"}
-                and has_omitted_record
-                and name not in omitted_names
-            ):
-                preset[name] = None
-            continue
-        spec = _to_spec_with_unknown(
-            value,
-            position=Position.root().child_attribute(name),
-            policy=policy,
-        )
-        preset[name] = _strip_params(spec, *_STRIPPED_PARAMS)
+    preset.update(_optimizer_params(opt, Position.root(), policy))
     for message in policy.events:
         warnings.warn(message, UserWarning, stacklevel=2)
     destination = Path(path)
@@ -186,27 +303,10 @@ def _optimizer_to_spec(
     opt: Any, position: Position, policy: _PresetWritePolicy
 ) -> dict[str, Any]:
     """Serialize a plain ``Optimizer`` node to its registry spec."""
-    omitted = getattr(opt, "_omitted_components", set())
-    has_omitted = isinstance(omitted, set)
-    omitted_names = omitted if has_omitted else set()
-    params: dict[str, Any] = {}
-    for name in _PRESET_TOP_LEVEL_KEYS:
-        value = getattr(opt, name, None)
-        if value is None:
-            if (
-                name in {"strategy", "initializer", "termination"}
-                and has_omitted
-                and name not in omitted_names
-            ):
-                params[name] = None
-            continue
-        spec = _to_spec_with_unknown(
-            value,
-            position=position.child_attribute(name),
-            policy=policy,
-        )
-        params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
-    return {"type": type(opt).__name__, "params": params}
+    return {
+        "type": type(opt).__name__,
+        "params": _optimizer_params(opt, position, policy),
+    }
 
 
 def _serialize_spec_values(

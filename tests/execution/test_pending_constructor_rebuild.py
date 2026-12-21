@@ -764,6 +764,7 @@ def test_constructor_write_refuses_to_drop_a_child_outside_constructor_arguments
 
     optimizer, _, _ = _optimizer()
     other, _, _ = _optimizer()
+    assert other.strategy is not None
     algorithm = other.strategy.algorithm
     optimizer.strategy = _OffspringOnlyStrategy()
     optimizer.strategy.algorithm = algorithm

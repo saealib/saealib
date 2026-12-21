@@ -608,3 +608,178 @@ def test_pending_declared_read_returns_an_independent_copy(
         assert mutation.pending.payload == {"x": [1]}
         assert runtime.step() is StepStatus.ADVANCED
         assert mutation.payload == {"x": [1]}
+
+
+def _ancestor_replacement() -> tuple[GA, _ScaledUniform]:
+    mutation = _ScaledUniform(
+        prob=0.6,
+        prob_var=0.25,
+        scale=2.0,
+        offset=13.0,
+        tag="replacement",
+        sibling=_Sibling("new"),
+    )
+    algorithm = GA(
+        crossover=CrossoverBLXAlpha(prob=0.8, alpha=0.4),
+        mutation=mutation,
+        parent_selection=SequentialSelection(),
+        survivor_selection=TruncationSelection(),
+    )
+    return algorithm, mutation
+
+
+@pytest.mark.parametrize("path", ("pending", "request"))
+def test_constructor_write_after_staged_ancestor_replacement_is_refused(
+    checked_runtime, path: str
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=43) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, strategy, _ = _current(runtime)
+        replacement, replacement_mutation = _ancestor_replacement()
+        strategy.pending.algorithm = replacement
+        with pytest.raises(ConfigurationError) as refused:
+            if path == "pending":
+                mutation.pending.scale = 4.0
+            else:
+                runtime.request(
+                    SetParameter("strategy.algorithm.mutation", "scale", 4.0)
+                )
+        assert refused.value.code == "parameter_change_refused"
+        message = str(refused.value)
+        assert "strategy.algorithm.mutation" in message
+        assert "strategy.algorithm" in message
+        assert "staged replacement" in message
+        assert mutation.pending.scale == 1.5
+        assert runtime.step() is StepStatus.ADVANCED
+        applied_mutation, applied_sibling, _, applied_algorithm = _current(runtime)
+        assert applied_algorithm is replacement
+        assert applied_mutation is replacement_mutation
+        assert applied_mutation.scale == 2.0
+        assert applied_mutation.offset == 13.0
+        assert applied_mutation.tag == "replacement"
+        assert applied_sibling.label == "new"
+        assert sibling.label == "kept"
+
+
+def test_constructor_write_after_ancestor_replacement_retaining_the_child_is_allowed(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=45) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, algorithm = _current(runtime)
+        replacement = DirectStrategy(algorithm=algorithm)
+        runtime.request(ReplaceComponent("strategy", replacement))
+        mutation.pending.scale = 4.0
+        assert runtime.step() is StepStatus.ADVANCED
+        applied_mutation, applied_sibling, applied_strategy, applied_algorithm = (
+            _current(runtime)
+        )
+        assert applied_strategy is replacement
+        assert applied_algorithm is algorithm
+        assert applied_mutation is not mutation
+        assert applied_mutation.scale == 4.0
+        assert applied_mutation.offset == 0.0
+        assert applied_mutation.tag == "initial"
+        assert applied_sibling is sibling
+
+
+def test_ancestor_replacement_after_constructor_rebuild_keeps_the_replacement(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=47) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, _, strategy, _ = _current(runtime)
+        replacement, replacement_mutation = _ancestor_replacement()
+        mutation.pending.scale = 4.0
+        strategy.pending.algorithm = replacement
+        assert runtime.step() is StepStatus.ADVANCED
+        applied_mutation, _, _, applied_algorithm = _current(runtime)
+        assert applied_algorithm is replacement
+        assert applied_mutation is replacement_mutation
+        assert applied_mutation.scale == 2.0
+        assert applied_mutation.offset == 13.0
+        assert applied_mutation.tag == "replacement"
+
+
+def test_constructor_write_after_sibling_replacement_is_allowed(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=49) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, algorithm = _current(runtime)
+        algorithm.pending.crossover = CrossoverBLXAlpha(prob=0.7, alpha=0.45)
+        mutation.pending.scale = 4.0
+        assert runtime.step() is StepStatus.ADVANCED
+        applied_mutation, applied_sibling, _, applied_algorithm = _current(runtime)
+        assert applied_algorithm is algorithm
+        assert applied_algorithm.crossover.alpha == pytest.approx(0.45)
+        assert applied_mutation is not mutation
+        assert applied_mutation.scale == 4.0
+        assert applied_mutation.offset == 0.0
+        assert applied_sibling is sibling
+
+
+def test_explicit_child_replacement_after_staged_ancestor_is_allowed(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=51) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        _, sibling, strategy, _ = _current(runtime)
+        replacement_algorithm, _ = _ancestor_replacement()
+        explicit_mutation = _ScaledUniform(
+            prob=0.6,
+            prob_var=0.25,
+            scale=9.0,
+            offset=20.0,
+            tag="explicit",
+            sibling=sibling,
+        )
+        strategy.pending.algorithm = replacement_algorithm
+        runtime.request(
+            ReplaceComponent("strategy.algorithm.mutation", explicit_mutation)
+        )
+        assert runtime.step() is StepStatus.ADVANCED
+        applied_mutation, _, _, applied_algorithm = _current(runtime)
+        assert applied_algorithm is replacement_algorithm
+        assert applied_mutation is explicit_mutation
+        assert applied_mutation.scale == 9.0
+        assert applied_mutation.offset == 20.0
+
+
+@pytest.mark.parametrize("path", ("pending", "request"))
+def test_constructor_write_refuses_to_drop_a_child_outside_constructor_arguments(
+    checked_runtime, path: str
+) -> None:
+    class _OffspringOnlyStrategy(DirectStrategy):
+        def __init__(self, n_offspring: int = 2) -> None:
+            super().__init__(n_offspring)
+
+    optimizer, _, _ = _optimizer()
+    other, _, _ = _optimizer()
+    algorithm = other.strategy.algorithm
+    optimizer.strategy = _OffspringOnlyStrategy()
+    optimizer.strategy.algorithm = algorithm
+    with checked_runtime(optimizer, seed=53) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        strategy = runtime.optimizer.strategy
+        applied_algorithm = strategy.algorithm
+        assert applied_algorithm is not None
+        with pytest.raises(ConfigurationError) as refused:
+            if path == "pending":
+                strategy.pending.n_offspring = 1
+            else:
+                runtime.request(SetParameter("strategy", "n_offspring", 1))
+        assert refused.value.code == "parameter_change_refused"
+        message = str(refused.value)
+        assert "strategy.algorithm" in message
+        assert "n_offspring" in message
+        assert strategy.n_offspring == 2
+        assert strategy.algorithm is applied_algorithm
+        assert runtime.step() is StepStatus.ADVANCED
+        assert runtime.optimizer.strategy is strategy
+        assert strategy.algorithm is applied_algorithm

@@ -763,3 +763,129 @@ def test_pending_children_in_nested_holder_optimizer_are_unknown_with_position(
     assert saved["strategy"]["params"]["template"] == {"unknown": "Optimizer"}
     with pytest.raises(ValidationError, match=r"strategy\.template"):
         load_preset(path)
+
+
+@register("PresetNoArgumentStrategy")
+class _NoArgumentStrategy(DirectStrategy):
+    def __init__(self) -> None:
+        super().__init__()
+
+
+@register("PresetFixedOffspringStrategy")
+class _FixedOffspringStrategy(DirectStrategy):
+    def __init__(self, n_offspring: int = 2) -> None:
+        super().__init__(n_offspring)
+
+
+@register("PresetDiscardingAlgorithmStrategy")
+class _DiscardingAlgorithmStrategy(DirectStrategy):
+    def __init__(self, n_offspring: int = 2, *, algorithm: Any = None) -> None:
+        del algorithm
+        super().__init__(n_offspring)
+
+
+@register("PresetSlotHolderStrategy")
+class _SlotHolderStrategy(DirectStrategy):
+    surrogate_manager: Any
+    acquisition: Any
+
+    def __init__(self, n_offspring: int = 2) -> None:
+        super().__init__(n_offspring)
+        self.surrogate_manager = None
+        self.acquisition = None
+
+
+@register("PresetConfiguredAlgorithmStrategy")
+class _ConfiguredAlgorithmStrategy(DirectStrategy):
+    def __init__(self, n_offspring: int = 2, *, algorithm: Any = None) -> None:
+        super().__init__(n_offspring, algorithm=algorithm)
+
+
+@pytest.mark.parametrize(
+    ("strategy_factory", "child_arguments", "position"),
+    (
+        pytest.param(
+            lambda: _NoArgumentStrategy(),
+            {"algorithm": _ga_variant()},
+            "strategy.algorithm",
+            id="no_arguments",
+        ),
+        pytest.param(
+            lambda: _FixedOffspringStrategy(),
+            {"algorithm": _ga_variant()},
+            "strategy.algorithm",
+            id="offspring_argument_only",
+        ),
+        pytest.param(
+            lambda: _DiscardingAlgorithmStrategy(),
+            {"algorithm": _ga_variant()},
+            "strategy.algorithm",
+            id="constructor_discards_algorithm",
+        ),
+        pytest.param(
+            lambda: _SlotHolderStrategy(),
+            {"surrogate": RBFSurrogate(GaussianKernel(), alpha=0.123)},
+            "strategy.surrogate_manager",
+            id="surrogate_slot",
+        ),
+        pytest.param(
+            lambda: _SlotHolderStrategy(),
+            {"acquisition": MeanPrediction()},
+            "strategy.acquisition",
+            id="acquisition_slot",
+        ),
+    ),
+)
+def test_save_preset_refuses_a_child_the_custom_strategy_does_not_reproduce(
+    tmp_path: Path,
+    strategy_factory,
+    child_arguments: dict[str, Any],
+    position: str,
+) -> None:
+    optimizer = driving.Optimizer(
+        _problem(), strategy=strategy_factory(), **child_arguments
+    )
+    destination = tmp_path / "custom_strategy.yaml"
+    with pytest.raises(ValidationError) as refused:
+        save_preset(optimizer, destination)
+    assert position in str(refused.value)
+    assert not destination.exists()
+
+
+def test_save_preset_refuses_deferred_surrogate_a_custom_strategy_does_not_reproduce(
+    tmp_path: Path,
+) -> None:
+    optimizer = driving.Optimizer(
+        None,
+        strategy=_SlotHolderStrategy(),
+        surrogate=RBFSurrogate(GaussianKernel(), alpha=0.123),
+    )
+    destination = tmp_path / "deferred_custom.yaml"
+    with pytest.raises(ValidationError) as refused:
+        save_preset(optimizer, destination)
+    assert "strategy.surrogate_manager" in str(refused.value)
+    assert not destination.exists()
+
+
+def test_save_preset_round_trips_a_custom_strategy_with_algorithm(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=_ConfiguredAlgorithmStrategy(),
+        algorithm=_ga_variant(prob_var=0.42),
+    )
+    path = save_preset(optimizer, tmp_path / "custom_algorithm.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["algorithm"]["params"]["mutation"]["params"][
+        "prob_var"
+    ] == pytest.approx(0.42)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    runtime = reloaded.create_runtime(seed=1)
+    try:
+        assert runtime.optimizer.strategy.algorithm.mutation.prob_var == pytest.approx(
+            0.42
+        )
+    finally:
+        runtime.close()

@@ -160,6 +160,100 @@ def _add_deferred_surrogate(
     return {**spec, "params": params}
 
 
+def _placed_strategy_children(
+    strategy: Any, deferred: Mapping[str, Any]
+) -> list[tuple[str, Any, bool]]:
+    """Return the strategy children the saved form must reproduce."""
+    children: list[tuple[str, Any, bool]] = []
+    for slot in ("algorithm", "surrogate_manager", "acquisition"):
+        value = getattr(strategy, slot, None)
+        if value is not None:
+            children.append((slot, value, False))
+    if "surrogate" in deferred:
+        children.append(("surrogate_manager", deferred["surrogate"], True))
+    return children
+
+
+def _contains_spec_node(node: Any, expected: Any) -> bool:
+    """Return whether a saved specification contains an expected node."""
+    if node == expected:
+        return True
+    if isinstance(node, Mapping):
+        return any(_contains_spec_node(value, expected) for value in node.values())
+    if isinstance(node, (list, tuple)):
+        return any(_contains_spec_node(value, expected) for value in node)
+    return False
+
+
+def _missing_strategy_child(
+    child_position: Position,
+    strategy: Any,
+    child: Any,
+    deferred: bool,
+) -> ValidationError:
+    """Return the refusal for a placed child the saved strategy does not reproduce."""
+    kind = "surrogate" if deferred else "child"
+    return ValidationError(
+        f"Cannot write the strategy {kind} at {child_position} "
+        f"({type(child).__name__}): the saved {type(strategy).__name__} "
+        "specification does not reproduce it"
+    )
+
+
+def _require_saved_strategy_children(
+    strategy: Any,
+    deferred: Mapping[str, Any],
+    spec: Any,
+    strategy_position: Position,
+) -> None:
+    """Refuse a saved strategy that does not reproduce its placed children."""
+    children = _placed_strategy_children(strategy, deferred)
+    if not children:
+        return
+    params = spec.get("params") if isinstance(spec, Mapping) else None
+    unknown = _contains_unknown(spec)
+    rebuilt: Any = None
+    rebuild_error: Exception | None = None
+    if not unknown:
+        try:
+            rebuilt = build(spec)
+        except Exception as error:
+            rebuild_error = error
+    for slot, child, deferred_child in children:
+        child_position = strategy_position.child_attribute(slot)
+        expected = _to_spec_with_unknown(
+            child,
+            position=child_position,
+            policy=_PresetWritePolicy(),
+        )
+        if unknown:
+            if isinstance(params, Mapping) and _contains_spec_node(params, expected):
+                continue
+            raise _missing_strategy_child(
+                child_position, strategy, child, deferred_child
+            )
+        if rebuild_error is not None:
+            raise _missing_strategy_child(
+                child_position, strategy, child, deferred_child
+            ) from rebuild_error
+        rebuilt_child = getattr(rebuilt, slot, None)
+        if deferred_child and rebuilt_child is not None:
+            rebuilt_child = getattr(rebuilt_child, "surrogate", None)
+        if rebuilt_child is None:
+            raise _missing_strategy_child(
+                child_position, strategy, child, deferred_child
+            )
+        actual = _to_spec_with_unknown(
+            rebuilt_child,
+            position=child_position,
+            policy=_PresetWritePolicy(),
+        )
+        if actual != expected:
+            raise _missing_strategy_child(
+                child_position, strategy, child, deferred_child
+            )
+
+
 def _optimizer_params(
     opt: Any, position: Position, policy: _PresetWritePolicy
 ) -> dict[str, Any]:
@@ -207,10 +301,14 @@ def _optimizer_params(
                 spec = _add_deferred_surrogate(
                     spec, deferred, strategy_position, policy
                 )
+                _require_saved_strategy_children(
+                    placed, deferred, spec, strategy_position
+                )
             else:
                 spec = _to_spec_with_unknown(
                     strategy, position=strategy_position, policy=policy
                 )
+                _require_saved_strategy_children(strategy, {}, spec, strategy_position)
             params[name] = _strip_params(spec, *_STRIPPED_PARAMS)
             continue
         value = getattr(opt, name, None)

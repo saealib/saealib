@@ -16,6 +16,7 @@ import logging
 
 import numpy as np
 from opfunu.cec_based import cec2015
+from saealib.execution.evaluator import JoblibEvaluator
 
 from saealib import (
     GA,
@@ -33,7 +34,6 @@ from saealib import (
     max_fe,
 )
 from saealib.callback import InitialEvaluationEndEvent, InitialEvaluationStartEvent
-from saealib.execution.evaluator import JoblibEvaluator
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("saealib.surrogate.rbf").setLevel(logging.CRITICAL)

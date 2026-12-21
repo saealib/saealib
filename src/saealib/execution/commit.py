@@ -65,7 +65,6 @@ from saealib.component._bindings import (
 )
 from saealib.component.config import (
     _construction_argument_names,
-    _construction_argument_value,
     _rebuild_construction,
     capture_configuration,
 )
@@ -2161,33 +2160,55 @@ def _rebuild_component_or_error(
     except Exception as error:
         raise _config_error(
             position,
-            f"rebuilding {type(component).__name__} for {name!r} failed: "
-            f"{type(error).__name__}: {error}",
+            f"{position}: rebuilding {type(component).__name__} for {name!r} "
+            f"failed: {type(error).__name__}: {error}",
             _REFUSED,
         ) from error
 
 
-def _pending_rebuild_record(
-    runtime: Any,
-    position: Position,
-    component: Any,
-    changes: tuple[tuple[str, Any], ...],
-    names: tuple[str, ...],
-    source: str | None,
-    earlier: Callable[[], list[Position]],
-) -> _Record:
-    """Build one pending replacement applying the named constructor changes."""
-    if not position.parts:
-        raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
-    rebuilt = component
-    for changed_name, changed_value in changes:
-        rebuilt = _rebuild_component_or_error(
-            rebuilt, changed_name, changed_value, position
-        )
-    record = _accept_command(
-        runtime, ReplaceComponent(position, rebuilt), source, earlier
+def _in_subtree(position: Position, owner: Position) -> bool:
+    """Return whether ``position`` is ``owner`` or one of its descendants."""
+    return len(position.parts) >= len(owner.parts) and (
+        position.parts[: len(owner.parts)] == owner.parts
     )
-    return replace(record, arguments=names)
+
+
+def _staged_records(runtime: Any) -> tuple[_Record, ...]:
+    """Return the records the store and active commit operations hold now."""
+    commit = runtime._commit
+    if commit is not None:
+        return tuple(commit._effective().values())
+    return tuple(runtime._records.take())
+
+
+def _refuse_staged_constructor_conflict(
+    runtime: Any, position: Position, component: Any, name: str
+) -> None:
+    """Refuse a constructor write that follows a staged place in its subtree."""
+    for record in _staged_records(runtime):
+        if record.kind is _PLACE and _in_subtree(record.position, position):
+            raise _config_error(
+                position,
+                f"{position}: cannot rebuild {type(component).__name__} for "
+                f"constructor argument {name!r}, because {record.position} "
+                "already has a staged replacement, transition, or rebuild in "
+                "this step",
+                _REFUSED,
+            )
+
+
+def _refuse_strategy_owned_constructor_argument(
+    position: Position, component: Any, name: str
+) -> None:
+    """Refuse a constructor argument whose value a strategy sets every step."""
+    hint = _parameter_advice(type(component), name)
+    if hint is not None:
+        raise _config_error(
+            position,
+            f"{position}: {type(component).__name__} cannot change constructor "
+            f"argument {name!r}: {hint}",
+            _REFUSED,
+        )
 
 
 def _rebuild_parameter_record(
@@ -2200,64 +2221,15 @@ def _rebuild_parameter_record(
     earlier: Callable[[], list[Position]],
 ) -> _Record:
     """Rebuild the owner with one constructor argument and place it by replacement."""
-    commit = runtime._commit
-    key = _place_key(position)
-    held_record = (
-        commit.lookup(key) if commit is not None else runtime._records.get(key)
+    if not position.parts:
+        raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
+    _refuse_strategy_owned_constructor_argument(position, component, name)
+    _refuse_staged_constructor_conflict(runtime, position, component, name)
+    rebuilt = _rebuild_component_or_error(component, name, value, position)
+    record = _accept_command(
+        runtime, ReplaceComponent(position, rebuilt), source, earlier
     )
-    held_names = (
-        held_record.arguments
-        if held_record is not None
-        and held_record.kind is _PLACE
-        and held_record.arguments
-        else ()
-    )
-    base = held_record.value if held_names else component
-    names = held_names if name in held_names else (*held_names, name)
-    return _pending_rebuild_record(
-        runtime,
-        position,
-        base,
-        ((name, value),),
-        names,
-        source,
-        earlier,
-    )
-
-
-def _cancel_rebuilt_argument_record(
-    runtime: Any,
-    position: Position,
-    component: Any,
-    held_record: _Record,
-    name: str,
-    source: str | None,
-    earlier: Callable[[], list[Position]],
-) -> _Record | None:
-    """Cancel one pending constructor argument, or return None for the last."""
-    remaining = tuple(item for item in held_record.arguments if item != name)
-    if not remaining:
-        return None
-    changes: list[tuple[str, Any]] = []
-    for item in remaining:
-        found, held = _construction_argument_value(held_record.value, item)
-        if not found:
-            raise _config_error(
-                position,
-                f"the pending value of {item!r} cannot be kept while cancelling "
-                f"{name!r}",
-                _REFUSED,
-            )
-        changes.append((item, held))
-    return _pending_rebuild_record(
-        runtime,
-        position,
-        component,
-        tuple(changes),
-        remaining,
-        source,
-        earlier,
-    )
+    return replace(record, arguments=(name,))
 
 
 def _parameter_change_record(

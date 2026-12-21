@@ -93,7 +93,10 @@ from saealib.component.boundary import (
     _assign_ids,
     _RoleHooks,
 )
-from saealib.component.config import _construction_argument_value
+from saealib.component.config import (
+    _construction_argument_value,
+    _copy_recorded_value,
+)
 from saealib.component.parameters import _RESERVED_PARAMETER_NAMES
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
@@ -166,7 +169,6 @@ from saealib.execution.commit import (
     _accept_command,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
-    _cancel_rebuilt_argument_record,
     _check_optimization,
     _CloseRequestedError,
     _CommitPoint,
@@ -1542,10 +1544,10 @@ class _Runtime:
             if owner is not None and owner.arguments:
                 found, held = _construction_argument_value(owner.value, name)
                 if found:
-                    return held
+                    return _copy_recorded_value(held)
         if record is None:
-            return getattr(component, name)
-        return record.value
+            return _copy_recorded_value(getattr(component, name))
+        return _copy_recorded_value(record.value)
 
     def write_pending(self, component: Any, name: str, value: Any) -> None:
         """Hold one value or place change for the next commit point."""
@@ -1569,29 +1571,13 @@ class _Runtime:
         if name.isidentifier() and position is not None:
             keys.append(_place_key(position.child_attribute(name)))
         commit = self._commit
-        replacement = None
         if position is not None:
             place = _place_key(position)
             owner = (
                 commit.lookup(place) if commit is not None else self._records.get(place)
             )
             if owner is not None and name in owner.arguments:
-                replacement = _cancel_rebuilt_argument_record(
-                    self,
-                    position,
-                    component,
-                    owner,
-                    name,
-                    self._commit_source(),
-                    self._earlier,
-                )
-                if replacement is None:
-                    keys.append(place)
-        if replacement is not None:
-            if commit is not None:
-                commit.add_operation(replacement)
-            else:
-                self._records.put(replacement)
+                keys.append(place)
         if commit is not None:
             for key in keys:
                 commit.add_operation(key)

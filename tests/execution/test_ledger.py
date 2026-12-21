@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 from saealib.component.position import Position
 from saealib.evaluators import (
@@ -403,7 +404,7 @@ def _walk_portable(value: Any) -> None:
 
 
 class _RepeatingEvaluator(Evaluator):
-    """Redeliver one prepared update on every collect call."""
+    """Redeliver one prepared update on every collect call unless silent."""
 
     def __init__(self, build: Any) -> None:
         self._build = build
@@ -413,6 +414,7 @@ class _RepeatingEvaluator(Evaluator):
         self.cancellation = True
         self.detachment = True
         self.detached: list[int] = []
+        self.silent = False
 
     def evaluate_batch(self, x: Any, problem: Problem) -> EvaluationResult:
         return SerialEvaluator().evaluate_batch(x, problem)
@@ -428,6 +430,8 @@ class _RepeatingEvaluator(Evaluator):
     def collect(
         self, handle: EvaluationHandle, *, wait: bool = True
     ) -> list[EvaluationUpdate]:
+        if self.silent:
+            return []
         request, problem = handle.backend_token
         update = self._build(request, problem)
         handle._delivered_sequence = update.sequence
@@ -1205,6 +1209,117 @@ def test_a_timeout_that_cancels_or_detaches_marks_the_request_unknown() -> None:
     assert evaluator.cancelled == [1]
 
 
+def test_a_result_without_a_completion_time_is_collected_before_a_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    evaluator = _ScriptedEvaluator()
+    evaluator.steps[1] = [("partial", 1)]
+    ledger = _ledger(evaluator, timeout=0.1)
+    ticket = ledger.issue(_ids([1, 2]), _Candidates([1, 2]), owner=_owner(), step=0)
+    require(ticket.requests[0].handle).started_at = 0.0
+    evaluator.available = 1
+    clock.now = 1.0
+
+    arrivals = ledger.poll()
+
+    assert [(arrival.size, arrival.final) for arrival in arrivals] == [
+        (1, False),
+        (0, True),
+    ]
+    assert arrivals[1].block_status is EvaluationStatus.CANCELLED
+    assert arrivals[1].error is not None
+    assert arrivals[1].error.error_type == "Timeout"
+    assert evaluator.cancelled == [1]
+    assert ticket.settled
+
+
+def test_a_completed_request_collected_after_its_timeout_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    evaluator = _ScriptedEvaluator()
+    evaluator.completion_times = {1: 0.05}
+    ledger = _ledger(evaluator, timeout=0.1)
+    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    require(ticket.requests[0].handle).started_at = 0.0
+    evaluator.available = 1
+    clock.now = 1.0
+
+    arrivals = ledger.poll()
+
+    assert [arrival.size for arrival in arrivals] == [1]
+    assert arrivals[0].final
+    assert arrivals[0].block_status is EvaluationStatus.COMPLETED
+    assert evaluator.cancelled == []
+    assert ticket.settled
+
+
+def test_a_settled_request_times_out_by_its_recorded_completion_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = SimpleNamespace(now=0.0)
+    monkeypatch.setattr("saealib.execution._ledger.time.monotonic", lambda: clock.now)
+    evaluator = _ScriptedEvaluator()
+    evaluator.completion_times = {1: 0.05}
+    evaluator.ack_failures[1] = 1
+    ledger = _ledger(evaluator, timeout=0.1)
+    ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+    require(ticket.requests[0].handle).started_at = 0.0
+    evaluator.available = 1
+
+    with pytest.raises(RuntimeError):
+        ledger.poll()
+    assert [arrival.size for arrival in ledger.poll()] == [1]
+    request = ticket.requests[0]
+    assert request.state.value == "settled-open"
+
+    clock.now = 1.0
+
+    assert ledger.poll() == []
+    assert request.state.value == "settled-open"
+    assert evaluator.cancelled == []
+
+
+@pytest.mark.parametrize("completed_at", [0.1, 0.2])
+def test_a_terminal_result_completed_at_or_after_its_timeout_is_timed_out(
+    monkeypatch: pytest.MonkeyPatch,
+    completed_at: float,
+) -> None:
+    def poll_completion(at: float) -> tuple[Any, Any, list[Any]]:
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(
+            "saealib.execution._ledger.time.monotonic", lambda: clock.now
+        )
+        evaluator = _ScriptedEvaluator()
+        evaluator.completion_times = {1: at}
+        ledger = _ledger(evaluator, timeout=0.1)
+        ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
+        require(ticket.requests[0].handle).started_at = 0.0
+        evaluator.available = 1
+        clock.now = 1.0
+        return evaluator, ticket, ledger.poll()
+
+    timely_evaluator, timely_ticket, timely_arrivals = poll_completion(0.05)
+    assert [arrival.size for arrival in timely_arrivals] == [1]
+    assert timely_arrivals[0].final
+    assert timely_arrivals[0].block_status is EvaluationStatus.COMPLETED
+    assert timely_evaluator.cancelled == []
+    assert timely_ticket.settled
+
+    evaluator, ticket, arrivals = poll_completion(completed_at)
+
+    assert [arrival.size for arrival in arrivals] == [0]
+    assert arrivals[0].final
+    assert arrivals[0].block_status is EvaluationStatus.CANCELLED
+    assert arrivals[0].error is not None
+    assert arrivals[0].error.error_type == "Timeout"
+    assert evaluator.cancelled == [1]
+    assert ticket.settled
+
+
 def test_a_timeout_that_cannot_be_stopped_is_fatal_and_keeps_the_reservation() -> None:
     class Refuses(_ScriptedEvaluator):
         def cancel(self, handle: EvaluationHandle) -> bool:
@@ -1264,6 +1379,7 @@ def test_a_settled_open_request_with_a_pending_retry_emits_a_final_on_timeout() 
     assert request.handle is not None
     assert request.handle.started_at is not None
     request.handle.started_at -= 2.0
+    evaluator.silent = True
 
     arrivals = ledger.poll()
 
@@ -2477,6 +2593,7 @@ def test_a_settled_open_timeout_that_cannot_be_stopped_is_fatal() -> None:
     assert request.handle is not None
     assert request.handle.started_at is not None
     request.handle.started_at -= 2.0
+    evaluator.silent = True
 
     with pytest.raises(EvaluationFatalError):
         ledger.poll()
@@ -2485,7 +2602,7 @@ def test_a_settled_open_timeout_that_cannot_be_stopped_is_fatal() -> None:
 
 
 def test_a_timeout_falls_back_to_detach() -> None:
-    evaluator = _RepeatingEvaluator(_completed_update)
+    evaluator = _SilentEvaluator()
     evaluator.cancellation = False
     ledger = _ledger(evaluator, timeout=0.0)
     ticket = ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)
@@ -3083,6 +3200,7 @@ def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> Non
     assert record.handle is not None
     assert record.handle.started_at is not None
     record.handle.started_at -= 2.0
+    evaluator.silent = True
 
     arrivals = ledger.poll()
 

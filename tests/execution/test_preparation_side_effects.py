@@ -28,23 +28,31 @@ def _state(value: object, seen: set[int]) -> object:
     if isinstance(value, np.ndarray):
         return ("array", value.dtype.str, value.shape, value.tobytes())
     value_type = type(value)
-    if value is None or value_type in (bool, int, str, bytes):
+    if value is None or (
+        isinstance(value, (bool, int, str, bytes))
+        and value_type in (bool, int, str, bytes)
+    ):
         return ("value", value_type.__name__, value)
-    if value_type is float:
+    if isinstance(value, float) and value_type is float:
         return ("value", "float", value.hex())
-    if value_type is complex:
-        return ("value", "complex", value.real.hex(), value.imag.hex())
+    if isinstance(value, complex) and value_type is complex:
+        return (
+            "value",
+            "complex",
+            float(value.real).hex(),
+            float(value.imag).hex(),
+        )
     identity = id(value)
     if identity in seen:
         return ("cycle", identity)
     seen.add(identity)
     try:
-        if value_type in (list, tuple):
+        if isinstance(value, (list, tuple)) and value_type in (list, tuple):
             return (
                 value_type.__name__,
                 tuple(_state(item, seen) for item in value),
             )
-        if value_type is dict:
+        if isinstance(value, dict) and value_type is dict:
             return (
                 "dict",
                 tuple(
@@ -52,7 +60,7 @@ def _state(value: object, seen: set[int]) -> object:
                     for key, item in value.items()
                 ),
             )
-        if value_type in (set, frozenset):
+        if isinstance(value, (set, frozenset)) and value_type in (set, frozenset):
             return (
                 value_type.__name__,
                 tuple(sorted((_state(item, seen) for item in value), key=repr)),

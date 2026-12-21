@@ -36,6 +36,7 @@ def _text_of(node: ast.expr, strings: dict[str, str]) -> str | None:
 def _reported_codes(module: ModuleType) -> set[str]:
     """Return the code strings one module reports, read from its own source."""
     strings = _module_strings(module)
+    assert module.__file__ is not None
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
     codes: set[str] = set()
     for node in ast.walk(tree):

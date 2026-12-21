@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 from test_commit import Node, ScriptedOptimizer, _make, _problem
 from test_commit_structure import Box, Leaf
 from test_driver import ScriptedEvaluator
@@ -77,7 +78,7 @@ def test_a_non_portable_run_accepts_a_non_checkpointable_component() -> None:
         replacement = Unsavable()
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimization.root.strategy.second is replacement
+        assert root_strategy(runtime, Node).second is replacement
 
 
 def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
@@ -85,7 +86,7 @@ def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
         _make(first=Box(), on_rejection="stop", portable_checkpointing=True)
     ) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.optimization.root.strategy.second
+        original = root_strategy(runtime, Node).second
         version = runtime.configuration_version
         published = runtime.optimization.published
         population_rows = len(published.population)
@@ -102,7 +103,7 @@ def test_a_portable_run_refuses_a_non_checkpointable_replacement() -> None:
         assert error.version == version
         assert runtime.configuration_version == version
         assert runtime.optimization.published is published
-        assert runtime.optimization.root.strategy.second is original
+        assert root_strategy(runtime, Node).second is original
         assert len(runtime.optimization.published.population) == population_rows
         assert len(runtime.optimization.published.archive) == archive_rows
         assert list(runtime.optimization.published.population.schema) == columns
@@ -179,7 +180,7 @@ def test_archive_row_requests_are_accepted_and_published(build: Any) -> None:
 def test_a_pending_population_row_refuses_an_incoming_closed_component() -> None:
     with closing(_make(first=Box(), on_rejection="stop")) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.optimization.root.strategy.second
+        original = root_strategy(runtime, Node).second
         version = runtime.configuration_version
         published = runtime.optimization.published
         population_rows = len(published.population)
@@ -202,7 +203,7 @@ def test_a_pending_population_row_refuses_an_incoming_closed_component() -> None
         assert error.version == version
         assert runtime.configuration_version == version
         assert runtime.optimization.published is published
-        assert runtime.optimization.root.strategy.second is original
+        assert root_strategy(runtime, Node).second is original
         assert len(runtime.optimization.published.population) == population_rows
         assert len(runtime.optimization.published.archive) == archive_rows
         assert list(runtime.optimization.published.population.schema) == columns
@@ -218,7 +219,7 @@ def test_a_pending_archive_row_accepts_an_incoming_closed_component() -> None:
         replacement = ClosedPopulation()
         runtime.request(ReplaceComponent("strategy.second", replacement))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimization.root.strategy.second is replacement
+        assert root_strategy(runtime, Node).second is replacement
         assert any(
             np.array_equal(row, [1.0, 1.0])
             for row in _values(runtime.optimization.published.archive, "x")

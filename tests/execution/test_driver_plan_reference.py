@@ -18,6 +18,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import plan_ticket
 from _support.warnings import allows_skipped_evaluation
 from test_driver_refill import Node, PollEvaluator, _make
 
@@ -25,6 +26,7 @@ from saealib.evaluators import (
     EvaluationErrorInfo,
     EvaluationHandle,
     EvaluationRequest,
+    EvaluationResult,
     EvaluationStatus,
     EvaluationUpdate,
     SerialEvaluator,
@@ -141,7 +143,7 @@ class ScriptedNode(Node):
     def __init__(self, script: Script, calls: list[int]) -> None:
         super().__init__(n=script.n, completion=script.completion)
         self.supports_async_refill = script.refill
-        self.script = script
+        self.plan_script = script
         self.calls = calls
         self.plan_factory = self._plan
         self.delivery_log: list[dict[str, Any]] = []
@@ -180,10 +182,10 @@ class ScriptedNode(Node):
                         )
                     )
                 ],
-                "shape": self.script.shapes[
-                    min(progress.step, len(self.script.shapes) - 1)
+                "shape": self.plan_script.shapes[
+                    min(progress.step, len(self.plan_script.shapes) - 1)
                 ],
-                "max_pending": self.script.max_pending,
+                "max_pending": self.plan_script.max_pending,
                 "replicates": max(
                     1,
                     int(getattr(proposal.plan, "replicates", 1) or 1),
@@ -197,7 +199,9 @@ class ScriptedNode(Node):
         return proposal
 
     def _plan(self, ids: np.ndarray, progress: Any) -> EvaluationPlan:
-        shape = self.script.shapes[min(progress.step, len(self.script.shapes) - 1)]
+        shape = self.plan_script.shapes[
+            min(progress.step, len(self.plan_script.shapes) - 1)
+        ]
         if shape == "candidates_only":
             return EvaluationPlan()
         return _plan(shape, ids, progress.step)
@@ -253,7 +257,7 @@ class DifferentialEvaluator(PollEvaluator):
 
     def __init__(self, script: Script) -> None:
         super().__init__(delay=0)
-        self.script = script
+        self.plan_script = script
         self.call = 0
         self.records: dict[int, tuple[tuple[int, ...], int]] = {}
         self.behaviour: dict[int, tuple[str, ...]] = {}
@@ -285,8 +289,8 @@ class DifferentialEvaluator(PollEvaluator):
             *self.records[request_id],
             int(getattr(request, "replicate", 0)),
         )
-        self.behaviour[request_id] = self.script.behaviours[
-            index % len(self.script.behaviours)
+        self.behaviour[request_id] = self.plan_script.behaviours[
+            index % len(self.plan_script.behaviours)
         ]
         self.created[request_id] = self.call
         return request_id
@@ -337,7 +341,7 @@ class DifferentialEvaluator(PollEvaluator):
         elif kind == "fail":
             status = "failed"
         applied.update(map(int, valid))
-        if kind == "partial_complete" and self.script.partial_first:
+        if kind == "partial_complete" and self.plan_script.partial_first:
             self.hold[request_id] = 1
         for value in valid:
             self.delivered_variant[int(value)] = int(request.metadata.get("variant", 0))
@@ -361,7 +365,8 @@ class DifferentialEvaluator(PollEvaluator):
         self.produced.append(
             Produced(
                 call=self.call,
-                partial_silent=kind == "partial_complete" and self.script.partial_first,
+                partial_silent=kind == "partial_complete"
+                and self.plan_script.partial_first,
                 order=self.order,
                 request_id=request_id,
                 sequence=sequence,
@@ -542,9 +547,9 @@ def reference_deliveries(
             if not ready and not ids:
                 continue
             written.setdefault(step, set()).update(ids)
-            finals = [a.serial for a in new if a.final]
+            final_serials = [a.serial for a in new if a.final]
             keys = [a.serial for a in new]
-            making = max(finals) if ready and finals else min(keys)
+            making = max(final_serials) if ready and final_serials else min(keys)
             due.append((making, step, ids, values, ready))
             consumed[step] = len(seen)
         for _, step, ids, values, ready in sorted(
@@ -590,16 +595,14 @@ def _reference_values(
     ):
         group = [a for a in arrivals if a.request_id in request_ids]
         if len(request_ids) > 1:
-            view = _GroupView(
-                tuple(
-                    _RequestRow(request_id, candidate_ids) for request_id in request_ids
-                )
+            ticket = plan_ticket(
+                [(request_id, candidate_ids) for request_id in request_ids]
             )
             updates = {
                 request_id: [_as_update(a) for a in group if a.request_id == request_id]
                 for request_id in request_ids
             }
-            folded = _aggregate_repeated_updates(view, updates, _as_update(group[-1]))
+            folded = _aggregate_repeated_updates(ticket, updates, _as_update(group[-1]))
             if folded.result is None:
                 continue
             for row, candidate in enumerate(folded.candidate_ids):
@@ -615,46 +618,24 @@ def _reference_values(
     return ids, values
 
 
-class _RequestRow:
-    """The request fields the repeat aggregation reads."""
-
-    __slots__ = ("candidate_ids", "request_id")
-
-    def __init__(self, request_id: int, candidate_ids: tuple[int, ...]) -> None:
-        self.request_id = np.int64(request_id)
-        self.candidate_ids = np.asarray(candidate_ids, dtype=np.int64)
-
-
-class _GroupView:
-    __slots__ = ("requests",)
-
-    def __init__(self, requests: tuple[_RequestRow, ...]) -> None:
-        self.requests = requests
-
-
-class _Result:
-    __slots__ = ("cv", "f", "g")
-
-    def __init__(self, arrival: Produced) -> None:
-        self.f = np.asarray(arrival.f, dtype=np.float64)
-        self.g = np.asarray(arrival.g, dtype=np.float64)
-        self.cv = np.asarray(arrival.cv, dtype=np.float64)
-
-
-class _Update:
-    __slots__ = ("candidate_ids", "error", "request_id", "result", "sequence", "status")
-
-    def __init__(self, arrival: Produced) -> None:
-        self.request_id = np.int64(arrival.request_id)
-        self.candidate_ids = np.asarray(arrival.valid_ids, dtype=np.int64)
-        self.result = _Result(arrival) if arrival.valid_ids else None
-        self.status = EvaluationStatus(arrival.status)
-        self.error = None
-        self.sequence = int(arrival.order)
-
-
-def _as_update(arrival: Produced) -> _Update:
-    return _Update(arrival)
+def _as_update(arrival: Produced) -> EvaluationUpdate:
+    ids = np.asarray(arrival.valid_ids, dtype=np.int64)
+    result = None
+    if arrival.valid_ids:
+        result = EvaluationResult(
+            np.asarray(arrival.f, dtype=np.float64),
+            np.asarray(arrival.g, dtype=np.float64),
+            np.asarray(arrival.cv, dtype=np.float64),
+            candidate_ids=ids,
+        )
+    return EvaluationUpdate(
+        request_id=np.int64(arrival.request_id),
+        status=EvaluationStatus(arrival.status),
+        candidate_ids=ids,
+        result=result,
+        error=None,
+        sequence=int(arrival.order),
+    )
 
 
 # ------------------------------------------------------------- the checks
@@ -764,7 +745,7 @@ def _assert_timing(
 def _payload_value(payload: Any, position: int, variant: int, problem: Any) -> float:
     """Return the problem function on one recorded payload row."""
     nested = EvaluationRequest(
-        0,
+        np.int64(0),
         np.array([position], dtype=np.int64),
         payload.take(np.array([position], dtype=np.intp)),
         (),

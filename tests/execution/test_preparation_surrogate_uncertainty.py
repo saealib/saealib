@@ -67,15 +67,29 @@ class _UnreadableRequiresUncertainty(MeanPrediction):
     def requires_uncertainty(self):
         raise RuntimeError("requirement lookup failed")
 
+    @requires_uncertainty.setter
+    def requires_uncertainty(self, value: Any) -> None:
+        raise AttributeError("requires_uncertainty is read-only")
+
 
 class _AttributeErrorRequiresUncertainty(MeanPrediction):
     @property
     def requires_uncertainty(self):
         raise AttributeError("requirement lookup failed")
 
+    @requires_uncertainty.setter
+    def requires_uncertainty(self, value: Any) -> None:
+        raise AttributeError("requires_uncertainty is read-only")
+
 
 class _NonBooleanRequiresUncertainty(MeanPrediction):
-    requires_uncertainty = "yes"
+    @property
+    def requires_uncertainty(self) -> Any:
+        return "yes"
+
+    @requires_uncertainty.setter
+    def requires_uncertainty(self, value: Any) -> None:
+        raise AttributeError("requires_uncertainty is read-only")
 
 
 def _gpr_manager():

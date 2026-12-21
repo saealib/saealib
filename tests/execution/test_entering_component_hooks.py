@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 from test_commit import Node, ScriptedOptimizer, _make, _problem
 from test_commit_structure import Box
 from test_driver import ScriptedEvaluator
@@ -100,7 +101,7 @@ def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -
     )
     with closing(_make(first=Box(), on_rejection="stop")) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.optimization.root.strategy.second
+        original = root_strategy(runtime, Node).second
         version = runtime.configuration_version
         published = runtime.optimization.published
         population_rows = len(published.population)
@@ -117,7 +118,7 @@ def test_an_error_hook_diagnostic_rejects_the_replacement_before_publication() -
         assert error.version == version
         assert runtime.configuration_version == version
         assert runtime.optimization.published is published
-        assert runtime.optimization.root.strategy.second is original
+        assert root_strategy(runtime, Node).second is original
         assert len(runtime.optimization.published.population) == population_rows
         assert len(runtime.optimization.published.archive) == archive_rows
         assert list(runtime.optimization.published.population.schema) == columns
@@ -171,7 +172,7 @@ def test_an_info_hook_diagnostic_is_neither_raised_nor_warned() -> None:
         assert [
             item for item in seen if "the engine size is checked" in str(item.message)
         ] == []
-        assert runtime.optimization.root.strategy.second is replacement
+        assert root_strategy(runtime, Node).second is replacement
         assert runtime.configuration_version == version + 1
 
 
@@ -196,7 +197,7 @@ def test_a_warning_hook_diagnostic_is_reported_and_the_replacement_is_published(
         ) as seen:
             assert runtime.step() is StepStatus.ADVANCED
         assert "strategy.second" in str(seen[0].message)
-        assert runtime.optimization.root.strategy.second is replacement
+        assert root_strategy(runtime, Node).second is replacement
         assert runtime.configuration_version == version + 1
 
 
@@ -256,7 +257,7 @@ def test_a_replacement_before_the_first_step_receives_no_population_size() -> No
         assert runtime.step() is StepStatus.ADVANCED
         assert replacement.asked == [(runtime.optimization.observation.problem, None)]
         assert replacement.asked[0][0] is replacement.problem
-        assert runtime.optimization.root.strategy.second is replacement
+        assert root_strategy(runtime, Node).second is replacement
 
 
 def test_a_construction_error_hook_raises_before_any_trial_or_evaluation() -> None:
@@ -359,7 +360,7 @@ def test_restoration_runs_once_for_the_entering_component_before_value_writes() 
         assert initial.restore_calls == 0
         assert watcher.restore_calls == 0
         assert seen == ["restored"]
-        assert runtime.optimization.root.strategy.second is candidate
+        assert root_strategy(runtime, Node).second is candidate
 
 
 def test_reinserting_the_same_candidate_after_an_abort_restores_the_same_state() -> (
@@ -380,19 +381,19 @@ def test_reinserting_the_same_candidate_after_an_abort_restores_the_same_state()
     candidate = HookRecorder("inserted", state="used", seed=-1, restore_log=log)
     with closing(_make(first=Box(), on_rejection="stop")) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
-        original = runtime.optimization.root.strategy.second
+        original = root_strategy(runtime, Node).second
         runtime.request(ReplaceComponent("strategy.second", candidate))
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True
-        assert runtime.optimization.root.strategy.second is original
+        assert root_strategy(runtime, Node).second is original
         assert candidate.restore_calls == 1
         assert candidate.state == "restored"
         assert log == ["inserted"]
         candidate.seed = None
         runtime.request(ReplaceComponent("strategy.second", candidate))
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimization.root.strategy.second is candidate
+        assert root_strategy(runtime, Node).second is candidate
         assert candidate.restore_calls == 2
         assert log == ["inserted", "inserted"]
         assert (

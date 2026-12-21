@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple, root_strategy
 
 pytest.importorskip("deap")
 
@@ -103,7 +104,7 @@ class _SeedCma(cma.Strategy):
         self.states: list[tuple[Any, ...]] = []
 
     def generate(self, ind_init: Any) -> Any:
-        self.states.append(np.random.get_state())  # noqa: NPY002
+        self.states.append(random_state_tuple(np.random.get_state()))  # noqa: NPY002
         return super().generate(ind_init)
 
 
@@ -423,14 +424,18 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
         seed = int(expected.integers(0, 2**32))
         expected_stream_state = expected.bit_generator.state
         np.random.seed(123)  # noqa: NPY002
-        before = np.random.get_state()  # noqa: NPY002
+        before = random_state_tuple(np.random.get_state())  # noqa: NPY002
         assert run.step() is StepStatus.ADVANCED
-        assert _numpy_global_state_equals(np.random.get_state(), before)  # noqa: NPY002
+        assert _numpy_global_state_equals(
+            random_state_tuple(np.random.get_state()),  # noqa: NPY002
+            before,
+        )
         working = algorithm._working_strategy
         assert isinstance(working, _SeedCma)
         assert len(working.states) == 1
         assert _numpy_global_state_equals(
-            working.states[0], np.random.RandomState(seed).get_state()
+            working.states[0],
+            random_state_tuple(np.random.RandomState(seed).get_state()),
         )
         assert stream.bit_generator.state == expected_stream_state
 
@@ -445,10 +450,13 @@ def test_engine_seed_comes_from_position_stream_and_global_state_restores() -> N
     ) as run:
         assert run.step() is StepStatus.ADVANCED
         np.random.seed(321)  # noqa: NPY002
-        before = np.random.get_state()  # noqa: NPY002
+        before = random_state_tuple(np.random.get_state())  # noqa: NPY002
         with pytest.raises(RuntimeError, match="the generation failed"):
             run.step()
-        assert _numpy_global_state_equals(np.random.get_state(), before)  # noqa: NPY002
+        assert _numpy_global_state_equals(
+            random_state_tuple(np.random.get_state()),  # noqa: NPY002
+            before,
+        )
 
 
 def test_driven_ask_repairs_candidates_and_told_individuals(
@@ -541,8 +549,8 @@ def test_refill_refuses_deap_algorithm_at_construction_and_replacement() -> None
         run.request(ReplaceComponent(run.tree.position_of(first), replacement))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             assert _settle(run) is StepStatus.ADVANCED
-        assert run.optimization.root.strategy.algorithm is first
-        assert run.optimization.root.strategy.algorithm is not replacement
+        assert root_strategy(run, SteadyStateStrategy).algorithm is first
+        assert root_strategy(run, SteadyStateStrategy).algorithm is not replacement
         assert (run.ledger.charged, len(evaluator.submitted)) == (
             charged + 1,
             submitted + 1,
@@ -716,12 +724,13 @@ def test_split_reversed_delivery_keeps_deap_index_mapping_and_order() -> None:
         ) as run:
             assert run.step() is StepStatus.ADVANCED
             if mode == "reversed":
+                assert isinstance(evaluator, ReversedDelivery)
                 evaluator.reverse = True
-                delivered = evaluator
             assert _drive(run)[-1] is StepStatus.FINISHED
             observations[mode] = run.optimization.observation
         if mode == "reversed":
-            assert delivered.delivered == [1, 2, 4, 3, 5, 6]
+            assert isinstance(evaluator, ReversedDelivery)
+            assert evaluator.delivered == [1, 2, 4, 3, 5, 6]
 
     assert returned == [[7, 6, 5, 4], [11, 10, 9, 8]]
     reversed_observation = observations["reversed"]
@@ -758,8 +767,8 @@ def test_deap_operators_run_on_driven_ga_with_runtime_prob_update() -> None:
         indpb=0.5,
     )
     algorithm = GA(
-        DeapCrossover(toolbox.mate),
-        DeapMutation(toolbox.mutate),
+        DeapCrossover(getattr(toolbox, "mate")),
+        DeapMutation(getattr(toolbox, "mutate")),
         SequentialSelection(),
         TruncationSelection(),
     )

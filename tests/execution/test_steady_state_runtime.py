@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.invariants import assert_published
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
@@ -768,7 +769,7 @@ def test_a_full_population_replacement_is_rejected_at_the_commit_point() -> None
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         assert len(algorithm.asks) == 1
         assert _check_rejected(runtime, StepStatus.ADVANCED) == "updates every row"
-        assert runtime.optimization.root.strategy.algorithm is algorithm
+        assert root_strategy(runtime, SteadyStateStrategy).algorithm is algorithm
         assert swarm.asks == []
         assert len(algorithm.asks) == 2
     finally:
@@ -792,13 +793,13 @@ def test_a_rejected_full_population_replacement_keeps_the_published_algorithm() 
         version = runtime.configuration_version
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         assert _check_rejected(runtime, StepStatus.ADVANCED) == "updates every row"
-        assert runtime.optimization.root.strategy.algorithm is algorithm
+        assert root_strategy(runtime, SteadyStateStrategy).algorithm is algorithm
         assert runtime.configuration_version == version
         runtime.request(
             ReplaceComponent(Position.parse("strategy.algorithm"), recovery)
         )
         assert _settle(runtime) is StepStatus.ADVANCED
-        assert runtime.optimization.root.strategy.algorithm is recovery
+        assert root_strategy(runtime, SteadyStateStrategy).algorithm is recovery
         assert runtime.configuration_version == version + 1
         assert swarm.asks == []
         assert recovery.asks == [1]
@@ -834,7 +835,7 @@ def test_a_full_population_replacement_is_refused_before_an_empty_proposal() -> 
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             runtime.step()
-        assert runtime.optimization.root.strategy.algorithm is not swarm
+        assert root_strategy(runtime, SteadyStateStrategy).algorithm is not swarm
         assert runtime.optimization.finish_reason is None
     finally:
         runtime.close()
@@ -859,7 +860,7 @@ def test_a_full_population_replacement_is_refused_with_an_empty_population() -> 
         runtime.request(ReplaceComponent(Position.parse("strategy.algorithm"), swarm))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             runtime.step()
-        assert runtime.optimization.root.strategy.algorithm is not swarm
+        assert root_strategy(runtime, SteadyStateStrategy).algorithm is not swarm
         assert runtime.optimization.finish_reason == "empty_proposal"
     finally:
         runtime.close()

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import EmptyPlan, ReversedDelivery, TwoCandidates
 from test_driver import ScriptedEvaluator
@@ -52,6 +53,7 @@ from test_surrogate_manager_runtime import RecordingComparison
 from saealib import (
     DirectStrategy,
     GenerationBasedStrategy,
+    IndividualBasedStrategy,
     PreSelectionStrategy,
     RandomInitializer,
     SerialEvaluator,
@@ -95,6 +97,7 @@ from saealib.planning import (
     RatioEvaluation,
     TopKEvaluation,
 )
+from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import (
     CompositeSurrogateManager,
     ConstraintObjectiveSet,
@@ -158,6 +161,7 @@ class _RecordingGlobalManager(_FaultyGlobalManager):
         feature_encoder=None,
         progress=None,
     ) -> None:
+        assert progress is not None
         self.fits.append(
             (
                 progress.step,
@@ -187,6 +191,7 @@ class _RecordingGlobalManager(_FaultyGlobalManager):
         feature_encoder=None,
         progress=None,
     ):
+        assert progress is not None
         self.predicts.append(
             (
                 progress.step,
@@ -354,7 +359,7 @@ def test_gen_ctrl_zero_with_and_without_surrogate_children() -> None:
         seed=19,
     ) as bare:
         assert _drive(bare)[-1] is StepStatus.FINISHED
-        component = bare.optimization.root.strategy
+        component = root_strategy(bare, GenerationBasedStrategy)
         assert component.feature_encoder is None
         assert _encoder_diagnostics(component, problem) == ()
         assert (bare.optimization.observation.gen, bare.ledger.charged) == (2, 18)
@@ -593,6 +598,7 @@ def test_split_reversed_and_partial_deliveries_match_sync(kind: str) -> None:
             **({"max_pending": 2} if mode == "reversed" else {}),
         ) as run:
             if mode == "reversed":
+                assert isinstance(evaluator, ReversedDelivery)
                 assert run.step() is StepStatus.ADVANCED
                 evaluator.reverse = True
                 assert _drive(run)[-1] is StepStatus.FINISHED
@@ -823,7 +829,7 @@ def test_hard_budget_ga_and_pso() -> None:
         assert (run.optimization.gen, run.ledger.charged) == (3, 10)
         assert algorithm.asks == [5, 5, 2]
         assert acquisition.calls == [(1, 8, 0, 1, 5), (1, 8, 0, 2, 5)]
-        assert len(run.optimization.root.strategy.algorithm.tells) == 3
+        assert len(root_strategy(run, GenerationBasedStrategy).algorithm.tells) == 3
         assert run.step() is StepStatus.FINISHED
         assert run.optimization.finish_reason == "hard_max_fe"
     acquisition = _RecordingAcquisition()
@@ -1073,7 +1079,7 @@ def test_non_final_delivery_and_comparator_guards() -> None:
     algorithm, manager = _ga(problem, cls=_RecordingGA), _manager(recording=True)
     strategy = _gb(problem, algorithm=algorithm, manager=manager)
     results = ProposalResults(
-        candidates=None,
+        candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
         predictions=None,
         plan_state=None,
         evaluated=None,
@@ -1484,7 +1490,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ib))
         assert run.step() is StepStatus.ADVANCED
         assert (
-            run.optimization.root.strategy is replacement_ib
+            root_strategy(run, IndividualBasedStrategy) is replacement_ib
             and run.optimization.gen == 7
         )
         replacement_ps = PreSelectionStrategy(
@@ -1499,7 +1505,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         )
         assert run.step() is StepStatus.ADVANCED
         assert (
-            run.optimization.root.strategy is replacement_ps
+            root_strategy(run, PreSelectionStrategy) is replacement_ps
             and run.optimization.gen == 8
         )
         replacement_direct = DirectStrategy(algorithm=_ga(problem))
@@ -1508,7 +1514,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         )
         assert run.step() is StepStatus.ADVANCED
         assert (
-            run.optimization.root.strategy is replacement_direct
+            root_strategy(run, DirectStrategy) is replacement_direct
             and run.optimization.gen == 9
         )
         replacement_gb = _gb(problem, gen_ctrl=2)
@@ -1517,7 +1523,7 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         )
         assert run.step() is StepStatus.ADVANCED
         assert (
-            run.optimization.root.strategy is replacement_gb
+            root_strategy(run, GenerationBasedStrategy) is replacement_gb
             and run.optimization.gen == 12
         )
     problem = _problem()
@@ -1541,7 +1547,8 @@ def test_child_replacements_strategy_switches_and_missing_surrogate_refusal() ->
         run.request(ReplaceComponent(run.tree.position_of(bare), replacement))
         assert run.step() is StepStatus.ADVANCED
         assert (
-            run.optimization.root.strategy is replacement and run.optimization.gen == 3
+            root_strategy(run, GenerationBasedStrategy) is replacement
+            and run.optimization.gen == 3
         )
     problem = _problem()
     strategy = _gb(problem)

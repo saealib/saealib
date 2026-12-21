@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from test_driver import ScriptedEvaluator
 from test_genome_ga_pso_runtime import (
@@ -440,7 +441,7 @@ def test_strategy_without_usable_encoder_is_refused_when_entering_running_run() 
             "component_protocol_mismatch"
         ]
         assert raised.value.diagnostics[0].path == Position.parse("strategy")
-        assert runtime.optimization.root.strategy is strategy
+        assert root_strategy(runtime, IndividualBasedStrategy) is strategy
         assert runtime.configuration_version == version
         assert runtime.optimization.published is published
         assert runtime.ledger.charged == charged
@@ -470,7 +471,7 @@ def test_default_encoder_for_permutation_warns_when_entering_running_run() -> No
         )
         with pytest.warns(RuntimeWarning, match="feature_encoder_default_selected"):
             assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimization.root.strategy is replacement
+        assert root_strategy(runtime, IndividualBasedStrategy) is replacement
         assert runtime.configuration_version == version + 1
 
 
@@ -552,7 +553,7 @@ def test_swarm_rejects_bound_problem_when_entering_running_run() -> None:
         )
         with pytest.raises(ReplacementRejectedError, match="one objective"):
             runtime.step()
-        assert runtime.optimization.root.strategy.algorithm is algorithm
+        assert root_strategy(runtime, DirectStrategy).algorithm is algorithm
         assert runtime.configuration_version == version
     finally:
         runtime.close()
@@ -592,7 +593,7 @@ def test_genome_ga_rejects_problem_without_codec_when_entering_running_run() -> 
         )
         with pytest.raises(ReplacementRejectedError, match=r"encode|GenomeCodec"):
             runtime.step()
-        assert runtime.optimization.root.strategy.algorithm is algorithm
+        assert root_strategy(runtime, DirectStrategy).algorithm is algorithm
         assert runtime.configuration_version == version
     finally:
         runtime.close()
@@ -634,7 +635,7 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         assert described(initial.value.diagnostics) == expected
         assert unused.submitted == []
 
-        current = runtime.optimization.root.strategy.algorithm
+        current = root_strategy(runtime, DirectStrategy).algorithm
         runtime.request(
             ReplaceComponent(
                 runtime.tree.position_of(current), _genome_algorithm(problem)
@@ -643,6 +644,6 @@ def test_a_missing_service_gives_the_same_diagnostic_at_every_entry() -> None:
         with pytest.raises(ReplacementRejectedError) as entering:
             runtime.step()
         assert described(entering.value.diagnostics) == expected
-        assert runtime.optimization.root.strategy.algorithm is current
+        assert root_strategy(runtime, DirectStrategy).algorithm is current
     finally:
         runtime.close()

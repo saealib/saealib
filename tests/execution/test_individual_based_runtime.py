@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.invariants import assert_published
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import EmptyPlan, FixedRows, ReversedDelivery
 from test_driver import ScriptedEvaluator
@@ -79,6 +80,7 @@ from saealib.initializers import GenomeInitializer
 from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.mutation import SwapMutation
 from saealib.planning import EvaluateAll
+from saealib.population import Population, PopulationAttribute
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import ObjectSpace, PermutationSpace, SequenceSpace, VectorSpace
@@ -249,6 +251,7 @@ class _FaultyRBF(RBFSurrogate):
     def post_fit(self, train_x, train_y, ctx=None):
         super().post_fit(train_x, train_y, ctx)
         if self.progress_log is not None:
+            assert ctx is not None
             self.progress_log.append((ctx.gen, ctx.decision_count))
         if self.post_fit_failures:
             self.post_fit_failures.pop(0)
@@ -938,6 +941,7 @@ def test_split_reversed_and_streaming_partial_match_sync() -> None:
                 **({"max_pending": 2} if mode == "reversed" else {}),
             ) as run:
                 if mode == "reversed":
+                    assert isinstance(evaluator, ReversedDelivery)
                     assert run.step() is StepStatus.ADVANCED
                     evaluator.reverse = True
                     assert _drive(run)[-1] is StepStatus.FINISHED
@@ -1192,7 +1196,7 @@ def test_feedback_outside_proposal_and_non_final_delivery() -> None:
     algorithm, manager = _ga(problem, cls=_RecordingGA), _manager(recording=True)
     strategy = _ib(problem, algorithm=algorithm, manager=manager)
     results = ProposalResults(
-        candidates=None,
+        candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
         predictions=None,
         plan_state=None,
         evaluated=None,
@@ -1402,15 +1406,15 @@ def test_parameter_updates_fixed_attributes_and_replacements() -> None:
         )
         assert (
             run.step() is StepStatus.ADVANCED
-            and run.optimization.root.strategy is replacement_strategy
+            and root_strategy(run, IndividualBasedStrategy) is replacement_strategy
         )
     for ratio in (-0.25, 1.5, np.nan, np.inf, True, np.bool_(True), "0.4", None):
         with pytest.raises(ValidationError):
-            _ib(problem, ratio=ratio)
+            _ib(problem, ratio=ratio)  # ty: ignore[invalid-argument-type]
         with pytest.raises(ValidationError):
             _ib(
                 problem,
-                ratio=ratio,
+                ratio=ratio,  # ty: ignore[invalid-argument-type]
                 evaluation_planner=EvaluateAll(),
             )
     rejected = _ib(problem)
@@ -1541,7 +1545,7 @@ def test_propose_and_apply_results_require_a_comparator_and_full_swarm() -> None
     with pytest.raises(ConfigurationError, match="comparator"):
         strategy.propose(None, None, progress=progress, limit=None, comparator=None)
     results = ProposalResults(
-        candidates=None,
+        candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
         predictions=None,
         plan_state=None,
         evaluated=None,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+from typing import cast
 
 import numpy as np
 import pytest
@@ -209,7 +210,8 @@ def test_user_strategy_with_direct_positions_runs_in_both_entries() -> None:
         completion = DirectStrategy.completion
 
         def __init__(self) -> None:
-            DirectStrategy.__init__(self)
+            # Structural reuse: this supported composition pattern is not a subclass.
+            DirectStrategy.__init__(cast(DirectStrategy, self))
 
         propose = DirectStrategy.propose
         apply_results = DirectStrategy.apply_results

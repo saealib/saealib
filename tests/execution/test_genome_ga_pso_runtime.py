@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_driver import ScriptedEvaluator
 
@@ -54,7 +55,14 @@ from saealib.mutation import (
     SwapMutation,
 )
 from saealib.planning import EvaluationPlanner
-from saealib.population import Population, PopulationAttribute
+from saealib.population import (
+    DenseVectorBatch,
+    ObjectBatch,
+    PermutationBatch,
+    Population,
+    PopulationAttribute,
+    VariableLengthBatch,
+)
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem
 from saealib.problem.constraint import (
@@ -273,7 +281,7 @@ def _settle(runtime: _Runtime) -> StepStatus:
 
 
 def _assert_problem_refused(
-    problem: Problem, algorithm: Any, exception: type, match: str
+    problem: Problem, algorithm: Any, exception: type[BaseException], match: str
 ) -> None:
     evaluator = ScriptedEvaluator()
     with pytest.raises(exception, match=match):
@@ -625,6 +633,14 @@ def _ids(collection: Any) -> list[int]:
     return np.asarray(collection.get_array("id")).tolist()
 
 
+def _nan_to_none(value: Any) -> Any:
+    if isinstance(value, list):
+        return [_nan_to_none(item) for item in value]
+    if isinstance(value, float) and np.isnan(value):
+        return None
+    return value
+
+
 def _rows(collection: Any, *names: str) -> dict[str, Any]:
     """Return the named columns as rounded lists, writing NaN as ``None``."""
     rows: dict[str, Any] = {}
@@ -632,14 +648,19 @@ def _rows(collection: Any, *names: str) -> dict[str, Any]:
         values = np.asarray(collection.get_array(name))
         if values.dtype.kind == "f":
             values = np.round(values, 12)
-            rows[name] = np.where(np.isnan(values), None, values).tolist()
+            rows[name] = _nan_to_none(values.tolist())
         else:
             rows[name] = values.tolist()
     return rows
 
 
 def _genome_rows(batch: Any) -> list[Any]:
-    rows = batch.array if hasattr(batch, "array") else batch.items
+    if isinstance(batch, (DenseVectorBatch, PermutationBatch)):
+        rows = batch.array
+    elif isinstance(batch, (ObjectBatch, VariableLengthBatch)):
+        rows = batch.items
+    else:
+        raise AssertionError(type(batch).__name__)
     if isinstance(rows, np.ndarray):
         return np.asarray(rows, dtype=float).round(12).tolist()
     return [[float(item) for item in row] for row in rows]
@@ -685,16 +706,14 @@ def test_a_permutation_run_generates_three_children_for_two_generations() -> Non
             published.pareto_archive,
         ):
             assert problem.space.validate(collection.genomes).valid
-            values = np.asarray(
-                [
-                    _tour(row)
-                    for row in (
-                        collection.genomes.array
-                        if hasattr(collection.genomes, "array")
-                        else collection.genomes.items
-                    )
-                ]
-            )
+            genomes = collection.genomes
+            if isinstance(genomes, (DenseVectorBatch, PermutationBatch)):
+                genome_rows = genomes.array
+            elif isinstance(genomes, (ObjectBatch, VariableLengthBatch)):
+                genome_rows = genomes.items
+            else:
+                raise AssertionError(type(genomes).__name__)
+            values = np.asarray([_tour(row) for row in genome_rows])
             np.testing.assert_array_equal(collection.get_array("f"), values)
         assert problem.space.services.get("FeatureEncoder") is None
     finally:
@@ -1442,7 +1461,7 @@ def test_a_swarm_of_the_same_schema_keeps_the_particle_state() -> None:
     replacement = _swarm(problem, cls=_RecordingSwarm, w=0.0)
 
     def replace_swarm(runtime: _Runtime) -> None:
-        runtime.optimization.root.strategy.pending.algorithm = replacement
+        root_strategy(runtime, DirectStrategy).pending.algorithm = replacement
 
     runtime = _staged_swarm_run(problem, replace_swarm)
     evaluator = runtime.evaluator
@@ -1474,8 +1493,8 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
         problem, lambda runtime: runtime.request(SetParameter(position, "w", 0.0))
     )
     plain = _staged_swarm_run(problem, lambda runtime: None)
-    changed_algorithm = changed.optimization.root.strategy.algorithm
-    plain_algorithm = plain.optimization.root.strategy.algorithm
+    changed_algorithm = root_strategy(changed, DirectStrategy).algorithm
+    plain_algorithm = root_strategy(plain, DirectStrategy).algorithm
     try:
         vehicle = changed.optimization.published.population
         assert _rows(vehicle, "x", "velocity", "pbest_f") == _rows(
@@ -1498,7 +1517,7 @@ def test_an_inertia_weight_set_while_waiting_takes_effect_at_the_next_ask() -> N
                 w=weight,
                 c1=1.5,
                 c2=1.5,
-                rng_state=run.optimization.root.strategy.algorithm.entries[-1],
+                rng_state=root_strategy(run, DirectStrategy).algorithm.entries[-1],
             )
             np.testing.assert_allclose(submitted, expected)
     finally:
@@ -1654,9 +1673,9 @@ def test_velocity_clipping_keeps_the_clipped_value() -> None:
         np.testing.assert_allclose(np.asarray(vehicle.get_array("velocity")), expected)
         assert np.any(np.isclose(np.abs(expected), 0.05))
         x = np.asarray(start.get_array("x"))
-        np.testing.assert_allclose(
-            np.asarray(evaluator.submitted[1].payload.array), x + expected
-        )
+        payload = evaluator.submitted[1].payload
+        assert isinstance(payload, DenseVectorBatch)
+        np.testing.assert_allclose(payload.array, x + expected)
         assert np.all(x + expected >= LOWER)
         assert np.all(x + expected <= UPPER)
     finally:

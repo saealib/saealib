@@ -140,7 +140,7 @@ def test_external_settings_view_compares_partials_and_lists_opaque_values() -> N
 
 def test_external_settings_leave_builtin_subclasses_unverified() -> None:
     class Individual(list):
-        pass
+        fitness: int
 
     first_individual = Individual([0.0, 0.0])
     first_individual.fitness = 1
@@ -163,7 +163,7 @@ def test_external_settings_leave_slotted_values_unverified() -> None:
         __slots__ = ("secret",)
 
     class DictChild(SlottedBase):
-        pass
+        visible: int
 
     def slotted(secret: int) -> DictChild:
         value = DictChild()

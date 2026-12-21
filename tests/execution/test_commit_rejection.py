@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 from test_commit import Breaks, Node, ScriptedOptimizer, Tuned, _make, _problem
 from test_commit_structure import Box, Leaf
 from test_driver import ScoreColumns
@@ -108,7 +109,7 @@ class Iterating(ScoreColumns):
 
 def test_a_structural_rejection_is_recoverable_and_undoes_its_writes() -> None:
     runtime = _make(first=Box(), on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     original = box.parts
     try:
         runtime.request(ReplaceComponent("strategy.first.parts[1]", box.parts[0]))
@@ -127,7 +128,7 @@ def test_a_seed_failure_is_recoverable_and_undoes_the_placement() -> None:
             self.seed = -1
 
     runtime = _make(first=Box(), on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     original = box.first
     try:
         runtime.request(ReplaceComponent("strategy.first.first", BadSeed()))
@@ -214,7 +215,7 @@ def test_a_declaration_returning_after_an_invalid_placement_is_not_recoverable()
 def test_a_setter_failure_is_not_recoverable_and_keeps_the_values() -> None:
     error = RuntimeError("setter refused")
     runtime = _make(first=Broken(error))
-    target = runtime.optimization.root.strategy.first
+    target = root_strategy(runtime, Node).first
     try:
         runtime.request(SetParameter("strategy.first", "value", 3))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -230,7 +231,7 @@ def test_a_setter_failure_is_not_recoverable_and_keeps_the_values() -> None:
 
 def test_a_nested_set_params_that_is_caught_leaves_the_outer_change() -> None:
     runtime = _make(first=Nested(swallow=True))
-    target = runtime.optimization.root.strategy.first
+    target = root_strategy(runtime, Node).first
     try:
         runtime.request(SetParameter("strategy.first", "a", 2))
         assert runtime.step() is StepStatus.ADVANCED
@@ -241,7 +242,7 @@ def test_a_nested_set_params_that_is_caught_leaves_the_outer_change() -> None:
 
 def test_a_nested_set_params_that_propagates_is_a_rejection() -> None:
     runtime = _make(first=Nested(swallow=False))
-    target = runtime.optimization.root.strategy.first
+    target = root_strategy(runtime, Node).first
     try:
         runtime.request(SetParameter("strategy.first", "a", 2))
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -255,7 +256,7 @@ def test_a_nested_set_params_that_propagates_is_a_rejection() -> None:
 
 def test_a_configuration_error_from_the_commit_point_propagates() -> None:
     runtime = _make(first=Box(), on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     original = box.second
     error = ConfigurationError("the copy failed")
     try:
@@ -283,7 +284,7 @@ def _raiser(error: BaseException) -> Any:
 
 def test_continue_warns_and_consumes_the_records_it_took() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     version = runtime.configuration_version
     original = box.parts
     try:
@@ -324,8 +325,12 @@ def test_a_keyboard_interrupt_before_the_change_is_undone() -> None:
         def seed(self) -> int:
             raise KeyboardInterrupt
 
+        @seed.setter
+        def seed(self, value: int) -> None:
+            raise AttributeError("seed is read-only")
+
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     original = box.first
     try:
         runtime.request(ReplaceComponent("strategy.first.first", InterruptingSeed()))
@@ -340,7 +345,7 @@ def test_a_keyboard_interrupt_before_the_change_is_undone() -> None:
 
 def test_a_keyboard_interrupt_after_the_change_is_fatal() -> None:
     runtime = _make(first=Broken(KeyboardInterrupt()))
-    target = runtime.optimization.root.strategy.first
+    target = root_strategy(runtime, Node).first
     try:
         runtime.request(SetParameter("strategy.first", "value", 3))
         with pytest.raises(KeyboardInterrupt):
@@ -375,7 +380,7 @@ def test_a_keyboard_interrupt_inside_the_publication_is_fatal_without_event() ->
 
 def test_a_keyboard_interrupt_between_two_raw_writes_is_undone() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     original = box.parts
     calls: list[int] = []
     rebuild = commit_module._rebuild
@@ -422,7 +427,7 @@ def test_an_exit_check_failure_is_not_recoverable() -> None:
         assert box.first is other
         assert runtime.fatal
         assert runtime._records
-        assert runtime.optimization.root.strategy.generator.name == "generator"
+        assert root_strategy(runtime, Node).generator.name == "generator"
     finally:
         runtime.close()
 
@@ -436,6 +441,10 @@ def test_a_seed_getter_that_replaces_the_written_attribute_is_not_recoverable() 
         def seed(self) -> int:
             vars(box)["first"] = other
             raise RuntimeError("seed failed")
+
+        @seed.setter
+        def seed(self, value: int) -> None:
+            raise AttributeError("seed is read-only")
 
     runtime = _make(first=box)
     try:
@@ -503,7 +512,7 @@ def test_a_declaration_iterator_close_stops_before_the_next_element() -> None:
 
 def test_the_payload_reports_a_missing_previous_value() -> None:
     runtime = _make(first=Box(), on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     try:
         box.pending.parts = (*box.parts, Leaf("third"))
         runtime.request(ReplaceComponent("strategy.first.parts[2]", Leaf("new")))
@@ -775,7 +784,7 @@ def test_a_user_library_exception_subclass_is_not_read() -> None:
         assert raised.value.diagnostics[0].path == Position.parse("strategy.first")
         assert raised.value.diagnostics[0].code == "parameter_change_refused"
         assert runtime._fatal is raised.value
-        assert runtime.optimization.root.strategy.first.value == 31
+        assert root_strategy(runtime, Node).first.value == 31
     finally:
         runtime.close()
 
@@ -900,7 +909,7 @@ def test_a_setter_override_exception_gets_the_call_position_and_type_name() -> N
 
     runtime = _make(first=Override())
     try:
-        runtime.optimization.root.strategy.first.pending.lo = 0
+        root_strategy(runtime, Node).first.pending.lo = 0
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.__cause__ is error
@@ -916,7 +925,7 @@ def test_a_continue_rejection_builds_no_payload(
     from saealib.execution.commit import _CommitPoint
 
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     box.pending.first = box.second
     calls: list[int] = []
     original = _CommitPoint._changes

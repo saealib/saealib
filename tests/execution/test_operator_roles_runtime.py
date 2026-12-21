@@ -11,6 +11,7 @@ import copy
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 from test_driver import Strategy, _make
 
 from saealib.crossover import (
@@ -147,7 +148,7 @@ def test_an_explicit_generator_leaves_the_bound_stream_alone() -> None:
 def test_a_super_call_inside_a_role_method_makes_one_record_and_one_pair() -> None:
     node = SuperCallStrategy()
     runtime = _make(node, trace=True)
-    events: list[tuple[str, str]] = []
+    events: list[tuple[str, str, str]] = []
     runtime.hooks.subscribe(
         lambda event: events.append((str(event.position), event.method, event.phase)),
         role="mutation",
@@ -193,9 +194,11 @@ def test_a_wrapper_component_records_one_entry_per_position() -> None:
 def test_one_crossover_call_records_both_methods_in_phase_order() -> None:
     node = PlainStrategy()
     runtime = _make(node, trace=True)
-    events: list[tuple[str, str, str]] = []
+    events: list[tuple[str, object, str]] = []
     runtime.hooks.subscribe(
-        lambda event: events.append((event.method, event.position, event.phase)),
+        lambda event: events.append(
+            (event.method, require(event.position), event.phase)
+        ),
         role="crossover",
     )
     try:

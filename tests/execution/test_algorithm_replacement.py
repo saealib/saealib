@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 
 from saealib import (
     GA,
@@ -75,7 +74,7 @@ def _apply_replacement(
     if path == "request":
         runtime.request(ReplaceComponent("strategy.algorithm", algorithm))
     elif path == "pending":
-        strategy = cast(Any, runtime.optimization.root.strategy)
+        strategy = root_strategy(runtime, IndividualBasedStrategy)
         strategy.pending.algorithm = algorithm
     else:
 
@@ -104,7 +103,7 @@ def test_replacing_the_algorithm_runs_its_selection(
         selection = _CountingSelection()
         _apply_replacement(runtime, path, selection)
         assert runtime.step() is StepStatus.ADVANCED
-        algorithm = cast(Any, runtime.optimization.root.strategy).algorithm
+        algorithm = root_strategy(runtime, IndividualBasedStrategy).algorithm
         assert isinstance(algorithm, GA)
         assert selection.calls > 0
     finally:
@@ -119,7 +118,7 @@ def test_replacing_with_a_driven_component_keeps_its_identity() -> None:
         driven = _ga()
         runtime.request(ReplaceComponent("strategy.algorithm", driven))
         assert runtime.step() is StepStatus.ADVANCED
-        assert cast(Any, runtime.optimization.root.strategy).algorithm is driven
+        assert root_strategy(runtime, IndividualBasedStrategy).algorithm is driven
     finally:
         runtime.close()
 
@@ -129,12 +128,12 @@ def test_rejected_request_leaves_a_driven_component_unchanged() -> None:
     runtime = _runtime(problem)
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        root_strategy = cast(Any, runtime.optimization.root.strategy)
+        strategy = root_strategy(runtime, IndividualBasedStrategy)
         caller = IndividualBasedStrategy(
             0.1,
             algorithm=_ga(),
-            surrogate_manager=root_strategy.surrogate_manager,
-            acquisition=root_strategy.acquisition,
+            surrogate_manager=strategy.surrogate_manager,
+            acquisition=strategy.acquisition,
         )
         supplied_algorithm = _ga()
         caller.algorithm = supplied_algorithm

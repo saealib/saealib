@@ -25,6 +25,7 @@ from saealib.execution._ledger import _EvaluationLedger
 from saealib.execution._random_streams import _RandomStreams
 from saealib.execution.driving import StepStatus
 from saealib.initializers import GenomeInitializer
+from saealib.population.genome import DenseVectorBatch, VariableLengthBatch
 from saealib.strategies.direct import SteadyStateStrategy
 from saealib.termination import max_gen
 
@@ -48,8 +49,11 @@ def test_driven_genome_take_and_concat_are_independent_of_storage_updates() -> N
         assert runtime.step() is StepStatus.ADVANCED
         collection = runtime.optimization.published.population
         borrowed = collection.genomes
+        assert isinstance(borrowed, DenseVectorBatch)
         selected = borrowed.take([0])
         joined = type(borrowed).concat([selected, borrowed.take([1])])
+        assert isinstance(selected, DenseVectorBatch)
+        assert isinstance(joined, DenseVectorBatch)
         original = borrowed.array[[0, 1]].copy()
         replacement = np.full((1, problem.dim), 9.5, dtype=np.float64)
         collection.update_rows(
@@ -76,6 +80,7 @@ def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
             name: np.array(collection.get_array(name), copy=True)
             for name in collection.schema
         }
+        assert isinstance(collection.genomes, DenseVectorBatch)
         genomes_before = collection.genomes.array.copy()
         version = collection.value_version
         attempts = (
@@ -93,6 +98,7 @@ def test_driven_update_rows_is_atomic_with_genome_and_columns() -> None:
 
         for name, expected in columns_before.items():
             np.testing.assert_array_equal(collection.get_array(name), expected)
+        assert isinstance(collection.genomes, DenseVectorBatch)
         np.testing.assert_array_equal(collection.genomes.array, genomes_before)
         assert collection.value_version == version
     finally:
@@ -189,8 +195,18 @@ def test_interrupted_driven_run_export_is_portable_and_restores_genomes() -> Non
         assert arrivals
         delivered = np.concatenate([arrival.candidate_ids for arrival in arrivals])
         np.testing.assert_array_equal(delivered, request.candidate_ids)
+        assert isinstance(request.payload, VariableLengthBatch)
+
+        def sequence_sum(genome: tuple[object, ...]) -> float:
+            total = 0.0
+            for value in genome:
+                assert isinstance(value, (int, float))
+                total += float(value)
+            return total
+
         expected = np.asarray(
-            [sum(genome) for genome in request.payload.sequences], dtype=float
+            [sequence_sum(genome) for genome in request.payload.sequences],
+            dtype=float,
         )
         values = np.concatenate([arrival.f for arrival in arrivals])
         np.testing.assert_allclose(values[:, 0], expected)

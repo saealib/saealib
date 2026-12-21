@@ -7,12 +7,14 @@ from test_preparation_diagnostics import _root
 
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.evaluators import SerialEvaluator
+from saealib.execution._optimization_parts import _OptimizationPart
 from saealib.execution.preparation import (
     _checks,
     _components,
     preparation_diagnostics,
     validate_preparation,
 )
+from saealib.problem import Problem
 
 
 def test_registered_check_receives_part(monkeypatch) -> None:
@@ -22,9 +24,9 @@ def test_registered_check_receives_part(monkeypatch) -> None:
         message="registered check",
         path=ContractPath(components=("evaluator",)),
     )
-    calls: list[object] = []
+    calls: list[_OptimizationPart] = []
 
-    def check(part):
+    def check(part: _OptimizationPart) -> tuple[Diagnostic, ...]:
         calls.append(part)
         return (diagnostic,)
 
@@ -50,9 +52,9 @@ def test_registered_problem_check_receives_part_and_problem(monkeypatch) -> None
         message="registered problem check",
         path=ContractPath(components=("problem",)),
     )
-    calls: list[tuple[object, object]] = []
+    calls: list[tuple[_OptimizationPart, Problem]] = []
 
-    def check(part, problem):
+    def check(part: _OptimizationPart, problem: Problem) -> tuple[Diagnostic, ...]:
         calls.append((part, problem))
         return (diagnostic,)
 

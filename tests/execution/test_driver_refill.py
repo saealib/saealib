@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import event_context, random_state_tuple, require
 from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution._driver as driver_module
@@ -58,6 +59,7 @@ from saealib.planning import (
     _combine_plan_updates,
 )
 from saealib.population import Population
+from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem
 from saealib.strategies import OptimizationStrategy
 
@@ -382,11 +384,13 @@ class ScriptedOptimizer(Optimizer):
     """
 
     def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        assert self.strategy is not None
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
 
     def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        assert self.strategy is not None
         self.strategy.apply_results(results, population, archive, progress=progress)
 
 
@@ -440,7 +444,7 @@ def _promotion_plan(
     *,
     fidelity: int = 0,
     next_fidelity: int = 1,
-    promotion_count: int | None = 1,
+    promotion_count: int = 1,
 ) -> EvaluationPlan:
     """Return a fidelity plan that promotes the best rows to another level."""
     return EvaluationPlan(
@@ -734,12 +738,17 @@ def test_a_delivery_failure_restores_every_outstanding_plan_and_its_rows() -> No
         runtime.close()
 
 
+def require_payload_array(payload: Any) -> np.ndarray:
+    assert isinstance(payload, DenseVectorBatch)
+    return np.asarray(payload.array)
+
+
 def _submissions(evaluator: PollEvaluator) -> list[tuple[int, list[int], Any]]:
     return [
         (
             int(request.request_id),
             np.asarray(request.candidate_ids, dtype=np.int64).tolist(),
-            np.asarray(request.payload.array).tolist(),
+            np.asarray(require_payload_array(request.payload)).tolist(),
         )
         for request in evaluator.submitted
     ]
@@ -747,7 +756,7 @@ def _submissions(evaluator: PollEvaluator) -> list[tuple[int, list[int], Any]]:
 
 def test_a_refilling_run_with_the_same_seed_publishes_the_same_values() -> None:
     random_state = random.getstate()
-    numpy_state = np.random.get_state()  # noqa: NPY002
+    numpy_state = random_state_tuple(np.random.get_state())  # noqa: NPY002
     for max_pending in (1, 2, 4):
         nodes = [Node(n=1), Node(n=1)]
         evaluators = [PollEvaluator(delay=1), PollEvaluator(delay=1)]
@@ -771,7 +780,7 @@ def test_a_refilling_run_with_the_same_seed_publishes_the_same_values() -> None:
                 )
                 assert runtimes[0].ledger.charged == runtimes[1].ledger.charged
                 assert runtimes[0].ledger.rewind() == [] or (
-                    runtimes[0].open_step is not None
+                    runtimes[0].optimization.open_step is not None
                 )
                 if first is StepStatus.ADVANCED:
                     published += 1
@@ -783,7 +792,7 @@ def test_a_refilling_run_with_the_same_seed_publishes_the_same_values() -> None:
             for runtime in runtimes:
                 runtime.close()
     assert random.getstate() == random_state
-    after = np.random.get_state()  # noqa: NPY002
+    after = random_state_tuple(np.random.get_state())  # noqa: NPY002
     assert numpy_state[0] == after[0]
     np.testing.assert_array_equal(numpy_state[1], after[1])
     assert numpy_state[2:] == after[2:]
@@ -940,7 +949,7 @@ class Promoting(Node):
 
     supports_async_refill = False
 
-    def __init__(self, *, n: int = 2, promotion_count: int | None = 1) -> None:
+    def __init__(self, *, n: int = 2, promotion_count: int = 1) -> None:
         super().__init__(
             n=n,
             plan_factory=lambda ids, progress: (
@@ -983,13 +992,15 @@ def test_a_promotion_plan_is_continued_and_delivered_once() -> None:
         }
         written = np.asarray(delivers[0]["f"], dtype=np.float64)
         for row, candidate in enumerate(combined.candidate_ids):
+            assert combined.result is not None
             np.testing.assert_allclose(
                 written[positions[int(candidate)]], combined.result.f[row]
             )
         promoted = int(high.candidate_ids[0])
         low_row = int(np.flatnonzero(low.candidate_ids == promoted)[0])
         np.testing.assert_allclose(
-            written[positions[promoted]], low_update.result.f[low_row] + 100.0
+            written[positions[promoted]],
+            require(low_update.result).f[low_row] + 100.0,
         )
     finally:
         runtime.close()
@@ -1034,7 +1045,7 @@ def test_a_promotion_count_larger_than_the_rows_promotes_every_row() -> None:
         written = np.asarray(delivers[0]["f"], dtype=np.float64)
         for row, candidate in enumerate(high_update.candidate_ids):
             np.testing.assert_allclose(
-                written[positions[int(candidate)]], high_update.result.f[row]
+                written[positions[int(candidate)]], require(high_update.result).f[row]
             )
     finally:
         runtime.close()
@@ -1718,7 +1729,7 @@ def test_the_archive_receives_the_rows_in_role_call_order() -> None:
 
 
 def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
-    node = None
+    node: Node | None = None
 
     class Eval(PollEvaluator):
         def __init__(self, **options):
@@ -1747,6 +1758,7 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
         if progress.step == 0:
             return EvaluationPlan.of(ids[:1])
         if progress.step == 1:
+            assert node is not None
             return EvaluationPlan(
                 requests=(
                     PlannedEvaluation(
@@ -1771,13 +1783,14 @@ def test_a_mixed_adoption_cancels_the_record_a_retry_did_not_adopt() -> None:
         plan_entry = next(
             entry for entry in runtime.optimization.plans if entry.step == 1
         )
+        assert plan_entry.ticket is not None
         assert plan_entry.ticket.request_ids == (4, 3)
     finally:
         runtime.close()
 
 
 def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
-    node = None
+    node: Node | None = None
 
     class Eval(PollEvaluator):
         def __init__(self, **options):
@@ -1806,6 +1819,7 @@ def test_a_mixed_adoption_keeps_only_the_replacing_value() -> None:
         if progress.step == 0:
             return EvaluationPlan.of(ids[:1])
         if progress.step == 1:
+            assert node is not None
             return EvaluationPlan(
                 requests=(
                     PlannedEvaluation(
@@ -2366,6 +2380,7 @@ def test_a_rollback_restores_the_undelivered_arrivals_of_a_plan() -> None:
     try:
         _to_step(runtime, 2)
         plan = next(entry for entry in runtime.optimization.plans if entry.step == 1)
+        assert plan.ticket is not None
         assert len(plan.ticket.requests) == 2
         for _ in range(20):
             if plan.arrivals:
@@ -2497,7 +2512,7 @@ def test_the_promoted_rows_follow_the_selection_order() -> None:
         _to_step(runtime, 2)
         low, high = (items[0] for items in _promotions(evaluator))
         low_update = _last_update(evaluator, int(low.request_id))
-        order = np.argsort(low_update.result.f[:, 0], kind="stable")[:2]
+        order = np.argsort(require(low_update.result).f[:, 0], kind="stable")[:2]
         expected = np.asarray(low_update.candidate_ids, dtype=np.int64)[order]
         np.testing.assert_array_equal(high.candidate_ids, expected)
         assert len(np.unique(high.candidate_ids)) == 2
@@ -2563,7 +2578,9 @@ def test_a_terminal_high_request_delivers_the_low_values_once(
         assert len(delivers) == 1
         assert delivers[0]["final"] is True
         assert len(delivers[0]["evaluated"]) == 2
-        expected = _last_update(evaluator, int(low.request_id)).result.f.tolist()
+        expected = require(
+            _last_update(evaluator, int(low.request_id)).result
+        ).f.tolist()
         assert delivers[0]["f"] == expected
     finally:
         runtime.close()
@@ -2781,13 +2798,17 @@ def test_a_plan_failure_after_a_terminal_publication_keeps_finished() -> None:
 
     def plan(event: Any) -> None:
         delivered.append(
-            (event.ctx.step, event.ctx.finish_reason, runtime.optimization.finished)
+            (
+                event_context(event).step,
+                event_context(event).finish_reason,
+                runtime.optimization.finished,
+            )
         )
         raise error
 
     runtime.callbacks.register(PostEvaluationEvent, plan)
     runtime.callbacks.register(
-        RunEndEvent, lambda event: ended.append(event.ctx.finish_reason)
+        RunEndEvent, lambda event: ended.append(event_context(event).finish_reason)
     )
     try:
         raised_error: RuntimeError | None = None
@@ -2938,8 +2959,8 @@ def test_a_stopped_refilling_run_reports_each_delivery_and_ends_once() -> None:
             lambda event, kind=kind: events.append(
                 (
                     kind.__name__,
-                    event.ctx.step,
-                    event.candidate_ids.tolist()
+                    event_context(event).step,
+                    require(event.candidate_ids).tolist()
                     if isinstance(event, PostEvaluationEvent)
                     else None,
                 )

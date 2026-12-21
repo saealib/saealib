@@ -29,6 +29,7 @@ import sysconfig
 import threading
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).parents[1] / "src" / "saealib"
 _ROOT_PREFIX = str(ROOT) + os.sep
@@ -79,7 +80,11 @@ def install() -> None:
                 name,
                 _Recording(original, _stdlib_rule, "stdlib", name),
             )
-    np.random.default_rng = _Recording(np.random.default_rng, _default_rng_rule(np))
+    setattr(
+        np.random,
+        "default_rng",
+        _Recording(np.random.default_rng, _default_rng_rule(np)),
+    )
 
 
 def _numpy_function_names(module) -> set[str]:
@@ -150,6 +155,8 @@ def _default_rng_rule(np):
 
 class _Recording:
     """Callable stand-in that records a call and pickles as its original."""
+
+    __wrapped__: Any
 
     def __init__(self, original, classify, family=None, name=None) -> None:
         self._classify = classify

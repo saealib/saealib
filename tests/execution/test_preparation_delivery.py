@@ -83,11 +83,19 @@ class _RaisingCompletionStrategy(OptimizationStrategy):
     def completion(self):
         raise RuntimeError("completion lookup failed")
 
+    @completion.setter
+    def completion(self, value: Any) -> None:
+        raise AttributeError("completion is read-only")
+
 
 class _AttributeErrorCompletionStrategy(OptimizationStrategy):
     @property
     def completion(self):
         raise AttributeError("broken completion getter")
+
+    @completion.setter
+    def completion(self, value: Any) -> None:
+        raise AttributeError("completion is read-only")
 
 
 def _delivery_diagnostics(root: Any, problem: Any) -> list[Any]:

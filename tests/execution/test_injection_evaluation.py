@@ -7,8 +7,10 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from test_driver import (
     IntegerScoreColumns,
+    Recorder,
     ScoreColumns,
     ScriptedEvaluator,
     Strategy,
@@ -121,7 +123,7 @@ def _archive_has(runtime: Any, *rows: list[float]) -> None:
 
 def _told(runtime: Any) -> set[int]:
     seen: set[int] = set()
-    for call in runtime.optimization.root.strategy.applied:
+    for call in root_strategy(runtime, Strategy).applied:
         seen.update(int(value) for value in call["ids"])
     return seen
 
@@ -350,6 +352,7 @@ def test_a_queued_request_holds_the_genomes_it_validated() -> None:
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         borrowed = runtime.optimization.published.archive.genomes
+        assert isinstance(borrowed, DenseVectorBatch)
         original = np.asarray(borrowed.array).copy().tolist()
         runtime.request(_AppendUnevaluatedRows(borrowed, target="population"))
         runtime.optimization.published.archive.update_array(
@@ -827,7 +830,9 @@ def test_a_value_only_commit_point_publishes_a_new_tree_object() -> None:
         assert runtime.tree is not before
         assert runtime.configuration_version == version
         assert committed == []
-        assert runtime.optimization.root.strategy.target.value == 2
+        target = root_strategy(runtime, Strategy).target
+        assert isinstance(target, Recorder)
+        assert target.value == 2
     finally:
         runtime.close()
 
@@ -838,7 +843,7 @@ def test_a_same_value_place_record_does_not_stop_the_row_evaluation() -> None:
     runtime.callbacks.register(ConfigurationCommittedEvent, committed.append)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
-        target = runtime.optimization.root.strategy.target
+        target = root_strategy(runtime, Strategy).target
         charged = runtime.ledger.charged
         runtime.request(ReplaceComponent("strategy.target", target))
         runtime.request(_request([2.0, 3.0]))
@@ -876,7 +881,7 @@ def _in_flight_runtime() -> Any:
     """Return a run whose next trial retries a step that failed while proposing."""
     runtime = _make(Strategy(n=2))
     assert _settle(runtime) is StepStatus.ADVANCED
-    runtime.optimization.root.strategy.fail_on_call[2] = RuntimeError(
+    root_strategy(runtime, Strategy).fail_on_call[2] = RuntimeError(
         "the proposal failed"
     )
     with pytest.raises(RuntimeError):
@@ -1704,7 +1709,7 @@ def test_a_failed_trial_keeps_the_orphan_for_its_retry_after_the_rows() -> None:
         ticket, foreign = _abandoned(runtime)
         runtime.request(_request([2.0, 3.0]))
         runtime._commit_point()
-        runtime.optimization.root.strategy.fail_apply_on[2] = RuntimeError(
+        root_strategy(runtime, Strategy).fail_apply_on[2] = RuntimeError(
             "the delivery failed"
         )
         with pytest.raises(RuntimeError):
@@ -1753,7 +1758,7 @@ def test_a_retry_after_the_rows_joined_uses_the_same_ids_once() -> None:
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         runtime.request(_request(*rows, target="population"))
-        runtime.optimization.root.strategy.fail_apply_on[2] = RuntimeError(
+        root_strategy(runtime, Strategy).fail_apply_on[2] = RuntimeError(
             "the delivery failed"
         )
         with pytest.raises(RuntimeError):
@@ -1778,7 +1783,7 @@ def test_a_retry_after_the_rows_joined_uses_the_same_ids_once() -> None:
 
 def test_a_failed_root_step_restores_the_allocator_before_retry() -> None:
     runtime = _make(Strategy(n=2))
-    node = runtime.optimization.root.strategy
+    node = root_strategy(runtime, Strategy)
     try:
         assert _settle(runtime) is StepStatus.ADVANCED
         node.fail_apply_on[2] = RuntimeError("apply failed")
@@ -1798,7 +1803,7 @@ def test_root_row_requests_retry_under_a_tight_budget(
     def run(fail_point: str | None) -> tuple[Any, ...]:
         evaluator = ScriptedEvaluator()
         runtime = _make(Strategy(n=2), evaluator, hard_max_fe=6)
-        node = runtime.optimization.root.strategy
+        node = root_strategy(runtime, Strategy)
         try:
             assert _settle(runtime) is StepStatus.ADVANCED
             runtime.request(_request([1.0, 1.0], [2.0, 2.0]))

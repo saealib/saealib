@@ -56,8 +56,8 @@ class _Ask(Transition):
         self.fail = fail
         self.contexts: list[TransitionContext] = []
 
-    def apply(self, context: TransitionContext) -> Any:
-        self.contexts.append(context)
+    def apply(self, tctx: TransitionContext) -> Any:
+        self.contexts.append(tctx)
         if self.fail:
             raise RuntimeError("child transition failed")
         yield EvaluateRequest(self.ids)
@@ -536,8 +536,8 @@ class _Look(Transition):
     def __init__(self) -> None:
         self.contexts: list[TransitionContext] = []
 
-    def apply(self, context: TransitionContext) -> Any:
-        self.contexts.append(context)
+    def apply(self, tctx: TransitionContext) -> Any:
+        self.contexts.append(tctx)
 
 
 @pytest.mark.parametrize("read_first", [False, True])
@@ -672,6 +672,8 @@ def test_a_child_transition_evaluates_in_the_step_of_the_run(
     advances: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Parent(Optimizer):
+        child: Optimizer
+
         def propose(self, population, archive, pareto_archive, *, progress, limit):
             for _ in range(advances):
                 self.child.step_once()

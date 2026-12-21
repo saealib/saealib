@@ -6,7 +6,8 @@ from typing import Any
 
 import numpy as np
 import pytest
-from test_commit import Tuned, _make
+from _support.narrowing import root_strategy
+from test_commit import Node, Tuned, _make
 from test_commit_structure import Box, Leaf, Seed
 from test_driver import ScoreColumns
 
@@ -80,7 +81,7 @@ def _settled(runtime: _Runtime) -> StepStatus:
 
 def test_a_transition_runs_once_after_the_values_and_sees_the_new_tree() -> None:
     runtime = _make(first=Box(first=Tuned()))
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     published = runtime.optimization.observation
     transition = Recorder()
     replacement = Leaf("new")
@@ -142,7 +143,7 @@ def test_a_transition_on_a_controller_command_runs() -> None:
             ]
 
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     runtime.add_controller(Controller())
     try:
         runtime.step()
@@ -166,14 +167,14 @@ def test_a_same_key_later_record_without_a_transition_replaces_the_earlier_one()
         runtime.request(ReplaceComponent("strategy.first.second", Leaf("second")))
         assert runtime.step() is StepStatus.ADVANCED
         assert transition.contexts == []
-        assert runtime.optimization.root.strategy.first.second.name == "second"
+        assert root_strategy(runtime, Node).first.second.name == "second"
     finally:
         runtime.close()
 
 
 def test_a_record_skipped_as_a_no_op_does_not_run_its_transition() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     transition = Recorder()
     try:
         runtime.step()
@@ -227,7 +228,7 @@ def test_a_chain_runs_its_parts_in_order() -> None:
 
 def test_a_chain_part_that_is_not_a_transition_is_refused() -> None:
     with pytest.raises(ValidationError):
-        chain(Names([], "only"), object())
+        chain(Names([], "only"), object())  # ty: ignore[invalid-argument-type]
 
 
 class Held(Transition):
@@ -369,7 +370,7 @@ def test_outgoing_is_missing_for_a_child_an_earlier_record_opened() -> None:
 
 def test_outgoing_is_missing_for_a_grown_tuple_element() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     transition = Recorder()
     try:
         runtime.step()
@@ -388,7 +389,7 @@ def test_outgoing_is_missing_for_a_grown_tuple_element() -> None:
 
 def test_outgoing_is_missing_for_a_new_dict_key() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     transition = Recorder()
     try:
         runtime.step()
@@ -437,7 +438,7 @@ def test_outgoing_is_captured_before_a_parent_replacement() -> None:
         changes = {str(change.position): change for change in seen[-1].changes}
         child_change = changes["strategy.first.first"]
         assert child_change.previous is incoming_child
-        assert runtime.optimization.root.strategy.first.first.name == "D"
+        assert root_strategy(runtime, Node).first.first.name == "D"
     finally:
         runtime.close()
 
@@ -464,7 +465,7 @@ def test_a_draw_of_the_context_generator_advances_the_bound_one() -> None:
         def apply(self, tctx: TransitionContext) -> Any:
             assert tctx.rng is not None
             tctx.rng.random()
-            states.append(tctx.rng.bit_generator.state)
+            states.append(dict(tctx.rng.bit_generator.state))
             yield from ()
 
     runtime = _make(first=Box())

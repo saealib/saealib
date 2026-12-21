@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import require
 from test_branch_solve import (
     Caller,
     _drive,
@@ -836,7 +837,7 @@ def test_warm_start_local_search_does_not_count_start_rows_and_take_adds_new_one
                     key="local",
                     population=source,
                 )
-                strategy_trial = runtime.optimization._trial
+                strategy_trial = require(runtime.optimization._trial)
                 strategy_take_before = len(strategy_trial.archive)
                 self.take(result)
                 box.update(

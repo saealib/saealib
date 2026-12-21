@@ -30,7 +30,7 @@ from saealib.component.config import capture_configuration
 from saealib.component.position import Position
 from saealib.component.tree import build_tree
 from saealib.crossover.crossover import Crossover
-from saealib.evaluators import SerialEvaluator
+from saealib.evaluators import Evaluator, SerialEvaluator
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import EvaluationPlan as LedgerEvaluationPlan
@@ -152,7 +152,9 @@ def _strategy(problem: Problem, n_offspring: int | None = 3) -> Any:
     return DirectStrategy(n_offspring=n_offspring, algorithm=_algorithm(problem))
 
 
-def _assert_problem_refused(problem: Problem, exception: type, match: str) -> None:
+def _assert_problem_refused(
+    problem: Problem, exception: type[BaseException], match: str
+) -> None:
     evaluator = ScriptedEvaluator()
     strategy = DirectStrategy(n_offspring=3, algorithm=_make_ga())
     root = Optimizer(
@@ -775,7 +777,7 @@ def _driven_strategy(
 
 def _driven_runtime(
     problem: Problem,
-    evaluator: SerialEvaluator,
+    evaluator: Evaluator,
     strategy: Any,
     *,
     initializer: Initializer | None = None,
@@ -2196,6 +2198,7 @@ class RecordingIntegerCrossover(CrossoverIntegerSBX):
         self.bounds_seen: list[tuple[list[float], list[float]]] = []
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
+        assert bounds is not None
         lower, upper = bounds
         self.bounds_seen.append(
             (np.asarray(lower).tolist(), np.asarray(upper).tolist())
@@ -2212,6 +2215,7 @@ class RecordingCategoricalCrossover(CrossoverCategorical):
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
         del rng
+        assert bounds is not None
         lower, upper = bounds
         self.bounds_seen.append(
             (np.asarray(lower).tolist(), np.asarray(upper).tolist())
@@ -2250,6 +2254,7 @@ class HoistedCrossover(Crossover):
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
         del rng
+        assert bounds is not None
         upper = np.asarray(bounds[1])
         shifted = parents_batch[:, :1, :] + upper + 10.0
         return np.repeat(shifted, self.n_children, axis=1)

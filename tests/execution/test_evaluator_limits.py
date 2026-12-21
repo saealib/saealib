@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_branch_solve import Caller, _template
 from test_branch_solve import _problem as _branch_problem
@@ -25,7 +26,12 @@ from test_driver import (
 )
 from test_steady_state_runtime import _recording_ga, _sphere_problem
 
-from saealib import GA, AsyncEvaluator, JoblibEvaluator, SerialEvaluator
+from saealib import (
+    GA,
+    AsyncEvaluator,
+    JoblibEvaluator,
+    SerialEvaluator,
+)
 from saealib.evaluators import (
     EvaluationLimits,
     EvaluationRequest,
@@ -209,7 +215,7 @@ def test_evaluator_limits_are_read_once_and_invalid_values_are_refused() -> None
 
     limits = EvaluationLimits(max_pending=3, timeout=2.0, retry_limit=1)
     with pytest.raises(FrozenInstanceError):
-        limits.max_pending = 4  # type: ignore[misc]
+        setattr(limits, "max_pending", 4)
     assert SerialEvaluator(retry_limit=2, on_failure="skip").evaluation_limits == (
         EvaluationLimits(retry_limit=2, on_failure="skip")
     )
@@ -872,7 +878,7 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
                     break
                 time.sleep(0.001)
         assert status is not StepStatus.WAITING
-        assert runtime.optimization.root.strategy.algorithm is first
+        assert root_strategy(runtime, SteadyStateStrategy).algorithm is first
         assert all(component is not replacement for component in runtime.tree.values())
         _drive(runtime)
     finally:
@@ -900,7 +906,7 @@ def test_single_pending_algorithm_replacement_is_refused_at_the_commit_point() -
         )
         with pytest.raises(ReplacementRejectedError, match="updates every row"):
             stopping.step()
-        assert stopping.optimization.root.strategy.algorithm is not replacement
+        assert root_strategy(stopping, SteadyStateStrategy).algorithm is not replacement
     finally:
         stopping.close()
 

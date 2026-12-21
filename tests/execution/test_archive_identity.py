@@ -29,6 +29,7 @@ from saealib.initializers import RandomInitializer as DrivenRandomInitializer
 from saealib.mutation.mutation import Mutation
 from saealib.population.genome import (
     DenseVectorBatch,
+    GenomeBatch,
     ObjectBatch,
 )
 from saealib.space import ObjectSpace, VectorSpace
@@ -81,7 +82,9 @@ class _ObjectIdentitySpace(ObjectSpace):
                 return {"items": list(genomes.items)}
 
             def decode(self, payload: dict[str, object]) -> ObjectBatch:
-                return ObjectBatch(payload["items"])
+                items = payload["items"]
+                assert isinstance(items, list)
+                return ObjectBatch(items)
 
         class _Clone:
             def clone(self, genomes: ObjectBatch) -> ObjectBatch:
@@ -114,9 +117,16 @@ class _ObjectIdentitySpace(ObjectSpace):
 class _ObjectAdapter:
     """Map object genomes to numeric values for evaluation."""
 
-    def transform(self, genomes: ObjectBatch, request: EvaluationQuery) -> list[float]:
+    def transform(
+        self, genomes: GenomeBatch | ObjectBatch, request: EvaluationQuery
+    ) -> list[float]:
         del request
-        return [float(ord(item)) for item in genomes.items]
+        assert isinstance(genomes, ObjectBatch)
+        values: list[float] = []
+        for item in genomes.items:
+            assert isinstance(item, (str, bytes, bytearray))
+            values.append(float(ord(item)))
+        return values
 
 
 class _ObjectCrossover(Crossover):
@@ -280,7 +290,9 @@ def test_object_space_with_identity_service_runs_and_keeps_duplicates_out() -> N
             if status is StepStatus.FINISHED:
                 break
         assert status is StepStatus.FINISHED
-        items = runtime.optimization.published.archive.genomes.items
+        genomes = runtime.optimization.published.archive.genomes
+        assert isinstance(genomes, ObjectBatch)
+        items = genomes.items
         assert items == tuple("abcdefgh")
         assert len(items) == len(set(items))
     finally:

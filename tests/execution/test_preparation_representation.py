@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 from test_individual_based_runtime import (
     _permutation_problem,
     _problem,
@@ -26,7 +27,7 @@ from saealib.execution.driving import Optimizer
 from saealib.execution.preparation import validate_preparation
 from saealib.mutation import PostMutation
 from saealib.problem import Problem
-from saealib.space import ObjectSpace
+from saealib.space import ObjectSpace, SearchSpace
 from saealib.space.representation import (
     Fixed,
     ParameterSpec,
@@ -104,8 +105,14 @@ def _problem_with_space(space: object) -> Problem:
         dim=2,
         n_obj=1,
         direction=np.array([-1.0]),
-        space=space,
+        # Malformed space fixtures exercise preparation diagnostics.
+        space=cast(SearchSpace, space),
     )
+
+
+def _malformed_problem(problem: object) -> Problem:
+    """Treat a malformed problem fixture as a Problem for diagnostic checks."""
+    return cast(Problem, problem)
 
 
 def _malformed_mutation() -> MutationUniform:
@@ -245,7 +252,7 @@ def test_undeclared_requirement_is_ignored() -> None:
 def test_unreadable_space_representation_is_cannot_verify_warning() -> None:
     problem = _problem_with_space(_UnreadableSpace())
     root = _extra_root(MutationUniform())
-    root.strategy.other = SwapMutation()
+    require(root.strategy).other = SwapMutation()
 
     diagnostics = _representation_diagnostics(root, problem)
 
@@ -333,7 +340,7 @@ def test_missing_or_unreadable_problem_space_is_cannot_verify_warning(
 ) -> None:
     root = _extra_root(MutationUniform())
 
-    diagnostics = _representation_diagnostics(root, problem)
+    diagnostics = _representation_diagnostics(root, _malformed_problem(problem))
 
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
@@ -341,7 +348,7 @@ def test_missing_or_unreadable_problem_space_is_cannot_verify_warning(
     assert diagnostic.code == "cannot_verify_component_requirement"
     assert diagnostic.path == ContractPath(components=("problem", "space"))
     assert reason in diagnostic.message
-    assert validate_preparation(root, problem) == []
+    assert validate_preparation(root, _malformed_problem(problem)) == []
 
 
 @pytest.mark.parametrize(
@@ -354,8 +361,8 @@ def test_missing_or_unreadable_problem_space_is_ignored_without_requirement(
 ) -> None:
     root = _extra_root(MeanPrediction())
 
-    assert _representation_diagnostics(root, problem) == []
-    assert validate_preparation(root, problem) == []
+    assert _representation_diagnostics(root, _malformed_problem(problem)) == []
+    assert validate_preparation(root, _malformed_problem(problem)) == []
 
 
 def test_representation_check_does_not_change_tree_or_bindings() -> None:

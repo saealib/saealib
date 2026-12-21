@@ -832,12 +832,12 @@ def test_close_during_branch_wait_closes_run() -> None:
     original = driver_module.time.sleep
     closed = {"done": False}
 
-    def close(_: float) -> None:
+    def close(_: Any, /) -> None:
         if not closed["done"]:
             closed["done"] = True
             runtime.close()
 
-    driver_module.time.sleep = close
+    setattr(driver_module.time, "sleep", close)
     try:
         runtime.step()
         with pytest.raises(ConfigurationError) as info:
@@ -877,15 +877,15 @@ def test_retry_during_branch_wait_equals_uninterrupted(interrupt: bool) -> None:
         )
         original = driver_module.time.sleep
 
-        def stop_wait(*args: Any) -> None:
+        def stop_wait(seconds: Any, /) -> None:
             if armed["fail"]:
                 armed["fail"] = False
                 if interrupt:
                     raise KeyboardInterrupt("wait interrupted")
                 raise RuntimeError("wait failed")
-            original(*args)
+            original(seconds)
 
-        driver_module.time.sleep = stop_wait
+        setattr(driver_module.time, "sleep", stop_wait)
         failures: list[str] = []
         try:
             for _ in range(20):
@@ -1442,9 +1442,9 @@ def test_given_and_run_problem_conflicts_do_not_depend_on_branch_order() -> None
         order: tuple[str, str],
         given_problem: Problem,
         run_problem: Problem,
-    ) -> list[tuple[str, str]]:
+    ) -> list[tuple[str, str | None]]:
         inner = _template(1, 1)
-        errors: list[tuple[str, str]] = []
+        errors: list[tuple[str, str | None]] = []
 
         def action(caller: Caller, progress: Any) -> None:
             if progress.step != 1:

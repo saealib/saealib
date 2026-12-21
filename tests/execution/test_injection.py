@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import test_driver_refill as refill
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 
 import saealib.execution._driver as driver
 from saealib.component import (
@@ -55,6 +56,7 @@ from saealib.population.genome import (
 from saealib.problem import Problem
 from saealib.problem.constraint import InequalityConstraint
 from saealib.space import PermutationSpace, SequenceSpace
+from saealib.space.services import DenseNumericView, GenomeCodec
 from saealib.strategies import OptimizationStrategy
 
 _UNKNOWN_CANDIDATE = 10_000
@@ -152,16 +154,19 @@ class ScriptedOptimizer(Optimizer):
     """Run a test node, whose own proposal shapes step 0 as well."""
 
     def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        assert self.strategy is not None
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
 
     def propose(self, population, archive, pareto_archive, *, progress, limit):
+        assert self.strategy is not None
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
 
     def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        assert self.strategy is not None
         self.strategy.apply_results(results, population, archive, progress=progress)
 
 
@@ -362,7 +367,7 @@ def test_an_archive_row_request_records_the_rows_without_charging() -> None:
 
 def test_a_population_row_request_appends_the_rows_under_allocated_ids() -> None:
     runtime = _make()
-    node = runtime.optimization.root.strategy
+    node = root_strategy(runtime, Node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         rows = len(runtime.optimization.published.population)
@@ -431,7 +436,7 @@ def test_a_row_request_made_while_a_step_runs_lands_in_the_next_trial_publicatio
 
 def test_a_queued_row_request_and_a_parameter_change_land_with_the_trial() -> None:
     runtime = _make()
-    tuned = runtime.optimization.root.strategy.first
+    tuned = root_strategy(runtime, Node).first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         runtime.request(SetParameter("strategy.first", "scale", 3.0))
@@ -618,7 +623,7 @@ def test_a_constrained_archive_needs_the_constraint_values_of_an_intake_row() ->
 
 def test_a_trial_interrupted_while_recording_the_rows_rolls_it_back() -> None:
     runtime = _make()
-    tuned = runtime.optimization.root.strategy.first
+    tuned = root_strategy(runtime, Node).first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         published = runtime.optimization.published
@@ -677,7 +682,7 @@ def test_a_trial_interrupted_while_recording_the_rows_rolls_it_back() -> None:
 
 def test_a_refused_commit_point_keeps_the_collections_and_the_allocator() -> None:
     runtime = _make(on_rejection="stop")
-    node = runtime.optimization.root.strategy
+    node = root_strategy(runtime, Node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         published = runtime.optimization.published
@@ -843,6 +848,7 @@ def test_a_row_requested_after_the_failure_waits_for_the_next_step() -> None:
 def test_a_row_requested_during_the_intake_waits_for_the_next_trial() -> None:
     problem = _problem()
     view = problem.space.services.require("DenseNumericView")
+    assert isinstance(view, DenseNumericView)
     asked: list[bool] = []
 
     class ReentrantView:
@@ -1007,6 +1013,7 @@ def test_a_run_without_row_requests_calls_no_extra_codec() -> None:
     calls: list[str] = []
     problem = _problem()
     delegate = problem.space.services.require("GenomeCodec")
+    assert isinstance(delegate, GenomeCodec)
 
     class TracedCodec:
         def encode(self, genomes: Any) -> Any:
@@ -1502,7 +1509,7 @@ def test_a_close_during_the_request_conversion_refuses_it() -> None:
 
 def test_a_close_during_the_trial_intake_rolls_the_trial_back() -> None:
     runtime = _make()
-    node = runtime.optimization.root.strategy
+    node = root_strategy(runtime, Node)
     try:
         assert runtime.step() is StepStatus.ADVANCED
         previous = runtime.optimization.published

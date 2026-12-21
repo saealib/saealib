@@ -26,7 +26,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.population import Archive, Population, PopulationAttribute
-from saealib.population.genome import PermutationBatch
+from saealib.population.genome import DenseVectorBatch, PermutationBatch
 from saealib.problem import Problem
 from saealib.problem.constraint import EqualityConstraint, InequalityConstraint
 from saealib.space import PermutationSpace
@@ -107,6 +107,7 @@ def _pop(x, *, f=None, cv=None, g=None) -> Population:
 
 
 def _perm_arc(space, sequences, *, f=None, g=None) -> Archive:
+    assert isinstance(space, PermutationSpace)
     genomes = PermutationBatch(
         np.asarray(sequences, dtype=np.int64), length=space.length
     )
@@ -285,13 +286,11 @@ class RecordingRBF(RBFSurrogate):
             raise RuntimeError("fit failed")
         return super().fit(train_x, train_y)
 
-    def post_fit(self, train_x, train_y, progress=None) -> None:
+    def post_fit(self, train_x, train_y, ctx=None) -> None:
         self.post_fit_calls += 1
         self.mark += 1
         if self.events is not None:
-            self.events.append(
-                ("post_fit", np.array(train_x), np.array(train_y), progress)
-            )
+            self.events.append(("post_fit", np.array(train_x), np.array(train_y), ctx))
 
     def predict(self, test_x):
         if self.events is not None:
@@ -310,8 +309,8 @@ class ValuesSurrogate(Surrogate):
         self.mean = float(np.mean(train_y))
         self.events.append(("fit", np.array(train_x), np.array(train_y)))
 
-    def post_fit(self, train_x, train_y, progress=None) -> None:
-        self.events.append(("post_fit", np.array(train_x), np.array(train_y), progress))
+    def post_fit(self, train_x, train_y, ctx=None) -> None:
+        self.events.append(("post_fit", np.array(train_x), np.array(train_y), ctx))
 
     def predict(self, test_x):
         n = np.atleast_2d(test_x).shape[0]
@@ -331,12 +330,10 @@ class RecordingComparison(ComparisonSurrogate):
         if self.events is not None:
             self.events.append(("fit", np.array(train_x), np.array(train_y)))
 
-    def post_fit(self, train_x, train_y, progress=None) -> None:
+    def post_fit(self, train_x, train_y, ctx=None) -> None:
         self.post_fit_calls += 1
         if self.events is not None:
-            self.events.append(
-                ("post_fit", np.array(train_x), np.array(train_y), progress)
-            )
+            self.events.append(("post_fit", np.array(train_x), np.array(train_y), ctx))
 
     def predict_proba(self, test_x):
         if self.events is not None:
@@ -360,14 +357,23 @@ class ChildManager(SurrogateManager):
         if self.events is not None:
             self.events.append(event)
 
-    def _fit(self, ar, pop, cmp, enc, progress):
-        self._log("fit", ar, pop, cmp, enc, progress)
+    def _fit(self, archive, population, comparator, feature_encoder, progress):
+        self._log("fit", archive, population, comparator, feature_encoder, progress)
         self.last_accuracy = SurrogateAccuracy(
             metrics={"value": self.value}, n_samples=7
         )
 
-    def _predict(self, xs, ar, refit, pop, cmp, enc, progress):
-        self._log("predict", np.array(xs), ar, refit, pop, cmp, enc, progress)
+    def _predict(self, xs, archive, refit, population, comparator, encoder, progress):
+        self._log(
+            "predict",
+            np.array(xs),
+            archive,
+            refit,
+            population,
+            comparator,
+            encoder,
+            progress,
+        )
         channel = PredictionChannel(
             value=np.full((len(xs), 1), self.value),
             std=np.full((len(xs), 1), self.value + 0.5),
@@ -522,6 +528,7 @@ def test_composite_builtin_children_forward_arguments_and_positions() -> None:
     with _ctx(action, manager=manager) as (runtime, probe):
         assert runtime.step() is StepStatus.ADVANCED
         pred, progress = probe.outcomes[0]
+        assert isinstance(archive.genomes, DenseVectorBatch)
         encoded = np.asarray(archive.genomes.array, dtype=float) * encoder.scale
         order = comparator.sort_population(archive)
         assert (
@@ -1081,6 +1088,7 @@ def test_level_based_set_uses_configured_n_levels_on_driver() -> None:
 def test_encoded_knn_boundaries_on_driver() -> None:
     problem = _perm_prob()
     space = problem.space
+    assert isinstance(space, PermutationSpace)
     archive, _ = _perm(space)
     encoder = _Scale(_PERMUTATION_SCALE)
     encoded = np.asarray(archive.genomes.array, dtype=float) * encoder.scale

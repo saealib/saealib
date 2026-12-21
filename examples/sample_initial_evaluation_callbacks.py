@@ -17,7 +17,6 @@ import logging
 
 import numpy as np
 from opfunu.cec_based import cec2015
-from saealib.execution.evaluator import JoblibEvaluator
 
 from saealib import (
     GA,

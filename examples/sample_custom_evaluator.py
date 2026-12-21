@@ -11,7 +11,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from opfunu.cec_based import cec2015
-from saealib.execution.evaluator import EvaluationResult, Evaluator
 
 from saealib import (
     GA,

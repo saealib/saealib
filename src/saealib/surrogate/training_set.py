@@ -45,7 +45,7 @@ from saealib.component.roles import (
     RoleMethod,
     register_role,
 )
-from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.exceptions import ValidationError
 from saealib.population.archive import Archive
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem.constraint import _feasible_rows
@@ -307,16 +307,6 @@ def _reference_point_data(
         ]
     )
     return TrainingData(train_x=train_x, train_y=labels)
-
-
-def _require_own_for_driver(instance: object) -> None:
-    """Refuse a subclass that inherits ``_for_driver`` without defining its own."""
-    cls = type(instance)
-    if "_for_driver" not in cls.__dict__:
-        raise ConfigurationError(
-            f"{cls.__name__} does not define its own _for_driver(); a subclass "
-            "runs on the driven runtime only through its own conversion"
-        )
 
 
 class TrainingSet(Component):

@@ -7,8 +7,8 @@ what was charged and what came back.  It owns no optimization state and makes
 no policy decisions: splitting, replicate aggregation, reuse, and publication
 belong to the runtime.
 
-The module is independent of :mod:`saealib.context`, the component provider,
-the pipeline, and the evaluation scheduler.
+The module is independent of the driven runtime components and the
+evaluation scheduler.
 """
 
 from __future__ import annotations

@@ -59,23 +59,10 @@ class _PresetWritePolicy:
             return False
         if isinstance(value, Component):
             return True
-        if callable(getattr(value, "_for_driver", None)):
-            return True
         if hasattr(value, "_registry_spec"):
             return True
         cls = type(value)
         if _find_registered_name(cls) is not None:
-            return True
-        from saealib.pipeline import (
-            Branch,
-            ComponentRef,
-            Loop,
-            Pipeline,
-            Repeat,
-            Stage,
-        )
-
-        if isinstance(value, (ComponentRef, Pipeline, Repeat, Loop, Branch, Stage)):
             return True
         from saealib.comparators import Comparator
 

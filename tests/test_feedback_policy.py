@@ -25,7 +25,8 @@ from saealib.surrogate import PredictionChannel, SurrogatePrediction
 
 
 def _state():
-    from saealib.context import OptimizationState
+    from _algorithm_boundary import StandaloneState
+
     from saealib.population import (
         Archive,
         ParetoArchive,
@@ -60,7 +61,7 @@ def _state():
         },
         preserve_ids=True,
     )
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=Archive(attrs, 2),

@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import fields
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
 import numpy as np
+from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 
 from saealib.algorithms.ga import GA
 from saealib.algorithms.pso import PSO
-from saealib.context import OptimizationState
 from saealib.operators.crossover import CrossoverSBX
 from saealib.operators.mutation import MutationPolynomial
 from saealib.operators.selection import TournamentSelection, TruncationSelection
@@ -20,7 +19,7 @@ from saealib.population import PopulationAttribute
 from saealib.problem import Problem
 
 
-def _state(extra_attrs: list[PopulationAttribute] | None = None) -> OptimizationState:
+def _state(extra_attrs: list[PopulationAttribute] | None = None) -> StandaloneState:
     problem = Problem(
         func=lambda x: float(np.sum(np.asarray(x) ** 2)),
         dim=2,
@@ -47,7 +46,6 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
     require = MagicMock(side_effect=registry.require)
     registry.require = require  # type: ignore[assignment]
 
-    state.compiled_service("BoundsService")
     require.reset_mock()
     ga = GA(
         crossover=CrossoverSBX(eta=20.0, prob=0.9),
@@ -78,17 +76,3 @@ def test_algorithms_resolve_bounds_once_per_ask() -> None:
 
     _build_pymoo_problem(state.problem, (state.problem.lb, state.problem.ub))
     assert not require.called
-
-
-def test_binding_is_not_a_checkpoint_dataclass_field(tmp_path) -> None:
-    state = _state()
-    state.bind_compiled_services(
-        {"BoundsService": state.problem.space.services.require("BoundsService")}
-    )
-    assert "_compiled_services" not in {item.name for item in fields(state)}
-    path = tmp_path / "state.npz"
-    state.save(path)
-    restored = OptimizationState.load(path, state.problem)
-    assert restored.compiled_service(
-        "BoundsService"
-    ) is state.problem.space.services.get("BoundsService")

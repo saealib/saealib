@@ -198,8 +198,6 @@ def test_steady_state_refuses_full_population_algorithm_at_init_and_pre_run() ->
 def test_private_factory_and_refill_constructor_parameter_are_absent() -> None:
     assert not hasattr(direct_module, "_direct_component")
     assert not hasattr(direct_module, "_DirectStrategyComponent")
-    assert not hasattr(DirectStrategy, "_for_driver")
-    assert not hasattr(SteadyStateStrategy, "_for_driver")
     assert "supports_async_refill" not in inspect.signature(DirectStrategy).parameters
     assert (
         "supports_async_refill" not in inspect.signature(SteadyStateStrategy).parameters

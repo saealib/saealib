@@ -19,9 +19,8 @@ import pytest
 
 from saealib.component.parameters import settable_parameters
 from saealib.component.roles import ParameterKind, role_method, roles_of
-from saealib.context import OptimizationState
-from saealib.core.state import RUNTIME_STEP
 from saealib.exceptions import ConfigurationError, ValidationError
+from saealib.execution.observation import OptimizationState
 from saealib.registry import build, get, to_spec
 from saealib.termination import (
     Termination,
@@ -250,9 +249,6 @@ class TestMaxSteps:
         assert condition(_make_ctx(step=2, gen=1)) is False
         assert condition(_make_ctx(step=2, gen=2)) is True
         assert condition(_make_ctx(step=3, gen=0)) is True
-
-    def test_contract_declares_the_step_state(self) -> None:
-        assert Termination(max_steps(3)).contract().state.reads == (RUNTIME_STEP,)
 
 
 # ===========================================================================

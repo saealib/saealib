@@ -2822,10 +2822,7 @@ def test_a_retry_applies_the_first_chunk_count_to_the_plan_it_returns() -> None:
 
 
 def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
-    from types import SimpleNamespace
-
     from saealib.execution.archive_rows import append_archive_rows
-    from saealib.stages import ArchiveUpdateStage
 
     runtime = _make(Strategy(), seed=173)
     try:
@@ -2833,10 +2830,10 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
         owner = runtime.optimization.published.population.extract([0])
         ident = int(owner.get_array("id")[0])
         genome = owner.get_array("x")[0]
-        old_archive = runtime.optimization.published.archive.empty_like()
-        old_pareto = runtime.optimization.published.pareto_archive.empty_like()
-        for archive in (old_archive, old_pareto):
-            archive.add(
+        archive = runtime.optimization.published.archive.empty_like()
+        pareto = runtime.optimization.published.pareto_archive.empty_like()
+        for target in (archive, pareto):
+            target.add(
                 {
                     "x": np.array(genome),
                     "f": np.array([1.0]),
@@ -2845,22 +2842,9 @@ def test_a_reevaluated_candidate_keeps_the_archived_value() -> None:
                     "id": ident,
                 }
             )
-        stage_archive = old_archive.extract(slice(None))
-        stage_pareto = old_pareto.extract(slice(None))
-        state = SimpleNamespace(
-            evaluation_plan=None,
-            evaluated_offspring=owner,
-            archive=stage_archive,
-            pareto_archive=stage_pareto,
-            replace=lambda **_: None,
-        )
-        ArchiveUpdateStage().execute(state)
-        driver_archive = old_archive.extract(slice(None))
-        driver_pareto = old_pareto.extract(slice(None))
-        append_archive_rows(driver_archive, driver_pareto, owner, [0])
-        assert _rows(stage_pareto) == _rows(driver_pareto)
-        assert _rows(stage_archive) == _rows(driver_archive)
-        assert _rows(driver_pareto)["f"] == [[1.0]]
+        append_archive_rows(archive, pareto, owner, [0])
+        assert _rows(pareto)["f"] == [[1.0]]
+        assert _rows(archive)["f"] == [[1.0]]
     finally:
         runtime.close()
 
@@ -3513,10 +3497,8 @@ def test_a_retry_that_returns_replicates_is_never_split() -> None:
 
 
 def test_the_archive_update_keeps_its_field_selection_for_declared_columns() -> None:
-    from types import SimpleNamespace
-
+    from saealib.execution.archive_rows import append_archive_rows
     from saealib.population import Archive, ParetoArchive
-    from saealib.stages import ArchiveUpdateStage
 
     base = [
         PopulationAttribute("x", float, (2,)),
@@ -3541,16 +3523,11 @@ def test_the_archive_update_keeps_its_field_selection_for_declared_columns() -> 
             preserve_ids=True,
         )
         target = [*base, PopulationAttribute("score", target_dtype, (), default=-7)]
-        state = SimpleNamespace(
-            evaluation_plan=None,
-            evaluated_offspring=owner,
-            archive=Archive(target, 4),
-            pareto_archive=ParetoArchive(target, 4),
-            replace=lambda **_: None,
-        )
-        ArchiveUpdateStage().execute(state)
-        assert state.archive.get_array("score").tolist() == [wanted]
-        assert state.pareto_archive.get_array("score").tolist() == [wanted]
+        archive = Archive(target, 4)
+        pareto = ParetoArchive(target, 4)
+        append_archive_rows(archive, pareto, owner, [0])
+        assert archive.get_array("score").tolist() == [wanted]
+        assert pareto.get_array("score").tolist() == [wanted]
 
 
 class AlternatingNode(Strategy):

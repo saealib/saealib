@@ -323,7 +323,6 @@ def test_pre_selection_assembly_roles_fresh_defaults_and_subclass_refusal() -> N
         acquisition=MeanPrediction(),
     )
     assert isinstance(derived, DerivedStrategy)
-    assert not hasattr(derived, "_for_driver")
     planner = DerivedPlanner(2)
     assert build(planner=planner).evaluation_planner is planner
 

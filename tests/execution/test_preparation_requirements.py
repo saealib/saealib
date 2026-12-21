@@ -15,7 +15,6 @@ from saealib import CrossoverBLXAlpha, MutationUniform
 from saealib.acquisition import MeanPrediction
 from saealib.component.base import Component
 from saealib.component.position import Position
-from saealib.core.contracts import AssumptionSet
 from saealib.diagnostics import ContractPath, Severity
 from saealib.execution.driving import OptimizationStrategy
 from saealib.execution.evaluator import SerialEvaluator
@@ -101,9 +100,10 @@ class _UndeclaredFeedback(FeedbackBuilder):
 
 
 class _UnknownDeclarations(Component):
-    _assumptions = AssumptionSet(
-        {"unknown.assumption": True, "evaluation.deterministc": True}
-    )
+    _assumptions: ClassVar[dict[str, bool]] = {
+        "unknown.assumption": True,
+        "evaluation.deterministc": True,
+    }
     _required_runtime_capabilities = ("missing_capability", "partial_feedbak")
     _offered_runtime_capabilities = ("unregistered_capability",)
 

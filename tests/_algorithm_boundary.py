@@ -2,8 +2,63 @@
 
 from __future__ import annotations
 
-from saealib.context import OptimizationState
+from typing import Any
+
+import numpy as np
+
+from saealib.comparators import default_comparator
 from saealib.execution.component_streams import _standalone
+
+
+class StandaloneState:
+    """State fixture for calling a role component outside a run."""
+
+    def __init__(
+        self,
+        problem: Any,
+        population: Any = None,
+        archive: Any = None,
+        pareto_archive: Any = None,
+        rng: np.random.Generator | None = None,
+        *,
+        comparator: Any = None,
+        populations: dict[str, Any] | None = None,
+        archives: dict[str, Any] | None = None,
+        offspring: Any = None,
+        history: Any = None,
+        **values: Any,
+    ) -> None:
+        if populations is not None:
+            population = populations["main"]
+        if archives is not None:
+            archive = archives["main"]
+            pareto_archive = archives.get("pareto", pareto_archive)
+        self.problem = problem
+        self.population = population
+        self.archive = archive
+        self.pareto_archive = pareto_archive
+        self.rng = rng if rng is not None else np.random.default_rng()
+        self.comparator = (
+            comparator
+            if comparator is not None
+            else default_comparator(
+                problem.n_obj,
+                getattr(problem, "direction", None),
+                eps_cv=float(getattr(problem, "eps_cv", 0.0)),
+                eps_obj=float(getattr(problem, "eps_obj", 1e-6)),
+            )
+        )
+        self.offspring = offspring
+        self.history = history
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    def replace(self, **changes: Any) -> StandaloneState:
+        clone = object.__new__(type(self))
+        clone.__dict__.update(self.__dict__)
+        for name, value in changes.items():
+            setattr(clone, name, value)
+        return clone
 
 
 def ask(algorithm, state, provider=None, *, n_offspring=None):
@@ -24,8 +79,6 @@ def tell(algorithm, state, offspring, provider=None):
 
 
 def evaluated_state(problem, size, seed, extra_attrs=None):
-    import numpy as np
-
     from saealib.population import (
         Archive,
         ParetoArchive,
@@ -51,7 +104,7 @@ def evaluated_state(problem, size, seed, extra_attrs=None):
             cv=np.zeros(size),
         )
     )
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=population,
         archive=Archive(attrs, init_capacity=size),

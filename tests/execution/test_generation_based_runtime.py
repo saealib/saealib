@@ -1604,7 +1604,6 @@ def test_assembly_roles_defaults_subclass_and_public_component_refusal() -> None
         acquisition=MeanPrediction(),
     )
     assert isinstance(derived, DerivedStrategy)
-    assert not hasattr(derived, "_for_driver")
     first, second = _gb(problem), _gb(problem)
     assert isinstance(first.evaluation_planner, EvaluateAll)
     assert first.evaluation_planner is not second.evaluation_planner

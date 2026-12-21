@@ -16,7 +16,7 @@ from test_deap_global_random_bridge import _numpy_global_state_equals
 from test_direct_runtime import FixedRows, ReversedDelivery, SplitPlanner
 from test_driver import ScriptedEvaluator
 from test_generation_based_runtime import _gb
-from test_genome_ga_pso_runtime import _ContractFeedback, _slice_feedback
+from test_genome_ga_pso_runtime import _slice_feedback, _TransformingFeedback
 from test_individual_based_runtime import (
     _X,
     _drive,
@@ -669,7 +669,7 @@ def test_driven_tell_rejects_invalid_deap_index(corruption: Any, message: str) -
         DirectStrategy(
             n_offspring=4,
             algorithm=algorithm,
-            feedback_builder=_ContractFeedback(corrupt),
+            feedback_builder=_TransformingFeedback(corrupt),
         ),
         evaluator,
         initializer=FixedRows(_X[:4].tolist()),
@@ -701,7 +701,7 @@ def test_split_reversed_delivery_keeps_deap_index_mapping_and_order() -> None:
         if mode == "reversed":
             options = {
                 "evaluation_planner": SplitPlanner(),
-                "feedback_builder": _ContractFeedback(reverse),
+                "feedback_builder": _TransformingFeedback(reverse),
             }
         algorithm = DeapGenerateUpdateAlgorithm(
             cma.Strategy([0.3, 0.3], 1.0, lambda_=4)

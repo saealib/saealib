@@ -14,16 +14,13 @@ __all__ = [
     "AcquisitionEndEvent",
     "AcquisitionFunction",
     "AcquisitionResult",
-    "AcquisitionStage",
     "AcquisitionStartEvent",
     "Algorithm",
     "Archive",
     "ArchiveMixin",
     "ArchiveObjectiveSet",
-    "ArchiveUpdateStage",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
-    "Branch",
     "CORSDistance",
     "CallbackManager",
     "CategoricalVariable",
@@ -35,7 +32,6 @@ __all__ = [
     "ComparisonSurrogate",
     "CompositeAcquisition",
     "CompositeSurrogateManager",
-    "Condition",
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
@@ -43,7 +39,6 @@ __all__ = [
     "ConstraintObjectiveSet",
     "ContinuousVariable",
     "Controller",
-    "CountGenerationStage",
     "Crossover",
     "CrossoverBLXAlpha",
     "CrossoverCategorical",
@@ -89,7 +84,6 @@ __all__ = [
     "FeasibilityClassificationSet",
     "FeedbackBuilder",
     "FeedbackResult",
-    "FeedbackStage",
     "FidelityEvaluation",
     "FidelityPromotion",
     "FixedSchedule",
@@ -123,7 +117,6 @@ __all__ = [
     "LinearKernel",
     "LinearRankSelection",
     "LocalSurrogateManager",
-    "Loop",
     "LowerConfidenceBound",
     "ManagerSwitcher",
     "MaternKernel",
@@ -158,8 +151,6 @@ __all__ = [
     "ParetoMixin",
     "PendingEvaluation",
     "PerObjectiveSurrogate",
-    "Pipeline",
-    "PipelineEntry",
     "PointwiseAcquisition",
     "Population",
     "PopulationAttribute",
@@ -193,7 +184,6 @@ __all__ = [
     "ReferencePointComparisonSet",
     "RegressionSurrogate",
     "RejectedChange",
-    "Repeat",
     "RepeatedEvaluation",
     "ReplaceComponent",
     "ReplaceInPopulation",
@@ -226,7 +216,6 @@ __all__ = [
     "SmoothedController",
     "SobolInitializer",
     "SpearmanCorrelation",
-    "Stage",
     "StagedColumns",
     "StagnationController",
     "StaticToleranceHandler",
@@ -306,7 +295,6 @@ __all__ = [
     "spacing",
     "spea2_fitness",
     "spread",
-    "stage_component",
     "stalled",
     "strategies",
     "surrogate",
@@ -519,13 +507,6 @@ from saealib.operators import SwapMutation as SwapMutation
 from saealib.operators import TournamentSelection as TournamentSelection
 from saealib.operators import TruncationSelection as TruncationSelection
 from saealib.operators import repair_clipping as repair_clipping
-from saealib.pipeline import Branch as Branch
-from saealib.pipeline import Condition as Condition
-from saealib.pipeline import Loop as Loop
-from saealib.pipeline import Pipeline as Pipeline
-from saealib.pipeline import PipelineEntry as PipelineEntry
-from saealib.pipeline import Repeat as Repeat
-from saealib.pipeline import Stage as Stage
 from saealib.policies import ComparatorWorstFallback as ComparatorWorstFallback
 from saealib.policies import EvaluateAll as EvaluateAll
 from saealib.policies import EvaluationPlan as EvaluationPlan
@@ -567,13 +548,6 @@ from saealib.problem import exponential_epsilon_schedule as exponential_epsilon_
 from saealib.problem import linear_epsilon_schedule as linear_epsilon_schedule
 from saealib.registry import register as register
 from saealib.result import Result as Result
-
-# stages
-from saealib.stages import AcquisitionStage as AcquisitionStage
-from saealib.stages import ArchiveUpdateStage as ArchiveUpdateStage
-from saealib.stages import CountGenerationStage as CountGenerationStage
-from saealib.stages import FeedbackStage as FeedbackStage
-from saealib.stages import stage_component as stage_component
 from saealib.strategies import DirectStrategy as DirectStrategy
 from saealib.strategies import GenerationBasedStrategy as GenerationBasedStrategy
 from saealib.strategies import IndividualBasedStrategy as IndividualBasedStrategy

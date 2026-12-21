@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from unittest.mock import patch
 
 import numpy as np
 import pytest
+from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as algorithm_ask
 from _algorithm_boundary import tell as algorithm_tell
 from pymoo.operators.crossover.sbx import SBX
@@ -24,7 +24,6 @@ from saealib import (
 )
 from saealib.algorithms.ga import _canonical_merge_pool
 from saealib.comparators import SingleObjectiveComparator
-from saealib.context import OptimizationState
 from saealib.operators import PymooCrossover, PymooMutation
 from saealib.operators.dedup import DuplicateElimination
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
@@ -426,7 +425,7 @@ def _make_continuous_ctx(n_pop=10, seed=0, identical=False):
     pop.extend({"x": xs, "f": fs, "g": np.zeros((n_pop, 0)), "cv": np.zeros(n_pop)})
     arc = Archive(attrs, init_capacity=5)
     pareto_arc = ParetoArchive(attrs, init_capacity=5, direction=np.array([-1.0]))
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=arc,
@@ -471,7 +470,7 @@ def _make_mixed_ctx(n_pop=8, seed=42):
     fs = np.zeros((n_pop, n_obj))
     pop.extend({"x": xs, "f": fs, "g": np.zeros((n_pop, 0)), "cv": np.zeros(n_pop)})
     arc.extend({"x": xs, "f": fs, "g": np.zeros((n_pop, 0)), "cv": np.zeros(n_pop)})
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=arc,
@@ -500,23 +499,6 @@ class TestGABatchDispatch:
         assert len(offspring) == 13
         assert counted_cx.n_do_calls == 1
         assert counted_mut.n_do_calls == 1
-
-    def test_tell_resolves_main_population_once(self):
-        ga = GA(
-            crossover=PymooCrossover(SBX(eta=15)),
-            mutation=PymooMutation(PM(eta=20)),
-            parent_selection=TournamentSelection(2),
-            survivor_selection=TruncationSelection(),
-        )
-        ctx = _make_continuous_ctx(n_pop=10)
-        offspring = algorithm_ask(ga, ctx, _NoopProvider(), n_offspring=10)
-
-        with patch.object(
-            ctx, "get_population", wraps=ctx.get_population
-        ) as get_population:
-            algorithm_tell(ga, ctx, offspring, _NoopProvider())
-
-        assert get_population.call_count == 1
 
     def test_tell_dense_replacement_does_not_extract_survivors(self, monkeypatch):
         ga = GA(

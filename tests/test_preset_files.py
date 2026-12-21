@@ -183,25 +183,6 @@ def test_problem_argument_is_not_written_as_a_component(tmp_path: Path) -> None:
     assert reloaded.strategy.target_problem is None
 
 
-def test_pipeline_stage_argument_is_written_and_rebuilt(tmp_path: Path) -> None:
-    from saealib.pipeline import Pipeline
-    from saealib.stages import CountGenerationStage
-
-    problem = _problem()
-    optimizer = driving.Optimizer(
-        problem,
-        strategy=_PipelineHolderStrategy(Pipeline([CountGenerationStage()])),
-    )
-
-    path = save_preset(optimizer, tmp_path / "pipeline_holder.yaml")
-    saved = yaml.safe_load(path.read_text("utf-8"))
-    pipeline = saved["strategy"]["params"]["pipeline"]
-    assert pipeline["params"]["stages"][0]["type"].endswith("CountGenerationStage")
-    reloaded = driving.Optimizer(problem, **load_preset(path))
-    assert isinstance(reloaded.strategy.pipeline, Pipeline)
-    assert len(reloaded.strategy.pipeline.stages) == 1
-
-
 def test_vararg_component_with_keyword_setting_is_unknown_with_warning(
     tmp_path: Path,
 ) -> None:

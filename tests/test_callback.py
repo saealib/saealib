@@ -90,7 +90,7 @@ def _make_pareto_archive() -> ParetoArchive:
 
 
 class _MockProvider:
-    """Minimal ComponentProvider that records dispatched events."""
+    """Minimal provider that records dispatched events."""
 
     def __init__(self) -> None:
         self.cbmanager = CallbackManager()

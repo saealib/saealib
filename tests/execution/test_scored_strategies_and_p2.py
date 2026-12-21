@@ -112,7 +112,6 @@ def test_individual_based_subclass_overrides_run_in_optimizer() -> None:
     _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
-    assert not hasattr(strategy, "_for_driver")
 
 
 def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
@@ -156,7 +155,6 @@ def test_generation_based_subclass_overrides_run_in_optimizer() -> None:
     _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
-    assert not hasattr(strategy, "_for_driver")
 
 
 def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
@@ -201,7 +199,6 @@ def test_pre_selection_subclass_overrides_run_in_optimizer() -> None:
     _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=7))
     assert "propose" in calls
     assert "apply_results" in calls
-    assert not hasattr(strategy, "_for_driver")
 
 
 def test_pre_run_child_assignment_takes_effect_on_new_runtime() -> None:

@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
+from _algorithm_boundary import StandaloneState
 
 from saealib.acquisition import AcquisitionResult
 from saealib.acquisition.mean import MeanPrediction
-from saealib.context import OptimizationState
 from saealib.exceptions import ValidationError
 from saealib.execution.evaluator import EvaluationResult
 from saealib.policies import (
@@ -34,7 +34,7 @@ from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
 
-def _state() -> OptimizationState:
+def _state() -> StandaloneState:
     problem = Problem(
         func=lambda x: np.array([x[0]]),
         dim=1,
@@ -61,7 +61,7 @@ def _state() -> OptimizationState:
         },
         preserve_ids=True,
     )
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=Archive(attrs, 2),

@@ -513,7 +513,7 @@ class Optimizer(Component):
         ------
         ConfigurationError
             If the outermost optimizer has no problem, a component cannot be
-            copied, or the copied configuration cannot be filled or converted.
+            copied, or the copied configuration cannot be filled or prepared.
         """
         from saealib.execution.runtime import _create_runtime
 

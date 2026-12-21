@@ -2331,17 +2331,12 @@ def test_the_ledger_module_imports_no_runtime_state() -> None:
             for alias in node.names:
                 imported.add(f"{prefix}.{alias.name}")
                 symbols.add(alias.name)
-    forbidden = (
-        "saealib.context",
-        "saealib.stages",
-        "saealib.pipeline",
-        "saealib.execution.scheduler",
-    )
+    forbidden = ("saealib.execution.scheduler",)
     for prefix in forbidden:
         assert not [
             name for name in imported if name == prefix or name.startswith(f"{prefix}.")
         ], prefix
-    assert not symbols.intersection({"OptimizationState", "ComponentProvider"})
+    assert "OptimizationState" not in symbols
 
 
 def test_a_hold_without_a_hard_cap_limits_nothing() -> None:

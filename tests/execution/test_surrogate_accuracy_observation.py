@@ -33,7 +33,6 @@ from saealib import (
 )
 from saealib.component import Component
 from saealib.execution.bindings import _fill_defaults
-from saealib.execution.conversion import _convert_components
 from saealib.execution.driving import Optimizer as DrivingOptimizer
 from saealib.execution.islands import Islands
 from saealib.surrogate import ArchiveObjectiveSet
@@ -220,7 +219,6 @@ def test_a_branch_and_solve_copy_report_its_own_subtree_accuracy() -> None:
         termination=max_gen(2),
     )
     _fill_defaults(inner, _problem())
-    inner = _convert_components(inner, problem=_problem())
     solve_states: list[Any] = []
     branch_states: list[Any] = []
     detached: list[bool] = []

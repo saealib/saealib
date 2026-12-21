@@ -1,4 +1,4 @@
-"""Defaults filled for an optimizer before its components are converted."""
+"""Defaults filled for an optimizer before preparation."""
 
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from saealib.diagnostics import Severity
 from saealib.exceptions import ConfigurationError
 from saealib.execution import driving
 from saealib.execution.bindings import _fill_defaults
-from saealib.execution.conversion import _convert_components
 from saealib.execution.initializer import LHSInitializer, RandomInitializer
 from saealib.execution.islands import Islands
 from saealib.execution.preparation import preparation_diagnostics
@@ -110,7 +109,6 @@ def test_default_composition_and_sizes_are_explicit(problem_factory, expected_si
     problem = problem_factory()
     optimizer = driving.Optimizer(problem)
     _fill_defaults(optimizer, problem)
-    optimizer = _convert_components(optimizer)
 
     strategy = optimizer.strategy
     assert isinstance(strategy, IndividualBasedStrategy)
@@ -161,7 +159,6 @@ def test_omitted_strategy_children_have_the_expected_defaults(
     problem = _problem()
     optimizer = driving.Optimizer(problem, strategy=strategy_factory())
     _fill_defaults(optimizer, problem)
-    optimizer = _convert_components(optimizer)
 
     strategy = optimizer.strategy
     assert type(strategy.algorithm).__name__ == algorithm_type
@@ -181,7 +178,6 @@ def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
     problem = _problem()
     omitted = driving.Optimizer(problem)
     _fill_defaults(omitted, problem)
-    omitted = _convert_components(omitted)
     assert isinstance(omitted.initializer, LHSInitializer)
     assert isinstance(omitted.termination, Termination)
     assert omitted._omitted_components == set()
@@ -193,7 +189,6 @@ def test_omitted_and_explicit_none_have_distinct_meanings() -> None:
         termination=None,
     )
     _fill_defaults(explicit, problem)
-    explicit = _convert_components(explicit)
     assert explicit.initializer is None
     assert explicit.termination is None
     assert isinstance(explicit.strategy, IndividualBasedStrategy)
@@ -227,10 +222,9 @@ def test_inner_omitted_termination_is_refused_with_its_position() -> None:
     allowed = Islands([explicit_inner])
     allowed.termination = max_gen(1)
     _fill_defaults(allowed, problem)
-    converted_allowed = _convert_components(allowed)
-    converted_inner = converted_allowed.islands[0]
-    assert converted_inner.termination is None
-    assert isinstance(converted_inner.strategy, IndividualBasedStrategy)
+    inner = allowed.islands[0]
+    assert inner.termination is None
+    assert isinstance(inner.strategy, IndividualBasedStrategy)
     assert isinstance(explicit_inner.strategy, IndividualBasedStrategy)
 
 
@@ -272,7 +266,6 @@ def test_filled_defaults_are_reported_by_preparation_provenance() -> None:
     problem = _problem()
     optimizer = driving.Optimizer(problem)
     _fill_defaults(optimizer, problem)
-    optimizer = _convert_components(optimizer)
     _, diagnostics = preparation_diagnostics(optimizer, problem)
     selected = {
         (str(item.path), item.severity)
@@ -314,8 +307,6 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
     assert shared.algorithm is None
     assert second.strategy is not shared
     assert second.strategy is not first.strategy
-    first = _convert_components(first)
-    second = _convert_components(second)
     first_acquisition = _normalized(to_spec(first.strategy.acquisition))
     second_acquisition = _normalized(to_spec(second.strategy.acquisition))
     assert first_acquisition != second_acquisition
@@ -324,7 +315,6 @@ def test_filling_does_not_change_a_reused_strategy() -> None:
 
     fresh = driving.Optimizer(second_problem, strategy=IndividualBasedStrategy(0.1))
     _fill_defaults(fresh, second_problem)
-    fresh = _convert_components(fresh)
     assert second_acquisition == _normalized(to_spec(fresh.strategy.acquisition))
 
 

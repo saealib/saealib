@@ -195,9 +195,7 @@ def _driven_strategy_children(strategy: Component) -> Mapping[str, Any]:
     for name, value in values.items():
         if type(name) is not str or not name.isidentifier():
             continue
-        if isinstance(value, Component) or callable(
-            getattr(type(value), "_for_driver", None)
-        ):
+        if isinstance(value, Component):
             children[name] = value
     return children
 

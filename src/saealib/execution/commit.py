@@ -95,7 +95,6 @@ from saealib.execution._optimization_parts import (
     _problem_decided,
     position_problems,
 )
-from saealib.execution.conversion import _convert_components
 from saealib.execution.driven_history import record_commit_point
 from saealib.execution.evaluator import request_origin_kind
 from saealib.execution.random_streams import _normalize_seed
@@ -2099,19 +2098,17 @@ def _accept_command(
                 _NOT_PLACED,
             )
         _check_value_target(component, position, command.name)
-        value = _convert_command_value(command.value, position, _REFUSED, runtime)
-        return _value_record(runtime, position, component, command.name, value, source)
+        return _value_record(
+            runtime, position, component, command.name, command.value, source
+        )
     position = command.parsed
-    _check_place_before_conversion(runtime, position, command.component, earlier)
-    value = _convert_command_value(command.component, position, _PLACEMENT, runtime)
     return _place_record(
         runtime,
         position,
-        value,
+        command.component,
         source,
         earlier,
         command.transition,
-        target_checked=True,
     )
 
 
@@ -2124,22 +2121,6 @@ def _owning_problem(runtime: Any, position: Position) -> Any:
         return runtime.optimization.problem
     owner = max(roots, key=lambda root: len(root.parts))
     return position_problems(tree, runtime.optimization.problem)[owner]
-
-
-def _convert_command_value(
-    value: Any, position: Position, code: str, runtime: Any
-) -> Any:
-    """Convert one accepted value, refusing a failed conversion at its position."""
-    try:
-        problem = _owning_problem(runtime, position)
-        return _convert_components(value, problem=problem)
-    except Exception as error:
-        raise _config_error(
-            position,
-            f"converting a value for {position} failed: "
-            f"{type(error).__name__}: {error}",
-            code,
-        ) from error
 
 
 def _outside_tree_message(component: Any) -> str:
@@ -2262,13 +2243,7 @@ def _refuse_place_shape(runtime: Any, position: Position) -> NoReturn:
 
 
 def _place_shape_ok(value: Any) -> bool:
-    if _structural_value_ok(value):
-        return True
-    if not _is_component(value) and callable(getattr(value, "_for_driver", None)):
-        return True
-    from saealib.comparators.comparators import Comparator
-
-    return isinstance(value, Comparator)
+    return _structural_value_ok(value)
 
 
 def _check_place_position(
@@ -2286,19 +2261,6 @@ def _check_place_position(
             f"{position} is not a place of the current tree",
             _PLACEMENT,
         )
-
-
-def _check_place_before_conversion(
-    runtime: Any,
-    position: Position,
-    value: Any,
-    earlier: Callable[[], list[Position]],
-) -> None:
-    if not position.parts:
-        raise _config_error(position, "the root cannot be replaced", _PLACEMENT)
-    if not _place_shape_ok(value):
-        _refuse_place_shape(runtime, position)
-    _check_place_position(runtime, position, earlier)
 
 
 def _place_record(

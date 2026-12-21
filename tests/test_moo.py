@@ -14,6 +14,7 @@ Tests cover:
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -43,10 +44,7 @@ from saealib.comparators import (
     SPEA2Comparator,
 )
 from saealib.comparators.comparators import _normalize_objectives
-from saealib.context import OptimizationState
 from saealib.population import (
-    Archive,
-    ParetoArchive,
     Population,
     PopulationAttribute,
 )
@@ -84,31 +82,10 @@ def _make_pop(f_values: np.ndarray, cv_values: np.ndarray | None = None) -> Popu
     return pop
 
 
-def _selection_state(pool: Population, comp: SPEA2Comparator) -> OptimizationState:
-    """OptimizationState carrying *comp* for direct selection-operator calls."""
-    f = pool.get_array("f")
-    n_obj = f.shape[1]
-    problem = Problem(
-        func=lambda x: np.full(n_obj, np.sum(x)),
-        dim=2,
-        n_obj=n_obj,
-        direction=np.full(n_obj, -1.0),
-        lb=[0.0, 0.0],
-        ub=[1.0, 1.0],
-    )
-    # The archives stay empty; "x" keeps the schema-backed identity path
-    # usable without fingerprint services.
-    attrs = [*pool.attrs, PopulationAttribute("x", np.float64, (2,))]
-    return OptimizationState(
-        problem=problem,
-        populations={"main": pool},
-        archives={
-            "main": Archive(attrs),
-            "pareto": ParetoArchive(attrs, direction=problem.direction),
-        },
-        rng=np.random.default_rng(0),
-        comparator=comp,
-    )
+def _selection_state(pool: Population, comp: SPEA2Comparator):
+    """Fixture carrying *comp* for direct selection-operator calls."""
+    del pool
+    return SimpleNamespace(rng=np.random.default_rng(0), comparator=comp)
 
 
 def _make_spea2_pop(

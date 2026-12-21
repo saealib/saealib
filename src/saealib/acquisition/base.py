@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -22,15 +22,6 @@ from saealib.component.roles import (
     Role,
     RoleMethod,
     register_role,
-)
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-    ServiceRequirement,
 )
 from saealib.exceptions import ValidationError
 from saealib.operators._rng import _operator_rng
@@ -129,33 +120,6 @@ class AcquisitionFunction(Component):
     direction_sensitive: bool = True
 
     direction: Any = _Direction()
-
-    def contract(self) -> ComponentContract:
-        """Return the acquisition contract."""
-        return ComponentContract(
-            required_services=(ServiceRequirement(name="FeatureEncoder"),),
-            ports={
-                "acquisition": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="prediction",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(kind="SurrogatePrediction"),
-                            cardinality=MANY,
-                            optional=True,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="scores",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(kind="RowPredicate"),
-                            cardinality=MANY,
-                        ),
-                    ),
-                ),
-            },
-        )
 
     def prepare(
         self,
@@ -272,21 +236,6 @@ class PointwiseAcquisition(AcquisitionFunction):
     Concrete subclasses implement ``compute_reference()`` (once per prepared
     reference) and ``score()`` (per candidate batch, given that reference).
     """
-
-    def contract(self) -> ComponentContract:
-        """Return the pointwise acquisition contract."""
-        contract = super().contract()
-        role = contract.ports["acquisition"]
-        return replace(
-            contract,
-            ports={
-                **contract.ports,
-                "acquisition": replace(
-                    role,
-                    inputs=tuple(replace(port, optional=False) for port in role.inputs),
-                ),
-            },
-        )
 
     @abstractmethod
     def compute_reference(

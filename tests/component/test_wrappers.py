@@ -23,7 +23,6 @@ from saealib.component import (
 from saealib.component.bindings import _BindingStore
 from saealib.component.boundary import _RoleHooks
 from saealib.component.roles import roles_of
-from saealib.core.contracts import ComponentContract
 from saealib.exceptions import ConfigurationError, ValidationError
 from saealib.execution.component_streams import _bind_tree, _standalone
 from saealib.execution.random_streams import _RandomStreams
@@ -70,30 +69,24 @@ def identity_fit(train_x, train_y, rng):
 
 
 class _DistinctCrossover(Crossover):
-    """Crossover with non-default counts, probability, and contract."""
+    """Crossover with non-default counts and probability."""
 
     n_parents = 3
     n_children = 1
     prob = 0.4
-
-    def contract(self) -> ComponentContract:
-        return ComponentContract()
 
     def crossover_batch(self, parents_batch, bounds=None, rng=None):
         return np.zeros((len(parents_batch), 1, parents_batch.shape[2]))
 
 
 class _RecordingComparison(ComparisonSurrogate):
-    """Comparison surrogate that records its calls and has its own contract."""
+    """Comparison surrogate that records its calls."""
 
     provides_uncertainty = True
 
     def __init__(self) -> None:
         self.fitted = False
         self.probed: list[np.ndarray] = []
-
-    def contract(self) -> ComponentContract:
-        return ComponentContract()
 
     def fit(self, train_x, train_y):
         self.fitted = True
@@ -171,7 +164,7 @@ def test_hooks_run_per_group_in_order_for_batch_and_single_calls(kind: str) -> N
         assert log == ["first", "second"]
 
 
-def test_wrappers_forward_contract_properties_and_roles() -> None:
+def test_wrappers_forward_properties_and_roles() -> None:
     inner_crossover = _DistinctCrossover()
     crossover = PostCrossover(inner_crossover, (identity_crossover,))
     assert isinstance(crossover, Crossover)

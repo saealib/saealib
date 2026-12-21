@@ -816,7 +816,6 @@ def test_assembly_roles_fresh_defaults_and_subclass_refusal() -> None:
         acquisition=MeanPrediction(),
     )
     assert isinstance(derived, DerivedStrategy)
-    assert not hasattr(derived, "_for_driver")
     planner = DerivedPlanner(0.4)
     assert _ib(problem, evaluation_planner=planner).evaluation_planner is planner
     first, second = _ib(problem), _ib(problem)

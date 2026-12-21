@@ -14,12 +14,12 @@ from typing import cast
 
 import numpy as np
 import pytest
+from _algorithm_boundary import StandaloneState
 from _algorithm_boundary import ask as _ask
 from _algorithm_boundary import tell as _tell
 
 from saealib.algorithms.pso import PSO
 from saealib.comparators import SingleObjectiveComparator
-from saealib.context import OptimizationState
 from saealib.execution.component_streams import _standalone
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
@@ -45,7 +45,7 @@ _PSO_ATTRS = [
 
 
 class _CountingContext:
-    def __init__(self, ctx: OptimizationState) -> None:
+    def __init__(self, ctx: StandaloneState) -> None:
         self._ctx = ctx
         self.population_lookups = 0
 
@@ -75,9 +75,9 @@ def _make_pso_ctx(
     rng_seed: int = 0,
     init_pbest: bool = False,
     init_velocity: bool = False,
-) -> OptimizationState:
+) -> StandaloneState:
     """
-    Build an OptimizationState with a PSO-capable population.
+    Build an StandaloneState with a PSO-capable population.
 
     Parameters
     ----------
@@ -121,7 +121,7 @@ def _make_pso_ctx(
     )
     arc = Archive(_PSO_ATTRS, init_capacity=5)
     pareto_arc = ParetoArchive(_PSO_ATTRS, init_capacity=5, direction=np.array([-1.0]))
-    return OptimizationState(
+    return StandaloneState(
         problem=problem,
         population=pop,
         archive=arc,
@@ -131,7 +131,7 @@ def _make_pso_ctx(
 
 
 def _make_offspring(
-    ctx: OptimizationState,
+    ctx: StandaloneState,
     f_new: np.ndarray,
     pbest_f: np.ndarray,
     pbest_x: np.ndarray | None = None,
@@ -347,7 +347,7 @@ class TestPSOPbestUpdate:
         )
         offspring.update_array("x", x_new)
         counting_ctx = _CountingContext(ctx)
-        _tell(pso, cast(OptimizationState, counting_ctx), offspring)
+        _tell(pso, cast(StandaloneState, counting_ctx), offspring)
         assert counting_ctx.population_lookups == 1
         assert ctx.population is population
         np.testing.assert_array_equal(ctx.population.get_array("x"), x_new)

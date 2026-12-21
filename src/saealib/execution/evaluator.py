@@ -23,17 +23,8 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
 
-from saealib.core.contracts import (
-    MANY,
-    ComponentContract,
-    DataSpec,
-    PortContract,
-    PortDirection,
-    PortSpec,
-)
 from saealib.exceptions import EvaluationProtocolError, ValidationError
 from saealib.population.genome import DenseVectorBatch, GenomeBatch, genome_value
-from saealib.space.representation import Var
 
 if TYPE_CHECKING:
     from saealib.problem import Problem
@@ -550,40 +541,6 @@ class Evaluator(ABC):
     def evaluation_limits(self) -> EvaluationLimits:
         """Return the limits this evaluator asks the driven runtime to apply."""
         return EvaluationLimits()
-
-    def contract(self) -> ComponentContract:
-        """Return the evaluator family contract."""
-        return ComponentContract(
-            ports={
-                "evaluator": PortContract(
-                    inputs=(
-                        PortSpec(
-                            name="genomes",
-                            direction=PortDirection.INPUT,
-                            data=DataSpec(
-                                kind="GenomeBatch",
-                                bindings={"representation": Var(name="R")},
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                    outputs=(
-                        PortSpec(
-                            name="observations",
-                            direction=PortDirection.OUTPUT,
-                            data=DataSpec(
-                                kind="ObservationBatch",
-                                bindings={
-                                    "objective_schema": Var(name="O"),
-                                    "constraint_schema": Var(name="C"),
-                                },
-                            ),
-                            cardinality=MANY,
-                        ),
-                    ),
-                )
-            }
-        )
 
     @abstractmethod
     def evaluate_batch(

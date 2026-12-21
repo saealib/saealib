@@ -85,15 +85,6 @@ from saealib.operators import (
     TournamentSelection,
     TruncationSelection,
 )
-from saealib.pipeline import (
-    Branch,
-    Condition,
-    Loop,
-    Pipeline,
-    PipelineEntry,
-    Repeat,
-    Stage,
-)
 from saealib.policies import (
     ComparatorWorstFallback,
     EvaluateAll,
@@ -131,12 +122,6 @@ from saealib.problem import (
 )
 from saealib.registry import register
 from saealib.result import Result
-from saealib.stages import (
-    AcquisitionStage,
-    ArchiveUpdateStage,
-    CountGenerationStage,
-    FeedbackStage,
-)
 from saealib.strategies import (
     DirectStrategy,
     GenerationBasedStrategy,
@@ -176,26 +161,21 @@ __all__ = [
     "PSO",
     "AcquisitionFunction",
     "AcquisitionResult",
-    "AcquisitionStage",
     "Algorithm",
     "Archive",
-    "ArchiveUpdateStage",
     "AsyncEvaluator",
     "BatchExpectedImprovement",
-    "Branch",
     "CallbackManager",
     "CategoricalVariable",
     "CheckpointCallback",
     "CheckpointError",
     "Comparator",
     "ComparatorWorstFallback",
-    "Condition",
     "ConfigurationChange",
     "ConfigurationCommittedEvent",
     "ConfigurationError",
     "ConstraintHandler",
     "ContinuousVariable",
-    "CountGenerationStage",
     "Crossover",
     "CrossoverSBX",
     "Diagnostic",
@@ -222,7 +202,6 @@ __all__ = [
     "ExpectedImprovement",
     "FeedbackBuilder",
     "FeedbackResult",
-    "FeedbackStage",
     "FidelityEvaluation",
     "FidelityPromotion",
     "GenerationBasedStrategy",
@@ -239,7 +218,6 @@ __all__ = [
     "IntegerVariable",
     "Islands",
     "LHSInitializer",
-    "Loop",
     "MixedFeedback",
     "Mutation",
     "MutationPolynomial",
@@ -250,8 +228,6 @@ __all__ = [
     "ParentSelection",
     "ParetoArchive",
     "PendingEvaluation",
-    "Pipeline",
-    "PipelineEntry",
     "PointwiseAcquisition",
     "Population",
     "PopulationAttribute",
@@ -268,7 +244,6 @@ __all__ = [
     "RandomInitializer",
     "RatioEvaluation",
     "RejectedChange",
-    "Repeat",
     "RepeatedEvaluation",
     "ReplacementRejectedError",
     "ReplicateSummary",
@@ -282,7 +257,6 @@ __all__ = [
     "Severity",
     "SingleObjectiveComparator",
     "SobolInitializer",
-    "Stage",
     "StaticToleranceHandler",
     "SteadyStateStrategy",
     "Surrogate",
@@ -491,8 +465,6 @@ _LAZY_EXPORTS: dict[str, str] = {
     "SurrogateStartEvent": "saealib.callback",
     "logging_generation": "saealib.callback",
     "logging_generation_hv": "saealib.callback",
-    # stages (less common)
-    "stage_component": "saealib.stages",
     # surrogate (RBF kernels)
     "RBFKernel": "saealib.surrogate.rbf_kernels",
     "GaussianKernel": "saealib.surrogate.rbf_kernels",

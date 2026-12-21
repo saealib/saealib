@@ -352,18 +352,6 @@ _PENDING: dict[tuple[str, str, str], _AllowlistEntry] = {
         1, "lazy helper creates an unseeded generator when no seed was supplied"
     ),
     (
-        "context.py",
-        "OptimizationState.__init__",
-        "unseeded-generator",
-    ): _AllowlistEntry(
-        1, "fallback creates an unseeded generator when the caller passes none"
-    ),
-    (
-        "context.py",
-        "_load_checkpoint",
-        "unseeded-generator",
-    ): _AllowlistEntry(1, "generator state is overwritten right after creation"),
-    (
         "execution/initializer.py",
         "_lhs_samples",
         "runtime-creation",

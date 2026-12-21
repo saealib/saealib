@@ -10,7 +10,19 @@ from typing import Any
 
 from saealib.diagnostics import ContractPath, Diagnostic, Severity
 from saealib.exceptions import ConfigurationError, ValidationError
-from saealib.execution.conversion import _merge_records
+
+
+def _merge_records(component: Any, records: tuple[Any, ...]) -> None:
+    """Append provenance records to ``component``, avoiding duplicates."""
+    if not records:
+        return
+    existing = tuple(getattr(component, "_default_component_provenance", ()))
+    merged = list(existing)
+    for record in records:
+        if record not in merged:
+            merged.append(record)
+    if merged != list(existing):
+        object.__setattr__(component, "_default_component_provenance", tuple(merged))
 
 
 @dataclass(frozen=True)
@@ -664,8 +676,7 @@ def _fill_defaults(optimizer: Any, problem: Any) -> Any:
     """Fill omitted parts of ``optimizer`` for ``problem`` in place.
 
     Components are selected from the bundled
-    preset and strategy defaults; the result is converted by the conversion
-    function separately.  Strategy children are filled for every optimization
+    preset and strategy defaults.  Strategy children are filled for every optimization
     that has a strategy; default initializer and termination are filled only
     for the outermost optimization.  Inner optimizations that have a strategy
     and omitted them are refused with their position.

@@ -38,8 +38,7 @@ referenced by a short name from preset YAML files just like ``GA`` or
 
 Once registered, ``"MyCustomSurrogate"`` (or ``{"type": "MyCustomSurrogate",
 "params": {...}}``) resolves via :func:`get`/:func:`build` exactly like a
-bundled component, including inside a preset passed to
-:meth:`~saealib.optimizer.Optimizer.set_preset`.
+bundled component, including inside a preset loaded for an optimizer.
 """
 
 from __future__ import annotations
@@ -81,8 +80,7 @@ def register(name: str | None = None) -> Callable[[T], T]:
 
     ``MyCustomSurrogate`` can now be referenced as ``"MyCustomSurrogate"`` or
     ``{"type": "MyCustomSurrogate", "params": {...}}`` anywhere a spec is
-    accepted, e.g. in a preset consumed by
-    :meth:`~saealib.optimizer.Optimizer.set_preset`.
+    accepted, e.g. in a preset consumed by an optimizer.
     """
 
     def _decorator(cls: T) -> T:
@@ -240,105 +238,14 @@ def _validate_importable_type(
 _MISSING = object()
 _OMIT = object()
 
-_BUILTIN_STAGE_FIELDS = {
-    "AcquisitionStage": {
-        "acquisition": "_acquisition",
-        "cbmanager": "_cbmanager",
-    },
-    "TopKSelectionStage": {"k": "_k"},
-    "PendingEvaluationContextStage": {"scheduler": "_scheduler"},
-    "TrueEvaluationStage": {
-        "evaluator": "_evaluator",
-        "n_eval": "_n_eval",
-        "cbmanager": "_cbmanager",
-    },
-    "FeedbackStage": {"builder": "_builder"},
-}
-
-
-def _builtin_stage_fields(stage: Any) -> dict[str, Any]:
-    for base in type(stage).__mro__:
-        if base.__module__ == "saealib.stages" and type(
-            stage
-        ).__init__ is base.__dict__.get("__init__"):
-            return _BUILTIN_STAGE_FIELDS.get(base.__name__, {})
-    return {}
-
 
 def _constructor_value(
     obj: Any,
     name: str,
     parameter_names: set[str],
-    stage_fields: Mapping[str, Any],
-    source_declaration: bool,
     *,
     allow_private: bool,
 ) -> Any:
-    from saealib.pipeline import Branch, Loop, Pipeline, Repeat, Stage
-
-    if isinstance(obj, Pipeline):
-        if name == "steps" and "stages" in parameter_names:
-            return _OMIT
-        structural = {
-            "stages": obj.stages,
-            "steps": obj.steps,
-            "name": obj.name,
-            "label": obj.label,
-            "notation": obj.notation,
-        }
-        if name in structural:
-            return structural[name]
-    elif isinstance(obj, Repeat):
-        structural = {
-            "body": obj.body,
-            "count": obj.count,
-            "name": obj.name,
-            "label": obj.label,
-            "notation": obj.notation,
-        }
-        if name in structural:
-            return structural[name]
-    elif isinstance(obj, Loop):
-        structural = {
-            "body": obj.body,
-            "until": obj.until,
-            "name": obj.name,
-            "label": obj.label,
-            "notation": obj.notation,
-        }
-        if name in structural:
-            return structural[name]
-    elif isinstance(obj, Branch):
-        structural = {
-            "condition": obj.condition,
-            "then": obj.then,
-            "else_": obj.else_,
-            "name": obj.name,
-            "label": obj.label,
-            "notation": obj.notation,
-        }
-        if name in structural:
-            return structural[name]
-
-    if source_declaration and name == "pipeline":
-        return obj.declaration
-
-    alias = stage_fields.get(name)
-    if alias is not None:
-        instance_values = getattr(obj, "__dict__", {})
-        refs = dict(instance_values.get("_refs", ()))
-        if alias in refs and refs[alias] is not None:
-            return refs[alias]
-        if isinstance(alias, tuple):
-            parent = instance_values.get(alias[0], _MISSING)
-            value = getattr(parent, alias[1], _MISSING)
-        else:
-            value = instance_values.get(alias, _MISSING)
-            if value is _MISSING:
-                value = getattr(obj, alias, _MISSING)
-        if value is not _MISSING:
-            return value
-
     if (
         name in _RESERVED_DESCRIPTORS
         and inspect.getattr_static(obj, name, _MISSING) is _RESERVED_DESCRIPTORS[name]
@@ -351,75 +258,21 @@ def _constructor_value(
     if allow_private:
         instance_values = getattr(obj, "__dict__", {})
         private_name = f"_{name}"
-        refs = dict(instance_values.get("_refs", ()))
-        if (
-            instance_values.get(private_name, _MISSING) is None
-            and refs.get(private_name) is not None
-        ):
-            return _MISSING
-        if isinstance(obj, Stage) and not stage_fields:
-            parent_fields = {
-                private_name
-                for base in type(obj).__mro__
-                if base.__module__ == "saealib.stages"
-                for alias in _BUILTIN_STAGE_FIELDS.get(base.__name__, {}).values()
-                for private_name in (alias if isinstance(alias, tuple) else (alias,))
-            }
-            if private_name in parent_fields:
-                return _MISSING
         return instance_values.get(private_name, _MISSING)
     return _MISSING
-
-
-def _identity_default(obj: Any, field: str) -> Any:
-    from saealib.pipeline import Branch, Loop, Pipeline, Repeat
-
-    if isinstance(obj, Pipeline):
-        return ""
-    if isinstance(obj, Repeat | Loop | Branch):
-        if field == "name":
-            return type(obj).__name__.lower()
-        if field == "label":
-            if isinstance(obj, Repeat):
-                return f"Repeat {obj.count} times"
-            if isinstance(obj, Loop):
-                return "Loop"
-            return "Branch"
-        return ""
-    return getattr(type(obj), field, "")
-
-
-def _identity_metadata(obj: Any, parameter_names: set[str]) -> dict[str, Any]:
-    metadata = {}
-    for field in ("name", "label", "notation"):
-        if field in parameter_names:
-            continue
-        descriptor = inspect.getattr_static(type(obj), field, _MISSING)
-        if isinstance(descriptor, property) and descriptor.fset is None:
-            continue
-        try:
-            value = getattr(obj, field)
-        except AttributeError:
-            continue
-        if value != _identity_default(obj, field):
-            metadata[field] = value
-    return metadata
 
 
 def _constructor_spec(
     obj: Any,
     path: tuple[object, ...],
     active: set[int],
-    seen: dict[int, tuple[Any, str, bool]],
+    seen: dict[int, tuple[Any, str]],
     root: str,
     *,
     strict: bool,
-    source_declaration: bool = False,
     position: Position | None = None,
     policy: Any = None,
 ) -> dict[str, Any]:
-    from saealib.pipeline import Branch, Loop, Pipeline, Repeat, Stage
-
     cls = type(obj)
     type_name = _find_registered_name(cls) or _dotted_path(cls)
     if cls.__init__ is object.__init__:
@@ -433,8 +286,7 @@ def _constructor_spec(
     parameter_names = {
         p.name for p in parameters if p.kind not in {p.VAR_KEYWORD, p.VAR_POSITIONAL}
     }
-    stage_fields = _builtin_stage_fields(obj) if isinstance(obj, Stage) else {}
-    allow_private = strict or isinstance(obj, Stage)
+    allow_private = strict
     if policy is not None:
         hook = _shadowed_instance_member(
             obj, {parameter.name for parameter in parameters}
@@ -463,14 +315,9 @@ def _constructor_spec(
         (p for p in parameters if p.kind is p.VAR_POSITIONAL), None
     )
     spec: dict[str, Any]
-    emitted_parameter_names: set[str] = set()
     if variable_positional is not None:
         parameter = variable_positional
-        identity_fields = (
-            {"name", "label", "notation"}
-            if isinstance(obj, (Stage, Pipeline, Repeat, Loop, Branch))
-            else set()
-        )
+        identity_fields: set[str] = set()
         for other in parameters:
             if other is parameter or other.kind is other.VAR_KEYWORD:
                 continue
@@ -484,8 +331,6 @@ def _constructor_spec(
                 obj,
                 other.name,
                 parameter_names,
-                stage_fields,
-                source_declaration,
                 allow_private=allow_private,
             )
             if other_value is _OMIT:
@@ -507,8 +352,6 @@ def _constructor_spec(
             obj,
             parameter.name,
             parameter_names,
-            stage_fields,
-            source_declaration,
             allow_private=allow_private,
         )
         if value is _MISSING or value is _OMIT:
@@ -521,8 +364,6 @@ def _constructor_spec(
                 obj,
                 variable_keyword.name,
                 parameter_names,
-                stage_fields,
-                source_declaration,
                 allow_private=allow_private,
             )
             if strict and (mapping is _MISSING or not isinstance(mapping, Mapping)):
@@ -559,8 +400,6 @@ def _constructor_spec(
                 obj,
                 name,
                 parameter_names,
-                stage_fields,
-                source_declaration,
                 allow_private=allow_private,
             )
             if value is _OMIT:
@@ -600,39 +439,17 @@ def _constructor_spec(
                 if not strict and parameter.default is not parameter.empty:
                     continue
                 unavailable(name, parameter.default is parameter.empty)
-            if (
-                name == "name"
-                and isinstance(obj, (Repeat, Loop, Branch))
-                and value == type(obj).__name__.lower()
-                and parameter.default == ""
-            ):
-                continue
-            value_root = (
-                "declaration" if source_declaration and name == "pipeline" else root
-            )
-            condition_slot = (isinstance(obj, Branch) and name == "condition") or (
-                isinstance(obj, Loop) and name in {"until", "condition"}
-            )
             params[name] = _to_spec(
                 value,
                 (*path, name),
                 active,
                 seen,
-                value_root,
-                structural_condition=condition_slot,
+                root,
                 position=_attribute_position(position, name),
                 policy=policy,
             )
-        emitted_parameter_names = set(params)
         spec = {"type": type_name, "params": params}
 
-    metadata = (
-        _identity_metadata(obj, emitted_parameter_names)
-        if isinstance(obj, (Stage, Pipeline, Repeat, Loop, Branch))
-        else {}
-    )
-    if metadata:
-        spec["_registry_stage_metadata"] = metadata
     return spec
 
 
@@ -640,10 +457,9 @@ def _to_spec(
     obj: Any,
     path: tuple[object, ...],
     active: set[int],
-    seen: dict[int, tuple[Any, str, bool]],
+    seen: dict[int, tuple[Any, str]],
     root: str = "value",
     *,
-    structural_condition: bool = False,
     position: Position | None = None,
     policy: Any = None,
 ) -> Any:
@@ -651,11 +467,7 @@ def _to_spec(
 
     Primitives, ``None``, lists/tuples, and dicts pass through structurally
     (numpy arrays become lists). Functions/builtins become a
-    ``{"callable": "dotted.path"}`` marker. A ``TemplateStrategy`` instance
-    serializes its source declaration when its constructor is inherited from
-    ``TemplateStrategy``. Structural pipelines and controls serialize their
-    declaration fields; Stages use mapped constructor fields where available
-    and store overridden identity attributes separately.
+    ``{"callable": "dotted.path"}`` marker.
     Other objects are reflected via their constructor signature. A ``*args``
     parameter becomes a params list, while a ``**kwargs`` parameter's
     same-named mapping is merged into params. Cycles and shared object
@@ -670,7 +482,6 @@ def _to_spec(
             active,
             seen,
             root,
-            structural_condition=structural_condition,
             position=position,
             policy=policy,
         )
@@ -732,43 +543,14 @@ def _to_spec(
     if policy is not None and not policy.is_component_object(obj):
         return policy.unknown_value(obj, position)
 
-    from saealib.pipeline import Stage
-
-    if isinstance(obj, Stage):
-        parameters = inspect.signature(type(obj).__init__).parameters
-        callback_names = [
-            name for name in ("cbmanager", "callback_manager") if name in parameters
-        ]
-        fields = _builtin_stage_fields(obj)
-        for name in callback_names:
-            manager = _constructor_value(
-                obj,
-                name,
-                set(parameters),
-                fields,
-                False,
-                allow_private=True,
-            )
-            if manager is not _MISSING and manager is not None:
-                raise ValidationError(
-                    f"Cannot serialize {_path_text(path, root)}[{name!r}]: "
-                    "explicit callback manager is not serializable"
-                )
-
     if hasattr(obj, "_registry_spec"):
         identity = id(obj)
         if identity in seen:
-            separate = structural_condition or seen[identity][2]
             raise ValidationError(
                 f"Cannot serialize {_path_text(path, root)}: shares an object with "
-                f"{seen[identity][1]}; "
-                + (
-                    "use separate instances."
-                    if separate
-                    else "use a ComponentRef to the same slot."
-                )
+                f"{seen[identity][1]}; use separate instances."
             )
-        seen[identity] = (obj, _path_text(path, root), structural_condition)
+        seen[identity] = (obj, _path_text(path, root))
         spec = obj._registry_spec
         if spec is None:
             if policy is not None:
@@ -784,35 +566,6 @@ def _to_spec(
             )
         return spec
 
-    from saealib.pipeline import Branch, ComponentRef, Loop, Pipeline, Repeat
-    from saealib.strategies.base import TemplateStrategy
-
-    if isinstance(obj, ComponentRef):
-        try:
-            _validate_importable_type(type(obj), path, root)
-        except ValidationError as error:
-            if policy is not None:
-                return policy.unknown_component(obj, position, str(error))
-            raise
-        return {
-            "type": _find_registered_name(type(obj)) or _dotted_path(type(obj)),
-            "params": {"role": obj.role, "slot": obj.slot},
-        }
-
-    source_declaration = (
-        isinstance(obj, TemplateStrategy)
-        and type(obj).__init__ is TemplateStrategy.__init__
-    )
-    if isinstance(obj, TemplateStrategy):
-        parameters = inspect.signature(type(obj).__init__).parameters
-        if not source_declaration and "pipeline" in parameters:
-            raise ValidationError(
-                f"Cannot serialize {_path_text(path, root)}: "
-                f"{type(obj).__name__} overrides __init__ with a pipeline "
-                "parameter, so its declaration transformation cannot be "
-                "reconstructed; define _registry_spec."
-            )
-
     try:
         _validate_importable_type(type(obj), path, root)
     except ValidationError as error:
@@ -826,47 +579,14 @@ def _to_spec(
             f"Cannot serialize {_path_text(path, root)}: reference cycle detected"
         )
     if identity in seen:
-        separate = (
-            isinstance(obj, (Stage, Pipeline, Branch, Loop, Repeat))
-            or structural_condition
-            or seen[identity][2]
-        )
         raise ValidationError(
             f"Cannot serialize {_path_text(path, root)}: shares an object with "
-            f"{seen[identity][1]}; "
-            + (
-                "use separate instances."
-                if separate
-                else "use a ComponentRef to the same slot."
-            )
+            f"{seen[identity][1]}; use separate instances."
         )
     active.add(identity)
-    seen[identity] = (obj, _path_text(path, root), structural_condition)
+    seen[identity] = (obj, _path_text(path, root))
     try:
         try:
-            if isinstance(obj, TemplateStrategy):
-                return _constructor_spec(
-                    obj,
-                    path,
-                    active,
-                    seen,
-                    root,
-                    strict=True,
-                    source_declaration=source_declaration,
-                    position=position,
-                    policy=policy,
-                )
-            if isinstance(obj, (Pipeline, Repeat, Loop, Branch, Stage)):
-                return _constructor_spec(
-                    obj,
-                    path,
-                    active,
-                    seen,
-                    root,
-                    strict=True,
-                    position=position,
-                    policy=policy,
-                )
             return _to_spec_reflected(
                 obj, path, active, seen, root, position=position, policy=policy
             )
@@ -882,7 +602,7 @@ def _to_spec_reflected(
     obj: Any,
     path: tuple[object, ...],
     active: set[int],
-    seen: dict[int, tuple[Any, str, bool]],
+    seen: dict[int, tuple[Any, str]],
     root: str = "value",
     *,
     position: Position | None = None,
@@ -902,22 +622,16 @@ def _to_spec_reflected(
 
 def _to_spec_with_unknown(obj: Any, *, position: Position, policy: Any) -> Any:
     """Serialize ``obj`` with a policy that records unwritable values."""
-    from saealib.strategies.base import TemplateStrategy
-
-    root = "declaration" if isinstance(obj, TemplateStrategy) else "value"
-    return _to_spec(obj, (), set(), {}, root, position=position, policy=policy)
+    return _to_spec(obj, (), set(), {}, "value", position=position, policy=policy)
 
 
 def to_spec(obj: Any) -> Any:
     """Serialize a component or declaration into a registry spec.
 
-    Values are represented with nested type/parameter mappings. A
-    ``TemplateStrategy`` instance serializes its source declaration when its
-    constructor is inherited from ``TemplateStrategy``. Built-in strategy
-    specs retain their constructor parameters. Pipelines use ``stages`` as
-    their sequence parameter, and Stage identity overrides are stored separately from
-    constructor parameters. Callable references and structural values are
-    preserved when they can be rebuilt from an importable path.
+    Values are represented with nested type/parameter mappings. Built-in
+    strategy specs retain their constructor parameters. Callable references
+    and structural values are preserved when they can be rebuilt from an
+    importable path.
 
     Parameters
     ----------
@@ -941,19 +655,12 @@ def to_spec(obj: Any) -> Any:
     represented as a list and ``**kwargs`` are merged into the parameter
     mapping. With ``*args``, other constructor parameters are supported only
     as keyword-only identity fields; otherwise, define ``_registry_spec``.
-    ``_registry_spec`` overrides reflection. A template strategy
-    whose constructor inherits :class:`TemplateStrategy` preserves its source
-    declaration. A subclass that overrides ``__init__`` and accepts
-    ``pipeline`` must define ``_registry_spec`` because the transformation of
-    that argument cannot be inferred. Overridden constructors must store their
-    arguments unchanged in same-named attributes, or define ``_registry_spec``.
+    ``_registry_spec`` overrides reflection. Overridden constructors must store
+    their arguments unchanged in same-named attributes, or define ``_registry_spec``.
     Non-importable local classes and shared instances are rejected with a
     location.
     """
-    from saealib.strategies.base import TemplateStrategy
-
-    root = "declaration" if isinstance(obj, TemplateStrategy) else "value"
-    return _to_spec(obj, (), set(), {}, root)
+    return _to_spec(obj, (), set(), {}, "value")
 
 
 def _strip_params(spec: Any, *names: str) -> Any:

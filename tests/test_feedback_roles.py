@@ -48,7 +48,7 @@ def _problem(n_obj: int = 1) -> Problem:
         func=lambda x: np.array([float(np.sum(x))] * n_obj),
         dim=1,
         n_obj=n_obj,
-        direction=[-1.0] * n_obj,
+        direction=np.array([-1.0] * n_obj),
         lb=[-1.0],
         ub=[1.0],
     )
@@ -238,7 +238,7 @@ def test_a_renamed_role_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(FeedbackBuilder):
-            def build(
+            def build(  # ty: ignore[lost-keyword-for-regular-parameter]
                 self,
                 candidates,
                 prediction,

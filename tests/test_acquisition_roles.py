@@ -88,7 +88,7 @@ def _progress(decision_count: int = 0) -> Progress:
 
 def _state(generator: np.random.Generator) -> dict:
     """Return the generator state, so an assertion cannot compare objects."""
-    return copy.deepcopy(generator.bit_generator.state)
+    return dict(copy.deepcopy(generator.bit_generator.state))
 
 
 def _first_score(scores: list[np.ndarray]) -> np.ndarray:
@@ -290,7 +290,7 @@ def test_a_renamed_role_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(AcquisitionFunction):
-            def evaluate(
+            def evaluate(  # ty: ignore[lost-keyword-for-regular-parameter]
                 self,
                 candidates,
                 prediction,

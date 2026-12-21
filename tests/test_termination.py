@@ -97,16 +97,16 @@ class TestTerminationInit:
 
     def test_non_callable_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="must be callable"):
-            Termination(42)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            Termination(42)
 
     def test_mixed_callable_and_non_callable_raises(self) -> None:
         with pytest.raises(TypeError, match="must be callable"):
-            Termination(max_fe(100), "not_callable")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            Termination(max_fe(100), "not_callable")
 
     def test_condition_is_read_only(self) -> None:
         t = Termination(max_fe(100))
         with pytest.raises(AttributeError):
-            t.condition = max_gen(50)  # type: ignore  # assigning condition slot; declared type is wider than TerminationCondition
+            t.condition = max_gen(50)  # read-only condition slot
 
 
 # ===========================================================================
@@ -285,7 +285,7 @@ class TestTerminationEdgeCases:
         t = Termination(max_fe(5))
         ctx = _make_ctx(fe=0)
         for i in range(10):
-            ctx.fe = i
+            setattr(ctx, "fe", i)
             if i < 5:
                 assert t.is_terminated(ctx) is False
             else:
@@ -303,7 +303,7 @@ class TestTerminationConditionOperators:
         assert isinstance(max_gen(50), TerminationCondition)
 
     def test_call_returns_bool(self) -> None:
-        cond = TerminationCondition(lambda ctx: ctx.fe)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        cond = TerminationCondition(lambda ctx: ctx.fe)
         result = cond(_make_ctx(fe=5))
         assert result is True
         assert isinstance(result, bool)
@@ -341,7 +341,7 @@ class TestTerminationConditionOperators:
 
     def test_non_callable_raises_type_error(self) -> None:
         with pytest.raises(TypeError, match="must be callable"):
-            TerminationCondition(42)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            TerminationCondition(42)
 
     def test_qualname_reflects_composition(self) -> None:
         assert "max_fe(100)" in (max_fe(100) | max_gen(50)).__qualname__

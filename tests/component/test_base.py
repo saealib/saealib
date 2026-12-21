@@ -427,7 +427,7 @@ def test_an_abstract_component_is_completed_by_a_concrete_subclass() -> None:
             self.total = 1
 
     with pytest.raises(TypeError):
-        Role()
+        Role()  # ty: ignore[abstract-class-instantiation]
 
     component = Concrete()
     component.step()

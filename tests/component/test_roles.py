@@ -6,6 +6,7 @@ import abc
 import gc
 import threading
 import weakref
+from typing import Any
 
 import numpy as np
 import pytest
@@ -193,7 +194,7 @@ def test_an_override_without_a_receiver_is_rejected() -> None:
     with pytest.raises(ConfigurationError) as info:
 
         class NoReceiver(Fitter):
-            def fit():  # ty: ignore[invalid-method-override]
+            def fit():  # ty: ignore[incompatible-method-override]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -298,7 +299,7 @@ def test_an_override_with_var_keyword_cannot_absorb_a_required_parameter() -> No
     with pytest.raises(ConfigurationError) as info:
 
         class Absorbed(Fitter):
-            def fit(self, **options):
+            def fit(self, **options):  # ty: ignore[incompatible-method-override]
                 return options
 
     assert info.value.code == "role_signature_mismatch"
@@ -374,7 +375,7 @@ def test_an_override_that_renames_a_role_parameter_is_rejected() -> None:
     with pytest.raises(ConfigurationError) as info:
 
         class Renamed(Fitter):
-            def fit(self, data, surrogate=None):  # ty: ignore[invalid-method-override]
+            def fit(self, data, surrogate=None):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -396,7 +397,7 @@ def test_an_override_that_adds_a_required_parameter_is_rejected() -> None:
     with pytest.raises(ConfigurationError) as info:
 
         class Required(Fitter):
-            def fit(self, data, model=None, *, weights):  # ty: ignore[invalid-method-override]
+            def fit(self, data, model=None, *, weights):  # ty: ignore[incompatible-method-override]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -418,7 +419,7 @@ def test_an_override_that_makes_a_parameter_positional_only_is_rejected() -> Non
     with pytest.raises(ConfigurationError) as info:
 
         class PositionalOnly(Fitter):
-            def fit(self, data, /, model=None):  # ty: ignore[invalid-method-override]
+            def fit(self, data, /, model=None):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -440,7 +441,7 @@ def test_an_override_that_removes_a_role_parameter_is_rejected() -> None:
     with pytest.raises(ConfigurationError) as info:
 
         class Removed(Fitter):
-            def fit(self, data):  # ty: ignore[invalid-method-override]
+            def fit(self, data):  # ty: ignore[incompatible-method-override]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -609,7 +610,7 @@ def test_a_role_rejected_at_class_creation_does_not_block_later_registrations() 
     with pytest.raises(ConfigurationError) as info:
 
         class Rejected(Base):
-            def fit(self, wrong):  # ty: ignore[invalid-method-override]
+            def fit(self, wrong):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -632,9 +633,10 @@ def test_a_signature_diagnostic_reads_the_builtin_class_name() -> None:
     from saealib.component.base import ComponentMeta
 
     class NameMeta(ComponentMeta):
-        @property
-        def __name__(self):
-            raise RuntimeError("the metaclass name must not run")
+        def __getattribute__(self, name: str) -> Any:
+            if name == "__name__":
+                raise RuntimeError("the metaclass name must not run")
+            return super().__getattribute__(name)
 
     class Base(Component, metaclass=NameMeta):
         def fit(self, data):
@@ -645,7 +647,7 @@ def test_a_signature_diagnostic_reads_the_builtin_class_name() -> None:
     with pytest.raises(ConfigurationError) as info:
 
         class Bad(Base):
-            def fit(self, wrong):  # ty: ignore[invalid-method-override]
+            def fit(self, wrong):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return None
 
     assert info.value.code == "role_signature_mismatch"
@@ -655,9 +657,10 @@ def test_a_conflict_diagnostic_reads_the_builtin_class_name() -> None:
     from saealib.component.base import ComponentMeta
 
     class NameMeta(ComponentMeta):
-        @property
-        def __name__(self):
-            raise RuntimeError("the metaclass name must not run")
+        def __getattribute__(self, name: str) -> Any:
+            if name == "__name__":
+                raise RuntimeError("the metaclass name must not run")
+            return super().__getattribute__(name)
 
     class Left(Component, metaclass=NameMeta):
         def fit(self, data):
@@ -790,7 +793,7 @@ def test_registering_a_role_rejects_a_base_that_already_has_a_descendant() -> No
             return None
 
     class Child(Base):
-        def fit(self, wrong):
+        def fit(self, data):
             return None
 
     with pytest.raises(ConfigurationError) as info:
@@ -938,7 +941,7 @@ def test_a_subclass_hook_is_not_called_while_checking_a_role() -> None:
             calls.append(candidate)
             return True
 
-        def fit(self, wrong):
+        def fit(self, data):
             return None
 
     class Fitter(Component):
@@ -1113,7 +1116,7 @@ def test_a_class_method_or_static_method_role_is_rejected_at_registration(
 def test_a_role_method_cannot_default_a_parameter_to_a_population() -> None:
     from saealib.population import Population, PopulationAttribute
 
-    population = Population([PopulationAttribute("id", "int64", (), -1)], 1)
+    population = Population([PopulationAttribute("id", np.int64, (), -1)], 1)
 
     class Fitter(Component):
         def fit(self, data=population):
@@ -1141,7 +1144,7 @@ def test_an_abstract_role_method_still_blocks_instantiation() -> None:
 
     assert "fit" in Abstract.__abstractmethods__
     with pytest.raises(TypeError):
-        Abstract()
+        Abstract()  # ty: ignore[abstract-class-instantiation]
 
 
 def test_a_failed_wrapper_installation_publishes_no_role() -> None:

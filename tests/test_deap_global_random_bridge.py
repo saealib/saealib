@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple
 
 from saealib._rng import (
     seeded_global_numpy_random,
@@ -14,7 +16,7 @@ from saealib._rng import (
 )
 
 
-def _state_after_one_seed_draw(seed: int) -> dict[str, Any]:
+def _state_after_one_seed_draw(seed: int) -> Mapping[str, Any]:
     rng = np.random.default_rng(seed)
     rng.integers(0, 2**32)
     return rng.bit_generator.state
@@ -49,22 +51,24 @@ def test_seeded_global_random_restores_state_when_body_raises() -> None:
 
 def test_seeded_global_numpy_random_restores_state_after_success() -> None:
     np.random.seed(123)  # noqa: NPY002
-    before = np.random.get_state()  # noqa: NPY002
+    before = random_state_tuple(np.random.get_state())  # noqa: NPY002
     with seeded_global_numpy_random(np.random.default_rng(1)):
-        assert not _numpy_global_state_equals(np.random.get_state(), before)  # noqa: NPY002
-    after = np.random.get_state()  # noqa: NPY002
+        current = random_state_tuple(np.random.get_state())  # noqa: NPY002
+        assert not _numpy_global_state_equals(current, before)
+    after = random_state_tuple(np.random.get_state())  # noqa: NPY002
     assert _numpy_global_state_equals(after, before)
 
 
 def test_seeded_global_numpy_random_restores_state_when_body_raises() -> None:
     np.random.seed(123)  # noqa: NPY002
-    before = np.random.get_state()  # noqa: NPY002
+    before = random_state_tuple(np.random.get_state())  # noqa: NPY002
     with (
         pytest.raises(RuntimeError, match="body failure"),
         seeded_global_numpy_random(np.random.default_rng(1)),
     ):
         raise RuntimeError("body failure")
-    assert _numpy_global_state_equals(np.random.get_state(), before)  # noqa: NPY002
+    current = random_state_tuple(np.random.get_state())  # noqa: NPY002
+    assert _numpy_global_state_equals(current, before)
 
 
 def test_seeded_global_random_body_sees_state_derived_from_generator() -> None:

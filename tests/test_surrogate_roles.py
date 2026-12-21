@@ -11,6 +11,7 @@ import pickle
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 from saealib.component._bindings import _binding_of
 from saealib.component.roles import ParameterKind, role_method, roles_of
@@ -104,28 +105,32 @@ def test_the_role_parameters_are_the_arrays_the_bases_take() -> None:
     for parameter in fit.parameters:
         assert parameter.kind is ParameterKind.POSITIONAL_OR_KEYWORD
         assert not parameter.has_default
-    assert role_method(Surrogate, "predict").parameter_names == ("test_x",)
-    assert role_method(ComparisonSurrogate, "predict_proba").parameter_names == (
-        "test_x",
-    )
-    assert role_method(ConstraintHandler, "repair").parameter_names == (
+    assert require(role_method(Surrogate, "predict")).parameter_names == ("test_x",)
+    assert require(
+        role_method(ComparisonSurrogate, "predict_proba")
+    ).parameter_names == ("test_x",)
+    assert require(role_method(ConstraintHandler, "repair")).parameter_names == (
         "x",
         "constraints",
         "lb",
         "ub",
     )
-    assert role_method(ConstraintHandler, "compute_cv").parameter_names == (
+    assert require(role_method(ConstraintHandler, "compute_cv")).parameter_names == (
         "constraints",
         "x",
         "g",
     )
-    assert role_method(ConstraintHandler, "augment_objective").parameter_names == (
+    assert require(
+        role_method(ConstraintHandler, "augment_objective")
+    ).parameter_names == (
         "f",
         "constraints",
         "x",
         "g",
     )
-    assert role_method(ConstraintHandler, "on_generation_end").parameter_names == (
+    assert require(
+        role_method(ConstraintHandler, "on_generation_end")
+    ).parameter_names == (
         "gen",
         "population",
     )
@@ -180,7 +185,7 @@ def test_a_renamed_surrogate_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(Surrogate):
-            def fit(self, renamed, train_y):
+            def fit(self, renamed, train_y):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return None
 
             def predict(self, test_x):
@@ -197,7 +202,7 @@ def test_a_renamed_handler_parameter_is_refused() -> None:
             def compute_cv(self, constraints, x, g):
                 return 0.0
 
-            def repair(self, point, constraints, lb, ub):
+            def repair(self, point, constraints, lb, ub):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return point
 
     assert refused.value.code == "role_signature_mismatch"

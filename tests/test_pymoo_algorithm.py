@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import cast
 
 import numpy as np
 import pytest
@@ -385,7 +385,7 @@ class TestPymooSyncPopulationIdContinuity:
         algorithm_tell(algo, ctx, cand, _DummyProvider())
 
         pymoo_ids = np.asarray(
-            cast(Any, algo._working_engine.pop).get("saealib_candidate_id"),
+            algo._working_engine.pop.get("saealib_candidate_id"),
             dtype=np.int64,
         )
         np.testing.assert_array_equal(ctx.population.get_array("id"), pymoo_ids)
@@ -435,8 +435,12 @@ class TestPymooSyncPopulationIdContinuity:
 
         survivors = _candidate_ids(algo._working_engine.pop)
         np.testing.assert_array_equal(survivors, ctx.population.get_array("id"))
-        assert set(selected.get_array("id")) <= set(survivors)
-        assert not set(np.delete(infill_ids, selected_idx)).intersection(survivors)
+        assert set(selected.get_array("id").tolist()) <= set(
+            np.asarray(survivors).tolist()
+        )
+        assert not set(np.delete(infill_ids, selected_idx).tolist()).intersection(
+            np.asarray(survivors).tolist()
+        )
 
     def test_missing_survivor_provenance_is_rejected(self):
         problem = _make_problem()

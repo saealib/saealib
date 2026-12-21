@@ -11,6 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import saealib
+import saealib.identity
 
 SOURCE_ROOT = Path(saealib.__file__).resolve().parent
 

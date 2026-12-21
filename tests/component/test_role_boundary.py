@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 import saealib.component.boundary as boundary
 from saealib.component import (
@@ -242,12 +243,12 @@ def test_a_role_entered_from_a_handler_gets_a_fresh_boundary_and_context() -> No
 
     assert reentrant == [[0]]
     assert writes.names == ["touched"]
-    assert [record.position for record in hooks.trace] == [
+    assert [record.position for record in require(hooks.trace)] == [
         root,
         child_position,
         root,
     ]
-    assert [(record.sequence, record.parent) for record in hooks.trace] == [
+    assert [(record.sequence, record.parent) for record in require(hooks.trace)] == [
         (0, None),
         (1, 0),
         (2, None),
@@ -275,7 +276,11 @@ def test_a_call_through_another_component_is_a_new_boundary() -> None:
 
     assert first.step(second) == "internal"
     assert writes.names == []
-    assert [record.method for record in hooks.trace] == ["step", "step", "step"]
+    assert [record.method for record in require(hooks.trace)] == [
+        "step",
+        "step",
+        "step",
+    ]
 
 
 def test_an_exception_in_a_role_method_leaves_the_next_call_working() -> None:
@@ -301,13 +306,13 @@ def test_an_exception_in_a_role_method_leaves_the_next_call_working() -> None:
         breaker.step(1)
 
     assert [event.phase for event in events] == ["before"]
-    assert [record.status for record in hooks.trace] == ["failed"]
+    assert [record.status for record in require(hooks.trace)] == ["failed"]
 
     breaker.fail = False
     writes.names.clear()
     assert breaker.step(2) == 2
     assert [event.phase for event in events] == ["before", "before", "after"]
-    assert [record.status for record in hooks.trace] == ["failed", "ok"]
+    assert [record.status for record in require(hooks.trace)] == ["failed", "ok"]
     assert writes.names == []
 
 
@@ -387,7 +392,7 @@ def test_a_saved_context_does_not_keep_the_invocation_active() -> None:
     saves.saved.run(saves.step, 1)
 
     assert [event.phase for event in events] == ["before", "after", "before", "after"]
-    assert [(record.sequence, record.parent) for record in hooks.trace] == [
+    assert [(record.sequence, record.parent) for record in require(hooks.trace)] == [
         (0, None),
         (1, None),
     ]
@@ -421,7 +426,7 @@ def test_an_unbound_component_runs_the_author_function(
         ),
     )
     component = Fitter()
-    plain = boundary._role_wrapper_contract(Fitter.__dict__["fit"]).function
+    plain = require(boundary._role_wrapper_contract(Fitter.__dict__["fit"])).function
 
     assert plain is not None
     assert component.fit([1], 2) == plain(component, [1], 2)
@@ -760,7 +765,7 @@ def test_a_super_call_runs_one_boundary() -> None:
     assert child.ask(2) == 3
     assert child.calls == 1
     assert [event.phase for event in events] == ["before", "after"]
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
 
 
 def test_a_super_chain_without_hooks_enters_the_role_context_once(
@@ -808,7 +813,7 @@ def test_a_recursive_role_call_runs_one_boundary() -> None:
 
     assert counter.countdown(3) == 3
     assert [event.phase for event in events] == ["before", "after"]
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
 
 
 def test_a_nested_role_call_runs_no_second_id_pass() -> None:
@@ -836,7 +841,7 @@ def test_a_nested_role_call_runs_no_second_id_pass() -> None:
     counter.countdown(_population([-1]), 1)
 
     assert counter.seen == [[0], [-1]]
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
 
 
 def test_a_call_through_another_role_method_is_not_recursive() -> None:
@@ -857,7 +862,7 @@ def test_a_call_through_another_role_method_is_not_recursive() -> None:
 
     component.a(1)
 
-    assert [record.method for record in hooks.trace] == ["a", "b", "a"]
+    assert [record.method for record in require(hooks.trace)] == ["a", "b", "a"]
 
 
 def test_a_parent_role_and_a_child_role_are_separate_boundaries() -> None:
@@ -892,7 +897,10 @@ def test_a_parent_role_and_a_child_role_are_separate_boundaries() -> None:
         child_position,
         root,
     ]
-    assert [record.position for record in hooks.trace] == [root, child_position]
+    assert [record.position for record in require(hooks.trace)] == [
+        root,
+        child_position,
+    ]
 
 
 def test_a_subclass_override_gets_its_own_wrapper() -> None:
@@ -917,7 +925,7 @@ def test_a_subclass_override_gets_its_own_wrapper() -> None:
     override = Override()
     _bind(override, hooks=hooks)
     assert override.step(1) == 1
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
 
 
 def test_events_are_built_only_for_a_subscriber(
@@ -942,7 +950,7 @@ def test_events_are_built_only_for_a_subscriber(
 
     worker.step(1)
     assert built == []
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
 
     hooks.subscribe(lambda event: None, role="worker")
     worker.step(2)
@@ -1104,8 +1112,8 @@ def test_an_absorbed_keyword_only_role_argument_is_reported_by_its_role_name() -
         absorbing_inputs["scale"][0] = 9.0
     for inputs in (absorbing_inputs, absorbing_events[1].inputs):
         assert "scale" not in inputs["options"]
-    naming_facts = dict(naming_hooks.trace[0].inputs)
-    absorbing_facts = dict(absorbing_hooks.trace[0].inputs)
+    naming_facts = dict(require(naming_hooks.trace)[0].inputs)
+    absorbing_facts = dict(require(absorbing_hooks.trace)[0].inputs)
     assert absorbing_facts["scale"] == naming_facts["scale"]
     assert "scale" not in absorbing_facts["options"]
 
@@ -1113,7 +1121,7 @@ def test_an_absorbed_keyword_only_role_argument_is_reported_by_its_role_name() -
     naming.step(1)
 
     assert "scale" not in absorbing_events[2].inputs
-    assert "scale" not in dict(absorbing_hooks.trace[1].inputs)
+    assert "scale" not in dict(require(absorbing_hooks.trace)[1].inputs)
 
 
 def test_a_variadic_receiver_with_another_name_reports_the_role_value() -> None:
@@ -1151,7 +1159,7 @@ def test_a_variadic_receiver_with_another_name_reports_the_role_value() -> None:
     assert inputs["owner"] == ("extra",)
     assert inputs["value"] is not value
     np.testing.assert_array_equal(inputs["value"], value)
-    assert dict(hooks.trace[0].inputs)["value"] == ("array", (3,), "float64")
+    assert dict(require(hooks.trace)[0].inputs)["value"] == ("array", (3,), "float64")
 
 
 def test_a_positional_only_receiver_absorbs_the_keyword_that_has_its_name() -> None:
@@ -1258,7 +1266,7 @@ def test_a_keyword_that_names_the_receiver_reaches_the_author() -> None:
     _bind(component, hooks=hooks)
 
     assert component.collision(self=3) == 3
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
 
 
 def test_the_author_signature_stays_visible() -> None:
@@ -1292,7 +1300,7 @@ def test_a_wrapper_is_recognized_by_code_identity() -> None:
 
         class Renamed(Parent):
             @wraps(Parent.step)
-            def step(self, renamed):
+            def step(self, renamed):  # ty: ignore[incompatible-attribute-override]
                 return renamed
 
     assert info.value.code == "role_signature_mismatch"
@@ -1309,7 +1317,7 @@ def test_a_wrapper_is_recognized_by_code_identity() -> None:
     _bind(decorated, hooks=hooks, notifier=writes)
 
     assert decorated.step(1) == 1
-    assert len(hooks.trace) == 1
+    assert len(require(hooks.trace)) == 1
     assert writes.names == []
 
 
@@ -1356,7 +1364,7 @@ def test_an_override_with_a_renamed_role_parameter_is_still_rejected() -> None:
     with pytest.raises(ConfigurationError) as info:
 
         class Renamed(Fitter):
-            def fit(self, values):
+            def fit(self, values):  # ty: ignore[lost-keyword-for-regular-parameter]
                 return values
 
     assert "does not accept parameter 'data'" in str(info.value)
@@ -1394,9 +1402,9 @@ def test_an_abstract_role_method_is_kept_abstract() -> None:
         pass
 
     with pytest.raises(TypeError):
-        Abstract()
+        Abstract()  # ty: ignore[abstract-class-instantiation]
     with pytest.raises(TypeError):
-        Concrete()
+        Concrete()  # ty: ignore[abstract-class-instantiation]
 
 
 def test_trace_records_follow_the_calls_in_order() -> None:
@@ -1438,8 +1446,8 @@ def test_trace_records_follow_the_calls_in_order() -> None:
     worker.prepare(np.ones(3), scale=2.0)
     worker.submit(population)
 
-    assert [record.sequence for record in hooks.trace] == [0, 1, 2]
-    parent, child, submit = hooks.trace
+    assert [record.sequence for record in require(hooks.trace)] == [0, 1, 2]
+    parent, child, submit = require(hooks.trace)
     assert (parent.method, parent.parent, child.method, child.parent) == (
         "prepare",
         None,
@@ -1471,7 +1479,7 @@ def test_trace_entry_facts_and_ids_survive_a_mutating_role() -> None:
 
     component.step(population)
 
-    record = hooks.trace[0]
+    record = require(hooks.trace)[0]
     assert record.inputs == (("population", ("population", 2)),)
     assert [int(value) for value in record.input_ids[0]] == [7, 8]
     assert record.output == ("population", 1)
@@ -1504,7 +1512,7 @@ def test_trace_records_facts_and_ids_before_the_handlers() -> None:
 
     echo.step(_population([7, 8]))
 
-    record = hooks.trace[0]
+    record = require(hooks.trace)[0]
     assert record.inputs == (("value", ("population", 2)),)
     assert [int(value) for value in record.input_ids[0]] == [7, 8]
     assert record.output == ("population", 1)
@@ -1524,7 +1532,7 @@ def test_a_failed_call_keeps_a_failed_record() -> None:
     with pytest.raises(RuntimeError, match="failed"):
         breaker.step(_population([7]))
 
-    record = hooks.trace[0]
+    record = require(hooks.trace)[0]
     assert record.status == "failed"
     assert record.inputs == (("value", ("population", 1)),)
     assert [int(value) for value in record.input_ids[0]] == [7]
@@ -1747,7 +1755,7 @@ def test_the_event_binding_uses_the_real_signature_not_wrapped_metadata() -> Non
     _bind(cyclic, hooks=cyclic_hooks)
 
     assert cyclic.step(4) == 4
-    assert cyclic_hooks.trace[0].inputs == (("value", None),)
+    assert require(cyclic_hooks.trace)[0].inputs == (("value", None),)
 
 
 def test_a_returned_named_tuple_output_is_rebuilt_from_make() -> None:
@@ -1777,6 +1785,7 @@ def test_a_returned_named_tuple_output_is_rebuilt_from_make() -> None:
 def test_a_tuple_subclass_output_is_rebuilt_through_make() -> None:
     class Pair(tuple):
         _fields = ("values", "label")
+        via: Any
 
         def __new__(cls, values, label, *, via):
             instance = super().__new__(cls, (values, label))
@@ -1963,11 +1972,15 @@ def test_a_record_of_another_run_is_not_a_parent() -> None:
     outer.step(1)
     outer.step(2)
 
-    assert [(record.sequence, record.parent) for record in inner_hooks.trace] == [
+    assert [
+        (record.sequence, record.parent) for record in require(inner_hooks.trace)
+    ] == [
         (0, None),
         (1, None),
     ]
-    assert [(record.sequence, record.parent) for record in outer_hooks.trace] == [
+    assert [
+        (record.sequence, record.parent) for record in require(outer_hooks.trace)
+    ] == [
         (0, None),
         (1, None),
     ]

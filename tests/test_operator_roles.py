@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import copy
 import pickle
+from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 from saealib.comparators import SingleObjectiveComparator
 from saealib.component._bindings import (
@@ -117,17 +119,19 @@ def test_the_rng_parameter_has_no_definition_time_generator() -> None:
         parameters = {parameter.name: parameter for parameter in definition.parameters}
         assert parameters["rng"].default is None
         assert parameters["rng"].kind is ParameterKind.POSITIONAL_OR_KEYWORD
-    assert role_method(Crossover, "crossover_batch").parameter_names == (
+    assert require(role_method(Crossover, "crossover_batch")).parameter_names == (
         "parents_batch",
         "bounds",
         "rng",
     )
-    assert role_method(Mutation, "mutate").parameter_names == (
+    assert require(role_method(Mutation, "mutate")).parameter_names == (
         "p",
         "mutate_range",
         "rng",
     )
-    assert role_method(DuplicateElimination, "find_duplicates").parameter_names == (
+    assert require(
+        role_method(DuplicateElimination, "find_duplicates")
+    ).parameter_names == (
         "off_x",
         "pop_x",
     )
@@ -200,7 +204,9 @@ def test_a_renamed_role_parameter_is_refused() -> None:
     with pytest.raises(ConfigurationError) as refused:
 
         class Renamed(Crossover):
-            def crossover_batch(self, parents, bounds=None, rng=None):
+            def crossover_batch(  # ty: ignore[lost-keyword-for-regular-parameter]
+                self, parents, bounds=None, rng=None
+            ):
                 return parents
 
     assert refused.value.code == "role_signature_mismatch"
@@ -277,9 +283,9 @@ def test_with_post_returns_a_copy_that_still_draws() -> None:
     np.testing.assert_array_equal(shifted, plain[0] + 1.0)
 
 
-def _state(generator: np.random.Generator) -> dict:
+def _state(generator: np.random.Generator) -> dict[str, Any]:
     """Return the generator state, so an assertion cannot compare objects."""
-    return copy.deepcopy(generator.bit_generator.state)
+    return dict(copy.deepcopy(generator.bit_generator.state))
 
 
 def _tie_pool() -> Population:

@@ -1520,7 +1520,7 @@ class TestDominatesMany:
                 return ParetoDominator().dominance_matrix(f, direction)
 
         with pytest.raises(TypeError, match="dominates_many"):
-            MinimalDominator()
+            MinimalDominator()  # ty: ignore[abstract-class-instantiation]
 
     # -----------------------------------------------------------------------
     # 2. ParetoDominator.dominates_many agrees exactly with dominates()

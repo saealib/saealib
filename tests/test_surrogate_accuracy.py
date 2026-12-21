@@ -117,7 +117,7 @@ class TestSurrogateAccuracy:
 
 def test_accuracy_evaluator_is_abstract():
     with pytest.raises(TypeError):
-        AccuracyEvaluator()  # type: ignore[abstract]  # intentional: testing abstract instantiation raises TypeError
+        AccuracyEvaluator()  # ty: ignore[abstract-class-instantiation]  # intentional: testing abstract instantiation raises TypeError
 
 
 # ---------------------------------------------------------------------------

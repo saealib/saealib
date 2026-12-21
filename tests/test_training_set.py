@@ -416,9 +416,17 @@ class TestKNNObjectiveSet:
             def x(self):
                 return super().x
 
+            @x.setter
+            def x(self, value: Any) -> None:
+                raise AttributeError("x is read-only")
+
             @property
             def f(self):
                 return super().f
+
+            @f.setter
+            def f(self, value: Any) -> None:
+                raise AttributeError("f is read-only")
 
         arc = CustomArchive(_ATTRS, init_capacity=8)
         for i in range(4):

@@ -520,15 +520,16 @@ class _CrossoverUnbatched(Crossover):
         self,
         parent: np.ndarray,
         bounds: tuple[np.ndarray, np.ndarray] | None = None,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
+        del bounds, rng
         return np.array([parent[0], parent[1]])
 
 
 class TestCrossoverBatchRequired:
     def test_crossover_batch_is_required(self):
         with pytest.raises(TypeError, match="crossover_batch"):
-            _CrossoverUnbatched(prob=0.9)
+            _CrossoverUnbatched(prob=0.9)  # ty: ignore[abstract-class-instantiation]
 
 
 class TestCrossoverDerived:
@@ -661,8 +662,10 @@ class _MutationUnbatched(Mutation):
         self,
         p: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
+        del mutate_range
+        assert rng is not None
         # Both branches return p.copy(): the gate draw exists solely so this
         # dummy consumes exactly one rng value per call, making RNG-ordering
         # bugs observable to callers (see class docstring).
@@ -674,8 +677,9 @@ class _MutationUnbatched(Mutation):
         self,
         candidates_batch: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
+        del mutate_range, rng
         self.batch_calls += 1
         return candidates_batch.copy()
 
@@ -687,15 +691,16 @@ class _MutationWithoutBatch(Mutation):
         self,
         p: np.ndarray,
         mutate_range: tuple,
-        rng: np.random.Generator = np.random.default_rng(),
+        rng: np.random.Generator | None = None,
     ) -> np.ndarray:
+        del mutate_range, rng
         return p.copy()
 
 
 class TestMutationBatchRequired:
     def test_mutate_batch_is_required(self):
         with pytest.raises(TypeError, match="mutate_batch"):
-            _MutationWithoutBatch()
+            _MutationWithoutBatch()  # ty: ignore[abstract-class-instantiation]
 
 
 class TestMutationDerived:

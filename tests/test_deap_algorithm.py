@@ -8,6 +8,8 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from saealib.problem.constraint import InequalityConstraint
+
 deap = pytest.importorskip("deap")
 
 from _algorithm_boundary import StandaloneState  # noqa: E402
@@ -89,9 +91,7 @@ def _run(
         )
         best.append(float(np.min(offspring.get_array("f"))))
         algorithm_tell(algo, state, offspring, provider)
-    centroid = np.asarray(
-        cast(Any, algo._working_strategy).centroid, dtype=float
-    ).copy()
+    centroid = np.asarray(algo._working_strategy.centroid, dtype=float).copy()
     return state.population.get_array("x").copy(), best, last_x, centroid
 
 
@@ -162,7 +162,9 @@ def _constrained_problem() -> Problem:
         direction=np.array([-1.0]),
         lb=[-1.0, -1.0],
         ub=[1.0, 1.0],
-        constraints=[lambda x: float(np.sum(np.asarray(x))) - 0.5],
+        constraints=[
+            InequalityConstraint(lambda x: float(np.sum(np.asarray(x))) - 0.5)
+        ],
     )
 
 

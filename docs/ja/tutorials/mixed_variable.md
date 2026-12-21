@@ -71,6 +71,7 @@ print(result.x, result.f)
 ```
 
 `GA`は、変数の型ごとに専用の交叉と突然変異の演算子（整数用の`CrossoverIntegerSBX`/`MutationIntegerUniform`、カテゴリ変数用の`CrossoverCategorical`/`MutationCategorical`）を既定で備えており、`variables`を渡すだけで型に応じた探索が行われます。
+これらの既定の型別演算子は、`GA`の構築時に連続変数用の`crossover`/`mutation`から確率をコピーします。構築後に基準の確率を直接または`SetParameter`で変更しても、型別演算子の確率は更新されません。型ごとの確率を個別に制御する場合は、`integer_crossover`、`integer_mutation`、`categorical_crossover`、`categorical_mutation`を明示的に渡してください。
 
 `PSO`は速度に基づく更新方式のため、整数変数とカテゴリ変数を正しく扱えません。
 

@@ -29,7 +29,7 @@ page_type: concept
 
 連続変数だけの問題であれば、この中から1つを選んで`GA(crossover=..., ...)`に渡せばよいです。 `CrossoverBLXAlpha`/`CrossoverUniform`は無制約な問題で素直に使え、境界を活かした交叉が必要なら`CrossoverSBX`を選ぶ、という判断が基本になります。
 
-設計変数に整数変数やカテゴリ変数が混在する問題では、`GA`は変数の型ごとに異なる`Crossover`インスタンスを使い分けます。`GA`コンストラクタの`integer_crossover`/`categorical_crossover`引数を省略すると、`CrossoverIntegerSBX`/`CrossoverCategorical`が自動的に補われます（`eta`/`prob`は連続変数用の`crossover`から引き継がれます）。`GA.ask()`は親個体を変数型ごとの列に分割し、各`Crossover`を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの`crossover_batch()`を各列に適用し、逐次モードでは型ごとの`crossover()`を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、`integer_crossover`/`categorical_crossover`へ独自クラスを渡す場合、その`n_children`/`n_parents`を連続変数用の`crossover`と一致させる必要があります。一致しない場合は`ConfigurationError`になります。
+設計変数に整数変数やカテゴリ変数が混在する問題では、`GA`は変数の型ごとに異なる`Crossover`インスタンスを使い分けます。`GA`コンストラクタの`integer_crossover`/`categorical_crossover`引数を省略すると、`CrossoverIntegerSBX`/`CrossoverCategorical`が自動的に補われます（`prob`は`GA`の構築時に連続変数用の`crossover`からコピーされます）。構築後に連続変数用の`crossover`の確率を直接または`SetParameter`で変更しても、これらの既定演算子には反映されません。型ごとの確率を個別に制御する場合は、その演算子を明示的に渡してください。`GA.ask()`は親個体を変数型ごとの列に分割し、各`Crossover`を該当する列だけに適用してから結果を組み立て直します。既定のバッチモードでは型ごとの`crossover_batch()`を各列に適用し、逐次モードでは型ごとの`crossover()`を呼び出して従来のペア単位のルーティングと乱数列を保ちます。この仕組み上、`integer_crossover`/`categorical_crossover`へ独自クラスを渡す場合、その`n_children`/`n_parents`を連続変数用の`crossover`と一致させる必要があります。一致しない場合は`ConfigurationError`になります。
 
 変数の型と`Crossover`の対応づけは[Problem](../problem_and_ranking/problem.md)の`variables`引数で決まります。
 

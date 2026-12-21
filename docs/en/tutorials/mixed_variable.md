@@ -73,6 +73,7 @@ print(result.x, result.f)
 ```
 
 `GA` comes with dedicated crossover and mutation operators for each variable type by default (`CrossoverIntegerSBX`/`MutationIntegerUniform` for integers, `CrossoverCategorical`/`MutationCategorical` for categorical variables), so passing `variables` alone gives you type-aware search.
+These default typed operators copy the probability from the continuous-variable `crossover`/`mutation` when the `GA` is constructed. Changing the base probability later, directly or through `SetParameter`, does not update them. Pass `integer_crossover`, `integer_mutation`, `categorical_crossover`, or `categorical_mutation` explicitly to control those probabilities.
 
 `PSO` is a velocity-based update scheme and cannot correctly handle integer and categorical variables.
 

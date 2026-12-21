@@ -627,16 +627,27 @@ class GA(Algorithm):
             mode to preserve it.
         integer_crossover : Crossover, optional
             Crossover operator for integer dimensions.
-            Defaults to ``CrossoverIntegerSBX`` with the same rate as *crossover*.
+            Defaults to ``CrossoverIntegerSBX`` with the rate copied from
+            *crossover* when the ``GA`` is constructed.
         integer_mutation : Mutation, optional
             Mutation operator for integer dimensions.
-            Defaults to ``MutationIntegerUniform`` with the same rate as *mutation*.
+            Defaults to ``MutationIntegerUniform`` with the rate copied from
+            *mutation* when the ``GA`` is constructed.
         categorical_crossover : Crossover, optional
             Crossover operator for categorical dimensions.
-            Defaults to ``CrossoverCategorical`` with the same rate as *crossover*.
+            Defaults to ``CrossoverCategorical`` with the rate copied from
+            *crossover* when the ``GA`` is constructed.
         categorical_mutation : Mutation, optional
             Mutation operator for categorical dimensions.
-            Defaults to ``MutationCategorical`` with the same rate as *mutation*.
+            Defaults to ``MutationCategorical`` with the rate copied from
+            *mutation* when the ``GA`` is constructed.
+
+        Notes
+        -----
+        The default per-type operators do not track later changes to the
+        ``crossover`` or ``mutation`` probability, whether assigned directly
+        or through ``SetParameter``. Pass the per-type operators explicitly to
+        control those probabilities independently.
         """
         super().__init__()
         self.crossover = crossover

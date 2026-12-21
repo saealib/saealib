@@ -3,7 +3,7 @@ from __future__ import annotations
 import numbers
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 
@@ -310,6 +310,13 @@ class RatioEvaluation(EvaluationPlanner):
 class _StrategyRatioPlanner(RatioEvaluation):
     """Ratio planner a driven individual-based strategy builds by default."""
 
+    _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
+        "ratio": (
+            "the strategy sets this planner's ratio every step; change the "
+            "strategy's evaluation_ratio instead"
+        )
+    }
+
 
 @register()
 class TopKEvaluation(EvaluationPlanner):
@@ -349,6 +356,13 @@ class TopKEvaluation(EvaluationPlanner):
 
 class _StrategyTopKPlanner(TopKEvaluation):
     """Top-k planner a driven pre-selection strategy builds by default."""
+
+    _parameter_replacement_advice: ClassVar[Mapping[str, str]] = {
+        "k": (
+            "the strategy sets this planner's k every step; change the "
+            "strategy's n_select instead"
+        )
+    }
 
 
 @dataclass(frozen=True)

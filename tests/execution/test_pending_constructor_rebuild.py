@@ -16,8 +16,11 @@ from saealib import (
     Optimizer,
     Problem,
     RandomInitializer,
+    ReplaceComponent,
     SequentialSelection,
     SetParameter,
+    Transition,
+    TransitionContext,
     TruncationSelection,
     max_gen,
 )
@@ -32,6 +35,15 @@ class _Sibling(Component):
 
     def __init__(self, label: str = "sibling") -> None:
         self.label = label
+
+
+@runtime_parameters("payload")
+class _PayloadMutation(MutationUniform):
+    """Mutation with a declared mutable runtime value."""
+
+    def __init__(self, prob: float = 1.0, *, payload: Any = None) -> None:
+        super().__init__(prob)
+        self.payload = payload
 
 
 @runtime_parameters("tag")
@@ -90,6 +102,17 @@ def _optimizer() -> tuple[Optimizer, _Sibling, _ScaledUniform]:
         termination=max_gen(4),
     )
     return optimizer, sibling, mutation
+
+
+class _Recorder(Transition):
+    """Transition that records each context it receives."""
+
+    def __init__(self) -> None:
+        self.contexts: list[TransitionContext] = []
+
+    def apply(self, tctx: TransitionContext) -> Any:
+        self.contexts.append(tctx)
+        yield from ()
 
 
 def _current(runtime: Any) -> tuple[_ScaledUniform, _Sibling, Any, Any]:
@@ -195,7 +218,7 @@ def test_declared_updates_and_child_placement_keep_the_current_paths(
         assert runtime.step() is StepStatus.ADVANCED
 
 
-def test_pending_changes_to_two_constructor_arguments_both_apply(
+def test_second_constructor_argument_write_in_one_step_is_refused(
     checked_runtime,
 ) -> None:
     optimizer, _, _ = _optimizer()
@@ -203,16 +226,21 @@ def test_pending_changes_to_two_constructor_arguments_both_apply(
         assert runtime.step() is StepStatus.ADVANCED
         mutation, sibling, _, _ = _current(runtime)
         mutation.pending.scale = 3.0
-        mutation.pending.offset = 1.0
+        with pytest.raises(ConfigurationError) as refused:
+            mutation.pending.offset = 1.0
+        assert refused.value.code == "parameter_change_refused"
+        assert "strategy.algorithm.mutation" in str(refused.value)
+        assert "offset" in str(refused.value)
+        assert "staged replacement" in str(refused.value)
         assert mutation.pending.scale == 3.0
-        assert mutation.pending.offset == 1.0
+        assert mutation.pending.offset == 0.0
         assert runtime.step() is StepStatus.ADVANCED
         rebuilt, next_sibling, _, _ = _current(runtime)
         assert rebuilt is not mutation
         assert rebuilt.scale == 3.0
-        assert rebuilt.offset == 1.0
+        assert rebuilt.offset == 0.0
         assert rebuilt.doubled == 6.0
-        assert rebuilt.combined == 7.0
+        assert rebuilt.combined == 6.0
         assert rebuilt.sibling is sibling
         assert next_sibling is sibling
 
@@ -233,30 +261,29 @@ def test_pending_constructor_argument_can_be_cancelled(checked_runtime) -> None:
         assert mutation.scale == 1.5
 
 
-@pytest.mark.parametrize(
-    ("cancelled", "expected_scale", "expected_offset"),
-    [("scale", 1.5, 1.0), ("offset", 3.0, 0.0)],
-)
-def test_two_pending_constructor_arguments_cancel_independently(
-    checked_runtime, cancelled: str, expected_scale: float, expected_offset: float
+def test_cancelling_a_pending_constructor_argument_keeps_committed_values(
+    checked_runtime,
 ) -> None:
     optimizer, _, _ = _optimizer()
     with checked_runtime(optimizer, seed=15) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         mutation, sibling, _, _ = _current(runtime)
         mutation.pending.scale = 3.0
-        mutation.pending.offset = 1.0
-        delattr(mutation.pending, cancelled)
-        assert mutation.pending.scale == expected_scale
-        assert mutation.pending.offset == expected_offset
         assert runtime.step() is StepStatus.ADVANCED
-        rebuilt, next_sibling, _, _ = _current(runtime)
-        assert rebuilt is not mutation
-        assert rebuilt.scale == expected_scale
-        assert rebuilt.offset == expected_offset
-        assert rebuilt.doubled == expected_scale * 2.0
-        assert rebuilt.combined == expected_scale * 2.0 + expected_offset
-        assert rebuilt.sibling is sibling
+        committed = _current(runtime)[0]
+        assert committed is not mutation
+        assert committed.scale == 3.0
+        committed.pending.offset = 1.0
+        assert committed.pending.offset == 1.0
+        del committed.pending.offset
+        assert committed.pending.offset == 0.0
+        assert runtime.step() is StepStatus.ADVANCED
+        same, next_sibling, _, _ = _current(runtime)
+        assert same is committed
+        assert same.scale == 3.0
+        assert same.offset == 0.0
+        assert same.doubled == 6.0
+        assert same.sibling is sibling
         assert next_sibling is sibling
 
 
@@ -356,3 +383,228 @@ def test_refused_constructor_changes_leave_the_run_usable(checked_runtime) -> No
         assert mutation.sibling is sibling
         assert runtime.step() is StepStatus.ADVANCED
         assert _current(runtime)[0] is mutation
+
+
+def test_rebuild_preserves_pre_run_plain_assignments(checked_runtime) -> None:
+    optimizer, _, user_mutation = _optimizer()
+    user_mutation.tag = "edited"
+    user_mutation.offset = 18.0
+    with checked_runtime(optimizer, seed=23) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, _ = _current(runtime)
+        assert mutation.tag == "edited"
+        assert mutation.offset == 18.0
+        mutation.pending.scale = 3.0
+        assert runtime.step() is StepStatus.ADVANCED
+        rebuilt, next_sibling, _, _ = _current(runtime)
+        assert rebuilt is not mutation
+        assert rebuilt.scale == 3.0
+        assert rebuilt.offset == 18.0
+        assert rebuilt.tag == "edited"
+        assert rebuilt.doubled == 6.0
+        assert rebuilt.combined == 24.0
+        assert rebuilt.sibling is sibling
+        assert next_sibling is sibling
+        assert mutation.offset == 18.0
+        assert mutation.scale == 1.5
+
+
+@pytest.mark.parametrize("order", ("declared first", "rebuild first"))
+def test_staged_declared_update_survives_a_constructor_rebuild(
+    checked_runtime, order: str
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=25) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, _ = _current(runtime)
+        if order == "declared first":
+            mutation.pending.tag = "edited"
+            mutation.pending.scale = 3.0
+        else:
+            mutation.pending.scale = 3.0
+            mutation.pending.tag = "edited"
+        assert runtime.step() is StepStatus.ADVANCED
+        rebuilt, next_sibling, _, _ = _current(runtime)
+        assert rebuilt is not mutation
+        assert rebuilt.scale == 3.0
+        assert rebuilt.tag == "edited"
+        assert rebuilt.offset == 0.0
+        assert rebuilt.sibling is sibling
+        assert next_sibling is sibling
+
+
+@pytest.mark.parametrize("path", ("pending", "request"))
+def test_constructor_write_after_staged_replacement_is_refused(
+    checked_runtime, path: str
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=27) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, _ = _current(runtime)
+        transition = _Recorder()
+        replacement = _ScaledUniform(
+            prob=0.6,
+            prob_var=0.25,
+            scale=8.0,
+            offset=10.0,
+            tag="replacement",
+            sibling=sibling,
+        )
+        runtime.request(
+            ReplaceComponent(
+                "strategy.algorithm.mutation", replacement, transition=transition
+            )
+        )
+        with pytest.raises(ConfigurationError) as refused:
+            if path == "pending":
+                mutation.pending.scale = 2.0
+            else:
+                runtime.request(
+                    SetParameter("strategy.algorithm.mutation", "scale", 2.0)
+                )
+        assert refused.value.code == "parameter_change_refused"
+        assert "strategy.algorithm.mutation" in str(refused.value)
+        assert "staged replacement" in str(refused.value)
+        assert mutation.scale == 1.5
+        assert mutation.pending.scale == 1.5
+        assert runtime.step() is StepStatus.ADVANCED
+        applied = _current(runtime)[0]
+        assert applied is replacement
+        assert applied.scale == 8.0
+        assert applied.offset == 10.0
+        assert len(transition.contexts) == 1
+        assert str(transition.contexts[0].position) == "strategy.algorithm.mutation"
+
+
+@pytest.mark.parametrize("path", ("pending", "request"))
+def test_constructor_write_after_staged_child_replacement_is_refused(
+    checked_runtime, path: str
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=29) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, _ = _current(runtime)
+        replacement = _Sibling("new")
+        mutation.pending.sibling = replacement
+        with pytest.raises(ConfigurationError) as refused:
+            if path == "pending":
+                mutation.pending.scale = 3.0
+            else:
+                runtime.request(
+                    SetParameter("strategy.algorithm.mutation", "scale", 3.0)
+                )
+        assert refused.value.code == "parameter_change_refused"
+        assert "strategy.algorithm.mutation" in str(refused.value)
+        assert "strategy.algorithm.mutation.sibling" in str(refused.value)
+        assert mutation.pending.sibling.label == "new"
+        assert mutation.pending.scale == 1.5
+        assert runtime.step() is StepStatus.ADVANCED
+        same, next_sibling, _, _ = _current(runtime)
+        assert same is mutation
+        assert same.scale == 1.5
+        assert next_sibling is replacement
+        assert sibling.label == "kept"
+
+
+def test_parent_rebuild_then_child_placement_applies_in_order(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=31) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, _ = _current(runtime)
+        mutation.pending.scale = 3.0
+        replacement = _Sibling("new")
+        mutation.pending.sibling = replacement
+        assert runtime.step() is StepStatus.ADVANCED
+        rebuilt, next_sibling, _, _ = _current(runtime)
+        assert rebuilt is not mutation
+        assert rebuilt.scale == 3.0
+        assert rebuilt.doubled == 6.0
+        assert rebuilt.sibling is replacement
+        assert next_sibling is replacement
+        assert sibling.label == "kept"
+
+
+@pytest.mark.parametrize("path", ("pending", "request"))
+def test_unmappable_constructor_record_is_refused(checked_runtime, path: str) -> None:
+    class _AliasedMutation(MutationUniform):
+        def __init__(self, child: Component, scale: float = 1.0) -> None:
+            super().__init__(1.0)
+            self.sibling = child
+            self.scale = scale
+
+    optimizer, _, _ = _optimizer()
+    optimizer.strategy.algorithm.mutation = _AliasedMutation(_Sibling("old"))
+    with checked_runtime(optimizer, seed=33) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation = _current(runtime)[0]
+        replacement = _Sibling("new")
+        mutation.pending.sibling = replacement
+        assert runtime.step() is StepStatus.ADVANCED
+        committed = _current(runtime)[0]
+        assert committed.sibling is replacement
+        assert committed.scale == 1.0
+        with pytest.raises(ConfigurationError) as refused:
+            if path == "pending":
+                committed.pending.scale = 3.0
+            else:
+                runtime.request(
+                    SetParameter("strategy.algorithm.mutation", "scale", 3.0)
+                )
+        assert refused.value.code == "parameter_change_refused"
+        message = str(refused.value)
+        assert "strategy.algorithm.mutation" in message
+        assert "'child'" in message
+        assert "public configuration" in message
+        assert committed.pending.scale == 1.0
+        assert committed.sibling is replacement
+        assert runtime.step() is StepStatus.ADVANCED
+        same = _current(runtime)[0]
+        assert same is committed
+        assert same.scale == 1.0
+        assert same.sibling is replacement
+
+
+def test_pending_constructor_read_returns_an_independent_copy(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    with checked_runtime(optimizer, seed=35) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation, sibling, _, _ = _current(runtime)
+        mutation.pending.note = {"items": [1]}
+        first = mutation.pending.note
+        assert first == {"items": [1]}
+        first["items"].append(2)
+        assert mutation.pending.note == {"items": [1]}
+        assert runtime.step() is StepStatus.ADVANCED
+        rebuilt, next_sibling, _, _ = _current(runtime)
+        assert rebuilt is not mutation
+        assert rebuilt.note == {"items": [1]}
+        assert rebuilt.sibling is sibling
+        assert next_sibling is sibling
+        rebuilt.pending.scale = 3.0
+        held = rebuilt.pending.note
+        held["items"].append(3)
+        assert rebuilt.pending.note == {"items": [1]}
+        assert runtime.step() is StepStatus.ADVANCED
+        final, _, _, _ = _current(runtime)
+        assert final.scale == 3.0
+        assert final.note == {"items": [1]}
+
+
+def test_pending_declared_read_returns_an_independent_copy(
+    checked_runtime,
+) -> None:
+    optimizer, _, _ = _optimizer()
+    optimizer.strategy.algorithm.mutation = _PayloadMutation(0.6, payload={"x": [1]})
+    with checked_runtime(optimizer, seed=37) as runtime:
+        assert runtime.step() is StepStatus.ADVANCED
+        mutation = runtime.optimizer.strategy.algorithm.mutation
+        mutation.pending.payload = {"x": [1]}
+        first = mutation.pending.payload
+        first["x"].append(2)
+        assert mutation.pending.payload == {"x": [1]}
+        assert runtime.step() is StepStatus.ADVANCED
+        assert mutation.payload == {"x": [1]}

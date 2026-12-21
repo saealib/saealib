@@ -666,36 +666,55 @@ def _construction_argument_value(component: Any, name: str) -> tuple[bool, Any]:
     return False, None
 
 
-def _live_component_argument(component: Any, name: str) -> tuple[bool, Any]:
-    """Return the current attribute value of one constructor parameter."""
+def _copy_recorded_value(value: Any) -> Any:
+    """Return an independent copy of one value under the recording rules."""
+    return _Recorder(_component_type()).value(value)
+
+
+def _live_public_argument(component: Any, name: str) -> tuple[bool, Any]:
+    """Return the live public attribute or property named ``name``, if any."""
     instance = _instance_dictionary(component)
     if instance is not None and name in instance:
         return True, instance[name]
-    try:
-        return True, getattr(component, name)
-    except Exception:
+    for declared_in in _mro_of(type(component)):
+        entry = _namespace_entry(_class_namespace(declared_in), name)
+        if entry is _MISSING:
+            continue
+        if type(entry) is property:
+            if entry.fget is None:
+                return False, None
+            try:
+                return True, getattr(component, name)
+            except Exception:
+                return False, None
+        if isinstance(entry, (types.FunctionType, types.BuiltinFunctionType)):
+            return False, None
+        if isinstance(entry, (staticmethod, classmethod)):
+            return False, None
+        if hasattr(entry, "__get__"):
+            try:
+                return True, getattr(component, name)
+            except Exception:
+                return False, None
         return False, None
-
-
-def _argument_holds_component(value: Any) -> bool:
-    """Return whether a constructor argument value is or contains a component."""
-    from saealib.component.tree import _holds_component
-
-    return _holds_component(value, set())
+    return False, None
 
 
 def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
-    """Rebuild a component from its construction record with one argument changed.
+    """Rebuild a component from the configuration in effect with one argument changed.
 
-    The recorded values are copied by the same rules as at construction so a
-    component child stays the same object, a problem stays by reference, and a
-    plain value is copied before the constructor receives it.  Defaults were
-    recorded as passed, so derived attributes recompute in the constructor.
+    Constructor parameter names come from the construction record and signature;
+    every unchanged value is read from the component's live public attribute or
+    property of the same name and copied by the constructor's rules.  Derived
+    attributes are therefore recomputed by the constructor, and pre-run writes,
+    committed updates, and live children are kept.  A record whose constructor
+    parameter has no readable public attribute is refused instead of falling
+    back to the original construction value.
 
     Parameters
     ----------
     component : Component
-        Component whose construction record supplies the other arguments.
+        Component whose public configuration supplies the other arguments.
     name : str
         Recorded constructor parameter to replace.
     value : object
@@ -705,13 +724,6 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
     -------
     Component
         The freshly constructed component of the same class.
-
-    Raises
-    ------
-    ValidationError
-        If the component has no construction record, its constructor has no
-        usable signature, or a different recorded argument no longer carries a
-        value that can be passed again.
     """
     record = _construction_of(component)
     if record is None:
@@ -738,30 +750,24 @@ def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
         if parameter_name == name:
             raw = value
         else:
-            argument = recorded.get(parameter_name)
-            if argument is None:
+            if parameter_name not in recorded:
                 raise ValidationError(
                     f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
                     f"constructor parameter {parameter_name!r} was not recorded"
                 )
-            if not argument.recorded:
+            found, live = _live_public_argument(component, parameter_name)
+            if not found:
                 raise ValidationError(
                     f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
-                    f"recorded argument {parameter_name!r} no longer has a value"
+                    f"constructor parameter {parameter_name!r} has no readable "
+                    "public attribute, so the construction record cannot be "
+                    "mapped to the public configuration"
                 )
-            live_found, live = _live_component_argument(component, parameter_name)
-            recorded_child = _argument_holds_component(argument.value)
-            live_child = live_found and _argument_holds_component(live)
-            raw = (
-                live
-                if live_found and (recorded_child or live_child)
-                else argument.value
-            )
+            raw = live
         if raw is parameter.default and type(raw) is object:
             supplied = raw
         else:
-            recorder = _Recorder(_component_type())
-            supplied = recorder.value(raw)
+            supplied = _copy_recorded_value(raw)
         kind = parameter.kind
         if kind is inspect.Parameter.POSITIONAL_ONLY or (
             kind is inspect.Parameter.POSITIONAL_OR_KEYWORD

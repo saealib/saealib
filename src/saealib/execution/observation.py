@@ -27,6 +27,7 @@ import numpy as np
 
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
+from saealib.execution._random_streams import _DERIVATION_VERSION
 from saealib.population import Population
 from saealib.problem.view import (
     ProblemView,
@@ -177,8 +178,8 @@ class OptimizationState:
         n_obj: int,
         entropy: Any,
         seed: Any,
-        derivation_version: int,
-        explicit_seeds: Any,
+        derivation_version: int = _DERIVATION_VERSION,
+        explicit_seeds: Any = (),
         data: dict[str, Any],
         position: Any,
         comparator: Any = None,
@@ -555,17 +556,8 @@ def _backing(view: _ReadOnlyCollection) -> Any:
 
 def _explicit_seed_map(entries: Any) -> Mapping[str, Any]:
     """Return a read-only mapping from position text to explicit seed."""
-    if isinstance(entries, Mapping):
-        pairs = entries.items()
-    else:
-        pairs = (
-            (entry["position"], entry["seed"])
-            if isinstance(entry, Mapping)
-            else tuple(entry)
-            for entry in entries
-        )
     return MappingProxyType(
-        {str(position): _immutable_value(seed) for position, seed in pairs}
+        {str(entry["position"]): _immutable_value(entry["seed"]) for entry in entries}
     )
 
 

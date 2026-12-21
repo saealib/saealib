@@ -263,6 +263,33 @@ def test_result_from_observation_matches_expected_values(case) -> None:
             )
 
 
+def test_optimization_state_defaults_random_stream_record() -> None:
+    problem, collection, _, _ = _single_objective()
+    observation = OptimizationState(
+        step=0,
+        gen=0,
+        fe=0,
+        remaining_fe=None,
+        decision_count=0,
+        population=collection,
+        archive=collection,
+        pareto_archive=collection,
+        problem=problem,
+        direction=problem.direction,
+        n_obj=problem.n_obj,
+        entropy=0,
+        seed=0,
+        data={},
+        position=Position.root(),
+    )
+
+    assert observation.derivation_version == 1
+    assert dict(observation.explicit_seeds) == {}
+    raw_seeds: Any = observation.explicit_seeds
+    with pytest.raises(TypeError):
+        raw_seeds["initializer"] = 1
+
+
 def test_result_from_observation_rejects_an_empty_archive() -> None:
     problem = _problem(1)
     attrs = [

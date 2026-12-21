@@ -1,4 +1,4 @@
-"""Scored strategies run directly and Optimizer accepts P2 child arguments."""
+"""Scored strategies run directly and Optimizer accepts child arguments."""
 
 from __future__ import annotations
 
@@ -232,7 +232,7 @@ def test_pre_run_child_assignment_takes_effect_on_new_runtime() -> None:
         first_runtime.close()
 
 
-def test_p2_places_algorithm_surrogate_manager_and_acquisition() -> None:
+def test_optimizer_places_algorithm_surrogate_manager_and_acquisition() -> None:
     alg = _ga(prob_var=0.3)
     mgr = _manager()
     acq = MeanPrediction()
@@ -256,7 +256,7 @@ def test_p2_places_algorithm_surrogate_manager_and_acquisition() -> None:
     _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
 
 
-def test_p2_wraps_bare_surrogate_in_default_manager() -> None:
+def test_optimizer_wraps_bare_surrogate_in_default_manager() -> None:
     surrogate = _rbf()
     opt = Optimizer(
         problem=_sphere_problem(),
@@ -272,7 +272,7 @@ def test_p2_wraps_bare_surrogate_in_default_manager() -> None:
     _run_to_end(opt.create_runtime(evaluator=SerialEvaluator(), seed=5))
 
 
-def test_p2_with_omitted_strategy_builds_default_and_places_children() -> None:
+def test_optimizer_with_omitted_strategy_builds_default_and_places_children() -> None:
     alg = _ga(prob_var=0.42)
     surrogate = _rbf()
     acq = MeanPrediction()
@@ -295,7 +295,15 @@ def test_p2_with_omitted_strategy_builds_default_and_places_children() -> None:
         runtime.close()
 
 
-def test_p2_copy_rule_keeps_shared_strategy_unchanged() -> None:
+def test_optimizer_copies_strategy_before_a_surrogate_can_be_placed() -> None:
+    shared = IndividualBasedStrategy()
+    opt = Optimizer(strategy=shared, surrogate=_rbf())
+
+    opt.strategy.algorithm = _ga()
+    assert shared.algorithm is None
+
+
+def test_optimizer_copy_rule_keeps_shared_strategy_unchanged() -> None:
     shared = IndividualBasedStrategy(0.5)
     opt_a = Optimizer(
         problem=_sphere_problem(),
@@ -335,7 +343,7 @@ def test_p2_copy_rule_keeps_shared_strategy_unchanged() -> None:
     assert plain_opt.strategy is shared
 
 
-def test_p2_refuses_missing_and_occupied_positions() -> None:
+def test_optimizer_refuses_missing_and_occupied_positions() -> None:
     class BareStrategy(OptimizationStrategy):
         pass
 

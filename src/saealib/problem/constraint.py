@@ -503,7 +503,7 @@ class EpsilonConstraintHandler(ConstraintHandler):
 
     The per-generation search-side relaxation is scheduled by
     :class:`~saealib.controllers.EpsilonSchedule`, registered with
-    :meth:`saealib.Optimizer.add_controller`. Without a schedule the run keeps
+    :meth:`saealib.Runtime.add_controller`. Without a schedule the run keeps
     the relaxation written at preparation, so a run that wants ε to decrease
     over generations registers the schedule with the same mapping.
 

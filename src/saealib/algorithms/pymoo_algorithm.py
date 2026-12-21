@@ -394,7 +394,7 @@ def _initialize_engine(
         raise ConfigurationError(
             f"pymoo algorithm's initial population size ({got}, from its own "
             f"pop_size) must equal saealib's initial population size "
-            f"({len(population)}, from Initializer/Optimizer.set_popsize). "
+            f"({len(population)}, from the initializer's n_init_population). "
             "Set both to the same value."
         )
     init.set("X", population.get_array("x"))
@@ -615,7 +615,7 @@ def _population_size_mismatch_error(
     message = (
         f"pymoo algorithm's initial population size ({size}, from its first "
         f"population) must equal saealib's initial population size "
-        f"({population_size}, from Initializer/Optimizer.set_popsize). "
+        f"({population_size}, from the initializer's n_init_population). "
         "Set both to the same value."
     )
     binding = _binding_of(component)

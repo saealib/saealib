@@ -118,8 +118,8 @@ class AcquisitionFunction(Component):
     # Validation reports declared mismatches as errors per prediction channel.
     requires_uncertainty: bool = False
 
-    # Optimizer._inject_acquisition_directions() only auto-injects
-    # problem.direction into acquisition functions that opt in via this flag.
+    # Whether the acquisition's scoring uses problem.direction; specification
+    # parameter injection supplies it to functions that opt in via this flag.
     direction_sensitive: bool = True
 
     direction: Any = _Direction()

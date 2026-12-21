@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from saealib.component import Component
+from saealib.crossover import CrossoverSBX
 from saealib.exceptions import ValidationError
 from saealib.planning import RatioEvaluation
 from saealib.registry import (
@@ -269,13 +270,21 @@ class TestToSpec:
         obj = Engine(power=42)
         assert to_spec(obj) == {"type": "Engine", "params": {"power": 42}}
 
-    def test_component_arguments_come_from_its_construction_record(self):
+    def test_component_arguments_prefer_live_same_named_attributes(self):
         component = RenamedParameterComponent(label="kept", scale=1.5)
         spec = to_spec(component)
-        assert spec["params"] == {"label": "kept", "scale": 1.5}
+        assert spec["params"] == {"label": "kept", "scale": 3.0}
         rebuilt = build(spec)
         assert rebuilt._label == "kept"
-        assert rebuilt.scale == 3.0
+        assert rebuilt.scale == 6.0
+
+    def test_live_crossover_probability_is_serialized(self):
+        operator = CrossoverSBX(prob=0.9, eta=15.0)
+        operator.prob = 0.5
+        spec = to_spec(operator)
+        assert spec["params"]["prob"] == pytest.approx(0.5)
+        rebuilt = build(spec)
+        assert rebuilt.prob == pytest.approx(0.5)
 
     def test_component_without_a_construction_record_is_refused(self):
         component = RenamedParameterComponent.__new__(RenamedParameterComponent)

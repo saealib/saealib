@@ -14,6 +14,7 @@ import yaml
 from saealib import (
     GA,
     CrossoverBLXAlpha,
+    CrossoverSBX,
     DirectStrategy,
     GenerationBasedStrategy,
     IndividualBasedStrategy,
@@ -93,7 +94,7 @@ def test_saved_preset_round_trips_each_strategy_composition(
     assert to_spec(reloaded) == to_spec(optimizer)
 
 
-def test_saved_preset_writes_recorded_argument_not_live_value(
+def test_saved_preset_writes_live_value_when_same_named_attribute_exists(
     tmp_path: Path,
 ) -> None:
     problem = _problem()
@@ -101,14 +102,56 @@ def test_saved_preset_writes_recorded_argument_not_live_value(
         problem, strategy=_RecordedArgumentStrategy(ratio=0.42)
     )
 
-    path = save_preset(optimizer, tmp_path / "recorded_argument.yaml")
+    path = save_preset(optimizer, tmp_path / "live_argument.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["ratio"] == pytest.approx(0.84)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy.ratio == pytest.approx(1.68)
+
+    assert optimizer.strategy.ratio == pytest.approx(0.84)
+
+
+def test_saved_preset_uses_recorded_value_when_attribute_has_another_name(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_PrivateArgumentStrategy(ratio=0.42)
+    )
+
+    path = save_preset(optimizer, tmp_path / "private_argument.yaml")
     saved = yaml.safe_load(path.read_text("utf-8"))
     assert saved["strategy"]["params"]["ratio"] == pytest.approx(0.42)
     reloaded = driving.Optimizer(problem, **load_preset(path))
-    assert reloaded.strategy.ratio == pytest.approx(0.84)
+    assert reloaded.strategy._r == pytest.approx(0.42)
 
-    assert optimizer.strategy.ratio == pytest.approx(0.84)
+    assert optimizer.strategy._r == pytest.approx(0.42)
     assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_saved_preset_writes_live_crossover_probability(tmp_path: Path) -> None:
+    problem = _problem()
+    crossover = CrossoverSBX(prob=0.9, eta=15.0)
+    optimizer = driving.Optimizer(
+        problem,
+        strategy=DirectStrategy(
+            algorithm=GA(
+                crossover,
+                MutationUniform(prob_var=0.3),
+                SequentialSelection(),
+                TruncationSelection(),
+            )
+        ),
+    )
+    crossover.prob = 0.5
+
+    path = save_preset(optimizer, tmp_path / "crossover_probability.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    crossover_spec = saved["strategy"]["params"]["algorithm"]["params"]["crossover"]
+    assert crossover_spec["params"]["prob"] == pytest.approx(0.5)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    reloaded_crossover = reloaded.strategy.algorithm.crossover
+    assert reloaded_crossover.prob == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize(
@@ -198,6 +241,25 @@ class _RecordedArgumentStrategy(DirectStrategy):
             feedback_builder=feedback_builder,
         )
         self.ratio = ratio * 2
+
+
+@register("PresetPrivateArgumentStrategy")
+class _PrivateArgumentStrategy(DirectStrategy):
+    def __init__(
+        self,
+        ratio: float = 0.5,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            None,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+        )
+        self._r = ratio
 
 
 @register("PresetSettingsStrategy")

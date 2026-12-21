@@ -15,12 +15,13 @@ A "spec" is one of:
   the registry (or dotted import path) to the function/builtin itself,
   without calling it.
 
-``to_spec()`` is the reverse operation. A component serializes the arguments
-recorded at its construction, including arguments stored under a different
-attribute; a component without a construction record is refused. Other
-objects serialize by reflecting their constructor signature and reading
-same-named attributes. Classes that inherit ``object.__init__`` have no
-constructor parameters and serialize with empty ``params``. A ``*args``
+``to_spec()`` is the reverse operation. A component uses the live value of a
+same-named attribute when one exists and otherwise the arguments recorded at
+its construction, including arguments stored under a different attribute; a
+component without a construction record is refused. Other objects serialize by
+reflecting their constructor signature and reading same-named attributes.
+Classes that inherit ``object.__init__`` have no constructor parameters and
+serialize with empty ``params``. A ``*args``
 parameter is a params list; a ``**kwargs`` parameter's same-named mapping
 attribute is merged into ``params`` key by key. A plain dictionary that
 contains a key a spec uses is written as ``{"$literal": mapping}`` so it is
@@ -257,6 +258,7 @@ def _validate_importable_type(
 
 
 _MISSING = object()
+_RESERVED = object()
 
 
 def _constructor_value(obj: Any, name: str) -> Any:
@@ -264,7 +266,7 @@ def _constructor_value(obj: Any, name: str) -> Any:
         name in _RESERVED_DESCRIPTORS
         and inspect.getattr_static(obj, name, _MISSING) is _RESERVED_DESCRIPTORS[name]
     ):
-        return _MISSING
+        return _RESERVED
     try:
         return getattr(obj, name)
     except AttributeError:
@@ -329,19 +331,15 @@ def _constructor_spec(
 
     def parameter_value(parameter: inspect.Parameter) -> Any:
         name = parameter.name
-        if (
-            name in _RESERVED_DESCRIPTORS
-            and inspect.getattr_static(obj, name, _MISSING)
-            is _RESERVED_DESCRIPTORS[name]
-        ):
-            return _MISSING
         live = _constructor_value(obj, name)
-        if recorded is None or name not in recorded:
+        if live is _RESERVED:
+            return _MISSING
+        if live is not _MISSING:
             return live
+        if recorded is None or name not in recorded:
+            return _MISSING
         argument = recorded[name]
         if not argument.recorded:
-            if live is not _MISSING:
-                return live
             raise ValidationError(
                 f"Cannot serialize {_path_text(path, root)} ({type_name!r}): "
                 f"the recorded value of parameter {name!r} is unavailable"
@@ -352,9 +350,7 @@ def _constructor_spec(
             and value is parameter.default
             and type(value) is object
         ):
-            return live
-        if live is not _MISSING and isinstance(live, Component) and live is not value:
-            return live
+            return _MISSING
         return value
 
     variable_positional = next(
@@ -662,10 +658,11 @@ def to_spec(obj: Any) -> Any:
 
     Notes
     -----
-    A component's arguments come from its construction record; an object
-    without a record follows its constructor signature and same-named
-    attributes. ``*args`` are represented as a list and ``**kwargs`` are
-    merged into the parameter mapping. With ``*args``, other constructor
+    A component's arguments come from the live value of a same-named attribute
+    when one exists, otherwise from its construction record; an object without
+    a record follows its constructor signature and same-named attributes.
+    ``*args`` are represented as a list and ``**kwargs`` are merged into the
+    parameter mapping. With ``*args``, other constructor
     parameters cannot be represented; define ``_registry_spec``. The
     ``_registry_spec`` attribute overrides generic serialization. Plain
     dictionaries that contain a marker key are wrapped as ``{"$literal":

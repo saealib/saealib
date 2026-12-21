@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from saealib.component import Component
 from saealib.exceptions import ValidationError
 from saealib.planning import RatioEvaluation
 from saealib.registry import (
@@ -70,6 +71,17 @@ class KwargsWithNamed:
 class ModuleLevelFallback:
     def __init__(self, note: str = "default"):
         self.note = note
+
+
+class RenamedParameterComponent(Component):
+    def __init__(self, label: str = "default", scale: float = 2.0):
+        self._label = label
+        self.scale = scale * 2
+
+
+class SettingsHolder(Component):
+    def __init__(self, settings=None):
+        self.settings = settings
 
 
 class ComponentWithoutSerializableState:
@@ -256,6 +268,45 @@ class TestToSpec:
     def test_registered_instance_reflects_constructor_params(self):
         obj = Engine(power=42)
         assert to_spec(obj) == {"type": "Engine", "params": {"power": 42}}
+
+    def test_component_arguments_come_from_its_construction_record(self):
+        component = RenamedParameterComponent(label="kept", scale=1.5)
+        spec = to_spec(component)
+        assert spec["params"] == {"label": "kept", "scale": 1.5}
+        rebuilt = build(spec)
+        assert rebuilt._label == "kept"
+        assert rebuilt.scale == 3.0
+
+    def test_component_without_a_construction_record_is_refused(self):
+        component = RenamedParameterComponent.__new__(RenamedParameterComponent)
+        component._label = "raw"
+        with pytest.raises(ValidationError, match="no construction record"):
+            to_spec(component)
+
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            {"type": "custom", "x": 1},
+            {"callable": "math.isnan"},
+            {"nested": {"type": "custom"}, "items": [{"callable": "math.isnan"}]},
+        ],
+        ids=["type_key", "callable_key", "nested"],
+    )
+    def test_user_dictionaries_survive_a_spec_round_trip(self, settings):
+        spec = to_spec(SettingsHolder(settings))
+        rebuilt = build(spec)
+        assert rebuilt.settings == settings
+
+    def test_build_reads_existing_stage_metadata(self):
+        obj = build(
+            {
+                "type": "Engine",
+                "params": {"power": 3},
+                "_registry_stage_metadata": {"label": "stored"},
+            }
+        )
+        assert obj.power == 3
+        assert obj.label == "stored"
 
     def test_nested_registered_instance_recurses(self):
         car = Car(engine=Engine(power=7), wheels=3)

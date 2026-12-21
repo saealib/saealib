@@ -93,6 +93,67 @@ def test_saved_preset_round_trips_each_strategy_composition(
     assert to_spec(reloaded) == to_spec(optimizer)
 
 
+def test_saved_preset_writes_recorded_argument_not_live_value(
+    tmp_path: Path,
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(
+        problem, strategy=_RecordedArgumentStrategy(ratio=0.42)
+    )
+
+    path = save_preset(optimizer, tmp_path / "recorded_argument.yaml")
+    saved = yaml.safe_load(path.read_text("utf-8"))
+    assert saved["strategy"]["params"]["ratio"] == pytest.approx(0.42)
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+    assert reloaded.strategy.ratio == pytest.approx(0.84)
+
+    assert optimizer.strategy.ratio == pytest.approx(0.84)
+    assert to_spec(reloaded) == to_spec(optimizer)
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"type": "custom", "x": 1},
+        {"callable": "math.isnan"},
+        {"nested": {"type": "custom"}, "items": [{"callable": "math.isnan"}]},
+    ],
+    ids=["type_key", "callable_key", "nested"],
+)
+def test_saved_preset_keeps_user_dictionaries_apart_from_specs(
+    tmp_path: Path, settings: dict[str, Any]
+) -> None:
+    problem = _problem()
+    optimizer = driving.Optimizer(problem, strategy=_SettingsStrategy(settings))
+
+    path = save_preset(optimizer, tmp_path / "settings.yaml")
+    reloaded = driving.Optimizer(problem, **load_preset(path))
+
+    assert reloaded.strategy.settings == settings
+    assert to_spec(reloaded) == to_spec(optimizer)
+
+
+def test_load_preset_keeps_reading_component_stage_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "metadata.yaml"
+    path.write_text(
+        textwrap.dedent(
+            """
+            schema_version: 2
+            strategy:
+              type: DirectStrategy
+              params: {}
+              _registry_stage_metadata:
+                label: stored
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_preset(path)
+
+    assert loaded["strategy"].label == "stored"
+
+
 def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
     problem = _problem()
     optimizer = driving.Optimizer(
@@ -118,6 +179,44 @@ def test_saved_preset_omits_filled_defaults(tmp_path: Path) -> None:
         or saved["strategy"]["params"]["evaluation_planner"]["type"]
         == "saealib.planning._StrategyRatioPlanner"
     )
+
+
+@register("PresetRecordedArgumentStrategy")
+class _RecordedArgumentStrategy(DirectStrategy):
+    def __init__(
+        self,
+        ratio: float = 0.5,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            None,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+        )
+        self.ratio = ratio * 2
+
+
+@register("PresetSettingsStrategy")
+class _SettingsStrategy(DirectStrategy):
+    def __init__(
+        self,
+        settings: Any = None,
+        *,
+        algorithm: Any = None,
+        evaluation_planner: Any = None,
+        feedback_builder: Any = None,
+    ) -> None:
+        super().__init__(
+            None,
+            algorithm=algorithm,
+            evaluation_planner=evaluation_planner,
+            feedback_builder=feedback_builder,
+        )
+        self.settings = settings
 
 
 @register("PresetTemplateHolderStrategy")

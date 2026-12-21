@@ -398,13 +398,13 @@ def test_a_handler_serializes_and_rebuilds(name: str) -> None:
     ) == pytest.approx(expected)
 
 
-def test_an_epsilon_handler_is_refused_by_the_registry() -> None:
+def test_an_epsilon_handler_serializes_its_recorded_schedule() -> None:
     handler = EpsilonConstraintHandler(_epsilon)
-    with pytest.raises(
-        ValidationError,
-        match="no attribute 'schedule' matching required constructor parameter",
-    ):
-        to_spec(handler)
+    spec = to_spec(handler)
+    assert spec["params"] == {"schedule": {"callable": f"{__name__}._epsilon"}}
+    rebuilt = build(spec)
+    assert rebuilt._schedule(2) == pytest.approx(handler._schedule(2))
+    assert to_spec(rebuilt) == spec
 
 
 def test_a_plain_assignment_to_an_unbound_surrogate_and_handler_takes_effect() -> None:

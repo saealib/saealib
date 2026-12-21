@@ -1415,6 +1415,7 @@ def test_every_generated_final_arrival_keeps_its_fields() -> None:
     handle = require(ticket.requests[0].handle)
     assert handle.started_at is not None
     handle.started_at -= 2.0
+    evaluator.silent = True
     facts.append(_arrival_facts(_final_arrivals(ledger)[-1]))
 
     evaluator = _SilentEvaluator()

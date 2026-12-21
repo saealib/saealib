@@ -2799,14 +2799,6 @@ class _EvaluationLedger:
 
     def _collect(self, *, stamp: int) -> int:
         """Collect and apply every available update, in scheduler order."""
-        if self.timeout is not None:
-            for request in tuple(self._live):
-                handle = request.handle
-                if handle is None or handle.started_at is None:
-                    continue
-                elapsed = time.monotonic() - handle.started_at
-                if elapsed >= self.timeout:
-                    self._time_out(request)
         collect_errors: list[BaseException] = []
         ready: list[tuple[float, int, int, _Request, EvaluationUpdate]] = []
         for request in tuple(self._live):
@@ -2823,16 +2815,26 @@ class _EvaluationLedger:
             except Exception as exc:
                 collect_errors.append(exc)
                 continue
+            completed_at = getattr(handle, "_completed_at", None)
             for update in updates:
+                if (
+                    update.status in _TERMINAL_STATUSES
+                    and self.timeout is not None
+                    and completed_at is not None
+                    and handle.started_at is not None
+                    and completed_at - handle.started_at >= self.timeout
+                ):
+                    continue
                 ready.append(
                     (
-                        getattr(handle, "_completed_at", None) or time.monotonic(),
+                        time.monotonic() if completed_at is None else completed_at,
                         int(update.request_id),
                         int(update.sequence),
                         request,
                         update,
                     )
                 )
+        collected_at = time.monotonic()
         applied = 0
         apply_errors: list[BaseException] = []
         stopped: set[int] = set()
@@ -2855,6 +2857,15 @@ class _EvaluationLedger:
                 stopped.add(id(request))
         if fatal_error is not None:
             raise fatal_error
+        if self.timeout is not None:
+            for request in tuple(self._live):
+                handle = request.handle
+                if handle is None or handle.started_at is None:
+                    continue
+                completed_at = getattr(handle, "_completed_at", None)
+                reference = collected_at if completed_at is None else completed_at
+                if reference - handle.started_at >= self.timeout:
+                    self._time_out(request)
         errors = [*collect_errors, *apply_errors]
         if errors:
             raise errors[0]

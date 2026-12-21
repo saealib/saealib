@@ -70,19 +70,29 @@ imports stable.
 
 ### 4. Testing Policy
 
-We use `pytest` for testing. Since this library involves stochastic evolutionary algorithms, we have a specific testing strategy to distinguish between "expected random variations" and "regressions."
+We use `pytest` for testing. The suite lives under `tests/`, with its configuration in `pyproject.toml`.
 
-#### Running Tests
+Run the default test suite with:
 
 ```bash
-pytest
+uv run pytest
 ```
 
-#### Test Categories
+To run it in parallel, pass `-n 4`:
 
-1. **Smoke Tests**: Checks if the example code runs without errors.
-2. **Unit Tests**: Verifies data structures (`Population`) and deterministic logic (`Repair`, `Constraints`).
-3. **Fixed-Seed Integration Tests**: Runs a full optimization with a fixed random seed and asserts the result stays within an acceptable threshold (e.g., `test_integration`). If this fails, check whether your change unintentionally degraded optimization performance.
+```bash
+uv run pytest -n 4
+```
+
+Mark expensive cases with `slow`, sequences of interacting operations with `stateful`, and opt-in extended searches with `deep`. The default run excludes `deep`; run those searches explicitly with:
+
+```bash
+uv run pytest -m deep
+```
+
+Place a test beside tests for the same module or behavior. Keep shared builders and assertions in `tests/_support/`. Use the `checked_runtime` fixture for runs; it takes an optimizer and the same keyword arguments as `create_runtime`, and checks events, published state, and cleanup. Never import another test file.
+
+Write tests around observable behavior. For a bug fix, add the smallest test that fails for the bug. Avoid sleeps and wall-clock dependencies; prefer injected clocks and explicit readiness conditions. Library runtime warnings fail tests. Assert intended warnings locally with `pytest.warns`.
 
 
 ### 5. Pull Request Guidelines

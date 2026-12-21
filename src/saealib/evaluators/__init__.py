@@ -192,6 +192,10 @@ class EvaluationResult:
 class EvaluationLimits:
     """Limits one evaluator asks the driven runtime to apply.
 
+    A failure applies to the whole request, not one row: with
+    :class:`SerialEvaluator`, one failing row fails its batch, and
+    ``on_failure="skip"`` drops the rows that request already computed.
+
     Attributes
     ----------
     max_pending : int or None
@@ -206,7 +210,8 @@ class EvaluationLimits:
         Retries a failed request receives before the run raises.
     on_failure : str
         ``"raise"`` stops the run on a failed request; ``"skip"`` continues
-        without its failed rows.
+        without the rows of its failed request. A failure covers the whole
+        request, not just the failing row.
     """
 
     max_pending: int | None
@@ -949,7 +954,11 @@ class AsyncEvaluator(_BundledEvaluator):
 
 
 class SerialEvaluator(_BundledEvaluator):
-    """Default evaluator: evaluates each candidate sequentially."""
+    """Default evaluator: evaluates each candidate sequentially.
+
+    A failure applies to the whole request: one failing row fails the batch,
+    and ``on_failure="skip"`` drops the rows that request already computed.
+    """
 
     def __init__(self, *, retry_limit: int = 0, on_failure: str = "raise") -> None:
         self.evaluation_limits = EvaluationLimits(

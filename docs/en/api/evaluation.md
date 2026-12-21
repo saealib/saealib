@@ -33,6 +33,7 @@ When `Problem.evaluation_adapter` is set, `Problem.evaluate_batch()` receives th
 ```
 
 `AsyncEvaluator` wraps another evaluator (or evaluates through itself) and limits submitted work with `max_workers`, `max_pending`, `timeout`, `retry_limit`, and `on_failure`.
+A failure applies to the whole request: one failing row fails a batch, so with `SerialEvaluator` `on_failure="skip"` drops the rows that request computed.
 
 ## Evaluation policies and plans
 

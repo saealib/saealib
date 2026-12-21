@@ -66,6 +66,7 @@ print(result.fe)
 
 `RepeatedEvaluation` returns one `EvaluationPlan` request per replicate with stable candidate IDs.
 The Runtime owns request capacity, budget, and lifecycle; `EvaluationLimits` exposes the limits an evaluator asks it to apply.
+A failure applies to the whole request, not one row: with `SerialEvaluator`, one failing row fails its batch, and `on_failure="skip"` continues without the rows that request already computed.
 
 ## Implementing a custom Evaluator
 

@@ -63,6 +63,7 @@ print(result.fe)
 
 `RepeatedEvaluation`は各複製について安定した候補IDを持つリクエストを1つずつ含む`EvaluationPlan`を返します。
 リクエストの容量、予算、ライフサイクルはRuntimeが所有し、`EvaluationLimits`はEvaluatorがRuntimeに適用を求める上限を表します。
+失敗は行単位ではなくリクエスト単位で適用されます。`SerialEvaluator`では1行の失敗がバッチ全体を失敗させ、`on_failure="skip"`はそのリクエストが計算済みの行も破棄して継続します。
 
 ## 独自Evaluatorの実装方法
 

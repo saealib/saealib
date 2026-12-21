@@ -18,9 +18,9 @@ events, commands, and controllers. The same names are available through
 ```python
 import saealib as sl
 
-result = sl.minimize(sl.benchmarks.sphere, lb=[-5.0] * 2, ub=[5.0] * 2, max_fe=50, seed=0)
+result = sl.minimize(sl.benchmarks.sphere(n_var=2), max_fe=50, seed=0)
 optimizer = sl.Optimizer(
-    sl.benchmarks.zdt1(dim=6),
+    sl.benchmarks.zdt1(n_var=6),
     surrogate=sl.RBFSurrogate(kernel=sl.GaussianKernel()),
     termination=sl.max_fe(100),
 )

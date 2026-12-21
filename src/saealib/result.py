@@ -51,9 +51,10 @@ class Result:
     """Optimization result returned by :func:`minimize` / :func:`maximize`.
 
     ``x``/``f``/``fe``/``gen`` are fixed at creation time (the arrays are
-    copied).  ``ctx``/``history``/``archive``/``pareto_archive``/``population``
-    are references derived from the state and may change while iteration is
-    still in progress.
+    copied). ``history`` is the optimization's recorded history and keeps
+    growing while the run continues. ``ctx`` is the read-only observation the
+    result was built from; ``archive``, ``pareto_archive``, and ``population``
+    read its published views.
 
     Attributes
     ----------
@@ -67,13 +68,16 @@ class Result:
         for single-objective, ``(n_pareto, n_obj)`` for multi-objective. Use
         :meth:`best` or :meth:`front` to select a different criterion.
     fe : int
-        Total number of true function evaluations used.
+        Rows charged to the optimization's problem at the publication the
+        result was built from, including the rows of step 0; equal to
+        ``ctx.fe``.
     gen : int
         Total number of generations completed.
     history : History or None
         Execution history recorded during the run.
     ctx : OptimizationState
-        Full optimization context providing access to the archive and more.
+        Read-only observation the result was built from; its ``archive`` is
+        the main archive and its collection attributes are read-only views.
     entropy : int or tuple of int
         Root entropy of the run's stream table.
     seed : int, tuple of int, numpy.ndarray, or None

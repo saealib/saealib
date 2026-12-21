@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple, root_strategy
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA as PymooGA  # noqa: N811
 from pymoo.operators.crossover.sbx import SBX
@@ -44,6 +45,7 @@ from saealib import (
 )
 from saealib.acquisition import MeanPrediction
 from saealib.algorithms.pymoo_algorithm import PymooAlgorithm
+from saealib.comparators import SingleObjectiveComparator
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
 from saealib.crossover import PymooCrossover
@@ -68,10 +70,10 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.preparation import preparation_diagnostics, validate_preparation
-from saealib.feedback import MixedFeedback
+from saealib.feedback import FeedbackResult, MixedFeedback
 from saealib.initializers import RandomInitializer as DrivenRandom
 from saealib.mutation import PymooMutation
-from saealib.population import Population, PopulationAttribute
+from saealib.population import Archive, Population, PopulationAttribute
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import Problem, ProblemView
 from saealib.problem.constraint import (
@@ -124,9 +126,11 @@ def _multiobjective_problem() -> Problem:
 
 
 class _FixedSeedGA(PymooGA):
-    def setup(self, problem, **kwargs):
+    def setup(
+        self, problem: Any, verbose: bool = False, progress: bool = False, **kwargs: Any
+    ) -> Any:
         kwargs["seed"] = 777
-        return super().setup(problem, **kwargs)
+        return super().setup(problem, verbose=verbose, progress=progress, **kwargs)
 
 
 class _RecordingPymooGA(PymooGA):
@@ -134,9 +138,11 @@ class _RecordingPymooGA(PymooGA):
         super().__init__(**kwargs)
         self.setup_seeds: list[int | None] = []
 
-    def setup(self, problem, **kwargs):
+    def setup(
+        self, problem: Any, verbose: bool = False, progress: bool = False, **kwargs: Any
+    ) -> Any:
         self.setup_seeds.append(kwargs.get("seed"))
-        return super().setup(problem, **kwargs)
+        return super().setup(problem, verbose=verbose, progress=progress, **kwargs)
 
 
 def _pymoo(
@@ -147,6 +153,25 @@ def _pymoo(
 ) -> PymooAlgorithm:
     engine = PymooGA(pop_size=4) if engine is None else engine
     return PymooAlgorithm(engine, allow_partial_tell=allow_partial_tell)
+
+
+def _unused_archive() -> Archive:
+    return Archive([PopulationAttribute("x", float, (), 0.0)], init_capacity=0)
+
+
+def _unused_comparator() -> SingleObjectiveComparator:
+    return SingleObjectiveComparator()
+
+
+def _unused_feedback() -> FeedbackResult:
+    return FeedbackResult(
+        candidate_ids=np.empty(0, dtype=np.int64),
+        f=np.empty((0, 1), dtype=float),
+        g=None,
+        cv=None,
+        evaluated_mask=np.empty(0, dtype=bool),
+        source=np.empty(0, dtype=np.uint8),
+    )
 
 
 def _ps(
@@ -399,8 +424,8 @@ def test_refill_refuses_pymoo_algorithm_at_construction_and_replacement() -> Non
         run.request(ReplaceComponent(run.tree.position_of(first), replacement))
         with pytest.warns(RuntimeWarning, match="refused a change"):
             assert _settle(run) is StepStatus.ADVANCED
-        assert run.optimization.root.strategy.algorithm is first
-        assert run.optimization.root.strategy.algorithm is not replacement
+        assert root_strategy(run, SteadyStateStrategy).algorithm is first
+        assert root_strategy(run, SteadyStateStrategy).algorithm is not replacement
         assert (run.ledger.charged, len(evaluator.submitted)) == (
             charged + 1,
             submitted + 1,
@@ -538,8 +563,18 @@ def test_driven_component_rejects_tell_before_ask_and_invalid_indices() -> None:
     population = _initial_population(problem, _X[:4])
     with _standalone(component, problem, seed=5):
         with pytest.raises(ConfigurationError, match="called before ask"):
-            component.tell(population, population, None, comparator=None)
-        candidates = component.ask(population, None, n_offspring=4, comparator=None)
+            component.tell(
+                population,
+                population,
+                _unused_feedback(),
+                comparator=_unused_comparator(),
+            )
+        candidates = component.ask(
+            population,
+            _unused_archive(),
+            n_offspring=4,
+            comparator=_unused_comparator(),
+        )
         evaluated = candidates.extract(np.arange(len(candidates)))
         evaluated.update_array(
             "f", np.asarray([problem.func(row) for row in evaluated.x], dtype=float)
@@ -547,11 +582,18 @@ def test_driven_component_rejects_tell_before_ask_and_invalid_indices() -> None:
         bad = evaluated.extract(np.arange(len(evaluated)))
         bad.update_array("pymoo_idx", np.array([0, 1, 2, 9], dtype=np.int64))
         with pytest.raises(ConfigurationError, match="outside the infill"):
-            component.tell(population, bad, None, comparator=None)
+            component.tell(
+                population, bad, _unused_feedback(), comparator=_unused_comparator()
+            )
         duplicate = evaluated.extract(np.arange(len(evaluated)))
         duplicate.update_array("pymoo_idx", np.array([0, 1, 1, 2], dtype=np.int64))
         with pytest.raises(ConfigurationError, match="duplicate positions"):
-            component.tell(population, duplicate, None, comparator=None)
+            component.tell(
+                population,
+                duplicate,
+                _unused_feedback(),
+                comparator=_unused_comparator(),
+            )
 
 
 def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
@@ -560,7 +602,12 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
     component = _pymoo(problem, engine)
     population = _initial_population(problem, _X[:4])
     with _standalone(component, problem, seed=5):
-        candidates = component.ask(population, None, n_offspring=4, comparator=None)
+        candidates = component.ask(
+            population,
+            _unused_archive(),
+            n_offspring=4,
+            comparator=_unused_comparator(),
+        )
         evaluated = candidates.extract(np.arange(len(candidates)))
         evaluated.update_array(
             "f", np.asarray([problem.func(row) for row in evaluated.x], dtype=float)
@@ -571,7 +618,9 @@ def test_driven_full_tell_scatters_reordered_offspring_and_ids() -> None:
         assert not np.array_equal(
             reordered.get_array("pymoo_idx"), np.arange(len(reordered))
         )
-        component.tell(population, reordered, None, comparator=None)
+        component.tell(
+            population, reordered, _unused_feedback(), comparator=_unused_comparator()
+        )
         idx = np.asarray(reordered.get_array("pymoo_idx"), dtype=np.int64)
         expected_f = np.empty((len(reordered), problem.n_obj), dtype=float)
         expected_f[idx] = -problem.direction * reordered.get_array("f")
@@ -601,7 +650,12 @@ def test_driven_ask_repairs_candidates_with_handler_and_problem() -> None:
         problem, np.asarray([[-1.0, 0.0], [1.0, -0.5], [2.0, 0.5], [-2.0, 1.0]])
     )
     with _standalone(component, problem, seed=5):
-        candidates = component.ask(population, None, n_offspring=4, comparator=None)
+        candidates = component.ask(
+            population,
+            _unused_archive(),
+            n_offspring=4,
+            comparator=_unused_comparator(),
+        )
     x = np.asarray(candidates.get_array("x"), dtype=float)
     assert handler.repairs == 4
     assert (x <= 0.5).all()
@@ -772,8 +826,18 @@ def test_engine_seed_is_drawn_once_into_the_working_engine() -> None:
         probe = copy.deepcopy(component.rng)
         expected = int(probe.integers(0, 2**31 - 1))
         expected_next = int(probe.integers(0, 2**31 - 1))
-        first = component.ask(population, None, n_offspring=4, comparator=None)
-        second = component.ask(population, None, n_offspring=4, comparator=None)
+        first = component.ask(
+            population,
+            _unused_archive(),
+            n_offspring=4,
+            comparator=_unused_comparator(),
+        )
+        second = component.ask(
+            population,
+            _unused_archive(),
+            n_offspring=4,
+            comparator=_unused_comparator(),
+        )
         assert len(first) == 4 and len(second) == 4
         assert component._working_engine.setup_seeds == [expected]
         assert engine.setup_seeds == []
@@ -866,7 +930,7 @@ def test_non_final_delivery_does_not_initialize_pymoo_engine() -> None:
     component = _pymoo(problem)
     strategy = _ps(problem, component, manager=manager, n_candidates=4, n_select=2)
     results = ProposalResults(
-        candidates=None,
+        candidates=_initial_population(problem, _X[:4]),
         predictions=None,
         plan_state=None,
         evaluated=None,
@@ -905,6 +969,7 @@ def test_pymoo_partial_tell_matches_across_sync_reversed_and_partial_arrivals() 
             **({"max_pending": 2} if mode == "reversed" else {}),
         ) as run:
             if mode == "reversed":
+                assert isinstance(evaluator, ReversedDelivery)
                 assert run.step() is StepStatus.ADVANCED
                 evaluator.reverse = True
                 assert _drive(run)[-1] is StepStatus.FINISHED
@@ -1237,7 +1302,12 @@ def test_initial_mismatch_is_refused_at_first_ask_before_rng_draw_and_setup() ->
     with _standalone(component, problem, seed=5):
         before = copy.deepcopy(component.rng.bit_generator.state)
         with pytest.raises(ConfigurationError) as raised:
-            component.ask(population, None, n_offspring=4, comparator=None)
+            component.ask(
+                population,
+                _unused_archive(),
+                n_offspring=4,
+                comparator=_unused_comparator(),
+            )
         assert raised.value.code == "pymoo_pop_size_mismatch"
         assert component.rng.bit_generator.state == before
     assert component._working_engine is None
@@ -1337,10 +1407,10 @@ def test_size_simulation_leaves_global_random_states_unchanged() -> None:
     )
     np.random.seed(123)  # noqa: NPY002
     random.seed(123)
-    np_before = np.random.get_state()  # noqa: NPY002
+    np_before = random_state_tuple(np.random.get_state())  # noqa: NPY002
     py_before = random.getstate()
     _, diagnostics = preparation_diagnostics(root, problem)
-    np_after = np.random.get_state()  # noqa: NPY002
+    np_after = random_state_tuple(np.random.get_state())  # noqa: NPY002
     assert np_after[0] == np_before[0]
     np.testing.assert_array_equal(np_after[1], np_before[1])
     assert tuple(np_after[2:]) == tuple(np_before[2:])

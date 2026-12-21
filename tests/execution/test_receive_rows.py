@@ -691,11 +691,11 @@ def _receive_failure_run(
     original_append = driver_module._append_evaluated_rows
     if point == "intake":
 
-        def failing_append(optimization: Any, trial: Any, count: int) -> None:
+        def failing_append(optimization: Any, trial: Any, requests: list[Any]) -> None:
             if armed["append"]:
                 armed["append"] = False
                 raise RuntimeError("intake failed")
-            original_append(optimization, trial, count)
+            original_append(optimization, trial, requests)
 
         monkeypatch.setattr(driver_module, "_append_evaluated_rows", failing_append)
     if point == "propose":

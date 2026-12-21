@@ -727,6 +727,8 @@ def test_a_protocol_failure_after_a_delivered_arrival_publishes_only_that_arriva
 class Stubborn(ScriptedEvaluator):
     """Never answer the second request and refuse to give its handle back."""
 
+    calls: list[int]
+
     def __init__(self) -> None:
         super().__init__()
         self.armed = False

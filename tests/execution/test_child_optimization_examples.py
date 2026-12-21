@@ -28,6 +28,8 @@ class _Alternating(Optimizer):
         return Proposal(candidates=population.empty_like())
 
     def propose(self, population, archive, pareto_archive, *, progress, limit):
+        assert self.first is not None
+        assert self.second is not None
         self.first.step_once()
         self.second.step_once()
         return Proposal(candidates=population.empty_like())
@@ -96,6 +98,8 @@ class _Cooperative(Optimizer):
         return Proposal(candidates=population.empty_like())
 
     def propose(self, population, archive, pareto_archive, *, progress, limit):
+        assert self.first is not None
+        assert self.second is not None
         self.first.step_once()
         self.shared = self._with_block(self.shared, 0, self.first.observation.archive)
         if self.fail is not None and self.fail["once"]:
@@ -109,6 +113,8 @@ class _Cooperative(Optimizer):
         pass
 
     def should_stop(self, observation: Any) -> bool:
+        assert self.first is not None
+        assert self.second is not None
         return (
             self.first.observation.finish_reason is not None
             and self.second.observation.finish_reason is not None

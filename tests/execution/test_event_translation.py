@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import event_context, require
 from test_acquisition_roles_runtime import Composite, Pointwise
 from test_direct_runtime import _driven_runtime, _driven_strategy, _ga_for
 from test_direct_runtime import _problem as _direct_problem
@@ -123,7 +124,7 @@ def test_initial_evaluation_start_is_skipped_without_an_x_column() -> None:
         assert runtime.step() is StepStatus.ADVANCED
         assert starts == []
         assert len(ends) == 1
-        assert len(ends[0].archive) == 6
+        assert len(require(ends[0].archive)) == 6
 
 
 def test_root_comparator_rank_emits_initial_end_only_at_step_zero() -> None:
@@ -141,9 +142,9 @@ def test_root_comparator_rank_emits_initial_end_only_at_step_zero() -> None:
             if runtime.step() is StepStatus.FINISHED:
                 break
         (event,) = ends
-        assert event.ctx.step == 0
-        assert event.archive is event.ctx.archive
-        assert event.ctx.comparator is runtime.optimization.root.comparator
+        assert event_context(event).step == 0
+        assert event.archive is event_context(event).archive
+        assert event_context(event).comparator is runtime.optimization.root.comparator
         ranks = [
             record
             for record in runtime.hooks.trace or []
@@ -157,27 +158,27 @@ def test_initial_evaluation_context_is_a_read_only_pre_rank_snapshot() -> None:
     captured: list[Any] = []
 
     def handle_request(event: PostEvaluationRequestEvent) -> None:
-        assert event.ctx.step == 0
-        assert len(event.ctx.population) == 0
-        assert len(event.ctx.archive) == 6
-        array = event.ctx.archive.get_array("f")
+        assert event_context(event).step == 0
+        assert len(event_context(event).population) == 0
+        assert len(event_context(event).archive) == 6
+        array = event_context(event).archive.get_array("f")
         assert array.flags.writeable is False
         with pytest.raises(ValueError):
             array.setflags(write=True)
         with pytest.raises(AttributeError):
-            event.ctx.archive.clear()
+            event_context(event).archive.clear()
         with pytest.raises(AttributeError):
-            event.ctx.population = event.ctx.archive
+            setattr(event_context(event), "population", event_context(event).archive)
         captured.append(event)
 
     def handle_end(event: InitialEvaluationEndEvent) -> None:
-        assert event.archive is event.ctx.archive
-        assert len(event.ctx.population) == 0
-        assert len(event.ctx.archive) == 6
-        assert event.ctx.step == 0
-        assert event.ctx.gen == 0
-        assert event.ctx.fe == 6
-        assert event.ctx.comparator is runtime.optimization.root.comparator
+        assert event.archive is event_context(event).archive
+        assert len(event_context(event).population) == 0
+        assert len(event_context(event).archive) == 6
+        assert event_context(event).step == 0
+        assert event_context(event).gen == 0
+        assert event_context(event).fe == 6
+        assert event_context(event).comparator is runtime.optimization.root.comparator
         assert event.archive.get_array("id").flags.writeable is False
         with pytest.raises(AttributeError):
             event.archive.delete([0])
@@ -251,12 +252,14 @@ def test_surrogate_and_acquisition_events_carry_expected_fields() -> None:
         assert acq_end.result is scored[0]
         assert acq_end.result.scores.shape == (len(asked[0]),)
         for event in events:
-            assert event.ctx.step == 0
-            assert event.ctx.gen == 1
-            assert event.ctx.fe == 8
-            assert len(event.ctx.population) == 5
-            assert len(event.ctx.archive) == 8
-            assert event.ctx.comparator is runtime.optimization.root.comparator
+            assert event_context(event).step == 0
+            assert event_context(event).gen == 1
+            assert event_context(event).fe == 8
+            assert len(event_context(event).population) == 5
+            assert len(event_context(event).archive) == 8
+            assert (
+                event_context(event).comparator is runtime.optimization.root.comparator
+            )
 
 
 def test_nested_acquisition_calls_emit_one_translated_event() -> None:
@@ -457,7 +460,7 @@ def test_custom_ask_builder_keeps_generation_and_candidates(phase: str) -> None:
     problem = _ib_problem()
     events: list[Any] = []
 
-    def build(*args: Any) -> None:
+    def build(*args: Any) -> Any:
         del args
         return None
 
@@ -480,10 +483,10 @@ def test_custom_ask_builder_keeps_generation_and_candidates(phase: str) -> None:
         AcquisitionStartEvent,
     ]
     for event in events:
-        assert event.ctx.gen == 1
+        assert event_context(event).gen == 1
     for event in events[1:]:
         assert event.offspring is not None
-        assert len(event.offspring) == len(event.ctx.population)
+        assert len(event.offspring) == len(event_context(event).population)
 
 
 def test_caught_crossover_failure_emits_variation_events() -> None:
@@ -537,6 +540,7 @@ def test_crossover_invoking_mutation_emits_both_mutation_events() -> None:
             self.helper = helper
 
         def crossover_batch(self, parents_batch, bounds=None, rng=None):
+            assert bounds is not None
             self.helper.mutate_batch(
                 parents_batch.reshape(-1, parents_batch.shape[-1]), bounds, rng
             )
@@ -627,9 +631,11 @@ def test_crossover_mutation_and_ask_events_carry_output_arrays() -> None:
             np.asarray(population.get_array("x")[: len(population)]),
         )
         for event in events:
-            assert event.ctx.step == 0
-            assert event.ctx.gen == 1
-            assert event.ctx.comparator is runtime.optimization.root.comparator
+            assert event_context(event).step == 0
+            assert event_context(event).gen == 1
+            assert (
+                event_context(event).comparator is runtime.optimization.root.comparator
+            )
             _assert_unwritable_chain(event.candidates)
 
 

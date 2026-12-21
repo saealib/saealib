@@ -33,6 +33,7 @@ from saealib.execution.driving import (
     StepStatus,
 )
 from saealib.execution.islands import Islands
+from saealib.population import Population
 from saealib.problem import ProblemView
 from saealib.space import PermutationSpace
 from saealib.space.representation import RepresentationSpec
@@ -80,6 +81,17 @@ class Caller(OptimizationStrategy):
     """A parent strategy that runs one test callback in propose."""
 
     requires_surrogate = False
+    inner: Optimizer
+    left: Optimizer
+    right: Optimizer
+    child: Optimizer
+    outer: Optimizer
+    tmpl: Optimizer
+    other: Optimizer
+    slot: Component
+    start: Population
+    template: Optimizer
+    middle: Optimizer
 
     def __init__(self, action: Any) -> None:
         self.action = action
@@ -660,14 +672,18 @@ def test_template_point_and_value_changes_are_copied_committed_not_pending() -> 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step in (1, 2):
             if progress.step == 1:
-                strategy.inner.strategy.pending.shift = 2.5
+                inner_strategy = strategy.inner.strategy
+                assert inner_strategy is not None
+                inner_strategy.pending.shift = 2.5
             result = strategy.solve(
                 strategy.inner,
                 key="copy",
                 problem=_inner_problem(),
                 evaluator=SerialEvaluator(),
             )
-            seen.append(float(strategy.inner.strategy.shift))
+            inner_strategy = strategy.inner.strategy
+            assert inner_strategy is not None
+            seen.append(float(inner_strategy.shift))
             external[progress.step] = result
 
     runtime, _, _, _ = _run(action, _problem(2), attrs={"inner": inner}, generations=2)
@@ -1029,7 +1045,7 @@ def test_shared_problem_count_spans_steps_and_hard_budget() -> None:
 
 def test_problem_exception_counts_are_kept_before_retry_of_same_step() -> None:
     failing = RuntimeError("boom")
-    state = {"failed": False}
+    state: dict[str, Any] = {"failed": False}
     results: list[Any] = []
     inner = _template(1, 2)
 
@@ -1274,8 +1290,8 @@ def test_template_transition_and_max_fe_without_problem_is_legal() -> None:
         def __init__(self) -> None:
             self.contexts: list[Any] = []
 
-        def apply(self, context: Any) -> Any:
-            self.contexts.append(context)
+        def apply(self, tctx: Any) -> Any:
+            self.contexts.append(tctx)
 
     child = Optimizer(
         strategy=Strategy(n=2),
@@ -1905,6 +1921,7 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
     try:
         runtime.run()
         observation = standalone_template.observation
+        assert standalone_template.strategy is not None
         expected = (
             observation.finish_reason,
             observation.fe,
@@ -1964,6 +1981,7 @@ def test_strategy_adapting_an_own_attribute_matches_standalone_after_retry() -> 
                     continue
                 if status is StepStatus.FINISHED:
                     break
+            assert template.strategy is not None
             assert template.strategy.seen == []
             assert template.strategy.shift == 0.0
             return snapshots, failures
@@ -2017,6 +2035,7 @@ def test_set_params_inside_a_copy_role_matches_standalone() -> None:
     runtime = _runtime_configured(standalone_template, given, SerialEvaluator(), seed=1)
     try:
         runtime.run()
+        assert standalone_template.strategy is not None
         expected = list(standalone_template.strategy.seen)
     finally:
         runtime.close()
@@ -2335,7 +2354,10 @@ def test_islands_with_migration_as_template_matches_standalone_after_retry() -> 
                 if status is StepStatus.FINISHED:
                     break
             assert template.migration_events == []
-            assert all(not island.strategy.calls for island in template.islands)
+            assert all(
+                island.strategy is not None and not island.strategy.calls
+                for island in template.islands
+            )
             return snapshots, failures, template
         finally:
             runtime.close()

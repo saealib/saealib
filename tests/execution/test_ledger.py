@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import math
+from collections.abc import Iterable
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,12 +34,17 @@ from saealib.exceptions import (
 from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
+    _Arrival,
+    _BudgetHold,
     _EvaluationLedger,
+    _PlanTicket,
+    _Request,
     _TicketState,
 )
 from saealib.population.genome import DenseVectorBatch
 from saealib.problem import InequalityConstraint, Problem
-from saealib.space import SequenceSpace
+from saealib.space import ObjectSpace, SequenceSpace
+from saealib.space.representation import RepresentationSpec
 
 
 def _problem(hard_max_fe: int | None = None) -> Problem:
@@ -299,47 +305,75 @@ def _assert_cap(ledger: _EvaluationLedger) -> None:
         assert ledger.charged <= limit
 
 
+def _failure_ticket(error: BaseException) -> _PlanTicket:
+    ticket = getattr(error, "ticket", None)
+    assert isinstance(ticket, _PlanTicket)
+    return ticket
+
+
 def _restore(state: Any, evaluator: Evaluator, problem: Problem) -> _EvaluationLedger:
     return _EvaluationLedger.from_state(state, evaluator, {("", 0): problem})
 
 
-def _ledger(evaluator: Evaluator, **kwargs: Any) -> _EvaluationLedger:
+class _TestLedger(_EvaluationLedger):
+    """Ledger wrapper that supplies its registered problem by default."""
+
+    def issue(
+        self,
+        plan: EvaluationPlan,
+        candidates: Any,
+        *,
+        owner: Position,
+        step: int,
+        problem: Any | None = None,
+        hold: _BudgetHold | None = None,
+        adopt: _Request | Iterable[_Request] | None = None,
+        terminal_on_failure: bool = False,
+    ) -> _PlanTicket:
+        resolved = self.problem if problem is None else problem
+        ticket = super().issue(
+            plan,
+            candidates,
+            owner=owner,
+            step=step,
+            problem=resolved,
+            hold=hold,
+            adopt=adopt,
+            terminal_on_failure=terminal_on_failure,
+        )
+        _assert_cap(self)
+        return ticket
+
+    def poll(self, *, wait: bool = False) -> list[_Arrival]:
+        arrivals = super().poll(wait=wait)
+        _assert_cap(self)
+        return arrivals
+
+    def hold_budget(self, rows: int, *, problem: Any | None = None) -> _BudgetHold:
+        resolved = self.problem if problem is None else problem
+        return super().hold_budget(rows, problem=resolved)
+
+    def identities(
+        self,
+        plan: EvaluationPlan,
+        candidates: Any,
+        *,
+        owner: Position,
+        step: int,
+        problem: Any | None = None,
+    ) -> tuple[str | None, ...]:
+        resolved = self.problem if problem is None else problem
+        return super().identities(
+            plan, candidates, owner=owner, step=step, problem=resolved
+        )
+
+
+def _ledger(evaluator: Evaluator, **kwargs: Any) -> _TestLedger:
     hard_max_fe = kwargs.pop("hard_max_fe", None)
     problem = _problem(hard_max_fe=hard_max_fe)
     kwargs.setdefault("on_failure", "skip")
-    ledger = _EvaluationLedger(evaluator, problem, namespace="run-a", **kwargs)
+    ledger = _TestLedger(evaluator, problem, namespace="run-a", **kwargs)
     ledger.register_problem(Position.root(), problem)
-    original_issue = ledger.issue
-
-    def issue(*args: Any, **call: Any) -> Any:
-        call.setdefault("problem", problem)
-        ticket = original_issue(*args, **call)
-        _assert_cap(ledger)
-        return ticket
-
-    original_poll = ledger.poll
-
-    def poll(*args: Any, **call: Any) -> Any:
-        arrivals = original_poll(*args, **call)
-        _assert_cap(ledger)
-        return arrivals
-
-    original_hold = ledger.hold_budget
-
-    def hold_budget(*args: Any, **call: Any) -> Any:
-        call.setdefault("problem", problem)
-        return original_hold(*args, **call)
-
-    original_identities = ledger.identities
-
-    def identities(*args: Any, **call: Any) -> Any:
-        call.setdefault("problem", problem)
-        return original_identities(*args, **call)
-
-    ledger.issue = issue  # type: ignore[method-assign]
-    ledger.poll = poll  # type: ignore[method-assign]
-    ledger.hold_budget = hold_budget  # type: ignore[method-assign]
-    ledger.identities = identities  # type: ignore[method-assign]
     return ledger
 
 
@@ -592,7 +626,7 @@ def test_invalid_issues_register_nothing() -> None:
     candidates = _Candidates([1, 2])
 
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner="strategy", step=0)
+        ledger.issue(_ids([1]), candidates, owner="strategy", step=0)  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValidationError):
         ledger.issue(_ids([1]), candidates, owner=_owner(), step=True)
     with pytest.raises(ValidationError):
@@ -664,7 +698,7 @@ def test_a_rejected_submit_charges_the_attempt_and_cancels_the_rest() -> None:
             _ids([1], [2], [3]), _Candidates([1, 2, 3]), owner=_owner(), step=0
         )
 
-    ticket = failure.value.ticket  # type: ignore[attr-defined]
+    ticket = _failure_ticket(failure.value)
     assert ledger._tickets[-1] is ticket
     assert ledger.charged == 2
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
@@ -695,7 +729,7 @@ def test_a_rejected_submit_without_rollback_keeps_earlier_requests_live() -> Non
     with pytest.raises(RuntimeError) as failure:
         ledger.issue(_ids([1], [2]), _Candidates([1, 2]), owner=_owner(), step=0)
 
-    ticket = failure.value.ticket  # type: ignore[attr-defined]
+    ticket = _failure_ticket(failure.value)
     assert ledger.charged == 2
     assert [request.state.value for request in ticket.requests] == ["live", "unknown"]
     assert [request.candidate_ids.tolist() for request in evaluator.submitted] == [[1]]
@@ -726,7 +760,7 @@ def test_a_rejected_submit_of_one_ticket_leaves_the_other_ticket_running() -> No
     with pytest.raises(RuntimeError) as failure:
         ledger.poll()
 
-    assert failure.value.ticket is second  # type: ignore[attr-defined]
+    assert _failure_ticket(failure.value) is second
     assert evaluator.cancelled == []
     assert ledger.charged == 4
     assert [request.state.value for request in first.requests] == ["closed", "live"]
@@ -1206,6 +1240,7 @@ def test_a_settled_open_final_request_closes_through_the_timeout() -> None:
     request = ticket.requests[0]
     assert request.state.value == "settled-open"
     assert request.handle is not None
+    assert request.handle.started_at is not None
     request.handle.started_at -= 2.0
 
     assert ledger.poll() == []
@@ -1226,6 +1261,8 @@ def test_a_settled_open_request_with_a_pending_retry_emits_a_final_on_timeout() 
     request = ticket.requests[0]
     assert request.state.value == "settled-open"
     assert not request.final_produced
+    assert request.handle is not None
+    assert request.handle.started_at is not None
     request.handle.started_at -= 2.0
 
     arrivals = ledger.poll()
@@ -1729,15 +1766,15 @@ def test_published_steps_do_not_grow_records_tickets_or_export(
     synchronous: bool,
 ) -> None:
     def run(step_count: int) -> tuple[int, int, dict[str, int]]:
-        if synchronous:
-            ledger = _ledger(SerialEvaluator())
-        else:
-            ledger = _ledger(_ScriptedEvaluator())
+        evaluator: Evaluator = (
+            SerialEvaluator() if synchronous else _ScriptedEvaluator()
+        )
+        ledger = _ledger(evaluator)
         candidates = _Candidates([1])
         for step in range(step_count):
             ledger.issue(_ids([1]), candidates, owner=_owner(), step=step)
-            if not synchronous:
-                ledger.evaluator.available = 1  # type: ignore[attr-defined]
+            if isinstance(evaluator, _ScriptedEvaluator):
+                evaluator.available = 1
             arrivals = ledger.poll()
             assert len(arrivals) == 1
             ledger.publish(arrivals[0].serial, step=step)
@@ -1817,7 +1854,7 @@ def test_a_released_ticket_submits_nothing_more_and_keeps_delivering() -> None:
 
 def test_cancelling_a_settled_ticket_releases_its_handle() -> None:
     class Unacknowledged(_ScriptedEvaluator):
-        def acknowledge(self, handle, update):
+        def acknowledge(self, handle: EvaluationHandle, sequence: int) -> None:
             raise RuntimeError("acknowledgement refused")
 
     evaluator = Unacknowledged()
@@ -1957,10 +1994,13 @@ def test_rewind_returns_unpublished_arrivals_in_order_and_attribution() -> None:
     arrivals = ledger.poll()
 
     rewound = ledger.rewind()
+    assert all(arrival.ticket is not None for arrival in rewound + arrivals)
     assert [arrival.ticket for arrival in rewound] == [
         arrival.ticket for arrival in arrivals
     ]
-    assert [arrival.ticket.key for arrival in rewound] == [
+    assert [
+        arrival.ticket.key for arrival in rewound if arrival.ticket is not None
+    ] == [
         second.key,
         first.key,
     ]
@@ -2057,10 +2097,13 @@ def test_a_fatal_state_restores_before_reattaching() -> None:
     state = ledger.export_state()
 
     calls: list[int] = []
-    resumed = _ScriptedEvaluator()
-    resumed.reattach = lambda pending, problem: (  # type: ignore[method-assign]
+
+    def fail_reattach(pending: Any, problem: Problem) -> EvaluationHandle:
         calls.append(int(pending.request.request_id))
-    )
+        raise AssertionError("reattach must not be called")
+
+    resumed = _ScriptedEvaluator()
+    resumed.reattach = fail_reattach
     with pytest.raises(EvaluationFatalError):
         _restore(state, resumed, _problem())
     assert calls == []
@@ -2177,20 +2220,24 @@ def test_a_restored_run_keeps_an_external_codec_payload_unchanged() -> None:
             return Batch(items)
 
     def evaluate(request: EvaluationRequest, problem: Problem) -> EvaluationResult:
-        value = np.asarray(
-            [row[0] for row in request.payload.values], dtype=float
-        ).reshape(-1, 1)
+        payload = request.payload
+        assert isinstance(payload, Batch)
+        value = np.asarray([row[0] for row in payload.values], dtype=float).reshape(
+            -1, 1
+        )
         return EvaluationResult(
             value, value, value[:, 0], candidate_ids=request.candidate_ids
         )
 
+    space = ObjectSpace(RepresentationSpec(kind="vector"))
+    space.services.register("GenomeCodec", Codec())
     problem = Problem(
         func=lambda x: np.zeros(1),
         dim=1,
         n_obj=1,
         direction=np.array([-1.0]),
         constraints=[InequalityConstraint(lambda x: 0.0)],
-        space=SimpleNamespace(services={"GenomeCodec": Codec()}),
+        space=space,
     )
 
     def run(interrupt: bool) -> list[Any]:
@@ -2379,7 +2426,7 @@ def test_owner_must_be_a_position() -> None:
     candidates = _Candidates([1])
 
     with pytest.raises(ValidationError):
-        ledger.issue(_ids([1]), candidates, owner="strategy", step=0)
+        ledger.issue(_ids([1]), candidates, owner="strategy", step=0)  # ty: ignore[invalid-argument-type]
 
     ticket = ledger.issue(
         _ids([1]), candidates, owner=Position.parse("strategy"), step=0
@@ -2428,6 +2475,7 @@ def test_a_settled_open_timeout_that_cannot_be_stopped_is_fatal() -> None:
     assert [arrival.final for arrival in ledger.poll()] == [False]
     request = ticket.requests[0]
     assert request.handle is not None
+    assert request.handle.started_at is not None
     request.handle.started_at -= 2.0
 
     with pytest.raises(EvaluationFatalError):
@@ -3032,6 +3080,8 @@ def test_a_suspended_failed_acknowledgement_closes_as_failed_on_timeout() -> Non
     record = ticket.requests[0]
     assert record.state.value == "settled-open"
     assert record.retry_failure is not None
+    assert record.handle is not None
+    assert record.handle.started_at is not None
     record.handle.started_at -= 2.0
 
     arrivals = ledger.poll()

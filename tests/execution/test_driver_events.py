@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import event_context, require
 from _support.warnings import allows_skipped_evaluation
 from test_driver import (
     ScoreColumns,
@@ -192,7 +193,7 @@ class EmptyProposalStrategy(BoundedStrategy):
         )
 
 
-def _record(runtime: _Runtime, event_type: type, log: list[Any]) -> None:
+def _record(runtime: _Runtime, event_type: type[Event], log: list[Any]) -> None:
     runtime.callbacks.register(event_type, log.append)
 
 
@@ -221,31 +222,35 @@ def _event_facts(log: list[Any]) -> list[tuple[Any, ...]]:
             facts.append(
                 (
                     "request",
-                    event.ctx.step,
-                    int(event.request_id),
+                    event_context(event).step,
+                    int(require(event.request_id)),
                     event.size,
                     event.status,
-                    tuple(int(value) for value in event.candidate_ids),
+                    tuple(int(value) for value in require(event.candidate_ids)),
                 )
             )
         elif isinstance(event, PostEvaluationEvent):
             facts.append(
                 (
                     "plan",
-                    event.ctx.step,
-                    int(event.request_id),
+                    event_context(event).step,
+                    int(require(event.request_id)),
                     event.status,
-                    tuple(int(value) for value in event.candidate_ids),
+                    tuple(int(value) for value in require(event.candidate_ids)),
                 )
             )
         elif isinstance(event, GenerationEndEvent):
-            facts.append(("generation_end", event.ctx.step, event.ctx.fe))
+            facts.append(
+                ("generation_end", event_context(event).step, event_context(event).fe)
+            )
         else:
-            facts.append((type(event).__name__, event.ctx.step))
+            facts.append((type(event).__name__, event_context(event).step))
     return facts
 
 
-def _raise_once(runtime: _Runtime, event_type: type, error: BaseException) -> None:
+def _raise_once(
+    runtime: _Runtime, event_type: type[Event], error: BaseException
+) -> None:
     def handler(event: Any) -> None:
         runtime.callbacks.unregister(event_type, handler)
         raise error
@@ -315,7 +320,9 @@ def test_a_failed_run_start_keeps_its_write_for_the_next_commit() -> None:
 def test_run_start_fires_once_after_a_successful_call() -> None:
     runtime = _make()
     seen: list[int] = []
-    runtime.callbacks.register(RunStartEvent, lambda event: seen.append(event.ctx.step))
+    runtime.callbacks.register(
+        RunStartEvent, lambda event: seen.append(event_context(event).step)
+    )
 
     runtime.step()
     runtime.step()
@@ -379,7 +386,9 @@ def test_generation_start_fires_after_the_commit_point_once_per_step() -> None:
     seen: list[tuple[int, int, int]] = []
 
     def handler(event: GenerationStartEvent) -> None:
-        seen.append((event.ctx.step, node.target.value, len(runtime._records.take())))
+        seen.append(
+            (event_context(event).step, node.target.value, len(runtime._records.take()))
+        )
 
     runtime.callbacks.register(GenerationStartEvent, handler)
 
@@ -413,7 +422,7 @@ def test_a_failed_generation_start_keeps_its_write_for_the_next_commit() -> None
     seen: list[int] = []
 
     def handler(event: GenerationStartEvent) -> None:
-        if event.ctx.step == 0:
+        if event_context(event).step == 0:
             calls.append(1)
             seen.append(node.target.value)
             if len(calls) == 1:
@@ -502,8 +511,10 @@ def test_a_plan_event_reports_rows_in_arrival_order() -> None:
         arrival_order = evaluator.orders[-1]
         assert request.candidate_ids.tolist() == sorted(arrival_order)
         assert arrival_order != request.candidate_ids.tolist()
-        assert plan.candidate_ids.tolist() == arrival_order
-        offspring_ids = plan.offspring.get_array("id")[: len(plan.offspring)]
+        assert require(plan.candidate_ids).tolist() == arrival_order
+        offspring_ids = require(plan.offspring).get_array("id")[
+            : len(require(plan.offspring))
+        ]
         assert offspring_ids.tolist() == arrival_order
 
 
@@ -517,14 +528,14 @@ def test_step_zero_evaluation_reports_the_ledger_request() -> None:
 
     (event,) = events
     request = evaluator.submitted[0]
-    assert int(event.request_id) == int(request.request_id) >= 0
+    assert int(require(event.request_id)) == int(request.request_id) >= 0
     assert event.size == len(request.candidate_ids) == 3
     assert event.status is EvaluationStatus.COMPLETED
     assert event.origin_kind == 0
-    assert np.array_equal(event.candidate_ids, request.candidate_ids)
-    assert event.ctx.step == 0
-    assert event.ctx.fe == runtime.ledger.charged == 3
-    assert event.ctx.gen == 0
+    assert np.array_equal(require(event.candidate_ids), request.candidate_ids)
+    assert event_context(event).step == 0
+    assert event_context(event).fe == runtime.ledger.charged == 3
+    assert event_context(event).gen == 0
 
 
 def test_request_events_follow_delivery_order_of_split_requests() -> None:
@@ -546,7 +557,7 @@ def test_request_events_follow_delivery_order_of_split_requests() -> None:
     ]
     assert issued == [1, 2]
     assert delivered == [2, 1]
-    assert [int(event.request_id) for event in seen] == delivered
+    assert [int(require(event.request_id)) for event in seen] == delivered
     assert plans == []
 
 
@@ -567,9 +578,9 @@ def test_a_plan_reports_its_first_request_and_combined_status() -> None:
     assert _settle(runtime) is StepStatus.ADVANCED
 
     (plan,) = plans
-    assert int(plan.request_id) == 3
+    assert int(require(plan.request_id)) == 3
     assert plan.status is EvaluationStatus.FAILED
-    assert [int(event.request_id) for event in requests] == [3, 4]
+    assert [int(require(event.request_id)) for event in requests] == [3, 4]
     assert requests[0].status is EvaluationStatus.FAILED
     assert requests[0].size == 0
     assert requests[1].status is EvaluationStatus.COMPLETED
@@ -606,7 +617,7 @@ def test_an_empty_failed_block_reports_no_result_rows() -> None:
     (event,) = seen
     assert event.status is EvaluationStatus.FAILED
     assert event.size == 0
-    assert len(event.candidate_ids) == 0
+    assert len(require(event.candidate_ids)) == 0
     assert len(runtime.optimization.published.archive) == 0
 
 
@@ -623,7 +634,7 @@ def test_a_failed_block_without_results_reports_no_rows() -> None:
     (event,) = seen
     assert event.status is EvaluationStatus.FAILED
     assert event.size == 0
-    assert len(event.candidate_ids) == 0
+    assert len(require(event.candidate_ids)) == 0
 
 
 def test_a_generated_empty_completion_reports_completed() -> None:
@@ -659,7 +670,7 @@ def test_orphan_requests_are_reported_in_both_result_modes() -> None:
         seen: list[int] = []
         runtime.callbacks.register(
             PostEvaluationRequestEvent,
-            lambda event: seen.append(int(event.request_id)),
+            lambda event: seen.append(int(require(event.request_id))),
         )
 
         with pytest.raises(RuntimeError):
@@ -682,9 +693,9 @@ def test_a_collection_view_exposes_only_read_members() -> None:
     captured: dict[str, Any] = {}
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        if event.ctx.step == 0:
+        if event_context(event).step == 0:
             return
-        view = event.ctx.population
+        view = event_context(event).population
         assert isinstance(view, _ReadOnlyCollection)
         assert len(view) == 8
         array = view.get_array("f")
@@ -742,7 +753,7 @@ def test_a_collection_view_exposes_only_read_members() -> None:
             with pytest.raises(AttributeError):
                 getattr(view, name)
         with pytest.raises(AttributeError):
-            event.ctx.archive.add
+            event_context(event).archive.add
         with pytest.raises(AttributeError):
             view.f = np.zeros(4)
         with pytest.raises(AttributeError):
@@ -764,14 +775,14 @@ def test_plan_candidates_are_a_collection_view_with_protected_ids() -> None:
     captured: dict[str, Any] = {}
 
     def handler(event: PostEvaluationEvent) -> None:
-        assert isinstance(event.offspring, CollectionView)
-        assert len(event.offspring) == len(event.candidate_ids)
-        assert event.candidate_ids.flags.writeable is False
+        assert isinstance(require(event.offspring), CollectionView)
+        assert len(require(event.offspring)) == len(require(event.candidate_ids))
+        assert require(event.candidate_ids).flags.writeable is False
         with pytest.raises(ValueError):
-            event.candidate_ids.setflags(write=True)
+            require(event.candidate_ids).setflags(write=True)
         with pytest.raises(ValueError):
-            event.offspring.get_array("f").setflags(write=True)
-        captured["offspring"] = event.offspring
+            require(event.offspring).get_array("f").setflags(write=True)
+        captured["offspring"] = require(event.offspring)
 
     runtime.callbacks.register(PostEvaluationEvent, handler)
     runtime.step()
@@ -831,8 +842,10 @@ def test_strided_array_borrow_copies_and_is_base_safe() -> None:
     assert borrowed.tolist() == value.tolist()
     with pytest.raises(ValueError):
         borrowed.setflags(write=True)
+    base = require(borrowed.base)
+    assert isinstance(base, np.ndarray)
     with pytest.raises(ValueError):
-        borrowed.base.setflags(write=True)
+        base.setflags(write=True)
     with pytest.raises(ValueError):
         borrowed[0] = 1.0
 
@@ -872,7 +885,9 @@ def test_a_generation_failure_after_an_empty_proposal_keeps_finished() -> None:
     runtime = _make(EmptyProposalStrategy(stop_at=99))
     error = RuntimeError("generation observer")
     end: list[int] = []
-    runtime.callbacks.register(RunEndEvent, lambda event: end.append(event.ctx.step))
+    runtime.callbacks.register(
+        RunEndEvent, lambda event: end.append(event_context(event).step)
+    )
     _raise_once(runtime, GenerationEndEvent, error)
     assert runtime.step() is StepStatus.ADVANCED
 
@@ -1158,7 +1173,7 @@ def test_nested_step_after_close_is_refused_first() -> None:
         try:
             runtime.step()
         except ConfigurationError as error:
-            seen.append(error.code)
+            seen.append(require(error.code))
 
     runtime.callbacks.register(RunStartEvent, handler)
     with pytest.raises(ConfigurationError) as info:
@@ -1181,7 +1196,7 @@ def test_a_role_call_publishes_the_translated_event(
     (event,) = events
     assert event.value == 0
     assert event.result == 1
-    assert event.ctx.step == 0
+    assert event_context(event).step == 0
 
 
 def test_a_role_without_a_translation_publishes_nothing() -> None:
@@ -1224,7 +1239,7 @@ def test_a_handler_that_calls_a_role_starts_a_fresh_boundary(
     runtime.callbacks.register(ProbeEvent, seen.append)
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        if event.ctx.step == 0:
+        if event_context(event).step == 0:
             node.probe.touch(7)
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
@@ -1353,8 +1368,8 @@ def test_registering_handlers_does_not_change_the_trajectory() -> None:
         _record(loud, event_type, log)
 
     def read(event: PostEvaluationEvent) -> None:
-        assert len(event.offspring) == len(event.candidate_ids)
-        assert event.ctx.population.get_array("f").flags.writeable is False
+        assert len(require(event.offspring)) == len(require(event.candidate_ids))
+        assert event_context(event).population.get_array("f").flags.writeable is False
 
     loud.callbacks.register(PostEvaluationEvent, read)
 
@@ -1394,7 +1409,7 @@ def test_a_handler_write_during_a_publication_waits_for_the_commit_point() -> No
     runtime = _make(node)
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        if event.ctx.step == 0:
+        if event_context(event).step == 0:
             node.target.pending.value = 9
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
@@ -1517,7 +1532,9 @@ def test_run_start_reaches_a_supplied_callback_manager() -> None:
 
     manager = CallbackManager()
     seen: list[int] = []
-    manager.register(RunStartEvent, lambda event: seen.append(event.ctx.step))
+    manager.register(
+        RunStartEvent, lambda event: seen.append(event_context(event).step)
+    )
     runtime = _make(callbacks=manager)
 
     runtime.step()
@@ -1597,7 +1614,7 @@ def test_an_object_column_is_an_independent_readable_copy() -> None:
     seen: dict[str, Any] = {}
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        view = event.ctx.population
+        view = event_context(event).population
         array = view.get_array("tag")
         assert array.dtype == object
         assert array.flags.writeable is False
@@ -1645,9 +1662,9 @@ def test_schema_names_that_collide_with_members_are_read_as_columns() -> None:
     runtime = _make(CollidingStrategy())
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        if event.ctx.step == 0:
+        if event_context(event).step == 0:
             return
-        view = event.ctx.population
+        view = event_context(event).population
         for name in ("clear", "space", "add_columns"):
             value = getattr(view, name)
             assert isinstance(value, np.ndarray)
@@ -1706,7 +1723,7 @@ def test_request_result_rows_accumulate_over_partial_blocks() -> None:
 
     (event,) = seen
     assert event.size == 4
-    assert event.candidate_ids.tolist() == [0, 1, 2, 3]
+    assert require(event.candidate_ids).tolist() == [0, 1, 2, 3]
 
 
 def test_a_budget_refusal_before_submission_reports_no_rows() -> None:
@@ -1751,7 +1768,7 @@ def test_a_plan_handler_failure_skips_that_generation_end() -> None:
     state = {"raised": False}
 
     def handler(event: PostEvaluationEvent) -> None:
-        if event.ctx.step == 1 and not state["raised"]:
+        if event_context(event).step == 1 and not state["raised"]:
             state["raised"] = True
             raise error
 
@@ -1761,7 +1778,9 @@ def test_a_plan_handler_failure_skips_that_generation_end() -> None:
 
     assert [str(failure) for failure in failures] == ["plan observer"]
     generation_end = [
-        event.ctx.step for event in log if isinstance(event, GenerationEndEvent)
+        event_context(event).step
+        for event in log
+        if isinstance(event, GenerationEndEvent)
     ]
     assert generation_end == [2, 3]
     assert runtime.step() is StepStatus.FINISHED
@@ -1799,8 +1818,8 @@ def test_a_plan_event_reports_only_the_planned_proposal_rows() -> None:
     assert _settle(runtime) is StepStatus.ADVANCED
 
     (plan,) = plans
-    assert plan.candidate_ids.tolist() == [4, 5]
-    assert len(plan.offspring) == 2
+    assert require(plan.candidate_ids).tolist() == [4, 5]
+    assert len(require(plan.offspring)) == 2
 
 
 def test_terminal_publication_writes_are_never_applied() -> None:
@@ -1830,7 +1849,7 @@ def test_a_generation_start_write_waits_for_the_next_commit() -> None:
     runtime = _make(node)
 
     def handler(event: GenerationStartEvent) -> None:
-        if event.ctx.step == 0:
+        if event_context(event).step == 0:
             node.target.pending.value = 9
 
     runtime.callbacks.register(GenerationStartEvent, handler)
@@ -1869,11 +1888,11 @@ def test_attribute_arrays_pass_the_base_chain_check() -> None:
     runtime = _make()
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        view = event.ctx.population
+        view = event_context(event).population
         _assert_unwritable_chain(view.f)
         _assert_unwritable_chain(view.x)
         _assert_unwritable_chain(view.candidate_ids)
-        _assert_unwritable_chain(event.ctx.pareto_archive.direction)
+        _assert_unwritable_chain(event_context(event).pareto_archive.direction)
 
     runtime.callbacks.register(PostEvaluationRequestEvent, handler)
     runtime.step()
@@ -1930,7 +1949,7 @@ def test_a_public_fatal_ledger_reentry_is_refused() -> None:
             try:
                 holder[0].step()
             except ConfigurationError as error:
-                seen.append(error.code)
+                seen.append(require(error.code))
             return True
 
         def detach(self, handle: Any) -> bool:
@@ -1970,7 +1989,7 @@ def test_callable_members_do_not_expose_the_collection() -> None:
     runtime = _make()
 
     def handler(event: PostEvaluationRequestEvent) -> None:
-        view = event.ctx.population
+        view = event_context(event).population
         targets = (
             runtime.optimization.published.population,
             runtime.optimization.published.archive,
@@ -2038,7 +2057,7 @@ def test_no_earlier_step_plan_survives_a_publication() -> None:
     seen: list[int] = []
     runtime.callbacks.register(
         PostEvaluationRequestEvent,
-        lambda event: seen.append(int(event.request_id)),
+        lambda event: seen.append(int(require(event.request_id))),
     )
 
     with pytest.raises(RuntimeError):
@@ -2066,14 +2085,14 @@ def test_plan_candidates_carry_the_delivered_values() -> None:
     seen: list[tuple[Any, Any]] = []
 
     def handler(event: PostEvaluationEvent) -> None:
-        ids = event.offspring.get_array("id")
-        archive = event.ctx.archive
+        ids = require(event.offspring).get_array("id")
+        archive = event_context(event).archive
         rows = {
             int(key): row
             for row, key in enumerate(archive.get_array("id")[: len(archive)])
         }
         expected = archive.get_array("f")[[rows[int(key)] for key in ids]]
-        seen.append((event.offspring.get_array("f").copy(), expected.copy()))
+        seen.append((require(event.offspring).get_array("f").copy(), expected.copy()))
 
     runtime.callbacks.register(PostEvaluationEvent, handler)
     runtime.step()
@@ -2115,9 +2134,13 @@ def test_plan_candidates_keep_the_delivered_values_after_the_strategy_writes() -
     runtime.step()
 
     (event,) = events
-    np.testing.assert_array_equal(event.offspring.get_array("f"), delivered[-1])
+    np.testing.assert_array_equal(
+        require(event.offspring).get_array("f"), delivered[-1]
+    )
     kept[-1].update_array("f", np.full_like(np.asarray(kept[-1].get_array("f")), 7.0))
-    np.testing.assert_array_equal(event.offspring.get_array("f"), delivered[-1])
+    np.testing.assert_array_equal(
+        require(event.offspring).get_array("f"), delivered[-1]
+    )
 
 
 def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> None:
@@ -2160,10 +2183,10 @@ def test_partially_delivered_plan_candidates_keep_each_delivery_s_values() -> No
     }
     event = events[0]
     expected = archive.get_array("f")[
-        [rows[int(key)] for key in event.offspring.get_array("id")]
+        [rows[int(key)] for key in require(event.offspring).get_array("id")]
     ]
-    np.testing.assert_array_equal(event.offspring.get_array("f"), expected)
-    assert np.isfinite(event.offspring.get_array("f")).all()
+    np.testing.assert_array_equal(require(event.offspring).get_array("f"), expected)
+    assert np.isfinite(require(event.offspring).get_array("f")).all()
 
 
 def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
@@ -2193,7 +2216,7 @@ def test_a_handler_registered_during_a_step_sees_evaluated_candidates() -> None:
     runtime.step()
 
     assert events
-    assert np.isfinite(events[0].offspring.get_array("f")).all()
+    assert np.isfinite(require(events[0].offspring).get_array("f")).all()
 
 
 def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -> None:
@@ -2221,7 +2244,7 @@ def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -
     plans: list[PostEvaluationEvent] = []
     runtime.callbacks.register(
         PostEvaluationRequestEvent,
-        lambda event: requests.append(event.candidate_ids.tolist()),
+        lambda event: requests.append(require(event.candidate_ids).tolist()),
     )
     runtime.callbacks.register(PostEvaluationEvent, plans.append)
     for _ in range(40):
@@ -2232,9 +2255,9 @@ def test_plan_candidates_keep_the_rows_a_partial_delivery_s_strategy_deletes() -
             break
 
     (plan,) = plans
-    assert plan.candidate_ids.tolist() == requests[-1]
-    assert len(plan.offspring) == len(requests[-1])
-    assert np.isfinite(plan.offspring.get_array("f")).all()
+    assert require(plan.candidate_ids).tolist() == requests[-1]
+    assert len(require(plan.offspring)) == len(requests[-1])
+    assert np.isfinite(require(plan.offspring).get_array("f")).all()
 
 
 # ------------------------------------------------- delivered event values
@@ -2417,9 +2440,9 @@ def _rows_of(candidates: Any, name: str) -> np.ndarray:
 
 def _offspring_columns(event: PostEvaluationEvent) -> dict[str, np.ndarray]:
     """Return the plan event's offspring columns, trimmed to its rows."""
-    size = len(event.offspring)
+    size = len(require(event.offspring))
     return {
-        name: np.asarray(event.offspring.get_array(name)[:size]).copy()
+        name: np.asarray(require(event.offspring).get_array(name)[:size]).copy()
         for name in ("id", "x", "f", "g", "cv")
     }
 
@@ -2545,8 +2568,8 @@ def test_a_plan_event_reports_values_written_between_deliveries() -> None:
 
     columns = _delivered_facts(node, runtime)
     (event,) = node.plan_events[:1]
-    score = np.asarray(event.offspring.get_array("score"), dtype=np.float64)
-    assert np.isnan(score[: len(event.offspring)]).all()
+    score = np.asarray(require(event.offspring).get_array("score"), dtype=np.float64)
+    assert np.isnan(score[: len(require(event.offspring))]).all()
     assert np.isfinite(columns["f"]).all()
 
 
@@ -2768,7 +2791,10 @@ def test_a_split_plan_archives_its_parts_in_request_order() -> None:
     runtime.callbacks.register(
         PostEvaluationRequestEvent,
         lambda event: order.append(
-            (event.ctx.step, [int(value) for value in event.candidate_ids])
+            (
+                event_context(event).step,
+                [int(value) for value in require(event.candidate_ids)],
+            )
         ),
     )
     _published_step(runtime, 2)

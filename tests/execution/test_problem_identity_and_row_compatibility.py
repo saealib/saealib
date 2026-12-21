@@ -6,10 +6,11 @@ import copy
 import pickle
 import threading
 from contextlib import closing
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 from test_branch_run_ledger import _counting_problem
 from test_branch_solve import Caller, _drive, _problem, _run, _template
 from test_driver import Strategy
@@ -223,7 +224,7 @@ def test_derive_copies_slots_of_a_problem_subclass() -> None:
     derived = problem.derive(hard_max_fe=3)
 
     assert derived is not problem
-    assert derived.tag == "keep"
+    assert getattr(derived, "tag") == "keep"
     assert getattr(derived, "count") == 2
 
 
@@ -485,7 +486,7 @@ def test_separately_built_problems_with_same_function_migrate_and_take_rows() ->
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="separate", problem=other)
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before = len(trial.archive)
             strategy.take(result)
             added.append(len(trial.archive) - before)
@@ -519,7 +520,7 @@ def test_take_refuses_rows_with_another_cv_aggregator_with_position() -> None:
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="cv", problem=other)
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before = len(trial.archive)
             with pytest.raises(ConfigurationError) as info:
                 strategy.take(result)
@@ -542,7 +543,7 @@ def test_take_refuses_rows_with_another_cv_aggregator_with_position() -> None:
 def test_take_refuses_rows_with_different_handler_or_constraint_tolerance(
     difference: str,
 ) -> None:
-    constraints = (
+    constraints: list[InequalityConstraint] = (
         [EqualityConstraint(lambda x: float(x[0]), tolerance=1e-4)]
         if difference == "constraint_tolerance"
         else []
@@ -637,7 +638,7 @@ def _take_with_handler(
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="handler", problem=other)
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before = len(trial.archive)
             try:
                 strategy.take(result)
@@ -706,7 +707,8 @@ def test_a_duck_typed_handler_is_compared_only_by_identity() -> None:
         np.array([-1.0]),
         [-5.0, -5.0],
         [5.0, 5.0],
-        handler=first,
+        # Problem compares a duck-typed handler by identity; annotation is nominal.
+        handler=cast(ConstraintHandler, first),
     )
 
     errors_same, added_same = _take_with_handler(problem, first)

@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import cast
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from saealib.execution._random_streams import (
     _external_seed,
     _normalize_seed,
     _RandomStreams,
+    _SeedInput,
     _stream_key,
 )
 
@@ -298,7 +300,7 @@ def test_fresh_entropy_differs_between_tables_and_reproduces_the_draws() -> None
 @pytest.mark.parametrize("seed", [-1, True, np.bool_(True), 1.5, "3", [], [1, -2]])
 def test_an_unsupported_seed_is_refused(seed: object) -> None:
     with pytest.raises(ConfigurationError) as error:
-        _RandomStreams(seed=seed)
+        _RandomStreams(seed=seed)  # ty: ignore[invalid-argument-type]
     assert error.value.code == "invalid_seed"
 
 
@@ -319,18 +321,18 @@ def test_a_multi_dimensional_seed_array_is_refused() -> None:
 )
 def test_a_timedelta_seed_is_refused(seed: object) -> None:
     with pytest.raises(ConfigurationError) as error:
-        _RandomStreams(seed=seed)
+        _RandomStreams(seed=seed)  # ty: ignore[invalid-argument-type]
     assert error.value.code == "invalid_seed"
 
 
 def test_a_seed_sequence_or_generator_is_not_a_seed() -> None:
     for seed in (np.random.SeedSequence(1), np.random.default_rng(1)):
         with pytest.raises(ConfigurationError) as error:
-            _RandomStreams(seed=seed)
+            _RandomStreams(seed=seed)  # ty: ignore[invalid-argument-type]
         assert error.value.code == "invalid_seed"
     table = _RandomStreams(seed=91)
     with pytest.raises(ConfigurationError) as explicit:
-        table.stream(_algorithm(), explicit_seed=np.random.SeedSequence(1))
+        table.stream(_algorithm(), explicit_seed=np.random.SeedSequence(1))  # ty: ignore[invalid-argument-type]
     assert explicit.value.code == "invalid_seed"
 
 
@@ -369,13 +371,14 @@ def test_an_explicit_seed_sequence_survives_export_and_from_state() -> None:
 def test_an_unsupported_explicit_seed_is_refused(seed: object) -> None:
     table = _RandomStreams(seed=73)
     with pytest.raises(ConfigurationError) as error:
-        table.stream(_algorithm(), explicit_seed=seed)
+        table.stream(_algorithm(), explicit_seed=seed)  # ty: ignore[invalid-argument-type]
     assert error.value.code == "invalid_seed"
 
 
 def test_integral_and_sequence_seeds_are_normalised() -> None:
     position = _algorithm()
-    integral = _RandomStreams(seed=np.int64(5))
+    # _normalize_seed accepts numbers.Integral, but _SeedInput omits np.integer.
+    integral = _RandomStreams(seed=cast(_SeedInput, np.int64(5)))
     plain = _RandomStreams(seed=5)
     assert integral.entropy == 5
     assert type(integral.entropy) is int
@@ -536,7 +539,7 @@ def test_a_seeded_operation_sequence_stays_equal_to_its_exported_state() -> None
             seed = seed_choices[int(chooser.integers(0, len(seed_choices)))]
             if choice == 0:
                 try:
-                    held.append(table.stream(position, explicit_seed=seed))
+                    held.append(table.stream(position, explicit_seed=seed))  # ty: ignore[invalid-argument-type]
                 except ConfigurationError as error:
                     assert error.code == "explicit_seed_changed"
             elif choice == 1 and held:

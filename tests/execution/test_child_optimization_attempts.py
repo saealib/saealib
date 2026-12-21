@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import event_context
 from test_driver import ScriptedEvaluator, Strategy
 
 from saealib import Problem, RandomInitializer, max_fe, max_gen
@@ -156,13 +157,15 @@ def test_child_bookkeeping_is_restored_after_a_failed_root_step() -> None:
                 state.finish_reason,
             )
 
-        before = {child: bookkeeping(state) for child, state in states.items()}
+        before = {
+            child: bookkeeping(child_state) for child, child_state in states.items()
+        }
         state["after_both"] = True
         with pytest.raises(RuntimeError, match="both"):
             runtime.step()
-        for child, state in states.items():
-            assert bookkeeping(state) == before[child]
-            assert state._plans and state._memory
+        for child, child_state in states.items():
+            assert bookkeeping(child_state) == before[child]
+            assert child_state._plans and child_state._memory
         runtime.step()
         assert first.observation.step >= 1
         assert second.observation.step >= 1
@@ -597,8 +600,12 @@ def test_a_failed_attempt_after_a_physical_retry_sees_the_first_attempt_counts()
             InitialEvaluationStartEvent,
             lambda event: seen.append(
                 (
-                    event.ctx.position,
-                    (event.ctx.step, event.ctx.fe, event.ctx.remaining_fe),
+                    event_context(event).position,
+                    (
+                        event_context(event).step,
+                        event_context(event).fe,
+                        event_context(event).remaining_fe,
+                    ),
                 )
             ),
         )

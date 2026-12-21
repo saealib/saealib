@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
 from _support.invariants import assert_published
+from _support.narrowing import require
 from pymoo.algorithms.soo.nonconvex.ga import GA
 from test_driver import CandidateSource, ScriptedEvaluator, Strategy
 
@@ -64,6 +65,7 @@ from saealib.variables import (
     CategoricalVariable,
     ContinuousVariable,
     IntegerVariable,
+    Variable,
 )
 
 
@@ -863,7 +865,7 @@ def test_islands_refuse_migration_when_own_component_declares_no_injected_rows()
     base = _problem()
     first = _island(base.derive(), [[0.0, 0.0]], generations=1)
     second = _island(base.derive(), [[1.0, 0.0]], generations=1)
-    second.strategy.extra = _CannotTakeRows()
+    require(second.strategy).extra = _CannotTakeRows()
     root = Islands([first, second], migration_interval=1)
     with pytest.raises(ConfigurationError) as raised:
         _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
@@ -893,7 +895,7 @@ def test_pymoo_engine_island_is_refused_when_migration_reaches_it() -> None:
 def test_an_island_that_only_gives_rows_may_decline_to_take_them() -> None:
     base = _problem()
     giver = _island(base.derive(), [[0.0, 0.0]], generations=2)
-    giver.strategy.extra = _CannotTakeRows()
+    require(giver.strategy).extra = _CannotTakeRows()
     taker = _island(base.derive(), [[2.0, 0.0]], generations=2)
     root = Islands([giver, taker], topology=[[0, 1], [0, 0]])
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
@@ -969,7 +971,7 @@ def test_an_optimizer_without_a_strategy_is_refused_before_any_evaluation(
 def test_declaration_false_is_allowed_when_migration_is_disabled() -> None:
     base = _problem()
     first = _island(base.derive(), [[0.0, 0.0]], generations=1)
-    first.strategy.extra = _CannotTakeRows()
+    require(first.strategy).extra = _CannotTakeRows()
     second = _island(base.derive(), [[1.0, 0.0]], generations=1)
     root = Islands([first, second], migration_interval=0)
     runtime = _runtime_configured(root, base, ScriptedEvaluator(), seed=1)
@@ -983,7 +985,7 @@ def test_declaration_false_is_allowed_when_migration_is_disabled() -> None:
 def test_an_island_without_edges_may_declare_that_it_takes_no_rows() -> None:
     base = _problem()
     alone = _island(base.derive(), [[0.0, 0.0]], generations=1)
-    alone.strategy.extra = _CannotTakeRows()
+    require(alone.strategy).extra = _CannotTakeRows()
     runtime = _runtime_configured(Islands([alone]), base, ScriptedEvaluator(), seed=1)
     try:
         runtime.run()
@@ -996,9 +998,9 @@ def test_inner_template_declaring_no_injected_rows_does_not_refuse_island() -> N
     base = _problem()
     first_problem = base.derive()
     template = _island(first_problem.derive(), [[9.0, 9.0]], generations=1)
-    template.strategy.extra = _CannotTakeRows()
+    require(template.strategy).extra = _CannotTakeRows()
     first = _island(first_problem, [[0.0, 0.0]], generations=2)
-    first.strategy.inner_template = template
+    require(first.strategy).inner_template = template
     second = _island(base.derive(), [[2.0, 0.0]], generations=2)
     root = Islands(
         [first, second],
@@ -1020,7 +1022,7 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
     base = _problem()
     first = _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
     second = _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
-    second.strategy.extra = _Neutral()
+    require(second.strategy).extra = _Neutral()
     root = Islands(
         [first, second],
         topology=[[0, 1], [0, 0]],
@@ -1034,7 +1036,7 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
         assert runtime.step() is StepStatus.ADVANCED
         version = runtime.configuration_version
         published = runtime.optimization.published
-        position = runtime.tree.position_of(second.strategy.extra)
+        position = runtime.tree.position_of(require(second.strategy).extra)
         runtime.request(ReplaceComponent(position, _CannotTakeRows()))
         with pytest.raises(
             ReplacementRejectedError,
@@ -1043,7 +1045,7 @@ def test_operation_refuses_target_after_component_replacement_declares_no_rows()
             runtime.step()
         assert runtime.configuration_version == version
         assert runtime.optimization.published is published
-        assert second.strategy.extra.__class__ is _Neutral
+        assert require(second.strategy).extra.__class__ is _Neutral
     finally:
         runtime.close()
 
@@ -1148,7 +1150,7 @@ def test_migration_keeps_genomes_with_their_values_for_each_space(kind: str) -> 
             )
 
     else:
-        variables = [
+        variables: list[Variable] = [
             ContinuousVariable(0.0, 1.0),
             IntegerVariable(0, 9),
             CategoricalVariable(["a", "b", "c"]),
@@ -1271,7 +1273,7 @@ def test_a_replacement_that_makes_migration_impossible_is_refused_at_commit_poin
     first = _island(base.derive(), [[0.0, 0.0], [1.0, 0.0]], generations=2)
     second = _island(base.derive(), [[2.0, 0.0], [3.0, 0.0]], generations=2)
     if target == "algorithm":
-        second.strategy.algorithm = _Neutral()
+        require(second.strategy).algorithm = _Neutral()
     root = Islands(
         [first, second],
         topology=[[0, 1], [0, 0]],
@@ -1292,12 +1294,12 @@ def test_a_replacement_that_makes_migration_impossible_is_refused_at_commit_poin
             position = runtime.tree.position_of(second.strategy)
         elif target == "algorithm":
             replacement = _CannotTakeRows()
-            position = runtime.tree.position_of(second.strategy.algorithm)
+            position = runtime.tree.position_of(require(second.strategy).algorithm)
         else:
             replacement = _island(
                 base.derive(), [[4.0, 0.0], [5.0, 0.0]], generations=2
             )
-            replacement.strategy.extra = _CannotTakeRows()
+            require(replacement.strategy).extra = _CannotTakeRows()
             position = runtime.tree.position_of(second)
         runtime.request(ReplaceComponent(position, replacement))
         with pytest.raises(

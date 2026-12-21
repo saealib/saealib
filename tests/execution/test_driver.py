@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import collections.abc
 import random
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import plan_ticket, random_state_tuple, root_strategy
 from _support.warnings import allows_skipped_evaluation
 
 import saealib.execution._driver as driver_module
@@ -47,6 +47,7 @@ from saealib.execution._driver import _Runtime
 from saealib.execution._ledger import (
     EvaluationPlan,
     PlannedEvaluation,
+    _PlanTicket,
     _TicketState,
 )
 from saealib.execution.commit import ReplaceComponent, SetParameter
@@ -248,6 +249,7 @@ class Strategy(OptimizationStrategy):
         self.fail_apply_on: dict[int, BaseException] = {}
         self.write_target = False
         self.marker = 0
+        self.other: Any = None
 
     # -- proposal path
 
@@ -485,15 +487,19 @@ class ScriptedOptimizer(Optimizer):
     """
 
     def initialize(self, population, archive, pareto_archive, *, progress, limit):
+        assert self.strategy is not None
         return self.strategy.propose(
             population, archive, progress=progress, limit=limit
         )
 
     def apply_results(self, results, population, archive, pareto_archive, *, progress):
+        assert self.strategy is not None
         self.strategy.apply_results(results, population, archive, progress=progress)
 
 
-def _optimizer(strategy: Strategy | None, termination: Any = None) -> Optimizer:
+def _optimizer(
+    strategy: Strategy | Optimizer | None, termination: Any = None
+) -> Optimizer:
     """Return the root the test runtime drives."""
     node = Strategy() if strategy is None else strategy
     if isinstance(node, Optimizer):
@@ -502,7 +508,7 @@ def _optimizer(strategy: Strategy | None, termination: Any = None) -> Optimizer:
 
 
 def _make(
-    strategy: Strategy | None = None,
+    strategy: Strategy | Optimizer | None = None,
     evaluator: Evaluator | None = None,
     termination: Any = None,
     **options: Any,
@@ -579,6 +585,12 @@ def _published(runtime: _Runtime) -> dict[str, Any]:
 def _holds(rows: list[list[float]], row: list[float]) -> bool:
     """Return whether ``rows`` holds a row equal to ``row`` up to rounding."""
     return any(np.allclose(candidate, row, rtol=0.0, atol=1e-6) for candidate in rows)
+
+
+def _node(runtime: _Runtime) -> Strategy:
+    strategy = root_strategy(runtime, Strategy)
+    assert isinstance(strategy, Strategy)
+    return strategy
 
 
 def _step_calls(node: Strategy) -> dict[int, tuple[Any, ...]]:
@@ -1274,7 +1286,7 @@ def test_a_retry_publishes_what_an_uninterrupted_run_publishes() -> None:
     try:
         _run(reference, 4)
         expected = _published(reference)
-        expected_calls = _step_calls(reference.optimization.root.strategy)
+        expected_calls = _step_calls(_node(reference))
     finally:
         reference.close()
     node = Strategy()
@@ -1316,7 +1328,7 @@ def test_a_retry_after_a_result_failure_publishes_the_uninterrupted_values() -> 
     try:
         _run(reference, 4)
         expected = _published(reference)
-        expected_calls = _step_calls(reference.optimization.root.strategy)
+        expected_calls = _step_calls(_node(reference))
     finally:
         reference.close()
     node = Strategy()
@@ -1375,7 +1387,7 @@ def test_an_interrupted_run_matches_the_reference_after_the_failed_rows_retry() 
         _run(reference, 3)
         expected_archive = _rows(reference.optimization.published.archive)["id"]
         expected_population = _rows(reference.optimization.published.population)["id"]
-        first_applied = reference.optimization.root.strategy.applied[0]["evaluated"]
+        first_applied = _node(reference).applied[0]["evaluated"]
         expected_charged = reference.ledger.charged
         assert first_applied == [True, True, True]
     finally:
@@ -1675,19 +1687,14 @@ def _aggregate(
     updates: dict[int, list[EvaluationUpdate]] = {}
     for update in evaluator.updates:
         updates.setdefault(int(update.request_id), []).append(update)
-    requests = tuple(
-        SimpleNamespace(
-            candidate_ids=np.asarray(record.candidate_ids, dtype=np.int64),
-            request_id=np.int64(record.request_id),
-        )
-        for record in _records(evaluator)
-    )
-    if not requests:
+    requested_rows = [
+        (int(record.request_id), record.candidate_ids) for record in _records(evaluator)
+    ]
+    ticket = plan_ticket(requested_rows)
+    if not ticket.requests:
         return np.empty((0, 1))
     final = [update for update in evaluator.updates][-1]
-    folded = _aggregate_repeated_updates(
-        SimpleNamespace(requests=requests), updates, final
-    )
+    folded = _aggregate_repeated_updates(ticket, updates, final)
     if folded.result is None:
         return np.empty((0, 1))
     return np.asarray(folded.result.f, dtype=float)
@@ -2150,11 +2157,15 @@ def test_a_parameter_change_restores_its_construction_record() -> None:
     node = GainNode(1)
     runtime = _make(node)
     try:
-        before = _construction_of(node).arguments[0].value
+        record = _construction_of(node)
+        assert record is not None
+        before = record.arguments[0].value
         with pytest.raises(RuntimeError, match="parameter change"):
             runtime.step()
         assert node.gain == 1
-        assert _construction_of(node).arguments[0].value == before
+        restored_record = _construction_of(node)
+        assert restored_record is not None
+        assert restored_record.arguments[0].value == before
     finally:
         runtime.close()
 
@@ -2172,7 +2183,9 @@ def test_two_parameter_changes_restore_the_first_record() -> None:
         with pytest.raises(RuntimeError, match="both changes"):
             runtime.step()
         assert node.gain == 1
-        assert _construction_of(node).arguments[0].value == 1
+        record = _construction_of(node)
+        assert record is not None
+        assert record.arguments[0].value == 1
     finally:
         runtime.close()
 
@@ -2263,7 +2276,7 @@ def test_a_fatal_ledger_state_rolls_back_the_open_trial() -> None:
     runtime = _make(node, evaluator)
     handler_state: list[int] = []
     runtime.hooks.subscribe(
-        lambda event: handler_state.append(runtime.optimization.root.strategy.marker),
+        lambda event: handler_state.append(_node(runtime).marker),
         role="optimization",
     )
     try:
@@ -2420,7 +2433,7 @@ def test_a_native_replicate_orphan_is_folded_once() -> None:
         replicates = [
             float(np.asarray(update.result.f).reshape(-1)[0])
             for update in evaluator.updates
-            if int(update.request_id) in (1, 2)
+            if update.result is not None and int(update.request_id) in (1, 2)
         ]
         assert values[1] == pytest.approx(sum(replicates) / len(replicates))
     finally:
@@ -2621,7 +2634,8 @@ def test_a_partly_submitted_plan_is_cancelled_at_publish() -> None:
     try:
         with pytest.raises(RuntimeError) as raised:
             runtime.step()
-        old = raised.value.ticket
+        old = getattr(raised.value, "ticket", None)
+        assert isinstance(old, _PlanTicket)
         assert _settle(runtime) is StepStatus.ADVANCED
         assert old.state is _TicketState.CANCELLED
         assert runtime.optimization.orphan_ids(0) == {}
@@ -2998,12 +3012,12 @@ def test_a_role_call_without_a_population_never_assigns_ids() -> None:
         calls.append(1)
         return original(*args, **kwargs)
 
-    boundary_module._assign_ids = counting
+    setattr(boundary_module, "_assign_ids", counting)
     runtime = None
     try:
         runtime = _make(node)
     finally:
-        boundary_module._assign_ids = original
+        setattr(boundary_module, "_assign_ids", original)
     assert runtime is not None
     try:
         assert calls == []
@@ -3186,7 +3200,9 @@ def test_a_restore_outside_a_trial_reports_the_external_write() -> None:
         node.target, rng=None, problem=_ProblemDouble(), on_external_write=handle
     )
     try:
-        write = _ExternalWrite(node, "amount", 9, _binding_of(node).generation)
+        binding = _binding_of(node)
+        assert binding is not None
+        write = _ExternalWrite(node, "amount", 9, binding.generation)
         write.previous()
         write.apply()
         seen.clear()
@@ -3226,6 +3242,7 @@ def test_close_releases_the_handle_of_a_settled_record() -> None:
         with pytest.raises(RuntimeError):
             runtime.step()
         entry = runtime.optimization.plans[0]
+        assert entry.ticket is not None
         record = entry.ticket.requests[0]
         assert entry.ticket.settled
         assert record.state.value == "settled-open"
@@ -3330,7 +3347,9 @@ def test_a_close_reports_its_rollback_failure_over_a_cleanup_interrupt(
         assert caught is runtime._fatal
         assert caught.__cause__ is fault
         assert caught.trial_error is None
-        assert any("KeyboardInterrupt" in note for note in caught.__notes__)
+        assert any(
+            "KeyboardInterrupt" in note for note in getattr(caught, "__notes__", ())
+        )
         assert runtime.closed
         assert evaluator.cancelled == []
         runtime.close()
@@ -4099,7 +4118,7 @@ def test_a_write_to_a_read_only_property_changes_nothing() -> None:
             return 42
 
         def initial_proposal(self, population, archive, *, progress, limit):
-            self.readonly = 99
+            setattr(self, "readonly", 99)
             return super().initial_proposal(
                 population, archive, progress=progress, limit=limit
             )
@@ -4386,17 +4405,17 @@ def test_a_replicate_record_folds_once_while_a_record_is_awaited() -> None:
         folds.append(entry.key)
         return original(entry, arrivals)
 
-    driver_module._replicate_rows = counting
+    setattr(driver_module, "_replicate_rows", counting)
     try:
         _fail_step(runtime, node.fail_apply_on[1])
         for _ in range(4):
             if runtime.step() is not StepStatus.WAITING:
                 break
-        driver_module._replicate_rows = original
+        setattr(driver_module, "_replicate_rows", original)
         assert len(folds) == len(set(folds))
         assert folds
     finally:
-        driver_module._replicate_rows = original
+        setattr(driver_module, "_replicate_rows", original)
         runtime.close()
 
 
@@ -4625,11 +4644,11 @@ def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
             captured.append((entry, list(arrivals), folded))
         return folded
 
-    driver_module._replicate_rows = capture
+    setattr(driver_module, "_replicate_rows", capture)
     try:
         _run(runtime, 1)
     finally:
-        driver_module._replicate_rows = original
+        setattr(driver_module, "_replicate_rows", original)
     entry, arrivals, folded = captured[0]
     assert folded is not None
     ids, f, _, _ = folded
@@ -4639,10 +4658,12 @@ def test_a_replicate_fold_with_a_failed_status_keeps_no_rows() -> None:
         np.asarray([expected[int(key)] for key in ids], dtype=np.float64),
     )
     again = driver_module._replicate_rows(entry, arrivals)
+    assert again is not None
     np.testing.assert_array_equal(again[1], f)
     completed = driver_module._replicate_rows(
         entry, arrivals, final_status=EvaluationStatus.COMPLETED
     )
+    assert completed is not None
     np.testing.assert_array_equal(completed[1], f)
     for status in (EvaluationStatus.FAILED, EvaluationStatus.CANCELLED):
         assert (
@@ -5059,7 +5080,7 @@ def test_the_observation_refuses_writes() -> None:
         runtime.data["note"] = 1
         assert observation.data["note"] == 1
         with pytest.raises(AttributeError):
-            observation.step = 3
+            setattr(observation, "step", 3)
         for collection in (
             observation.population,
             observation.archive,
@@ -5465,14 +5486,15 @@ def test_the_progress_of_a_step_carries_the_generation_count() -> None:
 
 
 def test_a_proposal_refuses_generation_counts_that_are_not_a_count() -> None:
+    candidates = Population([PopulationAttribute("id", np.int64, (), -1)], 0)
     for value in (-1, 1.5, True, "2"):
         with pytest.raises(ValidationError, match="generations"):
-            Proposal(candidates=None, generations=value)  # type: ignore[arg-type]
+            Proposal(candidates=candidates, generations=value)  # ty: ignore[invalid-argument-type]
 
 
 def test_progress_requires_the_generation_count() -> None:
     with pytest.raises(TypeError):
-        Progress(step=0, fe=0, decision_count=0)  # type: ignore[call-arg]
+        Progress(step=0, fe=0, decision_count=0)  # ty: ignore[missing-argument]
 
 
 # --------------------------------------------------------------- user data
@@ -6036,6 +6058,9 @@ def test_a_raising_promotion_planner_reaches_the_caller_and_a_broken_tree_first(
     class Raising(Optimizer):
         """An optimizer whose promotion planner is declared by a raising property."""
 
+        first: Component
+        second: Component
+
         def __init__(self, strategy: Any) -> None:
             super().__init__(strategy=strategy)
             self.reads = 0
@@ -6358,7 +6383,12 @@ class DefaultGenerations(Strategy):
 
 
 def test_a_proposal_without_a_generation_count_adds_one() -> None:
-    assert Proposal(candidates=None).generations == 1
+    assert (
+        Proposal(
+            candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0)
+        ).generations
+        == 1
+    )
     runtime = _make(DefaultGenerations(n=2))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -6369,7 +6399,13 @@ def test_a_proposal_without_a_generation_count_adds_one() -> None:
 
 
 def test_a_proposal_with_no_generations_adds_nothing() -> None:
-    assert Proposal(candidates=None, generations=0).generations == 0
+    assert (
+        Proposal(
+            candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
+            generations=0,
+        ).generations
+        == 0
+    )
     runtime = _make(Strategy(n=2, generations=0))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -6448,7 +6484,7 @@ def test_two_unseeded_runs_draw_different_entropy() -> None:
 
 
 def _global_states() -> tuple[Any, Any]:
-    state = np.random.get_state()  # noqa: NPY002
+    state = random_state_tuple(np.random.get_state())  # noqa: NPY002
     return random.getstate(), (state[0], state[1].tolist(), *state[2:])
 
 
@@ -7165,7 +7201,11 @@ def test_a_collect_interrupt_is_classified_before_its_ticket(
             marker = InterruptWithTicketProperty()
         else:
             marker = KeyboardInterrupt("tagged collect interruption")
-            marker.ticket = next(iter(runtime.optimization._plans.values())).ticket
+            setattr(
+                marker,
+                "ticket",
+                next(iter(runtime.optimization._plans.values())).ticket,
+            )
         evaluator.fail_collect = marker
         caught: BaseException | None = None
         try:
@@ -7175,7 +7215,7 @@ def test_a_collect_interrupt_is_classified_before_its_ticket(
         assert caught is marker
         assert runtime.optimization.open_step == 0
         if misreported:
-            assert marker.ticket_reads == 0
+            assert int(getattr(marker, "ticket_reads")) == 0
         for _ in range(5):
             if runtime.step() is StepStatus.ADVANCED:
                 break

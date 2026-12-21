@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import FixedRows
 from test_driver import ScriptedEvaluator
@@ -34,6 +35,7 @@ from test_steady_state_runtime import (
 
 from saealib import (
     DirectStrategy,
+    PreSelectionStrategy,
     SteadyStateStrategy,
     max_gen,
 )
@@ -55,7 +57,7 @@ from saealib.planning import (
 )
 
 
-class _RequestOffsetMixin:
+class _RequestOffsetMixin(ScriptedEvaluator):
     """Add an offset derived from the physical request ID to true values."""
 
     def _result(self, request, ids, problem):
@@ -71,7 +73,7 @@ class _RequestOffsetMixin:
         )
 
 
-class _RequestOffsetEvaluator(_RequestOffsetMixin, ScriptedEvaluator):
+class _RequestOffsetEvaluator(_RequestOffsetMixin):
     """Scripted evaluator whose values depend on the physical request ID."""
 
 
@@ -1218,7 +1220,7 @@ def test_planner_replacement_ib_ps_switch_and_role_refusals() -> None:
         )
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ps))
         assert run.step() is StepStatus.ADVANCED
-        assert run.optimization.root.strategy is replacement_ps
+        assert root_strategy(run, PreSelectionStrategy) is replacement_ps
         assert (run.optimization.observation.gen, run.ledger.charged) == (3, 29)
         assert evaluator.submitted[-1].metadata.get("fidelity") == 1
         assert "promotion_of" in evaluator.submitted[-1].metadata

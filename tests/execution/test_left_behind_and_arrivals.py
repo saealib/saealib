@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import event_context
 from test_driver import ScriptedEvaluator, Strategy, _make, _problem
 from test_ledger import _Candidates, _ids, _owner, _restore
 
@@ -195,7 +196,11 @@ def test_retry_sees_first_attempt_counts_at_initializer_and_role_event() -> None
         runtime.callbacks.register(
             InitialEvaluationStartEvent,
             lambda event: events.append(
-                (event.ctx.step, event.ctx.fe, event.ctx.remaining_fe)
+                (
+                    event_context(event).step,
+                    event_context(event).fe,
+                    event_context(event).remaining_fe,
+                )
             ),
         )
         with pytest.raises(RuntimeError, match="application failed"):

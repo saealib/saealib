@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import require
 from test_branch_solve import Caller, _drive, _inner_problem, _problem, _run, _template
 from test_driver import Strategy
 
@@ -47,7 +48,7 @@ def test_take_adds_rows_to_archive_and_pareto_without_changing_population() -> N
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="local")
             runtime = box["runtime"]
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before_archive = _archive_rows(trial.archive)
             before_population = len(trial.population)
             before_charged = runtime.ledger.charged
@@ -131,12 +132,12 @@ def test_take_skips_ids_already_in_archive_and_adds_child_rows_once() -> None:
         if progress.step in (1, 2):
             strategy.child.step_once()
             child_result = strategy.child.observation
-            before = len(runtime.optimization._trial.archive)
+            before = len(require(runtime.optimization._trial).archive)
             strategy.take(child_result)
-            after = len(runtime.optimization._trial.archive)
+            after = len(require(runtime.optimization._trial).archive)
             seen_counts.append((before, after))
             strategy.take(child_result)
-            assert len(runtime.optimization._trial.archive) == after
+            assert len(require(runtime.optimization._trial).archive) == after
 
     runtime, _, _, _ = _run(
         action,
@@ -201,9 +202,9 @@ def test_take_keeps_archive_policy_for_same_genome_rows() -> None:
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="same", problem=inner_problem)
-            before = _archive_rows(runtime.optimization._trial.archive)
+            before = _archive_rows(require(runtime.optimization._trial).archive)
             strategy.take(result)
-            after = _archive_rows(runtime.optimization._trial.archive)
+            after = _archive_rows(require(runtime.optimization._trial).archive)
             box["rows"] = (before, after, _archive_rows(result.archive))
 
     caller = Caller(action)
@@ -252,7 +253,7 @@ def test_take_refuses_other_run_and_wrong_result_before_change() -> None:
 
     def consume(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
-            trial = runtime2.optimization._trial
+            trial = require(runtime2.optimization._trial)
             before = _archive_rows(trial.archive)
             for value in (42, foreign[0]):
                 try:
@@ -295,7 +296,7 @@ def test_take_refuses_problem_with_different_evaluation_before_change() -> None:
             result = strategy.solve(
                 strategy.inner, key="different", problem=inner_problem
             )
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before = (
                 _archive_rows(trial.archive),
                 _archive_rows(trial.pareto_archive),
@@ -343,7 +344,7 @@ def test_take_accepts_rows_outside_caller_problem_bounds() -> None:
             assert np.any(np.abs(xs) > 1.0)
             strategy.take(result)
             box["result_rows"] = _archive_rows(result.archive)
-            box["after"] = _archive_rows(runtime.optimization._trial.archive)
+            box["after"] = _archive_rows(require(runtime.optimization._trial).archive)
 
     runtime, _, _, _ = _run(
         action, caller_problem, attrs={"inner": inner}, generations=1, seed=13
@@ -404,7 +405,7 @@ def test_take_refuses_untrue_or_missing_value_and_takes_nothing(
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
             result = strategy.solve(strategy.inner, key="predicted", problem=outer)
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before = _archive_rows(trial.archive)
             try:
                 strategy.take(result)
@@ -436,7 +437,7 @@ def test_failed_step_take_rolls_back_and_retry_gives_same() -> None:
             if progress.step == 1:
                 result = strategy.solve(strategy.inner, key="retry")
                 strategy.take(result)
-                observation = runtime.optimization._trial
+                observation = require(runtime.optimization._trial)
                 snapshots.append(
                     (
                         _archive_rows(observation.archive),
@@ -514,7 +515,7 @@ def test_take_skips_existing_identifier_with_a_different_genome() -> None:
 
     def action(strategy: Caller, progress: Any) -> None:
         if progress.step == 1:
-            trial = runtime.optimization._trial
+            trial = require(runtime.optimization._trial)
             before = _archive_rows(trial.archive)
             parent_id, parent_x, _ = before
             x = (

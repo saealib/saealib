@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import root_strategy
 from test_direct_runtime import (
     FixedRows,
     WatchingParentSelection,
@@ -52,10 +53,15 @@ from saealib.initializers import (
     GenomeInitializer,
     RandomInitializer,
 )
-from saealib.population import PopulationAttribute, VariableLengthBatch
+from saealib.population import (
+    DenseVectorBatch,
+    PopulationAttribute,
+    VariableLengthBatch,
+)
 from saealib.population.population import OBJECTIVE_SOURCE_COLUMN
 from saealib.problem import Problem, ProblemView
 from saealib.space import SequenceSpace
+from saealib.space.services import BoundsService
 from saealib.strategies.direct import DirectStrategy
 from saealib.surrogate import (
     GlobalSurrogateManager,
@@ -294,6 +300,7 @@ class _RecordingEvaluator(ScriptedEvaluator):
 def test_a_plain_de_run_reaches_the_roles_without_numbering_or_polling() -> None:
     problem = _problem()
     bounds = problem.space.services.require("BoundsService")
+    assert isinstance(bounds, BoundsService)
     algorithm = _PlainDE(bounds=bounds)
     strategy = DirectStrategy(n_offspring=None, algorithm=algorithm)
     root = Optimizer(
@@ -541,10 +548,9 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
             ("submit", 8),
         ]
         assert space.validations == [(space.sampled[-1], True)]
-        published_sequences = {
-            tuple(sequence)
-            for sequence in runtime.optimization.published.archive.genomes.sequences
-        }
+        genomes = runtime.optimization.published.archive.genomes
+        assert isinstance(genomes, VariableLengthBatch)
+        published_sequences = {tuple(sequence) for sequence in genomes.sequences}
         assert published_sequences == set(space.sampled[-1])
         check_published()
         facts = (
@@ -608,6 +614,7 @@ def test_a_sequence_run_relates_the_space_sampling_to_what_the_component_reads()
 def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
     problem = _problem()
     bounds = problem.space.services.require("BoundsService")
+    assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
     strategy = DirectStrategy(n_offspring=None, algorithm=algorithm)
     root = Optimizer(
@@ -633,6 +640,7 @@ def test_a_plain_cmaes_run_completes_and_improves_on_a_sphere() -> None:
 def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
     problem = _problem()
     bounds = problem.space.services.require("BoundsService")
+    assert isinstance(bounds, BoundsService)
     rows = [
         [0.2, -0.1],
         [-0.3, 0.4],
@@ -675,12 +683,12 @@ def test_a_changed_step_size_changes_the_next_candidate_spread() -> None:
         assert unchanged_run.step() is StepStatus.ADVANCED
         assert algorithm.sigma == 1.0
         assert unchanged.sigma == 0.25
-        changed_x = np.asarray(
-            changed_evaluator.submitted[-1].payload.array, dtype=float
-        )
-        unchanged_x = np.asarray(
-            unchanged_evaluator.submitted[-1].payload.array, dtype=float
-        )
+        changed_payload = changed_evaluator.submitted[-1].payload
+        assert isinstance(changed_payload, DenseVectorBatch)
+        unchanged_payload = unchanged_evaluator.submitted[-1].payload
+        assert isinstance(unchanged_payload, DenseVectorBatch)
+        changed_x = np.asarray(changed_payload.array, dtype=float)
+        unchanged_x = np.asarray(unchanged_payload.array, dtype=float)
         changed_spread = float(
             np.sqrt(np.mean(np.sum((changed_x - changed_x.mean(axis=0)) ** 2, axis=1)))
         )
@@ -697,6 +705,7 @@ def test_a_population_size_change_rebuilds_the_algorithm_and_recomputes_weights(
 ):
     problem = _problem()
     bounds = problem.space.services.require("BoundsService")
+    assert isinstance(bounds, BoundsService)
     algorithm = _PlainCMAES(bounds=bounds, pop_size=6, sigma=0.5)
     strategy = DirectStrategy(n_offspring=None, algorithm=algorithm)
     root = Optimizer(
@@ -711,7 +720,7 @@ def test_a_population_size_change_rebuilds_the_algorithm_and_recomputes_weights(
         weights = algorithm.weights.copy()
         runtime.request(SetParameter(position, "pop_size", 8))
         assert runtime.step() is StepStatus.ADVANCED
-        rebuilt = runtime.optimization.root.strategy.algorithm
+        rebuilt = root_strategy(runtime, DirectStrategy).algorithm
         assert rebuilt is not algorithm
         assert rebuilt.pop_size == 8
         assert rebuilt.sigma == pytest.approx(0.5)

@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 from saealib.component import Component, Position, build_tree
 from saealib.component._bindings import (
@@ -84,6 +85,8 @@ class Branch(Component):
 class Root(Component):
     """A component with a branch and a leaf of its own."""
 
+    branch: Any
+
     def __init__(self, branch: Branch, other: Leaf) -> None:
         self.branch = branch
         self.other = other
@@ -114,7 +117,7 @@ class FinalizingProblem:
                 self.store, build_tree(self.target), _RandomStreams(1), _ProblemDouble()
             )
         except ConfigurationError as error:
-            self.codes.append(error.code)
+            self.codes.append(require(error.code))
 
 
 class ReenteringCycle:
@@ -140,7 +143,7 @@ class ReenteringCycle:
                 _ProblemDouble(),
             )
         except ConfigurationError as error:
-            self.attempts.append(error.code)
+            self.attempts.append(require(error.code))
 
 
 class Drawing(Component):

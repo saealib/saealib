@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import require
 from test_commit import Node, ScriptedOptimizer, _make, _problem
 from test_commit_rejection import Declares
 from test_commit_structure import Box, Leaf
@@ -18,6 +19,7 @@ from saealib.exceptions import ConfigurationError, ReplacementRejectedError
 from saealib.execution.commit import ReplaceComponent
 from saealib.execution.driving import StepStatus
 from saealib.population import PopulationAttribute
+from saealib.problem import InequalityConstraint
 
 
 class Score(ScoreColumns):
@@ -207,7 +209,9 @@ def test_the_declaration_guard_refuses_problem_at_a_commit_point() -> None:
         with pytest.raises(ReplacementRejectedError) as raised:
             runtime.step()
         assert raised.value.recoverable is True
-        assert raised.value.__cause__.code == "declaration_reads_bound_name"
+        cause = raised.value.__cause__
+        assert isinstance(cause, ConfigurationError)
+        assert cause.code == "declaration_reads_bound_name"
         assert reader.problem is not None
     finally:
         runtime.close()
@@ -260,7 +264,7 @@ def test_a_new_container_with_the_same_components_publishes_a_taller_fact() -> N
     class LengthRoot(ScriptedOptimizer):
         @property
         def refill(self) -> bool:
-            return len(self.strategy.parts) > 1
+            return len(require(self.strategy).parts) > 1
 
     node = PartNode()
     runtime = _runtime_configured(
@@ -406,7 +410,7 @@ def test_an_unsupported_deap_problem_is_refused_at_run_initialization() -> None:
         direction=problem.direction,
         lb=problem.lb,
         ub=problem.ub,
-        constraints=[lambda x: float(sum(x)) - 0.5],
+        constraints=[InequalityConstraint(lambda x: float(sum(x)) - 0.5)],
     )
     algorithm = DeapGenerateUpdateAlgorithm(
         cma.Strategy([0.0] * problem.dim, 1.0, lambda_=6)

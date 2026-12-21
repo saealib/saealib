@@ -7,11 +7,12 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from test_individual_based_runtime import _ib, _problem
 from test_individual_based_runtime import _runtime as _driven_runtime
 from test_observation_result import _observation
 
-from saealib import Problem
+from saealib import IndividualBasedStrategy, Problem
 from saealib.evaluators import EvaluationStatus
 from saealib.exceptions import ValidationError
 from saealib.execution._driven_history import (
@@ -818,7 +819,7 @@ def test_decision_proposal_carries_acquisition_scores() -> None:
     problem = _problem()
     with _driven_runtime(problem, _ib(problem), termination=None) as run:
         assert run.step() is StepStatus.ADVANCED
-        proposal = run.optimization.root.strategy.propose(
+        proposal = root_strategy(run, IndividualBasedStrategy).propose(
             run.optimization.published.population,
             run.optimization.published.archive,
             progress=Progress(

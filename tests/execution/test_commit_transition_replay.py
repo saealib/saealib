@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from test_driver import ScoreColumns, Strategy, _make, _settle
 from test_driver_refill import PollEvaluator
 from test_driver_refill import _make as _refill_make
@@ -122,7 +123,7 @@ def test_a_failed_trial_keeps_the_foreign_arrival_for_its_retry() -> None:
         _replace(runtime, _predicted(runtime))
         runtime._commit_point()
         assert [arrival for arrival in _replayed(runtime) if arrival.ticket is ticket]
-        runtime.optimization.root.strategy.fail_apply_on[2] = RuntimeError(
+        root_strategy(runtime, Strategy).fail_apply_on[2] = RuntimeError(
             "the delivery failed"
         )
         with pytest.raises(RuntimeError):

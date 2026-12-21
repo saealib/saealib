@@ -24,11 +24,22 @@ from saealib.exceptions import ConfigurationError
 from saealib.execution.commit import SetParameter
 from saealib.execution.driving import StepStatus
 from saealib.registry import to_spec
-from saealib.termination import Termination, max_fe, max_gen, stalled
+from saealib.termination import (
+    Termination,
+    _MaxFe,
+    _OrCondition,
+    _Stalled,
+    max_fe,
+    max_gen,
+    stalled,
+)
 
 
 def test_a_combination_sits_at_the_condition_positions() -> None:
     condition = max_fe(2) | stalled(10)
+    assert isinstance(condition, _OrCondition)
+    assert isinstance(condition.left, _MaxFe)
+    assert isinstance(condition.right, _Stalled)
     runtime = _make(Strategy(n=2), termination=Termination(condition))
     events: list[tuple[str, str, bool]] = []
 
@@ -86,6 +97,8 @@ def test_setting_a_value_threshold_at_the_commit_point_changes_the_next_decision
     None
 ):
     condition = max_fe(6) | stalled(10)
+    assert isinstance(condition, _OrCondition)
+    assert isinstance(condition.left, _MaxFe)
     runtime = _make(Strategy(n=2), termination=Termination(condition))
     try:
         assert runtime.step() is StepStatus.ADVANCED
@@ -99,6 +112,7 @@ def test_setting_a_value_threshold_at_the_commit_point_changes_the_next_decision
 
 def test_setting_the_stalled_window_after_the_history_keeps_it() -> None:
     stall = stalled(10)
+    assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(max_gen(2) & stall)),
         _constant_problem(),
@@ -151,6 +165,7 @@ def test_the_stagnation_history_is_written_inside_the_condition_role() -> None:
 
 def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> None:
     stall = stalled(2)
+    assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(stall)),
         _constant_problem(),
@@ -176,6 +191,7 @@ def test_a_refused_write_leaves_the_threshold_and_the_history_unchanged() -> Non
 
 def test_a_negative_tolerance_after_the_history_advances_the_stall_generation() -> None:
     stall = stalled(2)
+    assert isinstance(stall, _Stalled)
     runtime = _runtime_configured(
         _optimizer(Strategy(n=2), Termination(stall)),
         _constant_problem(),

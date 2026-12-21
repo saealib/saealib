@@ -402,7 +402,7 @@ def test_runtime_result_works_mid_run_and_after_the_run() -> None:
     with optimizer.create_runtime(
         seed=3, history_channels=("summary", "evaluation")
     ) as runtime:
-        assert runtime.step()
+        assert runtime.step() is StepStatus.ADVANCED
         mid = runtime.result()
         assert isinstance(mid, Result)
         observation = runtime.optimizer.observation

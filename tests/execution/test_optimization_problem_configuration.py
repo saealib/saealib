@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import require, root_strategy
 from test_driver import ScriptedEvaluator, Strategy, _problem, _settle
 from test_genome_ga_pso_runtime import _sphere_problem
 from test_individual_based_runtime import _ga, _ib
@@ -107,16 +108,16 @@ def test_runtime_binds_each_optimization_to_its_own_problem() -> None:
     root, inner, _ = _with_inner(child_problem, root_problem=root_problem)
     runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     try:
-        root_view = runtime.optimization.root.strategy.problem
+        root_view = root_strategy(runtime, Strategy).problem
         inner_view = inner.problem
         assert isinstance(root_view, ProblemView)
         assert root_view is runtime.optimization.observation.problem
         assert root_view.space is root_problem.space
-        assert runtime.optimization.root.strategy.generator.problem is root_view
+        assert root_strategy(runtime, Strategy).generator.problem is root_view
         assert isinstance(inner_view, ProblemView)
         assert inner_view.space is child_problem.space
-        assert inner.strategy.problem is inner_view
-        assert inner.strategy.generator.problem is inner_view
+        assert require(inner.strategy).problem is inner_view
+        assert require(inner.strategy).generator.problem is inner_view
     finally:
         runtime.close()
 
@@ -126,9 +127,11 @@ def test_runtime_binds_implicit_child_to_the_enclosing_problem() -> None:
     root, inner, _ = _with_inner(None, root_problem=root_problem)
     runtime = _runtime_configured(root, root_problem, SerialEvaluator(), seed=5)
     try:
-        assert isinstance(inner.strategy.problem, ProblemView)
-        assert inner.strategy.problem.space is root_problem.space
-        assert inner.strategy.generator.problem is inner.strategy.problem
+        assert isinstance(require(inner.strategy).problem, ProblemView)
+        assert require(inner.strategy).problem.space is root_problem.space
+        assert (
+            require(inner.strategy).generator.problem is require(inner.strategy).problem
+        )
     finally:
         runtime.close()
 
@@ -336,7 +339,7 @@ def test_entering_component_of_an_undecided_child_is_not_checked_early() -> None
             ReplaceComponent(runtime.tree.position_of(algorithm), replacement)
         )
         runtime.step()
-        assert inner.strategy.algorithm is replacement
+        assert require(inner.strategy).algorithm is replacement
     finally:
         runtime.close()
 
@@ -345,6 +348,9 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
     seen: dict[str, int | None] = {}
 
     class Recording(Strategy):
+        label: str
+        note: Any
+
         def check_problem(
             self, problem: Any, population_size: int | None
         ) -> tuple[Any, ...]:
@@ -375,7 +381,7 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
     )
     try:
         assert runtime.step() is StepStatus.ADVANCED
-        for old, label in ((inner.strategy, "child"), (outer.note, "root")):
+        for old, label in ((require(inner.strategy), "child"), (outer.note, "root")):
             runtime.request(
                 ReplaceComponent(runtime.tree.position_of(old), labelled(label))
             )
@@ -388,7 +394,7 @@ def test_only_components_of_an_optimization_see_its_population_size() -> None:
 def test_optimization_state_requires_position() -> None:
     problem = _problem()
     with pytest.raises(TypeError):
-        OptimizationState(
+        OptimizationState(  # ty: ignore[missing-argument]
             step=0,
             gen=0,
             fe=0,

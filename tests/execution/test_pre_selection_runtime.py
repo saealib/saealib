@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import root_strategy
 from _support.warnings import allows_skipped_evaluation
 from test_direct_runtime import EmptyPlan, ReversedDelivery
 from test_driver import ScriptedEvaluator
@@ -48,6 +49,7 @@ from test_surrogate_manager_runtime import RecordingComparison
 
 from saealib import (
     PSO,
+    IndividualBasedStrategy,
     PreSelectionStrategy,
     SerialEvaluator,
     max_gen,
@@ -90,6 +92,7 @@ from saealib.planning import (
     TopKEvaluation,
     _StrategyTopKPlanner,
 )
+from saealib.population import Population, PopulationAttribute
 from saealib.surrogate import (
     CompositeSurrogateManager,
     ConstraintObjectiveSet,
@@ -630,6 +633,7 @@ def test_split_reversed_and_streaming_partial_match_sync(kind: str) -> None:
             **({"max_pending": 2} if mode == "reversed" else {}),
         ) as run:
             if mode == "reversed":
+                assert isinstance(evaluator, ReversedDelivery)
                 assert run.step() is StepStatus.ADVANCED
                 evaluator.reverse = True
                 assert _drive(run)[-1] is StepStatus.FINISHED
@@ -1084,14 +1088,14 @@ def test_child_replacements_strategy_switches_and_fixed_attribute_refusal() -> N
         replacement_ib = _ib(problem)
         run.request(ReplaceComponent(run.tree.position_of(strategy), replacement_ib))
         assert run.step() is StepStatus.ADVANCED
-        assert run.optimization.root.strategy is replacement_ib
+        assert root_strategy(run, IndividualBasedStrategy) is replacement_ib
         assert run.ledger.charged == 17
         replacement_ps = _ps(problem, n_candidates=6, n_select=2)
         run.request(
             ReplaceComponent(run.tree.position_of(replacement_ib), replacement_ps)
         )
         assert run.step() is StepStatus.ADVANCED
-        assert run.optimization.root.strategy is replacement_ps
+        assert root_strategy(run, PreSelectionStrategy) is replacement_ps
         assert run.ledger.charged == 19
 
 
@@ -1200,7 +1204,7 @@ def test_non_final_delivery_comparator_guards_feedback_and_short_swarm() -> None
     algorithm, manager = _ga(problem, cls=_RecordingGA), _manager(recording=True)
     strategy = _ps(problem, algorithm=algorithm, manager=manager)
     results = ProposalResults(
-        candidates=None,
+        candidates=Population([PopulationAttribute("id", np.int64, (), -1)], 0),
         predictions=None,
         plan_state=None,
         evaluated=None,

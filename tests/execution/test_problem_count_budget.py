@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 from _evaluator_limits import _runtime_configured
+from _support.narrowing import event_context
 from test_driver import Strategy, _make
 from test_individual_based_runtime import _ga
 from test_ledger import (
@@ -36,7 +37,7 @@ from saealib.execution.driving import (
 )
 from saealib.execution.observation import OptimizationState
 from saealib.problem import InequalityConstraint, Problem
-from saealib.space import SearchSpace, ServiceRegistry
+from saealib.space import SearchSpace, ServiceRegistry, VectorSpace
 from saealib.space.representation import RepresentationSpec
 from saealib.strategies.direct import DirectStrategy
 from saealib.variables import (
@@ -122,14 +123,14 @@ def test_problem_validates_source_and_budget_and_keeps_them_read_only() -> None:
     assert derived.hard_max_fe == 3
 
     with pytest.raises(ValidationError, match="source must be a Problem"):
-        _vector_problem(source=object())  # type: ignore[arg-type]
+        _vector_problem(source=object())  # ty: ignore[invalid-argument-type]
     for bad in (-1, True, 1.5, "2"):
         with pytest.raises(ValidationError, match="hard_max_fe"):
-            _vector_problem(hard_max_fe=bad)  # type: ignore[arg-type]
+            _vector_problem(hard_max_fe=bad)  # ty: ignore[invalid-argument-type]
     with pytest.raises(AttributeError):
-        derived.source = derived  # type: ignore[misc]
+        setattr(derived, "source", derived)
     with pytest.raises(AttributeError):
-        derived.hard_max_fe = 8  # type: ignore[misc]
+        setattr(derived, "hard_max_fe", 8)
 
 
 def test_derive_keeps_evaluation_gives_its_own_budget_and_leaves_original() -> None:
@@ -163,7 +164,7 @@ def test_derive_keeps_evaluation_gives_its_own_budget_and_leaves_original() -> N
 
 
 def test_derive_preserves_mixed_variables_constraints_and_spaces() -> None:
-    variables = [
+    variables: list[Variable] = [
         ContinuousVariable(0.0, 2.0),
         IntegerVariable(1, 5),
         CategoricalVariable(["a", "b", "c"]),
@@ -286,6 +287,8 @@ def test_derive_keeps_space_services_and_refuses_customized_ones() -> None:
     base.space.services.register("FeatureEncoder", encoder)
     derived = base.derive(lb=[0.0, 0.0], ub=[1.0, 1.0])
     assert derived.space.services.get("FeatureEncoder") is encoder
+    assert isinstance(derived.space, VectorSpace)
+    assert isinstance(base.space, VectorSpace)
     assert derived.space.atol == base.space.atol
     assert derived.space.rtol == base.space.rtol
 
@@ -295,8 +298,6 @@ def test_derive_keeps_space_services_and_refuses_customized_ones() -> None:
         custom.space.services.register(name, service)
         with pytest.raises(ValidationError, match=f"custom {name}"):
             custom.derive(lb=[0.0, 0.0], ub=[1.0, 1.0])
-
-    from saealib.space import VectorSpace
 
     class CustomSpace(VectorSpace):
         pass
@@ -656,11 +657,11 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
     other = _vector_problem()
     ledger = _EvaluationLedger(SerialEvaluator(), problem, namespace="counts")
     with pytest.raises(TypeError):
-        ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)  # type: ignore[call-arg]
+        ledger.issue(_ids([1]), _Candidates([1]), owner=_owner(), step=0)  # ty: ignore[missing-argument]
     with pytest.raises(TypeError):
-        ledger.hold_budget(1)  # type: ignore[call-arg]
+        ledger.hold_budget(1)  # ty: ignore[missing-argument]
     with pytest.raises(TypeError):
-        ledger.identities(_ids([1]), _Candidates([1]), owner=_owner(), step=0)  # type: ignore[call-arg]
+        ledger.identities(_ids([1]), _Candidates([1]), owner=_owner(), step=0)  # ty: ignore[missing-argument]
     with pytest.raises(ValidationError, match="not registered"):
         ledger.issue(
             _ids([1]),
@@ -673,7 +674,7 @@ def test_problem_must_be_registered_and_arguments_are_required() -> None:
     ledger.register_problem(Position.root(), other)
     assert ledger._record_for(other).key == ("", 1)
     with pytest.raises(TypeError):
-        _EvaluationLedger(SerialEvaluator(), problem, namespace="counts", hard_max_fe=1)
+        _EvaluationLedger(SerialEvaluator(), problem, namespace="counts", hard_max_fe=1)  # ty: ignore[unknown-argument]
     with pytest.raises(TypeError):
         _runtime_configured(object(), problem, SerialEvaluator(), hard_max_fe=1)
 
@@ -689,7 +690,9 @@ def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
     try:
         runtime.callbacks.register(
             GenerationEndEvent,
-            lambda event: seen.append((event.ctx.fe, event.ctx.remaining_fe)),
+            lambda event: seen.append(
+                (event_context(event).fe, event_context(event).remaining_fe)
+            ),
         )
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.optimization.observation.fe == 2
@@ -716,7 +719,7 @@ def test_runtime_fe_progress_events_history_and_remaining_budget() -> None:
 def test_optimization_state_requires_remaining_fe() -> None:
     problem = _problem()
     with pytest.raises(TypeError):
-        OptimizationState(
+        OptimizationState(  # ty: ignore[missing-argument]
             step=0,
             gen=0,
             fe=0,
@@ -746,7 +749,9 @@ def test_role_event_context_reports_remaining_fe() -> None:
     try:
         runtime.callbacks.register(
             PostAskEvent,
-            lambda event: seen.append((event.ctx.fe, event.ctx.remaining_fe)),
+            lambda event: seen.append(
+                (event_context(event).fe, event_context(event).remaining_fe)
+            ),
         )
         for _ in range(10):
             if runtime.step() is StepStatus.FINISHED:

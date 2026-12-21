@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from test_commit import Tuned, _make
+from _support.narrowing import root_strategy
+from test_commit import Node, Tuned, _make
 from test_commit_structure import Box, Leaf
 
 from saealib.callback import ConfigurationCommittedEvent
@@ -22,7 +23,7 @@ def _events(runtime: Any) -> list[ConfigurationCommittedEvent]:
 
 def test_each_place_record_reports_the_objects_it_replaced() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     first, second = Leaf("new-first"), Leaf("new-second")
     seen = _events(runtime)
     try:
@@ -36,9 +37,13 @@ def test_each_place_record_reports_the_objects_it_replaced() -> None:
             parts.child_index(0),
             parts.child_index(1),
         ]
-        assert changes[0].previous.name == "p0"
+        replaced_first = changes[0].previous
+        assert isinstance(replaced_first, Leaf)
+        assert replaced_first.name == "p0"
         assert changes[0].current is first
-        assert changes[1].previous.name == "p1"
+        replaced_second = changes[1].previous
+        assert isinstance(replaced_second, Leaf)
+        assert replaced_second.name == "p1"
         assert changes[1].current is second
         assert [change.slot for change in changes] == [
             str(change.position) for change in changes
@@ -49,7 +54,7 @@ def test_each_place_record_reports_the_objects_it_replaced() -> None:
 
 def test_a_no_op_record_publishes_no_event_and_no_version() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     seen = _events(runtime)
     version = runtime.configuration_version
     try:
@@ -85,7 +90,7 @@ def test_the_event_context_is_the_new_observation() -> None:
 
 def test_a_same_key_overwrite_moves_the_record_to_the_end() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     seen = _events(runtime)
     final = Leaf("final")
     try:
@@ -106,7 +111,7 @@ def test_a_same_key_overwrite_moves_the_record_to_the_end() -> None:
 
 def test_a_record_overwritten_by_a_later_key_keeps_its_own_references() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     seen = _events(runtime)
     replacement = (Leaf("a"), Leaf("b"))
     final = Leaf("final")
@@ -127,7 +132,7 @@ def test_a_record_overwritten_by_a_later_key_keeps_its_own_references() -> None:
 
 def test_a_value_only_or_rejected_commit_point_publishes_no_event() -> None:
     runtime = _make(first=Box())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     seen = _events(runtime)
     version = runtime.configuration_version
     try:

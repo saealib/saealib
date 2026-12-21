@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 from _evaluator_limits import _runtime_configured
-from test_commit import _make
+from _support.narrowing import root_strategy
+from test_commit import Node, _make
 
 from saealib.callback import ConfigurationCommittedEvent
 from saealib.component import Component
@@ -55,7 +56,7 @@ def _box(first: Any = None, **options: Any) -> Any:
     return _make(first=first if first is not None else Box(), **options)
 
 
-def _request(runtime: Any, position: str, value: Any) -> None:
+def _request(runtime: Any, position: Position | str, value: Any) -> None:
     runtime.request(ReplaceComponent(position, value))
 
 
@@ -63,7 +64,7 @@ def test_a_missing_element_is_accepted_after_an_earlier_record_that_creates_it()
     None
 ):
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     try:
         with pytest.raises(ConfigurationError):
             _request(runtime, "strategy.first.parts[2]", Leaf("new"))
@@ -77,7 +78,7 @@ def test_a_missing_element_is_accepted_after_an_earlier_record_that_creates_it()
 
 def test_a_dependent_record_is_rejected_when_the_earlier_one_is_cancelled() -> None:
     runtime = _box(on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     try:
         box.pending.parts = (*box.parts, Leaf("third"))
         _request(runtime, "strategy.first.parts[2]", Leaf("new"))
@@ -93,7 +94,7 @@ def test_a_dependent_record_is_rejected_when_the_earlier_one_is_cancelled() -> N
 def test_two_dependent_records_from_one_controller_apply_in_order() -> None:
     class Controller:
         def decide(self, observation: Any) -> list[Any]:
-            box = runtime.optimization.root.strategy.first
+            box = root_strategy(runtime, Node).first
             return [
                 ReplaceComponent("strategy.first.parts", (*box.parts, Leaf("third"))),
                 ReplaceComponent("strategy.first.parts[2]", Leaf("new")),
@@ -101,7 +102,7 @@ def test_two_dependent_records_from_one_controller_apply_in_order() -> None:
 
     runtime = _box()
     runtime.add_controller(Controller())
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     try:
         assert runtime.step() is StepStatus.ADVANCED
         assert runtime.step() is StepStatus.ADVANCED
@@ -112,7 +113,7 @@ def test_two_dependent_records_from_one_controller_apply_in_order() -> None:
 
 def test_an_index_and_an_integer_key_are_distinct_places() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     vars(box)["mapping"] = {"kept": box.mapping["kept"], 1: Leaf("key")}
     try:
         _request(runtime, "strategy.first.parts[0]", Leaf("index"))
@@ -126,7 +127,7 @@ def test_an_index_and_an_integer_key_are_distinct_places() -> None:
 
 def test_a_none_element_of_a_place_container_is_replaced() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     vars(box)["parts"] = (Leaf("p0"), None)
     try:
         _request(runtime, "strategy.first.parts[1]", Leaf("new"))
@@ -138,7 +139,7 @@ def test_a_none_element_of_a_place_container_is_replaced() -> None:
 
 def test_a_child_and_then_its_sibling_apply_in_arrival_order() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     try:
         _request(runtime, "strategy.first.parts[0].child", Leaf("a"))
         _request(runtime, "strategy.first.parts[1]", Leaf("b"))
@@ -151,7 +152,7 @@ def test_a_child_and_then_its_sibling_apply_in_arrival_order() -> None:
 
 def test_an_element_then_its_container_applies_in_arrival_order() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     inner = Leaf("inner")
     vars(box)["parts"] = ([inner],)
     whole = [Leaf("whole")]
@@ -167,7 +168,7 @@ def test_an_element_then_its_container_applies_in_arrival_order() -> None:
 
 def test_a_tuple_grown_then_its_new_element_set() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     vars(box)["parts"] = (Leaf("p0"),)
     added = Leaf("added")
     try:
@@ -181,7 +182,7 @@ def test_a_tuple_grown_then_its_new_element_set() -> None:
 
 def test_a_dict_key_added_then_set() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     kept = box.mapping["kept"]
     try:
         _request(runtime, "strategy.first.mapping", {"kept": kept, "new": Leaf("x")})
@@ -194,7 +195,7 @@ def test_a_dict_key_added_then_set() -> None:
 
 def test_a_parent_replaced_then_its_child_set() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     parent = Leaf("parent")
     try:
         _request(runtime, "strategy.first.first", parent)
@@ -226,7 +227,7 @@ def test_a_parent_replaced_then_its_old_child_put_back_keeps_its_stream() -> Non
         _request(runtime, "strategy.first", replacement)
         _request(runtime, position, child)
         assert runtime.step() is StepStatus.ADVANCED
-        assert runtime.optimization.root.strategy.first is replacement
+        assert root_strategy(runtime, Node).first is replacement
         assert replacement.child is child
         assert runtime.streams.stream(position) is child.rng is generator
         assert generator.bit_generator.state == state
@@ -243,7 +244,7 @@ def test_a_parent_replaced_then_its_old_child_put_back_keeps_its_stream() -> Non
 
 def test_a_move_through_two_records_is_rejected_and_restores_the_tree() -> None:
     runtime = _box(on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     moved = box.parts[0]
     before = list(runtime.tree.items())
     try:
@@ -260,7 +261,7 @@ def test_a_move_through_two_records_is_rejected_and_restores_the_tree() -> None:
 
 def test_a_duplicate_placement_is_rejected_and_restores_the_tree() -> None:
     runtime = _box(on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     before = box.parts
     try:
         _request(runtime, "strategy.first.parts[1]", box.parts[0])
@@ -274,7 +275,7 @@ def test_a_duplicate_placement_is_rejected_and_restores_the_tree() -> None:
 
 def test_a_new_container_with_the_same_components_changes_no_version_or_event() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     seen: list[Any] = []
     runtime.callbacks.register(ConfigurationCommittedEvent, seen.append)
     before = runtime.tree
@@ -297,7 +298,7 @@ def test_a_foreign_component_on_the_path_is_rejected_and_both_runs_keep_places()
     foreign = Leaf("foreign")
     other = _make(first=foreign)
     runtime = _box(on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     original = box.parts
     child = foreign.child
     try:
@@ -317,7 +318,7 @@ def test_a_foreign_component_on_the_path_is_rejected_and_both_runs_keep_places()
 
 def test_a_default_seed_replacement_advances_the_stream() -> None:
     runtime = _box()
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     position = runtime.tree.position_of(box).child_attribute("first")
     before = runtime.streams.stream(position)
     replacement = Leaf("seeded")
@@ -332,7 +333,7 @@ def test_a_default_seed_replacement_advances_the_stream() -> None:
 
 def test_an_explicit_seed_position_replaced_by_a_default_seed_component() -> None:
     runtime = _box(first=Box(Seed(seed=7)))
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     position = Position.parse("strategy.first.first")
     previous = runtime.streams._numbers.get(position, 0)
     try:
@@ -388,6 +389,10 @@ def test_each_entering_seed_getter_is_read_once() -> None:
             reads.append("seed")
             return self._seed
 
+        @seed.setter
+        def seed(self, value: int) -> None:
+            raise AttributeError("seed is read-only")
+
     runtime = _box()
     try:
         _request(runtime, "strategy.first.first", CountedSeed(5))
@@ -405,7 +410,7 @@ def test_a_negative_seed_refuses_the_replacement_recoverably() -> None:
             self.scale = 1
 
     runtime = _box(on_rejection="stop")
-    box = runtime.optimization.root.strategy.first
+    box = root_strategy(runtime, Node).first
     try:
         _request(runtime, "strategy.first.first", BadSeed())
         with pytest.raises(ReplacementRejectedError) as raised:
@@ -426,6 +431,10 @@ def _repositions(box: Box, raises: bool) -> Component:
             if raises:
                 raise LookupError("seed failed")
             return 4
+
+        @seed.setter
+        def seed(self, value: int) -> None:
+            raise AttributeError("seed is read-only")
 
     return Repositions()
 

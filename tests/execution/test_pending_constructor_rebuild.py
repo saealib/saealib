@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from _support.narrowing import require
 
 from saealib import (
     GA,
@@ -535,7 +536,7 @@ def test_unmappable_constructor_record_is_refused(checked_runtime, path: str) ->
             self.scale = scale
 
     optimizer, _, _ = _optimizer()
-    optimizer.strategy.algorithm.mutation = _AliasedMutation(_Sibling("old"))
+    require(optimizer.strategy).algorithm.mutation = _AliasedMutation(_Sibling("old"))
     with checked_runtime(optimizer, seed=33) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         mutation = _current(runtime)[0]
@@ -598,7 +599,9 @@ def test_pending_declared_read_returns_an_independent_copy(
     checked_runtime,
 ) -> None:
     optimizer, _, _ = _optimizer()
-    optimizer.strategy.algorithm.mutation = _PayloadMutation(0.6, payload={"x": [1]})
+    require(optimizer.strategy).algorithm.mutation = _PayloadMutation(
+        0.6, payload={"x": [1]}
+    )
     with checked_runtime(optimizer, seed=37) as runtime:
         assert runtime.step() is StepStatus.ADVANCED
         mutation = runtime.optimizer.strategy.algorithm.mutation

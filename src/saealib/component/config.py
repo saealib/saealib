@@ -585,6 +585,9 @@ def _snapshot_arguments(
         value = arguments[name]
         if parameter.kind is inspect.Parameter.VAR_KEYWORD:
             value = dict(sorted(dict.items(value)))
+        if value is parameter.default and type(value) is object:
+            recorded.append(_RecordedArgument(name=name, value=value, copied=True))
+            continue
         recorder = _Recorder(component_type)
         recorded.append(
             _RecordedArgument(
@@ -617,6 +620,168 @@ def _construction_of(component: Any) -> _ConstructionRecord | None:
     if any(type(argument) is not _RecordedArgument for argument in record.arguments):
         return None
     return record
+
+
+def _construction_argument_names(component: Any) -> tuple[str, ...] | None:
+    """Return the constructor arguments a component's record holds.
+
+    Parameters
+    ----------
+    component : Component
+        Component whose construction record is read.
+
+    Returns
+    -------
+    tuple of str or None
+        Recorded parameter names in signature order, or ``None`` when the
+        component has no construction record.
+    """
+    record = _construction_of(component)
+    if record is None:
+        return None
+    return tuple(argument.name for argument in record.arguments)
+
+
+def _construction_argument_value(component: Any, name: str) -> tuple[bool, Any]:
+    """Return one recorded construction argument value, when it is carried.
+
+    Parameters
+    ----------
+    component : Component
+        Component whose construction record is read.
+    name : str
+        Recorded constructor parameter name.
+
+    Returns
+    -------
+    tuple of (bool, object)
+        Whether the record carries ``name`` and its recorded value.
+    """
+    record = _construction_of(component)
+    if record is None:
+        return False, None
+    for argument in record.arguments:
+        if argument.name == name:
+            return argument.recorded, argument.value if argument.recorded else None
+    return False, None
+
+
+def _live_component_argument(component: Any, name: str) -> tuple[bool, Any]:
+    """Return the current attribute value of one constructor parameter."""
+    instance = _instance_dictionary(component)
+    if instance is not None and name in instance:
+        return True, instance[name]
+    try:
+        return True, getattr(component, name)
+    except Exception:
+        return False, None
+
+
+def _argument_holds_component(value: Any) -> bool:
+    """Return whether a constructor argument value is or contains a component."""
+    from saealib.component.tree import _holds_component
+
+    return _holds_component(value, set())
+
+
+def _rebuild_construction(component: Any, name: str, value: Any) -> Any:
+    """Rebuild a component from its construction record with one argument changed.
+
+    The recorded values are copied by the same rules as at construction so a
+    component child stays the same object, a problem stays by reference, and a
+    plain value is copied before the constructor receives it.  Defaults were
+    recorded as passed, so derived attributes recompute in the constructor.
+
+    Parameters
+    ----------
+    component : Component
+        Component whose construction record supplies the other arguments.
+    name : str
+        Recorded constructor parameter to replace.
+    value : object
+        New value for ``name``.
+
+    Returns
+    -------
+    Component
+        The freshly constructed component of the same class.
+
+    Raises
+    ------
+    ValidationError
+        If the component has no construction record, its constructor has no
+        usable signature, or a different recorded argument no longer carries a
+        value that can be passed again.
+    """
+    record = _construction_of(component)
+    if record is None:
+        raise ValidationError(
+            f"{_type_name(type(component))} has no construction record, so its "
+            "arguments cannot be rebuilt"
+        )
+    cls = type(component)
+    signature = _init_signature(cls)
+    if signature is None:
+        raise ValidationError(
+            f"{_type_name(cls)} has no constructor signature to rebuild from"
+        )
+    parameters = _recordable_parameters(signature)
+    recorded = {argument.name: argument for argument in record.arguments}
+    if name not in {parameter.name for parameter in parameters} or name not in recorded:
+        raise ValidationError(
+            f"{_type_name(cls)} does not take the constructor argument {name!r}"
+        )
+    arguments: list[Any] = []
+    keywords: dict[str, Any] = {}
+    for parameter in parameters:
+        parameter_name = parameter.name
+        if parameter_name == name:
+            raw = value
+        else:
+            argument = recorded.get(parameter_name)
+            if argument is None:
+                raise ValidationError(
+                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"constructor parameter {parameter_name!r} was not recorded"
+                )
+            if not argument.recorded:
+                raise ValidationError(
+                    f"{_type_name(cls)} cannot be rebuilt for {name!r}: its "
+                    f"recorded argument {parameter_name!r} no longer has a value"
+                )
+            live_found, live = _live_component_argument(component, parameter_name)
+            recorded_child = _argument_holds_component(argument.value)
+            live_child = live_found and _argument_holds_component(live)
+            raw = (
+                live
+                if live_found and (recorded_child or live_child)
+                else argument.value
+            )
+        if raw is parameter.default and type(raw) is object:
+            supplied = raw
+        else:
+            recorder = _Recorder(_component_type())
+            supplied = recorder.value(raw)
+        kind = parameter.kind
+        if kind is inspect.Parameter.POSITIONAL_ONLY or (
+            kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        ):
+            arguments.append(supplied)
+        elif kind is inspect.Parameter.VAR_POSITIONAL:
+            if type(supplied) is not list and type(supplied) is not tuple:
+                raise ValidationError(
+                    f"{_type_name(cls)} takes {parameter_name!r} as a sequence"
+                )
+            arguments.extend(supplied)
+        elif kind is inspect.Parameter.KEYWORD_ONLY:
+            keywords[parameter_name] = supplied
+        else:
+            if type(supplied) is not dict:
+                raise ValidationError(
+                    f"{_type_name(cls)} takes {parameter_name!r} as a dictionary"
+                )
+            keywords.update(supplied)
+    return cls(*arguments, **keywords)
 
 
 def _snapshot_construction(

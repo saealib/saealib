@@ -779,12 +779,13 @@ def test_deap_operators_run_on_driven_ga_with_runtime_prob_update() -> None:
         )
         assert run.step() is StepStatus.ADVANCED
         assert algorithm.crossover.prob == 0.25
-        with pytest.raises(ConfigurationError) as refused:
-            run.request(
-                SetParameter(run.tree.position_of(algorithm.mutation), "prob", 0.5)
-            )
-        assert refused.value.code == "parameter_not_settable"
-        assert algorithm.mutation.prob == 1.0
+        old_mutation = algorithm.mutation
+        run.request(SetParameter(run.tree.position_of(old_mutation), "prob", 0.5))
+        assert run.step() in (StepStatus.ADVANCED, StepStatus.FINISHED)
+        assert algorithm.mutation is not old_mutation
+        assert algorithm.mutation.prob == 0.5
+        assert algorithm.mutation.prob_var is None
+        assert old_mutation.prob == 1.0
         assert _drive(run)[-1] is StepStatus.FINISHED
         assert np.isfinite(run.optimization.observation.population.get_array("f")).all()
 

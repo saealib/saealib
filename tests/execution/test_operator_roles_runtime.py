@@ -223,13 +223,13 @@ def test_setting_crossover_prob_at_the_commit_point_is_accepted() -> None:
         runtime.close()
 
 
-def test_setting_an_undeclared_crossover_value_is_refused() -> None:
+def test_setting_an_unknown_crossover_value_is_refused() -> None:
     node = PlainStrategy()
     runtime = _make(node)
     try:
         position = runtime.tree.position_of(node.crossover)
         with pytest.raises(ConfigurationError) as refused:
-            runtime.request(SetParameter(position, "eta", 10.0))
+            runtime.request(SetParameter(position, "unknown_setting", 10.0))
         assert refused.value.code == "parameter_not_settable"
         assert node.crossover.eta == 20.0
     finally:

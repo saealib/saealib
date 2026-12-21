@@ -93,6 +93,7 @@ from saealib.component.boundary import (
     _assign_ids,
     _RoleHooks,
 )
+from saealib.component.config import _construction_argument_value
 from saealib.component.parameters import _RESERVED_PARAMETER_NAMES
 from saealib.component.position import Position
 from saealib.component.roles import roles_of
@@ -124,6 +125,7 @@ from saealib.execution.commit import (
     _accept_command,
     _AppendEvaluatedRows,
     _AppendUnevaluatedRows,
+    _cancel_rebuilt_argument_record,
     _check_optimization,
     _CloseRequestedError,
     _CommitPoint,
@@ -1519,16 +1521,22 @@ class _Runtime:
         commit = self._commit
         key = _value_key(component, name)
         record = commit.lookup(key) if commit is not None else self._records.get(key)
-        if record is None and name.isidentifier():
-            binding = _binding_of(component)
-            position = None if binding is None else binding.position
-            if position is not None:
-                place = _place_key(position.child_attribute(name))
-                record = (
-                    commit.lookup(place)
-                    if commit is not None
-                    else self._records.get(place)
-                )
+        binding = _binding_of(component)
+        position = None if binding is None else binding.position
+        if record is None and name.isidentifier() and position is not None:
+            place = _place_key(position.child_attribute(name))
+            record = (
+                commit.lookup(place) if commit is not None else self._records.get(place)
+            )
+        if record is None and position is not None:
+            place = _place_key(position)
+            owner = (
+                commit.lookup(place) if commit is not None else self._records.get(place)
+            )
+            if owner is not None and owner.arguments:
+                found, held = _construction_argument_value(owner.value, name)
+                if found:
+                    return held
         if record is None:
             return getattr(component, name)
         return record.value
@@ -1550,12 +1558,34 @@ class _Runtime:
         self._refuse_commit_window()
         name = _exact_text(name)
         keys = [_value_key(component, name)]
-        if name.isidentifier():
-            binding = _binding_of(component)
-            position = None if binding is None else binding.position
-            if position is not None:
-                keys.append(_place_key(position.child_attribute(name)))
+        binding = _binding_of(component)
+        position = None if binding is None else binding.position
+        if name.isidentifier() and position is not None:
+            keys.append(_place_key(position.child_attribute(name)))
         commit = self._commit
+        replacement = None
+        if position is not None:
+            place = _place_key(position)
+            owner = (
+                commit.lookup(place) if commit is not None else self._records.get(place)
+            )
+            if owner is not None and name in owner.arguments:
+                replacement = _cancel_rebuilt_argument_record(
+                    self,
+                    position,
+                    component,
+                    owner,
+                    name,
+                    self._commit_source(),
+                    self._earlier,
+                )
+                if replacement is None:
+                    keys.append(place)
+        if replacement is not None:
+            if commit is not None:
+                commit.add_operation(replacement)
+            else:
+                self._records.put(replacement)
         if commit is not None:
             for key in keys:
                 commit.add_operation(key)

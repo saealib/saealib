@@ -250,6 +250,19 @@ def _declares(root: Any, name: str) -> bool:
     return name in getattr(root, "__dict__", {})
 
 
+def _add_exception_note(error: BaseException, note: str) -> None:
+    """Attach *note* to *error* on every supported Python version."""
+    add_note = getattr(error, "add_note", None)
+    if add_note is not None:
+        add_note(note)
+        return
+    notes = getattr(error, "__notes__", None)
+    if notes is None:
+        setattr(error, "__notes__", [note])
+    else:
+        notes.append(note)
+
+
 def _interrupt_outranks(in_progress: BaseException | None) -> bool:
     """Return whether an in-progress failure outranks one a cleanup raised."""
     return (
@@ -1308,8 +1321,9 @@ class _Runtime:
             if walk is not None and walk.failure is not None:
                 if rollback_error is None:
                     raise walk.failure
-                rollback_error.add_note(
-                    f"the close was interrupted by {type(walk.failure).__name__}"
+                _add_exception_note(
+                    rollback_error,
+                    f"the close was interrupted by {type(walk.failure).__name__}",
                 )
                 raise rollback_error
 

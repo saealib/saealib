@@ -312,20 +312,32 @@ class _ConstructorSignature:
 
     A non-data descriptor, so a class that carries its own ``__signature__``
     shadows it, and one may be assigned after the class is created.  It reports
-    nothing where the class does not describe its own construction: on an
-    unbound access, and on a class whose metaclass declares ``__call__``.  A
-    static or class constructor is read as the class supplies it; an ordinary
-    one is bound to the class, so the receiver drops out whatever its name.  A
-    class that keeps ``object``'s constructor declares its arguments on
-    ``__new__``, a class that keeps both reports an empty signature, and a
-    constructor that cannot be read reports nothing either.
+    nothing on an unbound access.  A class whose metaclass declares
+    ``__call__`` reports that call bound to the class, so the signature is the
+    same on every supported Python version.  A static or class constructor is
+    read as the class supplies it; an ordinary one is bound to the class, so the
+    receiver drops out whatever its name.  A class that keeps ``object``'s
+    constructor declares its arguments on ``__new__``, a class that keeps both
+    reports an empty signature, and a constructor that cannot be read reports
+    nothing either.
     """
 
     def __get__(self, cls: type | None, owner: type | None = None) -> Signature | None:
         if cls is None:
             return None
-        if getattr_static(type(cls), "__call__") is not ComponentMeta.__call__:
-            return None
+        metaclass = type(cls)
+        declared_call = getattr_static(metaclass, "__call__")
+        if declared_call is not ComponentMeta.__call__:
+            if not issubclass(metaclass, ComponentMeta):
+                return None
+            if not isinstance(declared_call, type):
+                descriptor_get = getattr(type(declared_call), "__get__", None)
+                if descriptor_get is not None:
+                    declared_call = descriptor_get(declared_call, cls, metaclass)
+            try:
+                return signature(declared_call)
+            except (TypeError, ValueError):
+                return None
         try:
             constructor = cls.__init__
             if isinstance(getattr_static(cls, "__init__"), (staticmethod, classmethod)):

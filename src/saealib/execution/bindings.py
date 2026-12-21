@@ -422,7 +422,7 @@ def _place_strategy_children(
     *,
     problem: object | None,
 ) -> tuple[Any, dict[str, Any]]:
-    """Place explicit P2 arguments on a shallow copy of ``strategy``.
+    """Place explicit child arguments on a shallow copy of ``strategy``.
 
     Returns ``(copied_strategy, deferred)``.  ``surrogate`` values that are
     bare ``Surrogate`` instances are deferred when ``problem`` is ``None`` so
@@ -472,9 +472,6 @@ def _place_strategy_children(
         else:
             checked = _require_role(value, role, owner=f"Optimizer({strategy_name})")
             updates.append((slot, checked))
-
-    if not updates:
-        return strategy, deferred
 
     copied = copy(strategy)
     for slot, value in updates:

@@ -500,7 +500,11 @@ def test_constraint_handler_threshold_moves_is_a_warning() -> None:
     assert "_MovingHandler overrides on_generation_end" in diagnostic.message
     assert "eps_cv" in diagnostic.message
     assert "EpsilonSchedule" in diagnostic.message
+    assert any("Runtime.add_controller()" in text for text in diagnostic.resolutions)
     assert any("cv_aggregator" in text for text in diagnostic.resolutions)
+    assert all(
+        "Optimizer.add_controller" not in text for text in diagnostic.resolutions
+    )
     assert validate_preparation(root, problem) == []
     valid_problem = _handler_problem(StaticToleranceHandler())
     valid_root = _root(_strategy("direct", valid_problem))

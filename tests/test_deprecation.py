@@ -12,6 +12,7 @@ from saealib._deprecation import (
     deprecated_function,
     warn_deprecated,
 )
+from saealib.comparators import SingleObjectiveComparator
 from saealib.population import Archive, ParetoArchive, Population, PopulationAttribute
 from saealib.problem import Problem
 
@@ -153,6 +154,38 @@ def test_the_epsilon_constraint_handler_names_its_replacements() -> None:
     assert "cv_aggregator" in message
     assert "EpsilonSchedule" in message
     assert captured[0].filename == __file__
+
+
+@pytest.mark.parametrize(
+    ("argument", "name", "kwargs"),
+    (
+        ("eps_obj", "Problem(eps_obj=...)", {"eps_obj": 1e-3}),
+        (
+            "comparator",
+            "Problem(comparator=...)",
+            {"comparator": SingleObjectiveComparator(direction=-1.0)},
+        ),
+    ),
+)
+def test_problem_comparator_settings_name_the_optimizer_argument(
+    argument: str, name: str, kwargs: dict
+) -> None:
+    with pytest.warns(DeprecationWarning) as captured:
+        Problem(
+            lambda x: float(np.sum(np.asarray(x) ** 2)),
+            dim=1,
+            n_obj=1,
+            direction=np.array([-1.0]),
+            lb=[-1.0],
+            ub=[1.0],
+            **kwargs,
+        )
+
+    assert len(captured) == 1
+    assert str(captured[0].message) == (
+        f"{name} is deprecated since 0.2.0; use Optimizer(comparator=...) instead."
+    )
+    assert argument in str(captured[0].message)
 
 
 def test_problem_eps_cv_names_the_schedule_and_the_aggregator() -> None:

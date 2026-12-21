@@ -6,10 +6,15 @@ from contextlib import closing
 from typing import Any
 
 import numpy as np
+import pytest
 from test_driver import ScriptedEvaluator, Strategy
 
-from saealib import RandomInitializer, max_gen
-from saealib.comparators import NSGA2Comparator, ParetoComparator
+from saealib import RandomInitializer, SetParameter, max_fe, max_gen
+from saealib.comparators import (
+    NSGA2Comparator,
+    ParetoComparator,
+    SingleObjectiveComparator,
+)
 from saealib.execution._driver import _Runtime
 from saealib.execution.driving import Optimizer
 from saealib.problem import Problem
@@ -67,3 +72,93 @@ def test_the_default_run_reports_the_root_comparator_it_ranks_with() -> None:
         assert isinstance(state.comparator, NSGA2Comparator)
         assert state.comparator.direction.tolist() == [-1.0, -1.0]
         assert state.comparator is not problem.comparator
+
+
+def _single_objective_problem(*, comparator: Any = None) -> Problem:
+    return Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+        comparator=comparator,
+    )
+
+
+def test_problem_comparator_is_adopted_as_the_explicit_comparator(
+    checked_runtime,
+) -> None:
+    marker = SingleObjectiveComparator(direction=1.0, eps_obj=0.123)
+    with pytest.warns(DeprecationWarning, match=r"Optimizer\(comparator=\.\.\.\)"):
+        problem = _single_objective_problem(comparator=marker)
+
+    with checked_runtime(Optimizer(problem, termination=max_fe(30)), seed=0) as runtime:
+        runtime.run()
+        state = runtime.optimizer.observation
+        result = runtime.result()
+
+    assert state.comparator is runtime.optimizer.comparator
+    assert state.comparator is not marker
+    np.testing.assert_array_equal(state.comparator.direction, [1.0])
+    assert state.comparator.eps_obj == pytest.approx(0.123)
+
+    explicit = SingleObjectiveComparator(direction=1.0, eps_obj=0.123)
+    with checked_runtime(
+        Optimizer(
+            _single_objective_problem(),
+            comparator=explicit,
+            termination=max_fe(30),
+        ),
+        seed=0,
+    ) as explicit_runtime:
+        explicit_runtime.run()
+        explicit_result = explicit_runtime.result()
+
+    np.testing.assert_array_equal(result.f, explicit_result.f)
+    np.testing.assert_array_equal(result.x, explicit_result.x)
+
+
+def test_an_explicit_optimizer_comparator_wins_over_a_problem_comparator(
+    checked_runtime,
+) -> None:
+    problem_marker = SingleObjectiveComparator(direction=1.0, eps_obj=0.123)
+    optimizer_marker = SingleObjectiveComparator(direction=-1.0, eps_obj=0.5)
+    with pytest.warns(DeprecationWarning):
+        problem = _single_objective_problem(comparator=problem_marker)
+
+    with checked_runtime(
+        Optimizer(
+            problem,
+            comparator=optimizer_marker,
+            termination=max_fe(30),
+        ),
+        seed=0,
+    ) as runtime:
+        runtime.run()
+        state = runtime.optimizer.observation
+
+    assert state.comparator is runtime.optimizer.comparator
+    np.testing.assert_array_equal(state.comparator.direction, [-1.0])
+    assert state.comparator.eps_obj == pytest.approx(0.5)
+    assert state.comparator is not problem_marker
+    assert state.comparator is not optimizer_marker
+
+
+def test_runtime_changes_to_an_adopted_problem_comparator_are_kept(
+    checked_runtime,
+) -> None:
+    marker = SingleObjectiveComparator(direction=1.0, eps_obj=0.123)
+    with pytest.warns(DeprecationWarning):
+        problem = _single_objective_problem(comparator=marker)
+
+    with checked_runtime(Optimizer(problem, termination=max_fe(30)), seed=0) as runtime:
+        runtime.step()
+        runtime.request(SetParameter("comparator", "eps_obj", 0.7))
+        runtime.run()
+        state = runtime.optimizer.observation
+        comparator = runtime.optimizer.comparator
+
+    assert state.comparator is comparator
+    np.testing.assert_array_equal(comparator.direction, [1.0])
+    assert comparator.eps_obj == pytest.approx(0.7)

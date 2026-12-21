@@ -1942,8 +1942,7 @@ class _Optimization:
         """Apply a population edit command to this child optimization at once."""
         if not isinstance(command, ReplaceInPopulation):
             raise ValidationError(
-                "Optimizer.request() accepts ReplaceInPopulation, not "
-                f"{type(command).__name__}"
+                f"request() accepts ReplaceInPopulation, not {type(command).__name__}"
             )
         self._require_child_call("request()")
         self._check_takes_rows(_POPULATION_TARGET)

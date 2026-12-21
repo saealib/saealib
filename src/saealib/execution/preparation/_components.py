@@ -342,7 +342,7 @@ def _constraint_handler_diagnostics(problem: object) -> tuple[Diagnostic, ...]:
             ),
             path=ContractPath(components=("optimizer", "problem")),
             resolutions=(
-                "Register EpsilonSchedule with Optimizer.add_controller() to "
+                "Register EpsilonSchedule with Runtime.add_controller() to "
                 "schedule the relaxation.",
                 "Move the violation aggregation to Problem(cv_aggregator=...).",
             ),

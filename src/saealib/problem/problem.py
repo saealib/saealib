@@ -97,9 +97,9 @@ class Problem:
     variables : list[Variable]
         Per-dimension variable definitions.
     comparator : Comparator
-        Deprecated comparator instance of this problem. A run uses the
-        ``Optimizer`` comparator slot instead; this value is adopted as an
-        explicit ``Optimizer`` setting.
+        Deprecated comparator instance of this problem. A run adopts it as
+        an explicit ``Optimizer(comparator=...)`` setting when no comparator
+        is passed to ``Optimizer``; the run comparator slot is authoritative.
     eps_cv : float
         Deprecated search-time feasibility relaxation for the default
         ``handler``/``comparator``. A run treats ``cv <= eps_cv`` as feasible
@@ -116,7 +116,7 @@ class Problem:
     eps_obj : float
         Deprecated epsilon for objective value equality comparison. It seeds
         the ``eps_obj`` of the default comparator; configure the comparator
-        with ``Optimizer.set_comparator()`` instead.
+        with ``Optimizer(comparator=...)`` instead.
     func : callable -> float
         Objective function to evaluate solutions.
     constraints : list[InequalityConstraint]
@@ -182,11 +182,11 @@ class Problem:
             dimensions; otherwise, the array must have length dim.
             Required when *variables* is not provided.
         comparator : Comparator, optional
-            Deprecated. Configure the comparator with
-            :meth:`saealib.Optimizer.set_comparator` instead. A value passed
-            here emits a ``DeprecationWarning`` and is adopted as an explicit
-            ``Optimizer`` comparator setting. If omitted, the default
-            comparator follows ``n_obj``: ``n_obj == 1`` uses
+            Deprecated. Pass the comparator as ``Optimizer(comparator=...)``
+            instead. A value passed here emits a ``DeprecationWarning`` and is
+            adopted as an explicit ``Optimizer`` comparator setting; a
+            comparator passed to ``Optimizer`` takes precedence. If omitted,
+            the default comparator follows ``n_obj``: ``n_obj == 1`` uses
             ``SingleObjectiveComparator`` and ``n_obj > 1`` uses
             ``NSGA2Comparator``. If the passed comparator's ``direction`` is
             unset, this problem's ``direction`` is injected.
@@ -197,10 +197,10 @@ class Problem:
             handler and comparator; a run ranks ``cv <= eps_cv`` solutions as
             feasible, and reported feasibility ignores it. Default: 0.0.
         eps_obj : float, optional
-            Deprecated. Configure the tolerance on the comparator with
-            :meth:`saealib.Optimizer.set_comparator` instead. A value passed
-            here emits a ``DeprecationWarning`` and is used as the
-            ``eps_obj`` of the default comparator. Default: 1e-6.
+            Deprecated. Pass the tolerance on the comparator with
+            ``Optimizer(comparator=...)`` instead. A value passed here emits a
+            ``DeprecationWarning`` and is used as the ``eps_obj`` of the
+            default comparator. Default: 1e-6.
         handler : ConstraintHandler, optional
             Constraint-handling strategy. If None, a StaticToleranceHandler
             (sum-of-violations, fixed eps_cv) is used.
@@ -305,7 +305,7 @@ class Problem:
             warn_deprecated(
                 "Problem(eps_obj=...)",
                 since="0.2.0",
-                replacement="Optimizer.set_comparator()",
+                replacement="Optimizer(comparator=...)",
             )
         self.eps_obj = eps_obj
         self.func = func
@@ -321,7 +321,7 @@ class Problem:
             warn_deprecated(
                 "Problem(comparator=...)",
                 since="0.2.0",
-                replacement="Optimizer.set_comparator()",
+                replacement="Optimizer(comparator=...)",
             )
             if comparator.direction is None:
                 comparator.direction = direction

@@ -93,6 +93,13 @@ def _default_comparator(problem: object) -> object:
     )
 
 
+def _problem_comparator(problem: object) -> object | None:
+    """Return the comparator a problem adopts as an explicit setting, if any."""
+    if not getattr(problem, "_comparator_explicit", False):
+        return None
+    return getattr(problem, "comparator", None)
+
+
 def _clone_default(value: object) -> object:
     try:
         return deepcopy(value)
@@ -346,23 +353,20 @@ def _ensure_comparator(component: Any, problem: Any) -> None:
         return copied
 
     published = getattr(component, "comparator", None)
-    if published is None:
-        if getattr(component, "strategy", None) is None:
-            return
-        selected = _default_comparator(problem)
+    if published is None and getattr(component, "strategy", None) is None:
+        return
+    if published is None or _is_framework_default_comparator(published):
+        explicit = _problem_comparator(problem)
+        selected = _default_comparator(problem) if explicit is None else explicit
         placed = _with_direction(selected)
-        _mark_framework_default_comparator(placed)
-        component.comparator = placed
-        _set_comparator_default_provenance(component, problem, selected)
-    elif _is_framework_default_comparator(published):
         written = _written_comparator_parameters(published)
-        selected = _default_comparator(problem)
-        placed = _with_direction(selected)
         if written:
             placed.set_params(**written)
-        _mark_framework_default_comparator(placed)
+        if explicit is None:
+            _mark_framework_default_comparator(placed)
         component.comparator = placed
-        _set_comparator_default_provenance(component, problem, selected)
+        if explicit is None:
+            _set_comparator_default_provenance(component, problem, selected)
     elif _binding_of(published) is None:
         component.comparator = _with_direction(published)
     if getattr(component, "comparator", None) is not None:
@@ -499,6 +503,8 @@ def _fill_optimization_defaults(
         nonlocal composition
         if composition is None:
             comparator = _raw_comparator(component)
+            if comparator is None:
+                comparator = _problem_comparator(problem)
             if comparator is None:
                 comparator = _default_comparator(problem)
             composition = _resolve_composition(

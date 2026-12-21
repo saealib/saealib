@@ -6,9 +6,10 @@ single :meth:`~AccuracyBasedSurrogateSwitcher.switch` method intended to be
 called once per step inside an ``iterate()`` loop::
 
     switcher = ManagerSwitcher(primary, fallback)
-    for ctx in optimizer.iterate():
-        optimizer.set_surrogate_manager(
-            switcher.switch(optimizer.surrogate_manager.last_accuracy)
+    for ctx in runtime.iterate():
+        accuracy = ctx.surrogate_accuracy.get("strategy.surrogate_manager")
+        runtime.request(
+            ReplaceComponent("strategy.surrogate_manager", switcher.switch(accuracy))
         )
 """
 
@@ -37,10 +38,9 @@ class AccuracyBasedSurrogateSwitcher(ABC, Generic[T]):
     Call :meth:`switch` inside an ``iterate()`` loop and apply the result::
 
         switcher = StrategySwitcher(ps_strategy, ib_strategy)
-        for ctx in optimizer.iterate():
-            optimizer.set_strategy(
-                switcher.switch(optimizer.surrogate_manager.last_accuracy)
-        )
+        for ctx in runtime.iterate():
+            accuracy = ctx.surrogate_accuracy.get("strategy.surrogate_manager")
+            runtime.request(ReplaceComponent("strategy", switcher.switch(accuracy)))
     """
 
     @abstractmethod
@@ -174,10 +174,9 @@ class StrategySwitcher(AccuracyBasedSurrogateSwitcher["OptimizationStrategy"]):
             threshold=0.57,
             mid_threshold=1.0,
         )
-        for ctx in optimizer.iterate():
-            optimizer.set_strategy(
-                switcher.switch(optimizer.surrogate_manager.last_accuracy)
-            )
+        for ctx in runtime.iterate():
+            accuracy = ctx.surrogate_accuracy.get("strategy.surrogate_manager")
+            runtime.request(ReplaceComponent("strategy", switcher.switch(accuracy)))
 
     References
     ----------

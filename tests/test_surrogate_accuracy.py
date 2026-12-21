@@ -1,9 +1,14 @@
 """Tests for surrogate/accuracy.py."""
 
+from typing import Any, ClassVar
+
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple
 from scipy.stats import ConstantInputWarning
 
+from saealib.component import Component
+from saealib.execution._component_streams import _standalone
 from saealib.surrogate.accuracy import (
     RMSE,
     AccuracyEvaluator,
@@ -14,6 +19,8 @@ from saealib.surrogate.accuracy import (
     SpearmanCorrelation,
     SurrogateAccuracy,
 )
+from saealib.surrogate.base import Surrogate
+from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.rbf import RBFSurrogate
 from saealib.surrogate.rbf_kernels import GaussianKernel
 
@@ -23,6 +30,56 @@ from saealib.surrogate.rbf_kernels import GaussianKernel
 
 DIM = 1
 N_OBJ = 1
+
+
+class _AccuracyProblem:
+    direction = (-1.0,)
+    n_obj = 1
+
+
+class _DrawingSurrogate(Surrogate):
+    records: ClassVar[list[tuple[str, tuple[int, ...]]]] = []
+
+    def __init__(self, label: str = "root") -> None:
+        self.label = label
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+        draws = tuple(
+            int(value)
+            for value in self.rng.integers(0, 2**63 - 1, size=2, dtype=np.int64)
+        )
+        type(self).records.append((self.label, draws))
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _DrawingHolder(Component):
+    def __init__(self, left: _DrawingSurrogate, right: _DrawingSurrogate) -> None:
+        self.left = left
+        self.right = right
+
+
+class _CopyFailingSurrogate(Surrogate):
+    def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
+        del memo
+        raise RuntimeError("copy failed")
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _FitFailingSurrogate(Surrogate):
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+        raise RuntimeError("fit failed")
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
 
 
 def _make_surrogate() -> RBFSurrogate:
@@ -173,6 +230,63 @@ class TestKFoldAccuracyEvaluator:
         x, y = _sphere_data(1)
         acc = KFoldAccuracyEvaluator(n_splits=5).evaluate(_make_surrogate(), x, y)
         assert acc.metrics == {}
+
+    def test_fit_failure_is_skipped(self):
+        x, y = _sphere_data(6)
+        acc = KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+            _FitFailingSurrogate(), x, y
+        )
+        assert np.isnan(acc.metrics["rmse"])
+        assert acc.n_samples == 6
+
+    def test_copy_failure_propagates(self):
+        x, y = _sphere_data(6)
+        with pytest.raises(RuntimeError, match="copy failed"):
+            KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+                _CopyFailingSurrogate(), x, y
+            )
+
+
+def test_accuracy_copies_follow_position_and_fold_run_streams() -> None:
+    x, y = _sphere_data(6)
+    saved = np.random.get_state()  # noqa: NPY002
+    try:
+
+        def run(seed: int) -> list[tuple[str, tuple[int, ...]]]:
+            _DrawingSurrogate.records.clear()
+            holder = _DrawingHolder(
+                _DrawingSurrogate("left"), _DrawingSurrogate("right")
+            )
+            np.random.seed(4)  # noqa: NPY002
+            before = random_state_tuple(
+                np.random.get_state()  # noqa: NPY002
+            )[1].copy()
+            with _standalone(holder, _AccuracyProblem(), seed=seed):
+                left_before = holder.left.rng.bit_generator.state
+                right_before = holder.right.rng.bit_generator.state
+                for surrogate in (holder.left, holder.right):
+                    KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3).evaluate(
+                        surrogate, x, y
+                    )
+                assert holder.left.rng.bit_generator.state == left_before
+                assert holder.right.rng.bit_generator.state == right_before
+            assert np.array_equal(
+                before,
+                random_state_tuple(np.random.get_state())[1],  # noqa: NPY002
+            )
+            return list(_DrawingSurrogate.records)
+
+        first = run(11)
+        assert len(first) == 6
+        left = [draws for label, draws in first if label == "left"]
+        right = [draws for label, draws in first if label == "right"]
+        assert len(set(left)) == 3
+        assert len(set(right)) == 3
+        assert set(left).isdisjoint(right)
+        assert run(11) == first
+        assert run(12) != first
+    finally:
+        np.random.set_state(saved)  # noqa: NPY002
 
 
 # ---------------------------------------------------------------------------

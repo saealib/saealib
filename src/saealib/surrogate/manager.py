@@ -26,7 +26,6 @@ rank_weighted_combine
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
@@ -43,7 +42,11 @@ from saealib.component.roles import (
 )
 from saealib.exceptions import ValidationError
 from saealib.registry import register
-from saealib.surrogate.accuracy import AccuracyEvaluator, SurrogateAccuracy
+from saealib.surrogate.accuracy import (
+    AccuracyEvaluator,
+    SurrogateAccuracy,
+    _accuracy_copy,
+)
 from saealib.surrogate.base import ComparisonSurrogate, Surrogate
 from saealib.surrogate.prediction import PredictionChannel, SurrogatePrediction
 from saealib.surrogate.training_set import (
@@ -156,18 +159,18 @@ def _loo_accuracy(
         dists = np.sum((loo_x - archive_x[i]) ** 2, axis=1)
         k = min(n_neighbors, len(loo_x))
         idx = np.argsort(dists)[:k]
-        surrogate_copy = copy.deepcopy(surrogate)
-        try:
-            surrogate_copy.fit(loo_x[idx], loo_y[idx])
-        except Exception:
-            continue
-        _record_accuracy_prediction(
-            surrogate_copy,
-            archive_x[i : i + 1],
-            archive_y[i : i + 1],
-            y_true_list,
-            y_pred_list,
-        )
+        with _accuracy_copy(surrogate, i) as surrogate_copy:
+            try:
+                surrogate_copy.fit(loo_x[idx], loo_y[idx])
+            except Exception:
+                continue
+            _record_accuracy_prediction(
+                surrogate_copy,
+                archive_x[i : i + 1],
+                archive_y[i : i + 1],
+                y_true_list,
+                y_pred_list,
+            )
     if not y_true_list:
         return SurrogateAccuracy(n_samples=n)
     y_true = np.stack(y_true_list)

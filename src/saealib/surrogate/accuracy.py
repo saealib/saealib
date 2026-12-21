@@ -27,11 +27,15 @@ from __future__ import annotations
 
 import copy
 from abc import ABC, abstractmethod
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from scipy.stats import spearmanr
+
+from saealib.component._bindings import _binding_of, _BindingStore
 
 if TYPE_CHECKING:
     from saealib.surrogate.base import Surrogate
@@ -302,6 +306,41 @@ class HeldOutAccuracyEvaluator(AccuracyEvaluator):
         return SurrogateAccuracy(metrics=result, n_samples=len(train_x))
 
 
+def _accuracy_streams(base: np.random.Generator, fold: int) -> Any:
+    """Return streams derived from a run stream and one fold number."""
+    from saealib.execution._random_streams import _RandomStreams
+
+    snapshot = copy.deepcopy(base)
+    words = tuple(
+        int(value) for value in snapshot.integers(0, 2**32, size=4, dtype=np.uint64)
+    )
+    return _RandomStreams(seed=(*words, int(fold)))
+
+
+@contextmanager
+def _accuracy_copy(surrogate: Surrogate, fold: int) -> Generator[Surrogate]:
+    """Yield a deep copy bound to fold-derived streams when the source is bound."""
+    copied = copy.deepcopy(surrogate)
+    binding = _binding_of(surrogate)
+    if binding is None:
+        yield copied
+        return
+    from saealib.component.position import Position
+    from saealib.component.tree import build_tree
+    from saealib.execution._component_streams import _bind_tree
+
+    store = _BindingStore()
+    position = binding.position if binding.position is not None else Position.root()
+    streams = _accuracy_streams(binding.rng, fold)
+    try:
+        tree = build_tree(copied)
+        problems = {item: binding.problem for item in tree}
+        _bind_tree(store, tree, streams, problems, at=position)
+        yield copied
+    finally:
+        store.close()
+
+
 def _cv_loop(
     surrogate: Surrogate,
     train_x: np.ndarray,
@@ -332,14 +371,14 @@ def _cv_loop(
         if len(train_idx) < 2:
             continue
 
-        surrogate_copy = copy.deepcopy(surrogate)
-        try:
-            surrogate_copy.fit(train_x[train_idx], train_y[train_idx])
-            pred = surrogate_copy.predict(train_x[val_idx])
-            for m in metrics:
-                accumulator[m.name].append(m.compute(train_y[val_idx], pred.value))
-        except Exception:
-            continue
+        with _accuracy_copy(surrogate, fold) as surrogate_copy:
+            try:
+                surrogate_copy.fit(train_x[train_idx], train_y[train_idx])
+                pred = surrogate_copy.predict(train_x[val_idx])
+                for m in metrics:
+                    accumulator[m.name].append(m.compute(train_y[val_idx], pred.value))
+            except Exception:
+                continue
 
     averaged = {
         name: float(np.mean(vals)) if vals else float("nan")

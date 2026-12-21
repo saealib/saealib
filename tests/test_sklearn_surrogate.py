@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple
 
 from saealib.acquisition import MeanPrediction
 from saealib.component import Position
@@ -25,6 +26,7 @@ from saealib.execution._random_streams import (
 from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.space import VectorSpace
+from saealib.surrogate.accuracy import RMSE, KFoldAccuracyEvaluator
 from saealib.surrogate.manager import GlobalSurrogateManager
 from saealib.surrogate.prediction import SurrogatePrediction
 from saealib.surrogate.sklearn_surrogate import (
@@ -352,6 +354,156 @@ class TestSklearnSurrogate:
         np.testing.assert_array_equal(run(23, 0), zero)
         assert not np.array_equal(run(17, 1), zero)
 
+    def test_pipeline_seeds_nested_random_state_from_position_stream(
+        self, train_data_1obj, test_x
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
+
+        X, y = train_data_1obj
+
+        def run(seed: int) -> tuple[np.ndarray, int]:
+            surrogate = SklearnSurrogate(
+                Pipeline(
+                    [
+                        ("scale", StandardScaler()),
+                        ("forest", RandomForestRegressor(n_estimators=5)),
+                    ]
+                )
+            )
+            reference = _RandomStreams(seed=seed).stream(Position.root())
+            expected = _external_seed(reference)
+            with _standalone(surrogate, _ProblemDouble(), seed=seed):
+                surrogate.fit(X, y)
+                models = surrogate._models
+                assert models is not None
+                forest = models[0].named_steps["forest"]
+                assert forest.random_state == expected
+                assert surrogate.estimator.named_steps["forest"].random_state is None
+                assert (
+                    surrogate.rng.bit_generator.state == reference.bit_generator.state
+                )
+                return surrogate.predict(test_x).value.copy(), expected
+
+        first, first_seed = run(11)
+        repeated, repeated_seed = run(11)
+        np.testing.assert_array_equal(repeated, first)
+        assert repeated_seed == first_seed
+        other, other_seed = run(12)
+        assert other_seed != first_seed
+        assert not np.array_equal(other, first)
+
+    def test_pipeline_seeds_every_unset_nested_random_state(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.decomposition import PCA
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.pipeline import Pipeline
+
+        X, y = train_data_1obj
+        surrogate = SklearnSurrogate(
+            Pipeline(
+                [
+                    ("pca", PCA(n_components=1)),
+                    ("forest", RandomForestRegressor(n_estimators=5)),
+                ]
+            )
+        )
+        reference = _RandomStreams(seed=13).stream(Position.root())
+        expected = [_external_seed(reference) for _ in range(2)]
+        with _standalone(surrogate, _ProblemDouble(), seed=13):
+            surrogate.fit(X, y)
+            models = surrogate._models
+            assert models is not None
+            steps = models[0].named_steps
+            assert steps["forest"].random_state == expected[0]
+            assert steps["pca"].random_state == expected[1]
+            assert surrogate.rng.bit_generator.state == reference.bit_generator.state
+
+    def test_pipeline_keeps_explicit_nested_random_state(self, train_data_1obj) -> None:
+        from sklearn.decomposition import PCA
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.pipeline import Pipeline
+
+        X, y = train_data_1obj
+        surrogate = SklearnSurrogate(
+            Pipeline(
+                [
+                    ("pca", PCA(n_components=1, random_state=3)),
+                    ("forest", RandomForestRegressor(n_estimators=5)),
+                ]
+            )
+        )
+        reference = _RandomStreams(seed=17).stream(Position.root())
+        expected = _external_seed(reference)
+        with _standalone(surrogate, _ProblemDouble(), seed=17):
+            surrogate.fit(X, y)
+            models = surrogate._models
+            assert models is not None
+            steps = models[0].named_steps
+            assert steps["pca"].random_state == 3
+            assert steps["forest"].random_state == expected
+            assert surrogate.rng.bit_generator.state == reference.bit_generator.state
+
+    def test_pipeline_ignores_disabled_step_named_like_random_state(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.pipeline import Pipeline
+
+        X, y = train_data_1obj
+        surrogate = SklearnSurrogate(
+            Pipeline(
+                [
+                    ("optional_random_state", None),
+                    ("random_state", None),
+                    (
+                        "forest",
+                        RandomForestRegressor(n_estimators=5, random_state=11),
+                    ),
+                ]
+            )
+        )
+        with _standalone(surrogate, _ProblemDouble(), seed=19):
+            before = surrogate.rng.bit_generator.state
+            surrogate.fit(X, y)
+            models = surrogate._models
+            assert models is not None
+            assert models[0].named_steps["optional_random_state"] is None
+            assert models[0].named_steps["random_state"] is None
+            assert models[0].named_steps["forest"].random_state == 11
+            assert surrogate.rng.bit_generator.state == before
+
+    def test_parameter_merely_suffixed_with_random_state_is_not_seeded(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.base import BaseEstimator, RegressorMixin
+
+        class SuffixEstimator(BaseEstimator, RegressorMixin):
+            def __init__(self, random_state=None, custom_random_state=None):
+                self.random_state = random_state
+                self.custom_random_state = custom_random_state
+
+            def fit(self, x, y):
+                self.fitted_ = True
+                return self
+
+            def predict(self, x):
+                return np.zeros(len(x))
+
+        X, y = train_data_1obj
+        reference = _RandomStreams(seed=23).stream(Position.root())
+        expected = _external_seed(reference)
+        surrogate = SklearnSurrogate(SuffixEstimator())
+        with _standalone(surrogate, _ProblemDouble(), seed=23):
+            surrogate.fit(X, y)
+            models = surrogate._models
+            assert models is not None
+            assert models[0].random_state == expected
+            assert models[0].custom_random_state is None
+            assert surrogate.rng.bit_generator.state == reference.bit_generator.state
+
     def test_estimator_without_random_state_draws_nothing(
         self, train_data_1obj
     ) -> None:
@@ -388,6 +540,62 @@ class TestSklearnSurrogate:
             assert not np.array_equal(third.predict(test_x).value, expected)
         finally:
             np.random.set_state(global_state)  # noqa: NPY002
+
+    def test_accuracy_evaluation_uses_run_stream_not_global_rng(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+
+        def run(global_seed: int) -> float:
+            saved = np.random.get_state()  # noqa: NPY002
+            try:
+                np.random.seed(global_seed)  # noqa: NPY002
+                before = random_state_tuple(
+                    np.random.get_state()  # noqa: NPY002
+                )[1].copy()
+                surrogate = SklearnSurrogate(RandomForestRegressor(n_estimators=5))
+                with _standalone(surrogate, _ProblemDouble(), seed=23):
+                    stream_before = surrogate.rng.bit_generator.state
+                    accuracy = KFoldAccuracyEvaluator(
+                        metrics=[RMSE()], n_splits=2
+                    ).evaluate(surrogate, X, y)
+                    assert surrogate.rng.bit_generator.state == stream_before
+                assert np.array_equal(
+                    before,
+                    random_state_tuple(np.random.get_state())[1],  # noqa: NPY002
+                )
+            finally:
+                np.random.set_state(saved)  # noqa: NPY002
+            return accuracy.metrics["rmse"]
+
+        first = run(0)
+        assert first > 0.0
+        assert run(999) == first
+
+    def test_accuracy_evaluation_keeps_explicit_random_state(
+        self, train_data_1obj
+    ) -> None:
+        from sklearn.ensemble import RandomForestRegressor
+
+        X, y = train_data_1obj
+
+        def run(seed: int) -> float:
+            surrogate = SklearnSurrogate(
+                RandomForestRegressor(n_estimators=5, random_state=3)
+            )
+            with _standalone(surrogate, _ProblemDouble(), seed=seed):
+                before = surrogate.rng.bit_generator.state
+                accuracy = KFoldAccuracyEvaluator(
+                    metrics=[RMSE()], n_splits=2
+                ).evaluate(surrogate, X, y)
+                assert surrogate.rng.bit_generator.state == before
+            return accuracy.metrics["rmse"]
+
+        first = run(7)
+        assert first > 0.0
+        assert run(23) == first
 
 
 # ===========================================================================
@@ -730,6 +938,102 @@ class TestSklearnClassificationSurrogate:
             sur.fit(X, binary_labels)
             assert sur._model.random_state == 0
             assert sur.rng.bit_generator.state == before
+
+    def test_pipeline_seeds_nested_random_state_in_classification(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
+
+        X, _ = train_data_1obj
+
+        def run(seed: int) -> np.ndarray:
+            sur = SklearnClassificationSurrogate(
+                Pipeline(
+                    [
+                        ("scale", StandardScaler()),
+                        ("forest", RandomForestClassifier(n_estimators=5)),
+                    ]
+                )
+            )
+            reference = _RandomStreams(seed=seed).stream(Position.root())
+            expected = _external_seed(reference)
+            with _standalone(sur, _ProblemDouble(), seed=seed):
+                sur.fit(X, binary_labels)
+                model = sur._model
+                assert model is not None
+                forest = model.named_steps["forest"]
+                assert forest.random_state == expected
+                assert sur.estimator.named_steps["forest"].random_state is None
+                assert sur.rng.bit_generator.state == reference.bit_generator.state
+                return sur.predict_proba(X[:5]).value.copy()
+
+        first = run(11)
+        np.testing.assert_array_equal(run(11), first)
+        assert not np.array_equal(run(12), first)
+
+    def test_pipeline_explicit_nested_random_state_does_not_draw_in_classification(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
+
+        X, _ = train_data_1obj
+        sur = SklearnClassificationSurrogate(
+            Pipeline(
+                [
+                    ("scale", StandardScaler()),
+                    (
+                        "forest",
+                        RandomForestClassifier(n_estimators=5, random_state=3),
+                    ),
+                ]
+            )
+        )
+        with _standalone(sur, _ProblemDouble(), seed=17):
+            before = sur.rng.bit_generator.state
+            sur.fit(X, binary_labels)
+            model = sur._model
+            assert model is not None
+            assert model.named_steps["forest"].random_state == 3
+            assert sur.rng.bit_generator.state == before
+
+    def test_pipeline_ignores_disabled_step_named_like_random_state_in_classification(
+        self,
+        train_data_1obj: tuple[np.ndarray, np.ndarray],
+        binary_labels: np.ndarray,
+    ) -> None:
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.pipeline import Pipeline
+
+        X, _ = train_data_1obj
+        surrogate = SklearnClassificationSurrogate(
+            Pipeline(
+                [
+                    ("optional_random_state", None),
+                    ("random_state", None),
+                    (
+                        "forest",
+                        RandomForestClassifier(n_estimators=5, random_state=11),
+                    ),
+                ]
+            )
+        )
+        with _standalone(surrogate, _ProblemDouble(), seed=19):
+            before = surrogate.rng.bit_generator.state
+            surrogate.fit(X, binary_labels)
+            model = surrogate._model
+            assert model is not None
+            assert model.named_steps["optional_random_state"] is None
+            assert model.named_steps["random_state"] is None
+            assert model.named_steps["forest"].random_state == 11
+            assert surrogate.rng.bit_generator.state == before
 
     def test_unbound_fit_does_not_seed_and_uses_global_randomness(
         self,

@@ -15,8 +15,11 @@ Tests cover:
   archive-based acquisitions
 """
 
+from typing import Any, ClassVar
+
 import numpy as np
 import pytest
+from _support.narrowing import random_state_tuple
 
 from saealib.acquisition import CompositeAcquisition, MeanPrediction
 from saealib.acquisition.archive_based import (
@@ -33,10 +36,12 @@ from saealib.execution.driving import Progress
 from saealib.population import Archive, PopulationAttribute
 from saealib.problem import Problem
 from saealib.surrogate.accuracy import (
+    RMSE,
     KFoldAccuracyEvaluator,
     SpearmanCorrelation,
     SurrogateAccuracy,
 )
+from saealib.surrogate.base import Surrogate
 from saealib.surrogate.manager import (
     CompositeSurrogateManager,
     GlobalSurrogateManager,
@@ -72,6 +77,42 @@ def _acquisition_arguments():
 def _scores(result: AcquisitionResult) -> np.ndarray:
     assert result.scores is not None
     return result.scores
+
+
+class _RecordingFitSurrogate(Surrogate):
+    records: ClassVar[list[tuple[int, ...]]] = []
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+        draws = tuple(
+            int(value)
+            for value in self.rng.integers(0, 2**63 - 1, size=2, dtype=np.int64)
+        )
+        type(self).records.append(draws)
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _CopyFailingSurrogate(Surrogate):
+    def __deepcopy__(self, memo: dict[int, Any]) -> Surrogate:
+        del memo
+        raise RuntimeError("copy failed")
+
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        return SurrogatePrediction.objective(value=np.zeros((len(test_x), 1)))
+
+
+class _PredictionFailingSurrogate(Surrogate):
+    def fit(self, train_x: np.ndarray, train_y: np.ndarray) -> None:
+        del train_x, train_y
+
+    def predict(self, test_x: np.ndarray) -> SurrogatePrediction:
+        del test_x
+        raise RuntimeError("predict failed")
 
 
 @pytest.fixture
@@ -1075,6 +1116,58 @@ class TestLastAccuracy:
 
 
 class TestLocalSurrogateManagerAccuracy:
+    def test_local_loo_accuracy_copies_use_run_streams(
+        self, archive_1obj: Archive
+    ) -> None:
+        _RecordingFitSurrogate.records.clear()
+        manager = LocalSurrogateManager(
+            _RecordingFitSurrogate(),
+            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+        )
+        saved = np.random.get_state()  # noqa: NPY002
+        try:
+            np.random.seed(4)  # noqa: NPY002
+            before = random_state_tuple(
+                np.random.get_state()  # noqa: NPY002
+            )[1].copy()
+            with _standalone(manager, _manager_problem(), seed=13):
+                stream_before = manager.surrogate.rng.bit_generator.state
+                manager.fit(archive_1obj)
+                assert manager.surrogate.rng.bit_generator.state == stream_before
+            assert np.array_equal(
+                before,
+                random_state_tuple(np.random.get_state())[1],  # noqa: NPY002
+            )
+        finally:
+            np.random.set_state(saved)  # noqa: NPY002
+        records = list(_RecordingFitSurrogate.records)
+        assert len(records) == len(archive_1obj)
+        assert len(set(records)) == len(records)
+
+    def test_local_loo_copy_failure_propagates(self, archive_1obj: Archive) -> None:
+        manager = LocalSurrogateManager(
+            _CopyFailingSurrogate(),
+            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+        )
+        with (
+            _standalone(manager, _manager_problem(), seed=0),
+            pytest.raises(RuntimeError, match="copy failed"),
+        ):
+            manager.fit(archive_1obj)
+
+    def test_local_loo_prediction_failure_is_skipped(
+        self, archive_1obj: Archive
+    ) -> None:
+        manager = LocalSurrogateManager(
+            _PredictionFailingSurrogate(),
+            accuracy_evaluator=KFoldAccuracyEvaluator(metrics=[RMSE()], n_splits=3),
+        )
+        with _standalone(manager, _manager_problem(), seed=0):
+            manager.fit(archive_1obj)
+        assert manager.last_accuracy is not None
+        assert manager.last_accuracy.metrics == {}
+        assert manager.last_accuracy.n_samples == len(archive_1obj)
+
     def test_last_accuracy_none_by_default(
         self, surrogate_1obj: RBFSurrogate, archive_1obj: Archive
     ) -> None:

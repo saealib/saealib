@@ -422,6 +422,32 @@ def test_an_acquisition_copy_pickles_and_serializes() -> None:
 @pytest.mark.parametrize(
     "acquisition",
     [
+        pytest.param(
+            lambda: EHVIAcquisition(n_samples=8, rng=np.random.default_rng(3)),
+            id="ehvi",
+        ),
+        pytest.param(
+            lambda: ParEGOAcquisition(alpha=0.1, rng=np.random.default_rng(3)),
+            id="parego",
+        ),
+    ],
+)
+def test_an_acquisition_with_an_explicit_generator_copy_pickles(acquisition) -> None:
+    instance = acquisition()
+    state = _state(instance._rng)
+    for clone in (
+        copy.copy(instance),
+        copy.deepcopy(instance),
+        pickle.loads(pickle.dumps(instance)),
+    ):
+        assert isinstance(clone, type(instance))
+        assert _binding_of(clone) is None
+        assert _state(clone._rng) == state
+
+
+@pytest.mark.parametrize(
+    "acquisition",
+    [
         pytest.param(lambda: EHVIAcquisition(n_samples=8), id="ehvi"),
         pytest.param(lambda: ParEGOAcquisition(alpha=0.1), id="parego"),
     ],

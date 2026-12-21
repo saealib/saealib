@@ -23,8 +23,8 @@ reflecting their constructor signature and reading same-named attributes.
 Classes that inherit ``object.__init__`` have no constructor parameters and
 serialize with empty ``params``. A ``*args``
 parameter is a params list; a ``**kwargs`` parameter's same-named mapping
-attribute is merged into ``params`` key by key. A plain dictionary that
-with a spec key is written as ``{"type": "$literal", "value": mapping}`` so it is
+attribute is merged into ``params`` key by key. A plain dictionary with a
+spec key is written as ``{"type": "$literal", "value": mapping}`` so it is
 rebuilt as data, and ``build()`` still reads the unwrapped form in existing
 presets. A class opts out of this generic serialization by exposing a
 ``_registry_spec`` attribute (a spec, or ``None`` if it cannot be serialized)

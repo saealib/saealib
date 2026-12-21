@@ -8,7 +8,15 @@ from typing import Any
 import numpy as np
 import pytest
 
-from saealib import EqualityConstraint, Problem
+from saealib import (
+    EqualityConstraint,
+    LHSInitializer,
+    Optimizer,
+    Problem,
+    ReplaceComponent,
+    max_gen,
+)
+from saealib.callback import InitialEvaluationStartEvent
 from saealib.comparators import ParetoComparator, WeightedSumComparator
 from saealib.component.position import Position
 from saealib.exceptions import ValidationError
@@ -66,6 +74,10 @@ def _observation(
     fe: int = 7,
     remaining_fe: int | None = None,
     decision_count: int = 1,
+    entropy: Any = 0,
+    seed: Any = 0,
+    derivation_version: int = 1,
+    explicit_seeds: Any = (),
 ):
     return OptimizationState(
         step=1,
@@ -79,8 +91,10 @@ def _observation(
         problem=problem,
         direction=problem.direction,
         n_obj=problem.n_obj,
-        entropy=0,
-        seed=0,
+        entropy=entropy,
+        seed=seed,
+        derivation_version=derivation_version,
+        explicit_seeds=explicit_seeds,
         data={},
         position=Position.root(),
     )
@@ -300,3 +314,144 @@ def test_result_from_observation_reads_without_writing_the_observation() -> None
     np.testing.assert_array_equal(collection.get_array("f"), f_before)
     collection.update_rows(np.array([0]), {"f": np.array([[42.0]])})
     np.testing.assert_array_equal(result.f, [1.0])
+
+
+def test_result_exposes_the_observation_random_stream_record() -> None:
+    problem, collection, _, _ = _single_objective()
+    observation = _observation(
+        problem,
+        collection,
+        entropy=(1, 2),
+        seed=(3, 4),
+        derivation_version=7,
+        explicit_seeds=[
+            {"position": "initializer", "seed": 11},
+            {"position": "strategy.algorithm", "seed": (5, 6)},
+        ],
+    )
+
+    result = _result_from_observation(observation)
+
+    assert result.ctx is observation
+    assert result.entropy == (1, 2)
+    assert result.seed == (3, 4)
+    assert result.derivation_version == 7
+    assert dict(result.explicit_seeds) == {
+        "initializer": 11,
+        "strategy.algorithm": (5, 6),
+    }
+
+
+def test_observation_and_result_keep_the_random_stream_record_read_only() -> None:
+    problem, collection, _, _ = _single_objective()
+    observation = _observation(
+        problem,
+        collection,
+        entropy=11,
+        seed=11,
+        derivation_version=1,
+        explicit_seeds=[{"position": "initializer", "seed": 7}],
+    )
+    result = _result_from_observation(observation)
+
+    raw_observation: Any = observation
+    raw_result: Any = result
+    with pytest.raises(AttributeError):
+        raw_observation.derivation_version = 2
+    with pytest.raises(TypeError):
+        raw_observation.explicit_seeds["initializer"] = 8
+    with pytest.raises(AttributeError):
+        raw_result.derivation_version = 2
+    with pytest.raises(TypeError):
+        raw_result.explicit_seeds["initializer"] = 8
+    assert observation.derivation_version == result.derivation_version == 1
+    assert dict(observation.explicit_seeds) == {"initializer": 7}
+    assert dict(result.explicit_seeds) == {"initializer": 7}
+
+
+def _random_record_problem() -> Problem:
+    return Problem(
+        func=lambda x: float(np.sum(np.asarray(x, dtype=float) ** 2)),
+        dim=2,
+        n_obj=1,
+        direction=np.array([-1.0]),
+        lb=[-2.0, -2.0],
+        ub=[2.0, 2.0],
+    )
+
+
+def _random_record_optimizer(initializer_seed: int | None = 7) -> Optimizer:
+    return Optimizer(
+        _random_record_problem(),
+        initializer=LHSInitializer(4, 2, seed=initializer_seed),
+        termination=max_gen(2),
+    )
+
+
+def test_observation_and_result_report_the_run_random_stream_record(
+    checked_runtime,
+) -> None:
+    with checked_runtime(_random_record_optimizer(), seed=11) as runtime:
+        runtime.run()
+        observation = runtime.optimizer.observation
+        result = runtime.result()
+        record = runtime._runtime.streams.record()
+
+    assert result.ctx is observation
+    assert observation.entropy == result.entropy == record["entropy"] == 11
+    assert observation.seed == result.seed == 11
+    assert (
+        observation.derivation_version
+        == result.derivation_version
+        == record["derivation_version"]
+        == 1
+    )
+    assert (
+        dict(observation.explicit_seeds)
+        == dict(result.explicit_seeds)
+        == {entry["position"]: entry["seed"] for entry in record["explicit_seeds"]}
+        == {"initializer": 7}
+    )
+
+
+def test_observation_and_result_keep_the_record_of_their_publication(
+    checked_runtime,
+) -> None:
+    optimizer = _random_record_optimizer()
+    with checked_runtime(optimizer, seed=11) as runtime:
+        runtime.step()
+        first = runtime.optimizer.observation
+        first_result = runtime.result()
+        runtime.request(ReplaceComponent("initializer", LHSInitializer(4, 2, seed=9)))
+        runtime.run()
+        final = runtime.optimizer.observation
+        final_result = runtime.result()
+
+    assert dict(first.explicit_seeds) == {"initializer": 7}
+    assert dict(first_result.explicit_seeds) == {"initializer": 7}
+    assert dict(final.explicit_seeds) == {"initializer": 9}
+    assert dict(final_result.explicit_seeds) == {"initializer": 9}
+    assert first.entropy == first_result.entropy == 11
+    assert final.entropy == final_result.entropy == 11
+    assert first.derivation_version == final.derivation_version == 1
+
+
+def test_role_event_context_carries_the_run_random_stream_record(
+    checked_runtime,
+) -> None:
+    events: list[InitialEvaluationStartEvent] = []
+    with checked_runtime(_random_record_optimizer(), seed=11) as runtime:
+        runtime.callbacks.register(InitialEvaluationStartEvent, events.append)
+        runtime.run()
+        result = runtime.result()
+
+    assert events
+    context = events[0].ctx
+    assert context.entropy == result.entropy == 11
+    assert context.seed == result.seed == 11
+    assert context.derivation_version == result.derivation_version == 1
+    assert (
+        dict(context.explicit_seeds)
+        == dict(result.explicit_seeds)
+        == {"initializer": 7}
+    )

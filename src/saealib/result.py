@@ -74,6 +74,14 @@ class Result:
         Execution history recorded during the run.
     ctx : OptimizationState
         Full optimization context providing access to the archive and more.
+    entropy : int or tuple of int
+        Root entropy of the run's stream table.
+    seed : int, tuple of int, numpy.ndarray, or None
+        Immutable value of the seed the run was given.
+    derivation_version : int
+        Version of the stream derivation used by the run.
+    explicit_seeds : Mapping
+        Read-only mapping from component position text to its explicit seed.
     """
 
     x: np.ndarray | None
@@ -278,6 +286,26 @@ class Result:
         The ``objective_source`` column tells true from predicted rows.
         """
         return self.ctx.population
+
+    @property
+    def entropy(self) -> Any:
+        """Return the root entropy of the run's stream table."""
+        return self.ctx.entropy
+
+    @property
+    def seed(self) -> Any:
+        """Return an immutable view of the seed the run was given."""
+        return self.ctx.seed
+
+    @property
+    def derivation_version(self) -> int:
+        """Return the version of the stream derivation used by the run."""
+        return self.ctx.derivation_version
+
+    @property
+    def explicit_seeds(self) -> Mapping[str, Any]:
+        """Return a read-only mapping of component positions to explicit seeds."""
+        return self.ctx.explicit_seeds
 
     def history_series(
         self,

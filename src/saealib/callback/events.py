@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -38,6 +39,18 @@ class _EventContext(Protocol):
 
     @property
     def population(self) -> Population: ...
+
+    @property
+    def entropy(self) -> Any: ...
+
+    @property
+    def seed(self) -> Any: ...
+
+    @property
+    def derivation_version(self) -> int: ...
+
+    @property
+    def explicit_seeds(self) -> Mapping[str, Any]: ...
 
 
 @dataclass

@@ -64,6 +64,8 @@ class _RoleEventContext(OptimizationState):
             n_obj=observation.n_obj,
             entropy=observation.entropy,
             seed=observation.seed,
+            derivation_version=observation.derivation_version,
+            explicit_seeds=observation.explicit_seeds,
             data=observation.data,
             position=position,
             comparator=comparator,

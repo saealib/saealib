@@ -4421,6 +4421,7 @@ class _Optimization:
             if attempted
             else ledger.remaining_fe(self.problem)
         )
+        stream_record = self.tables.streams.record()
         observation = OptimizationState(
             step=step,
             gen=gen,
@@ -4433,8 +4434,10 @@ class _Optimization:
             problem=self.tables.store.problem_view(self.problem),
             direction=direction,
             n_obj=n_obj,
-            entropy=self.tables.streams.entropy,
+            entropy=stream_record["entropy"],
             seed=self._run.seed,
+            derivation_version=stream_record["derivation_version"],
+            explicit_seeds=stream_record["explicit_seeds"],
             data=self._run.data,
             position=self.position,
             key=self.tables.call_key,
